@@ -177,7 +177,13 @@ const clickDetailsAction = async (page: Page, action: 'Update' | 'Delete'): Prom
 const settingsDialog = (button: string | RegExp): Recipe =>
     recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Settings');
-        await clickButton(panel, button);
+        // At 390 px the floating Add expense button can cover these last buttons of the page, and
+        // a pointer click would hit it: open the dialog with the keyboard instead.
+        const target = visibleOne(
+            panel.getByRole('button', { name: button, exact: typeof button === 'string' }),
+        );
+        await target.focus();
+        await target.press('Enter');
         await expect(dialog(context.page)).toBeVisible();
     });
 
@@ -435,7 +441,10 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'activity-details.long-content': recipe(context =>
         openActivityDetails(
             context,
-            context.page.getByRole('link').filter({ hasText: LONG_DESCRIPTION }),
+            // The link's text starts with other cells (avatar, payer), so match the description node.
+            context.page
+                .getByRole('link')
+                .filter({ has: context.page.getByText(LONG_DESCRIPTION) }),
         ),
     ),
 
