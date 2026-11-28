@@ -111,7 +111,7 @@ const indexOf = (results: Map<string, RowCaptureResult>, recipeIds: string[]) =>
         results,
         recipeIds,
         commit: 'a'.repeat(40),
-        ref: 'refs/heads/master',
+        ref: 'master',
         runId: '123',
         generatedAt: '2026-11-28T00:00:00.000Z',
         playwrightVersion: '1.65.1',
@@ -303,7 +303,7 @@ describe('buildCaptureIndex', () => {
         expect(index).toMatchObject({
             schemaVersion: 1,
             commit: 'a'.repeat(40),
-            ref: 'refs/heads/master',
+            ref: 'master',
             runId: '123',
             manifestVersion: 1,
             playwrightVersion: '1.65.1',

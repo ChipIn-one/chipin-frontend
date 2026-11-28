@@ -47,7 +47,7 @@ export default defineConfig({
     // Each row provisions its own users, so rows share no state.
     fullyParallel: true,
     forbidOnly: true,
-    // One retry, with fresh users: a staging hiccup should not leave master without a baseline.
+    // One retry, with fresh users: a staging hiccup should not cost a manual run its row.
     retries: 1,
     workers: 3,
     // The default; each row sets its own from its variant count (captureModel.ts rowTimeoutMs): it

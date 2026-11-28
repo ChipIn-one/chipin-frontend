@@ -266,31 +266,34 @@ One section per `APP_ROUTES` id (`apps/app/src/app/router/routeManifest.ts`).
 
 ## How the manifest is used
 
-- **#998, captures after every `master` merge.** `apps/app/playwright.capture.config.ts` (CI only,
-  [`docs/e2e-tests.md`](../e2e-tests.md#screen-captures)) reads the manifest
+- **#998, captures on demand.** A manual run of `.github/workflows/screen-capture.yml` (CI only;
+  how to run it: [`docs/e2e-tests.md`](../e2e-tests.md#screen-captures)) starts
+  `apps/app/playwright.capture.config.ts`, which reads the manifest
   (`readFileSync(SCREEN_MANIFEST_URL)` + `parseScreenManifest`), provisions each `auto` row's
   scenario (once per row: a user's session is not shared), applies its mocks, runs its recipe
   (`apps/app/e2e/capture/recipes.ts`: the prose steps as code) once per variant, with its width
-  and colour scheme set first, sets offline if
-  asked, and saves one full-page PNG per `screenVariants(manifest, row)` variant. Rows with
-  `capture: "manual"` are listed, not taken, until their setup lands. A row without a recipe fails
-  the run by name (and `e2e/capture/recipes.test.ts` in the unit tests). Flows give the order of a
-  flow strip.
-- **#999, the Claude Design screens canvas.** A sync job maps each id to a canvas frame (one frame
-  per id, the variants as its four views) and each flow to a row of frames; a new id adds a frame,
-  a removed id archives its frame. Ids are the join key, so they never change silently.
+  and colour scheme set first, sets offline if asked, and saves one PNG per
+  `screenVariants(manifest, row)` variant. Rows with `capture: "manual"` are listed, not taken,
+  until their setup lands. A row without a recipe fails the run by name (and
+  `e2e/capture/recipes.test.ts` in the unit tests). Flows give the order of a flow strip.
+- **#999, the Claude Design screens canvas.** From the artifact of a manual capture run, a sync
+  maps each id to a canvas frame (one frame per id, the variants as its four views) and each flow
+  to a row of frames; a new id adds a frame, a removed id archives its frame. Ids are the join
+  key, so they never change silently.
 
 ## Capture artifact
 
-Every capture run uploads one artifact named `screen-captures`; #999 and pull requests read the one
-of the latest successful `push` run on `master` of `.github/workflows/screen-capture.yml`. It holds
+The capture runs only by hand (Actions → Screen capture → Run workflow, with an optional `ref`:
+a branch, tag or full SHA, default `master`). Each run uploads one artifact named
+`screen-captures`, kept 30 days: the current screens to move into Claude Design (#999 uses the
+artifact of the run it is given). It holds
 `png/<id>__<theme>__<width>.png` and `index.json`, built by `buildCaptureIndex`
 (`apps/app/e2e/capture/captureModel.ts`, type `CaptureIndex`), schema version 1:
 
 | Field               | Value                                                                                                                                                                                                              |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `schemaVersion`     | `1`                                                                                                                                                                                                                |
-| `commit`, `ref`     | the captured commit (full SHA; a pull request's head) and its ref (`refs/heads/master`, or the pull request branch)                                                                                                |
+| `commit`, `ref`     | the captured commit (the full SHA the `ref` input resolved to) and that `ref` input as given (`master`, a branch, tag or SHA)                                                                                      |
 | `runId`             | the GitHub Actions run id                                                                                                                                                                                          |
 | `generatedAt`       | ISO time of the index                                                                                                                                                                                              |
 | `manifestVersion`   | the manifest's `version`                                                                                                                                                                                           |
@@ -299,7 +302,7 @@ of the latest successful `push` run on `master` of `.github/workflows/screen-cap
 | `ungrouped[]`       | the rows in no flow, in manifest order                                                                                                                                                                             |
 | screen entry        | `id`, `app`, `kind`, `parent` (or `null`), `path` (the manifest pattern, no run values), `capture` (`auto`/`manual`), `captures[]` of `{ theme, width, file }` in variant order (empty for a manual or failed row) |
 | `manual[]`          | `id`, `note` (the row's `notes`)                                                                                                                                                                                   |
-| `missing[]`         | `id`, `variant` (`{ theme, width }`, or `null` for a recipe without a row), `reason` (one sanitized line: no token, id or run id). Non-empty fails the run, so a baseline has none                                 |
+| `missing[]`         | `id`, `variant` (`{ theme, width }`, or `null` for a recipe without a row), `reason` (one sanitized line: no token, id or run id). Non-empty fails the run (after the upload)                                      |
 
 The index has no display titles for screens: #999 derives frame names from the ids.
 

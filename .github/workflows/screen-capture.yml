@@ -1,56 +1,34 @@
 name: Screen capture
 
 # Screenshots of every screen map row (docs/design-system/screens.md) in light and dark at 390 and
-# 1440 px, from the commit's code on the Vite dev server against the staging API, plus the commit's
-# site built and served by `astro preview` (#998, docs/e2e-tests.md "Screen captures"). CI-only: no
-# step runs on a developer machine.
+# 1440 px, from the chosen commit's code on the Vite dev server against the staging API, plus that
+# commit's site built and served by `astro preview` (#998, docs/e2e-tests.md "Screen captures").
+# CI-only: no step runs on a developer machine.
 #
-# - push to master: captures everything and uploads the `screen-captures` artifact (index.json and
-#   png/), the baseline that pull requests and the Claude Design refresh (#999) read; fails, after
-#   the upload, when a row is missing.
-# - pull_request touching UI, the manifest or the capture: captures the head, compares it with the
-#   latest successful master baseline and shows before/after of the changed screens in the summary.
-#
-# Not a required check: it is not listed in the ruleset (which requires only `frontend-ci`) and must
-# not be added there; a staging outage would block merges.
+# Manual only (owner decision): Actions → Screen capture → Run workflow, with an optional `ref`
+# (a branch, tag or full SHA; default `master`). It uploads the `screen-captures` artifact
+# (index.json and png/), used to move the current screens into Claude Design (#999), and fails,
+# after the upload, when a row is missing. Not a check of any pull request.
 on:
-  push:
-    branches:
-      - master
-  pull_request:
-    branches:
-      - master
-    paths:
-      - apps/app/src/**
-      - apps/site/src/**
-      - docs/design-system/screens.manifest.json
-      - apps/app/e2e/capture/**
-      - apps/app/e2e/support/**
-      - apps/app/playwright.capture.config.ts
-      - apps/app/index.html
-      - apps/app/vite.config.ts
-      - apps/site/integrations/**
-      - package.json
-      - apps/app/public/**
-      - apps/*/package.json
-      - apps/site/astro.config.*
-      - apps/site/public/**
-      - packages/tokens/**
-      - packages/i18n-content/**
-      - package-lock.json
-      - .github/workflows/screen-capture.yml
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or full commit SHA to capture
+        required: false
+        default: master
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: screen-capture-${{ github.event.pull_request.number || github.ref }}
-  # A newer push to a pull request replaces its run; runs on master are never cancelled.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # One run per ref at a time; a queued run waits, a running one is never cancelled.
+  group: screen-capture-${{ inputs.ref || 'master' }}
+  cancel-in-progress: false
 
 jobs:
-  # Fork and Dependabot pull requests get no repository secrets: the capture is then skipped (with a
-  # notice) instead of failing, as in e2e-smoke.yml.
+  # Without the staging Basic secrets (a repository or fork without them) the capture is skipped
+  # with a notice instead of failing, as in e2e-smoke.yml.
   check:
     name: check staging credentials
     runs-on: ubuntu-24.04
@@ -69,26 +47,25 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Screen capture skipped::The staging Basic secrets are not available to this run (a fork or Dependabot pull request), so the screen capture was skipped."
+            echo "::notice title=Screen capture skipped::The staging Basic secrets are not available to this run, so the screen capture was skipped."
           fi
 
-  # Trust boundary (docs/e2e-tests.md "CI"): same-repository pull request code, including its
-  # playwright.capture.config.ts and the install scripts of its lockfile, runs in this job with the
-  # staging Basic secrets in the capture, artifact-scan and purge steps. Only the two Basic secrets
-  # are used, never the Vercel bypass secret. The PNGs leave the job only after a verified purge
-  # and a credential scan; traces, videos and reports never do.
+  # Trust boundary (docs/e2e-tests.md "CI"): the code of the dispatched ref, which may be any branch
+  # of this repository, runs in this job with the staging Basic secrets in the capture,
+  # artifact-scan and purge steps, including its playwright.capture.config.ts and the install
+  # scripts of its lockfile: the same model as e2e-smoke for a same-repository pull request. Only
+  # the two Basic secrets are used, never the Vercel bypass secret. The PNGs leave the job only
+  # after a verified purge and a credential scan; traces, videos and reports never do.
   capture:
     name: capture
     needs: check
     if: needs.check.outputs.available == 'true'
     runs-on: ubuntu-24.04
-    # A hard cap above the sum of every step's own limit (80 minutes), so a slow step never takes
+    # A hard cap above the sum of every step's own limit (82 minutes), so a slow step never takes
     # the purge's time.
     timeout-minutes: 90
     permissions:
       contents: read
-    outputs:
-      uploaded: ${{ steps.upload.outcome == 'success' }}
     steps:
       # Created first, so the final purge can delete the run's users even after a cancel, a timeout
       # or a crash of the capture. Same format as createRunId().
@@ -105,13 +82,48 @@ jobs:
           fi
           echo "id=$run_id" >> "$GITHUB_OUTPUT"
           echo "E2E run id: $run_id"
+      # The input reaches the shell only through env, is checked against a strict pattern, and is
+      # resolved by the API to one full SHA, which is what is checked out and named in index.json.
+      - name: Resolve the ref
+        id: ref
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ inputs.ref || 'master' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ || "$REF" == *..* || "$REF" == *//* || "$REF" == */ ]]; then
+            echo "::error title=Invalid ref::The ref input must be a branch, tag or full commit SHA (letters, digits, '.', '_', '-', '/')."
+            exit 1
+          fi
+          encoded="$(jq -rn --arg ref "$REF" '$ref | @uri')"
+          sha="$(gh api "repos/$REPOSITORY/commits/$encoded" --jq '.sha' 2>/dev/null || true)"
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Unknown ref::The ref '$REF' does not resolve to a commit of $REPOSITORY."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Capturing $REF at $sha"
       - name: Checkout the captured commit
         timeout-minutes: 5
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          # The pull request head, not its merge commit: the PNGs show the branch as pushed.
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ steps.ref.outputs.sha }}
           persist-credentials: false
+      - name: Verify the checked-out commit
+        timeout-minutes: 1
+        env:
+          SHA: ${{ steps.ref.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse HEAD)" != "$SHA" ]]; then
+            echo "::error::The checkout is not $SHA."
+            exit 1
+          fi
       # No npm cache: every workflow of this repository sets package-manager-cache: false.
       - name: Setup Node
         timeout-minutes: 5
@@ -162,8 +174,8 @@ jobs:
           CHIPIN_CONTRACT_SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
           CHIPIN_CONTRACT_SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
           CHIPIN_E2E_RUN_ID: ${{ steps.run.outputs.id }}
-          CHIPIN_CAPTURE_COMMIT: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-          CHIPIN_CAPTURE_REF: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+          CHIPIN_CAPTURE_COMMIT: ${{ steps.ref.outputs.sha }}
+          CHIPIN_CAPTURE_REF: ${{ steps.ref.outputs.ref }}
           PLAYWRIGHT_VERSION: ${{ steps.playwright.outputs.version }}
         shell: bash
         run: |
@@ -284,8 +296,7 @@ jobs:
               print(f"::error::Credential material found in {hit}; the captures are not uploaded.")
           sys.exit(1 if hits else 0)
           PY
-      # One artifact per run with a stable name: #999 and pull requests take the one of the latest
-      # successful push run on master.
+      # One artifact per run with a stable name: #999 takes the one of the manual run it is given.
       - name: Upload the captures
         id: upload
         if: always() && steps.scan.outcome == 'success'
@@ -296,7 +307,7 @@ jobs:
           path: |
             apps/app/screen-captures/index.json
             apps/app/screen-captures/png
-          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
+          retention-days: 30
           if-no-files-found: error
           # "Re-run failed jobs" replaces the earlier attempt's captures.
           overwrite: true
@@ -360,254 +371,3 @@ jobs:
             echo "::error::The capture step ended as '$CAPTURE'."
             exit 1
           fi
-
-  # Pull requests only, after the capture uploaded (also when rows are missing). Runs no code of
-  # the pull request: it reads two artifacts as data. Changed = a different PNG file (SHA-256):
-  # the same pinned Playwright renders and encodes identical pixels to identical bytes, so a
-  # byte difference is a pixel difference unless the Playwright version differs (then noted).
-  compare:
-    name: compare with master
-    needs: capture
-    if: always() && github.event_name == 'pull_request' && needs.capture.outputs.uploaded == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      # Finds and downloads the master baseline of this workflow.
-      actions: read
-      # Reads the merge base of the pull request (the compare API).
-      contents: read
-    outputs:
-      matrix: ${{ steps.diff.outputs.matrix }}
-      has_images: ${{ steps.diff.outputs.has_images }}
-    steps:
-      - name: Download the pull request captures
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: screen-captures
-          path: ${{ runner.temp }}/after
-      # The baseline is the successful push run of this workflow on master for the pull request's
-      # merge base (where its branch left master), so the diff is the pull request's own change; its
-      # head is captured, as in e2e-smoke. When that run is missing or expired, the latest
-      # successful one (then noted). A run with a missing row failed and is never a baseline. An API
-      # error falls back to the next choice, at worst to "no baseline", never aborts the job.
-      - name: Find the master baseline
-        id: baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        shell: bash
-        run: |
-          set -uo pipefail
-          sha='^[0-9a-f]{40}$'
-          runs="repos/$REPOSITORY/actions/workflows/screen-capture.yml/runs?branch=master&event=push&status=success&per_page=1"
-          has_artifact() {
-            local count
-            [[ "$1" =~ ^[0-9]+$ ]] || return 1
-            count="$(gh api "repos/$REPOSITORY/actions/runs/$1/artifacts?name=screen-captures" \
-              --jq '[.artifacts[] | select(.expired | not)] | length' 2>/dev/null || true)"
-            [[ "$count" =~ ^[1-9][0-9]*$ ]]
-          }
-          merge_base=""
-          if [[ "$BASE_SHA" =~ $sha && "$HEAD_SHA" =~ $sha ]]; then
-            merge_base="$(gh api "repos/$REPOSITORY/compare/$BASE_SHA...$HEAD_SHA" --jq '.merge_base_commit.sha' 2>/dev/null || true)"
-          fi
-          run_id="" kind=""
-          if [[ "$merge_base" =~ $sha ]]; then
-            candidate="$(gh api "$runs&head_sha=$merge_base" --jq '.workflow_runs[0].id // empty' 2>/dev/null || true)"
-            if has_artifact "$candidate"; then run_id="$candidate" kind="base"; fi
-          fi
-          if [[ -z "$run_id" ]]; then
-            candidate="$(gh api "$runs" --jq '.workflow_runs[0].id // empty' 2>/dev/null || true)"
-            if has_artifact "$candidate"; then run_id="$candidate" kind="latest"; fi
-          fi
-          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
-          echo "kind=$kind" >> "$GITHUB_OUTPUT"
-      - name: Download the master baseline
-        if: steps.baseline.outputs.run_id != ''
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: screen-captures
-          path: ${{ runner.temp }}/before
-          run-id: ${{ steps.baseline.outputs.run_id }}
-          github-token: ${{ github.token }}
-      # Only files named png/<screen id>__<light|dark>__<390|1440>.png are read; anything else in
-      # either artifact is ignored. Every changed screen is listed by name. Up to IMAGE_LIMIT PNGs
-      # are copied (with unique names) for the `images` jobs, real changes first: changed before
-      # new, then by the row's kind (screen, state, modal; read from the head index.json), then by
-      # the largest change in file size.
-      - name: Compare the captures
-        id: diff
-        env:
-          BASE_DIR: ${{ runner.temp }}/before
-          HEAD_DIR: ${{ runner.temp }}/after
-          DIFF_DIR: ${{ runner.temp }}/screen-diff
-          BASELINE_RUN: ${{ steps.baseline.outputs.run_id }}
-          BASELINE_KIND: ${{ steps.baseline.outputs.kind }}
-          IMAGE_LIMIT: '12'
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import hashlib, json, os, re, shutil
-
-          name = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*)*__(light|dark)__(390|1440)\.png$")
-          summary = open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8")
-          output = open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8")
-          limit = int(os.environ["IMAGE_LIMIT"])
-
-          def pngs(root):
-              folder = os.path.join(root, "png")
-              found = {}
-              if not os.path.isdir(folder) or os.path.islink(folder):
-                  return found
-              for entry in os.scandir(folder):
-                  if entry.is_file(follow_symlinks=False) and name.match(entry.name):
-                      with open(entry.path, "rb") as handle:
-                          found[entry.name] = hashlib.sha256(handle.read()).hexdigest()
-              return found
-
-          def version(root):
-              try:
-                  with open(os.path.join(root, "index.json"), encoding="utf-8") as handle:
-                      value = json.load(handle).get("playwrightVersion")
-                  return value if isinstance(value, str) and re.fullmatch(r"\d+\.\d+\.\d+", value) else None
-              except (OSError, ValueError, AttributeError):
-                  return None
-
-          print("## Screen changes against master", file=summary)
-          print(file=summary)
-          if not os.environ.get("BASELINE_RUN"):
-              print("No baseline yet: no successful push run of this workflow on master has a `screen-captures` artifact. Nothing to compare; this is not a failure.", file=summary)
-              print("matrix=[]", file=output)
-              print("has_images=false", file=output)
-              raise SystemExit(0)
-
-          base, head = pngs(os.environ["BASE_DIR"]), pngs(os.environ["HEAD_DIR"])
-          changed = sorted(f for f in head if f in base and head[f] != base[f])
-          added = sorted(f for f in head if f not in base)
-          removed = sorted(f for f in base if f not in head)
-          baseline_note = "the pull request's merge base" if os.environ.get("BASELINE_KIND") == "base" else "the latest successful run (none for the pull request's merge base, so the diff may include other master changes)"
-          print(f"Baseline: master run {os.environ['BASELINE_RUN']}, {baseline_note}. {len(changed)} changed, {len(added)} new, {len(removed)} no longer captured, {len(head) - len(changed) - len(added)} unchanged.", file=summary)
-          base_version, head_version = version(os.environ["BASE_DIR"]), version(os.environ["HEAD_DIR"])
-          if base_version != head_version:
-              print(f"\n> The Playwright version differs (master {base_version}, this pull request {head_version}): its Chromium may render or encode differently, so screens may show as changed without a change in the app.", file=summary)
-          rows = [(f, "changed") for f in changed] + [(f, "new") for f in added] + [(f, "no longer captured") for f in removed]
-          if rows:
-              print("\n| Screen | Theme | Width | Change |\n| --- | --- | --- | --- |", file=summary)
-              for file, change in rows:
-                  screen, theme, width = file[:-4].split("__")
-                  print(f"| `{screen}` | {theme} | {width} | {change} |", file=summary)
-          kinds = {}
-          try:
-              with open(os.path.join(os.environ["HEAD_DIR"], "index.json"), encoding="utf-8") as handle:
-                  index = json.load(handle)
-              for screen in [s for flow in index.get("flows", []) for s in flow.get("screens", [])] + index.get("ungrouped", []):
-                  if isinstance(screen, dict) and screen.get("kind") in ("screen", "state", "modal"):
-                      kinds[str(screen.get("id"))] = screen["kind"]
-          except (OSError, ValueError, AttributeError, TypeError):
-              kinds = {}
-          rank = {"screen": 0, "state": 1, "modal": 2}
-
-          def size(root, file):
-              path = os.path.join(root, "png", file)
-              return os.path.getsize(path) if os.path.isfile(path) else 0
-
-          def order(file):
-              screen = file[:-4].split("__")[0]
-              delta = abs(size(os.environ["HEAD_DIR"], file) - size(os.environ["BASE_DIR"], file))
-              return (0 if file in base else 1, rank.get(kinds.get(screen), 3), -delta, file)
-
-          shown = sorted(changed + added, key=order)[:limit]
-          if len(changed) + len(added) > limit:
-              print(f"\nBefore/after images: {limit} below (changed before new, screens before states and modals, the largest change in file size first); the rest are only listed above. If an image does not show, open its link: the PNG artifacts need a signed-in GitHub session.", file=summary)
-          elif shown:
-              print("\nBefore/after images: one section per screen below. If an image does not show, open its link: the PNG artifacts need a signed-in GitHub session.", file=summary)
-          matrix = []
-          for file in shown:
-              screen, theme, width = file[:-4].split("__")
-              key = file[:-4]
-              target = os.path.join(os.environ["DIFF_DIR"], key)
-              os.makedirs(target, exist_ok=True)
-              shutil.copyfile(os.path.join(os.environ["HEAD_DIR"], "png", file), os.path.join(target, f"after--{file}"))
-              if file in base:
-                  shutil.copyfile(os.path.join(os.environ["BASE_DIR"], "png", file), os.path.join(target, f"before--{file}"))
-              matrix.append({"key": key, "screen": screen, "theme": theme, "width": width, "change": "changed" if file in base else "new"})
-          print(f"matrix={json.dumps(matrix)}", file=output)
-          print(f"has_images={'true' if matrix else 'false'}", file=output)
-          PY
-      - name: Upload the changed PNGs
-        if: steps.diff.outputs.has_images == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: screen-diff
-          path: ${{ runner.temp }}/screen-diff
-          retention-days: 7
-          if-no-files-found: error
-          overwrite: true
-
-  # One job per changed screen variant: GitHub renders no `data:` image in a job summary, and an
-  # unarchived artifact (`archive: false`) is a single file, so each leg uploads its before and
-  # after PNG as their own artifacts and links them (plus an <img>) in its own summary.
-  images:
-    name: before/after ${{ matrix.screen.key }}
-    needs: compare
-    if: always() && needs.compare.outputs.has_images == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
-    strategy:
-      fail-fast: false
-      max-parallel: 4
-      matrix:
-        screen: ${{ fromJSON(needs.compare.outputs.matrix) }}
-    steps:
-      - name: Download the changed PNGs
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: screen-diff
-          path: ${{ runner.temp }}/screen-diff
-      - name: Upload the before PNG
-        id: before
-        if: matrix.screen.change == 'changed'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: ${{ runner.temp }}/screen-diff/${{ matrix.screen.key }}/before--${{ matrix.screen.key }}.png
-          archive: false
-          retention-days: 7
-          if-no-files-found: error
-          overwrite: true
-      - name: Upload the after PNG
-        id: after
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: ${{ runner.temp }}/screen-diff/${{ matrix.screen.key }}/after--${{ matrix.screen.key }}.png
-          archive: false
-          retention-days: 7
-          if-no-files-found: error
-          overwrite: true
-      - name: Write the summary
-        env:
-          SCREEN: ${{ matrix.screen.screen }}
-          THEME: ${{ matrix.screen.theme }}
-          WIDTH: ${{ matrix.screen.width }}
-          BEFORE_URL: ${{ steps.before.outputs.artifact-url }}
-          AFTER_URL: ${{ steps.after.outputs.artifact-url }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          {
-            echo "### \`$SCREEN\` $THEME $WIDTH"
-            echo
-            if [[ -n "$BEFORE_URL" ]]; then
-              echo "| Before (master) | After (this pull request) |"
-              echo "| --- | --- |"
-              echo "| <img src=\"$BEFORE_URL\" width=\"360\" alt=\"before\"> | <img src=\"$AFTER_URL\" width=\"360\" alt=\"after\"> |"
-              echo
-              echo "[Before PNG]($BEFORE_URL) · [After PNG]($AFTER_URL)"
-            else
-              echo "New screen: <img src=\"$AFTER_URL\" width=\"360\" alt=\"after\">"
-              echo
-              echo "[After PNG]($AFTER_URL)"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
