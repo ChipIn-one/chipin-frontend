@@ -77,14 +77,6 @@ export const SCENARIOS: Readonly<Record<string, Provisioner>> = {
             'E2E Weekend in the mountains with the whole extended family 2026',
             members,
         );
-        await client.addEqualGroupExpense({
-            groupId,
-            payer: A,
-            participants: [A, ...members],
-            amount: 9999999.99,
-            description:
-                'E2E very long expense description that does not fit on one line at phone width',
-        });
         for (let index = 1; index <= LONG_EXTRA_EXPENSES; index += 1) {
             await client.addEqualGroupExpense({
                 groupId,
@@ -94,6 +86,15 @@ export const SCENARIOS: Readonly<Record<string, Provisioner>> = {
                 description: `E2E expense ${index}`,
             });
         }
+        // Added last, so it is the newest entry: first in the feeds, on their first page.
+        await client.addEqualGroupExpense({
+            groupId,
+            payer: A,
+            participants: [A, ...members],
+            amount: 9999999.99,
+            description:
+                'E2E very long expense description that does not fit on one line at phone width',
+        });
 
         return { users: { A }, groupId };
     },

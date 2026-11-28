@@ -38,6 +38,7 @@ import {
     SITE_STATS_BODY,
     siteJoinRewrite,
     TIME_TEXT_RULES,
+    TIME_TEXT_SKIP_SELECTOR,
 } from './captureModel';
 import { type CaptureContext, RECIPES } from './recipes';
 import { type ScenarioData, SCENARIOS } from './scenarios';
@@ -174,6 +175,23 @@ const installSiteRoutes = async (context: BrowserContext): Promise<void> => {
 // The theme class is set at load (packages/tokens theme-init script); the app also follows later
 // changes, the site does not. The scheme is emulated before the page opens, so this is quick.
 const THEME_TIMEOUT = 10_000;
+// `page.evaluate` has no timeout of its own: a page whose main thread is stuck would hang the row
+// until its test timeout, with no hint of where.
+const EVALUATE_TIMEOUT = 10_000;
+// Chromium's limit for one screenshot side is far above this; a taller page is cut here.
+const MAX_PAGE_HEIGHT = 16_000;
+
+const withTimeout = <T>(promise: Promise<T>, what: string): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+            () => reject(new Error(`${what} within ${EVALUATE_TIMEOUT / 1000} s`)),
+            EVALUATE_TIMEOUT,
+        );
+    });
+
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+};
 
 /** Waits until the page shows the emulated colour scheme: `<html class="light|dark">`. */
 const waitForTheme = async (page: Page, theme: CaptureTheme): Promise<void> => {
@@ -188,29 +206,84 @@ const waitForTheme = async (page: Page, theme: CaptureTheme): Promise<void> => {
             `the page did not apply the ${theme} theme within ${THEME_TIMEOUT / 1000} s (no '${theme}' class on <html>)`,
         );
     }
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await withTimeout(
+        page.evaluate(() => document.fonts.ready.then(() => undefined)),
+        'the fonts did not finish loading',
+    );
 };
 
 /**
- * Replaces date and time texts (relative times, dates, clock times) with fixed ones
- * (captureModel.ts `TIME_TEXT_RULES`), so a PNG does not change from run to run because of the
- * date. Whole text nodes only; the next render may put the real text back, after the PNG.
+ * Replaces date and time texts of the content (feed and activity dates, relative times) with fixed
+ * ones (captureModel.ts `TIME_TEXT_RULES`), so a PNG does not change from run to run because of
+ * the date. Whole text nodes only, and never inside a control (`TIME_TEXT_SKIP_SELECTOR`: the time
+ * format options of the settings show real examples). The next render may put the real text back,
+ * after the PNG.
  */
 const fixTimeTexts = (page: Page): Promise<void> =>
-    page.evaluate(rules => {
-        const patterns = rules.map(rule => ({
-            pattern: new RegExp(rule.source, rule.flags),
-            replacement: rule.replacement,
-        }));
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            const text = node.nodeValue?.trim() ?? '';
-            const rule = patterns.find(candidate => candidate.pattern.test(text));
-            if (rule) {
-                node.nodeValue = rule.replacement;
-            }
+    withTimeout(
+        page.evaluate(
+            ({ rules, skip }) => {
+                const patterns = rules.map(rule => ({
+                    pattern: new RegExp(rule.source, rule.flags),
+                    replacement: rule.replacement,
+                }));
+                const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                    if (node.parentElement?.closest(skip)) {
+                        continue;
+                    }
+                    const text = node.nodeValue?.trim() ?? '';
+                    const rule = patterns.find(candidate => candidate.pattern.test(text));
+                    if (rule) {
+                        node.nodeValue = rule.replacement;
+                    }
+                }
+            },
+            { rules: TIME_TEXT_RULES, skip: TIME_TEXT_SKIP_SELECTOR },
+        ),
+        'the date and time texts could not be fixed',
+    );
+
+/**
+ * The viewport for the PNG. A modal row and a feed row keep the phone or desktop window: a modal's
+ * overlay and sheet are fixed to it, and a feed loads its next page when its end comes on screen.
+ * Any other row grows the viewport to the page's height, so fixed bars (the phone tab bar) sit at
+ * the real bottom; a `fullPage` PNG would draw them where the window ended. Growing can change the
+ * height again (`100vh` blocks), so it is measured after each resize, up to three times; a height
+ * that has not settled by then falls back to the window, so the PNG stays deterministic.
+ */
+const fitViewport = async (
+    page: Page,
+    row: ScreenEntry,
+    isFeed: boolean,
+    width: CaptureWidth,
+    holdsRequests: boolean,
+): Promise<void> => {
+    const base = VIEWPORT_HEIGHT[width];
+    if (row.kind === 'modal' || isFeed) {
+        return;
+    }
+
+    let height = base;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+        const pageHeight = await withTimeout(
+            page.evaluate(() =>
+                Math.max(document.documentElement.scrollHeight, document.body.scrollHeight),
+            ),
+            'the page height could not be read',
+        );
+        const next = Math.min(Math.max(base, pageHeight), MAX_PAGE_HEIGHT);
+        if (next === height) {
+            return;
         }
-    }, TIME_TEXT_RULES);
+        height = next;
+        await page.setViewportSize({ width, height });
+        await settle(page, holdsRequests);
+    }
+
+    await page.setViewportSize({ width, height: base });
+    await settle(page, holdsRequests);
+};
 
 /** Deletes the row's PNGs of an earlier attempt, so a retry never leaves a stale one behind. */
 const removeRowPngs = async (id: string): Promise<void> => {
@@ -270,6 +343,8 @@ test.describe('screen capture', () => {
             async ({ browser, baseURL, provisioning, signIn }, testInfo) => {
                 const recipe = RECIPES[row.id];
                 const secrets: string[] = [];
+                // Named in the failure, so a timeout says where the row stopped.
+                let stage = 'setup';
                 const ownContexts: BrowserContext[] = [];
 
                 testInfo.setTimeout(rowTimeoutMs(screenVariants(manifest, row).length));
@@ -293,6 +368,7 @@ test.describe('screen capture', () => {
                         throw new Error('baseURL is not configured');
                     }
 
+                    stage = 'provisioning';
                     const scenario = await provisionScenario(row.setup.scenario, provisioning);
                     secrets.push(
                         ...[scenario.inviteToken, scenario.groupId].filter(
@@ -301,6 +377,7 @@ test.describe('screen capture', () => {
                         ...Object.values(scenario.users).map(user => user.id),
                     );
 
+                    stage = 'opening the context';
                     const page = await openRowPage(row, scenario, browser, signIn, ownContexts);
                     const context = page.context();
                     const held = new HeldRequests();
@@ -324,6 +401,7 @@ test.describe('screen capture', () => {
                         await installSiteRoutes(context);
                     }
 
+                    stage = 'prepare';
                     await recipe.prepare?.(captureContext);
                     const mocks = row.setup.mocks ?? [];
                     await installMocks(context, mocks, new URL(baseURL).origin, held);
@@ -337,21 +415,25 @@ test.describe('screen capture', () => {
                         await page.setViewportSize({ width, height: VIEWPORT_HEIGHT[width] });
                         await page.emulateMedia({ colorScheme: theme });
                         held.reset();
+                        stage = `open ${theme} ${width}`;
                         await recipe.open(captureContext);
                         if (row.setup.offline) {
+                            stage = `offline ${theme} ${width}`;
                             await context.setOffline(true);
                             await expect(visibleOne(page.getByText(/^No network/))).toBeVisible();
                         }
                         // The page's own values (the details id) leave CI only as placeholders.
                         secrets.push(...Object.values(params));
 
+                        stage = `theme ${theme} ${width}`;
                         await waitForTheme(page, theme);
                         await settle(page, holdsRequests);
+                        stage = `png ${theme} ${width}`;
+                        await fitViewport(page, row, Boolean(recipe.feed), width, holdsRequests);
                         await fixTimeTexts(page);
                         const file = captureFileName(row.id, { theme, width });
                         await page.screenshot({
                             path: path.join(CAPTURE_OUTPUT_DIR, file),
-                            fullPage: true,
                             animations: 'disabled',
                             caret: 'hide',
                             mask: masks(page, scenario),
@@ -364,7 +446,9 @@ test.describe('screen capture', () => {
                 } catch (error) {
                     // The message reaches the log, the index and the job summary: no token or id.
                     // eslint-disable-next-line preserve-caught-error -- a cause would print the unsanitized message.
-                    throw new Error(sanitizeReason(errorMessage(error), secrets, ERROR_LINES));
+                    throw new Error(
+                        sanitizeReason(`${stage}: ${errorMessage(error)}`, secrets, ERROR_LINES),
+                    );
                 } finally {
                     await Promise.all(ownContexts.map(context => context.close()));
                 }

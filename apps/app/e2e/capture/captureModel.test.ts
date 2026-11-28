@@ -21,6 +21,7 @@ import {
     rowTimeoutMs,
     sanitizeReason,
     siteJoinRewrite,
+    TIME_TEXT_SKIP_SELECTOR,
 } from './captureModel';
 
 const APP_ORIGIN = 'http://localhost:5173';
@@ -402,10 +403,15 @@ describe('fixedTimeText', () => {
         expect(fixedTimeText(' 3 minutes ago ')).toBe('5 minutes ago');
         expect(fixedTimeText('in 1 hour')).toBe('5 minutes ago');
         expect(fixedTimeText('28 November, 08:30 PM')).toBe('1 January, 12:00 PM');
-        expect(fixedTimeText('November 28, 2026')).toBe('1 January, 12:00 PM');
-        expect(fixedTimeText('28 November 2026 at 20:30')).toBe('1 January, 12:00 PM');
-        expect(fixedTimeText('20:30')).toBe('12:00 PM');
+        expect(fixedTimeText('November 28, 2026')).toBe('1 January');
+        expect(fixedTimeText('28 November 2026 at 20:30')).toBe('1 January, 12:00');
         expect(fixedTimeText('8:05 AM')).toBe('12:00 PM');
+    });
+
+    it('keeps the 12- or 24-hour format of a time (the settings examples)', () => {
+        expect(fixedTimeText('02:05 PM')).toBe('12:00 PM');
+        expect(fixedTimeText('14:05')).toBe('12:00');
+        expect(fixedTimeText('20:30')).toBe('12:00');
     });
 
     it('leaves other texts, and the stable day dividers, alone', () => {
@@ -439,5 +445,20 @@ describe('the capture time budget', () => {
         expect(rowTimeoutMs(0)).toBe(140_000);
         // 27-minute budget plus the longest row stays under the 35-minute globalTimeout.
         expect(27 * 60_000 + rowTimeoutMs(4)).toBeLessThan(35 * 60_000);
+    });
+});
+
+describe('TIME_TEXT_SKIP_SELECTOR', () => {
+    it('skips only text fields: control labels and feed links are fixed', () => {
+        document.body.innerHTML = `
+            <div role="radiogroup"><button role="radio"><span id="radio">14:05</span></button></div>
+            <a href="/activity/1"><span id="link">28 November</span></a>
+            <textarea id="field">20:30</textarea>`;
+        const closest = (id: string) =>
+            document.getElementById(id)?.closest(TIME_TEXT_SKIP_SELECTOR) ?? null;
+
+        expect(closest('radio')).toBeNull();
+        expect(closest('link')).toBeNull();
+        expect(closest('field')).not.toBeNull();
     });
 });

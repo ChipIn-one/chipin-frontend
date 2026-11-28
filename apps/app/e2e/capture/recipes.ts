@@ -4,19 +4,39 @@
 // desktop, and the site applies the theme only at load); `prepare` runs once per row, for steps
 // that write (a settlement). A row without a recipe
 // is "missing" and fails the run by name (captureModel.ts `computeRecipeCoverage`).
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 
 import type { ScreenEntry } from '../../src/test/screenManifest';
-import {
-    escapeRegExp,
-    expectExpenseDialogMembers,
-    gotoAfterGroupsList,
-    openGroupTab,
-    openGroupWithGroupsList,
-    visibleOne,
-} from '../support/ui';
+import { escapeRegExp, expectExpenseDialogMembers, openGroupTab, visibleOne } from '../support/ui';
 
 import type { ScenarioData } from './scenarios';
+
+// The groups list read of a row's first page can include the dev server compiling the app (cold
+// start of a worker), which outlasts the 20 s action timeout of the capture config.
+const GROUPS_LIST_TIMEOUT = 45_000;
+
+const isGroupsListRead = (response: Response): boolean =>
+    response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/groups';
+
+/**
+ * `gotoAfterGroupsList` of e2e/support/ui.ts with its own 45 s wait: opens `path` and resolves once
+ * the groups list (read when the session is restored) has loaded.
+ */
+const gotoAfterGroupsList = async (page: Page, path: string): Promise<void> => {
+    const groupsList = page.waitForResponse(isGroupsListRead, { timeout: GROUPS_LIST_TIMEOUT });
+    await page.goto(path);
+    const response = await groupsList;
+    await response.finished();
+
+    expect(response.ok(), 'GET /groups status').toBe(true);
+};
+
+const openGroupWithGroupsList = (page: Page, id: string): Promise<void> =>
+    gotoAfterGroupsList(page, `/group/${id}`);
+
+const isLedgerWrite = (response: Response): boolean =>
+    response.request().method() === 'POST' &&
+    new URL(response.url()).pathname === '/api/ledger/entries';
 
 export interface CaptureContext {
     page: Page;
@@ -35,6 +55,11 @@ export interface Recipe {
     prepare?: (context: CaptureContext) => Promise<void>;
     /** Once per variant: opens the row's state and waits until it is shown. */
     open: (context: CaptureContext) => Promise<void>;
+    /**
+     * The page loads its next feed page when the end of the list comes on screen: its PNG keeps
+     * the window height instead of growing to the page (which would load page after page).
+     */
+    feed?: boolean;
 }
 
 // Error states retry before they show (TanStack Query backoff), so they get a longer wait.
@@ -104,10 +129,26 @@ const scrollToNextPageError = async (page: Page): Promise<void> => {
     }).toPass({ timeout: ERROR_STATE_TIMEOUT });
 };
 
+/**
+ * Scrolls a feed down until `target` shows: a feed loads its next page near its end, and an entry
+ * of the long-content scenario may sit on a later page.
+ */
+const scrollUntilVisible = async (page: Page, target: Locator): Promise<void> => {
+    await expect(async () => {
+        if ((await target.filter({ visible: true }).count()) === 0) {
+            await page.mouse.wheel(0, 2_000);
+        }
+        await expect(visibleOne(target)).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: ERROR_STATE_TIMEOUT });
+};
+
+const LONG_DESCRIPTION = /^E2E very long expense description/;
+
 /** `/activity`, then the feed row of an entry: its details page. Records `parentActivityId`. */
 const openActivityDetails = async (context: CaptureContext, row: Locator): Promise<void> => {
     const { page } = context;
     await gotoAfterGroupsList(page, '/activity');
+    await scrollUntilVisible(page, row);
     await visibleOne(row).click();
     await expect(page).toHaveURL(/\/activity\/[^/?#]+$/);
     const parentActivityId = new URL(page.url()).pathname.split('/').pop();
@@ -140,15 +181,40 @@ const settingsDialog = (button: string | RegExp): Recipe =>
         await expect(dialog(context.page)).toBeVisible();
     });
 
+/** The friends page, a friend's "More actions" menu, then one of its items. */
+const openFriendMenuItem = async (page: Page, friend: string, item: string): Promise<void> => {
+    await gotoAfterGroupsList(page, '/friends');
+    await clickButton(page, `More actions for ${friend}`);
+    await visibleOne(page.getByRole('menuitem', { name: item })).click();
+};
+
 /** The friends page, a friend's "More actions" menu, then one of its items and its dialog. */
-const friendMenuDialog = (friend: string, item: string): Recipe =>
+const friendMenuDialog = (friend: string, item: string, prepare?: Recipe['prepare']): Recipe =>
     recipe(async context => {
-        const { page } = context;
-        await gotoAfterGroupsList(page, '/friends');
-        await clickButton(page, `More actions for ${friend}`);
-        await visibleOne(page.getByRole('menuitem', { name: item })).click();
-        await expect(dialog(page)).toBeVisible();
-    });
+        await openFriendMenuItem(context.page, friend, item);
+        await expect(dialog(context.page)).toBeVisible();
+    }, prepare);
+
+/**
+ * A direct expense with A, entered by B in the UI (the provisioning client has no direct expense):
+ * the friends page lists only direct balances (entities/users/model/friendsView.ts), and its
+ * "Settle up" menu item exists only for a friend with one. The group debt of the scenario does
+ * not count there.
+ */
+const addDirectExpenseWithA = async (context: CaptureContext): Promise<void> => {
+    const { page } = context;
+    await openFriendMenuItem(page, 'E2E A', 'Add expense');
+    const editor = dialog(page, 'Add an expense');
+    await editor.getByRole('textbox', { name: 'Amount', exact: true }).fill('20');
+    await editor.getByRole('textbox', { name: 'Description', exact: true }).fill('E2E taxi');
+    // The write has reached the server before the friends page is opened again.
+    const [response] = await Promise.all([
+        page.waitForResponse(isLedgerWrite),
+        editor.getByRole('button', { name: 'Add expense', exact: true }).click(),
+    ]);
+    expect(response.status(), 'POST /ledger/entries status').toBeLessThan(300);
+    await expect(page.getByRole('dialog', { name: 'Add an expense' })).toBeHidden();
+};
 
 /** The Add expense editor on the group page, its group's members listed. */
 const openGroupExpenseEditor = async (
@@ -172,7 +238,7 @@ const SITE_ROW: Recipe = recipe(async context => {
 });
 
 /** Screen id → recipe. Keep the keys in manifest order. */
-export const RECIPES: Readonly<Record<string, Recipe>> = {
+const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     login: showsText('Sign in with Google', false),
     'login.return-to': recipe(async ({ page }) => {
         await page.goto('/settings');
@@ -249,7 +315,8 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
     }),
     'group.long-content': recipe(async context => {
         await openGroupWithGroupsList(context.page, groupId(context));
-        await expectVisibleText(context.page, /^E2E very long expense description/);
+        await scrollUntilVisible(context.page, context.page.getByText(LONG_DESCRIPTION));
+        await context.page.evaluate(() => window.scrollTo(0, 0));
     }),
 
     'group-join': recipe(async context => {
@@ -310,7 +377,11 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
         await expectVisibleText(context.page, /^E2E expense \d+$/);
         await scrollToNextPageError(context.page);
     }),
-    'activity.long-content': showsText(/^E2E very long expense description/),
+    'activity.long-content': recipe(async context => {
+        await visitSignedIn(context);
+        await scrollUntilVisible(context.page, context.page.getByText(LONG_DESCRIPTION));
+        await context.page.evaluate(() => window.scrollTo(0, 0));
+    }),
 
     'activity-details': recipe(async context => {
         await openActivityDetails(context, dinnerRow(context.page));
@@ -355,19 +426,27 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
     }),
     'activity-details.offline': recipe(async context => {
         await openActivityDetails(context, dinnerRow(context.page));
-        await expectVisibleText(context.page, 'Updates related to this activity');
+        // The breadcrumb names the entry's kind once its history has loaded (before, offline or
+        // failed with nothing cached, it says "Activity details"): the history is then cached.
+        await expectVisibleText(context.page, 'Expense history');
     }),
     'activity-details.unavailable': recipe(visitSignedIn),
     'activity-details.invalid-id': recipe(visitSignedIn),
     'activity-details.long-content': recipe(context =>
         openActivityDetails(
             context,
-            context.page.getByRole('link').filter({ hasText: /E2E very long expense description/ }),
+            context.page.getByRole('link').filter({ hasText: LONG_DESCRIPTION }),
         ),
     ),
 
     friends: showsText('E2E B'),
-    'friends.empty': showsText('Add friends to track shared expenses and settle up easily.'),
+    // FriendInviteEmptyState is the invite onboarding (components/invite-onboarding): its rows.
+    'friends.empty': recipe(async context => {
+        await visitSignedIn(context);
+        await expect(
+            visibleOne(context.page.getByRole('button', { name: /Show QR code/ })),
+        ).toBeVisible();
+    }),
     'friends.settled': showsText('E2E B'),
     'friends.loading': holdsRead(),
     'friends.error': showsLoadError(),
@@ -407,9 +486,14 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
     'modal.create-group.validation': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, /^Create group\b/);
+        // The Create group button stays disabled without a name, so the form is never submitted
+        // empty: the required-name message shows once the name field was touched and left empty.
         const form = dialog(context.page, 'Create new group');
-        await form.locator('button[type="submit"]').click();
-        await expect(form).toBeVisible();
+        const name = form.getByRole('textbox', { name: 'Group name' });
+        await name.fill('x');
+        await name.fill('');
+        await name.blur();
+        await expect(form.getByText('Enter a group name.')).toBeVisible();
     }),
     'modal.edit-group': recipe(async context => {
         await openGroupWithGroupsList(context.page, groupId(context));
@@ -429,9 +513,13 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
         await editor.getByRole('radio', { name: 'Amounts' }).click();
     }),
     'modal.add-expense.validation': recipe(async context => {
+        // Without an amount the save stays disabled and the amount blocker shows from the start
+        // (ExpenseAmountFields, KB EXP-064): nothing to click.
         const editor = await openGroupExpenseEditor(context, 'E2E B');
-        await editor.getByRole('button', { name: 'Add expense', exact: true }).click();
-        await expect(editor).toBeVisible();
+        await expect(editor.getByText('Enter an amount greater than zero.')).toBeVisible();
+        await expect(
+            editor.getByRole('button', { name: 'Add expense', exact: true }),
+        ).toBeDisabled();
     }),
     'modal.add-expense.offline': recipe(async context => {
         await openGroupExpenseEditor(context, 'E2E B');
@@ -459,7 +547,7 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
             .click();
         await expect(dialog(context.page, 'Record payment')).toBeVisible();
     }),
-    'modal.settle-up.friend': friendMenuDialog('E2E A', 'Settle up'),
+    'modal.settle-up.friend': friendMenuDialog('E2E A', 'Settle up', addDirectExpenseWithA),
     'modal.invite-qr.group': settingsDialog(/Show QR code/),
     'modal.invite-qr.friend': recipe(async context => {
         await visitSignedIn(context);
@@ -489,3 +577,33 @@ export const RECIPES: Readonly<Record<string, Recipe>> = {
     'site.join-group': SITE_ROW,
     'site.join-group.invalid': SITE_ROW,
 };
+
+/**
+ * Rows whose page is an infinite feed (useSelfActivity, useGroupDetail, useActivityHistory and the
+ * dashboard's activity): their PNG is the phone or desktop window, see {@link Recipe.feed}.
+ */
+// Rows of those pages that show no feed: they keep the page-height PNG (members list, buttons).
+const NOT_FEED_ROWS: ReadonlySet<string> = new Set([
+    'group.balances',
+    'group.balances.settled',
+    'group.settings',
+    'group.not-found',
+    'group.invalid-id',
+    'activity-details.unavailable',
+    'activity-details.invalid-id',
+]);
+
+export const FEED_ROWS: ReadonlySet<string> = new Set(
+    Object.keys(BASE_RECIPES).filter(
+        id =>
+            /^(?:dashboard|group|activity|activity-details)(?:\.|$)/.test(id) &&
+            !NOT_FEED_ROWS.has(id),
+    ),
+);
+
+export const RECIPES: Readonly<Record<string, Recipe>> = Object.fromEntries(
+    Object.entries(BASE_RECIPES).map(([id, entry]) => [
+        id,
+        FEED_ROWS.has(id) ? { ...entry, feed: true } : entry,
+    ]),
+);

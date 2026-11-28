@@ -40,8 +40,10 @@ export default defineConfig({
     testDir: './e2e/capture',
     testMatch: 'capture.spec.ts',
     outputDir: './test-results/capture',
-    // Run id, staging pre-flight, and the verified purge with its marker, as in the e2e suite.
-    globalSetup: './e2e/support/global-setup.ts',
+    // Run id, staging pre-flight, and the verified purge with its marker, as in the e2e suite;
+    // then one signed-out browser warms the dev server up, so the first rows do not wait for Vite
+    // to compile the app.
+    globalSetup: ['./e2e/support/global-setup.ts', './e2e/capture/warmup.ts'],
     // Each row provisions its own users, so rows share no state.
     fullyParallel: true,
     forbidOnly: true,
@@ -64,6 +66,11 @@ export default defineConfig({
         // Every capture sets its own colour scheme and viewport (e2e/capture/capture.spec.ts).
         colorScheme: 'light',
         serviceWorkers: 'block',
+        // Without these a click on a missing or disabled control, a navigation or a screenshot
+        // waits until the row's timeout (about 5 minutes), twice with the retry. The groups list
+        // wait of the recipes (it can include a cold compile) has its own 45 s.
+        actionTimeout: 20_000,
+        navigationTimeout: 30_000,
         // Traces and failure screenshots would hold the run users' sessions; nothing but the
         // masked PNGs and the index leaves the job.
         trace: 'off',

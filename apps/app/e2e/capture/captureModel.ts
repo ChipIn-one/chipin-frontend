@@ -408,13 +408,16 @@ export interface TimeTextRule {
 
 const MONTH =
     '(?:January|February|March|April|May|June|July|August|September|October|November|December)';
-const CLOCK = '\\d{1,2}:\\d{2}(?:\\s?[AP]M)?';
+const CLOCK_12H = '\\d{1,2}:\\d{2}\\s?[AP]M';
+const CLOCK_24H = '\\d{1,2}:\\d{2}';
+const DATE = `(?:\\d{1,2} ${MONTH}|${MONTH} \\d{1,2})(?:,? \\d{4})?`;
 
 /**
  * Whole-text rules, first match wins: relative times (helpers/time.ts `formatRelativeTime`,
  * `Intl.RelativeTimeFormat` with `numeric: 'auto'`), dates with an optional year and time
- * (`28 November, 08:30 PM`, `November 28, 2026`), and clock times. "Today" and "Yesterday" date
- * dividers stay: they do not change between runs.
+ * (`28 November, 08:30 PM`, `November 28, 2026`), and clock times. A time keeps its format: a
+ * 12-hour one becomes `12:00 PM`, a 24-hour one `12:00` (the settings' time format options show
+ * one of each). "Today" and "Yesterday" date dividers stay: they do not change between runs.
  */
 export const TIME_TEXT_RULES: readonly TimeTextRule[] = [
     {
@@ -423,12 +426,22 @@ export const TIME_TEXT_RULES: readonly TimeTextRule[] = [
         replacement: '5 minutes ago',
     },
     {
-        source: `^(?:\\d{1,2} ${MONTH}|${MONTH} \\d{1,2})(?:,? \\d{4})?(?:,? (?:at )?${CLOCK})?$`,
+        source: `^${DATE},? (?:at )?${CLOCK_12H}$`,
         flags: 'i',
         replacement: '1 January, 12:00 PM',
     },
-    { source: `^${CLOCK}$`, flags: 'i', replacement: '12:00 PM' },
+    { source: `^${DATE},? (?:at )?${CLOCK_24H}$`, flags: 'i', replacement: '1 January, 12:00' },
+    { source: `^${DATE}$`, flags: 'i', replacement: '1 January' },
+    { source: `^${CLOCK_12H}$`, flags: 'i', replacement: '12:00 PM' },
+    { source: `^${CLOCK_24H}$`, flags: '', replacement: '12:00' },
 ];
+
+/**
+ * Text inside these is never replaced: an input's value is not a text node, and date fields are
+ * masked. Controls are not skipped: their labels (the settings' time format examples, made from
+ * the current time) are fixed like any other text, keeping their format.
+ */
+export const TIME_TEXT_SKIP_SELECTOR = 'input, textarea';
 
 /** The fixed text for a date or time text, or null when `text` is none (as the capture applies it). */
 export const fixedTimeText = (text: string): string | null => {

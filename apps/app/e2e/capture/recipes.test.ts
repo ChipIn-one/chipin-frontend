@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readScreenManifest } from './captureFiles';
 import { autoRows, computeRecipeCoverage, recipeCoverageProblems } from './captureModel';
-import { RECIPES } from './recipes';
+import { FEED_ROWS, RECIPES } from './recipes';
 import { SCENARIOS } from './scenarios';
 
 // The real manifest against the real registry (#998): a row added to
@@ -33,5 +33,16 @@ describe('capture recipes', () => {
         const known = new Set(manifest.scenarios.map(scenario => scenario.id));
 
         expect(Object.keys(SCENARIOS).filter(id => !known.has(id))).toEqual([]);
+    });
+
+    it('mark the feed rows, and only them, as feeds', () => {
+        expect(FEED_ROWS.has('activity.long-content')).toBe(true);
+        expect(FEED_ROWS.has('group.next-page-error')).toBe(true);
+        expect(FEED_ROWS.has('group-join')).toBe(false);
+        expect(
+            Object.entries(RECIPES)
+                .filter(([, entry]) => entry.feed)
+                .map(([id]) => id),
+        ).toEqual([...FEED_ROWS]);
     });
 });
