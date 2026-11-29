@@ -86,7 +86,7 @@ const GroupCoverSection = ({ group, isLoading }: Props) => {
 
             <Flex position="absolute" top="3" right="3" left="3" justify="between">
                 <Box display={{ initial: 'block', sm: 'none' }}>
-                    <BackButton />
+                    <BackButton variant="on-media" />
                 </Box>
 
                 {group && (

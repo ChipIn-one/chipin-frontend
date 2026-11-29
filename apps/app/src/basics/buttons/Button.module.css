@@ -1,0 +1,168 @@
+/*
+ * DS Button (#1035, Comp-Actions board). Values only from the `--cp-*` roles: fills T1/T2/T5b,
+ * heights T4, focus ring T9, disabled T5 (the real fill at --cp-opacity-disabled).
+ * Hover only on pointer devices; pressed is :active; focus is :focus-visible.
+ */
+.root {
+    appearance: none;
+    box-sizing: border-box;
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cp-space-2);
+    height: var(--cp-control-height);
+    margin: 0;
+    /* 20px: the board's md padding */
+    padding: 0 calc(var(--cp-space-4) + var(--cp-space-1));
+    border: 0;
+    border-radius: var(--cp-radius-control);
+    background: transparent;
+    font: var(--cp-type-body);
+    font-weight: var(--cp-font-weight-medium);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+.root[data-size='sm'] {
+    height: var(--cp-control-height-sm);
+    /* 14px: the board's sm padding */
+    padding: 0 calc(var(--cp-space-3) + var(--cp-space-1) / 2);
+    font: var(--cp-type-label);
+}
+
+/* The 44 hit area of the sm button and the link: the visual box stays, the hit box grows. */
+.root[data-size='sm']::after,
+.root[data-variant='link']::after {
+    content: '';
+    position: absolute;
+    top: min(0px, calc((100% - var(--cp-touch-target)) / 2));
+    right: 0;
+    bottom: min(0px, calc((100% - var(--cp-touch-target)) / 2));
+    left: 0;
+}
+
+.fullWidth {
+    width: 100%;
+}
+
+.icon {
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.icon > svg {
+    width: var(--cp-icon-md);
+    height: var(--cp-icon-md);
+}
+
+.root[data-size='sm'] .icon > svg {
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+.spinner {
+    animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spinner {
+        animation: none;
+    }
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Variants: rest */
+.root[data-variant='primary'] {
+    background: var(--cp-accent-solid);
+    color: var(--cp-accent-on-solid);
+}
+
+.root[data-variant='secondary'] {
+    background: var(--cp-fill-secondary);
+    color: var(--cp-text-primary);
+}
+
+.root[data-variant='tertiary'] {
+    color: var(--cp-accent-text);
+}
+
+.root[data-variant='destructive'] {
+    background: var(--cp-status-danger-solid);
+    color: var(--cp-status-danger-on-solid);
+}
+
+.root[data-variant='link'] {
+    height: auto;
+    padding: 0;
+    color: var(--cp-accent-text);
+    font: var(--cp-type-body);
+    text-decoration: underline;
+    text-underline-offset: calc(var(--cp-space-1) - 1px);
+}
+
+/* Hover: pointer devices only, never on a disabled or busy button */
+@media (hover: hover) {
+    .root[data-variant='primary']:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--cp-accent-solid-hover);
+    }
+
+    .root[data-variant='secondary']:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--cp-fill-secondary-hover);
+    }
+
+    .root[data-variant='tertiary']:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--cp-fill-hover);
+    }
+
+    .root[data-variant='destructive']:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--cp-status-danger-solid-hover);
+    }
+
+    .root[data-variant='link']:hover:not(:disabled, [aria-disabled='true']) {
+        text-decoration-thickness: 2px;
+    }
+}
+
+/* Pressed */
+.root[data-variant='primary']:active:not(:disabled, [aria-disabled='true']) {
+    background: var(--cp-accent-solid-pressed);
+}
+
+.root[data-variant='secondary']:active:not(:disabled, [aria-disabled='true']) {
+    background: var(--cp-fill-secondary-pressed);
+}
+
+.root[data-variant='tertiary']:active:not(:disabled, [aria-disabled='true']) {
+    background: var(--cp-fill-pressed);
+}
+
+.root[data-variant='destructive']:active:not(:disabled, [aria-disabled='true']) {
+    background: var(--cp-status-danger-solid-pressed);
+}
+
+/* Focus (T9): 2px ring, 2px offset */
+.root:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+/* Disabled (T5): the real fill and label at 40 %; loading keeps full strength */
+.root:disabled,
+.root[aria-disabled='true']:not([aria-busy='true']) {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.root[aria-busy='true'] {
+    cursor: progress;
+}

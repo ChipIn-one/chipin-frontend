@@ -30,6 +30,7 @@ states, accessibility and i18n, example.
 - [ProgressBar](components/progress-bar.md)
 - [ModeLogotype](components/mode-logotype.md)
 - [InAppBrowserNotice](components/in-app-browser-notice.md)
+- [Button, IconButton and Fab](components/button.md) (with `BackButton`)
 
 ## basics and components
 
@@ -50,7 +51,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `Amount`                                                                                                                     | A money amount with currency, sign and precision; all money output goes through it ([card](components/amount.md))         |
 | `AmountInput`                                                                                                                | Text field for a money amount; parses input and limits fraction digits ([card](components/amount-input.md))               |
-| `BackButton`                                                                                                                 | Icon button that goes back in history                                                                                     |
+| `BackButton`                                                                                                                 | Ghost `IconButton` that goes back in history; `on-media` over a cover ([card](components/button.md))                      |
 | `BackgroundBox`                                                                                                              | Full-height (`100vh`) page box                                                                                            |
 | `BalanceBadges`                                                                                                              | Per-currency balance badges with a show-more toggle and a loading skeleton ([card](components/balance-badges.md))         |
 | `BalanceSummaryText`                                                                                                         | "You are owed … / you owe … / settled up" sentence for per-currency balances ([card](components/balance-summary-text.md)) |
@@ -72,9 +73,12 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 
 | Name                       | Import path                              | Purpose                                                                                                   |
 | -------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `Button`                   | `basics/buttons`                         | DS button: primary, secondary, tertiary, destructive, link; md 48, sm 36 ([card](components/button.md))   |
 | `CopyButton`               | `basics/buttons`                         | Button that copies a value and confirms with a tooltip                                                    |
 | `DebtAmount`               | `basics/DebtAmount`                      | `Amount` colored by debt direction (owed/owe/settled) ([card](components/debt-amount.md))                 |
 | `Dropdown`                 | `basics/Dropdown`                        | Radix dropdown menu from items or sections (icon, hint, disabled) ([card](components/dropdown.md))        |
+| `Fab`                      | `basics/buttons`                         | Phone floating action button (56), hidden on scroll down ([card](components/button.md))                   |
+| `IconButton`               | `basics/buttons`                         | 44 x 44 icon action: ghost, neutral-soft, on-media; `aria-label` required ([card](components/button.md))  |
 | `LoadErrorEmptyState`      | `basics/empty-states`                    | `EmptyState` for a failed first load, with one `soft` Retry ([card](components/empty-state.md))           |
 | `NoDebtsEmptyState`        | `basics/empty-states`                    | `EmptyState` for "no debts" ([card](components/empty-state.md))                                           |
 | `NoDirectFriendEmptyState` | `basics/empty-states`                    | `EmptyState` for a direct expense with no mutual known user (EXP-067) ([card](components/empty-state.md)) |
@@ -88,7 +92,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 
 | Name                          | Import path                      | Purpose                                                                         |
 | ----------------------------- | -------------------------------- | ------------------------------------------------------------------------------- |
-| `AddExpenseButton`            | `components/AddExpenseButton`    | The global "add expense" button (mobile, desktop, sidebar forms)                |
+| `AddExpenseButton`            | `components/AddExpenseButton`    | Add expense: phone FAB; header, sidebar primary ([card](components/button.md))  |
 | `AuthButtons`                 | `components/AuthButtons`         | Social sign-in button (Google), with the in-app browser notice                  |
 | `CurrencySelect`              | `components/CurrencySelect`      | Searchable currency picker                                                      |
 | `Footer`                      | `components/Footer`              | Public pages footer with logo and media links                                   |

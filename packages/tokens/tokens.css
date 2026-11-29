@@ -133,6 +133,8 @@
     --cp-row-height: 48px;
     --cp-row-height-2: 64px;
     --cp-bar-height: 56px;
+    /* The floating action button (FAB, #1035): 56 x 56 */
+    --cp-fab-size: 56px;
 
     /* Icon sizes: ICON_SIZE in theme.ts for the lucide `size` prop */
     --cp-icon-sm: 16px;
@@ -209,6 +211,7 @@
     --cp-fill-pressed: var(--olive-a3);
     --cp-fill-secondary: var(--olive-a4);
     --cp-fill-secondary-hover: var(--olive-a5);
+    --cp-fill-secondary-pressed: var(--olive-a6);
     --cp-fill-scrim: var(--olive-a9);
 
     /* Accent (also selected items: jade selection merged into grass) */
