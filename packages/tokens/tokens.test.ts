@@ -12,8 +12,8 @@ import {
     BRAND_MARK_COLORS,
     BREAKPOINTS,
     CATEGORY_PALETTE,
+    COMPONENT_SCALES,
     ICON_SIZE,
-    LEGACY_PALETTES,
     PROP_COLOR,
     RADIX_PALETTES,
     RADIX_THEME,
@@ -300,8 +300,8 @@ describe('1. RADIX_PALETTES', () => {
 });
 
 describe('1b. RADIX_PALETTES composition', () => {
-    test('equals the role scales, the category palette and the legacy palettes', () => {
-        const union = new Set<string>([...ROLE_SCALES, ...CATEGORY_PALETTE, ...LEGACY_PALETTES]);
+    test('equals the role scales, the category palette and the component-only scales', () => {
+        const union = new Set<string>([...ROLE_SCALES, ...CATEGORY_PALETTE, ...COMPONENT_SCALES]);
         expect([...union].sort()).toEqual([...RADIX_PALETTES].sort());
     });
 
@@ -316,12 +316,11 @@ describe('1b. RADIX_PALETTES composition', () => {
         expect([...new Set(colors)].sort()).toEqual([...CATEGORY_PALETTE].sort());
     });
 
-    test('a legacy palette is still used and is no role or category scale', () => {
-        const used = new Set(appSources().flatMap(paletteLiterals));
-        for (const name of LEGACY_PALETTES) {
-            expect(used.has(name), name).toBe(true);
-            expect([...ROLE_SCALES, ...CATEGORY_PALETTE] as string[]).not.toContain(name);
-        }
+    test('COMPONENT_SCALES are the component-block scales that are no role or category scale', () => {
+        const shared = new Set<string>([...ROLE_SCALES, ...CATEGORY_PALETTE]);
+        expect(
+            referencedScales(componentDeclarations(TOKENS_CSS)).filter(name => !shared.has(name)),
+        ).toEqual([...COMPONENT_SCALES].sort());
     });
 });
 

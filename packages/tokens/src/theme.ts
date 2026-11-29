@@ -73,7 +73,6 @@ export const RADIX_PALETTES = [
     'blue',
     'brown',
     'crimson',
-    'cyan',
     'gold',
     'grass',
     'green',
@@ -117,11 +116,11 @@ export const CATEGORY_PALETTE = [
 ] as const;
 
 /**
- * Legacy: palettes still used directly in apps/site (`var(--<palette>-N)`) but by no role or
- * category; apps/app/src takes `PROP_COLOR` roles since #1007 (lint `prop-color-roles`). They go
- * when the site moves to roles; `jade` also stays for `--cp-avatar-placeholder-from`.
+ * Scales only the component block of tokens.css references, by no role or category:
+ * `jade` for `--cp-avatar-placeholder-from`. The legacy site palettes went with #217 (cyan
+ * removed; the site uses `--cp-*` roles only).
  */
-export const LEGACY_PALETTES = ['cyan', 'jade'] as const;
+export const COMPONENT_SCALES = ['jade'] as const;
 
 /**
  * The only brand hex outside tokens.css (D23): the PWA manifest, `<meta name="theme-color">`
