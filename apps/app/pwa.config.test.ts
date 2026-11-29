@@ -5,12 +5,14 @@ import path from 'node:path';
 import { BRAND_COLORS } from '@chipin/tokens/theme';
 import { describe, expect, test } from 'vitest';
 
-import { APP_SHELL, buildPwaOptions } from './pwa.config.ts';
+import { APP_SHELL, buildPwaOptions, PWA_ICON_VERSION, versionedIconUrl } from './pwa.config.ts';
 import { PWA_FAVICON_SIZES } from './pwa-assets.config.ts';
 import { PRIVATE_SPA_NAVIGATION_ALLOWLIST } from './scripts/private-spa-navigation.ts';
 
 const options = buildPwaOptions({ appName: 'ChipIn' });
 const { manifest, workbox } = options;
+const indexHtml = readFileSync(path.join(import.meta.dirname, 'index.html'), 'utf8');
+const manifestIconSources = ((manifest && manifest.icons) || []).map(icon => icon.src);
 
 describe('buildPwaOptions: the table of spec 04 §2.11', () => {
     test('the worker is dist/sw.js at /sw.js with scope /', () => {
@@ -52,25 +54,28 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
             short_name: 'ChipIn DEV',
         });
         expect(manifest && manifest.icons?.map(icon => icon.src)).toEqual([
-            '/pwa-64x64.png',
-            '/apple-touch-icon-180x180.png',
-            '/pwa-192x192.png',
-            '/pwa-512x512.png',
-            '/maskable-icon-512x512.png',
-            '/favicon.ico',
-            '/favicon.svg',
+            '/pwa-64x64.png?v=2',
+            '/apple-touch-icon-180x180.png?v=2',
+            '/pwa-192x192.png?v=2',
+            '/pwa-512x512.png?v=2',
+            '/maskable-icon-512x512.png?v=2',
+            '/favicon.ico?v=2',
+            '/favicon.svg?v=2',
         ]);
-        expect(options.includeManifestIcons).toBe(true);
+        // #1040: vite-plugin-pwa cannot find a versioned `src` in publicDir; globPatterns precache.
+        expect(options.includeManifestIcons).toBe(false);
     });
 
     test('favicon.ico declares the sizes it holds, in the manifest and in index.html', () => {
         const sizes = PWA_FAVICON_SIZES.map(size => `${size}x${size}`).join(' ');
-        const indexHtml = readFileSync(path.join(import.meta.dirname, 'index.html'), 'utf8');
 
-        expect(manifest && manifest.icons?.find(icon => icon.src === '/favicon.ico')?.sizes).toBe(
-            sizes,
+        expect(
+            manifest &&
+                manifest.icons?.find(icon => icon.src === versionedIconUrl('/favicon.ico'))?.sizes,
+        ).toBe(sizes);
+        expect(indexHtml).toContain(
+            `<link rel="icon" href="${versionedIconUrl('/favicon.ico')}" sizes="${sizes}" />`,
         );
-        expect(indexHtml).toContain(`<link rel="icon" href="/favicon.ico" sizes="${sizes}" />`);
     });
 
     test('precache patterns, the app shell fallback and its private allowlist', () => {
@@ -78,6 +83,54 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
         expect(workbox?.globPatterns).toEqual(['**/*.{js,css,html,svg,png,webp,ico}']);
         expect(workbox?.navigateFallback).toBe(APP_SHELL);
         expect(workbox?.navigateFallbackAllowlist).toBe(PRIVATE_SPA_NAVIGATION_ALLOWLIST);
+    });
+});
+
+// #1040: the icons keep their file names, so only a new URL makes browsers and the Android WebAPK
+// minter fetch a new icon set.
+describe('every PWA icon URL carries the version suffix (#1040)', () => {
+    const suffix = `?v=${PWA_ICON_VERSION}`;
+    const iconLinks = [...indexHtml.matchAll(/<link\b[^>]*>/g)]
+        .map(([tag]) => ({
+            rel: /\brel="([^"]*)"/.exec(tag)?.[1],
+            href: /\bhref="([^"]*)"/.exec(tag)?.[1],
+        }))
+        .filter(({ rel }) => rel === 'icon' || rel === 'apple-touch-icon');
+
+    test('the version is 2, the icon set of #1037', () => {
+        expect(PWA_ICON_VERSION).toBe('2');
+        expect(versionedIconUrl('/pwa-192x192.png')).toBe('/pwa-192x192.png?v=2');
+    });
+
+    test('every manifest icon src ends with the version suffix', () => {
+        expect(manifestIconSources).toHaveLength(7);
+        for (const src of manifestIconSources) {
+            expect(src).toMatch(/^\/[^?]+\?v=\d+$/);
+            expect(src.endsWith(suffix)).toBe(true);
+        }
+    });
+
+    test('every icon and apple-touch-icon link in index.html ends with the version suffix', () => {
+        expect(iconLinks.map(({ rel }) => rel)).toEqual(['icon', 'icon', 'apple-touch-icon']);
+        for (const { href } of iconLinks) {
+            expect(href?.endsWith(suffix)).toBe(true);
+        }
+    });
+
+    test('index.html links the same icon files as the manifest', () => {
+        for (const { href } of iconLinks) {
+            expect(manifestIconSources).toContain(href);
+        }
+    });
+
+    test('the versioned icon files stay precached by the Workbox glob patterns', () => {
+        expect(workbox?.globPatterns).toEqual(['**/*.{js,css,html,svg,png,webp,ico}']);
+    });
+
+    test('a versioned icon request is answered from the precache: `v` is an ignored parameter', () => {
+        const ignored = workbox?.ignoreURLParametersMatching ?? [];
+        expect(ignored.map(String)).toEqual(expect.arrayContaining(['/^utm_/', '/^fbclid$/']));
+        expect(ignored.some(pattern => pattern.test('v'))).toBe(true);
     });
 });
 

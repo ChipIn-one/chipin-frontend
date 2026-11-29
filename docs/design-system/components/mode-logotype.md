@@ -12,16 +12,18 @@ badge. Approved design: ChipIn-one/chipin-frontend#1037 (canvas "Short logo, hor
 Three forward-leaning rounded pills that form a C: green top and bottom, gold in the middle. The
 sources live only in `packages/tokens/assets/` (viewBox `0 0 100 100`):
 
-| Asset                | Geometry                                                                                                                                           | Use                                                                              |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `logo.svg`           | `translate(8.4 0) skewX(-12)`; pills h 18 r 9: top x 32-84 yc 28, middle x 16-62 yc 50, bottom x 32-84 yc 72                                       | The mark above 32 px (site header, OG image, app icons)                          |
-| `logo-small.svg`     | Pixel-snapped small master: `translate(10.6 0) skewX(-12)`; pills h 25 r 12.5: top x 34-80 yc 18.75, middle x 14-56 yc 50, bottom x 34-80 yc 81.25 | The mark at 32 px or smaller (this lockup, the site footer)                      |
-| `favicon.svg`        | The small master with fixed fills; the gold switches under `prefers-color-scheme: dark`                                                            | Browser tab icon (app and site), the source of `favicon.ico` (16, 32 and 48 px)  |
-| `app-icon.svg`       | Full-bleed green tile, the main mark white + on-dark gold at 58% (`translate(21 21) scale(0.58)`)                                                  | PWA icons 64/192/512 and the Android maskable 512 (inside the 66 dp safe circle) |
-| `app-icon-apple.svg` | The same tile at 62% (`translate(19 19) scale(0.62)`)                                                                                              | iOS `apple-touch-icon-180x180.png`                                               |
+| Asset                | Geometry                                                                                                                                           | Use                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `logo.svg`           | `translate(8.4 0) skewX(-12)`; pills h 18 r 9: top x 32-84 yc 28, middle x 16-62 yc 50, bottom x 32-84 yc 72                                       | The mark above 24 px (this lockup and the site header at 40 px, the site footer at 28 px, OG image, app icons) |
+| `logo-small.svg`     | Pixel-snapped small master: `translate(10.6 0) skewX(-12)`; pills h 25 r 12.5: top x 34-80 yc 18.75, middle x 14-56 yc 50, bottom x 34-80 yc 81.25 | The mark at 24 px or smaller only (#1040)                                                                      |
+| `favicon.svg`        | The small master with fixed fills; the gold switches under `prefers-color-scheme: dark`                                                            | Browser tab icon (app and site), the source of `favicon.ico` (16, 32 and 48 px)                                |
+| `app-icon.svg`       | Full-bleed green tile, the main mark white + on-dark gold at 58% (`translate(21 21) scale(0.58)`)                                                  | PWA icons 64/192/512 and the Android maskable 512 (inside the 66 dp safe circle)                               |
+| `app-icon-apple.svg` | The same tile at 62% (`translate(19 19) scale(0.62)`)                                                                                              | iOS `apple-touch-icon-180x180.png`                                                                             |
 
-- **The ≤32 px rule:** at 32 px or smaller use `logo-small.svg` (or `favicon.svg`); the plain
-  mark reads as "≡" there.
+- **The ≤24 px rule (#1040, was ≤32 px):** the small master `logo-small.svg` (or `favicon.svg`) is
+  only for 24 px and below, where the plain mark reads as "≡"; above 24 px always use `logo.svg`,
+  so the app and the site show one mark. The exception: the favicon files (`favicon.svg`,
+  `favicon.ico` at 16, 32 and 48 px) use the small master at every size.
 - **Optical centring:** the main mark uses `translate(8.4 0)`, not the `10.6` of the Issue: the
   owner's correction of 2026-11-29 puts the skewed ink (bbox and centroid) at x = 50. The small
   master keeps `10.6`.
@@ -69,7 +71,7 @@ Owner decision of 2026-11-29.
 - **App bar rule:** the top-left of the app bar always shows the lockup (mark + wordmark), at
   every width; never the bare mark. This replaces the #971 rule "below `sm` only the name hides".
 - The site (`apps/site`) does not need the mode: it uses `@chipin/tokens/assets/logo.svg` (header,
-  40 px) and `logo-small.svg` (footer, 28 px) as `<img>`.
+  40 px; footer, 28 px) as `<img>`.
 - Switching mode: `ViewModeSwitch`; this component only shows it.
 
 ## Props
@@ -81,10 +83,10 @@ Source: [`components/mode-logotype/ModeLogotype.tsx`](../../../apps/app/src/comp
 | `isSoloMode`         | `boolean` | required | Solo (violet) or group (grass) badge     |
 | `isModeBadgeVisible` | `boolean` | `true`   | Show the mode badge next to the wordmark |
 
-Layout: the mark at 32 px (`logo-small.svg`), the wordmark "Chip" (`--cp-text-primary`) + "In"
-(`--cp-brand-mark-green`) in bold Radix `Text size="6"`, then the badge. The mode signal is only
-the badge (`PROP_COLOR.solo` violet or `PROP_COLOR.accent` grass); the mark and the wordmark keep
-the brand colours in both modes.
+Layout: the mark at 40 px (`logo.svg`, the site header size, #1040), the wordmark "Chip"
+(`--cp-text-primary`) + "In" (`--cp-brand-mark-green`) in bold Radix `Text size="6"`, then the
+badge. The mode signal is only the badge (`PROP_COLOR.solo` violet or `PROP_COLOR.accent` grass);
+the mark and the wordmark keep the brand colours in both modes.
 
 ## States
 

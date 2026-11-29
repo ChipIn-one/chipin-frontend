@@ -1,5 +1,5 @@
 <svg width="1024" height="1024" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <!-- 3 Leaning (#1037): the main mark, used above 32 px; 32 px and smaller use logo-small.svg. translate(8.4) centres the skewed ink optically (bbox and centroid at x=50). -->
+  <!-- 3 Leaning (#1037): the main mark, used above 24 px; 24 px and smaller use logo-small.svg (#1040). translate(8.4) centres the skewed ink optically (bbox and centroid at x=50). -->
   <g transform="translate(8.4 0) skewX(-12)">
     <path d="M41 19H75A9 9 0 0 1 75 37H41A9 9 0 0 1 41 19Z" fill="var(--logo-primary-color, #009C4F)"/>
     <path d="M25 41H53A9 9 0 0 1 53 59H25A9 9 0 0 1 25 41Z" fill="var(--logo-secondary-color, #B88300)"/>
