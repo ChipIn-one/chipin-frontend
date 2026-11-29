@@ -23,7 +23,8 @@ interface Props {
 // Its own component, so only the FAB listens to the scroll.
 const AddExpenseFab = ({ label, onClick }: { label: string; onClick: () => void }) => {
     const isScrolledDown = useHideOnScrollDown();
-    // A focused FAB never slides away: hiding it would drop the keyboard focus mid-scroll.
+    // A keyboard-focused FAB never slides away: hiding it would drop the focus mid-scroll. Only
+    // :focus-visible counts, so a tap (Android focuses it; the dialog returns focus) still hides.
     const [hasFocus, setHasFocus] = useState(false);
 
     return (
@@ -31,7 +32,7 @@ const AddExpenseFab = ({ label, onClick }: { label: string; onClick: () => void 
             aria-label={label}
             icon={<PlusIcon />}
             isHidden={isScrolledDown && !hasFocus}
-            onFocus={() => setHasFocus(true)}
+            onFocus={event => setHasFocus(event.currentTarget.matches(':focus-visible'))}
             onBlur={() => setHasFocus(false)}
             onClick={onClick}
         />

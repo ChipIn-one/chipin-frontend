@@ -61,11 +61,11 @@ props (`onClick`, `type`, `form`, `ref`, `aria-*`, …); `type` defaults to `but
 | `fullWidth`   | `boolean`                                                           | `false`  | Takes the container width                                              |
 | `loading`     | `boolean`                                                           | `false`  | Spinner in the icon slot, `aria-busy`, clicks ignored; focus kept      |
 | `disabled`    | `boolean`                                                           | `false`  | Native `disabled` (`aria-disabled` and out of the tab order `asChild`) |
+| `asChild`     | `boolean`                                                           | `false`  | Renders its one child (a router `Link`, an `<a href>`) with the look   |
 
 `loading` wins over `disabled`: a loading button is never natively disabled (it keeps the focus),
 it is `aria-disabled` and `aria-busy` and drawn at full strength, not at `--cp-opacity-disabled`.
 The icon slot sizes any `svg` inside it, also one a caller wraps (a rotating chevron).
-| `asChild` | `boolean` | `false` | Renders its one child (a router `Link`, an `<a href>`) with the look |
 
 ### IconButton
 

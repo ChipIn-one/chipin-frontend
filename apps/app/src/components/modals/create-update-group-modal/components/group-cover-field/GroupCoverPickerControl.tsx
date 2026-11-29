@@ -34,6 +34,10 @@ const GroupCoverPickerControl = ({ isOverlay = false, isSaving, onCoverChange }:
                 title={isBlocked ? undefined : t('modal.cover.action')}
                 // Blocked, the file input is disabled: the label takes focus for the tooltip.
                 tabIndex={isBlocked ? 0 : undefined}
+                // Blocked, the focusable label needs its own name and role (the input is disabled).
+                role={isBlocked ? 'button' : undefined}
+                aria-label={isBlocked ? t('modal.cover.action') : undefined}
+                aria-disabled={isBlocked || undefined}
                 data-online-only={isBlocked ? ONLINE_ONLY_ACTIONS.groupCover : undefined}
             >
                 <ImageUpIcon aria-hidden />
