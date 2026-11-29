@@ -139,3 +139,18 @@ export const BRAND_COLORS = {
     pwaThemeColor: '#3e9b4f',
     pwaBackgroundColor: '#ffffff',
 } as const;
+
+/**
+ * The 3 Leaning mark colours (#1037), the same hex as `--cp-brand-mark-*` in tokens.css: the
+ * SVG sources in `assets/` (logo, favicon, app icons) and the site OG image hold these literals.
+ * `gold` is for white and light grounds (3.34:1 on white), `goldOnDark` for the green tile and
+ * dark grounds; on the green tile (`green`) the green pills are `onTile`. `ink` is the wordmark
+ * "Chip" on a light banner.
+ */
+export const BRAND_MARK_COLORS = {
+    green: '#009C4F',
+    gold: '#B88300',
+    goldOnDark: '#F5B700',
+    onTile: '#FFFFFF',
+    ink: '#111210',
+} as const;

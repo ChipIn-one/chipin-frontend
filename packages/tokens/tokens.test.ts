@@ -8,6 +8,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
     BRAND_COLORS,
+    BRAND_MARK_COLORS,
     BREAKPOINTS,
     CATEGORY_PALETTE,
     ICON_SIZE,
@@ -37,7 +38,17 @@ const TOKENS_CSS = read(join(PACKAGE_DIR, 'tokens.css'));
 const RADIX_COLORS_CSS = read(join(PACKAGE_DIR, 'src/radix-colors.css'));
 const scaleCss = (scale: string): string => read(join(RADIX_COLORS_DIR, `${scale}.css`));
 
-const LITERAL_EXCEPTIONS = ['--cp-brand-loader', '--cp-media-on', '--cp-media-scrim'];
+const ASSETS_DIR = join(PACKAGE_DIR, 'assets');
+const LITERAL_EXCEPTIONS = [
+    '--cp-brand-loader',
+    '--cp-brand-mark-green',
+    '--cp-brand-mark-gold',
+    '--cp-media-on',
+    '--cp-media-scrim',
+];
+/** The selector list of the dark override block and the only tokens it may override. */
+const DARK_SELECTORS = '.dark, .dark-theme';
+const DARK_OVERRIDES = ['--cp-brand-mark-gold'];
 const HEX_LITERAL = /^#[0-9a-f]{6}$/i;
 const COLOR_LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklch|oklab|color)\(/i;
 // Tokens that are not colors; every other `--cp-*` is a color role.
@@ -45,7 +56,7 @@ const NON_COLOR =
     /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing)-|gutter$|touch-target$|focus-ring-(?:width|offset)$)/;
 // The component block holds only these tokens (one component each); the roles block none.
 const COMPONENT_TOKEN =
-    /^--cp-(?:logo-mode-|invite-glow$|subevents-divider$|nav-highlight|fab-border|avatar-placeholder-|auth-illustration-glow$)/;
+    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|fab-border|avatar-placeholder-|auth-illustration-glow$)/;
 // A color role is exactly one scale step (or another `--cp-*` token).
 const COLOR_ROLE_VALUE = /^var\(--(?:cp-[a-z0-9-]+|[a-z]+-a?\d+)\)$/;
 
@@ -81,6 +92,14 @@ const topLevelSelectors = (css: string): string[] =>
 const topLevelHeads = (css: string): string[] =>
     [...stripComments(css).matchAll(/^(@media [^{]*?|[^\s@}][^{]*?)\s*\{/gm)].map(
         match => match[1] ?? '',
+    );
+
+/** The declarations of the top-level `.dark, .dark-theme` override block. */
+const darkDeclarations = (css: string): Map<string, string> =>
+    new Map(
+        [...stripComments(css).matchAll(/\}\s*\.dark,\s*\.dark-theme\s*\{([^}]*)\}/g)].flatMap(
+            match => cpEntries(match[1] ?? ''),
+        ),
     );
 
 /** The declarations of every main block: primitives and roles, then component tokens. */
@@ -425,6 +444,44 @@ describe('3. brand colors', () => {
     });
 });
 
+describe('3a. brand mark colors (#1037)', () => {
+    const hexes = (source: string): string[] =>
+        [...source.matchAll(/#[0-9a-f]{6}\b/gi)].map(match => (match[0] ?? '').toUpperCase());
+
+    test('--cp-brand-mark-* equal BRAND_MARK_COLORS; the dark gold is goldOnDark', () => {
+        const main = mainDeclarations(TOKENS_CSS);
+        expect(main.get('--cp-brand-mark-green')?.toUpperCase()).toBe(BRAND_MARK_COLORS.green);
+        expect(main.get('--cp-brand-mark-gold')?.toUpperCase()).toBe(BRAND_MARK_COLORS.gold);
+        expect(darkDeclarations(TOKENS_CSS).get('--cp-brand-mark-gold')?.toUpperCase()).toBe(
+            BRAND_MARK_COLORS.goldOnDark,
+        );
+    });
+
+    test('the SVG sources in assets/ use only BRAND_MARK_COLORS', () => {
+        const allowed: string[] = Object.values(BRAND_MARK_COLORS);
+        const files = readdirSync(ASSETS_DIR).filter(file => file.endsWith('.svg'));
+        expect(files.length).toBeGreaterThan(0);
+        for (const file of files) {
+            const colors = hexes(read(join(ASSETS_DIR, file)));
+            expect(colors.length, file).toBeGreaterThan(0);
+            expect(
+                colors.filter(color => !allowed.includes(color)),
+                file,
+            ).toEqual([]);
+        }
+    });
+
+    test('the marks theme through --logo-primary-color/--logo-secondary-color', () => {
+        for (const file of ['logo.svg', 'logo-small.svg']) {
+            const source = read(join(ASSETS_DIR, file));
+            expect(source, file).toContain(`var(--logo-primary-color, ${BRAND_MARK_COLORS.green})`);
+            expect(source, file).toContain(
+                `var(--logo-secondary-color, ${BRAND_MARK_COLORS.gold})`,
+            );
+        }
+    });
+});
+
 describe('3b. theme.ts constants', () => {
     test('each PROP_COLOR role is the scale of its --cp-* tokens', () => {
         const ROLE_TOKENS: Partial<Record<keyof typeof PROP_COLOR, string>> = {
@@ -503,15 +560,26 @@ describe('3c. layout and blocks', () => {
         );
     });
 
-    test('every top-level block has the selector list of the first; the gutter block follows the main blocks', () => {
+    test('every top-level block but the dark overrides has the selector list of the first; the dark and gutter blocks follow the main blocks', () => {
         const selectors = topLevelSelectors(TOKENS_CSS);
-        expect(selectors.length).toBe(4);
-        expect(new Set(selectors).size).toBe(1);
+        expect(selectors.length).toBe(5);
+        expect(selectors.filter(selector => selector === DARK_SELECTORS)).toHaveLength(1);
+        expect(new Set(selectors.filter(selector => selector !== DARK_SELECTORS)).size).toBe(1);
         const heads = topLevelHeads(TOKENS_CSS);
         const gutter = heads.findIndex(head => head.startsWith('@media (min-width:'));
+        const dark = heads.findIndex(head => head.replace(/\s+/g, ' ') === DARK_SELECTORS);
         const lastMain = heads.map(head => head.startsWith(':root')).lastIndexOf(true);
-        expect(gutter).toBeGreaterThan(lastMain);
         expect(lastMain).toBe(1);
+        expect(dark).toBe(lastMain + 1);
+        expect(gutter).toBeGreaterThan(dark);
+    });
+
+    test('the dark block overrides only DARK_OVERRIDES, each declared in a main block', () => {
+        const dark = darkDeclarations(TOKENS_CSS);
+        expect([...dark.keys()]).toEqual(DARK_OVERRIDES);
+        for (const name of DARK_OVERRIDES) {
+            expect(mainDeclarations(TOKENS_CSS).has(name), name).toBe(true);
+        }
     });
 
     test('negative: a block with another selector list is reported', () => {

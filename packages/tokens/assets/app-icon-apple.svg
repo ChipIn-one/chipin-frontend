@@ -1,0 +1,11 @@
+<svg width="1024" height="1024" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  <!-- 3 Leaning (#1037): the app icon source, full-bleed green tile, the main mark in white and on-dark gold at 62% (iOS apple-touch-icon). -->
+  <rect width="100" height="100" fill="#009C4F"/>
+  <g transform="translate(19 19) scale(0.62)">
+    <g transform="translate(8.4 0) skewX(-12)">
+      <path d="M41 19H75A9 9 0 0 1 75 37H41A9 9 0 0 1 41 19Z" fill="#FFFFFF"/>
+      <path d="M25 41H53A9 9 0 0 1 53 59H25A9 9 0 0 1 25 41Z" fill="#F5B700"/>
+      <path d="M41 63H75A9 9 0 0 1 75 81H41A9 9 0 0 1 41 63Z" fill="#FFFFFF"/>
+    </g>
+  </g>
+</svg>

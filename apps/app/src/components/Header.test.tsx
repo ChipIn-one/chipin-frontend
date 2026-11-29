@@ -16,7 +16,7 @@ import { Header } from './Header';
 
 import 'i18n/index';
 
-vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
+vi.mock('@chipin/tokens/assets/logo-small.svg?react', () => ({
     default: () => <svg aria-hidden />,
 }));
 vi.mock('assets/google-icon.svg?react', () => ({
@@ -124,7 +124,8 @@ test('hides the mode badge when signed out', () => {
         </MemoryRouter>,
     );
 
-    expect(screen.getByText(PROJECT_NAME)).toBeTruthy();
+    expect(screen.getByRole('link', { name: PROJECT_NAME })).toBeTruthy();
+    expect(screen.getByText('Chip').textContent).toBe('ChipIn');
     expect(screen.queryByText('Group')).toBeNull();
     expect(screen.queryByText('Solo')).toBeNull();
 });

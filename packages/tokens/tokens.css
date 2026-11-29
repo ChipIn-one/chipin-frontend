@@ -6,9 +6,10 @@
  *   never `--accent-*` or `--gray-*`: those exist only inside `.radix-themes`, and a custom
  *   property on `:root` that references a missing variable is invalid.
  * - Raw color literals live only here and only for the D23 exceptions:
- *   `--cp-brand-loader`, `--cp-media-on`, `--cp-media-scrim`.
- * - Light/dark comes from the scales themselves (they switch on `.dark`/`.dark-theme`), so
- *   there is no dark override block; add one only for a value that differs by more than that.
+ *   `--cp-brand-loader`, `--cp-brand-mark-green`, `--cp-brand-mark-gold`, `--cp-media-on`,
+ *   `--cp-media-scrim`.
+ * - Light/dark comes from the scales themselves (they switch on `.dark`/`.dark-theme`); the
+ *   dark override block holds only the literals that differ by theme (the mark gold, #1037).
  * - Two rule blocks with the same selector list: primitives and roles first, then component
  *   tokens. A component token references a role when its value equals one; new ones are added
  *   by the design-phase PR that migrates their file.
@@ -144,6 +145,9 @@
     /* Brand */
     --cp-brand-primary: var(--grass-9);
     --cp-brand-loader: #80c837;
+    /* The 3 Leaning mark (#1037): its own hex, no Radix step; the gold switches in the dark block */
+    --cp-brand-mark-green: #009c4f;
+    --cp-brand-mark-gold: #b88300;
 
     /* Text */
     --cp-text-primary: var(--olive-12);
@@ -221,9 +225,6 @@
 .light-theme,
 .dark,
 .dark-theme {
-    /* Mode logotype */
-    --cp-logo-mode-primary: var(--cp-mode-solo-solid);
-    --cp-logo-mode-secondary: var(--cp-mode-solo-text);
     /* Invite onboarding card glow */
     --cp-invite-glow: var(--green-a4);
     /* Activity sub-events details row divider */
@@ -239,6 +240,13 @@
     --cp-avatar-placeholder-from: var(--jade-7);
     --cp-avatar-placeholder-to: var(--mint-7);
     --cp-auth-illustration-glow: var(--grass-a5);
+}
+
+/* Dark overrides: only the literals that differ by theme (a scale step switches by itself) */
+.dark,
+.dark-theme {
+    /* The mark gold on dark grounds (#1037) */
+    --cp-brand-mark-gold: #f5b700;
 }
 
 /* From sm (BREAKPOINTS.sm) */

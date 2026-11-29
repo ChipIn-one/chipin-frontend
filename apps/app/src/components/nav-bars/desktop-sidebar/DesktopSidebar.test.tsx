@@ -16,7 +16,7 @@ import '@radix-ui/themes/styles.css';
 
 import 'i18n/index';
 
-vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
+vi.mock('@chipin/tokens/assets/logo-small.svg?react', () => ({
     default: () => <svg aria-hidden />,
 }));
 

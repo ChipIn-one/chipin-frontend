@@ -29,18 +29,19 @@ Two rule blocks with the same selector list, then two media blocks (DECISIONS D3
   Colors have no `--cp-` primitives: the primitives are the Radix scales from `radix-colors.css`
   (`--olive-11`, `--grass-9`).
 - **Roles** (first block): what UI code uses. Every color role references one step of a concrete
-  scale (`--cp-text-primary: var(--olive-12)`). There is no separate dark block: the Radix scales
-  switch themselves on `.dark`/`.dark-theme`, so each role is right in both modes. A dark override
-  is added only for a value that differs by more than that.
+  scale (`--cp-text-primary: var(--olive-12)`). The Radix scales switch themselves on
+  `.dark`/`.dark-theme`, so each role is right in both modes. The `.dark, .dark-theme` override
+  block holds only literals that differ by theme: today `--cp-brand-mark-gold` (#1037).
 - **Component tokens** (second block): one component each (`--cp-nav-highlight*`,
-  `--cp-fab-border*`, `--cp-logo-mode-*`, `--cp-invite-glow`, `--cp-subevents-divider`,
+  `--cp-fab-border*`, `--cp-invite-glow`, `--cp-subevents-divider`,
   `--cp-avatar-placeholder-*`, `--cp-auth-illustration-glow`). A value equal to a role references
-  the role (`--cp-logo-mode-primary: var(--cp-mode-solo-solid)`). New ones are added by the
+  the role (`--cp-fab-border: var(--cp-accent-border-subtle)`). New ones are added by the
   design-phase PR that migrates their file.
 - `@media (min-width: 768px)` (`BREAKPOINTS.sm`) widens `--cp-gutter`; the
   `prefers-reduced-motion: reduce` block sets `--cp-duration-*` to `0ms`.
-- Raw color literals exist only for `--cp-brand-loader`, `--cp-media-on` and `--cp-media-scrim`
-  (D23 exceptions).
+- Raw color literals exist only for `--cp-brand-loader`, `--cp-brand-mark-green`,
+  `--cp-brand-mark-gold`, `--cp-media-on` and `--cp-media-scrim` (D23 exceptions; the mark colours
+  are `BRAND_MARK_COLORS` in `theme.ts`, #1037).
 
 ## Foundation roles
 
@@ -79,7 +80,7 @@ are the Radix ones (xs 520, sm 768, md 1024, lg 1280, xl 1640).
 
 | Group    | Tokens                                                                                                                                               | Purpose                                                        |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Brand    | `--cp-brand-primary`, `--cp-brand-loader`                                                                                                            | Brand green; the loader stroke                                 |
+| Brand    | `--cp-brand-primary`, `--cp-brand-loader`, `--cp-brand-mark-green`, `--cp-brand-mark-gold`                                                           | Brand green; the loader stroke; the 3 Leaning mark (#1037)     |
 | Text     | `--cp-text-primary`, `-secondary`, `-muted`, `-inverse`                                                                                              | Text by emphasis; text on a solid fill                         |
 | Surfaces | `--cp-surface-base`, `-subtle`, `-muted`                                                                                                             | Page and panel backgrounds                                     |
 | Borders  | `--cp-border-default`, `-strong`, `-translucent`, `-translucent-strong`, `-brand`                                                                    | Dividers and outlines                                          |
