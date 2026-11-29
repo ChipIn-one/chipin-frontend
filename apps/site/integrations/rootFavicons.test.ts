@@ -9,6 +9,7 @@ import {
     emitRootFavicons,
     FAVICON_ICO_SOURCE,
     FAVICON_SVG_SOURCE,
+    LOGO_PNG_SOURCE,
     ROOT_FAVICONS,
     rootFaviconsMiddleware,
 } from './rootFavicons';
@@ -29,17 +30,34 @@ describe('rootFavicons (issue 859)', () => {
         expect(existsSync(FAVICON_ICO_SOURCE)).toBe(true);
     });
 
-    test('emitRootFavicons writes byte copies of both sources', () => {
+    // #499: the JSON-LD Organization logo needs a raster image of at least 112x112 px.
+    test('the logo source is the app 512x512 PWA icon, a PNG', () => {
+        const png = readFileSync(LOGO_PNG_SOURCE);
+
+        expect(LOGO_PNG_SOURCE).toMatch(/apps[/\\]app[/\\]public[/\\]pwa-512x512\.png$/);
+        expect(png.subarray(0, 8)).toEqual(
+            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        );
+        expect(png.subarray(12, 16).toString('ascii')).toBe('IHDR');
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([512, 512]);
+    });
+
+    test('emitRootFavicons writes byte copies of every source', () => {
         const dir = mkdtempSync(join(tmpdir(), 'root-favicons-'));
 
         dirs.push(dir);
         emitRootFavicons(dir);
-        expect(
-            readFileSync(join(dir, 'favicon.svg')).equals(readFileSync(FAVICON_SVG_SOURCE)),
-        ).toBe(true);
-        expect(
-            readFileSync(join(dir, 'favicon.ico')).equals(readFileSync(FAVICON_ICO_SOURCE)),
-        ).toBe(true);
+        expect(ROOT_FAVICONS.map(({ file }) => file)).toEqual([
+            'favicon.svg',
+            'favicon.ico',
+            'logo.png',
+        ]);
+        for (const { file, source } of ROOT_FAVICONS) {
+            expect([file, readFileSync(join(dir, file)).equals(readFileSync(source))]).toEqual([
+                file,
+                true,
+            ]);
+        }
     });
 
     const serve = (url: string) => {
@@ -63,6 +81,7 @@ describe('rootFavicons (issue 859)', () => {
         ['/favicon.svg', 'image/svg+xml'],
         ['/favicon.svg?v=1', 'image/svg+xml'],
         ['/favicon.ico', 'image/x-icon'],
+        ['/logo.png', 'image/png'],
     ])('the dev middleware serves %s as %s', (url, contentType) => {
         const { headers, body, next } = serve(url);
         const favicon = ROOT_FAVICONS.find(({ contentType: type }) => type === contentType);
@@ -72,14 +91,17 @@ describe('rootFavicons (issue 859)', () => {
         expect(favicon && body?.equals(readFileSync(favicon.source))).toBe(true);
     });
 
-    test.each(['/', '/favicon.png', '/_astro/favicon.Ab12Cd34.svg', '/ru/favicon.svg'])(
-        'the dev middleware passes %s on',
-        url => {
-            const { headers, body, next } = serve(url);
+    test.each([
+        '/',
+        '/favicon.png',
+        '/_astro/favicon.Ab12Cd34.svg',
+        '/ru/favicon.svg',
+        '/ru/logo.png',
+    ])('the dev middleware passes %s on', url => {
+        const { headers, body, next } = serve(url);
 
-            expect(next).toHaveBeenCalledOnce();
-            expect(headers).toEqual({});
-            expect(body).toBeUndefined();
-        },
-    );
+        expect(next).toHaveBeenCalledOnce();
+        expect(headers).toEqual({});
+        expect(body).toBeUndefined();
+    });
 });

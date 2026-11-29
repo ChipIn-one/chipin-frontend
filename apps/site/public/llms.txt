@@ -14,7 +14,7 @@ ChipIn helps people who share costs (trips, roommates, households, events and gr
 
 ## Pricing
 
-- ChipIn is free forever.
+- ChipIn is free.
 - No credit card required.
 - Unlimited groups.
 
