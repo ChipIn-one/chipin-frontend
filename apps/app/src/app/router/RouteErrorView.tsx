@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Button } from '@radix-ui/themes';
+import { Box, Button } from '@radix-ui/themes';
 import * as Sentry from '@sentry/react';
 import { onlineManager } from '@tanstack/react-query';
 import { RefreshCwIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react';
@@ -187,8 +187,11 @@ const RouteErrorView = () => {
 
 /** The root `errorElement`: it replaces `RootLayout`, so it brings its own background. */
 const RootErrorBoundary = () => (
+    // RootLayout (and its 16 px page gutter) is gone here: add the same gutter.
     <BackgroundBox>
-        <RouteErrorView />
+        <Box px="4">
+            <RouteErrorView />
+        </Box>
     </BackgroundBox>
 );
 
