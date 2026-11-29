@@ -1,0 +1,373 @@
+name: Screen capture
+
+# Screenshots of every screen map row (docs/design-system/screens.md) in light and dark at 390 and
+# 1440 px, from the chosen commit's code on the Vite dev server against the staging API, plus that
+# commit's site built and served by `astro preview` (#998, docs/e2e-tests.md "Screen captures").
+# CI-only: no step runs on a developer machine.
+#
+# Manual only (owner decision): Actions → Screen capture → Run workflow, with an optional `ref`
+# (a branch, tag or full SHA; default `master`). It uploads the `screen-captures` artifact
+# (index.json and png/), used to move the current screens into Claude Design (#999), and fails,
+# after the upload, when a row is missing. Not a check of any pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or full commit SHA to capture
+        required: false
+        default: master
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run per ref at a time; a queued run waits, a running one is never cancelled.
+  group: screen-capture-${{ inputs.ref || 'master' }}
+  cancel-in-progress: false
+
+jobs:
+  # Without the staging Basic secrets (a repository or fork without them) the capture is skipped
+  # with a notice instead of failing, as in e2e-smoke.yml.
+  check:
+    name: check staging credentials
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      available: ${{ steps.credentials.outputs.available }}
+    steps:
+      - name: Check staging credentials
+        id: credentials
+        env:
+          SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
+          SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
+        shell: bash
+        run: |
+          if [[ -n "$SWAGGER_USER" && -n "$SWAGGER_PASSWORD" ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Screen capture skipped::The staging Basic secrets are not available to this run, so the screen capture was skipped."
+          fi
+
+  # Trust boundary (docs/e2e-tests.md "CI"): the code of the dispatched ref, which may be any branch
+  # of this repository, runs in this job with the staging Basic secrets in the capture,
+  # artifact-scan and purge steps, including its playwright.capture.config.ts and the install
+  # scripts of its lockfile: the same model as e2e-smoke for a same-repository pull request. Only
+  # the two Basic secrets are used, never the Vercel bypass secret. The PNGs leave the job only
+  # after a verified purge and a credential scan; traces, videos and reports never do.
+  capture:
+    name: capture
+    needs: check
+    if: needs.check.outputs.available == 'true'
+    runs-on: ubuntu-24.04
+    # A hard cap above the sum of every step's own limit (82 minutes), so a slow step never takes
+    # the purge's time.
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      # Created first, so the final purge can delete the run's users even after a cancel, a timeout
+      # or a crash of the capture. Same format as createRunId().
+      - name: Create run id
+        id: run
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_id="fe-e2e-$(date +%s%3N)-$(openssl rand -hex 6)"
+          if [[ ! "$run_id" =~ ^fe-e2e-[0-9]{13}-[0-9a-f]{12}$ ]]; then
+            echo "::error::Could not create a valid e2e run id"
+            exit 1
+          fi
+          echo "id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "E2E run id: $run_id"
+      # The input reaches the shell only through env, is checked against a strict pattern, and is
+      # resolved by the API to one full SHA, which is what is checked out and named in index.json.
+      - name: Resolve the ref
+        id: ref
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ inputs.ref || 'master' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$ || "$REF" == *..* || "$REF" == *//* || "$REF" == */ ]]; then
+            echo "::error title=Invalid ref::The ref input must be a branch, tag or full commit SHA (letters, digits, '.', '_', '-', '/')."
+            exit 1
+          fi
+          encoded="$(jq -rn --arg ref "$REF" '$ref | @uri')"
+          sha="$(gh api "repos/$REPOSITORY/commits/$encoded" --jq '.sha' 2>/dev/null || true)"
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Unknown ref::The ref '$REF' does not resolve to a commit of $REPOSITORY."
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Capturing $REF at $sha"
+      - name: Checkout the captured commit
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.ref.outputs.sha }}
+          persist-credentials: false
+      - name: Verify the checked-out commit
+        timeout-minutes: 1
+        env:
+          SHA: ${{ steps.ref.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$(git rev-parse HEAD)" != "$SHA" ]]; then
+            echo "::error::The checkout is not $SHA."
+            exit 1
+          fi
+      # No npm cache: every workflow of this repository sets package-manager-cache: false.
+      - name: Setup Node
+        timeout-minutes: 5
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Install dependencies
+        timeout-minutes: 10
+        run: npm ci
+      - name: Resolve Playwright version
+        id: playwright
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./apps/app/package.json').devDependencies['@playwright/test']")"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::@playwright/test must be pinned to an exact version, got '$version'"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The browsers come in the official Playwright image of the pinned version, as in e2e-run.yml.
+      - name: Pull the Playwright image
+        timeout-minutes: 5
+        env:
+          PLAYWRIGHT_VERSION: ${{ steps.playwright.outputs.version }}
+        shell: bash
+        run: docker pull "mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble"
+      - name: Check staging API
+        timeout-minutes: 1
+        shell: bash
+        run: |
+          status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 15 https://api-dev.chipin.one/users/self || true)"
+          if [[ "$status" != "401" ]]; then
+            echo "::error title=Staging API unavailable::Staging API https://api-dev.chipin.one is unavailable (GET /users/self answered '${status:-no response}', expected 401). The capture needs it; this is not a capture failure."
+            exit 1
+          fi
+      # The app on the Vite dev server and the site (astro build + preview) start as Playwright web
+      # servers inside the image. The purge is the global teardown inside this step. A failed row
+      # does not stop the job here: the index names it, the upload happens, and the last step fails.
+      - name: Capture the screens
+        id: capture
+        continue-on-error: true
+        timeout-minutes: 38
+        working-directory: apps/app
+        env:
+          CHIPIN_CONTRACT_SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
+          CHIPIN_CONTRACT_SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
+          CHIPIN_E2E_RUN_ID: ${{ steps.run.outputs.id }}
+          CHIPIN_CAPTURE_COMMIT: ${{ steps.ref.outputs.sha }}
+          CHIPIN_CAPTURE_REF: ${{ steps.ref.outputs.ref }}
+          PLAYWRIGHT_VERSION: ${{ steps.playwright.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The soft budget: rows that would start after 27 minutes fail as "not reached", so the
+          # run, its teardown purge and index.json end well inside this step's limit.
+          CHIPIN_CAPTURE_DEADLINE="$(( $(date +%s%3N) + 27 * 60 * 1000 ))"
+          export CHIPIN_CAPTURE_DEADLINE
+          node_home="$(dirname "$(dirname "$(command -v node)")")"
+          docker run --rm --ipc=host --init \
+            --name "$CHIPIN_E2E_RUN_ID" \
+            --user "$(id -u):$(id -g)" \
+            -v "$node_home:/opt/host-node:ro" \
+            -e PATH=/opt/host-node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            -e HOME=/tmp \
+            -e CI \
+            -e GITHUB_RUN_ID \
+            -e CHIPIN_CONTRACT_SWAGGER_USER \
+            -e CHIPIN_CONTRACT_SWAGGER_PASSWORD \
+            -e CHIPIN_E2E_RUN_ID \
+            -e CHIPIN_CAPTURE_COMMIT \
+            -e CHIPIN_CAPTURE_REF \
+            -e CHIPIN_CAPTURE_DEADLINE \
+            -e ASTRO_TELEMETRY_DISABLED=1 \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+            -w "$PWD" \
+            "mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble" \
+            bash -c 'node --version && exec npx playwright test -c playwright.capture.config.ts'
+      - name: Stop the capture container
+        if: always() && steps.run.outputs.id != ''
+        timeout-minutes: 1
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+        shell: bash
+        run: docker rm -f "$RUN_ID" >/dev/null 2>&1 || true
+      # The teardown writes the marker, holding the run id, only after its second purge found no
+      # user of the run left. Without it nothing is uploaded.
+      - name: Check verified purge
+        id: purge-marker
+        if: always() && steps.run.outputs.id != ''
+        timeout-minutes: 1
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+        shell: bash
+        run: |
+          marker="apps/app/test-results/capture/.purge-verified"
+          if [[ -f "$marker" && "$(cat "$marker")" == "$RUN_ID" ]]; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "verified=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Captures not uploaded::The run's purge was not verified, so the captures are not uploaded."
+          fi
+      # index.json is written by the capture's reporter (e2e/capture/indexReporter.ts). Its text is
+      # data: ids are checked against the manifest pattern and reasons are put in code spans. Runs
+      # whenever the index exists, also without a verified purge, so missing rows are always named.
+      - name: Summarize the capture
+        id: summary
+        if: always() && steps.run.outputs.id != ''
+        timeout-minutes: 2
+        shell: bash
+        run: |
+          set -euo pipefail
+          index="apps/app/screen-captures/index.json"
+          if [[ ! -s "$index" ]] || ! jq -e '.schemaVersion == 1 and (.missing | type == "array")' "$index" >/dev/null; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::error title=No capture index::The capture wrote no valid $index."
+            echo "### Screen capture: no index was written" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "present=true" >> "$GITHUB_OUTPUT"
+          missing="$(jq '.missing | length' "$index")"
+          # A variant is printed only as a known theme and width; anything else is data, not text.
+          variant='if . == null then "all" elif (type == "object" and (.theme == "light" or .theme == "dark") and (.width == 390 or .width == 1440)) then "\(.theme) \(.width)" else "invalid variant" end'
+
+          echo "missing=$missing" >> "$GITHUB_OUTPUT"
+          pngs="$(find apps/app/screen-captures/png -type f -name '*.png' 2>/dev/null | wc -l | tr -d ' ')"
+          {
+            echo "### Screen capture"
+            echo
+            echo "$pngs PNGs, $(jq '.manual | length' "$index") manual rows (not captured), $missing missing variants."
+            if [[ "$missing" != "0" ]]; then
+              echo
+              echo "| Row | Variant | Reason |"
+              echo "| --- | --- | --- |"
+              jq -r '.missing[]
+                | select(.id | test("^[a-z0-9]+(-[a-z0-9]+)*(\\.[a-z0-9]+(-[a-z0-9]+)*)*$"))
+                | "| `\(.id)` | \(.variant | '"$variant"') | `\(.reason | tostring | gsub("[`|\\r\\n]"; " "))` |"' "$index"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.missing[] | "::error title=Missing screen capture::\(.id | tostring | gsub("[^a-z0-9.-]"; "")) \(.variant | '"$variant"')"' "$index"
+      # The PNGs hold only the run's fake users (masked QR codes, invite links and emails); the
+      # index holds sanitized reasons. Both are still scanned for the Basic credentials.
+      - name: Scan the captures for credentials
+        id: scan
+        # Only after a verified purge: the marker gates what leaves the job, not the summary.
+        if: always() && steps.purge-marker.outputs.verified == 'true' && steps.summary.outputs.present == 'true'
+        timeout-minutes: 2
+        env:
+          SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
+          SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import base64, os, sys
+
+          user = os.environ["SWAGGER_USER"].encode()
+          password = os.environ["SWAGGER_PASSWORD"].encode()
+          needles = [password, base64.b64encode(user + b":" + password)]
+          hits = []
+          for directory, _, files in os.walk("apps/app/screen-captures"):
+              for file in files:
+                  path = os.path.join(directory, file)
+                  with open(path, "rb") as handle:
+                      if any(needle in handle.read() for needle in needles):
+                          hits.append(path)
+          for hit in hits:
+              print(f"::error::Credential material found in {hit}; the captures are not uploaded.")
+          sys.exit(1 if hits else 0)
+          PY
+      # One artifact per run with a stable name: #999 takes the one of the manual run it is given.
+      - name: Upload the captures
+        id: upload
+        if: always() && steps.scan.outcome == 'success'
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screen-captures
+          path: |
+            apps/app/screen-captures/index.json
+            apps/app/screen-captures/png
+          retention-days: 30
+          if-no-files-found: error
+          # "Re-run failed jobs" replaces the earlier attempt's captures.
+          overwrite: true
+      # Also after a cancel, a timeout or a crash of the capture: deletes whatever the run left on
+      # staging, then verifies nothing is left (as in e2e-run.yml). The credentials reach curl only
+      # through its stdin config.
+      - name: Purge the run on staging
+        if: always() && steps.run.outputs.id != '' && contains(fromJSON('["success","failure","cancelled"]'), steps.capture.outcome)
+        timeout-minutes: 2
+        env:
+          SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
+          SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
+          RUN_ID: ${{ steps.run.outputs.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          token="$(printf '%s:%s' "$SWAGGER_USER" "$SWAGGER_PASSWORD" | base64 -w0)"
+          echo "::add-mask::$token"
+          body="$(mktemp)"
+          purge() {
+            local status
+            status="$(printf 'header = "Authorization: Basic %s"\n' "$token" \
+              | curl --silent --config - --request DELETE --output "$body" --write-out '%{http_code}' \
+                --max-time 30 --retry 2 --retry-all-errors \
+                "https://api-dev.chipin.one/auth/test-runs/$RUN_ID" || true)"
+            if [[ "$status" != "200" ]]; then
+              echo "::error title=Run purge failed::DELETE /auth/test-runs/$RUN_ID answered '${status:-no response}'; users of this run may remain on staging."
+              exit 1
+            fi
+            jq -er --arg run "$RUN_ID" \
+              'select(.runId == $run and (.deletedUsers | type) == "number") | "Purged run \(.runId): users=\(.deletedUsers) groups=\(.deletedGroups) expenses=\(.deletedExpenses) settlements=\(.deletedSettlements) activityEvents=\(.deletedActivityEvents)"' \
+              "$body" || { echo "::error title=Run purge failed::The purge response for $RUN_ID is not the expected counts."; exit 1; }
+          }
+          purge
+          purge
+          if [[ "$(jq -r '.deletedUsers' "$body")" != "0" ]]; then
+            echo "::error title=Run purge not verified::Users of run $RUN_ID were still present on the second purge."
+            exit 1
+          fi
+      # After the upload and the purge: a missing row (no recipe, a failed recipe, an unknown recipe)
+      # or a capture that did not finish fails the job; the summary above names the rows.
+      - name: Fail on missing captures
+        if: always()
+        timeout-minutes: 1
+        env:
+          CAPTURE: ${{ steps.capture.outcome }}
+          PRESENT: ${{ steps.summary.outputs.present }}
+          MISSING: ${{ steps.summary.outputs.missing }}
+          UPLOAD: ${{ steps.upload.outcome }}
+        shell: bash
+        run: |
+          if [[ "$PRESENT" != "true" || "$UPLOAD" != "success" ]]; then
+            echo "::error::The captures were not uploaded (capture: ${CAPTURE:-not run}, upload: ${UPLOAD:-not run})."
+            exit 1
+          fi
+          if [[ "$MISSING" != "0" ]]; then
+            echo "::error::$MISSING screen variants are missing; the job summary names them."
+            exit 1
+          fi
+          if [[ "$CAPTURE" != "success" ]]; then
+            echo "::error::The capture step ended as '$CAPTURE'."
+            exit 1
+          fi
