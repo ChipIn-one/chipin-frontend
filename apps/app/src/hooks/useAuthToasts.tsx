@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import i18n from 'i18next';
-import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
+import { toast } from 'helpers/toast';
 import { AUTH_STATUS, UNAUTH_REASON } from 'store/authConstants';
 import { useAuthStore } from 'store/authStore';
 

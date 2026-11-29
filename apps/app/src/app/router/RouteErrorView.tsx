@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout, Flex, Heading, Text } from '@radix-ui/themes';
+import { Button } from '@radix-ui/themes';
 import * as Sentry from '@sentry/react';
 import { onlineManager } from '@tanstack/react-query';
-import { DownloadIcon, HouseIcon, RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
+import { RefreshCwIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
     isRouteErrorResponse,
-    Link,
     useLocation,
     useMatches,
     useNavigate,
@@ -15,13 +13,13 @@ import {
 } from 'react-router-dom';
 
 import { SS_KEY_ROUTE_CHUNK_RELOAD } from 'constants/localstorage';
-import { ROUTES } from 'constants/routes';
 import { checkForServiceWorkerUpdate, reloadApp, updateServiceWorker } from 'helpers/appUpdate';
 import { SessionStorage } from 'helpers/localStorage';
 import { Page404 } from 'pages/404-page';
 import { isNetworkUsable } from 'shared/offline/network';
 
 import BackgroundBox from 'basics/BackgroundBox';
+import { ResultScreen } from 'basics/result-screen';
 
 import { markRouteErrorShown } from './routeErrorTitle';
 
@@ -81,40 +79,48 @@ const ChunkErrorCard = () => {
 
     if (!isOnline) {
         return (
-            <Flex direction="column" align="center" gap="3" py="9" role="alert">
-                <Text color={PROP_COLOR.neutral} align="center">
-                    {t('errorBoundary.offlineChunk')}
-                </Text>
-                <Button
-                    onClick={() => {
-                        // The same URL again: the router retries the failed chunk.
-                        void navigate(`${location.pathname}${location.search}`, { replace: true });
-                    }}
-                >
-                    <RefreshCwIcon size={18} aria-hidden="true" />
-                    {t('errorBoundary.tryAgain')}
-                </Button>
-            </Flex>
+            <ResultScreen
+                icon={WifiOffIcon}
+                role="alert"
+                title={t('errorBoundary.offlineChunkTitle')}
+                description={t('errorBoundary.offlineChunk')}
+                action={
+                    <Button
+                        size="4"
+                        onClick={() => {
+                            // The same URL again: the router retries the failed chunk.
+                            void navigate(`${location.pathname}${location.search}`, {
+                                replace: true,
+                            });
+                        }}
+                    >
+                        {t('errorBoundary.tryAgain')}
+                    </Button>
+                }
+            />
         );
     }
 
+    // ResultScreen "Update available" (#1011): one Reload, which applies a waiting worker.
     return (
-        <Flex direction="column" align="center" gap="3" py="9" role="alert">
-            <Heading size="5">{t('errorBoundary.newVersionTitle')}</Heading>
-            <Text color={PROP_COLOR.neutral} align="center">
-                {t('errorBoundary.newVersionDescription')}
-            </Text>
-            <Button
-                disabled={isUpdating}
-                onClick={() => {
-                    setIsUpdating(true);
-                    void applyUpdateOrReload().finally(() => setIsUpdating(false));
-                }}
-            >
-                <DownloadIcon size={18} aria-hidden="true" />
-                {isUpdating ? t('errorBoundary.updatingApp') : t('errorBoundary.updateApp')}
-            </Button>
-        </Flex>
+        <ResultScreen
+            icon={RefreshCwIcon}
+            role="alert"
+            title={t('errorBoundary.newVersionTitle')}
+            description={t('errorBoundary.newVersionDescription')}
+            action={
+                <Button
+                    size="4"
+                    disabled={isUpdating}
+                    onClick={() => {
+                        setIsUpdating(true);
+                        void applyUpdateOrReload().finally(() => setIsUpdating(false));
+                    }}
+                >
+                    {isUpdating ? t('errorBoundary.updatingApp') : t('errorBoundary.reload')}
+                </Button>
+            }
+        />
     );
 };
 
@@ -131,27 +137,21 @@ const RecoveryCard = ({ error, routeId }: { error: unknown; routeId: string }) =
         Sentry.captureException(error, { tags: { routeId } });
     }, [error, routeId]);
 
+    // ResultScreen "Something went wrong" (#1011): a danger tile and one Reload. The draft may be
+    // what crashed, so it is not kept.
     return (
-        <Flex direction="column" align="center" gap="4" py="9">
-            <Callout.Root color={PROP_COLOR.danger} role="alert">
-                <Callout.Icon>
-                    <TriangleAlertIcon size={18} />
-                </Callout.Icon>
-                <Callout.Text>{t('errorBoundary.title')}</Callout.Text>
-            </Callout.Root>
-            <Flex gap="3" wrap="wrap" justify="center">
-                <Button onClick={() => reloadApp({ keepDraft: false })}>
-                    <RefreshCwIcon size={18} aria-hidden="true" />
-                    {t('errorBoundary.tryAgain')}
+        <ResultScreen
+            icon={TriangleAlertIcon}
+            tone="danger"
+            role="alert"
+            title={t('errorBoundary.title')}
+            description={t('errorBoundary.description')}
+            action={
+                <Button size="4" onClick={() => reloadApp({ keepDraft: false })}>
+                    {t('errorBoundary.reload')}
                 </Button>
-                <Button variant="soft" asChild>
-                    <Link to={ROUTES.DASHBOARD} reloadDocument>
-                        <HouseIcon size={18} aria-hidden="true" />
-                        {t('errorBoundary.goToDashboard')}
-                    </Link>
-                </Button>
-            </Flex>
-        </Flex>
+            }
+        />
     );
 };
 

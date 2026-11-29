@@ -1,0 +1,87 @@
+/* Toast (#1011, Comp-Feedback): inverse surface, elevation 3. Sonner's runtime stylesheet sets its
+   own colours on `[data-sonner-toaster][data-sonner-theme]` and the toast parts; the repeated classes
+   beat those selectors (app CSS loads first). Only its variables and layout are overridden. */
+.toaster.toaster.toaster {
+    --normal-bg: var(--cp-surface-inverse);
+    --normal-bg-hover: var(--cp-surface-inverse);
+    --normal-border: var(--cp-surface-inverse);
+    --normal-border-hover: var(--cp-surface-inverse);
+    --normal-text: var(--cp-text-inverse);
+    --gray2: var(--cp-surface-inverse);
+    --gray5: var(--cp-surface-inverse);
+    --border-radius: var(--cp-radius-card);
+
+    /* A modal Radix layer sets `pointer-events: none` on <body> and sonner never sets `auto`:
+       without this the toasts above an open dialog are visible but their buttons are dead
+       (NET-003). */
+    pointer-events: auto;
+    font-family: var(--cp-font-sans);
+}
+
+.toast.toast.toast {
+    gap: var(--cp-space-3);
+    min-height: var(--cp-control-height);
+    padding: var(--cp-space-2) var(--cp-space-2) var(--cp-space-2) var(--cp-space-4);
+    box-shadow: var(--cp-elevation-3);
+    font: var(--cp-type-body-sm);
+}
+
+.toast.toast.toast [data-title] {
+    font: var(--cp-type-body-sm);
+}
+
+.icon.icon.icon {
+    width: var(--cp-icon-md);
+    height: var(--cp-icon-md);
+    margin: 0;
+}
+
+.description.description.description.description {
+    color: var(--cp-text-inverse);
+}
+
+.success [data-icon] {
+    color: var(--cp-accent-border);
+}
+
+.error [data-icon] {
+    color: var(--cp-status-danger-border);
+}
+
+/* The action (Undo, Retry): small (36) tertiary, underlined, with a 44 px hit area. */
+.action.action.action.action {
+    position: relative;
+    height: var(--cp-control-height-sm);
+    padding: 0 var(--cp-space-3);
+    border-radius: var(--cp-radius-control);
+    background: transparent;
+    color: var(--cp-text-inverse);
+    font: var(--cp-type-label);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.action.action.action.action::after {
+    position: absolute;
+    inset: calc((var(--cp-control-height-sm) - var(--cp-touch-target)) / 2) 0;
+    content: '';
+}
+
+/* Dismiss: a 44 px icon button at the end of the row instead of sonner's corner badge. */
+.close.close.close.close {
+    position: relative;
+    inset: auto;
+    order: 1;
+    width: var(--cp-touch-target);
+    height: var(--cp-touch-target);
+    flex: none;
+    margin-left: auto;
+    border: 0;
+    border-radius: var(--cp-radius-pill);
+    transform: none;
+}
+
+.close.close.close.close svg {
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}

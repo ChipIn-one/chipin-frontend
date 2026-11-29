@@ -33,6 +33,8 @@ const AddExpenseButton = ({ type = 'desktop' }: Props) => {
             <Button
                 className={styles.root}
                 data-variant={isSoloMode ? 'solo' : 'group'}
+                // Toasts sit 16 above the FAB when it is shown (#1011).
+                data-toast-anchor=""
                 type="button"
                 size="4"
                 radius="full"

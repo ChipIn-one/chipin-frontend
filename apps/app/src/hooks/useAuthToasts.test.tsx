@@ -1,7 +1,7 @@
 import { act, render, waitFor } from '@testing-library/react';
-import { toast } from 'sonner';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 
 import { useAuthToasts } from './useAuthToasts';
@@ -12,7 +12,7 @@ vi.mock('i18next', () => ({
     },
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: {
         error: vi.fn(),
         warning: vi.fn(),

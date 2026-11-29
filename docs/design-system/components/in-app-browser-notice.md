@@ -7,7 +7,7 @@ export).
 
 AUTH-078: Google sign-in fails inside in-app browsers (Instagram, Facebook, Messenger, Telegram,
 Threads, LINE, TikTok, LinkedIn, other Android WebViews) with `403 disallowed_useragent`. This
-warning callout, shown above the Google button, tells the person why and sends them to a normal
+info [`Banner`](banner.md) (long), shown above the Google button, tells the person why and sends them to a normal
 browser: "Open in Chrome" where it works, the app-menu steps and "Copy link".
 
 ## When to use
@@ -16,7 +16,7 @@ browser: "Open in Chrome" where it works, the app-menu steps and "Copy link".
   `helpers/inAppBrowser` with `navigator.userAgent` and the `window.TelegramWebviewProxy` hint) and
   skips it in an installed PWA (`checkIsPwaInstalled`); it renders the notice only for a detected
   in-app browser and keeps the Google button below it in case the detection was wrong.
-- Not for other "open elsewhere" messages: use a Radix `Callout` directly.
+- Not for other "open elsewhere" messages: use a [`Banner`](banner.md) directly.
 
 ## Props
 
@@ -26,7 +26,7 @@ Source: [`components/in-app-browser-notice/InAppBrowserNotice.tsx`](../../../app
 | -------------- | -------------- | -------- | ----------------------------------------------------------------------------------- |
 | `inAppBrowser` | `InAppBrowser` | required | `{ kind, platform }` from `detectInAppBrowser`; picks the button and the menu steps |
 
-Renders a Radix `Callout` with `PROP_COLOR.warning`. The page URL is read once from
+Renders an info `Banner` (`long`, `role="none"`) with `BannerAction` buttons. The page URL is read once from
 `window.location.href`; the manual-copy address uses `InAppBrowserNotice.module.css` (no colors).
 
 ## States

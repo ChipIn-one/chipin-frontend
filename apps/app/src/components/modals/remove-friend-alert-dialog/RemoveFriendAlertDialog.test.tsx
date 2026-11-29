@@ -1,10 +1,10 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { FriendUser } from 'api/chipin.types';
+import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
@@ -18,7 +18,7 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 

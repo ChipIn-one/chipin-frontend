@@ -1,11 +1,11 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Callout, Container, Flex, Grid } from '@radix-ui/themes';
+import { Box, Container, Flex, Grid } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useCanAccessSolo, useSelfUserState } from 'hooks/useSelfUser';
 
+import { Banner } from 'basics/banner';
 import { OnlineOnlyGroup } from 'components/online-only';
 
 import {
@@ -30,9 +30,7 @@ const SettingsPage = () => {
             <SettingsPageHeader isLoading={isLoading} />
             <Flex direction="column" gap="6">
                 {isSettingsBlocked && (
-                    <Callout.Root color={PROP_COLOR.neutral} size="1" role="status">
-                        <Callout.Text>{t('outbox.settingsOnlineRequired')}</Callout.Text>
-                    </Callout.Root>
+                    <Banner variant="info">{t('outbox.settingsOnlineRequired')}</Banner>
                 )}
                 <Grid columns={{ initial: '1', md: '2' }} gap="5">
                     <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>

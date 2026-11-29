@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Callout, Code, Flex, Text } from '@radix-ui/themes';
+import { Box, Code, Flex, Text } from '@radix-ui/themes';
 import { CopyIcon, GlobeIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +9,8 @@ import {
     canOpenInChrome,
     type InAppBrowser,
 } from 'helpers/inAppBrowser';
+
+import { Banner, BannerAction } from 'basics/banner';
 
 import styles from './InAppBrowserNotice.module.css';
 
@@ -25,7 +26,7 @@ interface Props {
  * through an `intent://` URL in Android apps known to hand it to the system (Instagram, Facebook,
  * Telegram), the app-menu steps (Android or iOS wording) and "Copy link" everywhere. The page URL
  * already carries the invite token; it only goes to the clipboard, the intent or the manual-copy
- * text on screen, never to logs.
+ * text on screen, never to logs. An info `Banner` (#1011): a tip, not a failure.
  */
 const InAppBrowserNotice = ({ inAppBrowser }: Props) => {
     const { t } = useTranslation('auth');
@@ -50,29 +51,24 @@ const InAppBrowserNotice = ({ inAppBrowser }: Props) => {
     };
 
     return (
-        <Callout.Root color={PROP_COLOR.warning} size="1">
-            <Callout.Icon>
-                <GlobeIcon size={16} aria-hidden="true" />
-            </Callout.Icon>
-            <Flex direction="column" gap="3">
-                <Callout.Text>{t('inAppBrowser.notice')}</Callout.Text>
-                <Callout.Text>{t(instructionsKey)}</Callout.Text>
+        <Banner variant="info" icon={GlobeIcon} long role="none">
+            <Flex direction="column" gap="2">
+                <Text as="p" size="2">
+                    {t('inAppBrowser.notice')}
+                </Text>
+                <Text as="p" size="2">
+                    {t(instructionsKey)}
+                </Text>
                 <Flex gap="2" wrap="wrap">
                     {intentUrl ? (
-                        <Button asChild size="2" color={PROP_COLOR.warning}>
+                        <BannerAction asChild>
                             <a href={intentUrl}>{t('inAppBrowser.openInChrome')}</a>
-                        </Button>
+                        </BannerAction>
                     ) : null}
-                    <Button
-                        type="button"
-                        size="2"
-                        variant={intentUrl ? 'outline' : 'solid'}
-                        color={PROP_COLOR.warning}
-                        onClick={handleCopy}
-                    >
+                    <BannerAction onClick={handleCopy}>
                         <CopyIcon size={16} aria-hidden="true" />
                         {t('inAppBrowser.copyLink')}
-                    </Button>
+                    </BannerAction>
                 </Flex>
                 <Box role="status" aria-live="polite">
                     {copyState === 'copied' ? (
@@ -97,7 +93,7 @@ const InAppBrowserNotice = ({ inAppBrowser }: Props) => {
                     ) : null}
                 </Box>
             </Flex>
-        </Callout.Root>
+        </Banner>
     );
 };
 

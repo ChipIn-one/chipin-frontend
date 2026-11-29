@@ -3,7 +3,6 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Button, Card, Flex, Text } from '@radix-ui/themes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import { legacyAmountFromMoney } from 'entities/balance';
 import {
@@ -13,6 +12,7 @@ import {
     type PendingOutboxItem,
     retryOutboxItem,
 } from 'entities/ledger';
+import { toast } from 'helpers/toast';
 import type { Money } from 'shared/money';
 
 import { Amount } from 'basics/numbers';

@@ -1,7 +1,9 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Callout, Card, Flex, Separator, Skeleton, Switch, Text } from '@radix-ui/themes';
-import { BellIcon, InfoIcon } from 'lucide-react';
+import { Avatar, Card, Flex, Separator, Skeleton, Switch, Text } from '@radix-ui/themes';
+import { BellIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
+import { Banner } from 'basics/banner';
 
 interface Props {
     isLoading: boolean;
@@ -34,12 +36,9 @@ const NotificationsSection = ({ isLoading }: Props) => {
                     </Flex>
                 </Flex>
 
-                <Callout.Root color={PROP_COLOR.info} size="2">
-                    <Callout.Icon>
-                        <InfoIcon size={16} />
-                    </Callout.Icon>
-                    <Callout.Text>{t('notifications.workInProgress')}</Callout.Text>
-                </Callout.Root>
+                <Banner variant="info" role="none">
+                    {t('notifications.workInProgress')}
+                </Banner>
 
                 <Separator size="4" />
 

@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Sentry from '@sentry/react';
-import { DownloadIcon, HouseIcon, RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
-import type { MouseEvent } from 'react';
+import { TriangleAlertIcon } from 'lucide-react';
 
-import { ROUTES } from 'constants/routes';
 import { APP_VERSION } from 'constants/version';
 import { checkForServiceWorkerUpdate, reloadApp, updateServiceWorker } from 'helpers/appUpdate';
 import { i18n } from 'i18n';
 
 import BackgroundBox from 'basics/BackgroundBox';
+import { ResultScreen } from 'basics/result-screen';
 
 import './styles.css';
 
@@ -17,7 +16,6 @@ interface GlobalErrorFallbackProps {
 }
 
 const RECOVERY_ACTION = {
-    dashboardNavigation: 'dashboard-navigation',
     manualReload: 'manual-reload',
     updateApplied: 'update-applied',
 } as const;
@@ -68,95 +66,54 @@ const GlobalErrorFallback = ({ timestamp }: GlobalErrorFallbackProps) => {
         };
     }, []);
 
-    const onTryAgain = (): void => {
+    // ResultScreen "Something went wrong" (#1011): one Reload. With a waiting worker it applies the
+    // update (spec 04 §2.11, A-26: the single update path of `ServiceWorkerManager`, which reloads
+    // once the new worker takes control, or after its timeout when the activation fails).
+    const onReload = (): void => {
         if (isActionPendingRef.current) {
             return;
         }
 
         isActionPendingRef.current = true;
         setIsActionPending(true);
+
+        if (isUpdateAvailable) {
+            setIsUpdating(true);
+            reportRecoveryAction(RECOVERY_ACTION.updateApplied, timestamp);
+            void updateServiceWorker(true, { keepDraft: false });
+            return;
+        }
+
         reportRecoveryAction(RECOVERY_ACTION.manualReload, timestamp);
         // The open draft may be what crashed: it is not saved for after the reload (no crash loop).
         reloadApp({ keepDraft: false });
     };
 
-    const onDashboard = (event: MouseEvent<HTMLAnchorElement>): void => {
-        if (isActionPendingRef.current) {
-            event.preventDefault();
-            return;
-        }
-
-        reportRecoveryAction(RECOVERY_ACTION.dashboardNavigation, timestamp);
-    };
-
-    const onUpdate = (): void => {
-        if (isActionPendingRef.current || !isUpdateAvailable) {
-            return;
-        }
-
-        isActionPendingRef.current = true;
-        setIsActionPending(true);
-        setIsUpdating(true);
-
-        // Spec 04 §2.11 (A-26): the single update path of `ServiceWorkerManager`. It reloads once
-        // the new worker takes control, or after its timeout when the activation fails.
-        reportRecoveryAction(RECOVERY_ACTION.updateApplied, timestamp);
-        void updateServiceWorker(true, { keepDraft: false });
-    };
-
+    // Rendered without the Radix theme (a crash outside the providers): a native button styled by
+    // `styles.css`, inside the token-styled ResultScreen.
     return (
         <BackgroundBox>
-            <main className="global-error" role="alert" aria-labelledby="global-error-title">
-                <section className="global-error__panel">
-                    <div className="global-error__icon" aria-hidden="true">
-                        <TriangleAlertIcon size={34} strokeWidth={2} />
-                    </div>
-
-                    <p className="global-error__eyebrow">{i18n.t('errorBoundary.runtimeError')}</p>
-                    <h1 id="global-error-title">{i18n.t('errorBoundary.title')}</h1>
-
-                    <div className="global-error__actions">
-                        <button
-                            className="global-error__action global-error__action--primary"
-                            type="button"
-                            disabled={isActionPending}
-                            onClick={onTryAgain}
-                        >
-                            <RefreshCwIcon size={19} aria-hidden="true" />
-                            {i18n.t('errorBoundary.tryAgain')}
-                        </button>
-
-                        <a
-                            className="global-error__action global-error__action--secondary"
-                            href={ROUTES.DASHBOARD}
-                            aria-disabled={isActionPending}
-                            onClick={onDashboard}
-                        >
-                            <HouseIcon size={19} aria-hidden="true" />
-                            {i18n.t('errorBoundary.goToDashboard')}
-                        </a>
-                    </div>
-
-                    {isUpdateAvailable && (
-                        <div className="global-error__update-section">
-                            <div className="global-error__divider">
-                                <span>{i18n.t('errorBoundary.or')}</span>
-                            </div>
-                            <button
-                                className="global-error__action global-error__action--update"
-                                type="button"
-                                disabled={isActionPending}
-                                onClick={onUpdate}
-                            >
-                                <DownloadIcon size={19} aria-hidden="true" />
-                                {isUpdating
-                                    ? i18n.t('errorBoundary.updatingApp')
-                                    : i18n.t('errorBoundary.updateApp')}
-                            </button>
-                        </div>
-                    )}
-                </section>
-            </main>
+            <ResultScreen
+                as="main"
+                role="alert"
+                fullHeight
+                icon={TriangleAlertIcon}
+                tone="danger"
+                title={i18n.t('errorBoundary.title')}
+                description={i18n.t('errorBoundary.description')}
+                action={
+                    <button
+                        className="global-error__action"
+                        type="button"
+                        disabled={isActionPending}
+                        onClick={onReload}
+                    >
+                        {isUpdating
+                            ? i18n.t('errorBoundary.updatingApp')
+                            : i18n.t('errorBoundary.reload')}
+                    </button>
+                }
+            />
         </BackgroundBox>
     );
 };

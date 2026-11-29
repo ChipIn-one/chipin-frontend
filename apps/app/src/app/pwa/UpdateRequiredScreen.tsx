@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Box, Button, Text } from '@radix-ui/themes';
 import { RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,6 +11,8 @@ import {
     updateServiceWorker,
     waitForWaitingWorker,
 } from 'helpers/appUpdate';
+
+import { ResultScreen } from 'basics/result-screen';
 
 import { UPDATE_REQUIRED_WAIT_MS, useIsUpdateRequired } from './updateRequired';
 
@@ -57,43 +59,35 @@ const UpdateRequiredView = () => {
         });
     };
 
+    // ResultScreen "Update available" (#1011) as a blocking alert dialog over everything.
     return (
-        <Box position="fixed" inset="0" p="4" className={styles.root}>
-            <Flex height="100%" align="center" justify="center">
-                <Card size="3" className={styles.card}>
-                    <Flex
-                        direction="column"
-                        gap="3"
-                        role="alertdialog"
-                        aria-modal="true"
-                        aria-labelledby="update-required-title"
-                        aria-describedby="update-required-description"
+        <Box position="fixed" inset="0" className={styles.root}>
+            <ResultScreen
+                icon={RefreshCwIcon}
+                role="alertdialog"
+                fullHeight
+                title={t('updateRequired.title')}
+                description={t('updateRequired.description')}
+                action={
+                    <Button
+                        size="4"
+                        color={PROP_COLOR.accent}
+                        disabled={status === 'checking'}
+                        onClick={onUpdate}
                     >
-                        <Heading as="h1" size="5" id="update-required-title">
-                            {t('updateRequired.title')}
-                        </Heading>
-                        <Text as="p" color={PROP_COLOR.neutral} id="update-required-description">
-                            {t('updateRequired.description')}
+                        {status === 'checking'
+                            ? t('updateRequired.checking')
+                            : t('updateRequired.action')}
+                    </Button>
+                }
+                footer={
+                    status === 'notPublished' ? (
+                        <Text as="p" color={PROP_COLOR.warning} role="status">
+                            {t('updateRequired.notPublished')}
                         </Text>
-                        {status === 'notPublished' && (
-                            <Text as="p" color={PROP_COLOR.warning} role="status">
-                                {t('updateRequired.notPublished')}
-                            </Text>
-                        )}
-                        <Button
-                            size="3"
-                            color={PROP_COLOR.accent}
-                            disabled={status === 'checking'}
-                            onClick={onUpdate}
-                        >
-                            <RefreshCwIcon size={16} aria-hidden="true" />
-                            {status === 'checking'
-                                ? t('updateRequired.checking')
-                                : t('updateRequired.action')}
-                        </Button>
-                    </Flex>
-                </Card>
-            </Flex>
+                    ) : null
+                }
+            />
         </Box>
     );
 };

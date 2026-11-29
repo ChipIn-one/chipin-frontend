@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Button, Dialog, Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
+import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
 import { toastGroupWriteError, useCreateGroup, useUploadGroupCover } from 'hooks/useGroupMutations';
 

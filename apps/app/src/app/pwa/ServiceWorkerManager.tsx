@@ -9,11 +9,11 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Button, Card, Flex, Text } from '@radix-ui/themes';
 import { RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 import { TOASTS_IDS } from 'constants/toasts';
 import { reloadApp, setServiceWorkerControls, updateServiceWorker } from 'helpers/appUpdate';
+import { toast } from 'helpers/toast';
 import { isNetworkUsable } from 'shared/offline/network';
 import { usePwaStore } from 'store/pwaStore';
 

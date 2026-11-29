@@ -30,6 +30,9 @@ states, accessibility and i18n, example.
 - [ProgressBar](components/progress-bar.md)
 - [ModeLogotype](components/mode-logotype.md)
 - [InAppBrowserNotice](components/in-app-browser-notice.md)
+- [Banner](components/banner.md) (with `BannerAction`)
+- [Toast](components/toast.md) (`toast` from `helpers/toast`, `AppToaster`)
+- [ResultScreen](components/result-screen.md)
 
 ## basics and components
 
@@ -83,6 +86,9 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `SegmentedControl`         | `basics/SegmentedControl`                | Radix segmented control of items, responsive default size ([card](components/segmented-control.md))       |
 | `Select`                   | `basics/Select`                          | Radix select from items, with a custom item render ([card](components/select.md))                         |
 | `BalanceBadgesSkeleton`    | `basics/skeletons/BalanceBadgesSkeleton` | Loading placeholder of `BalanceBadges` ([card](components/skeletons.md))                                  |
+| `Banner`, `BannerAction`   | `basics/banner`                          | Inline notice: info, warning, danger, success; optional action ([card](components/banner.md))             |
+| `ResultScreen`             | `basics/result-screen`                   | Full-page result: tile, title, one line, one primary ([card](components/result-screen.md))                |
+| `AppToaster`               | `basics/toast`                           | The one toaster (in `TopLayer`); `toast` is `helpers/toast` ([card](components/toast.md))                 |
 
 ## components: top-level files
 
@@ -120,8 +126,8 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `InviteOnboarding`                                                                                  | `components/invite-onboarding`                                        | Empty state that invites the first friend                                                   |
 | `ModeLogotype`                                                                                      | `components/mode-logotype`                                            | Logo lockup with the group/solo mode badge ([card](components/mode-logotype.md))            |
 | `DesktopSidebar`, `HeaderNav`, `MobileNavBar`                                                       | `components/nav-bars`                                                 | App navigation: desktop sidebar, header nav, mobile bottom bar                              |
-| `OfflineBanner`                                                                                     | `components/offline-banner`                                           | Inline offline notice with Retry                                                            |
-| `OfflineStatus`                                                                                     | `components/offline-status`                                           | Compact offline status above dialogs; no controls                                           |
+| `OfflineBanner`                                                                                     | `components/offline-banner`                                           | Inline offline warning `Banner` with Retry                                                  |
+| `OfflineStatus`                                                                                     | `components/offline-status`                                           | Compact offline status (warning role) above dialogs; no controls                            |
 | `OnlineOnly`, `OnlineOnlyGroup`                                                                     | `components/online-only`                                              | Disable an online-only button / group of controls offline, saying why                       |
 | `OutboxBalanceCaption`                                                                              | `components/outbox-balance-caption`                                   | Caption that a balance excludes unsent operations                                           |
 | `PageBreadcrumb`                                                                                    | `components/page-breadcrumb`                                          | Back link to the parent page with the page title                                            |

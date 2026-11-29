@@ -4,7 +4,6 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { clear } from 'idb-keyval';
 import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
@@ -19,6 +18,7 @@ import {
     isAuthSessionSwitchedSince,
 } from 'helpers/authSession';
 import { clearLocalUserIdentity, saveLocalUser } from 'helpers/localStorage';
+import { toast } from 'helpers/toast';
 import {
     LedgerWriteRefusedError,
     startUserLedgerOutbox,
@@ -44,7 +44,7 @@ import { ActivitySubeventsButtons } from './ActivitySubeventsButtons';
 import 'fake-indexeddb/auto';
 import 'i18n/index';
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: {
         error: vi.fn(),
         success: vi.fn(),

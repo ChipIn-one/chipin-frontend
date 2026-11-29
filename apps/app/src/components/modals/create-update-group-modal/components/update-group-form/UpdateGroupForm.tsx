@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Button, Dialog, Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import type { Group } from 'entities/groups';
+import { toast } from 'helpers/toast';
 import { toastGroupWriteError, useUpdateGroup, useUploadGroupCover } from 'hooks/useGroupMutations';
 
 import { OverlayBody, OverlayFooter } from '../../../components';

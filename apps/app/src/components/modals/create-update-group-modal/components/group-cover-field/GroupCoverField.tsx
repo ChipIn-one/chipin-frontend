@@ -1,12 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Callout, Flex, Text } from '@radix-ui/themes';
-import { CircleAlertIcon } from 'lucide-react';
+import { Flex, Text } from '@radix-ui/themes';
 import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { GROUP_COVER_RATIO } from 'constants/groupCover';
 import type { ImageFileValidationError } from 'helpers/imageFile';
 
+import { Banner } from 'basics/banner';
 import { Image } from 'basics/Image';
 import { ProgressBar } from 'basics/progress-bar/ProgressBar';
 
@@ -54,12 +54,7 @@ const GroupCoverField = ({
             )}
 
             {coverValidationError && (
-                <Callout.Root color={PROP_COLOR.danger} role="alert" size="1">
-                    <Callout.Icon>
-                        <CircleAlertIcon />
-                    </Callout.Icon>
-                    <Callout.Text>{t(`modal.cover.errors.${coverValidationError}`)}</Callout.Text>
-                </Callout.Root>
+                <Banner variant="danger">{t(`modal.cover.errors.${coverValidationError}`)}</Banner>
             )}
 
             {isUploadingCover && (

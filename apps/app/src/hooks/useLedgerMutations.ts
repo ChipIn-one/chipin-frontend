@@ -14,7 +14,6 @@ import { useCallback } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import i18n from 'i18next';
-import { toast } from 'sonner';
 
 import { invalidateActivityChildren, invalidateSelfActivity } from 'entities/activity';
 import {
@@ -38,6 +37,7 @@ import {
 } from 'entities/ledger';
 import { getAuthSessionVersion, isAuthSessionCurrent } from 'helpers/authSession';
 import { resolveApiErrorMessageFromError } from 'helpers/errors';
+import { toast } from 'helpers/toast';
 import { isNetworkUsable } from 'shared/offline/network';
 import {
     OutboxCreateSentError,

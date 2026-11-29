@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout, Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
 import { discardConflictDraft, useOutboxOverlay } from 'entities/ledger';
+import { toast } from 'helpers/toast';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+
+import { Banner, BannerAction } from 'basics/banner';
 
 /**
  * Spec 03 §2.6 (03-16b): the edit form opened on a conflict draft marks the user's unsaved changes
@@ -54,23 +54,15 @@ export const ConflictDraftNotice = () => {
     };
 
     return (
-        <Callout.Root color={PROP_COLOR.warning} size="1" role="status">
-            <Flex direction="column" gap="2">
-                <Callout.Text>{t('outbox.conflictDraftMarker')}</Callout.Text>
-                <Flex justify="end">
-                    <Button
-                        type="button"
-                        size="1"
-                        variant="soft"
-                        color={PROP_COLOR.danger}
-                        loading={isDiscarding}
-                        disabled={isDiscarding}
-                        onClick={onDiscard}
-                    >
-                        {t('outbox.discardDraft')}
-                    </Button>
-                </Flex>
-            </Flex>
-        </Callout.Root>
+        <Banner
+            variant="warning"
+            action={
+                <BannerAction loading={isDiscarding} disabled={isDiscarding} onClick={onDiscard}>
+                    {t('outbox.discardDraft')}
+                </BannerAction>
+            }
+        >
+            {t('outbox.conflictDraftMarker')}
+        </Banner>
     );
 };

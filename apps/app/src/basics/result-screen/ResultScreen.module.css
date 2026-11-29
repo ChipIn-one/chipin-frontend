@@ -1,0 +1,75 @@
+/* ResultScreen (#1011, Comp-Feedback): full page, centred. Tile 96 (icon 40), 12 from the tile to
+   the title, title-2, one line of body-sm, one full-width primary. Plain elements only: the global
+   crash fallback renders it outside the Radix theme. */
+.root {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cp-space-1);
+    width: 100%;
+    /* Inside a page layout: the free height below the top bar and above the tab bar. */
+    min-height: calc(100dvh - var(--cp-bar-height) * 2);
+    padding: var(--cp-space-4) var(--cp-space-5);
+    color: var(--cp-text-primary);
+    text-align: center;
+}
+
+.fullHeight {
+    min-height: 100dvh;
+}
+
+.tile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--cp-space-9) + var(--cp-space-6));
+    height: calc(var(--cp-space-9) + var(--cp-space-6));
+    margin: var(--cp-space-1) 0 var(--cp-space-2);
+    border-radius: var(--cp-radius-6);
+    background-color: var(--cp-surface-card);
+    color: var(--cp-text-primary);
+}
+
+/* Only when something failed or expired. */
+.danger {
+    background-color: var(--cp-status-danger-surface);
+    color: var(--cp-status-danger-text);
+}
+
+/* Doubled to beat the Radix Heading/Text margin and size when a dialog title renders it. */
+.title.title {
+    max-width: var(--cp-width-narrow);
+    margin: 0;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-title-2);
+}
+
+.description.description {
+    max-width: var(--cp-width-narrow);
+    margin: 0 0 var(--cp-space-3);
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-body-sm);
+}
+
+.action {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: var(--cp-width-narrow);
+}
+
+.action > * {
+    width: 100%;
+}
+
+.footer {
+    width: 100%;
+    max-width: var(--cp-width-narrow);
+    margin: var(--cp-space-2) 0 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-body-sm);
+}

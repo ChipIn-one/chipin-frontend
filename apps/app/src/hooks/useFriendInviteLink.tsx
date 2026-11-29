@@ -1,9 +1,9 @@
 import { useCallback } from 'react';
 import i18n from 'i18next';
 import { useNavigate, useParams } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { ROUTES } from 'constants/routes';
+import { toast } from 'helpers/toast';
 
 import { type InviteConfirmationState, useInviteConfirmation } from './useInviteConfirmation';
 import { useAcceptFriendInvite, useIsUserWriteEnabled } from './useUserMutations';

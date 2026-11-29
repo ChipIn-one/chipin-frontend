@@ -403,7 +403,7 @@ describe('route errors (04-2a3, spec 04 §2.5)', () => {
         gate.throwIn = 'dashboard';
         renderAt('/dashboard');
 
-        expect(await screen.findByText('The app ran into a problem')).toBeTruthy();
+        expect(await screen.findByText('Something went wrong')).toBeTruthy();
         expect(screen.getByRole('complementary', SIDEBAR)).toBeTruthy();
         await waitFor(() =>
             expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error), {
@@ -418,7 +418,7 @@ describe('route errors (04-2a3, spec 04 §2.5)', () => {
         gate.throwIn = 'groupJoin';
         renderAt('/group/join/x');
 
-        expect(await screen.findByText('The app ran into a problem')).toBeTruthy();
+        expect(await screen.findByText('Something went wrong')).toBeTruthy();
         expect(screen.queryByRole('complementary', SIDEBAR)).toBeNull();
     });
 
@@ -426,7 +426,7 @@ describe('route errors (04-2a3, spec 04 §2.5)', () => {
         gate.throwIn = 'notFound';
         renderAt('/not-found');
 
-        expect(await screen.findByText('The app ran into a problem')).toBeTruthy();
+        expect(await screen.findByText('Something went wrong')).toBeTruthy();
         expect(screen.queryByText(DEFAULT_ERROR_PAGE)).toBeNull();
     });
 
@@ -434,7 +434,7 @@ describe('route errors (04-2a3, spec 04 §2.5)', () => {
         gate.failChunks = true;
         renderAt('/not-found');
 
-        expect(await screen.findByText('A new version is available')).toBeTruthy();
+        expect(await screen.findByText('Update available')).toBeTruthy();
         await waitFor(() => expect(reloadApp).toHaveBeenCalledTimes(1));
         expect(Sentry.captureException).not.toHaveBeenCalled();
     });
@@ -444,7 +444,7 @@ describe('route errors (04-2a3, spec 04 §2.5)', () => {
         gate.failChunks = true;
         renderAt('/not-found');
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Update app' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Reload' }));
 
         await waitFor(() => expect(reloadApp).toHaveBeenCalledTimes(1));
         expect(updateServiceWorker).not.toHaveBeenCalled();
@@ -456,7 +456,7 @@ describe('route errors (04-2a3, spec 04 §2.5)', () => {
         gate.failChunks = true;
         renderAt('/not-found');
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Update app' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Reload' }));
 
         await waitFor(() => expect(updateServiceWorker).toHaveBeenCalledWith(true));
         expect(reloadApp).not.toHaveBeenCalled();
@@ -469,7 +469,7 @@ describe('route errors (04-2a3, spec 04 §2.5)', () => {
         gate.failChunks = true;
         renderAt('/not-found');
 
-        expect(await screen.findByText('A new version is available')).toBeTruthy();
+        expect(await screen.findByText('Update available')).toBeTruthy();
         expect(reloadApp).not.toHaveBeenCalled();
     });
 
@@ -497,7 +497,7 @@ describe('route errors (04-2a3, spec 04 §2.5)', () => {
         gate.failChunks = true;
         await act(() => router.navigate('/activity'));
 
-        expect(await screen.findByText('A new version is available')).toBeTruthy();
+        expect(await screen.findByText('Update available')).toBeTruthy();
         expect(screen.getByRole('complementary', SIDEBAR)).toBeTruthy();
     });
 });

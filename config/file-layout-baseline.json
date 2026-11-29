@@ -44,7 +44,6 @@
         "src/features/activity/internal/index.ts",
         "src/features/routing/internal/index.ts",
         "src/i18n/index.ts",
-        "src/pages/404-page/components/index.ts",
         "src/pages/activity-subevents-page/components/activity-subevents-buttons/index.ts",
         "src/pages/activity-subevents-page/components/activity-subevents-details/index.ts",
         "src/pages/activity-subevents-page/components/activity-subevents-feed/index.ts",

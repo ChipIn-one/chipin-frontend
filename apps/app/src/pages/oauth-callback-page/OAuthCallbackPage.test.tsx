@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { toast } from 'helpers/toast';
 import { ApiError } from 'shared/lib/apiError';
 import { useAuthStore } from 'store/authStore';
 
@@ -17,7 +17,7 @@ vi.mock('basics/PageLoader', () => ({
     ),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: {
         error: vi.fn(),
     },

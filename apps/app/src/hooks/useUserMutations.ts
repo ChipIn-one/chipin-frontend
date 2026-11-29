@@ -5,7 +5,6 @@
 import { useCallback } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import i18n from 'i18next';
-import { toast } from 'sonner';
 
 import { DAY, SECOND } from 'constants/time';
 import {
@@ -24,6 +23,7 @@ import {
 import { getAuthSessionVersion, isAuthSessionCurrent } from 'helpers/authSession';
 import { normalizeApiError } from 'helpers/errors';
 import { getUnixTimestampInSec } from 'helpers/time';
+import { toast } from 'helpers/toast';
 import { ApiError } from 'shared/lib/apiError';
 import { isNetworkUsable } from 'shared/offline/network';
 import { isUserCacheClient } from 'shared/offline/userCaches';

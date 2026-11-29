@@ -1,14 +1,15 @@
 import { type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Callout } from '@radix-ui/themes';
 import { OctagonAlertIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
+import { toast } from 'helpers/toast';
 import { toastGroupWriteError, useRemoveGroup } from 'hooks/useGroupMutations';
+
+import { Banner } from 'basics/banner';
 
 import { BaseAlertDialog } from '../base-alert-dialog';
 
@@ -51,12 +52,9 @@ const RemoveGroupAlertDialog = ({ children, group }: Props) => {
             isActionLoading={isRemovingGroup}
             onAction={onRemoveGroup}
             content={
-                <Callout.Root color={PROP_COLOR.danger} size="2">
-                    <Callout.Icon>
-                        <OctagonAlertIcon size={20} />
-                    </Callout.Icon>
-                    <Callout.Text>{t('group:removeModal.warning')}</Callout.Text>
-                </Callout.Root>
+                <Banner variant="warning" icon={OctagonAlertIcon} role="none">
+                    {t('group:removeModal.warning')}
+                </Banner>
             }
         />
     );
