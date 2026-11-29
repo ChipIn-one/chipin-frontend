@@ -1,0 +1,51 @@
+---
+import type { SupportedLocale } from '../i18n/locales';
+import { messages } from '../i18n/ui';
+
+import Icon from './Icon.astro';
+import LanguageOptions from './LanguageOptions.astro';
+
+// A language button with its dropdown (lib/languageMenu.ts): the header pill on the field shows
+// the language code, the footer button the language name. From 1024 px the button opens the
+// dropdown below (header) or above (footer) it, below 1024 px the shared sheet (LanguageSheet).
+// It is a disclosure, so it has `aria-expanded` and `aria-controls` for both panels it can open.
+interface Props {
+    locale: SupportedLocale;
+    slug: string;
+    locales: readonly SupportedLocale[];
+    variant: 'header' | 'footer';
+}
+
+const { locale, slug, locales, variant } = Astro.props;
+const { meta, shared } = messages(locale);
+const popupId = variant === 'header' ? 'lang-menu' : 'lang-menu-footer';
+---
+
+<div class={variant === 'header' ? 'g-lang' : 'p-flangw'} data-lang-menu>
+    <button
+        class={variant === 'header' ? 'g-langbtn' : 'g-flang'}
+        type="button"
+        aria-expanded="false"
+        aria-controls={`${popupId} lang-sheet`}
+        data-lang-toggle
+    >
+        <Icon name="globe" size={20} />
+        {
+            variant === 'header' ? (
+                <>
+                    <span>{locale.toUpperCase()}</span>
+                    <span class="g-vh">{shared.language.current}</span>
+                </>
+            ) : (
+                <>
+                    {meta.languageName}
+                    <span class="g-vh">{shared.language.change}</span>
+                </>
+            )
+        }
+        <Icon name="chevronDown" size={16} class="g-chev" />
+    </button>
+    <div class={variant === 'header' ? 'g-lmenu' : 'p-fmenu'} id={popupId} hidden data-lang-popup>
+        <LanguageOptions current={locale} slug={slug} locales={locales} variant="menu" />
+    </div>
+</div>

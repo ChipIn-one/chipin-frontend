@@ -1,0 +1,41 @@
+---
+import { localizedPath, type SupportedLocale } from '../i18n/locales';
+import { messages } from '../i18n/ui';
+
+import Icon from './Icon.astro';
+
+// The language links of the menus (the header and footer dropdowns and the sheet): the current
+// language is marked, every other one is a link to the same page in that language.
+interface Props {
+    current: SupportedLocale;
+    /** The page slug (`''` = home); only `locales` that have this page are listed. */
+    slug: string;
+    locales: readonly SupportedLocale[];
+    /** `sheet` is the bordered list of the bottom sheet. */
+    variant: 'menu' | 'sheet';
+}
+
+const { current, slug, locales, variant } = Astro.props;
+---
+
+<ul
+    class:list={['g-lopts', { 'g-lsopts': variant === 'sheet' }]}
+    aria-label={messages(current).shared.language.label}
+>
+    {
+        locales.map(locale => (
+            <li>
+                <a
+                    class="g-lopt"
+                    href={localizedPath(locale, slug)}
+                    lang={locale}
+                    hreflang={locale === current ? undefined : locale}
+                    aria-current={locale === current ? 'page' : undefined}
+                >
+                    <span class="g-lopt-n">{messages(locale).meta.languageName}</span>
+                    {locale === current && <Icon name="check" size={variant === 'sheet' ? 24 : 20} />}
+                </a>
+            </li>
+        ))
+    }
+</ul>

@@ -1,0 +1,704 @@
+/*
+ * The site chrome of every full page (#217, prototype v2 / canvas v19): header on the green field,
+ * language menu (desktop dropdown from 1024 px, bottom sheet below), footer 6A, shared layout
+ * helpers and focus. Colours come only from @chipin/tokens; the landing values the tokens do not
+ * have are local `--_*` properties computed from tokens (the same block heads landing.css).
+ * The theme is the `light`/`dark` class theme-init puts on <html>.
+ */
+:root {
+    /* The green field: grass-12 in light (grass-11 into olive-12), grass-4 in dark */
+    --_field: color-mix(in srgb, var(--cp-accent-text) 29%, var(--cp-text-primary));
+    --_on-field-2: color-mix(in srgb, var(--cp-media-on) 80%, transparent);
+    --_on-field-line: color-mix(in srgb, var(--cp-media-on) 60%, transparent);
+    --_on-field-ring: color-mix(in srgb, var(--cp-media-on) 18%, transparent);
+    --_card: var(--cp-surface-base);
+    --_focus: var(--cp-accent-text);
+    --_elev-2:
+        0 6px 16px -4px color-mix(in srgb, var(--cp-media-scrim) 18%, transparent),
+        0 2px 6px color-mix(in srgb, var(--cp-media-scrim) 10%, transparent);
+    --_elev-3: var(--cp-elevation-3);
+}
+
+:root.dark {
+    /* theme-init also sets it inline; dark scrollbars and form controls without it too */
+    color-scheme: dark;
+
+    --_field: var(--cp-accent-surface-strong);
+    --_card: var(--cp-surface-subtle);
+    --_focus: var(--cp-focus-ring);
+    --_elev-2:
+        0 8px 24px color-mix(in srgb, var(--cp-media-scrim) 55%, transparent),
+        0 2px 6px color-mix(in srgb, var(--cp-media-scrim) 40%, transparent);
+    --_elev-3:
+        0 24px 64px color-mix(in srgb, var(--cp-media-scrim) 60%, transparent),
+        0 8px 20px color-mix(in srgb, var(--cp-media-scrim) 45%, transparent);
+}
+
+html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+}
+
+body {
+    -webkit-font-smoothing: antialiased;
+}
+
+/* The language sheet is modal: the page does not scroll under it. */
+html:has(.g-lsheet[open]) {
+    overflow: hidden;
+}
+
+:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--_focus);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.g-field :focus-visible {
+    outline-color: var(--cp-media-on);
+}
+
+.g-field .g-lmenu :focus-visible {
+    outline-color: var(--_focus);
+}
+
+.g-vh {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.g-wrap {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1232px;
+    margin: 0 auto;
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
+}
+
+.g-field {
+    position: relative;
+    background: var(--_field);
+    color: var(--cp-media-on);
+}
+
+/* ---------- logo (components/Logo.astro) ---------- */
+.lg {
+    --_ws: 28px;
+    --_ink: var(--cp-text-primary);
+    --_in: var(--cp-brand-mark-green);
+    --_sub: var(--cp-text-secondary);
+
+    display: inline-flex;
+    flex: none;
+    gap: calc(var(--_ws) * 0.26);
+    align-items: center;
+    line-height: 0;
+}
+
+.lg[data-word='32'] {
+    --_ws: 32px;
+}
+
+.lg[data-word='34'] {
+    --_ws: 34px;
+}
+
+.lg-lockup {
+    align-items: flex-start;
+}
+
+.lg-tone-field {
+    --_ink: var(--cp-media-on);
+    --_in: var(--cp-media-on);
+    --_sub: color-mix(in srgb, var(--cp-media-on) 80%, transparent);
+}
+
+.lg-box {
+    display: inline-flex;
+    flex: none;
+}
+
+.lg-tone-tile .lg-box {
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: var(--cp-brand-mark-green);
+}
+
+.lg-mark {
+    display: block;
+}
+
+.lg-c1 {
+    fill: var(--cp-brand-mark-green);
+}
+
+.lg-c2 {
+    fill: var(--cp-brand-mark-gold);
+}
+
+.lg-tone-field .lg-c1,
+.lg-tone-tile .lg-c1 {
+    fill: var(--cp-media-on);
+}
+
+.lg-word {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    row-gap: 3px;
+    line-height: 1.1;
+}
+
+.lg-lockup[data-offset='5'] .lg-word {
+    padding-top: 5px;
+}
+
+.lg-chip,
+.lg-in {
+    font-size: var(--_ws);
+    font-weight: var(--cp-font-weight-bold);
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+    color: var(--_ink);
+}
+
+.lg-chip {
+    grid-column: 1;
+}
+
+.lg-in {
+    grid-column: 2;
+    justify-self: start;
+    color: var(--_in);
+}
+
+.lg-tagline {
+    grid-column: 1 / span 2;
+    justify-self: end;
+    font-size: calc(var(--_ws) * 0.36);
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: var(--_sub);
+}
+
+/* ---------- header ---------- */
+.g-bar {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    gap: var(--cp-space-2);
+    align-items: center;
+    height: 64px;
+}
+
+.g-brand {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: none;
+}
+
+.g-brand .g-logo {
+    display: inline-flex;
+    flex: none;
+}
+
+.g-brand .g-logo-dk {
+    display: none;
+}
+
+.g-nav {
+    display: none;
+    gap: var(--cp-space-1);
+    margin-left: var(--cp-space-5);
+}
+
+.g-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--cp-space-3);
+    border-radius: var(--cp-radius-control);
+    font: var(--cp-type-label);
+    color: var(--_on-field-2);
+    text-decoration: none;
+}
+
+.g-nav a:hover {
+    color: var(--cp-media-on);
+}
+
+.g-sp {
+    flex: 1;
+}
+
+.g-open {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--cp-space-4);
+    border-radius: var(--cp-radius-pill);
+    box-shadow: inset 0 0 0 1px var(--_on-field-line);
+    font: var(--cp-type-label);
+    color: var(--cp-media-on);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.g-open:hover {
+    background: var(--_on-field-ring);
+}
+
+/* ---------- language menu ---------- */
+.g-lang {
+    position: relative;
+    z-index: 31;
+    display: inline-flex;
+}
+
+.g-langbtn,
+.g-flang {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 10px 0 var(--cp-space-3);
+    border: 0;
+    border-radius: var(--cp-radius-pill);
+    background: transparent;
+    font: var(--cp-type-label);
+    cursor: pointer;
+    appearance: none;
+}
+
+.g-langbtn {
+    color: var(--cp-media-on);
+    box-shadow: inset 0 0 0 1px var(--_on-field-line);
+}
+
+.g-langbtn[aria-expanded='true'] {
+    background: var(--_on-field-ring);
+}
+
+.g-flang {
+    color: var(--cp-text-primary);
+    box-shadow: inset 0 0 0 1px var(--cp-text-muted);
+}
+
+.g-langbtn[aria-expanded='true'] .g-chev,
+.g-flang[aria-expanded='true'] .g-chev {
+    transform: rotate(180deg);
+}
+
+.g-lmenu {
+    display: none;
+}
+
+.g-lopts {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.g-lopt {
+    display: flex;
+    gap: var(--cp-space-3);
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--cp-space-3);
+    border-radius: var(--cp-radius-2);
+    font: var(--cp-type-body);
+    color: var(--cp-text-primary);
+    text-decoration: none;
+}
+
+.g-lopt:hover {
+    background: var(--cp-fill-hover);
+}
+
+.g-lopt[aria-current] {
+    font-weight: var(--cp-font-weight-medium);
+}
+
+.g-lopt-n {
+    flex: 1;
+}
+
+.g-lopt .icon {
+    color: var(--cp-accent-text);
+}
+
+/* The bottom sheet below 1024 px: a modal <dialog> (focus stays in it, Escape closes it). */
+.g-lsheet {
+    position: fixed;
+    inset: auto 0 0;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    max-height: 100%;
+    margin: 0;
+    padding: 0 0 calc(var(--cp-space-4) + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: var(--cp-radius-sheet) var(--cp-radius-sheet) 0 0;
+    background: var(--_card);
+    color: var(--cp-text-primary);
+    box-shadow: var(--_elev-3);
+}
+
+.g-lsheet[open] {
+    display: flex;
+    flex-direction: column;
+    animation: g-sheet 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.g-lsheet::backdrop {
+    background: var(--cp-fill-scrim);
+}
+
+.g-grab {
+    flex: none;
+    width: 36px;
+    height: 4px;
+    margin: var(--cp-space-2) auto 0;
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-border-strong);
+}
+
+.g-shead {
+    display: grid;
+    flex: none;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    height: 56px;
+    padding: 0 var(--cp-space-2);
+}
+
+.g-shead h2 {
+    margin: 0;
+    font: var(--cp-type-title-3);
+    text-align: center;
+}
+
+.g-ib {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius-pill);
+    background: transparent;
+    color: var(--cp-text-primary);
+    cursor: pointer;
+    appearance: none;
+}
+
+.g-lsopts {
+    margin: 0 var(--cp-space-4) var(--cp-space-2);
+    padding: 0;
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    box-shadow: 0 0 0 1px var(--cp-border-default);
+    list-style: none;
+}
+
+.g-lsopts > li + li {
+    border-top: 1px solid var(--cp-border-default);
+}
+
+.g-lsopts .g-lopt {
+    min-height: 56px;
+    padding: 0 var(--cp-space-4);
+    border-radius: 0;
+}
+
+@keyframes g-sheet {
+    from {
+        transform: translateY(100%);
+    }
+
+    to {
+        transform: none;
+    }
+}
+
+@keyframes g-fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+/* ---------- footer 6A ---------- */
+.vx-foot {
+    border-top: 1px solid var(--cp-border-default);
+    background: var(--_card);
+    color: var(--cp-text-primary);
+}
+
+.vx-fgrid {
+    display: grid;
+    gap: var(--cp-space-6);
+    padding-block: var(--cp-space-8) var(--cp-space-6);
+}
+
+.vx-fbrandcol {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    align-items: flex-start;
+}
+
+.vx-fhome {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+.vx-social {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cp-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.vx-soc {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-surface-muted);
+    color: var(--cp-text-primary);
+    text-decoration: none;
+}
+
+.vx-fcol {
+    display: none;
+}
+
+.vx-fcol h3 {
+    margin: 0 0 var(--cp-space-2);
+    font: var(--cp-type-label);
+    color: var(--cp-text-secondary);
+}
+
+.vx-fcol ul,
+.vx-acc ul {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.vx-fcol li > a,
+.vx-fcol li > span,
+.vx-acc li > a,
+.vx-acc li > span {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font: var(--cp-type-body);
+    color: inherit;
+    text-decoration: none;
+}
+
+.vx-fcol a:hover,
+.vx-acc a:hover {
+    text-decoration: underline;
+}
+
+.vx-acc {
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--cp-border-default);
+    list-style: none;
+}
+
+.vx-acc > li {
+    border-bottom: 1px solid var(--cp-border-default);
+}
+
+.vx-acc summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.vx-acc summary::-webkit-details-marker {
+    display: none;
+}
+
+.vx-acc-t {
+    margin: 0;
+    font: var(--cp-type-title-3);
+}
+
+.vx-acc details[open] .g-chev {
+    transform: rotate(180deg);
+}
+
+.vx-acc ul {
+    padding-bottom: var(--cp-space-3);
+}
+
+.vx-acc li > a,
+.vx-acc li > span {
+    color: var(--cp-text-secondary);
+}
+
+.vx-fbot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cp-space-2) var(--cp-space-5);
+    align-items: center;
+    padding-block: var(--cp-space-4) calc(var(--cp-space-6) + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--cp-border-default);
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+.p-flangw {
+    position: relative;
+    z-index: 31;
+    display: inline-flex;
+}
+
+.p-fmenu {
+    display: none;
+}
+
+@media (min-width: 640px) {
+    .g-wrap {
+        padding-right: max(32px, env(safe-area-inset-right));
+        padding-left: max(32px, env(safe-area-inset-left));
+    }
+}
+
+@media (min-width: 1024px) {
+    .g-wrap {
+        padding-right: max(48px, env(safe-area-inset-right));
+        padding-left: max(48px, env(safe-area-inset-left));
+    }
+
+    .g-bar {
+        gap: var(--cp-space-3);
+        height: 80px;
+    }
+
+    .g-nav {
+        display: flex;
+    }
+
+    .g-lmenu:not([hidden]),
+    .p-fmenu:not([hidden]) {
+        position: absolute;
+        z-index: 30;
+        display: block;
+        box-sizing: border-box;
+        min-width: 220px;
+        max-height: 320px;
+        padding: 6px;
+        overflow-y: auto;
+        border-radius: var(--cp-radius-card);
+        background: var(--_card);
+        box-shadow:
+            var(--_elev-2),
+            0 0 0 1px var(--cp-border-default);
+        text-align: left;
+        animation: g-fade 140ms ease-out both;
+    }
+
+    .g-lmenu:not([hidden]) {
+        top: calc(100% + var(--cp-space-2));
+        right: 0;
+    }
+
+    .p-fmenu:not([hidden]) {
+        bottom: calc(100% + var(--cp-space-2));
+        left: 0;
+    }
+
+    .vx-acc {
+        display: none;
+    }
+
+    .vx-fcol {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .vx-fgrid {
+        grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+        gap: var(--cp-space-6);
+        padding-block: 72px var(--cp-space-8);
+    }
+}
+
+@media (min-width: 1200px) {
+    .g-brand .g-logo-ph {
+        display: none;
+    }
+
+    .g-brand .g-logo-dk {
+        display: inline-flex;
+    }
+}
+
+/* Common phones (390 px): the EN header has only 4 px to spare with 8 px gaps; 4 px gaps give it
+   16 px without hiding "Open ChipIn", which the design shows at 390 px. */
+@media (max-width: 419.98px) {
+    .g-bar {
+        gap: var(--cp-space-1);
+    }
+}
+
+/* The header "Open ChipIn" is hidden on the narrowest phones (RU is longer): from 390 px the EN
+   header has 16 px or more to spare. */
+@media (max-width: 389.98px) {
+    .g-open {
+        display: none;
+    }
+}
+
+@media (max-width: 409.98px) {
+    :root[lang='ru'] .g-open {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .g-lsheet[open],
+    .g-lmenu:not([hidden]),
+    .p-fmenu:not([hidden]) {
+        animation: none;
+    }
+}

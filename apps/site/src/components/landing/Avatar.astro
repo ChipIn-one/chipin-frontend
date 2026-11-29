@@ -1,0 +1,16 @@
+---
+import { AVATAR_SIZE, AVATARS, type Member } from '../../lib/landingImages';
+
+// A member photo in a round plate: decorative (`alt=""`), the name is always in the text next to it.
+interface Props {
+    member: Member;
+    /** The plate size class of the mock parts: 40 px by default. */
+    size?: 's24' | 's32';
+}
+
+const { member, size } = Astro.props;
+---
+
+<span class:list={['k-av', size]} aria-hidden="true">
+    <img src={AVATARS[member]} alt="" width={AVATAR_SIZE} height={AVATAR_SIZE} loading="lazy" />
+</span>

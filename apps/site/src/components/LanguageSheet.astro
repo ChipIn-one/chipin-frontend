@@ -1,0 +1,37 @@
+---
+import type { SupportedLocale } from '../i18n/locales';
+import { messages } from '../i18n/ui';
+
+import Icon from './Icon.astro';
+import LanguageOptions from './LanguageOptions.astro';
+
+// The language bottom sheet of phones and tablets (below 1024 px), shared by the header and footer
+// buttons: a modal `<dialog>`, so focus stays in it, Escape closes it and the page behind is inert.
+// The script also wires the dropdowns of every LanguageMenu (lib/languageMenu.ts).
+interface Props {
+    locale: SupportedLocale;
+    slug: string;
+    locales: readonly SupportedLocale[];
+}
+
+const { locale, slug, locales } = Astro.props;
+const { language } = messages(locale).shared;
+---
+
+<dialog class="g-lsheet" id="lang-sheet" aria-labelledby="lang-sheet-title" data-lang-sheet>
+    <div class="g-grab" aria-hidden="true"></div>
+    <div class="g-shead">
+        <span></span>
+        <h2 id="lang-sheet-title">{language.label}</h2>
+        <button class="g-ib" type="button" aria-label={language.close} data-lang-close>
+            <Icon name="x" size={20} />
+        </button>
+    </div>
+    <LanguageOptions current={locale} slug={slug} locales={locales} variant="sheet" />
+</dialog>
+
+<script>
+    import { initLanguageMenus } from '../lib/languageMenu';
+
+    initLanguageMenus();
+</script>

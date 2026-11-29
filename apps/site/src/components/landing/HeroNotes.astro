@@ -1,0 +1,37 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { messages } from '../../i18n/ui';
+
+import NoteCard from './NoteCard.astro';
+
+// Block 2B: push-style notes around the device. From 1200 px three notes pop in once around it;
+// below, one note at a time changes three times, 4 s each, one cycle, then stays on the first
+// (lib/noteRotation.ts). Under `prefers-reduced-motion` nothing moves: the first note stays.
+interface Props {
+    locale: SupportedLocale;
+}
+
+const { locale } = Astro.props;
+const { notes } = messages(locale).landing;
+---
+
+<div class="vx-notes" data-block="toasts">
+    <div class="vx-torbit l"><NoteCard locale={locale} note="request" pop="d1" /></div>
+    <div class="vx-torbit l2"><NoteCard locale={locale} note="rent" pop="d3" /></div>
+    <div class="vx-torbit r"><NoteCard locale={locale} note="dinner" pop="d2" /></div>
+    <div class="vx-trot" role="group" aria-label={notes.label} data-note-rotator>
+        <NoteCard locale={locale} note="request" />
+        <NoteCard locale={locale} note="dinner" hidden />
+        <NoteCard locale={locale} note="rent" hidden />
+    </div>
+</div>
+
+<script>
+    import { startNoteRotation } from '../../lib/noteRotation';
+
+    const rotator = document.querySelector<HTMLElement>('[data-note-rotator]');
+
+    if (rotator) {
+        startNoteRotation(rotator);
+    }
+</script>
