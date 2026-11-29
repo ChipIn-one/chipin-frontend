@@ -10,7 +10,7 @@
     border: 1px solid var(--cp-border-translucent);
     border-radius: var(--cp-radius-5);
     background-color: var(--cp-surface-base);
-    box-shadow: var(--cp-shadow-card);
+    box-shadow: var(--cp-elevation-3);
     text-align: center;
 }
 
