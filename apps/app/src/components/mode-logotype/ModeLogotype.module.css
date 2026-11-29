@@ -2,12 +2,11 @@
     flex-shrink: 0;
 }
 
-/* The small master at 32 px; its own custom properties take the mark colours from the tokens, so
-   the gold switches with the theme (logo-small.svg falls back to the light values). */
+/* The main master, sized by MARK_SIZE (40 px, as in the site header; #1040: the small master is
+   only for 24 px and below); its custom properties take the mark colours from the tokens, so the
+   gold switches with the theme (logo.svg falls back to the light values). */
 .mark {
     flex-shrink: 0;
-    width: 32px;
-    height: 32px;
     --logo-primary-color: var(--cp-brand-mark-green);
     --logo-secondary-color: var(--cp-brand-mark-gold);
 }

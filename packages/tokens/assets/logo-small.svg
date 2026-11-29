@@ -1,5 +1,5 @@
 <svg width="32" height="32" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <!-- 3 Leaning (#1037): the pixel-snapped small master for 32 px and smaller (thicker pills, tighter gaps). -->
+  <!-- 3 Leaning (#1037): the pixel-snapped small master for 24 px and smaller (#1040) (thicker pills, tighter gaps). -->
   <g transform="translate(10.6 0) skewX(-12)">
     <path d="M46.5 6.25H67.5A12.5 12.5 0 0 1 67.5 31.25H46.5A12.5 12.5 0 0 1 46.5 6.25Z" fill="var(--logo-primary-color, #009C4F)"/>
     <path d="M26.5 37.5H43.5A12.5 12.5 0 0 1 43.5 62.5H26.5A12.5 12.5 0 0 1 26.5 37.5Z" fill="var(--logo-secondary-color, #B88300)"/>

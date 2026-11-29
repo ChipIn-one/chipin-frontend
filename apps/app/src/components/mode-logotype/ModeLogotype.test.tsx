@@ -1,15 +1,23 @@
+import mainMaster from '@chipin/tokens/assets/logo.svg?raw';
 import { Theme } from '@radix-ui/themes';
 import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { PROJECT_NAME } from 'constants/chipin';
 
+import siteHeader from '../../../../site/src/components/SiteHeader.astro?raw';
+
 import { ModeLogotype } from './ModeLogotype';
+import lockupSource from './ModeLogotype.tsx?raw';
 
 import 'i18n/index';
 
-vi.mock('@chipin/tokens/assets/logo-small.svg?react', () => ({
-    default: (props: { className?: string }) => <svg data-testid="logo-mark" {...props} />,
+// #1040: only the main master is mocked. If the lockup imported `logo-small.svg?react` again, that
+// import would stay unmocked (vitest has no svgr) and no `logo-mark` would render.
+vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
+    default: (props: { className?: string; width?: number; height?: number }) => (
+        <svg data-testid="logo-mark" data-master="logo.svg" {...props} />
+    ),
 }));
 
 const renderLogotype = (isSoloMode: boolean, isModeBadgeVisible?: boolean) =>
@@ -52,6 +60,31 @@ test('the mark keeps its brand colours in both modes: no mode attribute on the m
 
     expect(screen.getByTestId('logo-mark').getAttribute('data-mode')).toBeNull();
     expect(screen.getByTestId('logo-mark').getAttribute('class')).toBeTruthy();
+});
+
+// #1040: one logo on chipin.one and app.chipin.one: the main master at the site header size.
+test('the lockup draws the main master logo.svg, not the small master', () => {
+    renderLogotype(false);
+
+    expect(screen.getByTestId('logo-mark').getAttribute('data-master')).toBe('logo.svg');
+    expect(lockupSource).toContain("from '@chipin/tokens/assets/logo.svg?react'");
+    expect(lockupSource).not.toContain('logo-small.svg');
+});
+
+test('the mark is 40 px, the size of the site header mark', () => {
+    renderLogotype(false);
+
+    expect(siteHeader).toContain("import logoUrl from '@chipin/tokens/assets/logo.svg?url';");
+    expect(siteHeader).toMatch(/<img[^>]*src=\{logoUrl\}[^>]*\bwidth="40"[^>]*\bheight="40"/);
+    expect(screen.getByTestId('logo-mark').getAttribute('width')).toBe('40');
+    expect(screen.getByTestId('logo-mark').getAttribute('height')).toBe('40');
+});
+
+// logo.svg fills through these custom properties; ModeLogotype.module.css sets them from
+// --cp-brand-mark-green and --cp-brand-mark-gold, so the gold follows the theme.
+test('the main master takes its colours from the logo custom properties', () => {
+    expect(mainMaster).toContain('fill="var(--logo-primary-color, #009C4F)"');
+    expect(mainMaster).toContain('fill="var(--logo-secondary-color, #B88300)"');
 });
 
 test('hides the badge when asked, the lockup stays', () => {

@@ -17,7 +17,7 @@ import { createTestQueryClient } from 'test/renderWithQueryClient';
 
 import { buildAppRoutes } from './createAppRouter';
 
-vi.mock('@chipin/tokens/assets/logo-small.svg?react', () => ({
+vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
     default: () => <svg aria-hidden />,
 }));
 

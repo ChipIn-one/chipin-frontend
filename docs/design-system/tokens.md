@@ -43,6 +43,11 @@ two media blocks (DECISIONS D36).
 - Raw color literals exist only for `--cp-brand-loader`, `--cp-brand-mark-green`,
   `--cp-brand-mark-gold`, `--cp-media-on` and `--cp-media-scrim` (D23 exceptions; the mark colours
   are `BRAND_MARK_COLORS` in `theme.ts`, #1037).
+- The 3 Leaning mark (`packages/tokens/assets/`) fills through `--logo-primary-color` and
+  `--logo-secondary-color`, set from `--cp-brand-mark-green` and `--cp-brand-mark-gold`. Size rule
+  (#1040): the small master `logo-small.svg` (and `favicon.svg`) only at 24 px and below; above
+  24 px always the main master `logo.svg`, except the favicon files, which keep the small master
+  at every size ([ModeLogotype](components/mode-logotype.md#the-mark)).
 
 ## Foundation roles
 
