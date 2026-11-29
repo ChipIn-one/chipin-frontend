@@ -19,6 +19,7 @@ sources live only in `packages/tokens/assets/` (viewBox `0 0 100 100`):
 | `favicon.svg`        | The small master with fixed fills; the gold switches under `prefers-color-scheme: dark`                                                            | Browser tab icon (app and site), the source of `favicon.ico` (16, 32 and 48 px)                                |
 | `app-icon.svg`       | Full-bleed green tile, the main mark white + on-dark gold at 58% (`translate(21 21) scale(0.58)`)                                                  | PWA icons 64/192/512 and the Android maskable 512 (inside the 66 dp safe circle)                               |
 | `app-icon-apple.svg` | The same tile at 62% (`translate(19 19) scale(0.62)`)                                                                                              | iOS `apple-touch-icon-180x180.png`                                                                             |
+| `banners/*.svg`      | `logo.svg` in the [tagline lockup](#tagline-lockup), text outlined                                                                                 | OG image, X header, Google Play feature graphic (#1043)                                                        |
 
 - **The ≤24 px rule (#1040, was ≤32 px):** the small master `logo-small.svg` (or `favicon.svg`) is
   only for 24 px and below, where the plain mark reads as "≡"; above 24 px always use `logo.svg`,
@@ -58,12 +59,73 @@ Owner decision of 2026-11-29.
 
 - **The tagline** always stands next to the logo, in English in every locale; it is never
   translated.
+- **Text and image (#1043):** text uses keep the full tagline "Chip in, win-win." (the PWA
+  description, meta, store text, bios). The image lockup shows only "win-win." under "ChipIn"
+  ([Tagline lockup](#tagline-lockup)); no image says "Chip in, win-win.".
 - **The landing line** is landing copy (`landing.json`, #217), not app code.
 - **SEO titles and descriptions stay keyword-based** (for example "Split shared expenses without
   the spreadsheet"); the tagline does not replace them.
-- **Where the tagline goes:** OG and share previews (`apps/site/src/assets/og-image.svg`), the
-  store listing row, the PWA manifest `description` (`apps/app/pwa.config.ts`), social bios and the
-  ad end card.
+- **Where the tagline goes:** OG and share previews (`apps/site/src/assets/og-image.svg`, the
+  tagline lockup with "win-win."), the store listing row, the PWA manifest `description`
+  (`apps/app/pwa.config.ts`), social bios and the ad end card.
+
+## Tagline lockup
+
+Owner decision of 2026-11-29 (#1043, logo canvas v18): lockup B. The mark, then "Chip" + "In",
+then "win-win." on a second row, flush right with the right edge of "In". Lockup A (the tagline
+starting under "In") was rejected.
+
+Sizes, from the wordmark size `fs` (CSS px, rounded to whole px):
+
+| Part             | Size                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| Wordmark         | `fs`, bold, line height 1.1, letter spacing -0.03em                                   |
+| Tagline          | `0.36 × fs`, weight 600, line height 1.2; row gap `max(3, 0.10 × fs)`                 |
+| Mark, horizontal | `1.42 × fs`, gap `0.26 × fs`; centred on the "ChipIn" row, the tagline hangs below it |
+| Mark, stacked    | `2.47 × fs` above the text, gap `0.18 × fs`                                           |
+| Minimum          | wordmark 32 px, tagline 12 px; below that drop the tagline (the short logo)           |
+
+Colours (`BRAND_BANNER_COLORS` and `BRAND_MARK_COLORS` in `@chipin/tokens/theme`):
+
+| Theme | Ground    | "Chip"    | "In"      | Tagline   | Gold pill |
+| ----- | --------- | --------- | --------- | --------- | --------- |
+| Light | `#F2F6EF` | `#111210` | `#009C4F` | `#4F554D` | `#B88300` |
+| Dark  | `#111210` | `#FFFFFF` | `#009C4F` | `#B4BAB1` | `#F5B700` |
+
+Mono: one colour for every part, `#111210` on light grounds, `#FFFFFF` on dark grounds.
+
+Contrast (WCAG 2.x): tagline `#4F554D` on `#F2F6EF` 7.01:1, `#B4BAB1` on `#111210` 9.48:1. Gold
+`#B88300` on `#F2F6EF` 3.06:1 (over the 3:1 of 1.4.11; logos are exempt from 1.4.3 and 1.4.11
+anyway, so the gold stays), `#F5B700` on `#111210` 10.43:1.
+
+The canvas draws the lockup in the system UI font. The exported assets outline the text from
+Inter (SIL OFL 1.1, bold for the wordmark, 600 for the tagline) with the same layout, so every OS
+renders them the same; the SVGs hold only paths (no `<text>`, no `font-family`).
+
+Exported banners (`packages/tokens/assets/banners/`, an SVG source and a PNG each, light and
+dark; regenerate a PNG with the sharp one-liner in the SVG's first comment):
+
+| File                        | Pixels   | Use                                                |
+| --------------------------- | -------- | -------------------------------------------------- |
+| `og-light`, `og-dark`       | 1200×630 | OG image                                           |
+| `x-header-light`, `-dark`   | 1500×500 | X (Twitter) profile header                         |
+| `store-light`, `store-dark` | 1024×500 | Google Play feature graphic (24-bit PNG, no alpha) |
+
+- `og-light.svg` and `og-light.png` are byte copies of `apps/site/src/assets/og-image.svg` and
+  `apps/site/public/og-image.png` (tested), so the one-liner in that SVG's comment writes the site
+  PNG. OG and X PNGs are palette PNGs; the store PNGs are truecolour without alpha, as Google Play
+  requires.
+- Regenerate every SVG and PNG with `packages/tokens/scripts/gen-banners.mjs` (a manual tool; it
+  outlines Inter 4.0 from `@fontsource/inter@5.1.0` and takes the colours from `theme.ts`), from
+  the repo root:
+  `npm i --no-save opentype.js@1.3.4 @fontsource/inter@5.1.0 && node packages/tokens/scripts/gen-banners.mjs .`
+
+- The wordmark size is 44 (OG), 42 (X) and 40 (store) canvas px, ×2.5 in the export; the lockup
+  is centred. OG and X have the mark as a 9% green watermark bleeding off a corner; the store
+  graphic has none.
+- The site serves only the OG image. The owner uploads the X header and the store graphic by hand.
+- Google Play draws a play button in the centre of the feature graphic if a promo video is
+  attached.
 
 ## When to use
 

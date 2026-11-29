@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 
 import {
+    BRAND_BANNER_COLORS,
     BRAND_COLORS,
     BRAND_MARK_COLORS,
     BREAKPOINTS,
@@ -499,6 +500,154 @@ describe('3a. brand mark colors (#1037)', () => {
                 `var(--logo-secondary-color, ${BRAND_MARK_COLORS.gold})`,
             );
         }
+    });
+});
+
+describe('3a2. brand banners (#1043)', () => {
+    const BANNERS_DIR = join(ASSETS_DIR, 'banners');
+    const BANNERS = [
+        { name: 'og', width: 1200, height: 630, marks: 2 },
+        { name: 'x-header', width: 1500, height: 500, marks: 2 },
+        { name: 'store', width: 1024, height: 500, marks: 1 },
+    ].flatMap(banner =>
+        (['light', 'dark'] as const).map(theme => ({
+            ...banner,
+            theme,
+            file: `${banner.name}-${theme}`,
+        })),
+    );
+    // The colour of each role per theme (Banner.dc.html, Lockup.dc.html).
+    const ROLES = {
+        light: {
+            ground: BRAND_BANNER_COLORS.groundLight,
+            chip: BRAND_MARK_COLORS.ink,
+            tagline: BRAND_BANNER_COLORS.tagline,
+            gold: BRAND_MARK_COLORS.gold,
+        },
+        dark: {
+            ground: BRAND_BANNER_COLORS.groundDark,
+            chip: BRAND_BANNER_COLORS.chipOnDark,
+            tagline: BRAND_BANNER_COLORS.taglineOnDark,
+            gold: BRAND_MARK_COLORS.goldOnDark,
+        },
+    };
+    const fillOf = (source: string, id: string): string | undefined =>
+        new RegExp(`<path id="${id}" fill="(#[0-9A-F]{6})"`).exec(source)?.[1];
+    const pathData = (source: string, id: string): string =>
+        new RegExp(`<path id="${id}" [^>]*\\sd="([^"]+)"`).exec(source)?.[1] ?? '';
+    // The rightmost x of an outlined path: absolute M/L/Q commands, so x and y alternate.
+    const inkRight = (d: string): number =>
+        Math.max(
+            ...d
+                .split(/[MLQZ]/)
+                .flatMap(segment => segment.trim().split(/\s+/).filter(Boolean).map(Number))
+                .filter((_, index) => index % 2 === 0),
+        );
+    const hexes = (source: string): string[] =>
+        [...source.matchAll(/#[0-9a-f]{6}\b/gi)].map(match => (match[0] ?? '').toUpperCase());
+    // Each mark is a skewed group of the three pill paths; the outlined text paths are outside it.
+    const marks = (source: string) =>
+        [...source.matchAll(/<g transform="([^"]*skewX[^"]*)"[^>]*>([\s\S]*?)<\/g>/g)].map(
+            match => ({
+                skew: [match[1]],
+                paths: [...(match[2] ?? '').matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(
+                    path => path[1],
+                ),
+            }),
+        );
+    const LOGO = read(join(ASSETS_DIR, 'logo.svg'));
+    const logoMark = {
+        skew: [...LOGO.matchAll(/transform="([^"]*skewX[^"]*)"/g)].map(match => match[1]),
+        paths: [...LOGO.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(match => match[1]),
+    };
+
+    test('the folder holds exactly the six banners, each an SVG and a PNG', () => {
+        expect(readdirSync(BANNERS_DIR).sort()).toEqual(
+            BANNERS.flatMap(({ file }) => [`${file}.png`, `${file}.svg`]).sort(),
+        );
+    });
+
+    test.each(BANNERS)(
+        '$file: colours only from BRAND_MARK_COLORS and BRAND_BANNER_COLORS',
+        ({ file }) => {
+            const allowed: string[] = [
+                ...Object.values(BRAND_MARK_COLORS),
+                ...Object.values(BRAND_BANNER_COLORS),
+            ];
+            const colors = hexes(read(join(BANNERS_DIR, `${file}.svg`)));
+            expect(colors.length).toBeGreaterThan(0);
+            expect(colors.filter(color => !allowed.includes(color))).toEqual([]);
+        },
+    );
+
+    test.each(BANNERS)(
+        '$file: the marks redraw the paths and the skew of logo.svg',
+        ({ file, marks: count }) => {
+            expect(logoMark.paths).toHaveLength(3);
+            expect(marks(read(join(BANNERS_DIR, `${file}.svg`)))).toEqual(
+                Array.from({ length: count }, () => logoMark),
+            );
+        },
+    );
+
+    test.each(BANNERS)('$file: outlined text only, lockup B without "Chip in"', ({ file }) => {
+        const source = read(join(BANNERS_DIR, `${file}.svg`));
+        expect(source).not.toMatch(/<text|<tspan|font-family/);
+        expect(source).not.toMatch(/chip in/i);
+        for (const id of ['chip', 'in', 'tagline']) {
+            expect(source).toMatch(new RegExp(`<path id="${id}" fill="#[0-9A-F]{6}" d="M`));
+        }
+    });
+
+    test.each(BANNERS)('$file: each colour role has its $theme colour', ({ file, theme }) => {
+        const source = read(join(BANNERS_DIR, `${file}.svg`));
+        const role = ROLES[theme];
+        expect(/<rect width="\d+" height="\d+" fill="(#[0-9A-F]{6})"\/>/.exec(source)?.[1]).toBe(
+            role.ground,
+        );
+        expect(fillOf(source, 'chip')).toBe(role.chip);
+        expect(fillOf(source, 'in')).toBe(BRAND_MARK_COLORS.green);
+        expect(fillOf(source, 'tagline')).toBe(role.tagline);
+        // The lockup mark fills each pill; the watermark fills its group, all green.
+        const lockupPills = [
+            ...(/<g transform="[^"]*skewX[^"]*">([\s\S]*?)<\/g>/.exec(source)?.[1] ?? '').matchAll(
+                /fill="(#[0-9A-F]{6})"/g,
+            ),
+        ].map(match => match[1]);
+        expect(lockupPills).toEqual([BRAND_MARK_COLORS.green, role.gold, BRAND_MARK_COLORS.green]);
+        const watermarks = [
+            ...source.matchAll(/<g transform="[^"]*skewX[^"]*" fill="(#[0-9A-F]{6})">/g),
+        ].map(match => match[1]);
+        expect(watermarks).toEqual(file.startsWith('store') ? [] : [BRAND_MARK_COLORS.green]);
+    });
+
+    test.each(BANNERS)('$file: the tagline ends flush right with "In"', ({ file }) => {
+        const source = read(join(BANNERS_DIR, `${file}.svg`));
+        const inRight = inkRight(pathData(source, 'in'));
+        expect(inRight).toBeGreaterThan(500);
+        // The boxes end at the same x; the inks differ only by the side bearings (< 1 px).
+        expect(Math.abs(inRight - inkRight(pathData(source, 'tagline')))).toBeLessThan(2);
+    });
+
+    // Google Play takes a feature graphic only as JPEG or 24-bit PNG without alpha.
+    test.each(BANNERS.filter(({ name }) => name === 'store'))(
+        '$file.png is a truecolour PNG without alpha, 8 bits per channel',
+        ({ file }) => {
+            const png = readFileSync(join(BANNERS_DIR, `${file}.png`));
+            // IHDR data: width (4), height (4), bit depth (byte 24), colour type (byte 25; 2 = RGB).
+            expect([png[24], png[25]]).toEqual([8, 2]);
+        },
+    );
+
+    test.each(BANNERS)('$file.png is $width x $height, as its SVG', ({ file, width, height }) => {
+        const source = read(join(BANNERS_DIR, `${file}.svg`));
+        expect(source).toContain(
+            `width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"`,
+        );
+        const png = readFileSync(join(BANNERS_DIR, `${file}.png`));
+        // PNG signature (8), IHDR length (4) and type (4), then width and height, big-endian.
+        expect(png.subarray(12, 16).toString('ascii')).toBe('IHDR');
+        expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width, height]);
     });
 });
 
