@@ -1,8 +1,12 @@
 // Spec 04 §2.11 (04-2d): the table of the VitePWA options and the common options.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { BRAND_COLORS } from '@chipin/tokens/theme';
 import { describe, expect, test } from 'vitest';
 
 import { APP_SHELL, buildPwaOptions } from './pwa.config.ts';
+import { PWA_FAVICON_SIZES } from './pwa-assets.config.ts';
 import { PRIVATE_SPA_NAVIGATION_ALLOWLIST } from './scripts/private-spa-navigation.ts';
 
 const options = buildPwaOptions({ appName: 'ChipIn' });
@@ -40,7 +44,7 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
         expect(manifest).toMatchObject({
             name: 'ChipIn',
             short_name: 'ChipIn',
-            description: 'Share expenses without stress',
+            description: 'Chip in, win-win.',
             display: 'standalone',
         });
         expect(buildPwaOptions({ appName: 'ChipIn DEV' }).manifest).toMatchObject({
@@ -57,6 +61,16 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
             '/favicon.svg',
         ]);
         expect(options.includeManifestIcons).toBe(true);
+    });
+
+    test('favicon.ico declares the sizes it holds, in the manifest and in index.html', () => {
+        const sizes = PWA_FAVICON_SIZES.map(size => `${size}x${size}`).join(' ');
+        const indexHtml = readFileSync(path.join(import.meta.dirname, 'index.html'), 'utf8');
+
+        expect(manifest && manifest.icons?.find(icon => icon.src === '/favicon.ico')?.sizes).toBe(
+            sizes,
+        );
+        expect(indexHtml).toContain(`<link rel="icon" href="/favicon.ico" sizes="${sizes}" />`);
     });
 
     test('precache patterns, the app shell fallback and its private allowlist', () => {

@@ -135,12 +135,12 @@ export const projectImports = ({ appDir = '.' } = {}) => [
             'Do not import @radix-ui/colors: use a `var(--cp-*)` token from @chipin/tokens, or `PROP_COLOR` for a Radix `color` prop.',
     },
     {
-        // spec 05 §6: svgr (`?react`) only for the brand marks logo.svg and google-icon.svg (used
-        // by mode-logotype and AuthButtons.tsx). Allowlisted by the imported asset, not the
-        // importing file: no scope left for an ignore glob.
+        // spec 05 §6: svgr (`?react`) only for the brand marks logo.svg, logo-small.svg (#1037)
+        // and google-icon.svg (used by mode-logotype and AuthButtons.tsx). Allowlisted by the
+        // imported asset, not the importing file: no scope left for an ignore glob.
         id: 'svgr-react',
         pattern: {
-            regex: '^(?!(?:@chipin/tokens/assets/logo|assets/google-icon)\\.svg\\?react$).*\\.svg\\?react$',
+            regex: '^(?!(?:@chipin/tokens/assets/logo(?:-small)?|assets/google-icon)\\.svg\\?react$).*\\.svg\\?react$',
         },
         message: 'Use a lucide-react icon (`<Name>Icon`); svgr is only for the brand marks.',
     },

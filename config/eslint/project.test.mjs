@@ -832,11 +832,12 @@ describe('styled-components, @radix-ui/colors and svgr imports (spec 05 §3, §6
         "import { grass } from '@radix-ui/colors';",
         "import '@radix-ui/colors/grass.css';",
         "import Logo from '@chipin/tokens/assets/logo.svg?react';",
+        "import LogoSmall from '@chipin/tokens/assets/logo-small.svg?react';",
         "import Google from 'assets/google-icon.svg?react';",
         "import Other from 'assets/other.svg?react';",
         "import url from 'assets/other.svg?url';",
         "import { split } from 'shared/money/split';",
-        'export { Google, grass, Logo, Other, split, styled, url };',
+        'export { Google, grass, Logo, LogoSmall, Other, split, styled, url };',
     ].join('\n');
 
     // styled-components was removed (#901): no allowlist, the import is reported in every file.
