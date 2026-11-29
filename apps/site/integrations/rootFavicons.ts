@@ -39,7 +39,7 @@ const emitRootFavicons = (dir: string): void => {
     }
 };
 
-/** Dev server middleware: answers `/favicon.svg` and `/favicon.ico`, passes other URLs on. */
+/** Dev server middleware: answers the `ROOT_FAVICONS` files, passes other URLs on. */
 const rootFaviconsMiddleware = (
     request: IncomingMessage,
     response: ServerResponse,

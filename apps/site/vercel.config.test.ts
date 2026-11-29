@@ -415,6 +415,19 @@ describe('no open redirect', () => {
         '/\\evil.example/index.html',
     ];
 
+    // #499: www.chipin.one sends every path to the same path on chipin.one, never to another host.
+    test('on www.chipin.one every Location stays on https://chipin.one/', () => {
+        for (const url of CRAFTED) {
+            const { status, location } = request(url, WWW);
+
+            expect([url, status, location?.startsWith('https://chipin.one/')]).toEqual([
+                url,
+                301,
+                true,
+            ]);
+        }
+    });
+
     test.each(ALL_HOSTS)('on %s every Location is a same-site path', host => {
         for (const url of CRAFTED) {
             const { status, location } = request(url, host);
