@@ -2,6 +2,8 @@ import { Theme } from '@radix-ui/themes';
 import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
+import { PROJECT_NAME } from 'constants/chipin';
+
 import { ModeLogotype } from './ModeLogotype';
 
 import 'i18n/index';
@@ -23,10 +25,17 @@ test.each([
 ])('shows the mark, the ChipIn wordmark and the $mode badge', ({ isSoloMode, mode }) => {
     renderLogotype(isSoloMode);
 
-    expect(screen.getByTestId('logo-mark')).toBeTruthy();
+    expect(screen.getByTestId('logo-mark').getAttribute('aria-hidden')).toBe('true');
     expect(screen.getByText('Chip').textContent).toBe('ChipIn');
     expect(screen.getByText('In').tagName).toBe('SPAN');
     expect(screen.getByText(mode)).toBeTruthy();
+});
+
+// The wordmark spells the product name; only the casing differs ("ChipIn" vs PROJECT_NAME "Chipin").
+test('the wordmark is PROJECT_NAME, case-insensitively', () => {
+    renderLogotype(false);
+
+    expect(screen.getByText('Chip').textContent?.toLowerCase()).toBe(PROJECT_NAME.toLowerCase());
 });
 
 // #1037: the lockup replaces the #971 rule "below `sm` only the name hides": the mark is never

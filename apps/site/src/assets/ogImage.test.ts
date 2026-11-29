@@ -6,6 +6,14 @@ import { describe, expect, test } from 'vitest';
 // networks expect 1200x630 and reject or crop large files; the limit here is 300 KB.
 const PNG = readFileSync(new URL('../../public/og-image.png', import.meta.url));
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
+const SVG = read('./og-image.svg');
+const LOGO = read('../../../../packages/tokens/assets/logo.svg');
+
+const skews = (source: string): string[] =>
+    [...source.matchAll(/transform="([^"]*skewX[^"]*)"/g)].map(match => match[1] ?? '');
+const paths = (source: string): string[] =>
+    [...source.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(match => match[1] ?? '');
 
 describe('og-image.png', () => {
     test('is a 1200x630 PNG under 300 KB', () => {
@@ -15,5 +23,17 @@ describe('og-image.png', () => {
         expect(PNG.readUInt32BE(16)).toBe(1200);
         expect(PNG.readUInt32BE(20)).toBe(630);
         expect(PNG.length).toBeLessThan(300 * 1024);
+    });
+
+    // #1037: one source of geometry: the lockup mark and the watermark redraw logo.svg.
+    test('the source SVG draws the marks with the paths and the skew of logo.svg', () => {
+        expect(paths(LOGO)).toHaveLength(3);
+        expect(skews(LOGO)).toHaveLength(1);
+        expect(skews(SVG)).toEqual([...skews(LOGO), ...skews(LOGO)]);
+        expect(paths(SVG)).toEqual([...paths(LOGO), ...paths(LOGO)]);
+    });
+
+    test('the source SVG carries the brand tagline', () => {
+        expect(SVG).toContain('>Chip in, win-win.</text>');
     });
 });

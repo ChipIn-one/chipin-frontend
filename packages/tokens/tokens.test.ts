@@ -471,6 +471,26 @@ describe('3a. brand mark colors (#1037)', () => {
         }
     });
 
+    // One source of geometry: the icon tiles redraw logo.svg, the favicon redraws logo-small.svg.
+    const geometry = (file: string) => {
+        const source = read(join(ASSETS_DIR, file));
+        return {
+            skew: [...source.matchAll(/transform="([^"]*skewX[^"]*)"/g)].map(match => match[1]),
+            paths: [...source.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(match => match[1]),
+        };
+    };
+
+    test.each([
+        { copy: 'app-icon.svg', master: 'logo.svg' },
+        { copy: 'app-icon-apple.svg', master: 'logo.svg' },
+        { copy: 'favicon.svg', master: 'logo-small.svg' },
+    ])('$copy draws the paths and the skew of $master', ({ copy, master }) => {
+        const expected = geometry(master);
+        expect(expected.paths).toHaveLength(3);
+        expect(expected.skew).toHaveLength(1);
+        expect(geometry(copy)).toEqual(expected);
+    });
+
     test('the marks theme through --logo-primary-color/--logo-secondary-color', () => {
         for (const file of ['logo.svg', 'logo-small.svg']) {
             const source = read(join(ASSETS_DIR, file));

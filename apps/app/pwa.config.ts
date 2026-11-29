@@ -32,7 +32,7 @@ export const buildPwaOptions = ({ appName }: PwaOptionsInput): Partial<VitePWAOp
     manifest: {
         name: appName,
         short_name: appName,
-        description: 'Share expenses without stress',
+        description: 'Chip in, win-win.',
         // `BRAND_COLORS` of @chipin/tokens (D23/D31); the interim PWA values (owner, 2026-11-20).
         theme_color: BRAND_COLORS.pwaThemeColor,
         background_color: BRAND_COLORS.pwaBackgroundColor,
@@ -71,7 +71,7 @@ export const buildPwaOptions = ({ appName }: PwaOptionsInput): Partial<VitePWAOp
             },
             {
                 src: '/favicon.ico',
-                sizes: '48x48',
+                sizes: '16x16 32x32 48x48',
                 type: 'image/x-icon',
             },
             {

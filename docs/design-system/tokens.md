@@ -21,7 +21,8 @@ as `var(--cp-*)`.
 
 ## How to read tokens.css
 
-Two rule blocks with the same selector list, then two media blocks (DECISIONS D36).
+Two rule blocks with the same selector list, then the `.dark, .dark-theme` override block, then
+two media blocks (DECISIONS D36).
 
 - **Primitives:** space, radius, font sizes, line heights, weights, z-index layers and motion
   (`--cp-space-1..9`, `--cp-radius-1..6` and `--cp-radius-pill`, `--cp-font-size-1..9`,
