@@ -6,8 +6,9 @@
 
 The actions of the approved design (Comp-Actions board, ChipIn-one/chipin-frontend#1035): native
 `<button>` elements (or, `asChild`, a router link) styled in CSS Modules from the `--cp-*` roles
-only. They replace the Radix Themes `Button` and `IconButton`; the remaining Radix uses migrate in
-phase 2 of #1035.
+only. They replace the Radix Themes `Button` and `IconButton` in product UI; the one Radix `Button`
+left is the base of `NavButton` (`components/NavButton.tsx`), which the page-header TopBar
+replaces (#1015).
 
 ## Purpose
 
@@ -21,11 +22,14 @@ phase 2 of #1035.
 
 ## When to use
 
-- **primary:** the one main action of a screen (L8: one primary per screen). On a form it stays
-  enabled-looking and shows the errors on submit (the rule of #1025), it is not disabled until
-  valid.
-- **secondary:** the other actions beside the primary ("Settle up", "Copy").
-- **tertiary:** low-emphasis actions ("Not now", "Retry"), and the cancel of a dialog.
+- **primary:** the one main action of a screen (L8: one primary per screen). On a form it is
+  `disabled` until the form is valid and shows `loading` while it saves (today's rule, KB EXP-064;
+  [patterns/forms.md](../patterns/forms.md#buttons)). #1025 later changes it to stay enabled and
+  show the errors on submit.
+- **secondary:** the other actions beside the primary ("Settle up", "Copy"), the cancel of a
+  dialog or form (`OverlayFooter`, `BaseAlertDialog`), and the sm Retry of a failed load or the
+  "Show more" toggle of a list.
+- **tertiary:** low-emphasis actions ("Not now", "Later", the Cancel of an outbox row).
 - **destructive:** only the confirm button of a destructive confirmation (ConfirmSheet /
   `AlertDialog`, [patterns/forms.md](../patterns/forms.md)). A delete entry point outside the
   confirm is tertiary or a menu item.
@@ -57,13 +61,17 @@ props (`onClick`, `type`, `form`, `ref`, `aria-*`, …); `type` defaults to `but
 | `fullWidth`   | `boolean`                                                           | `false`  | Takes the container width                                              |
 | `loading`     | `boolean`                                                           | `false`  | Spinner in the icon slot, `aria-busy`, clicks ignored; focus kept      |
 | `disabled`    | `boolean`                                                           | `false`  | Native `disabled` (`aria-disabled` and out of the tab order `asChild`) |
-| `asChild`     | `boolean`                                                           | `false`  | Renders its one child (a router `Link`, an `<a href>`) with the look   |
+
+`loading` wins over `disabled`: a loading button is never natively disabled (it keeps the focus),
+it is `aria-disabled` and `aria-busy` and drawn at full strength, not at `--cp-opacity-disabled`.
+The icon slot sizes any `svg` inside it, also one a caller wraps (a rotating chevron).
+| `asChild` | `boolean` | `false` | Renders its one child (a router `Link`, an `<a href>`) with the look |
 
 ### IconButton
 
 | Prop         | Type                                      | Default   | Description                                           |
 | ------------ | ----------------------------------------- | --------- | ----------------------------------------------------- |
-| `aria-label` | `string`                                  | required  | The translated name (`t('buttons.close')`)            |
+| `aria-label` | `string`                                  | required  | The translated name; optional only with `asChild`     |
 | `variant`    | `'ghost' \| 'neutral-soft' \| 'on-media'` | `'ghost'` | The look; see When to use                             |
 | `children`   | `ReactNode`                               | required  | One lucide icon (sized 20 by the button)              |
 | `asChild`    | `boolean`                                 | `false`   | Renders its one child (a router `Link`) with the look |
@@ -79,7 +87,8 @@ props (`onClick`, `type`, `form`, `ref`, `aria-*`, …); `type` defaults to `but
 `Fab` does not position itself: `MobileNavBar` puts it bottom-right, 16 px above the tab bar (and
 the safe-area inset), and `AddExpenseButton` passes `isHidden` from `useHideOnScrollDown`
 (`components/useHideOnScrollDown.ts`: one passive window scroll listener; hidden after 8 px of
-scrolling down, shown on scrolling up and at the top). `InternalPageLayout` reserves the FAB
+scrolling down, shown on scrolling up and at the top). A focused FAB stays shown, so the keyboard
+focus is never lost to a hidden button. `InternalPageLayout` reserves the FAB
 clearance under the page content on a phone while the FAB shows (tab bar + 16 + 56 + 16), so the
 FAB never covers the last row.
 
@@ -105,10 +114,11 @@ Motion uses `--cp-duration-*`, which are 0 under `prefers-reduced-motion`.
 - Touch targets: md 48; sm and the link keep their visual box and get a 44 px hit area
   (`::after`); IconButton is 44 x 44; the FAB 56.
 - `aria-label` is a required prop of IconButton and Fab (a type error without it); pass a
-  translated string. Button labels are visible text through i18n.
-- Loading keeps the focus (no native `disabled` mid-action) and sets `aria-busy` and
-  `aria-disabled`; disabled uses native `disabled`, or `aria-disabled` plus `tabIndex -1` on an
-  `asChild` link.
+  translated string. With `asChild` an IconButton may take its name from the child instead (the
+  cover picker `<label>` around a named file input). Button labels are visible text through i18n.
+- Loading keeps the focus (no native `disabled` mid-action, also when `disabled` is set too) and
+  sets `aria-busy` and `aria-disabled`; disabled uses native `disabled`, or `aria-disabled` plus
+  `tabIndex -1` on an `asChild` link.
 - The hidden FAB is `visibility: hidden` after its fade, so it leaves the tab order and the
   accessibility tree.
 

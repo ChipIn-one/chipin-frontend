@@ -13,7 +13,7 @@ a full-height page.
 - `PageLoader`: while a whole route or the app shell loads (lazy routes, auth bootstrap).
 - `ChipInLoader`: a brand loader inside a larger block when no layout is known yet.
 - Not for lists, cards or data that has a known shape: use a skeleton ([skeletons.md](skeletons.md)).
-- Not inside buttons: use the Radix `Button` `loading` prop.
+- Not inside buttons: use the DS `Button` `loading` prop ([button.md](button.md)).
 
 ## Props
 

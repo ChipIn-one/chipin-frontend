@@ -64,8 +64,10 @@ test('shows a stable loading state and prevents duplicate retries', async () => 
     const retryButton = screen.getByRole('button', { name: 'backendUnavailable.tryAgain' });
     await user.click(retryButton);
 
-    expect(retryButton.hasAttribute('disabled')).toBe(true);
+    // Busy, not natively disabled: the button keeps the focus while it checks.
+    expect(retryButton.hasAttribute('disabled')).toBe(false);
     expect(retryButton.getAttribute('aria-busy')).toBe('true');
+    expect(retryButton.getAttribute('aria-disabled')).toBe('true');
     expect(screen.getByRole('button', { name: 'backendUnavailable.tryAgain' })).toBe(retryButton);
 
     await user.click(retryButton);
@@ -74,7 +76,7 @@ test('shows a stable loading state and prevents duplicate retries', async () => 
     resolveHealth?.();
 
     await waitFor(() => {
-        expect(retryButton.hasAttribute('disabled')).toBe(false);
+        expect(retryButton.hasAttribute('aria-disabled')).toBe(false);
         expect(retryButton.hasAttribute('aria-busy')).toBe(false);
     });
 });

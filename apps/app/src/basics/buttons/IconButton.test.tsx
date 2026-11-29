@@ -44,6 +44,19 @@ test('requires an aria-label in its type', () => {
     expect(screen.getByRole('button')).toBeTruthy();
 });
 
+test('asChild may take its name from the child instead of an aria-label', () => {
+    render(
+        <IconButton asChild variant="neutral-soft">
+            <label>
+                <XIcon aria-hidden />
+                <input type="file" aria-label="Choose a cover" />
+            </label>
+        </IconButton>,
+    );
+
+    expect(screen.getByLabelText('Choose a cover').getAttribute('type')).toBe('file');
+});
+
 test('disabled ignores clicks', async () => {
     const onClick = vi.fn();
     render(

@@ -147,7 +147,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                                 onKeyDown={onSearchKeyDown}
                                 placeholder={t('groups.searchPlaceholder')}
                                 aria-label={t('groups.searchLabel')}
-                                size="2"
+                                size="3"
                             >
                                 <TextField.Slot side="left">
                                     <SearchIcon size={16} />
@@ -155,6 +155,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                                 {hasSearchQuery && (
                                     <TextField.Slot side="right">
                                         <IconButton
+                                            className={styles.clearSearch}
                                             aria-label={t('groups.clearSearch')}
                                             onMouseDown={event => event.preventDefault()}
                                             onClick={onClearSearch}
@@ -207,7 +208,8 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     <Button
                         key={item.value}
                         ref={item.value === GROUP_DEBT_FILTERS.ALL ? allFilterButtonRef : undefined}
-                        variant={activeFilter === item.value ? 'secondary' : 'tertiary'}
+                        className={activeFilter === item.value ? styles.selectedFilter : undefined}
+                        variant="secondary"
                         aria-pressed={activeFilter === item.value}
                         onClick={() => setActiveFilter(item.value)}
                     >

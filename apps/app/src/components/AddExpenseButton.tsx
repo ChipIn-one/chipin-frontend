@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Flex } from '@radix-ui/themes';
 import { PlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -21,9 +22,20 @@ interface Props {
 
 // Its own component, so only the FAB listens to the scroll.
 const AddExpenseFab = ({ label, onClick }: { label: string; onClick: () => void }) => {
-    const isHidden = useHideOnScrollDown();
+    const isScrolledDown = useHideOnScrollDown();
+    // A focused FAB never slides away: hiding it would drop the keyboard focus mid-scroll.
+    const [hasFocus, setHasFocus] = useState(false);
 
-    return <Fab aria-label={label} icon={<PlusIcon />} isHidden={isHidden} onClick={onClick} />;
+    return (
+        <Fab
+            aria-label={label}
+            icon={<PlusIcon />}
+            isHidden={isScrolledDown && !hasFocus}
+            onFocus={() => setHasFocus(true)}
+            onBlur={() => setHasFocus(false)}
+            onClick={onClick}
+        />
+    );
 };
 
 /**

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -544,6 +544,36 @@ test('DSH-006: Show all resets the debt filter and search', () => {
             expect(screen.getByText('Vietnam')).toBeTruthy();
             expect(screen.getByText('Lisbon')).toBeTruthy();
         });
+});
+
+test('every debt filter is the secondary button and only the active one is marked selected', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderGroups([
+        createGroup({
+            id: 'selected-filter',
+            name: 'Vietnam',
+            balances: [{ USD: balance('USD', 10) }],
+        }),
+    ]);
+
+    const filters = within(screen.getByRole('group', { name: 'groups.filtersLabel' })).getAllByRole(
+        'button',
+    );
+    const selectedOf = () =>
+        filters.filter(
+            filter =>
+                filter.getAttribute('aria-pressed') === 'true' && /selected/.test(filter.className),
+        );
+
+    expect(filters.every(filter => filter.getAttribute('data-variant') === 'secondary')).toBe(true);
+    expect(selectedOf().map(filter => filter.textContent)).toEqual(['groups.filterAll']);
+
+    return user.click(screen.getByRole('button', { name: 'summary.youOwe' })).then(() => {
+        expect(selectedOf().map(filter => filter.textContent)).toEqual(['summary.youOwe']);
+        expect(
+            filters.filter(filter => /selected/.test(filter.className)).map(f => f.textContent),
+        ).toEqual(['summary.youOwe']);
+    });
 });
 
 test('DSH-006: offers no Show all when neither a filter nor a search is active', () => {

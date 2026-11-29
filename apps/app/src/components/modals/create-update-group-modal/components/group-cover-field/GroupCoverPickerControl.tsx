@@ -24,7 +24,8 @@ const GroupCoverPickerControl = ({ isOverlay = false, isSaving, onCoverChange }:
     const isDisabled = isBlocked || isSaving;
 
     const picker = (
-        <IconButton asChild variant="neutral-soft" aria-label={t('modal.cover.action')}>
+        // The inner file input carries the name (`modal.cover.pickerLabel`).
+        <IconButton asChild variant="neutral-soft">
             <label
                 className={styles.root}
                 data-unavailable={isDisabled}

@@ -1,5 +1,5 @@
 import { Button, Theme } from '@radix-ui/themes';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
@@ -83,6 +83,29 @@ test('exposes the selected option with pressed semantics', () => {
                 pressed: false,
             }),
         ).toBeTruthy();
+    });
+});
+
+test('renders every option as the secondary button and marks only the selected one', () => {
+    const interaction = userEvent.setup();
+
+    renderSelect({
+        items: [
+            { value: 'one', label: 'One' },
+            { value: 'two', label: 'Two' },
+        ],
+    });
+
+    return interaction.click(screen.getByRole('button', { name: 'One' })).then(() => {
+        const options = within(screen.getByRole('dialog')).getAllByRole('button');
+
+        expect(options.map(option => option.getAttribute('data-variant'))).toEqual([
+            'secondary',
+            'secondary',
+        ]);
+        expect(
+            options.filter(option => /selected/.test(option.className)).map(o => o.textContent),
+        ).toEqual(['One']);
     });
 });
 

@@ -60,7 +60,10 @@ test('keeps a destructive alert open and disables its actions until the request 
             'disabled',
             true,
         );
-        expect(screen.getByRole('button', { name: 'Remove' })).toHaveProperty('disabled', true);
+        // The busy action stays focusable: aria-disabled, not a native disabled.
+        expect(screen.getByRole('button', { name: 'Remove' }).getAttribute('aria-disabled')).toBe(
+            'true',
+        );
 
         action.resolve();
 

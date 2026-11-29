@@ -47,6 +47,8 @@ const Button = ({
     const isLoading = loading && variant !== 'link';
     // Loading keeps the focus (a native `disabled` would drop it), so it only blocks the click.
     const isInert = disabled || isLoading;
+    // Loading wins over disabled: the button stays focusable (aria-disabled) while it saves.
+    const isNativeDisabled = disabled && !isLoading;
     const Root = asChild ? Slot : 'button';
     const icon = isLoading ? (
         <LoaderCircleIcon className={styles.spinner} aria-hidden />
@@ -67,7 +69,7 @@ const Button = ({
             {...props}
             {...(asChild
                 ? { tabIndex: disabled ? -1 : props.tabIndex }
-                : { type: type ?? 'button', disabled })}
+                : { type: type ?? 'button', disabled: isNativeDisabled })}
             className={cx(styles.root, fullWidth && styles.fullWidth, className)}
             data-variant={variant}
             data-size={variant === 'link' ? undefined : size}

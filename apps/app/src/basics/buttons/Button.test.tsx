@@ -146,3 +146,33 @@ test('a disabled asChild link is aria-disabled, out of the tab order and does no
     expect(link.getAttribute('tabindex')).toBe('-1');
     expect(onClick).not.toHaveBeenCalled();
 });
+
+test('loading wins over disabled: no native disabled, focusable, busy and ignores clicks', async () => {
+    const onClick = vi.fn();
+    render(
+        <Button variant="primary" loading disabled onClick={onClick}>
+            {SAVING}
+        </Button>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Saving' });
+    await userEvent.click(button);
+
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(onClick).not.toHaveBeenCalled();
+
+    button.focus();
+    expect(document.activeElement).toBe(button);
+});
+
+test('passes a caller aria-disabled through when not loading', () => {
+    render(
+        <Button variant="secondary" aria-disabled="true">
+            {SAVE}
+        </Button>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Save' }).getAttribute('aria-disabled')).toBe('true');
+});

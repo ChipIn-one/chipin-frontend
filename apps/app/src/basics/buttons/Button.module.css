@@ -55,12 +55,13 @@
     flex-shrink: 0;
 }
 
-.icon > svg {
+/* Any svg in the slot, also one a caller wraps (a rotating chevron span). */
+.icon svg {
     width: var(--cp-icon-md);
     height: var(--cp-icon-md);
 }
 
-.root[data-size='sm'] .icon > svg {
+.root[data-size='sm'] .icon svg {
     width: var(--cp-icon-sm);
     height: var(--cp-icon-sm);
 }

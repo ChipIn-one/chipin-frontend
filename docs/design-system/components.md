@@ -79,7 +79,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `Dropdown`                 | `basics/Dropdown`                        | Radix dropdown menu from items or sections (icon, hint, disabled) ([card](components/dropdown.md))        |
 | `Fab`                      | `basics/buttons`                         | Phone floating action button (56), hidden on scroll down ([card](components/button.md))                   |
 | `IconButton`               | `basics/buttons`                         | 44 x 44 icon action: ghost, neutral-soft, on-media; `aria-label` required ([card](components/button.md))  |
-| `LoadErrorEmptyState`      | `basics/empty-states`                    | `EmptyState` for a failed first load, with one `soft` Retry ([card](components/empty-state.md))           |
+| `LoadErrorEmptyState`      | `basics/empty-states`                    | `EmptyState` for a failed first load, with one secondary sm Retry ([card](components/empty-state.md))     |
 | `NoDebtsEmptyState`        | `basics/empty-states`                    | `EmptyState` for "no debts" ([card](components/empty-state.md))                                           |
 | `NoDirectFriendEmptyState` | `basics/empty-states`                    | `EmptyState` for a direct expense with no mutual known user (EXP-067) ([card](components/empty-state.md)) |
 | `OfflineEmptyState`        | `basics/empty-states`                    | `EmptyState` for offline with nothing cached, no action ([card](components/empty-state.md))               |

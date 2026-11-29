@@ -518,10 +518,12 @@ test('keeps payment content while its already-started settlement request refresh
             expect(screen.getByRole('dialog')).toBe(dialog);
             expect(screen.getByRole('textbox')).toBeTruthy();
             expect(
-                screen.getByRole('button', {
-                    name: 'friends:settleUp.recordPayment',
-                }),
-            ).toHaveProperty('disabled', true);
+                screen
+                    .getByRole('button', {
+                        name: 'friends:settleUp.recordPayment',
+                    })
+                    .getAttribute('aria-disabled'),
+            ).toBe('true');
 
             onResolve?.();
             return waitFor(() => {

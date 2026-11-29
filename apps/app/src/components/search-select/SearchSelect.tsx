@@ -4,6 +4,7 @@ import { Box, Flex, Popover, ScrollArea, Text, TextField } from '@radix-ui/theme
 import { SearchIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
+import { cx } from 'helpers/cx';
 import { getFilterFunction } from 'helpers/text';
 
 import { Button } from 'basics/buttons';
@@ -149,9 +150,12 @@ const SearchSelect = ({
                                         return (
                                             <Button
                                                 key={item.value}
-                                                className={styles.option}
+                                                className={cx(
+                                                    styles.option,
+                                                    isSelected && styles.selected,
+                                                )}
                                                 asChild
-                                                variant={isSelected ? 'secondary' : 'tertiary'}
+                                                variant="secondary"
                                                 fullWidth
                                             >
                                                 <a
@@ -169,8 +173,11 @@ const SearchSelect = ({
                                     return (
                                         <Button
                                             key={item.value}
-                                            className={styles.option}
-                                            variant={isSelected ? 'secondary' : 'tertiary'}
+                                            className={cx(
+                                                styles.option,
+                                                isSelected && styles.selected,
+                                            )}
+                                            variant="secondary"
                                             fullWidth
                                             aria-pressed={
                                                 value === undefined ? undefined : isSelected

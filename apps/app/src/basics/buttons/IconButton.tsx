@@ -7,16 +7,32 @@ import styles from './IconButton.module.css';
 
 type IconButtonVariant = 'ghost' | 'neutral-soft' | 'on-media';
 
-interface IconButtonProps extends Omit<ComponentPropsWithRef<'button'>, 'aria-label' | 'children'> {
+interface IconButtonBaseProps extends Omit<
+    ComponentPropsWithRef<'button'>,
+    'aria-label' | 'children'
+> {
     /** ghost (back, close, toolbar), neutral-soft (a filled round button), on-media (on a photo). */
     variant?: IconButtonVariant;
-    /** The translated name: an icon-only control always has one (`t('buttons.close')`). */
-    'aria-label': string;
     /** One lucide icon, sized 20 by the button; with `asChild`, the one element that holds it. */
     children: ReactNode;
-    /** Render the one child element (a router `Link`) with the button's look (Radix `Slot`). */
-    asChild?: boolean;
 }
+
+/** A native button: icon-only, so it always has a translated name (`t('buttons.close')`). */
+interface IconButtonOwnProps extends IconButtonBaseProps {
+    'aria-label': string;
+    asChild?: false;
+}
+
+/**
+ * Render the one child element (a router `Link`, a file-picker `<label>`) with the button's look
+ * (Radix `Slot`). The name may come from the child (a labelled inner input), so it is optional.
+ */
+interface IconButtonAsChildProps extends IconButtonBaseProps {
+    'aria-label'?: string;
+    asChild: true;
+}
+
+type IconButtonProps = IconButtonOwnProps | IconButtonAsChildProps;
 
 /**
  * The DS icon button (#1035): 44 x 44 hit area with a 20 px icon. on-media draws a 40 px dark

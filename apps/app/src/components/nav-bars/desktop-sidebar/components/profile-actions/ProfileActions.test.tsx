@@ -37,10 +37,10 @@ const user = {
 
 const signOut = useAuthStore.getState().signOut;
 
-const renderProfileActions = (isSoloMode = false) => {
+const renderProfileActions = () => {
     return render(
         <Theme>
-            <ProfileActions isSoloMode={isSoloMode} />
+            <ProfileActions />
         </Theme>,
     );
 };
@@ -77,10 +77,13 @@ test('expands and collapses the profile actions', () => {
         });
 });
 
-test('marks the Solo mode (the DS secondary button has no mode tint)', () => {
-    const { container } = renderProfileActions(true);
+test('has no mode-specific marker: the DS secondary button takes no mode tint', () => {
+    const { container } = renderProfileActions();
 
-    expect(container.querySelector('[data-solo-mode]')).not.toBeNull();
+    expect(container.querySelector('[data-solo-mode]')).toBeNull();
+    expect(screen.getByRole('button', { name: /Alex.*user@example\.com/i }).dataset.variant).toBe(
+        'secondary',
+    );
 });
 
 test('signs out directly from the expanded profile actions', () => {

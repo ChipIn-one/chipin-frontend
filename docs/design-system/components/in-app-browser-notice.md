@@ -64,7 +64,13 @@ import { InAppBrowserNotice } from './in-app-browser-notice/InAppBrowserNotice';
 // Inside AuthButtons: `inAppBrowser` is null in a normal browser and in an installed PWA.
 <Flex direction="column" gap="4">
     {inAppBrowser ? <InAppBrowserNotice inAppBrowser={inAppBrowser} /> : null}
-    <Button size="4" variant="soft" onClick={handleGoogleSignIn}>
+    <Button
+        variant="secondary"
+        leadingIcon={<GoogleIconSvg aria-hidden="true" />}
+        loading={isGoogleLoginLoading}
+        disabled={isGoogleLoginLoading}
+        onClick={handleGoogleSignIn}
+    >
         {t('button.google')}
     </Button>
 </Flex>;

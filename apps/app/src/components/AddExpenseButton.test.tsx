@@ -276,6 +276,21 @@ test('hides the FAB on scroll down and shows it again on scroll up (#1035)', () 
     expect(fab().getAttribute('data-hidden')).toBe('false');
 });
 
+test('keeps the FAB shown while it has the focus and hides it after blur (#1035)', () => {
+    resolveGlobalTargets();
+    seedKnownUsers([friend]);
+    renderButton(ROUTES.DASHBOARD, 'mobile');
+    const fab = () => screen.getByRole('button', { name: 'Add expense', hidden: true });
+
+    act(() => fab().focus());
+    scrollTo(200);
+    expect(fab().getAttribute('data-hidden')).toBe('false');
+    expect(document.activeElement).toBe(fab());
+
+    act(() => fab().blur());
+    expect(fab().getAttribute('data-hidden')).toBe('true');
+});
+
 test('opens Add Expense from the page-header primary', () => {
     resolveGlobalTargets();
     seedKnownUsers([friend]);

@@ -11,11 +11,7 @@ import { UserProfileSummary } from 'components/user-profile-summary';
 
 import styles from './ProfileActions.module.css';
 
-interface Props {
-    isSoloMode: boolean;
-}
-
-const ProfileActions = ({ isSoloMode }: Props) => {
+const ProfileActions = () => {
     const { t } = useTranslation('common');
     const [isExpanded, setIsExpanded] = useState(false);
     const { requestSignOut, dialog: signOutDialog } = useSignOutConfirm();
@@ -26,12 +22,7 @@ const ProfileActions = ({ isSoloMode }: Props) => {
     };
 
     return (
-        <Flex
-            className={styles.root}
-            data-expanded={isExpanded}
-            data-solo-mode={isSoloMode || undefined}
-            direction="column"
-        >
+        <Flex className={styles.root} data-expanded={isExpanded} direction="column">
             <Button
                 className={styles.profileButton}
                 variant="secondary"
