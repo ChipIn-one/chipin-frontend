@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 
 import { PROJECT_NAME } from 'constants/chipin';
 
+import siteLogo from '../../../../site/src/components/Logo.astro?raw';
 import siteHeader from '../../../../site/src/components/SiteHeader.astro?raw';
 
 import { ModeLogotype } from './ModeLogotype';
@@ -71,11 +72,20 @@ test('the lockup draws the main master logo.svg, not the small master', () => {
     expect(lockupSource).not.toContain('logo-small.svg');
 });
 
-test('the mark is 40 px, the size of the site header mark', () => {
+// #217: the site header draws the mark inline (Logo.astro, so its colours follow the field tone),
+// 40 px on the phone header; its main mark keeps the paths of the logo.svg master.
+test('the mark is 40 px, the size of the site phone header mark', () => {
     renderLogotype(false);
 
-    expect(siteHeader).toContain("import logoUrl from '@chipin/tokens/assets/logo.svg?url';");
-    expect(siteHeader).toMatch(/<img[^>]*src=\{logoUrl\}[^>]*\bwidth="40"[^>]*\bheight="40"/);
+    expect(siteHeader).toMatch(/<Logo[^>]*\bsize=\{40\}/);
+    const paths = [...mainMaster.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map(match => match[1]);
+    const skew = /<g\b[^>]*\btransform="([^"]+)"/.exec(mainMaster)?.[1];
+
+    expect(paths).toHaveLength(3);
+    expect(siteLogo).toContain(`transform="${skew}"`);
+    for (const d of paths) {
+        expect(siteLogo).toContain(`d="${d}"`);
+    }
     expect(screen.getByTestId('logo-mark').getAttribute('width')).toBe('40');
     expect(screen.getByTestId('logo-mark').getAttribute('height')).toBe('40');
 });
