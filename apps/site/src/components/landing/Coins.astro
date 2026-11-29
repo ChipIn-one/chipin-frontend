@@ -1,0 +1,38 @@
+---
+// The three pills of the ChipIn mark as decoration on the green field: `para` drifts one pill each
+// a little on scroll (hero 1A, landing.css), `static` is the single still mark of block 5B.
+interface Props {
+    variant: 'para' | 'static';
+}
+
+const { variant } = Astro.props;
+const PILLS = [
+    'M41 19H75A9 9 0 0 1 75 37H41A9 9 0 0 1 41 19Z',
+    'M25 41H53A9 9 0 0 1 53 59H25A9 9 0 0 1 25 41Z',
+    'M41 63H75A9 9 0 0 1 75 81H41A9 9 0 0 1 41 63Z',
+];
+---
+
+<div class:list={['vx-coins', variant]} aria-hidden="true">
+    {
+        variant === 'para' ? (
+            PILLS.map((pill, index) => (
+                <div class:list={['pc', `p${index + 1}`]}>
+                    <svg viewBox="0 0 100 100" focusable="false">
+                        <g transform="translate(8.4 0) skewX(-12)">
+                            <path d={pill} />
+                        </g>
+                    </svg>
+                </div>
+            ))
+        ) : (
+            <svg viewBox="0 0 100 100" focusable="false">
+                <g transform="translate(8.4 0) skewX(-12)">
+                    {PILLS.map(pill => (
+                        <path d={pill} />
+                    ))}
+                </g>
+            </svg>
+        )
+    }
+</div>

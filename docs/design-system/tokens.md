@@ -119,16 +119,16 @@ generic type argument, or in a type alias not named `*Color`.
 
 ## Shipped scales
 
-`RADIX_PALETTES` (= `radix-colors.css`) is `ROLE_SCALES` ∪ `CATEGORY_PALETTE` ∪ `LEGACY_PALETTES`
+`RADIX_PALETTES` (= `radix-colors.css`) is `ROLE_SCALES` ∪ `CATEGORY_PALETTE` ∪ `COMPONENT_SCALES`
 (`theme.ts`; `tokens.test.ts` checks it):
 
 - `ROLE_SCALES`: olive, amber, blue, grass, green, red, violet (the roles block).
 - `CATEGORY_PALETTE`: the expense category colors of `constants/category-ui.ts` (gray, amber,
   blue, brown, crimson, gold, green, indigo, mint, orange, pink, purple, red, sky, teal, violet,
   yellow). `gray` also backs Radix `color="gray"`.
-- `LEGACY_PALETTES`: cyan, jade, still used directly in `apps/site`; they go as the site moves
-  to roles. jade also feeds `--cp-avatar-placeholder-from`. tomato went in #1007 (its "you owe"
-  usages are `PROP_COLOR.debtOwing`).
+- `COMPONENT_SCALES`: jade, referenced only by the component block (`--cp-avatar-placeholder-from`).
+  The legacy site palettes are gone: cyan went in #217 (the site uses `--cp-*` roles only), tomato
+  in #1007 (its "you owe" usages are `PROP_COLOR.debtOwing`).
 
 No scale was pruned in #1005: every candidate (brown, crimson, gold, purple, sky, yellow) is a
 category color.
@@ -139,7 +139,7 @@ category color.
 2. A color references a concrete scale step (`var(--olive-11)`), never `--accent-*` or
    `--gray-*`: those exist only inside `.radix-themes`, and on `:root` they are invalid.
 3. Use a scale listed in `radix-colors.css` and `RADIX_PALETTES`; a new scale goes into both and
-   into `ROLE_SCALES`, `CATEGORY_PALETTE` or `LEGACY_PALETTES`.
+   into `ROLE_SCALES`, `CATEGORY_PALETTE` or `COMPONENT_SCALES`.
 4. Run `tokens.test.ts`. It checks: `RADIX_PALETTES` equals the imports of `radix-colors.css`, is
    the union of the three palette lists and covers every palette name used in `apps/app/src` and
    `apps/site/src`; every color token in both blocks is one step of an imported scale (not

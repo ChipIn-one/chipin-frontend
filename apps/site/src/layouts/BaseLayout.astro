@@ -3,6 +3,7 @@ import faviconUrl from '@chipin/tokens/assets/favicon.svg?url';
 import { THEME_INIT_SCRIPT } from '@chipin/tokens/theme-init';
 
 import LanguageLinks from '../components/LanguageLinks.astro';
+import LanguageSheet from '../components/LanguageSheet.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import {
@@ -38,7 +39,7 @@ interface Props {
     includeAnalytics?: boolean;
     /** `no-referrer` for invite pages, on top of the vercel.json header (KB USR-085). */
     referrer?: 'no-referrer';
-    /** The home page: full-width sections and the header anchors to them. */
+    /** The home page: full-bleed sections and the header anchors to them. */
     landing?: boolean;
     /**
      * `minimal` keeps only the language links (the invite landing): no "Open ChipIn" to `/login`
@@ -91,7 +92,11 @@ const xDefault =
         <meta charset="utf-8" />
         <!-- First, before any CSS: sets html.light|dark (spec 04 §3.6, spec 05 PR 05-3). -->
         <script is:inline set:html={THEME_INIT_SCRIPT} />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <!-- The home page runs edge to edge (safe-area insets in its layout); other pages keep the default. -->
+        <meta
+            name="viewport"
+            content={`width=device-width, initial-scale=1${landing ? ', viewport-fit=cover' : ''}`}
+        />
         <title>{title}</title>
         <meta name="description" content={description} />
         <link rel="icon" href={faviconUrl} type="image/svg+xml" />
@@ -151,7 +156,14 @@ const xDefault =
         <main class:list={[landing ? 'landing' : 'page']}>
             <slot />
         </main>
-        {chrome === 'full' && <SiteFooter locale={locale} />}
+        {
+            chrome === 'full' && (
+                <>
+                    <SiteFooter locale={locale} slug={slug ?? ''} locales={translations} />
+                    <LanguageSheet locale={locale} slug={slug ?? ''} locales={translations} />
+                </>
+            )
+        }
     </body>
 </html>
 
@@ -178,7 +190,8 @@ const xDefault =
         padding: 1rem;
     }
 
+    /* The home page sections are full-bleed; the hero photo is 100vw wide. */
     .landing {
-        padding: 0 var(--cp-space-4);
+        overflow-x: clip;
     }
 </style>

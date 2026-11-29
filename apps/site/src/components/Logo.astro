@@ -1,0 +1,82 @@
+---
+// The ChipIn logo "3 Leaning" (logo canvas v18, #1037; packages/tokens/assets/logo.svg and
+// logo-small.svg): the mark, optionally the two-colour wordmark and Lockup B ("win-win." under the
+// wordmark, only from a 32 px wordmark). Decorative: the link around it carries the name.
+//
+// Tones: `page` follows the page theme (green and gold marks, primary ink); `field` sits on the green
+// field (white mark and ink, on-dark gold); `tile` is the app-icon tile (green tile, white mark,
+// on-dark gold); the styles are in styles/chrome.css. The on-dark gold is `--cp-brand-mark-gold` read in a nested `.dark` scope
+// (tokens.css recomputes the tokens there), so no colour literal is needed here.
+interface Props {
+    tone: 'page' | 'field' | 'tile';
+    /** The mark (or tile) size in px. */
+    size: number;
+    /** The wordmark size in px; no wordmark without it. */
+    wordSize?: 28 | 32 | 34;
+    /** Lockup B: "win-win." under the wordmark (only with a 32 px or larger wordmark). */
+    tagline?: boolean;
+}
+
+const { tone, size, wordSize, tagline = false } = Astro.props;
+const mark = tone === 'tile' ? Math.round(size * 0.62) : size;
+// The main master above 24 px, the pixel-snapped small master at 24 px and below.
+const small = mark <= 24;
+const withTagline = wordSize !== undefined && tagline && wordSize >= 32;
+// The tagline lockup aligns the mark with the ChipIn row: (mark - wordmark line height) / 2.
+const lockupOffset = withTagline ? Math.max(0, Math.round((mark - wordSize * 1.1) / 2)) : 0;
+---
+
+<span
+    class:list={['lg', `lg-tone-${tone}`, { 'lg-lockup': withTagline }]}
+    data-word={wordSize}
+    data-offset={withTagline ? lockupOffset : undefined}
+>
+    <span class="lg-box">
+        <svg
+            class:list={['lg-mark', { dark: tone !== 'page' }]}
+            width={mark}
+            height={mark}
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+            focusable="false"
+        >
+            {
+                small ? (
+                    <g transform="translate(10.6 0) skewX(-12)">
+                        <path
+                            class="lg-c1"
+                            d="M46.5 6.25H67.5A12.5 12.5 0 0 1 67.5 31.25H46.5A12.5 12.5 0 0 1 46.5 6.25Z"
+                        />
+                        <path
+                            class="lg-c2"
+                            d="M26.5 37.5H43.5A12.5 12.5 0 0 1 43.5 62.5H26.5A12.5 12.5 0 0 1 26.5 37.5Z"
+                        />
+                        <path
+                            class="lg-c1"
+                            d="M46.5 68.75H67.5A12.5 12.5 0 0 1 67.5 93.75H46.5A12.5 12.5 0 0 1 46.5 68.75Z"
+                        />
+                    </g>
+                ) : (
+                    <g transform="translate(8.4 0) skewX(-12)">
+                        <path class="lg-c1" d="M41 19H75A9 9 0 0 1 75 37H41A9 9 0 0 1 41 19Z" />
+                        <path class="lg-c2" d="M25 41H53A9 9 0 0 1 53 59H25A9 9 0 0 1 25 41Z" />
+                        <path class="lg-c1" d="M41 63H75A9 9 0 0 1 75 81H41A9 9 0 0 1 41 63Z" />
+                    </g>
+                )
+            }
+        </svg>
+    </span>
+    {
+        wordSize !== undefined && (
+            <span class="lg-word" aria-hidden="true">
+                <span class="lg-chip">Chip</span>
+                <span class="lg-in">In</span>
+                {withTagline && (
+                    <span class="lg-tagline" lang="en">
+                        win-win.
+                    </span>
+                )}
+            </span>
+        )
+    }
+</span>

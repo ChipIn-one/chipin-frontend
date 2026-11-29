@@ -14,7 +14,9 @@ const read = (path: string): string => readFileSync(new URL(path, import.meta.ur
 const SOURCES = [
     '../../public/llms.txt',
     '../lib/structuredData.ts',
-    ...SUPPORTED_LOCALES.map(locale => `./locales/${locale}/landing.json`),
+    ...SUPPORTED_LOCALES.flatMap(locale =>
+        ['landing', 'meta', 'shared'].map(file => `./locales/${locale}/${file}.json`),
+    ),
     ...SUPPORTED_LOCALES.map(locale => `../../../app/src/i18n/locales/${locale}/landing.json`),
 ];
 

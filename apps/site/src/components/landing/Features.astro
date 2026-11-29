@@ -1,172 +1,170 @@
 ---
 import type { SupportedLocale } from '../../i18n/locales';
 import { messages } from '../../i18n/ui';
-import type { IconName } from '../../lib/icons';
 import Icon from '../Icon.astro';
 
-// The app features-section: five feature cards.
+import Avatar from './Avatar.astro';
+
+// Block 4, bento D (2 + 4): two big tiles with a crop of the app (any currency, recurring payments)
+// and four small ones, the icon in the title row. Shown as ready although some are still being
+// built in the app (#855, #133, #222, #697; owner decision in #217). "See who owes whom" has the
+// person rows of the device: green owed, red owing, each with its currency chip.
 interface Props {
     locale: SupportedLocale;
 }
 
 const { locale } = Astro.props;
 const { features } = messages(locale).landing;
-const cards: { text: { title: string; description: string }; icon: IconName; tone: string }[] = [
-    { text: features.smartGroups, icon: 'users', tone: 'green' },
-    { text: features.quickExpense, icon: 'zap', tone: 'blue' },
-    { text: features.autoCalc, icon: 'calculator', tone: 'violet' },
-    { text: features.multiCurrency, icon: 'globe', tone: 'cyan' },
-    { text: features.settleUp, icon: 'arrowLeftRight', tone: 'crimson' },
-];
+const recurring = [
+    {
+        icon: 'house',
+        title: features.rent,
+        meta: features.rentMeta,
+        amount: features.rentAmount,
+    },
+    {
+        icon: 'tv',
+        title: features.streaming,
+        meta: features.streamingMeta,
+        amount: features.streamingAmount,
+    },
+    {
+        icon: 'globe',
+        title: features.internet,
+        meta: features.internetMeta,
+        amount: features.internetAmount,
+    },
+] as const;
 ---
 
-<section id="features" class="features">
-    <div class="intro">
-        <span class="eyebrow">{features.eyebrow}</span>
-        <h2>
-            {features.titlePart1}{' '}
-            <span class="highlight">{features.titleHighlight}</span>{' '}
-            {features.titlePart2}
-        </h2>
-        <p class="subtitle">{features.subtitle}</p>
-    </div>
-    <ul class="grid">
-        {
-            cards.map(card => (
-                <li class="card">
-                    <div class="card-head">
-                        <span class:list={['avatar', card.tone]}>
-                            <Icon name={card.icon} size={20} />
-                        </span>
-                        <h3>{card.text.title}</h3>
+<section class="g-sec" id="features" aria-labelledby="h-feat" data-block="features">
+    <div class="g-wrap">
+        <div class="g-head"><h2 id="h-feat" class="g-h2">{features.title}</h2></div>
+        <div class="vx-bk">
+            <article class="vx-bt big">
+                <h3 class="vx-hd">
+                    <span class="vx-ic s48"><Icon name="globe" size={24} /></span>
+                    {features.currencyTitle}
+                </h3>
+                <p>{features.currencyBody}</p>
+                <div class="vx-crop">
+                    <div class="k-list" role="img" aria-label={features.currencyAlt}>
+                        <div class="k-row">
+                            <span class="vx-ic"><span class="k-label">USD</span></span>
+                            <span class="k-main">
+                                <span class="k-ttl">{features.dinner}</span>
+                                <span class="k-meta">{features.dinnerMeta}</span>
+                            </span>
+                            <span class="k-trail">
+                                <span class="k-amt">{features.usd45}</span>
+                                <span class="k-word">{features.aboutEur}</span>
+                            </span>
+                        </div>
+                        <div class="k-row">
+                            <span class="vx-ic"><span class="k-label">EUR</span></span>
+                            <span class="k-main">
+                                <span class="k-ttl">{features.euroBalance}</span>
+                            </span>
+                            <span class="k-trail">
+                                <span class="k-amt k-owed">{features.eur84}</span>
+                                <span class="k-word k-owed">{features.youGetBack}</span>
+                            </span>
+                        </div>
+                        <div class="k-row">
+                            <span class="vx-ic"><span class="k-label">USD</span></span>
+                            <span class="k-main">
+                                <span class="k-ttl">{features.dollarBalance}</span>
+                            </span>
+                            <span class="k-trail">
+                                <span class="k-amt k-owe">{features.usd265}</span>
+                                <span class="k-word k-owe">{features.youOwe}</span>
+                            </span>
+                        </div>
                     </div>
-                    <p>{card.text.description}</p>
-                </li>
-            ))
-        }
-    </ul>
+                </div>
+            </article>
+            <article class="vx-bt big">
+                <h3 class="vx-hd">
+                    <span class="vx-ic s48"><Icon name="repeat" size={24} /></span>
+                    {features.recurringTitle}
+                </h3>
+                <p>{features.recurringBody}</p>
+                <div class="vx-crop">
+                    <div class="k-list" role="img" aria-label={features.recurringAlt}>
+                        {
+                            recurring.map(row => (
+                                <div class="k-row">
+                                    <span class="vx-ic">
+                                        <Icon name={row.icon} size={20} />
+                                    </span>
+                                    <span class="k-main">
+                                        <span class="k-ttl">{row.title}</span>
+                                        <span class="k-meta">{row.meta}</span>
+                                    </span>
+                                    <span class="k-trail">
+                                        <span class="k-amt">{row.amount}</span>
+                                    </span>
+                                </div>
+                            ))
+                        }
+                    </div>
+                </div>
+            </article>
+            <article class="vx-bt">
+                <h3 class="vx-hd">
+                    <span class="vx-ic in"><Icon name="arrowDownLeft" size={20} /></span>
+                    {features.requestsTitle}
+                </h3>
+                <p>{features.requestsBody}</p>
+            </article>
+            <article class="vx-bt">
+                <h3 class="vx-hd">
+                    <span class="vx-ic"><Icon name="arrowLeftRight" size={20} /></span>
+                    {features.fewestTitle}
+                </h3>
+                <p>{features.fewestBody}</p>
+            </article>
+            <article class="vx-bt">
+                <h3 class="vx-hd">
+                    <span class="vx-ic"><Icon name="scale" size={20} /></span>
+                    {features.whoTitle}
+                </h3>
+                <div class="vx-wo" role="img" aria-label={features.whoAlt}>
+                    <div class="vx-wor">
+                        <Avatar member="superkeka" size="s24" />
+                        <span class="vx-won">
+                            <span class="k-ttl">superkeka</span>
+                            <span class="k-caption k-owed">{features.owesYou}</span>
+                        </span>
+                        <span class="vx-woa">
+                            <span class="k-amt k-owed">{features.amount100}</span>
+                            <span class="k-chipcur">EUR</span>
+                        </span>
+                    </div>
+                    <div class="vx-wor">
+                        <Avatar member="michal" size="s24" />
+                        <span class="vx-won">
+                            <span class="k-ttl">Michał</span>
+                            <span class="k-caption k-owe">{features.youOwe}</span>
+                        </span>
+                        <span class="vx-woa">
+                            <span class="k-amt k-owe">{features.amount265}</span>
+                            <span class="k-chipcur">USD</span>
+                        </span>
+                    </div>
+                </div>
+            </article>
+            <article class="vx-bt">
+                <h3 class="vx-hd">
+                    <span class="vx-ic"><Icon name="link" size={20} /></span>
+                    {features.inviteTitle}
+                </h3>
+                <p>{features.inviteBody}</p>
+            </article>
+        </div>
+        <ul class="vx-fline" aria-label={features.alsoLabel}>
+            <li><span><b>{features.freeStrong}</b>{features.free}</span></li>
+            <li><span><b>{features.browserStrong}</b> {features.browser}</span></li>
+        </ul>
+    </div>
 </section>
-
-<style>
-    .features {
-        max-width: 1136px;
-        margin: 0 auto;
-        padding: var(--cp-space-8) 0;
-    }
-
-    .intro {
-        display: flex;
-        flex-direction: column;
-        gap: var(--cp-space-3);
-        align-items: center;
-        margin-bottom: var(--cp-space-8);
-        text-align: center;
-    }
-
-    .eyebrow {
-        color: var(--green-11);
-        font-weight: var(--cp-font-weight-medium);
-    }
-
-    h2 {
-        margin: 0;
-        font-size: var(--cp-font-size-7);
-        line-height: 1.2;
-    }
-
-    .highlight {
-        color: var(--green-11);
-    }
-
-    .subtitle {
-        max-width: 580px;
-        margin: 0;
-        color: var(--cp-text-secondary);
-        font-size: var(--cp-font-size-4);
-    }
-
-    .grid {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: var(--cp-space-4);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-    }
-
-    .card {
-        display: flex;
-        flex-direction: column;
-        gap: var(--cp-space-3);
-        padding: var(--cp-space-5);
-        border: 1px solid var(--cp-border-translucent);
-        border-radius: var(--cp-radius-4);
-        background: var(--cp-surface-subtle);
-    }
-
-    .card-head {
-        display: flex;
-        gap: var(--cp-space-3);
-        align-items: center;
-    }
-
-    h3 {
-        margin: 0;
-        font-size: var(--cp-font-size-4);
-    }
-
-    .card p {
-        margin: 0;
-        color: var(--cp-text-secondary);
-    }
-
-    .avatar {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 40px;
-        height: 40px;
-        border-radius: var(--cp-radius-3);
-    }
-
-    .green {
-        background: var(--green-a3);
-        color: var(--green-a11);
-    }
-
-    .blue {
-        background: var(--blue-a3);
-        color: var(--blue-a11);
-    }
-
-    .violet {
-        background: var(--violet-a3);
-        color: var(--violet-a11);
-    }
-
-    .cyan {
-        background: var(--cyan-a3);
-        color: var(--cyan-a11);
-    }
-
-    .crimson {
-        background: var(--crimson-a3);
-        color: var(--crimson-a11);
-    }
-
-    @media (min-width: 520px) {
-        .grid {
-            grid-template-columns: repeat(2, 1fr);
-        }
-    }
-
-    @media (min-width: 1024px) {
-        h2 {
-            font-size: var(--cp-font-size-8);
-        }
-
-        .grid {
-            grid-template-columns: repeat(3, 1fr);
-        }
-    }
-</style>

@@ -1,5 +1,5 @@
 // The landing statistics block of the site home (spec 04 §3.4, §4.1; KB STAT-001, STAT-008): a
-// progressive enhancement. The page renders the block hidden; the hero `<script>` fetches
+// progressive enhancement. The page renders the numbers hidden; the stats `<script>` fetches
 // `/api/stats` (vercel.json rewrites it to the backend `GET /stats`), checks the response shape by
 // hand and only then fills in the numbers and shows the block. Any failure leaves it hidden.
 
@@ -116,12 +116,20 @@ const formatSummary = (value: number, precision?: number): string => {
     const tooSmall = value > 0 && value < smallest;
     const rounded = roundHalfUp(tooSmall ? smallest : value, digits);
     const prefix = tooSmall ? '< ' : '';
-    const scale = SCALES.find(([size]) => rounded >= size);
+    const index = SCALES.findIndex(([size]) => rounded >= size);
 
-    if (rounded >= 1000 && scale !== undefined) {
-        const [size, suffix] = scale;
+    if (rounded >= 1000 && index !== -1) {
+        // A value that rounds up to 1000 of its unit moves to the next one: 999 995 is 1.00M,
+        // never 1000.00K.
+        const scaled = (position: number) => {
+            const [size, suffix] = SCALES[position] ?? SCALES[0];
 
-        return `${prefix}${roundHalfUp(rounded / size, 2).toFixed(2)}${suffix}`;
+            return { value: roundHalfUp(rounded / size, 2), suffix };
+        };
+        const own = scaled(index);
+        const { value, suffix } = own.value >= 1000 && index > 0 ? scaled(index - 1) : own;
+
+        return `${prefix}${value.toFixed(2)}${suffix}`;
     }
     const [integer = '', fraction = ''] = rounded.toString().split('.');
     const grouped = integer.replace(/(\d)(?=(\d{3})+$)/g, '$1,');
@@ -130,15 +138,15 @@ const formatSummary = (value: number, precision?: number): string => {
     return `${prefix}${decimals ? `${grouped}.${decimals}` : grouped}`;
 };
 
-/** The text of each metric: counts in the summary format, the debts total with `USD`. */
+/** The number of each metric in the summary format; the page shows the debts unit (USD) itself. */
 const formatLandingStats = (stats: LandingStats): Record<StatField, string> => ({
     expensesCount: formatSummary(stats.expensesCount),
-    debtsTrackedUsd: `${formatSummary(stats.debtsTrackedUsd)} USD`,
+    debtsTrackedUsd: formatSummary(stats.debtsTrackedUsd),
     activeGroupsCount: formatSummary(stats.activeGroupsCount),
     peopleSharingCount: formatSummary(stats.peopleSharingCount),
 });
 
-/** The block: `hidden` until the numbers are in, one `[data-stat="<field>"]` per metric. */
+/** The numbers: `hidden` until they are in, one `[data-stat="<field>"]` per metric (Stats.astro). */
 interface StatsBlock {
     hidden: boolean;
     querySelector: (selectors: string) => { textContent: string | null } | null;

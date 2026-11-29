@@ -4,18 +4,7 @@
 // Frozen: the list only shrinks (config/stylelint.test.mjs); a file leaves it when the design
 // phase migrates it to `--cp-*` (ChipIn-one/chipin-frontend#535). Hex, rgb(), named colors and
 // `.rt-*` stay banned in them.
-export const SITE_PALETTE_VAR_FILES = [
-    'apps/site/src/components/SiteFooter.astro',
-    'apps/site/src/components/SiteHeader.astro',
-    'apps/site/src/components/landing/Cta.astro',
-    'apps/site/src/components/landing/Features.astro',
-    'apps/site/src/components/landing/GroupPreview.astro',
-    'apps/site/src/components/landing/Hero.astro',
-    'apps/site/src/components/landing/HomePage.astro',
-    'apps/site/src/components/landing/HowItWorks.astro',
-    'apps/site/src/components/landing/LandingStats.astro',
-    'apps/site/src/components/landing/Showcase.astro',
-];
+export const SITE_PALETTE_VAR_FILES = ['apps/site/src/components/landing/Hero.astro'];
 
 export default {
     plugins: ['stylelint-value-no-unknown-custom-properties'],
