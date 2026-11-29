@@ -47,6 +47,14 @@ export const TYPE_ROLES = {
     caption: { size: '1', weight: 'regular' },
 } as const;
 
+/**
+ * Type roles off the Radix `<Text>` scale (#1034), used only as `font: var(--cp-type-<role>)` in
+ * CSS: each is built from `--cp-font-size-<role>`/`--cp-line-height-<role>`. `amount-input` is
+ * 40/48 bold (tabular numbers as amount hero); `display-lg` (44/52, 72/84 from `md`) and
+ * `display-md` (32/36, 48/56 from `md`) are for the site/landing and take the display tracking.
+ */
+export const CSS_TYPE_ROLES = ['amount-input', 'display-lg', 'display-md'] as const;
+
 /** Icon sizes in px for the lucide `size` prop; equal to `--cp-icon-*`. */
 export const ICON_SIZE = {
     sm: 16,
@@ -56,7 +64,7 @@ export const ICON_SIZE = {
     hero: 48,
 } as const;
 
-/** Radix breakpoints (min-width, px); `--cp-gutter` grows from `sm`. */
+/** Radix breakpoints (min-width, px); `--cp-gutter` grows from `sm`, the display sizes from `md`. */
 export const BREAKPOINTS = {
     xs: 520,
     sm: 768,
@@ -92,7 +100,22 @@ export const RADIX_PALETTES = [
 export type RadixPalette = (typeof RADIX_PALETTES)[number];
 
 /** The scales the `--cp-*` roles of tokens.css reference (the component block excluded). */
-export const ROLE_SCALES = ['olive', 'amber', 'blue', 'grass', 'green', 'red', 'violet'] as const;
+export const ROLE_SCALES = [
+    'olive',
+    'amber',
+    'blue',
+    'grass',
+    'green',
+    'red',
+    'teal',
+    'violet',
+] as const;
+
+/**
+ * The avatar initials colours: each has `--cp-avatar-<color>-surface` (step 4) and
+ * `--cp-avatar-<color>-text` (step 12 light, 11 dark) in tokens.css (#1034).
+ */
+export const AVATAR_COLORS = ['blue', 'amber', 'violet', 'teal', 'red', 'olive'] as const;
 
 /** The palette of the expense categories (`constants/category-ui.ts` in the app). */
 export const CATEGORY_PALETTE = [
