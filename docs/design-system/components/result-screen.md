@@ -30,7 +30,7 @@ Source: [`basics/result-screen/ResultScreen.tsx`](../../../apps/app/src/basics/r
 | Prop                               | Type                       | Default     | Description                                                |
 | ---------------------------------- | -------------------------- | ----------- | ---------------------------------------------------------- |
 | `icon`                             | `LucideIcon`               | required    | 40 px icon in the decorative tile                          |
-| `tone`                             | `'neutral' \| 'danger'`    | `'neutral'` | Card-surface tile, or the danger status surface            |
+| `tone`                             | `'neutral' \| 'danger'`    | `'neutral'` | Neutral fill tile, or the danger status surface            |
 | `title`                            | `string`                   | required    | The `h1` (`title-2`)                                       |
 | `description`                      | `string`                   | required    | One line, `body-sm` secondary                              |
 | `action`                           | `ReactNode`                | required    | The one primary: an existing `Button`, full width          |

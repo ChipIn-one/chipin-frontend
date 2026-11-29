@@ -12,13 +12,15 @@
     width: 100%;
     /* Inside a page layout: the free height below the top bar and above the tab bar. */
     min-height: calc(100dvh - var(--cp-bar-height) * 2);
-    padding: var(--cp-space-4) var(--cp-space-5);
+    /* Inside a page layout the layout already adds a 16 px gutter: 8 more = 24 from the edge. */
+    padding: var(--cp-space-4) var(--cp-space-2);
     color: var(--cp-text-primary);
     text-align: center;
 }
 
 .fullHeight {
     min-height: 100dvh;
+    padding-inline: var(--cp-space-5);
 }
 
 .tile {
@@ -30,7 +32,8 @@
     height: calc(var(--cp-space-9) + var(--cp-space-6));
     margin: var(--cp-space-1) 0 var(--cp-space-2);
     border-radius: var(--cp-radius-6);
-    background-color: var(--cp-surface-card);
+    /* A translucent fill reads on any page surface (white public root, page, card), light and dark. */
+    background-color: var(--cp-fill-secondary);
     color: var(--cp-text-primary);
 }
 
