@@ -154,3 +154,18 @@ export const BRAND_MARK_COLORS = {
     onTile: '#FFFFFF',
     ink: '#111210',
 } as const;
+
+/**
+ * The banner colours of the tagline lockup (#1043), used with BRAND_MARK_COLORS only by the SVG
+ * sources in `assets/banners/` and the site OG image. None is a `--cp-*` token (the app draws no
+ * banners); `#FFFFFF` is also `--cp-media-on`. Light banner: ground `groundLight`, tagline
+ * `tagline` (7.01:1). Dark banner: ground `groundDark` (ink), "Chip" `chipOnDark` (onTile),
+ * tagline `taglineOnDark` (9.48:1).
+ */
+export const BRAND_BANNER_COLORS = {
+    groundLight: '#F2F6EF',
+    groundDark: BRAND_MARK_COLORS.ink,
+    tagline: '#4F554D',
+    taglineOnDark: '#B4BAB1',
+    chipOnDark: BRAND_MARK_COLORS.onTile,
+} as const;

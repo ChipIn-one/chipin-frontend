@@ -42,7 +42,9 @@ two media blocks (DECISIONS D36).
   `prefers-reduced-motion: reduce` block sets `--cp-duration-*` to `0ms`.
 - Raw color literals exist only for `--cp-brand-loader`, `--cp-brand-mark-green`,
   `--cp-brand-mark-gold`, `--cp-media-on` and `--cp-media-scrim` (D23 exceptions; the mark colours
-  are `BRAND_MARK_COLORS` in `theme.ts`, #1037).
+  are `BRAND_MARK_COLORS` in `theme.ts`, #1037). The banner grounds and tagline colours of the
+  exported banners are `BRAND_BANNER_COLORS` in `theme.ts` (#1043), not tokens: the app draws no
+  banners ([Tagline lockup](components/mode-logotype.md#tagline-lockup)).
 - The 3 Leaning mark (`packages/tokens/assets/`) fills through `--logo-primary-color` and
   `--logo-secondary-color`, set from `--cp-brand-mark-green` and `--cp-brand-mark-gold`. Size rule
   (#1040): the small master `logo-small.svg` (and `favicon.svg`) only at 24 px and below; above
