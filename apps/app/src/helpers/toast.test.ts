@@ -11,9 +11,13 @@ const sonner = vi.hoisted(() => ({
 
 vi.mock('sonner', () => ({ toast: sonner }));
 
+import { i18n } from 'i18n';
+
 import { toast, TOAST_DURATION_MS } from './toast';
 
 beforeEach(() => {
+    // Forget the toast a previous test left as the current one.
+    toast.dismiss();
     vi.clearAllMocks();
 });
 
@@ -53,6 +57,49 @@ test('#1011 Undo becomes the action and the toast lasts 6 s', () => {
         duration: 6000,
         action: { label: 'Undo', onClick: onUndo },
     });
+});
+
+test('#1011 Undo without a label uses toasts:common.undo', () => {
+    const onUndo = vi.fn();
+
+    toast.info('Expense deleted', { undo: { onUndo } });
+
+    expect(sonner.info).toHaveBeenCalledWith('Expense deleted', {
+        duration: 6000,
+        action: { label: i18n.t('toasts:common.undo'), onClick: onUndo },
+    });
+});
+
+test('an undefined option keeps the default instead of overriding it', () => {
+    toast.success('Saved', { duration: undefined, description: undefined });
+
+    expect(sonner.success).toHaveBeenCalledWith('Saved', { duration: 4000 });
+});
+
+test('#1011 one toast at a time: a new toast dismisses the current one', () => {
+    toast.error('Failed');
+    expect(sonner.dismiss).not.toHaveBeenCalled();
+
+    toast.success('Saved');
+
+    expect(sonner.dismiss).toHaveBeenCalledExactlyOnceWith('error-id');
+});
+
+test('a toast that reuses the current id updates it in place and is not dismissed', () => {
+    sonner.info.mockReturnValueOnce('copy').mockReturnValueOnce('copy');
+
+    toast.info('Copying', { id: 'copy' });
+    toast.info('Copied', { id: 'copy' });
+
+    expect(sonner.dismiss).not.toHaveBeenCalled();
+});
+
+test('the update prompt replaces the current toast; a later toast does not dismiss the prompt', () => {
+    toast.error('Failed');
+    toast.custom(vi.fn(), { id: 'sw' });
+    toast.success('Saved');
+
+    expect(sonner.dismiss).toHaveBeenCalledExactlyOnceWith('error-id');
 });
 
 test('an explicit duration and the other options win over the defaults', () => {

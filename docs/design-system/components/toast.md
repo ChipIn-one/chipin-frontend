@@ -28,22 +28,28 @@ stores can call it) and [`basics/toast/AppToaster.tsx`](../../../apps/app/src/ba
 | `toast.error(message, opts?)`   | until dismissed | Alert icon (`--cp-status-danger-border`), close button |
 | `toast.info(message, opts?)`    | 4 s             | Info icon                                              |
 | `toast.warning(message, opts?)` | 4 s             | System notices only (session, outbox)                  |
-| `opts.undo: { label, onUndo }`  | 6 s             | Undo action (`toasts:common.undo`)                     |
+| `opts.undo: { onUndo, label? }` | 6 s             | Undo action (`toasts:common.undo`)                     |
 | `toast.custom(render, opts?)`   | as given        | A custom body (the PWA update prompt)                  |
 | `toast.dismiss(id?)`            | —               | Closes one toast or all                                |
 
-`opts` also takes `id`, `description`, `duration` (wins over the default), `action`, `onDismiss`
-and `onAutoClose`.
+`opts` also takes `id`, `description`, `duration` (wins over the default; `undefined` keeps it),
+`action`, `onDismiss` and `onAutoClose`. Undo is the one action: `undo` and `action` are exclusive
+(the types forbid both), and `undo.label` defaults to `toasts:common.undo`.
 
 ## Layout and states
 
-- One toast at a time (`visibleToasts={1}`): a new toast replaces the shown one.
+- One toast at a time: `toast.*` dismisses the current toast before it shows a new one (a toast
+  that reuses the current `id` updates it in place). `visibleToasts={1}` only hides; on its own an
+  older error would come back when the newer toast closes. The PWA update prompt (`toast.custom`)
+  replaces the current toast too, but a later result toast only covers it until it closes.
 - Phone: bottom centre, 16 above the tab bar, or 16 above the FAB when it is shown, or 16 above
   the top of an open sheet; a full-height sheet sends it back to 16 above the bottom edge. Measured
   by `useToastBottomOffset` (`app/router`) from the `data-toast-anchor` elements (the mobile tab bar
   and the FAB) and the open dialog. Desktop: bottom left, 16 from the edges. Never over the
   top-bar controls.
-- Min height 48, padding 8 / 8 / 8 / 16, gap 12, radius `--cp-radius-card`, `body-sm`.
+- Height 48 (also with the close button or an action: they overflow into the padding with
+  negative block margins), padding 8 / 8 / 8 / 16, gap 12, radius `--cp-radius-card`, `body-sm`.
+  These rules apply only to sonner's styled toasts; a `toast.custom` body keeps its own look.
 - The action and the close button keep a 44 px hit area.
 - Above every dialog, sheet and the unavailable screen, below the update-required screen
   (`--cp-z-toast`, NET-003); its controls stay operable over an open dialog and do not close it.
@@ -57,9 +63,7 @@ and `onAutoClose`.
 ## Example
 
 ```ts
-toast.success(t('toasts:ledger.entryDeleted'), {
-    undo: { label: t('toasts:common.undo'), onUndo: restoreEntry },
-});
+toast.success(t('toasts:ledger.entryDeleted'), { undo: { onUndo: restoreEntry } });
 ```
 
 ## Platform mapping

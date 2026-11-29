@@ -6,7 +6,10 @@ import { Toaster } from 'sonner';
 
 import styles from './AppToaster.module.css';
 
-/** One toast at a time (#1011): a new one replaces the shown one. */
+/**
+ * One toast at a time (#1011). This only hides older toasts; `helpers/toast` dismisses the current
+ * toast before it shows a new one, so no hidden toast keeps its timer or comes back.
+ */
 const VISIBLE_TOASTS = 1;
 
 /** The gap between a toast and what it sits above (tab bar, FAB, sheet top, screen edge). */

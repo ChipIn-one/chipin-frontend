@@ -66,10 +66,31 @@ test('#1011 with a sheet open the toast is 16 above the sheet top, not the tab b
     expect(measureBottomOffset()).toBe(VIEWPORT_HEIGHT - 500 + 16);
 });
 
-test('a full-height sheet sends the toast to the bottom edge, never over the top bar', () => {
+test('a full-height sheet without a footer anchor sends the toast to the bottom edge, never over the top bar', () => {
     sheet(40);
 
     expect(measureBottomOffset()).toBe(16);
+});
+
+test('#1011 in a full-height sheet the toast is 16 above its footer, not over its primary action', () => {
+    anchor(VIEWPORT_HEIGHT - 64);
+    const fullSheet = sheet(40);
+    const footer = document.createElement('div');
+    footer.setAttribute('data-toast-anchor', '');
+    vi.spyOn(footer, 'getBoundingClientRect').mockReturnValue({
+        top: VIEWPORT_HEIGHT - 88,
+        height: 88,
+        bottom: VIEWPORT_HEIGHT,
+        left: 0,
+        right: 390,
+        width: 390,
+        x: 0,
+        y: VIEWPORT_HEIGHT - 88,
+        toJSON: () => ({}),
+    });
+    fullSheet.append(footer);
+
+    expect(measureBottomOffset()).toBe(88 + 16);
 });
 
 test('a hidden anchor (the desktop tab bar) is ignored', () => {

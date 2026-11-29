@@ -3,6 +3,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterEach, expect, test } from 'vitest';
 
+import { toast as appToast } from 'helpers/toast';
 import { i18n } from 'i18n';
 
 import { AppToaster, VISIBLE_TOASTS } from './AppToaster';
@@ -42,6 +43,33 @@ test('#1011 shows one toast at a time', async () => {
 
     // Sonner keeps the older toast mounted for its exit, hidden past `visibleToasts`.
     expect(toasts.filter(item => item.getAttribute('data-visible') !== 'false')).toHaveLength(1);
+});
+
+test('#1011 a newer toast replaces an error: once it is dismissed, no toast is left', async () => {
+    render(
+        <Theme>
+            <AppToaster theme="light" isMobile />
+        </Theme>,
+    );
+
+    let successId: string | number = '';
+    act(() => {
+        appToast.error('Save failed');
+        successId = appToast.success('Saved');
+    });
+    await waitFor(() => {
+        expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(1);
+    });
+    expect(document.querySelector('[data-sonner-toast]')?.textContent).toContain('Saved');
+
+    act(() => {
+        appToast.dismiss(successId);
+    });
+
+    // The error does not come back from behind: nothing is mounted, hidden or not.
+    await waitFor(() => {
+        expect(document.querySelectorAll('[data-sonner-toast]')).toHaveLength(0);
+    });
 });
 
 test('#1011 sits at the bottom on a phone, 16 above its anchor, and is announced by a labelled live region', async () => {

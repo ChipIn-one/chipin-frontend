@@ -18,7 +18,12 @@
     font-family: var(--cp-font-sans);
 }
 
-.toast.toast.toast {
+/* Only sonner's own styled toasts: a `toast.custom` body (the PWA update prompt) keeps its look. */
+.toast.toast.toast[data-styled='true'] {
+    /* The row inside the padding: 48 - 8 - 8 = 32; the action and close keep their hit areas by
+       overflowing into the padding (negative block margins), so every toast stays 48 high. */
+    --_row-height: calc(var(--cp-control-height) - 2 * var(--cp-space-2));
+
     gap: var(--cp-space-3);
     min-height: var(--cp-control-height);
     padding: var(--cp-space-2) var(--cp-space-2) var(--cp-space-2) var(--cp-space-4);
@@ -26,7 +31,7 @@
     font: var(--cp-type-body-sm);
 }
 
-.toast.toast.toast [data-title] {
+.toast.toast.toast[data-styled='true'] [data-title] {
     font: var(--cp-type-body-sm);
 }
 
@@ -52,6 +57,7 @@
 .action.action.action.action {
     position: relative;
     height: var(--cp-control-height-sm);
+    margin-block: calc((var(--_row-height) - var(--cp-control-height-sm)) / 2);
     padding: 0 var(--cp-space-3);
     border-radius: var(--cp-radius-control);
     background: transparent;
@@ -75,6 +81,7 @@
     width: var(--cp-touch-target);
     height: var(--cp-touch-target);
     flex: none;
+    margin-block: calc((var(--_row-height) - var(--cp-touch-target)) / 2);
     margin-left: auto;
     border: 0;
     border-radius: var(--cp-radius-pill);

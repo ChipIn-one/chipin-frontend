@@ -34,7 +34,8 @@ const UpdateAvailableToast = ({ onUpdate, onLater }: UpdateAvailableToastProps) 
     const { t } = useTranslation('pwa');
 
     return (
-        <Box minWidth="356px">
+        // The toaster width (356 px on desktop, the screen minus 16 + 16 on a phone).
+        <Box width="100%">
             <Card size="1">
                 <Flex align="center" gap="2" justify="between">
                     <Text size="1" weight="bold">

@@ -72,6 +72,26 @@ test('#1011 renders the crash ResultScreen with one Reload inside the shared bac
     expect(screen.queryByText('buttons.copyReport')).toBeNull();
 });
 
+test('#1011 in dark mode the crash screen sets its own surface and colour scheme wrapper', () => {
+    document.documentElement.classList.add('dark');
+
+    try {
+        render(
+            <GlobalErrorBoundary>
+                <CrashingChild />
+            </GlobalErrorBoundary>,
+        );
+
+        const wrapper = screen.getByRole('alert').closest('[data-global-error]');
+        expect(wrapper?.classList.contains('global-error')).toBe(true);
+        // `styles.css`: `.global-error` sets the page surface and `color-scheme: light`, and
+        // `.dark .global-error` switches it to dark (jsdom applies no stylesheets).
+        expect(wrapper?.closest('.dark')).toBe(document.documentElement);
+    } finally {
+        document.documentElement.classList.remove('dark');
+    }
+});
+
 test('reloads the current page once when Reload is clicked repeatedly', () => {
     const user = userEvent.setup();
 

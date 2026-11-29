@@ -1,3 +1,16 @@
+/* The crash screen renders after the root Radix theme unmounted (no `color-scheme` from it): the
+   page surface and the scheme come from here, so the token text never sits on a white canvas in
+   dark mode. */
+.global-error {
+    min-height: 100dvh;
+    background-color: var(--cp-surface-page);
+    color-scheme: light;
+}
+
+.dark .global-error {
+    color-scheme: dark;
+}
+
 /* The one primary button of the crash ResultScreen (#1011). It renders without the Radix theme, so it
    is a native button; system colours keep it legible even without the app CSS. */
 .global-error__action {

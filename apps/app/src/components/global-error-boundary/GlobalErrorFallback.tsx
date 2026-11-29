@@ -93,27 +93,31 @@ const GlobalErrorFallback = ({ timestamp }: GlobalErrorFallbackProps) => {
     // `styles.css`, inside the token-styled ResultScreen.
     return (
         <BackgroundBox>
-            <ResultScreen
-                as="main"
-                role="alert"
-                fullHeight
-                icon={TriangleAlertIcon}
-                tone="danger"
-                title={i18n.t('errorBoundary.title')}
-                description={i18n.t('errorBoundary.description')}
-                action={
-                    <button
-                        className="global-error__action"
-                        type="button"
-                        disabled={isActionPending}
-                        onClick={onReload}
-                    >
-                        {isUpdating
-                            ? i18n.t('errorBoundary.updatingApp')
-                            : i18n.t('errorBoundary.reload')}
-                    </button>
-                }
-            />
+            {/* The root Radix theme is gone here, so its `color-scheme` is too: the wrapper sets the
+                page surface and the scheme itself (`.dark` on <html> stays). */}
+            <div className="global-error" data-global-error>
+                <ResultScreen
+                    as="main"
+                    role="alert"
+                    fullHeight
+                    icon={TriangleAlertIcon}
+                    tone="danger"
+                    title={i18n.t('errorBoundary.title')}
+                    description={i18n.t('errorBoundary.description')}
+                    action={
+                        <button
+                            className="global-error__action"
+                            type="button"
+                            disabled={isActionPending}
+                            onClick={onReload}
+                        >
+                            {isUpdating
+                                ? i18n.t('errorBoundary.updatingApp')
+                                : i18n.t('errorBoundary.reload')}
+                        </button>
+                    }
+                />
+            </div>
         </BackgroundBox>
     );
 };
