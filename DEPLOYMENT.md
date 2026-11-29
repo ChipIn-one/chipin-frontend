@@ -211,10 +211,10 @@ step 1 (04-4a2) moved the app to `app.chipin.one` / `app-dev.chipin.one`, and in
 step 2 (04-4b, done by the owner on 2026-11-26) the site project took
 `chipin.one`. The domains are:
 
-| Project           | Domains                                                                                                                     |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `chipin-frontend` | `app.chipin.one` (Production), `app-dev.chipin.one` (Preview, `master`)                                                     |
-| `chipin-site`     | `chipin.one` and `www.chipin.one` (Production, no redirect), `dev.chipin.one` and `site-dev.chipin.one` (Preview, `master`) |
+| Project           | Domains                                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `chipin-frontend` | `app.chipin.one` (Production), `app-dev.chipin.one` (Preview, `master`)                                                            |
+| `chipin-site`     | `chipin.one` and `www.chipin.one` (Production, no domain redirect), `dev.chipin.one` and `site-dev.chipin.one` (Preview, `master`) |
 
 04-5a (owner decision 2026-11-27: the old hosts as app hosts have almost no
 users) removed every move-era rule instead of switching it to `301`:
@@ -244,6 +244,14 @@ users) removed every move-era rule instead of switching it to `301`:
   2026-11-27 (the old hosts have almost no users) accepts this residual effect
   instead of the 6-month kill-switch window of spec 04 §3.6.
 
+#499 (owner decision 2026-11-29): `www.chipin.one` answers a `301` to the same
+path and query on `https://chipin.one` from the first, host-scoped row of
+`apps/site/vercel.json`, so search engines see one host. The Vercel domain
+settings stay as above (no redirect there): the rule is reviewed and rolled back
+with the site build. Check after the Promote:
+`curl -sI 'https://www.chipin.one/ru/?a=1'` → `301`,
+`Location: https://chipin.one/ru/?a=1`; `curl -sI https://chipin.one/` → `200`.
+
 Only the app hosts are installable as the app: the site has no
 `manifest.webmanifest`, no `<link rel="manifest">` and no
 `mobile-web-app-capable` / `apple-mobile-web-app-*` metas (#758).
@@ -255,9 +263,12 @@ rules for `chipin.one` and `dev.chipin.one`. Fix a broken build of either
 project with an Instant Rollback of that project to its previous Production
 deployment.
 
-- Never make `www.chipin.one` a `307` to `chipin.one` while browsers may still
-  hold the cached `308` `chipin.one` → `www.chipin.one` from step 2 of the move:
-  the two redirects loop.
+- `www.chipin.one` → `chipin.one` (#499) cannot loop with the short-lived `308`
+  `chipin.one` → `www.chipin.one` of step 2 of the move: Vercel sent that domain
+  redirect with `Cache-Control: public, max-age=0, must-revalidate`, so a browser
+  revalidates it and gets today's `200`. Never turn `chipin.one` into a redirect
+  to `www.chipin.one` again (in the Vercel domain settings or here): the two
+  redirects would loop.
 - Once the offline-write flag (03-17) is enabled in prod, the outbox lives in
   the IndexedDB of `app.chipin.one`: no change of the app domain without first
   disabling the flag and letting the outbox queues drain.

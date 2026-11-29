@@ -19,13 +19,20 @@ const FAVICON_SVG_SOURCE = createRequire(import.meta.url).resolve(
 /** The ICO favicon source: the app's public file. */
 const FAVICON_ICO_SOURCE = fileURLToPath(new URL('../../app/public/favicon.ico', import.meta.url));
 
+/**
+ * #499: the raster logo of the home page JSON-LD (Organization `logo`, at least 112x112 px): the
+ * app's 512x512 PWA icon, generated from the brand mark by apps/app/scripts/generate-pwa-icons.
+ */
+const LOGO_PNG_SOURCE = fileURLToPath(new URL('../../app/public/pwa-512x512.png', import.meta.url));
+
 /** The root files: URL path, source and Content-Type. */
 const ROOT_FAVICONS = [
     { file: 'favicon.svg', source: FAVICON_SVG_SOURCE, contentType: 'image/svg+xml' },
     { file: 'favicon.ico', source: FAVICON_ICO_SOURCE, contentType: 'image/x-icon' },
+    { file: 'logo.png', source: LOGO_PNG_SOURCE, contentType: 'image/png' },
 ] as const;
 
-/** Writes `favicon.svg` and `favicon.ico` into `dir` (the build output root), byte for byte. */
+/** Writes the root files into `dir` (the build output root), byte for byte. */
 const emitRootFavicons = (dir: string): void => {
     for (const { file, source } of ROOT_FAVICONS) {
         copyFileSync(source, join(dir, file));
@@ -57,7 +64,7 @@ const rootFavicons = (): AstroIntegration => ({
         },
         'astro:build:done': ({ dir, logger }) => {
             emitRootFavicons(fileURLToPath(dir));
-            logger.info('emitted /favicon.svg and /favicon.ico');
+            logger.info('emitted /favicon.svg, /favicon.ico and /logo.png');
         },
     },
 });
@@ -66,6 +73,7 @@ export {
     emitRootFavicons,
     FAVICON_ICO_SOURCE,
     FAVICON_SVG_SOURCE,
+    LOGO_PNG_SOURCE,
     ROOT_FAVICONS,
     rootFavicons,
     rootFaviconsMiddleware,

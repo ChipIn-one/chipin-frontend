@@ -90,15 +90,15 @@
         }
     },
     "cta": {
-        "badge": "Free forever · No credit card required",
+        "badge": "Free · No credit card required",
         "title": "Ready to stop stressing about money?",
-        "subtitle": "Use Chipin to split bills with friends — completely free.",
+        "subtitle": "Use Chipin to split bills with friends — for free.",
         "getStartedFree": "Get started for free",
         "openApp": "Open the app",
         "bullets": {
             "noCard": "No credit card",
             "unlimitedGroups": "Unlimited groups",
-            "freePermanently": "Free forever",
+            "freePermanently": "Free",
             "allDevices": "Works on all devices"
         }
     },

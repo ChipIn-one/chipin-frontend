@@ -11,6 +11,19 @@
     },
     "redirects": [
         {
+            "source": "/:path(.*)",
+            "has": [
+                {
+                    "type": "host",
+                    "value": {
+                        "eq": "www.chipin.one"
+                    }
+                }
+            ],
+            "destination": "https://chipin.one/:path",
+            "statusCode": 301
+        },
+        {
             "source": "/sitemap.xml",
             "destination": "/sitemap-index.xml",
             "statusCode": 302
@@ -68,18 +81,6 @@
                     "type": "host",
                     "value": {
                         "eq": "chipin.one"
-                    }
-                }
-            ],
-            "destination": "https://api.chipin.one/stats"
-        },
-        {
-            "source": "/api/stats",
-            "has": [
-                {
-                    "type": "host",
-                    "value": {
-                        "eq": "www.chipin.one"
                     }
                 }
             ],
@@ -158,6 +159,10 @@
                 {
                     "key": "Referrer-Policy",
                     "value": "no-referrer"
+                },
+                {
+                    "key": "X-Robots-Tag",
+                    "value": "noindex"
                 }
             ]
         },
