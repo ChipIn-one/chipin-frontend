@@ -71,7 +71,7 @@ const Button = ({
             className={cx(styles.root, fullWidth && styles.fullWidth, className)}
             data-variant={variant}
             data-size={variant === 'link' ? undefined : size}
-            aria-disabled={(asChild && disabled) || isLoading ? true : undefined}
+            aria-disabled={(asChild && disabled) || isLoading ? true : props['aria-disabled']}
             aria-busy={isLoading || undefined}
             onClick={onRootClick}
         >

@@ -1,4 +1,4 @@
-import { Button, Flex } from '@radix-ui/themes';
+import { Flex } from '@radix-ui/themes';
 import { RefreshCwIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,6 +8,7 @@ import { useSelfUserState } from 'hooks/useSelfUser';
 import { selectDirectExpenseFallbackGroupId } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
+import { Button } from 'basics/buttons';
 import { NoDirectFriendEmptyState } from 'basics/empty-states';
 
 /**
@@ -34,18 +35,20 @@ const ExpenseDirectNoFriendState = () => {
     const action =
         isLoading || inviteToken ? (
             <Button
-                type="button"
-                size="3"
-                variant="solid"
+                variant="primary"
                 loading={isLoading}
+                leadingIcon={<UserPlusIcon />}
                 onClick={() => void onInvite()}
             >
-                <UserPlusIcon size={18} />
                 {t('expenses.modal.directNoFriend.inviteAction')}
             </Button>
         ) : (
-            <Button type="button" variant="soft" onClick={() => void refetch()}>
-                <RefreshCwIcon size={14} />
+            <Button
+                variant="secondary"
+                size="sm"
+                leadingIcon={<RefreshCwIcon />}
+                onClick={() => void refetch()}
+            >
                 {t('activity:retryAction')}
             </Button>
         );
@@ -57,13 +60,13 @@ const ExpenseDirectNoFriendState = () => {
             {fallbackGroupId && (
                 <Flex justify="center">
                     <Button
-                        type="button"
-                        variant="ghost"
+                        variant="tertiary"
+                        size="sm"
+                        leadingIcon={<UsersIcon />}
                         onClick={() => {
                             setGroupId(fallbackGroupId);
                         }}
                     >
-                        <UsersIcon size={14} />
                         {t('expenses.modal.directNoFriend.groupAction')}
                     </Button>
                 </Flex>

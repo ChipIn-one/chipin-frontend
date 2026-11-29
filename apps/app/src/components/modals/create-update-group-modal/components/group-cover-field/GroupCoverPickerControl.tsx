@@ -1,5 +1,4 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { IconButton, Tooltip } from '@radix-ui/themes';
+import { Tooltip } from '@radix-ui/themes';
 import { ImageUpIcon } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
+
+import { IconButton } from 'basics/buttons';
 
 import styles from './GroupCoverPickerControl.module.css';
 
@@ -23,7 +24,7 @@ const GroupCoverPickerControl = ({ isOverlay = false, isSaving, onCoverChange }:
     const isDisabled = isBlocked || isSaving;
 
     const picker = (
-        <IconButton asChild variant="surface" color={PROP_COLOR.neutral} size="2">
+        <IconButton asChild variant="neutral-soft" aria-label={t('modal.cover.action')}>
             <label
                 className={styles.root}
                 data-unavailable={isDisabled}
@@ -34,7 +35,7 @@ const GroupCoverPickerControl = ({ isOverlay = false, isSaving, onCoverChange }:
                 tabIndex={isBlocked ? 0 : undefined}
                 data-online-only={isBlocked ? ONLINE_ONLY_ACTIONS.groupCover : undefined}
             >
-                <ImageUpIcon size={20} aria-hidden />
+                <ImageUpIcon aria-hidden />
                 <input
                     className={styles.hiddenInput}
                     type="file"

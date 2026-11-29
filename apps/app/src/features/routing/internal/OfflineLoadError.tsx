@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Container, Flex } from '@radix-ui/themes';
+import { Container, Flex } from '@radix-ui/themes';
 import { WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useConnectivityStore } from 'store/connectivityStore';
 
+import { Button } from 'basics/buttons';
 import { EmptyState } from 'basics/empty-states';
 
 /**
@@ -68,8 +69,8 @@ const OfflineLoadError = () => {
                         actionPosition="below"
                         action={
                             <Button
-                                type="button"
-                                variant="soft"
+                                variant="secondary"
+                                size="sm"
                                 loading={isChecking}
                                 disabled={isChecking}
                                 onClick={onRetry}

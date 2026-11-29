@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Dialog } from '@radix-ui/themes';
+import { Dialog } from '@radix-ui/themes';
 import { RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useConnectivityStore } from 'store/connectivityStore';
+
+import { Button } from 'basics/buttons';
 
 import styles from './BackendUnavailablePage.module.css';
 
@@ -67,16 +68,12 @@ const BackendUnavailablePage = () => {
                 <div className={styles.actions}>
                     <Button
                         className={styles.retryButton}
-                        type="button"
-                        size="4"
-                        color={PROP_COLOR.neutral}
-                        highContrast
+                        variant="primary"
+                        leadingIcon={<RefreshCwIcon aria-hidden="true" />}
                         disabled={isChecking}
                         loading={isChecking}
-                        aria-busy={isChecking}
                         onClick={onTryAgain}
                     >
-                        <RefreshCwIcon size={19} aria-hidden="true" />
                         {t('backendUnavailable.tryAgain')}
                     </Button>
                 </div>

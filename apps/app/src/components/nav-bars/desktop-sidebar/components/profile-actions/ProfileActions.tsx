@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex } from '@radix-ui/themes';
+import { Flex } from '@radix-ui/themes';
 import { ChevronDownIcon, LogOutIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useSelfUserState } from 'hooks/useSelfUser';
 
+import { Button } from 'basics/buttons';
 import { useSignOutConfirm } from 'components/sign-out-confirm';
 import { UserProfileSummary } from 'components/user-profile-summary';
 
@@ -20,22 +20,25 @@ const ProfileActions = ({ isSoloMode }: Props) => {
     const [isExpanded, setIsExpanded] = useState(false);
     const { requestSignOut, dialog: signOutDialog } = useSignOutConfirm();
     const { user, isLoading: isUserLoading } = useSelfUserState();
-    const activeColor = isSoloMode ? PROP_COLOR.solo : PROP_COLOR.accent;
 
     const onToggle = () => {
         setIsExpanded(expanded => !expanded);
     };
 
     return (
-        <Flex className={styles.root} data-expanded={isExpanded} direction="column">
+        <Flex
+            className={styles.root}
+            data-expanded={isExpanded}
+            data-solo-mode={isSoloMode || undefined}
+            direction="column"
+        >
             <Button
                 className={styles.profileButton}
+                variant="secondary"
+                fullWidth
                 onClick={onToggle}
                 aria-expanded={isExpanded}
                 aria-controls="desktop-profile-actions"
-                variant="soft"
-                color={activeColor}
-                radius="large"
             >
                 <UserProfileSummary
                     user={user ?? undefined}
@@ -52,14 +55,13 @@ const ProfileActions = ({ isSoloMode }: Props) => {
             >
                 <div className={styles.signOutContent}>
                     <Button
+                        variant="secondary"
+                        fullWidth
+                        leadingIcon={<LogOutIcon aria-hidden="true" />}
                         onClick={requestSignOut}
                         disabled={!isExpanded}
                         tabIndex={isExpanded ? 0 : -1}
-                        variant="soft"
-                        color={PROP_COLOR.neutral}
-                        size="3"
                     >
-                        <LogOutIcon size={18} />
                         {t('buttons.signOut')}
                     </Button>
                 </div>

@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Container, Flex, Heading, Separator, Text } from '@radix-ui/themes';
+import { Box, Container, Flex, Heading, Separator, Text } from '@radix-ui/themes';
 import { ChartPieIcon, HomeIcon, LayoutListIcon, SearchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +8,7 @@ import { SITE_PATHS } from 'helpers/sitePaths';
 import { selectIsLoggedIn } from 'store/authSelectors';
 import { useAuthStore } from 'store/authStore';
 
+import { Button } from 'basics/buttons';
 import { NavButton } from 'components/NavButton';
 
 import { HintCard, Icon404 } from './components';
@@ -78,12 +79,11 @@ const Page404 = () => {
                     </NavButton>
                 ) : (
                     // The site home is a plain link, never a router navigation (spec 04 §2.1).
-                    <Button asChild size="4" variant="solid" mt="2">
-                        <a href={SITE_PATHS.home()}>
-                            <HomeIcon size={24} />
-                            {t('page404.goHome')}
-                        </a>
-                    </Button>
+                    <Box mt="2">
+                        <Button asChild variant="primary" leadingIcon={<HomeIcon />}>
+                            <a href={SITE_PATHS.home()}>{t('page404.goHome')}</a>
+                        </Button>
+                    </Box>
                 )}
             </Flex>
         </Container>

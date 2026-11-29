@@ -1,4 +1,4 @@
-/* App CSS loads before Radix, so the rule on the Radix `Button` is doubled to win by specificity. */
+/* Doubled to win over the DS `Button` root height by specificity, whatever the CSS order. */
 .root.root {
     width: 100%;
     min-width: 0;

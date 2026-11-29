@@ -389,7 +389,7 @@ test('uses one full-width thick settled toggle with state chevrons', () => {
     const toggle = screen.getByRole('button', { name: /groups.showSettled/ });
     expect(toggle.textContent).toContain('groups.settledCount:1');
     expect(toggle.textContent).toContain('groups.showSettled');
-    expect(toggle.className).toContain('rt-r-size-3');
+    expect(toggle.dataset.size).toBe('md');
     expect(toggle.querySelector('.lucide-chevron-down')).not.toBeNull();
     expect(toggle.querySelector('.lucide-chevron-up')).toBeNull();
 
@@ -414,8 +414,8 @@ test('uses matching highlighted header actions', () => {
     const search = screen.getByRole('button', { name: 'groups.searchLabel' });
     const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
 
-    expect(search.className).toContain('rt-variant-soft');
-    expect(create.className).toContain('rt-variant-soft');
+    expect(search.dataset.variant).toBe('neutral-soft');
+    expect(create.dataset.variant).toBe('neutral-soft');
     expect(getComputedStyle(search).padding).toBe(getComputedStyle(create).padding);
 });
 

@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { CheckIcon, XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
@@ -13,6 +13,7 @@ import {
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { Amount } from 'basics';
+import { Button } from 'basics/buttons';
 
 const SplitTypeHeader = () => {
     const { t } = useTranslation('group');
@@ -48,13 +49,11 @@ const SplitTypeHeader = () => {
                 <span />
             ) : (
                 <Button
-                    type="button"
-                    size="2"
-                    variant="soft"
-                    color={PROP_COLOR.neutral}
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<Icon />}
                     onClick={toggleAllParticipants}
                 >
-                    <Icon size={14} />
                     {label}
                 </Button>
             )}

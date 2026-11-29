@@ -75,7 +75,7 @@ test('shows a stable loading state and prevents duplicate retries', async () => 
 
     await waitFor(() => {
         expect(retryButton.hasAttribute('disabled')).toBe(false);
-        expect(retryButton.getAttribute('aria-busy')).toBe('false');
+        expect(retryButton.hasAttribute('aria-busy')).toBe(false);
     });
 });
 

@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { ChevronDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { EXPENSE_CATEGORY_KEYS } from 'constants/category';
 import { EXPENSE_CATEGORY_UI } from 'constants/category-ui';
+
+import { Button } from 'basics/buttons';
 
 import type { SearchSelectProps } from './SearchSelect';
 import { SearchSelect } from './SearchSelect';
@@ -77,15 +78,7 @@ const CategorySearchSelect = ({
     const triggerElement = renderTrigger ? (
         renderTrigger(selectedItem)
     ) : (
-        <Button
-            type="button"
-            variant="surface"
-            color={PROP_COLOR.neutral}
-            size="3"
-            radius="large"
-            loading={isLoading}
-            disabled={isDisabled}
-        >
+        <Button variant="secondary" loading={isLoading} disabled={isDisabled}>
             <Flex align="center" justify="between" gap="2" width="100%" minWidth="0">
                 <Flex align="center" gap="2" minWidth="0" flexGrow="1">
                     {selectedItem?.icon}

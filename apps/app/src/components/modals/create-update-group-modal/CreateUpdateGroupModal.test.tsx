@@ -183,7 +183,7 @@ test('reveals an optional description in create mode', () => {
                 name: 'modal.fields.addDescription',
             });
 
-            expect(descriptionButton.classList.contains('rt-variant-outline')).toBe(true);
+            expect(descriptionButton.dataset.variant).toBe('secondary');
             expect(
                 descriptionButton.querySelector('[data-expanded]')?.getAttribute('data-expanded'),
             ).toBe('false');

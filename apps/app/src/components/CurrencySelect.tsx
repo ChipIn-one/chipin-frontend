@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { ChevronDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { EMPTY_CURRENCY_RATES, useCurrencyRatesQuery } from 'entities/currency-rates';
 
+import { Button } from 'basics/buttons';
 import type { SearchSelectProps } from 'components/search-select';
 import { SearchSelect } from 'components/search-select';
 
@@ -51,14 +51,7 @@ const CurrencySelect = ({
     const selectedCurrencyLabel = selectedCurrency ? `${t(selectedCurrency)}` : selectedCurrency;
 
     const defaultTriggerElement = (
-        <Button
-            type="button"
-            variant="surface"
-            color={PROP_COLOR.neutral}
-            size="3"
-            radius="large"
-            loading={isLoading}
-        >
+        <Button variant="secondary" loading={isLoading}>
             <Flex align="center" justify="between" gap="2" width="100%" minWidth="0">
                 <Text as="span" size="2" weight="medium" truncate>
                     {selectedCurrencyLabel}

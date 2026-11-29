@@ -25,7 +25,3 @@
     background: var(--cp-accent-solid);
     pointer-events: none;
 }
-
-.settledToggle {
-    width: 100%;
-}

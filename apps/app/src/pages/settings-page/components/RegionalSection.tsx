@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Button, Card, Flex, Separator, Skeleton, Text } from '@radix-ui/themes';
+import { Avatar, Box, Card, Flex, Separator, Skeleton, Text } from '@radix-ui/themes';
 import { GlobeIcon, RotateCcwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +9,7 @@ import { detectDeviceTimezone, formatUtcOffset, getAmPm24Time } from 'helpers/ti
 import { useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
+import { Button } from 'basics/buttons';
 import { SegmentedControl } from 'basics/SegmentedControl';
 import { LanguageSelector } from 'components/LanguageSelector';
 
@@ -153,14 +154,11 @@ const RegionalSection = ({ isLoading }: Props) => {
                                 />
                             </Box>
                             <Button
-                                type="button"
-                                variant="soft"
-                                color={PROP_COLOR.neutral}
-                                size="3"
+                                variant="secondary"
+                                leadingIcon={<RotateCcwIcon />}
                                 disabled={isLoading}
                                 onClick={onUseSystemLanguage}
                             >
-                                <RotateCcwIcon size={16} />
                                 {t('regional.resetLanguage')}
                             </Button>
                         </Flex>

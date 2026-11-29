@@ -1,6 +1,6 @@
 import { type FocusEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex, IconButton, Separator, Text, TextField } from '@radix-ui/themes';
+import { Box, Flex, Separator, Text, TextField } from '@radix-ui/themes';
 import {
     ChevronDownIcon,
     ChevronUpIcon,
@@ -22,6 +22,7 @@ import { useGroupsList } from 'hooks/useGroupsList';
 import { useUserSetting } from 'hooks/useSelfUser';
 import { selectGroupsCardsView } from 'store/groupsSelectors';
 
+import { Button, IconButton } from 'basics/buttons';
 import { NoMatchingGroupsEmptyState } from 'basics/empty-states';
 import { OnlineOnly } from 'components/online-only';
 
@@ -154,15 +155,11 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                                 {hasSearchQuery && (
                                     <TextField.Slot side="right">
                                         <IconButton
-                                            type="button"
-                                            size="1"
-                                            variant="ghost"
-                                            color={PROP_COLOR.neutral}
                                             aria-label={t('groups.clearSearch')}
                                             onMouseDown={event => event.preventDefault()}
                                             onClick={onClearSearch}
                                         >
-                                            <XIcon size={14} />
+                                            <XIcon />
                                         </IconButton>
                                     </TextField.Slot>
                                 )}
@@ -180,15 +177,12 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                         <Flex as="span" display="inline-flex" position="relative">
                             <IconButton
                                 ref={searchButtonRef}
-                                type="button"
-                                size="2"
-                                variant="soft"
-                                color={PROP_COLOR.neutral}
+                                variant="neutral-soft"
                                 aria-label={searchButtonLabel}
                                 data-query-active={hasSearchQuery || undefined}
                                 onClick={() => setIsSearchOpen(true)}
                             >
-                                <SearchIcon size={17} />
+                                <SearchIcon />
                             </IconButton>
                             {hasSearchQuery && (
                                 <span className={styles.searchIndicator} aria-hidden />
@@ -198,12 +192,10 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     <CreateUpdateGroupModal type="create">
                         <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupCreate}>
                             <IconButton
-                                type="button"
-                                size="2"
-                                variant="soft"
+                                variant="neutral-soft"
                                 aria-label={t('common:buttons.createGroup')}
                             >
-                                <PlusIcon size={17} />
+                                <PlusIcon />
                             </IconButton>
                         </OnlineOnly>
                     </CreateUpdateGroupModal>
@@ -215,9 +207,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     <Button
                         key={item.value}
                         ref={item.value === GROUP_DEBT_FILTERS.ALL ? allFilterButtonRef : undefined}
-                        size="3"
-                        variant="soft"
-                        color={activeFilter === item.value ? PROP_COLOR.accent : PROP_COLOR.neutral}
+                        variant={activeFilter === item.value ? 'secondary' : 'tertiary'}
                         aria-pressed={activeFilter === item.value}
                         onClick={() => setActiveFilter(item.value)}
                     >
@@ -231,7 +221,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     hasSearchQuery={hasSearchQuery}
                     action={
                         canShowAll ? (
-                            <Button type="button" variant="soft" onClick={onShowAll}>
+                            <Button variant="secondary" size="sm" onClick={onShowAll}>
                                 {t('activity:showAllAction')}
                             </Button>
                         ) : undefined
@@ -254,11 +244,8 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                         {t('groups.settledAutoHide')}
                     </Text>
                     <Button
-                        className={styles.settledToggle}
-                        type="button"
-                        size="3"
-                        variant="soft"
-                        color={PROP_COLOR.neutral}
+                        variant="secondary"
+                        fullWidth
                         aria-expanded={isSettledVisible}
                         onClick={() => setIsSettledVisible(isVisible => !isVisible)}
                     >

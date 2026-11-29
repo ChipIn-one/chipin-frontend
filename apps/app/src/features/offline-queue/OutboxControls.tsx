@@ -1,10 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout, Flex, VisuallyHidden } from '@radix-ui/themes';
+import { Callout, Flex, VisuallyHidden } from '@radix-ui/themes';
 import { CloudUploadIcon, TriangleAlertIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { type OutboxOverlay, useOutboxOverlay } from 'entities/ledger';
 import { useOutboxSheetStore } from 'store/outboxSheetStore';
+
+import { Button } from 'basics/buttons';
 
 import { ConflictNotices } from './ConflictNotices';
 import { OutboxSheet } from './OutboxSheet';
@@ -28,15 +30,13 @@ const OutboxView = ({ overlay }: { overlay: OutboxOverlay }) => {
             {count > 0 && (
                 <Flex justify="end" mb="3">
                     <Button
-                        type="button"
-                        size="1"
-                        variant="soft"
-                        color={PROP_COLOR.warning}
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<CloudUploadIcon aria-hidden="true" />}
                         onClick={() => {
                             setIsOpen(true);
                         }}
                     >
-                        <CloudUploadIcon size={14} aria-hidden="true" />
                         {t('outbox.badge', { count })}
                         <VisuallyHidden>{t('outbox.badgeHint')}</VisuallyHidden>
                     </Button>

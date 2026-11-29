@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { IconButton } from '@radix-ui/themes';
 import {
     ArrowLeftRightIcon,
     BellIcon,
@@ -17,6 +16,7 @@ import { useCreateSettlement } from 'hooks/useLedgerMutations';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
+import { IconButton } from 'basics/buttons';
 import { Dropdown } from 'basics/Dropdown';
 import { RemoveFriendAlertDialog } from 'components/modals/remove-friend-alert-dialog';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
@@ -107,13 +107,11 @@ const FriendActionsDropdown = ({ friend, balance }: Props) => {
                 trigger={
                     <IconButton
                         variant="ghost"
-                        size="2"
-                        color={PROP_COLOR.neutral}
                         aria-label={t('friends:actions.moreFor', {
                             name: friend.user.displayName,
                         })}
                     >
-                        <MoreVerticalIcon size={16} />
+                        <MoreVerticalIcon />
                     </IconButton>
                 }
                 align="end"

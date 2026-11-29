@@ -1,5 +1,4 @@
-/* The label rendered as the Radix IconButton (`asChild`): doubled to beat its Radix styles
-   (app CSS loads before Radix). */
+/* The label rendered as the DS IconButton (`asChild`): doubled to beat its styles. */
 .root.root {
     flex: none;
     cursor: pointer;

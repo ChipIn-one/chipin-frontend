@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge, Box, Flex, Heading, IconButton, Skeleton, Text } from '@radix-ui/themes';
+import { Badge, Box, Flex, Heading, Skeleton, Text } from '@radix-ui/themes';
 import { PencilIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import type { Group } from 'entities/groups';
 
 import { BackButton } from 'basics';
+import { IconButton } from 'basics/buttons';
 import { Image } from 'basics/Image';
 import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
 import { OnlineOnly } from 'components/online-only';
@@ -93,13 +94,8 @@ const GroupCoverSection = ({ group, isLoading }: Props) => {
                     <Box ml="auto">
                         <CreateUpdateGroupModal type="update" group={group}>
                             <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupUpdate}>
-                                <IconButton
-                                    variant="solid"
-                                    color={PROP_COLOR.neutral}
-                                    size="2"
-                                    aria-label={t('modal.titleEdit')}
-                                >
-                                    <PencilIcon size={16} />
+                                <IconButton variant="on-media" aria-label={t('modal.titleEdit')}>
+                                    <PencilIcon />
                                 </IconButton>
                             </OnlineOnly>
                         </CreateUpdateGroupModal>
