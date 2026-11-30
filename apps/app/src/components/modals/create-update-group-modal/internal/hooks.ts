@@ -4,11 +4,17 @@ interface GroupCoverDraft {
     coverPreviewUrl?: string;
     selectedCoverFile?: File;
     uploadProgress: number;
-    /** A file that passed the `PhotoField` check (type and size, `helpers/imageFile`). */
-    selectCoverFile: (file: File) => void;
+    /** The last cover upload failed: the field shows it with Try again (cleared by a new pick). */
+    uploadError?: string;
+    /**
+     * A file that passed the `PhotoField` check (type and size, `helpers/imageFile`); `null` when a
+     * pick failed it, which drops the earlier pick so Save never uploads it.
+     */
+    selectCoverFile: (file: File | null) => void;
     /** Drops the picked file: the form shows the saved cover again, or the empty field. */
     clearCoverFile: () => void;
     setUploadProgress: (progress: number) => void;
+    setUploadError: (message: string | undefined) => void;
 }
 
 const useGroupCoverDraft = (isSaving: boolean): GroupCoverDraft => {
@@ -16,6 +22,7 @@ const useGroupCoverDraft = (isSaving: boolean): GroupCoverDraft => {
     const [coverPreviewUrl, setCoverPreviewUrl] = useState<string>();
     const coverPreviewUrlRef = useRef<string | undefined>(undefined);
     const [uploadProgress, setUploadProgress] = useState(0);
+    const [uploadError, setUploadError] = useState<string>();
 
     useEffect(() => {
         return () => {
@@ -35,11 +42,12 @@ const useGroupCoverDraft = (isSaving: boolean): GroupCoverDraft => {
         setCoverPreviewUrl(nextPreviewUrl);
         setSelectedCoverFile(file);
         setUploadProgress(0);
+        setUploadError(undefined);
     };
 
-    const selectCoverFile = (file: File) => {
+    const selectCoverFile = (file: File | null) => {
         if (!isSaving) {
-            replacePreview(file);
+            replacePreview(file ?? undefined);
         }
     };
 
@@ -53,9 +61,11 @@ const useGroupCoverDraft = (isSaving: boolean): GroupCoverDraft => {
         coverPreviewUrl,
         selectedCoverFile,
         uploadProgress,
+        uploadError,
         selectCoverFile,
         clearCoverFile,
         setUploadProgress,
+        setUploadError,
     };
 };
 

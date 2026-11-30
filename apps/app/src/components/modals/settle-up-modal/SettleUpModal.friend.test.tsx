@@ -475,6 +475,32 @@ test('#1009 Other amount focuses the field with its amount selected, so typing r
     ).toBeTruthy();
 });
 
+test('#1009 arrow keys keep the focus in the presets; Enter or Space on Other amount focuses the field', async () => {
+    const user = userEvent.setup();
+
+    renderFriendSettleUp(undefined, [balance('-45')]);
+
+    const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
+
+    await user.click(preset('full'));
+    expect(document.activeElement).toBe(preset('full'));
+    await user.keyboard('{ArrowRight}{ArrowRight}');
+
+    // An arrow key moves through the radio group only: the focus never jumps into the field.
+    expect(document.activeElement).toBe(preset('otherAmount'));
+
+    await user.keyboard('{Enter}');
+    expect(preset('otherAmount').getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(input);
+
+    await user.click(preset('half'));
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(preset('otherAmount'));
+    await user.keyboard(' ');
+    expect(preset('otherAmount').getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(input);
+});
+
 test('#1009 typing an amount picks Other amount', async () => {
     const user = userEvent.setup();
 

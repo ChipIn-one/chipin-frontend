@@ -226,6 +226,13 @@ const Calendar = ({ selected, today, locale, min, max, onPick }: CalendarProps) 
                                             aria-label={dayFormat.format(day)}
                                             aria-current={isToday ? 'date' : undefined}
                                             aria-disabled={isUnavailable || undefined}
+                                            // An unavailable day takes no focus from a press, so
+                                            // the one tab stop stays on the focused day.
+                                            onMouseDown={event => {
+                                                if (isUnavailable) {
+                                                    event.preventDefault();
+                                                }
+                                            }}
                                             // A pressed day becomes the keyboard's start.
                                             onFocus={() => {
                                                 if (!isUnavailable && !isSameDay(day, focused)) {

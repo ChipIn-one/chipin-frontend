@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
@@ -53,7 +54,8 @@ test('#1009 a valid file is passed on; a wrong type or a file over 5 MB shows th
 
     await user.upload(fileInput(container), image('big.jpg', 'image/jpeg', 5 * 1024 * 1024 + 1));
     expect(screen.getByRole('alert').textContent).toBe('Use JPEG, PNG or WebP up to 5 MB.');
-    expect(onFileSelect).toHaveBeenCalledTimes(1);
+    // A rejected pick drops the earlier one (null), so it can never be saved.
+    expect(onFileSelect.mock.calls).toEqual([[valid], [null], [null]]);
     expect(screen.getByRole('button', { name: t('field.photo.retry') })).toBeTruthy();
 });
 
@@ -107,4 +109,116 @@ test('#1009 error from the upload shows under the empty box with Try again', () 
 
     expect(screen.getByRole('alert').textContent).toBe('Upload failed');
     expect(screen.getByRole('button', { name: t('field.photo.retry') })).toBeTruthy();
+});
+
+// A parent that keeps the pick, as the group cover draft does: a valid file becomes the preview,
+// `null` drops it.
+const PickingParent = ({ onPick }: { onPick: (file: File | null) => void }) => {
+    const [preview, setPreview] = useState<string | null>(null);
+
+    return (
+        <PhotoField
+            label="Group cover"
+            previewUrl={preview}
+            previewAlt="Cover"
+            onFileSelect={file => {
+                onPick(file);
+                setPreview(file ? `blob:${file.name}` : null);
+            }}
+            onRemove={() => setPreview(null)}
+        />
+    );
+};
+
+test('#1009 valid pick, then invalid pick: the error shows and the valid pick is dropped', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const onPick = vi.fn();
+    const valid = image('cover.png', 'image/png');
+    const { container } = render(<PickingParent onPick={onPick} />);
+
+    await user.upload(fileInput(container), valid);
+    expect(screen.getByAltText('Cover')).toBeTruthy();
+
+    await user.upload(fileInput(container), image('cover.gif', 'image/gif'));
+    expect(onPick.mock.calls).toEqual([[valid], [null]]);
+    // The pick is dropped (the empty box again) and the error stays with it.
+    expect(screen.queryByAltText('Cover')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe(
+        t('field.photo.errors.unsupportedType', { size: 5 }),
+    );
+
+    // A new valid pick clears the error.
+    await user.upload(fileInput(container), valid);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByAltText('Cover')).toBeTruthy();
+});
+
+test('#1009 Remove clears the file error', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    const onRemove = vi.fn();
+    const { container } = render(
+        <PhotoField
+            label="Group cover"
+            previewUrl="blob:cover"
+            previewAlt="Cover"
+            onFileSelect={vi.fn()}
+            onRemove={onRemove}
+        />,
+    );
+
+    await user.upload(fileInput(container), image('cover.gif', 'image/gif'));
+    expect(screen.getByRole('alert')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: t('field.photo.remove') }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('#1009 an upload error: Try again re-runs the upload, not the picker', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    const { container } = render(
+        <PhotoField
+            label="Group cover"
+            previewUrl="blob:cover"
+            previewAlt="Cover"
+            error="Upload failed"
+            onRetry={onRetry}
+            onFileSelect={vi.fn()}
+        />,
+    );
+    const onPickerClick = vi.fn();
+    fileInput(container).addEventListener('click', onPickerClick);
+
+    await user.click(screen.getByRole('button', { name: t('field.photo.retry') }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onPickerClick).not.toHaveBeenCalled();
+});
+
+const OFFLINE_REASON = 'Offline';
+
+test('NET-006 unavailable: focusable, named and described by the reason; it does nothing', async () => {
+    const user = userEvent.setup();
+    const onFileSelect = vi.fn();
+    const { container } = render(
+        <>
+            <PhotoField
+                label="Group cover"
+                previewAlt="Cover"
+                unavailableReasonId="reason"
+                onFileSelect={onFileSelect}
+            />
+            <p id="reason">{OFFLINE_REASON}</p>
+        </>,
+    );
+    const input = fileInput(container);
+
+    expect(input.disabled).toBe(false);
+    expect(input.getAttribute('aria-disabled')).toBe('true');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain('reason');
+    await user.tab();
+    expect(document.activeElement).toBe(input);
+    // Activating it opens no file dialog.
+    expect(fireEvent.click(input)).toBe(false);
+    await user.upload(input, image('cover.png', 'image/png'));
+    expect(onFileSelect).not.toHaveBeenCalled();
 });

@@ -1,6 +1,7 @@
 import {
     type ChangeEvent,
     type CSSProperties,
+    type MouseEvent,
     type ReactNode,
     useId,
     useRef,
@@ -40,13 +41,29 @@ interface PhotoFieldProps {
     progress?: number;
     /** An error from outside the file check (the upload failed). */
     error?: ReactNode;
+    /** Re-runs what failed for an outside `error` (the upload); without it Try again opens the picker. */
+    onRetry?: () => void;
     isDisabled?: boolean;
+    /**
+     * The id of the text that says why the field is unavailable (offline, NET-006). Set: the
+     * controls stay focusable and named, `aria-disabled` and described by that text, and do nothing.
+     */
+    unavailableReasonId?: string;
     /** Box ratio; the group cover ratio by default (16:7). */
     ratio?: number;
-    /** A file that passed the type and size check (JPEG, PNG or WebP up to 5 MB, `helpers/imageFile`). */
-    onFileSelect: (file: File) => void;
+    /**
+     * A file that passed the type and size check (JPEG, PNG or WebP up to 5 MB, `helpers/imageFile`);
+     * `null` when a picked file failed it, so an earlier pick is dropped and never saved.
+     */
+    onFileSelect: (file: File | null) => void;
     /** Shows Remove under the preview. */
     onRemove?: () => void;
+}
+
+/** A failed file check and the preview it belongs to (`undefined`: the one the rejection leads to). */
+interface FileErrorState {
+    code: ImageFileValidationError;
+    previewUrl: string | null | undefined;
 }
 
 /** Photo picker field (group cover): empty, uploaded (Change, Remove), uploading, error. */
@@ -57,7 +74,9 @@ const PhotoField = ({
     isUploading = false,
     progress = 0,
     error,
+    onRetry,
     isDisabled = false,
+    unavailableReasonId,
     ratio = GROUP_COVER_RATIO,
     onFileSelect,
     onRemove,
@@ -69,12 +88,31 @@ const PhotoField = ({
     const hintId = `${id}-hint`;
     const errorId = `${id}-error`;
     const inputRef = useRef<HTMLInputElement>(null);
-    const [fileError, setFileError] = useState<ImageFileValidationError | null>(null);
-    const errorMessage = fileError
-        ? t(`field.photo.errors.${fileError}`, { size: MAX_FILE_SIZE_MB })
+    const [fileError, setFileError] = useState<FileErrorState | null>(null);
+    const currentPreviewUrl = previewUrl ?? null;
+
+    // The file error belongs to the preview the rejection led to (the pick is dropped in the same
+    // update); once the preview changes again (a new pick, Remove, the saved cover) it is stale.
+    if (fileError && fileError.previewUrl === undefined) {
+        setFileError({ ...fileError, previewUrl: currentPreviewUrl });
+    } else if (fileError && fileError.previewUrl !== currentPreviewUrl) {
+        setFileError(null);
+    }
+    const fileErrorCode =
+        fileError &&
+        (fileError.previewUrl === undefined || fileError.previewUrl === currentPreviewUrl)
+            ? fileError.code
+            : null;
+    const errorMessage = fileErrorCode
+        ? t(`field.photo.errors.${fileErrorCode}`, { size: MAX_FILE_SIZE_MB })
         : error;
     const hasError = Boolean(errorMessage);
     const isLocked = isDisabled || isUploading;
+    // Unavailable (offline): focusable and described, but every action is a no-op.
+    const isUnavailable = Boolean(unavailableReasonId);
+    const unavailableProps = isUnavailable
+        ? ({ 'aria-disabled': true, 'aria-describedby': unavailableReasonId } as const)
+        : {};
     // The ratio constant reaches the module as a local custom property.
     const ratioStyle: CSSProperties & Record<'--_photo-ratio', string> = {
         '--_photo-ratio': String(ratio),
@@ -88,16 +126,47 @@ const PhotoField = ({
         if (!file) {
             return;
         }
+        if (isUnavailable) {
+            return;
+        }
         const validationError = validateImageFile(file);
 
-        setFileError(validationError);
+        setFileError(validationError ? { code: validationError, previewUrl: undefined } : null);
+        onFileSelect(validationError ? null : file);
+    };
 
-        if (!validationError) {
-            onFileSelect(file);
+    const openPicker = () => {
+        if (!isUnavailable) {
+            inputRef.current?.click();
         }
     };
 
-    const openPicker = () => inputRef.current?.click();
+    const onRemoveClick = () => {
+        if (isUnavailable || !onRemove) {
+            return;
+        }
+        setFileError(null);
+        onRemove();
+    };
+
+    // An outside error (the upload) retries its own action; a file error picks another file.
+    const onRetryClick = () => {
+        if (isUnavailable) {
+            return;
+        }
+        if (!fileErrorCode && onRetry) {
+            onRetry();
+            return;
+        }
+        openPicker();
+    };
+
+    // Unavailable: the input stays focusable, but activating it opens no file dialog.
+    const onInputClick = (event: MouseEvent<HTMLInputElement>) => {
+        if (isUnavailable) {
+            event.preventDefault();
+        }
+    };
 
     const fileInputProps = {
         ref: inputRef,
@@ -105,6 +174,7 @@ const PhotoField = ({
         accept: IMAGE_FILE_ACCEPT,
         disabled: isLocked,
         onChange,
+        onClick: onInputClick,
     } as const;
 
     return (
@@ -136,14 +206,20 @@ const PhotoField = ({
                     />
                     {!isUploading && (
                         <div className={styles.actions}>
-                            <Button variant="secondary" disabled={isDisabled} onClick={openPicker}>
+                            <Button
+                                {...unavailableProps}
+                                variant="secondary"
+                                disabled={isDisabled}
+                                onClick={openPicker}
+                            >
                                 {t('field.photo.change')}
                             </Button>
                             {onRemove && (
                                 <Button
+                                    {...unavailableProps}
                                     variant="secondary"
                                     disabled={isDisabled}
-                                    onClick={onRemove}
+                                    onClick={onRemoveClick}
                                 >
                                     {t('field.photo.remove')}
                                 </Button>
@@ -156,14 +232,19 @@ const PhotoField = ({
                     className={`${styles.box} ${styles.empty}`}
                     style={ratioStyle}
                     data-invalid={hasError || undefined}
-                    data-disabled={isLocked || undefined}
+                    data-disabled={isLocked || isUnavailable || undefined}
                 >
                     <input
                         {...fileInputProps}
                         className={styles.fileInput}
                         aria-labelledby={`${labelId} ${addId}`}
-                        aria-describedby={hasError ? errorId : hintId}
+                        aria-describedby={
+                            [unavailableReasonId, hasError ? errorId : hintId]
+                                .filter(Boolean)
+                                .join(' ') || undefined
+                        }
                         aria-invalid={hasError || undefined}
+                        aria-disabled={isUnavailable || undefined}
                     />
                     <span className={styles.cameraTile} aria-hidden>
                         <CameraIcon className={styles.cameraIcon} />
@@ -197,7 +278,13 @@ const PhotoField = ({
                             <span>{errorMessage}</span>
                         </span>
                     </div>
-                    <Button variant="tertiary" size="sm" disabled={isDisabled} onClick={openPicker}>
+                    <Button
+                        {...unavailableProps}
+                        variant="tertiary"
+                        size="sm"
+                        disabled={isDisabled}
+                        onClick={onRetryClick}
+                    >
                         {t('field.photo.retry')}
                     </Button>
                 </div>

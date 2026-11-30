@@ -129,6 +129,8 @@ test('#1025 EXP-064 a blocked press sends no request, shows the amount error and
     );
     const amountInput = screen.getByRole('textbox', { name: 'Amount' });
 
+    // The focus is in another field: the press moves it to the amount input.
+    await user.click(screen.getByRole('textbox', { name: 'Description' }));
     await user.click(screen.getByRole('button', { name: 'Add expense' }));
 
     expect(client.getMutationCache().getAll()).toEqual([]);
@@ -147,6 +149,32 @@ test('#1025 EXP-064 a blocked press sends no request, shows the amount error and
     // From then on the feedback follows the input.
     enterAmount('10');
     expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('#1025 EXP-064 a press from the focused amount reads the error once: it appears on the blur and the focus stays', async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+    const primary = screen.getByRole('button', { name: 'Add expense' });
+
+    expect(document.activeElement).toBe(amountInput);
+    await user.click(primary);
+
+    // Leaving the amount for the press announced the alert; moving the focus back to the input it
+    // describes would read it a second time.
+    expect(screen.getByRole('alert').textContent).toBe('Enter an amount greater than zero.');
+    expect(amountInput.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).not.toBe(amountInput);
+
+    // A later press (the error already shown, not just announced) moves the focus there.
+    await user.click(primary);
+    expect(document.activeElement).toBe(amountInput);
+    expect(screen.getAllByText('Enter an amount greater than zero.')).toHaveLength(1);
 });
 
 test('#1025 EXP-064 a submit attempt is forgotten when the editor opens again', () => {

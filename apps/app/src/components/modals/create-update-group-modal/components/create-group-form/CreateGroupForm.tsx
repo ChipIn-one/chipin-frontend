@@ -6,7 +6,12 @@ import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
 import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
-import { toastGroupWriteError, useCreateGroup, useUploadGroupCover } from 'hooks/useGroupMutations';
+import {
+    GroupWriteRefusedError,
+    toastGroupWriteError,
+    useCreateGroup,
+    useUploadGroupCover,
+} from 'hooks/useGroupMutations';
 
 import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
@@ -35,9 +40,11 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         coverPreviewUrl,
         selectedCoverFile,
         uploadProgress,
+        uploadError,
         selectCoverFile,
         clearCoverFile,
         setUploadProgress,
+        setUploadError,
     } = useGroupCoverDraft(isSaving);
     const isDirty =
         inputName.trim() !== '' ||
@@ -54,6 +61,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         }
 
         setUploadProgress(0);
+        setUploadError(undefined);
 
         return uploadGroupCover({
             groupId: group.id,
@@ -61,7 +69,13 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
             onProgress: setUploadProgress,
         }).catch((error: unknown) => {
             setUploadProgress(0);
-            toastGroupWriteError(error, t('toasts:group.coverUploadError'));
+            // A refusal (offline, signed out) keeps its own message; a failed upload stays in the
+            // cover field with Try again.
+            if (error instanceof GroupWriteRefusedError) {
+                toastGroupWriteError(error, t('toasts:group.coverUploadError'));
+            } else {
+                setUploadError(t('toasts:group.coverUploadError'));
+            }
             console.error('Error uploading group cover:', error);
             return Promise.reject(error);
         });
@@ -111,8 +125,11 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         isSaving={isSaving}
                         isUploadingCover={isUploadingCover}
                         uploadProgress={uploadProgress}
+                        uploadError={uploadError}
+                        onRetryUpload={onClickSave}
                         onFileSelect={selectCoverFile}
-                        onRemove={clearCoverFile}
+                        // Once the group exists the primary retries the cover: nothing to remove.
+                        onRemove={isGroupCreated ? undefined : clearCoverFile}
                     />
 
                     <GroupDetailsFields

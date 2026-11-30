@@ -4,7 +4,12 @@ import { useTranslation } from 'react-i18next';
 
 import type { Group } from 'entities/groups';
 import { toast } from 'helpers/toast';
-import { toastGroupWriteError, useUpdateGroup, useUploadGroupCover } from 'hooks/useGroupMutations';
+import {
+    GroupWriteRefusedError,
+    toastGroupWriteError,
+    useUpdateGroup,
+    useUploadGroupCover,
+} from 'hooks/useGroupMutations';
 
 import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
@@ -32,9 +37,11 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
         coverPreviewUrl,
         selectedCoverFile,
         uploadProgress,
+        uploadError,
         selectCoverFile,
         clearCoverFile,
         setUploadProgress,
+        setUploadError,
     } = useGroupCoverDraft(isSaving);
     const isDirty =
         inputName !== editedGroup.name ||
@@ -51,6 +58,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
         }
 
         setUploadProgress(0);
+        setUploadError(undefined);
 
         return uploadGroupCover({
             groupId: group.id,
@@ -58,7 +66,13 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
             onProgress: setUploadProgress,
         }).catch((error: unknown) => {
             setUploadProgress(0);
-            toastGroupWriteError(error, t('toasts:group.coverUploadError'));
+            // A refusal (offline, signed out) keeps its own message; a failed upload stays in the
+            // cover field with Try again.
+            if (error instanceof GroupWriteRefusedError) {
+                toastGroupWriteError(error, t('toasts:group.coverUploadError'));
+            } else {
+                setUploadError(t('toasts:group.coverUploadError'));
+            }
             console.error('Error uploading group cover:', error);
             return Promise.reject(error);
         });
@@ -104,6 +118,8 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                         isSaving={isSaving}
                         isUploadingCover={isUploadingCover}
                         uploadProgress={uploadProgress}
+                        uploadError={uploadError}
+                        onRetryUpload={onClickSave}
                         onFileSelect={selectCoverFile}
                         // A picked file can be dropped; the API has no delete for a saved cover.
                         onRemove={selectedCoverFile ? clearCoverFile : undefined}

@@ -104,11 +104,6 @@
       "count": 1
     }
   },
-  "apps/app/src/components/modals/settle-up-modal/components/SettlementStatus.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/search-select/CategorySearchSelect.tsx": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1

@@ -214,6 +214,11 @@ test('#1009 DateField: days outside min and max cannot be picked', async () => {
     await user.click(early);
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeTruthy();
+    // The press takes no focus: the one tab stop stays on the focused day, in step with the focus.
+    const lastDay = screen.getByRole('button', { name: dayName(new Date(2026, 0, 20)) });
+    expect(document.activeElement).toBe(lastDay);
+    expect(lastDay.tabIndex).toBe(0);
+    expect(early.tabIndex).toBe(-1);
 
     expect(screen.getByRole('button', { name: t('field.date.previousMonth') })).toHaveProperty(
         'disabled',

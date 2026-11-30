@@ -38,14 +38,8 @@ export interface SettlementViewModel {
     settlement: SettlementDraft | null;
     /** The exact debt: `abs(balance.net)`. */
     owed: Money;
-    /** The debt left after this settlement: zero or at least one minor unit. */
-    remaining: Money;
     isFriendPayer: boolean;
     isDebtSettled: boolean;
-    /** The field holds text that is not an amount of the currency (too many fraction digits). */
-    isAmountInvalid: boolean;
-    /** The amount is above the debt by at least one minor unit (it cannot be sent). */
-    isAboveDebt: boolean;
     /** The exact debt when the input differs from it by less than one minor unit, else `null`. */
     fullSettlementAmount: Money | null;
     debtColor: typeof PROP_COLOR.debtOwed | typeof PROP_COLOR.debtOwing;
@@ -100,11 +94,8 @@ export const getSettlementViewModel = ({
             amount: resolved,
         },
         owed,
-        remaining,
         isFriendPayer,
         isDebtSettled,
-        isAmountInvalid: amount.trim() !== '' && input === null,
-        isAboveDebt: input !== null && resolved === null && compare(input, owed) > 0,
         fullSettlementAmount: isDebtSettled && input && compare(input, owed) !== 0 ? owed : null,
         debtColor: isFriendPayer ? PROP_COLOR.debtOwed : PROP_COLOR.debtOwing,
         summaryUser: isFriendPayer ? friend : user,

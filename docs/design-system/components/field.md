@@ -73,9 +73,12 @@ day), `min` and `max` (inclusive; days outside are `aria-disabled`, the chips di
 `className`.
 
 `PhotoField`: `label`, `previewUrl`, `previewAlt` (translated), `isUploading`, `progress` (0-100),
-`error` (an upload error from outside), `isDisabled`, `ratio` (default `GROUP_COVER_RATIO`, 16:7),
-`onFileSelect(file)` (only a file that passed `validateImageFile`: JPEG, PNG or WebP up to 5 MB,
-`helpers/imageFile.ts`), `onRemove` (shows Remove).
+`error` (an upload error from outside), `onRetry` (Try again re-runs the failed upload; without it
+Try again opens the picker), `isDisabled`, `unavailableReasonId` (offline: the actions stay focusable,
+`aria-disabled` and described by that note, and do nothing), `ratio` (default `GROUP_COVER_RATIO`,
+16:7), `onFileSelect(file | null)` (a file that passed `validateImageFile`: JPEG, PNG or WebP up to
+5 MB, `helpers/imageFile.ts`; `null` when a pick was rejected, so the earlier pick is dropped),
+`onRemove` (shows Remove).
 
 `Field`: `id`, `label`, `isLabelHidden`, `hint`, `counter`, `error` (shown as given),
 `errorLive`, `className`, and `children(control)` that spreads `{ id, aria-describedby,

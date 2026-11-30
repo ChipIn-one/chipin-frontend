@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { i18n } from 'i18n';
 import { useExpenseModalStore } from 'store/expenseModalStore';
@@ -18,6 +18,10 @@ const dayName = (day: Date) =>
 
 // 15 Jan 2026, 18:45 local time.
 const STORED = new Date(2026, 0, 15, 18, 45);
+
+afterEach(() => {
+    vi.useRealTimers();
+});
 
 beforeEach(() => {
     useExpenseModalStore.getState().reset();
@@ -48,4 +52,24 @@ test('#1009 picking a day stores the Unix seconds of that day and keeps the time
     expect(useExpenseModalStore.getState().date).toBe(
         Math.floor(new Date(2026, 0, 3, 18, 45).getTime() / 1000),
     );
+});
+
+test('#1009 a future day cannot be picked: today is the latest day', async () => {
+    // Only `Date` is faked: the calendar still focuses its day in an animation frame.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 0, 20, 12));
+    const user = userEvent.setup();
+    render(<ExpenseDateField />);
+
+    await user.click(screen.getByRole('button', { name: /^Date / }));
+    const tomorrow = screen.getByRole('button', { name: dayName(new Date(2026, 0, 21)) });
+
+    expect(tomorrow.getAttribute('aria-disabled')).toBe('true');
+    expect(
+        screen
+            .getByRole('button', { name: dayName(new Date(2026, 0, 20)) })
+            .hasAttribute('aria-disabled'),
+    ).toBe(false);
+    await user.click(tomorrow);
+    expect(useExpenseModalStore.getState().date).toBe(Math.floor(STORED.getTime() / 1000));
 });

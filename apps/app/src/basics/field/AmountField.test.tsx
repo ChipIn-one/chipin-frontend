@@ -136,6 +136,20 @@ test('#1009 over the maximum the error shows while typing; within it the remaini
     expect(screen.queryByText(/Remaining after this/)).toBeNull();
 });
 
+test('#1009 an amount of 0 shows no "Remaining after this": only a positive amount leaves something', async () => {
+    const user = userEvent.setup();
+    render(<Controlled max={moneyOf('45')} />);
+
+    await user.type(amountInput(), '0');
+    expect(amountInput()).toHaveProperty('value', '0');
+    expect(screen.queryByText(/Remaining after this/)).toBeNull();
+
+    await user.type(amountInput(), '.5');
+    expect(screen.getByText(/Remaining after this/).textContent).toBe(
+        'Remaining after this: 44.5 USD',
+    );
+});
+
 test('#1025 a caller error shows only after a submit attempt; disabled reaches the chip', () => {
     const { rerender } = render(
         <AmountField

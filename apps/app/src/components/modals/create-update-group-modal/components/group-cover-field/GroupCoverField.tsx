@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -13,7 +14,11 @@ interface Props {
     isSaving: boolean;
     isUploadingCover: boolean;
     uploadProgress: number;
-    onFileSelect: (file: File) => void;
+    /** The upload failed: shown in the field, Try again runs `onRetryUpload`. */
+    uploadError?: string;
+    onRetryUpload?: () => void;
+    /** A checked file, or `null` when a pick failed the check (the earlier pick is dropped). */
+    onFileSelect: (file: File | null) => void;
     /** Shown only while a picked file can be dropped (there is no API to delete a saved cover). */
     onRemove?: () => void;
 }
@@ -21,18 +26,22 @@ interface Props {
 /**
  * The group cover at the top of New group and Edit group (#1009, Comp-Overlays "PhotoField"):
  * empty, uploaded (Change, Remove), uploading (percent) and error. A cover upload is never done
- * offline (§2.9, NET-006): blocked, the field is disabled and says why.
+ * offline (§2.9, NET-006): blocked, the controls stay focusable but `aria-disabled`, described by
+ * the visible note that says why (as `<OnlineOnly>` keeps a blocked action focusable).
  */
 const GroupCoverField = ({
     coverUrl,
     isSaving,
     isUploadingCover,
     uploadProgress,
+    uploadError,
+    onRetryUpload,
     onFileSelect,
     onRemove,
 }: Props) => {
     const { t } = useTranslation('group');
     const isBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupCover);
+    const offlineNoteId = useId();
 
     return (
         <div
@@ -45,11 +54,18 @@ const GroupCoverField = ({
                 previewAlt={t('modal.cover.previewLabel')}
                 isUploading={isUploadingCover}
                 progress={uploadProgress}
-                isDisabled={isSaving || isBlocked}
+                error={uploadError}
+                onRetry={onRetryUpload}
+                isDisabled={isSaving}
+                unavailableReasonId={isBlocked ? offlineNoteId : undefined}
                 onFileSelect={onFileSelect}
                 onRemove={onRemove}
             />
-            {isBlocked && <p className={styles.offlineNote}>{t('common:outbox.onlineRequired')}</p>}
+            {isBlocked && (
+                <p id={offlineNoteId} className={styles.offlineNote}>
+                    {t('common:outbox.onlineRequired')}
+                </p>
+            )}
         </div>
     );
 };

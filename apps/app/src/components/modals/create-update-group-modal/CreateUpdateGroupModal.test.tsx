@@ -704,6 +704,10 @@ test('locks created group details while retrying a failed cover upload', () => {
                     true,
                 );
                 expect(screen.getByRole('button', { name: 'modal.cover.retry' })).toBeTruthy();
+                // The upload failure stays in the cover field; the group exists, so no Remove.
+                expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+                expect(toast.error).not.toHaveBeenCalled();
+                expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
             }),
         )
         .then(() => interaction.click(screen.getByRole('button', { name: 'modal.cover.retry' })))
@@ -714,6 +718,64 @@ test('locks created group details while retrying a failed cover upload', () => {
                 expect(screen.queryByRole('dialog')).toBeNull();
             }),
         );
+});
+
+test('#1009 valid pick, then invalid pick: the error shows and Save does not upload the first pick', async () => {
+    const interaction = userEvent.setup({ applyAccept: false });
+    const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
+
+    createGroup.mockResolvedValue(createdGroup);
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.type(
+        screen.getByPlaceholderText('modal.fields.namePlaceholder'),
+        createdGroup.name,
+    );
+    await interaction.upload(
+        coverInput(),
+        new File(['cover'], 'cover.webp', { type: 'image/webp' }),
+    );
+    expect(screen.getByAltText('modal.cover.previewLabel')).toBeTruthy();
+
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.gif', { type: 'image/gif' }));
+
+    expect(screen.getByRole('alert').textContent).toBe('field.photo.errors.unsupportedType');
+    // The first pick is dropped: the empty field again, nothing to upload.
+    expect(screen.queryByAltText('modal.cover.previewLabel')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:group-cover-preview');
+
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+    await waitFor(() => {
+        expect(createGroup).toHaveBeenCalledOnce();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(uploadGroupCover).not.toHaveBeenCalled();
+});
+
+test('#1009 a failed cover upload on Edit shows in the field; Try again re-runs the upload', async () => {
+    const interaction = userEvent.setup();
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    updateGroup.mockResolvedValue(group);
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...group, coverUrl: 'https://cdn/new.webp' });
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
 });
 
 // An update refused before it is sent (offline, or signed out meanwhile): saved in the modal.
@@ -739,18 +801,62 @@ test('NET-006: flag off, offline: the cover picker is disabled with the hint; ba
         onlineManager.setOnline(false);
     });
     const picker = () => screen.getByLabelText(COVER_INPUT_NAME);
+    const description = (element: Element) =>
+        (element.getAttribute('aria-describedby') ?? '')
+            .split(' ')
+            .map(id => document.getElementById(id)?.textContent)
+            .join(' ');
 
-    expect(picker()).toHaveProperty('disabled', true);
+    // #1035: blocked, the cover action stays in the Tab order, named, aria-disabled and described
+    // by the visible note that says why (as `<OnlineOnly>` keeps a blocked action focusable).
+    expect(picker()).toHaveProperty('disabled', false);
+    expect(picker().getAttribute('aria-disabled')).toBe('true');
     expect(picker().closest('[data-online-only="group.cover"]')).not.toBeNull();
-    // The field says why it is unavailable, in text next to it (no hover needed).
     expect(screen.getByText('common:outbox.onlineRequired')).toBeTruthy();
+    expect(description(picker())).toContain('common:outbox.onlineRequired');
+    picker().focus();
+    expect(document.activeElement).toBe(picker());
+    // Activating it opens no file dialog, and a file dropped on it is ignored.
+    expect(fireEvent.click(picker())).toBe(false);
+    await interaction.upload(picker(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    expect(screen.queryByAltText('modal.cover.previewLabel')).toBeNull();
 
     act(() => {
         onlineManager.setOnline(true);
     });
     expect(picker()).toHaveProperty('disabled', false);
+    expect(picker().hasAttribute('aria-disabled')).toBe(false);
+    expect(description(picker())).not.toContain('common:outbox.onlineRequired');
     expect(picker().closest('[data-online-only]')).toBeNull();
     expect(screen.queryByText('common:outbox.onlineRequired')).toBeNull();
+});
+
+test('NET-006 #1035: offline, Change and Remove of a picked cover stay focusable and say why', async () => {
+    const interaction = userEvent.setup();
+
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    act(() => {
+        onlineManager.setOnline(false);
+    });
+    const note = screen.getByText('common:outbox.onlineRequired');
+
+    for (const name of ['field.photo.change', 'field.photo.remove']) {
+        const button = screen.getByRole('button', { name });
+
+        expect(button).toHaveProperty('disabled', false);
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('aria-describedby')).toBe(note.id);
+        button.focus();
+        expect(document.activeElement).toBe(button);
+    }
+    // Remove does nothing while blocked: the picked cover stays.
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.remove' }));
+    expect(screen.getByAltText('modal.cover.previewLabel')).toHaveProperty(
+        'src',
+        'blob:group-cover-preview',
+    );
 });
 
 test('an update refused offline keeps the modal open and says the network is offline', async () => {

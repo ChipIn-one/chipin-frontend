@@ -24,7 +24,13 @@ const ExpenseDateField = () => {
     };
 
     return (
-        <DateField label={t('common:fields.date')} value={value} onValueChange={onValueChange} />
+        <DateField
+            label={t('common:fields.date')}
+            value={value}
+            // An expense date is never in the future: today is the latest day.
+            max={new Date()}
+            onValueChange={onValueChange}
+        />
     );
 };
 

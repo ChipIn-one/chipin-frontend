@@ -10,9 +10,15 @@ import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { AmountField, TextField } from 'basics/field';
 
-import { EXPENSE_AMOUNT_INPUT_ID } from '../../../../internal/hooks';
+import { EXPENSE_AMOUNT_INPUT_ID, noteAmountErrorAnnounced } from '../../../../internal/hooks';
 
 import styles from './ExpenseAmountFields.module.css';
+
+/** Focus left for another field: a later press of the primary is not the press that blurred it. */
+const isTextEntry = (element: EventTarget | null): boolean =>
+    element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement;
 
 const ExpenseAmountFields = () => {
     const { t } = useTranslation('group');
@@ -59,6 +65,16 @@ const ExpenseAmountFields = () => {
                 maxFractionDigits={fractionDigits}
                 error={isAmountBlocking ? t('expenses.modal.submitFeedback.amount') : undefined}
                 isSubmitAttempted={isSubmitAttempted}
+                // The alert appears on this blur (it was not shown before): a press of the primary
+                // that caused the blur leaves the focus where it is, so it is read once (EXP-064).
+                onBlur={event =>
+                    noteAmountErrorAnnounced(
+                        isAmountBlocking &&
+                            event.currentTarget.getAttribute('aria-invalid') !== 'true' &&
+                            !isTextEntry(event.relatedTarget),
+                    )
+                }
+                onFocus={() => noteAmountErrorAnnounced(false)}
                 autoFocus
             />
 

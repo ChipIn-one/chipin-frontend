@@ -20,6 +20,7 @@ import {
     type Money,
     negate,
     parseMoneyInput,
+    sign,
     sub,
 } from 'shared/money';
 
@@ -163,7 +164,8 @@ const AmountField = ({
     // amount less than one minor unit away from `max` counts as `max` (3.34 is not over it and
     // leaves nothing), so the limit and the remaining hint agree with what the caller sends.
     const oneMinor = max ? fromUnits(ledgerUnitsPerMinor(max.currency), max.currency) : null;
-    const remaining = max && amount ? sub(max, amount) : null;
+    // Only a positive amount leaves something: 0 is no payment, so it shows no "Remaining".
+    const remaining = max && amount && sign(amount) > 0 ? sub(max, amount) : null;
     const isOverMax = Boolean(oneMinor && remaining && compare(remaining, negate(oneMinor)) <= 0);
     const hasRemaining = Boolean(oneMinor && remaining && compare(remaining, oneMinor) >= 0);
     const { visibleError, markTouched } = useFieldError({
