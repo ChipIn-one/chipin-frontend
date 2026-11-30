@@ -372,5 +372,7 @@ test('GRP-044 a member who is not the owner sees no kick buttons', () => {
     };
     render(<GroupSettingsTab group={toTestGroup(memberGroup)} />, { wrapper: Theme });
 
+    // The member list renders (Bob's row), so the missing button is the owner rule, not a gap.
+    expect(screen.getByText('Bob')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Kick / })).toBeNull();
 });
