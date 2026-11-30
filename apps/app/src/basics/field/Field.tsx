@@ -58,9 +58,10 @@ const Field = ({
     const describedBy = [isHintShown && hintId, isInvalid && errorId].filter(Boolean).join(' ');
     const isAlertShown = isInvalid && errorLive === 'alert';
     const errorMessage = isInvalid && (
-        <span id={errorId} className={styles.error}>
+        <span className={styles.error}>
             <CircleAlertIcon className={styles.errorIcon} aria-hidden />
-            <span>{error}</span>
+            {/* The id sits on the text itself, so `aria-describedby` names exactly the message. */}
+            <span id={errorId}>{error}</span>
         </span>
     );
 
