@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout, Flex } from '@radix-ui/themes';
+import { Callout, Flex } from '@radix-ui/themes';
 import { WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useTabUserId } from 'hooks/useTabUserId';
 import { useConnectivityStore } from 'store/connectivityStore';
+
+import { Button } from 'basics/buttons';
 
 const noticeKey = (hasRetryFailed: boolean, hasSavedUser: boolean) => {
     if (hasRetryFailed) {
@@ -62,10 +64,8 @@ const OfflineNotice = () => {
             <Flex align="center" justify="between" gap="3" wrap="wrap">
                 <Callout.Text>{t(noticeKey(hasRetryFailed, hasSavedUser))}</Callout.Text>
                 <Button
-                    type="button"
-                    size="1"
-                    variant="soft"
-                    color={PROP_COLOR.warning}
+                    variant="secondary"
+                    size="sm"
                     loading={isChecking}
                     disabled={isChecking}
                     onClick={onRetry}

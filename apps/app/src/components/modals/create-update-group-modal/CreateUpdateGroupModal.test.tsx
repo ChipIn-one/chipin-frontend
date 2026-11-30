@@ -183,7 +183,7 @@ test('reveals an optional description in create mode', () => {
                 name: 'modal.fields.addDescription',
             });
 
-            expect(descriptionButton.classList.contains('rt-variant-outline')).toBe(true);
+            expect(descriptionButton.dataset.variant).toBe('secondary');
             expect(
                 descriptionButton.querySelector('[data-expanded]')?.getAttribute('data-expanded'),
             ).toBe('false');
@@ -670,6 +670,10 @@ test('NET-006: flag off, offline: the cover picker is disabled with the hint; ba
     expect(picker()).toHaveProperty('disabled', true);
     expect(blocked).not.toBeNull();
     expect(picker().parentElement?.getAttribute('data-unavailable')).toBe('true');
+    // The focusable blocked label is a named, disabled button for assistive tech (#1035).
+    expect(blocked?.getAttribute('role')).toBe('button');
+    expect(blocked?.getAttribute('aria-label')).toBe('modal.cover.action');
+    expect(blocked?.getAttribute('aria-disabled')).toBe('true');
     await interaction.hover(blocked ?? picker());
     expect((await screen.findByRole('tooltip')).textContent).toContain(
         'common:outbox.onlineRequired',
@@ -680,6 +684,8 @@ test('NET-006: flag off, offline: the cover picker is disabled with the hint; ba
     });
     expect(picker()).toHaveProperty('disabled', false);
     expect(picker().closest('[data-online-only]')).toBeNull();
+    expect(picker().parentElement?.hasAttribute('role')).toBe(false);
+    expect(picker().parentElement?.hasAttribute('aria-label')).toBe(false);
     expect(picker().parentElement?.getAttribute('data-unavailable')).toBe('false');
     expect(picker().parentElement?.hasAttribute('data-disabled')).toBe(false);
 });

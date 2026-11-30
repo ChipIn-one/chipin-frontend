@@ -1,8 +1,8 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button } from '@radix-ui/themes';
+import { Box } from '@radix-ui/themes';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from 'basics/buttons';
 import type { DropdownMenuSection } from 'basics/Dropdown';
 import { Dropdown } from 'basics/Dropdown';
 
@@ -43,12 +43,10 @@ const FriendsFilterDropdown = ({ currencies, filterKey, onFilterChange }: Props)
             align="end"
             trigger={
                 <Button
-                    variant="soft"
-                    color={PROP_COLOR.neutral}
-                    size="3"
+                    variant="secondary"
+                    leadingIcon={<FilterIcon />}
                     aria-label={t('filter.byCurrency', { value: label })}
                 >
-                    <FilterIcon size={16} />
                     <Box display={{ initial: 'contents', sm: 'none' }}>{shortLabel}</Box>
                     <Box display={{ initial: 'none', sm: 'contents' }}>{label}</Box>
                     <ChevronDownIcon size={16} />

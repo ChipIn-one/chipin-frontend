@@ -567,7 +567,7 @@ test('submits only once while an earlier settlement request is pending', () => {
     return user
         .click(submit)
         .then(() => {
-            expect(submit).toHaveProperty('disabled', true);
+            expect(submit.getAttribute('aria-disabled')).toBe('true');
             expect(onSubmit).toHaveBeenCalledOnce();
             return user.click(submit);
         })
@@ -610,10 +610,10 @@ test('re-enables payment after rejection so the user can retry', () => {
     return user
         .click(submit)
         .then(() => {
-            expect(submit).toHaveProperty('disabled', true);
+            expect(submit.getAttribute('aria-disabled')).toBe('true');
             onReject?.(new Error('Request failed'));
             return waitFor(() => {
-                expect(submit).toHaveProperty('disabled', false);
+                expect(submit.hasAttribute('aria-disabled')).toBe(false);
             });
         })
         .then(() => user.click(submit))

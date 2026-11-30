@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
-import BaseModal from './BaseModal';
+import { BaseModal } from './BaseModal';
 
 const EXAMPLE_CONTENT = 'Example content';
 
@@ -22,4 +22,8 @@ test('exposes a translated close action for an open dialog', () => {
 
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'buttons.close' })).toBeTruthy();
+    // #1035: the close control is the ghost DS IconButton.
+    expect(screen.getByRole('button', { name: 'buttons.close' }).getAttribute('data-variant')).toBe(
+        'ghost',
+    );
 });

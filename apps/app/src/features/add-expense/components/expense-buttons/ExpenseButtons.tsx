@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex, Text } from '@radix-ui/themes';
+import { Box, Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -13,6 +13,7 @@ import {
 } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
+import { Button } from 'basics/buttons';
 import { OverlayFooter } from 'components/modals/components';
 import { OnlineOnly } from 'components/online-only';
 
@@ -72,7 +73,7 @@ const ExpenseButtons = ({ onClose }: Props) => {
             </Box>
             <OverlayFooter
                 cancelAction={
-                    <Button size="3" variant="soft" color={PROP_COLOR.neutral} onClick={onClose}>
+                    <Button variant="secondary" onClick={onClose}>
                         {t('common:buttons.cancel')}
                     </Button>
                 }
@@ -87,8 +88,7 @@ const ExpenseButtons = ({ onClose }: Props) => {
                         >
                             <Button
                                 className={styles.save}
-                                size="3"
-                                variant="solid"
+                                variant="primary"
                                 disabled={isSubmitDisabled || isSubmitting}
                                 loading={isSubmitting}
                                 aria-describedby={

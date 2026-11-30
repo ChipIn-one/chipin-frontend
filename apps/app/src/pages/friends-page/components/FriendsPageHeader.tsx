@@ -1,10 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Button, Flex, Heading, Skeleton, Text } from '@radix-ui/themes';
+import { Avatar, Box, Flex, Heading, Skeleton, Text } from '@radix-ui/themes';
 import { UserPlusIcon, UsersIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useFriendInvite } from 'hooks/pwaHooks';
 import { useSelfUser } from 'hooks/useSelfUser';
+
+import { Button } from 'basics/buttons';
 
 interface Props {
     isLoading: boolean;
@@ -49,13 +51,14 @@ const FriendsPageHeader = ({ isLoading }: Props) => {
                 </Box>
             </Flex>
             <Button
-                variant="soft"
+                variant="secondary"
+                size="sm"
+                leadingIcon={<UserPlusIcon />}
                 loading={isLoading}
                 disabled={!inviteToken}
                 aria-label={addFriendLabel}
                 onClick={() => void onAddFriend()}
             >
-                <UserPlusIcon size={16} />
                 <Box display={{ initial: 'none', sm: 'inline' }}>
                     <Text as="span">{addFriendLabel}</Text>
                 </Box>

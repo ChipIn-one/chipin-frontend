@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
@@ -389,7 +389,7 @@ test('uses one full-width thick settled toggle with state chevrons', () => {
     const toggle = screen.getByRole('button', { name: /groups.showSettled/ });
     expect(toggle.textContent).toContain('groups.settledCount:1');
     expect(toggle.textContent).toContain('groups.showSettled');
-    expect(toggle.className).toContain('rt-r-size-3');
+    expect(toggle.dataset.size).toBe('md');
     expect(toggle.querySelector('.lucide-chevron-down')).not.toBeNull();
     expect(toggle.querySelector('.lucide-chevron-up')).toBeNull();
 
@@ -414,8 +414,8 @@ test('uses matching highlighted header actions', () => {
     const search = screen.getByRole('button', { name: 'groups.searchLabel' });
     const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
 
-    expect(search.className).toContain('rt-variant-soft');
-    expect(create.className).toContain('rt-variant-soft');
+    expect(search.dataset.variant).toBe('neutral-soft');
+    expect(create.dataset.variant).toBe('neutral-soft');
     expect(getComputedStyle(search).padding).toBe(getComputedStyle(create).padding);
 });
 
@@ -544,6 +544,36 @@ test('DSH-006: Show all resets the debt filter and search', () => {
             expect(screen.getByText('Vietnam')).toBeTruthy();
             expect(screen.getByText('Lisbon')).toBeTruthy();
         });
+});
+
+test('every debt filter is the secondary button and only the active one is marked selected', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderGroups([
+        createGroup({
+            id: 'selected-filter',
+            name: 'Vietnam',
+            balances: [{ USD: balance('USD', 10) }],
+        }),
+    ]);
+
+    const filters = within(screen.getByRole('group', { name: 'groups.filtersLabel' })).getAllByRole(
+        'button',
+    );
+    const selectedOf = () =>
+        filters.filter(
+            filter =>
+                filter.getAttribute('aria-pressed') === 'true' && /selected/.test(filter.className),
+        );
+
+    expect(filters.every(filter => filter.getAttribute('data-variant') === 'secondary')).toBe(true);
+    expect(selectedOf().map(filter => filter.textContent)).toEqual(['groups.filterAll']);
+
+    return user.click(screen.getByRole('button', { name: 'summary.youOwe' })).then(() => {
+        expect(selectedOf().map(filter => filter.textContent)).toEqual(['summary.youOwe']);
+        expect(
+            filters.filter(filter => /selected/.test(filter.className)).map(f => f.textContent),
+        ).toEqual(['summary.youOwe']);
+    });
 });
 
 test('DSH-006: offers no Show all when neither a filter nor a search is active', () => {

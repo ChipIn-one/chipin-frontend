@@ -39,11 +39,6 @@
       "count": 1
     }
   },
-  "apps/app/src/basics/buttons/BackButton.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/basics/buttons/CopyButton.tsx": {
     "import-x/no-default-export": {
       "count": 1
@@ -99,11 +94,6 @@
       "count": 1
     }
   },
-  "apps/app/src/components/internal-page-layout/InternalPageLayout.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/invite-onboarding/InviteOnboarding.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -115,11 +105,6 @@
     }
   },
   "apps/app/src/components/modals/base-alert-dialog/BaseAlertDialog.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/base-modal/BaseModal.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }

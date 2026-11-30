@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Card, Flex, Grid, Separator, Skeleton, Text } from '@radix-ui/themes';
+import { Card, Flex, Grid, Separator, Skeleton, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -8,6 +8,7 @@ import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
 import { RadioCards, TextInput } from 'basics';
+import { Button } from 'basics/buttons';
 import { UserAvatarModal } from 'components/modals/user-avatar-modal';
 import { OnlineOnly } from 'components/online-only';
 import { UserProfileSummary } from 'components/user-profile-summary';
@@ -57,13 +58,7 @@ const AccountSection = ({ isLoading }: Props) => {
 
                     <UserAvatarModal>
                         <OnlineOnly action={ONLINE_ONLY_ACTIONS.avatarUpload}>
-                            <Button
-                                type="button"
-                                size="2"
-                                variant="outline"
-                                color={PROP_COLOR.neutral}
-                                disabled={isLoading}
-                            >
+                            <Button variant="secondary" size="sm" disabled={isLoading}>
                                 <Skeleton loading={isLoading}>
                                     {t('common:buttons.changePhoto')}
                                 </Skeleton>

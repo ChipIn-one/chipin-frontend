@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { expect, test } from 'vitest';
 
-import BackButton from './BackButton';
+import { BackButton } from './BackButton';
 
 const CurrentPath = () => {
     const location = useLocation();
@@ -26,4 +26,26 @@ test('navigates to the previous history entry', () => {
     return user.click(screen.getByRole('button', { name: /back/i })).then(() => {
         expect(screen.getByText('/dashboard')).toBeTruthy();
     });
+});
+
+test('is a ghost IconButton by default and on-media over a cover (#1035)', () => {
+    const { rerender } = render(
+        <MemoryRouter>
+            <BackButton />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('button', { name: /back/i }).getAttribute('data-variant')).toBe(
+        'ghost',
+    );
+
+    rerender(
+        <MemoryRouter>
+            <BackButton variant="on-media" />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('button', { name: /back/i }).getAttribute('data-variant')).toBe(
+        'on-media',
+    );
 });

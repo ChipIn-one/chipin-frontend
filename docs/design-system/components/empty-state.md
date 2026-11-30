@@ -65,10 +65,10 @@ rather than the debt filter), and `SoloInDevelopmentEmptyState` takes `section`
 For a block whose first load failed, or waits for the network, with nothing cached
 ([patterns/states.md](../patterns/states.md)). Never a `No*` variant in these cases.
 
-| Variant               | Props                                                         | Texts                                                                             | Icon, action                                                            |
-| --------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `LoadErrorEmptyState` | `title: string`, `description: string`, `onRetry: () => void` | The block's own translated title and description; Retry is `activity:retryAction` | `RefreshCwIcon`, gray; a fixed `soft` Retry button that calls `onRetry` |
-| `OfflineEmptyState`   | none                                                          | `errors:network.offline`                                                          | `WifiOffIcon`, gray; no action (the page's `OfflineBanner` has Retry)   |
+| Variant               | Props                                                         | Texts                                                                             | Icon, action                                                           |
+| --------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `LoadErrorEmptyState` | `title: string`, `description: string`, `onRetry: () => void` | The block's own translated title and description; Retry is `activity:retryAction` | `RefreshCwIcon`, gray; a fixed secondary sm Retry that calls `onRetry` |
+| `OfflineEmptyState`   | none                                                          | `errors:network.offline`                                                          | `WifiOffIcon`, gray; no action (the page's `OfflineBanner` has Retry)  |
 
 ## States
 
@@ -87,21 +87,21 @@ For a block whose first load failed, or waits for the network, with nothing cach
   the table above.
 
 One primary action per screen: `action` is a single control. If the screen already has a solid
-primary button (for example the global `AddExpenseButton`), the empty-state action is `soft` or
-`outline`. See [patterns/hierarchy.md](../patterns/hierarchy.md).
+primary button (for example the global `AddExpenseButton`), the empty-state action is a DS
+`Button` `secondary` (usually `sm`; [button.md](button.md)). See
+[patterns/hierarchy.md](../patterns/hierarchy.md).
 
 Screen-level rules: patterns/states.md (ChipIn-one/chipin-frontend#490).
 
 ## Example
 
 ```tsx
-import { Button } from '@radix-ui/themes';
-
 import { NoGroupsEmptyState } from 'basics';
+import { Button } from 'basics/buttons';
 
 <NoGroupsEmptyState
     action={
-        <Button variant="soft" onClick={onCreateGroup}>
+        <Button variant="secondary" size="sm" leadingIcon={<PlusIcon />} onClick={onCreateGroup}>
             {createGroupLabel}
         </Button>
     }

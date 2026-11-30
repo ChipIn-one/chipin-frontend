@@ -1,7 +1,8 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Flex, IconButton, TextField } from '@radix-ui/themes';
+import { Flex, TextField } from '@radix-ui/themes';
 import { MinusIcon, PlusIcon } from 'lucide-react';
 import type { ChangeEvent } from 'react';
+
+import { IconButton } from 'basics/buttons';
 
 import styles from './ExpenseInputActions.module.css';
 
@@ -37,14 +38,12 @@ const ExpenseInputActions = ({
     return (
         <Flex align="center" justify="end" gap="1" width="100%">
             <IconButton
-                size="3"
-                variant="soft"
-                color={PROP_COLOR.neutral}
+                variant="neutral-soft"
                 disabled={isDisabled}
                 onClick={() => onStep(-1)}
                 aria-label={decrementLabel}
             >
-                <MinusIcon size={16} />
+                <MinusIcon />
             </IconButton>
             <TextField.Root
                 className={styles.input}
@@ -56,14 +55,12 @@ const ExpenseInputActions = ({
                 size="3"
             />
             <IconButton
-                size="3"
-                variant="soft"
-                color={PROP_COLOR.neutral}
+                variant="neutral-soft"
                 disabled={isDisabled}
                 onClick={() => onStep(1)}
                 aria-label={incrementLabel}
             >
-                <PlusIcon size={16} />
+                <PlusIcon />
             </IconButton>
         </Flex>
     );

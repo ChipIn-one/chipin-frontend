@@ -1,0 +1,85 @@
+/*
+ * DS IconButton (#1035, Comp-Actions board): 44 x 44, icon 20, round. Hover only on pointer
+ * devices; pressed is :active; focus is :focus-visible (T9); disabled at --cp-opacity-disabled.
+ */
+.root {
+    appearance: none;
+    box-sizing: border-box;
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-touch-target);
+    height: var(--cp-touch-target);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius-pill);
+    background: transparent;
+    color: var(--cp-text-primary);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+.root svg {
+    position: relative;
+    width: var(--cp-icon-md);
+    height: var(--cp-icon-md);
+}
+
+.root[data-variant='neutral-soft'] {
+    background: var(--cp-fill-secondary);
+}
+
+/* On a cover photo: a 40px dark translucent circle (2px inside the 44 hit), white icon. */
+.root[data-variant='on-media'] {
+    color: var(--cp-media-on);
+}
+
+.root[data-variant='on-media']::before {
+    content: '';
+    position: absolute;
+    inset: calc((var(--cp-touch-target) - var(--cp-space-7)) / 2);
+    border-radius: var(--cp-radius-pill);
+    background: color-mix(in srgb, var(--cp-media-scrim) 45%, transparent);
+    transition: background-color var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+@media (hover: hover) {
+    .root[data-variant='ghost']:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--cp-fill-hover);
+    }
+
+    .root[data-variant='neutral-soft']:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--cp-fill-secondary-hover);
+    }
+
+    .root[data-variant='on-media']:hover:not(:disabled, [aria-disabled='true'])::before {
+        background: color-mix(in srgb, var(--cp-media-scrim) 55%, transparent);
+    }
+}
+
+.root[data-variant='ghost']:active:not(:disabled, [aria-disabled='true']) {
+    background: var(--cp-fill-pressed);
+}
+
+.root[data-variant='neutral-soft']:active:not(:disabled, [aria-disabled='true']) {
+    background: var(--cp-fill-secondary-pressed);
+}
+
+.root[data-variant='on-media']:active:not(:disabled, [aria-disabled='true'])::before {
+    background: color-mix(in srgb, var(--cp-media-scrim) 65%, transparent);
+}
+
+.root:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.root:disabled,
+.root[aria-disabled='true'] {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}

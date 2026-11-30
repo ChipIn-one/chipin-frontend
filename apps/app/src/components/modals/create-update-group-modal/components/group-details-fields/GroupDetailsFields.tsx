@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex } from '@radix-ui/themes';
+import { Box, Flex } from '@radix-ui/themes';
 import { ChevronDownIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { TextArea, TextInput } from 'basics';
+import { Button } from 'basics/buttons';
 
 import { GROUP_NAME_MAX_LENGTH } from '../../internal/constants';
 
@@ -63,21 +63,21 @@ const GroupDetailsFields = ({
                 {isDescriptionCollapsible && (
                     <Button
                         className={styles.descriptionToggle}
-                        type="button"
-                        size="2"
-                        variant="outline"
-                        color={PROP_COLOR.neutral}
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={
+                            <span
+                                className={styles.descriptionToggleIcon}
+                                data-expanded={isDescriptionExpanded}
+                            >
+                                <ChevronDownIcon aria-hidden />
+                            </span>
+                        }
                         disabled={isSaving}
                         aria-expanded={isDescriptionExpanded}
                         aria-controls={DESCRIPTION_FIELD_ID}
                         onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
                     >
-                        <span
-                            className={styles.descriptionToggleIcon}
-                            data-expanded={isDescriptionExpanded}
-                        >
-                            <ChevronDownIcon size={16} aria-hidden />
-                        </span>
                         {t('modal.fields.addDescription')}
                     </Button>
                 )}

@@ -9,7 +9,6 @@ import { GlobalHooks } from 'pages/GlobalHooks';
 
 import BackgroundBox from 'basics/BackgroundBox';
 import { PageLoader } from 'basics/PageLoader';
-import { AddExpenseButton } from 'components/AddExpenseButton';
 import { BackendUnavailableGate } from 'components/backend-unavailable-page';
 import { Header } from 'components/Header';
 import { EarlySupporterPromoModal } from 'components/modals/early-supporter-promo-modal';
@@ -45,7 +44,6 @@ const RootLayout = () => {
                         </Suspense>
                     </Flex>
                     <DocumentTitle />
-                    <AddExpenseButton />
                     <AddExpenseModal />
                 </RestoreGate>
                 {/* The SW registration itself is in root.tsx: once per page, not per user. */}

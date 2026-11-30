@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Button, Card, Flex, Grid, Separator, Skeleton, Text } from '@radix-ui/themes';
+import { Avatar, Box, Card, Flex, Grid, Separator, Skeleton, Text } from '@radix-ui/themes';
 import { LogOutIcon, ShieldIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -10,6 +10,7 @@ import { resolveApiErrorMessageFromError } from 'helpers/errors';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useAuthStore } from 'store/authStore';
 
+import { Button } from 'basics/buttons';
 import { useSignOutConfirm } from 'components/sign-out-confirm';
 
 interface Props {
@@ -112,8 +113,12 @@ const PrivacySecuritySection = ({ isLoading }: Props) => {
                         </Text>
                     </Flex>
                     <Skeleton loading={isLoading}>
-                        <Button onClick={requestSignOut} variant="soft" color={PROP_COLOR.neutral}>
-                            <LogOutIcon size={16} />
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            leadingIcon={<LogOutIcon />}
+                            onClick={requestSignOut}
+                        >
                             {t('common:buttons.signOut')}
                         </Button>
                     </Skeleton>

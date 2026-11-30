@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Spinner, Text } from '@radix-ui/themes';
+import { Flex, Spinner, Text } from '@radix-ui/themes';
 import { ChevronsDownIcon, RefreshCwIcon, WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +8,7 @@ import { ACTIVITY_ACTIONS } from 'constants/activity';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { useSelfActivityLog } from 'hooks/useSelfActivity';
 
+import { Button } from 'basics/buttons';
 import {
     EmptyState,
     NoActivityEmptyState,
@@ -84,8 +85,12 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
                 title={t('loadErrorTitle')}
                 description={t('loadErrorDescription')}
                 action={
-                    <Button type="button" variant="soft" onClick={reload}>
-                        <RefreshCwIcon size={14} />
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<RefreshCwIcon />}
+                        onClick={reload}
+                    >
                         {t('retryAction')}
                     </Button>
                 }
@@ -106,7 +111,7 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
         ) : (
             <NoFilteredActivityEmptyState
                 action={
-                    <Button type="button" variant="soft" onClick={onShowAll}>
+                    <Button variant="secondary" size="sm" onClick={onShowAll}>
                         {t('showAllAction')}
                     </Button>
                 }
@@ -130,8 +135,12 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
 
             {isNextPageError && (
                 <Flex justify="center" py="4">
-                    <Button type="button" size="1" variant="soft" onClick={loadMore}>
-                        <RefreshCwIcon size={14} />
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<RefreshCwIcon />}
+                        onClick={loadMore}
+                    >
                         {t('retryAction')}
                     </Button>
                 </Flex>

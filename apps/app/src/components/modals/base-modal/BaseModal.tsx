@@ -1,8 +1,10 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Dialog, IconButton, Text, VisuallyHidden } from '@radix-ui/themes';
+import { Dialog, Text, VisuallyHidden } from '@radix-ui/themes';
 import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import { IconButton } from 'basics/buttons';
 
 import { OverlayHeader } from '../components';
 
@@ -59,14 +61,12 @@ const BaseModal = ({
                     backControl={
                         onBack ? (
                             <IconButton
-                                type="button"
                                 variant="ghost"
-                                color={PROP_COLOR.neutral}
                                 aria-label={t('buttons.back')}
                                 disabled={isBackDisabled}
                                 onClick={onBack}
                             >
-                                <ArrowLeftIcon width={20} />
+                                <ArrowLeftIcon />
                             </IconButton>
                         ) : undefined
                     }
@@ -84,11 +84,10 @@ const BaseModal = ({
                         <Dialog.Close>
                             <IconButton
                                 variant="ghost"
-                                color={PROP_COLOR.accent}
                                 aria-label={t('buttons.close')}
                                 disabled={isCloseDisabled}
                             >
-                                <XIcon width={24} />
+                                <XIcon />
                             </IconButton>
                         </Dialog.Close>
                     }
@@ -102,4 +101,4 @@ const BaseModal = ({
     );
 };
 
-export default BaseModal;
+export { BaseModal };
