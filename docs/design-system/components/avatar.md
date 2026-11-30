@@ -20,25 +20,25 @@ square. `AvatarStack` overlaps several people with a "+N" counter. They replaced
   an icon `fallback`, not a person.
 
 Sizes: **40** in list rows (the [ListRow](list-row.md) `leading`), **32** in compact rows and
-select items, **24** in stacks and inline next to text, **64** hero (the profile photo preview,
-the profile summary). An avatar that opens something sits inside a 44 target (a `NavButton`, a
+select items, **24** in stacks and inline next to text, **64** hero (the profile summary). The photo upload
+preview in `UserAvatarModal` stays **128**, off this scale (no design covers that modal). An avatar that opens something sits inside a 44 target (a `NavButton`, a
 row).
 
 ## Props
 
 Source: [`basics/avatar/Avatar.tsx`](../../../apps/app/src/basics/avatar/Avatar.tsx).
 
-| Prop         | Type                   | Default  | Description                                                          |
-| ------------ | ---------------------- | -------- | -------------------------------------------------------------------- |
-| `name`       | `string`               | `''`     | The display name or group name: the initials and the accessible name |
-| `src`        | `string \| null`       | —        | Photo or cover; the initials show while it loads and if it fails     |
-| `seed`       | `string`               | `name`   | Seeds the initials colour: pass the user or group id                 |
-| `kind`       | `'user' \| 'group'`    | `'user'` | Circle or rounded square (radius 6 / 9 / 12 / 18 by size)            |
-| `size`       | `24 \| 32 \| 40 \| 64` | `40`     | See the sizes above                                                  |
-| `isLoading`  | `boolean`              | `false`  | A Radix `Skeleton` of the same shape and size, hidden from readers   |
-| `decorative` | `boolean`              | `false`  | Hides the avatar from assistive technology (the name is next to it)  |
-| `alt`        | `string`               | `name`   | Replaces the name as the accessible name                             |
-| `className`  | `string`               | —        | Caller position (the activity actor badge over its tile)             |
+| Prop         | Type                          | Default  | Description                                                          |
+| ------------ | ----------------------------- | -------- | -------------------------------------------------------------------- |
+| `name`       | `string`                      | `''`     | The display name or group name: the initials and the accessible name |
+| `src`        | `string \| null`              | —        | Photo or cover; the initials show while it loads and if it fails     |
+| `seed`       | `string`                      | `name`   | Seeds the initials colour: pass the user or group id                 |
+| `kind`       | `'user' \| 'group'`           | `'user'` | Circle or rounded square (radius 6 / 9 / 12 / 18 by size)            |
+| `size`       | `24 \| 32 \| 40 \| 64 \| 128` | `40`     | See the sizes above                                                  |
+| `isLoading`  | `boolean`                     | `false`  | A Radix `Skeleton` of the same shape and size, hidden from readers   |
+| `decorative` | `boolean`                     | `false`  | Hides the avatar from assistive technology (the name is next to it)  |
+| `alt`        | `string`                      | `name`   | Replaces the name as the accessible name                             |
+| `className`  | `string`                      | —        | Caller position (the activity actor badge over its tile)             |
 
 `AvatarStack` ([`AvatarStack.tsx`](../../../apps/app/src/basics/avatar/AvatarStack.tsx)):
 
@@ -57,12 +57,12 @@ Source: [`basics/avatar/Avatar.tsx`](../../../apps/app/src/basics/avatar/Avatar.
 | Initials | Two letters (first letters of two words, else the first two letters) on `--cp-avatar-<color>-surface` with `--cp-avatar-<color>-text` |
 | No name  | A user or users icon on the neutral pair (`--cp-avatar-olive-*`)                                                                      |
 | Skeleton | `isLoading`: a Radix `Skeleton` of the same shape and size                                                                            |
-| Stack    | 6 px overlap, a 2 px `--cp-surface-card` ring; "+N" on `--cp-avatar-olive-surface` with `--cp-text-secondary`                         |
+| Stack    | 6 px overlap, a 2 px `--cp-surface-card` ring; "+N" on `--cp-avatar-olive-surface` with `--cp-avatar-olive-text`                      |
 
 The colour is one of `AVATAR_COLORS` (blue, amber, violet, teal, red, olive) picked by an FNV-1a
 hash of `seed`, so a person keeps the same colour on every screen. The pairs are light step 12
 and dark step 11 on step 4: 6.05:1 or more in both themes ([tokens.md](../tokens.md#values-and-contrast-1034)).
-Initials are bold, 12 px at 24 and 32, 14 px at 40, 20 px at 64 (`--cp-font-size-*`).
+Initials are bold, 12 px at 24 and 32, 14 px at 40, 20 px at 64, 35 px at 128 (`--cp-font-size-*`).
 
 ## Accessibility and i18n
 

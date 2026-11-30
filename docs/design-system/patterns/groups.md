@@ -16,8 +16,8 @@ How people and groups look on every screen. Paths are inside `apps/app/src`; che
 - Icon tiles (a Radix `Avatar` with an icon `fallback`, as in `EmptyState` and the summary cards)
   are not avatars and may use Radix `Avatar` directly.
 - Sizes (#1013): **40** in list rows and on group cards, **32** in compact rows and select items,
-  **24** in stacks and inline next to text, **64** hero (the profile photo preview, the profile
-  summary). Nothing else.
+  **24** in stacks and inline next to text, **64** hero (the profile summary). Nothing else, except the photo upload
+  preview in `UserAvatarModal`, which stays 128 (no design covers that modal).
 - Pass the user or group id as `seed`: one person keeps one colour on every screen.
 - `AvatarStack` shows at most `max` avatars (default `3`; the group page passes `4`) and one
   `+N` counter for the rest. Do not list members as a wrapped avatar grid on cards.

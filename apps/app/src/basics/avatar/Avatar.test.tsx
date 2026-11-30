@@ -75,6 +75,12 @@ describe('initials', () => {
         expect(avatar.textContent).toBe('LT');
     });
 
+    test('the photo upload preview size 128 is available off the list scale', () => {
+        render(<Avatar name="Misha" size={128} />);
+
+        expect(screen.getByRole('img', { name: 'Misha' }).dataset.size).toBe('128');
+    });
+
     test('no name shows an icon and nothing is announced', () => {
         const { container } = render(<Avatar />);
 

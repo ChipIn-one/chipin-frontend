@@ -14,6 +14,7 @@ vi.mock('basics/avatar', () => ({
         className,
         name,
         src,
+        seed,
         size,
         decorative,
         alt,
@@ -22,6 +23,7 @@ vi.mock('basics/avatar', () => ({
         className?: string;
         name?: string;
         src?: string | null;
+        seed?: string;
         size?: number;
         decorative?: boolean;
         alt?: string;
@@ -31,6 +33,7 @@ vi.mock('basics/avatar', () => ({
         <span
             className={className}
             data-picture={src ?? ''}
+            data-seed={seed}
             data-size={size}
             data-testid={testId}
             role={decorative ? undefined : 'img'}
@@ -170,4 +173,16 @@ test('hides the inline actor avatar when the event text names the actor', () => 
 
     expect(inlineAvatar.getAttribute('aria-hidden')).toBe('true');
     expect(screen.queryByRole('img')).toBeNull();
+});
+
+test('seeds the inline actor avatar by the actor id, as the feed badge and other screens do', () => {
+    render(<EventActorInlineAvatar event={eventWithActor} />);
+
+    expect(screen.getByTestId('activity-inline-actor-avatar').dataset.seed).toBe('actor-1');
+});
+
+test('the inline actor avatar of a no-actor event falls back to the name seed', () => {
+    render(<EventActorInlineAvatar event={{ ...eventWithActor, actorUserId: null }} />);
+
+    expect(screen.getByTestId('activity-inline-actor-avatar').dataset.seed).toBeUndefined();
 });

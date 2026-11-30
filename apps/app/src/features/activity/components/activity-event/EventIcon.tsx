@@ -40,7 +40,7 @@ const ActorAvatar = ({ event, isActorInText }: ActorAvatarProps) => {
 };
 
 interface EventActorInlineAvatarProps {
-    event: Pick<ActivityEvent, 'actorSnapshot'>;
+    event: Pick<ActivityEvent, 'actorSnapshot' | 'actorUserId'>;
     // The event text names the actor: the avatar is decorative, so the name is not read twice.
     isActorInText?: boolean;
 }
@@ -58,6 +58,7 @@ const EventActorInlineAvatar = ({ event, isActorInText = false }: EventActorInli
             size={24}
             name={event.actorSnapshot.displayName}
             src={event.actorSnapshot.picture}
+            seed={event.actorUserId ?? undefined}
             decorative={isActorInText}
             alt={t('event.actorAvatarLabel', { actor: event.actorSnapshot.displayName })}
             data-testid="activity-inline-actor-avatar"

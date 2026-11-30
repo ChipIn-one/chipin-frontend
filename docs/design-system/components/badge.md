@@ -45,7 +45,8 @@ One size: 20 high, 8 side padding, pill, caption 12/16 medium, no wrap. The pres
 | `solo`    | `--cp-mode-solo-surface`      | `--cp-mode-solo-text`            | Solo         |
 
 Status text is the badge text role (F13: light step 12, dark step 11; 6.54:1 or more on page and
-card); neutral is T5b (11.8:1 or more). Hover, focus, disabled: n/a (not interactive). Loading:
+card); neutral is T5b (11.8:1 or more); solo is `--cp-mode-solo-text` (violet-11) on
+`--cp-mode-solo-surface` (violet-3): about 5.5:1 light and 7.3:1 dark. Hover, focus, disabled: n/a (not interactive). Loading:
 wrap the badge in a Radix `Skeleton`.
 
 ## Accessibility and i18n

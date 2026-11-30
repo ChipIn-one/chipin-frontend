@@ -39,17 +39,14 @@
     font: var(--cp-type-caption);
     font-weight: var(--cp-font-weight-medium);
     font-variant-numeric: var(--cp-font-numeric-tabular);
-    color: var(--cp-text-secondary);
+    /* The label colour: secondary text on the secondary fill is only 4.32:1 (T5b). */
+    color: inherit;
 }
 
 .root[aria-pressed='true'] {
     border-color: var(--cp-accent-border);
     background-color: var(--cp-accent-surface);
     color: var(--cp-accent-text);
-}
-
-.root[aria-pressed='true'] .count {
-    color: inherit;
 }
 
 @media (hover: hover) {

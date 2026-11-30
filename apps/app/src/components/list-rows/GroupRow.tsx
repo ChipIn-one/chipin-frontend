@@ -8,7 +8,7 @@ import { OwnDebtAmount } from './OwnDebtAmount';
 import { RecipeRow, type RecipeTargetOrControls } from './RecipeRow';
 
 interface GroupRowOwnProps {
-    group: Pick<Group, 'coverUrl' | 'name'> & { id?: string };
+    group: Pick<Group, 'coverUrl' | 'id' | 'name'>;
     /** Secondary line, such as the member count. */
     description?: ReactNode;
     /** The viewer's net in this group; omit to show no amount. */

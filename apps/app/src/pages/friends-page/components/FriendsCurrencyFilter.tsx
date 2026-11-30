@@ -8,11 +8,20 @@ interface Props {
     onFilterChange: (key: string) => void;
 }
 
-/** The currency filter of the friends list (#1013): an "All" FilterChip, then one per currency. */
+/**
+ * The currency filter of the friends list (#1013): an "All" FilterChip, then one per currency.
+ * `currencies` comes from the friends that match the search, so a selected currency outside it
+ * stays as a chip (pressed): the filter never disappears while it is on.
+ */
 const FriendsCurrencyFilter = ({ currencies, filterKey, onFilterChange }: Props) => {
     const { t } = useTranslation('friends');
 
-    if (currencies.length === 0) {
+    const chips =
+        filterKey === 'all' || currencies.includes(filterKey)
+            ? currencies
+            : [...currencies, filterKey];
+
+    if (chips.length === 0) {
         return null;
     }
 
@@ -21,7 +30,7 @@ const FriendsCurrencyFilter = ({ currencies, filterKey, onFilterChange }: Props)
             <FilterChip selected={filterKey === 'all'} onClick={() => onFilterChange('all')}>
                 {t('filter.all')}
             </FilterChip>
-            {currencies.map(currency => (
+            {chips.map(currency => (
                 <FilterChip
                     key={currency}
                     selected={filterKey === currency}

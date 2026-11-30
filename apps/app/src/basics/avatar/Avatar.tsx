@@ -8,8 +8,11 @@ import { avatarColor, avatarInitials } from './avatarFallback';
 
 import styles from './Avatar.module.css';
 
-/** 40 in rows, 32 in compact rows and selects, 24 in stacks and inline, 64 hero. */
-type AvatarSize = 24 | 32 | 40 | 64;
+/**
+ * 40 in rows, 32 in compact rows and selects, 24 in stacks and inline, 64 hero; 128 only for the
+ * photo upload preview, which no design covers.
+ */
+type AvatarSize = 24 | 32 | 40 | 64 | 128;
 
 /** A user is a circle, a group a rounded square. */
 type AvatarKind = 'user' | 'group';

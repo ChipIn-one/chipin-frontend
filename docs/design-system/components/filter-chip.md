@@ -47,15 +47,15 @@ returns focus to "All" after Show all), `className`. `type` is always `button`.
 
 ## States
 
-| State      | Look                                                                                                                       |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Default    | `--cp-fill-secondary`, 1 px `--cp-border-default`, label `--cp-type-label` `--cp-text-primary`                             |
-| Selected   | `--cp-accent-surface`, `--cp-accent-border`, `--cp-accent-text`; `aria-pressed="true"`                                     |
-| With count | Caption medium, tabular, `--cp-text-secondary` after the label (inherits accent when selected)                             |
-| Hover      | `--cp-fill-secondary-hover` and `--cp-border-strong` (selected: `--cp-accent-surface-strong`), only under `(hover: hover)` |
-| Pressed    | `--cp-fill-secondary-pressed` (selected: `--cp-accent-surface-strong`) on `:active`                                        |
-| Focus      | `--cp-focus-ring` 2 px, offset 2 px, on `:focus-visible`                                                                   |
-| Disabled   | The real look at `--cp-opacity-disabled`, no pointer                                                                       |
+| State      | Look                                                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default    | `--cp-fill-secondary`, 1 px `--cp-border-default`, label `--cp-type-label` `--cp-text-primary`                                                 |
+| Selected   | `--cp-accent-surface`, `--cp-accent-border`, `--cp-accent-text`; `aria-pressed="true"`                                                         |
+| With count | Caption medium, tabular, after the label in the label colour (`--cp-text-primary`, accent when selected; secondary text on the fill is 4.32:1) |
+| Hover      | `--cp-fill-secondary-hover` and `--cp-border-strong` (selected: `--cp-accent-surface-strong`), only under `(hover: hover)`                     |
+| Pressed    | `--cp-fill-secondary-pressed` (selected: `--cp-accent-surface-strong`) on `:active`                                                            |
+| Focus      | `--cp-focus-ring` 2 px, offset 2 px, on `:focus-visible`                                                                                       |
+| Disabled   | The real look at `--cp-opacity-disabled`, no pointer                                                                                           |
 
 Height `--cp-control-height-sm` (36), side padding 14, gap 6, pill; a transparent `::after`
 extends the target to `--cp-touch-target` (44). Loading: wrap the chip in a Radix `Skeleton`

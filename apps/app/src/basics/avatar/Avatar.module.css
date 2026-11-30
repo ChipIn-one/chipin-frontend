@@ -46,6 +46,13 @@
 }
 
 /* Attribute selectors outweigh the Radix skeleton radius (app CSS loads before Radix). */
+.root[data-size='128'] {
+    --_avatar-size: calc(var(--cp-space-9) * 2);
+    --_avatar-radius: var(--cp-radius-6);
+
+    font-size: var(--cp-font-size-8);
+}
+
 .root[data-kind='user'] {
     border-radius: var(--cp-radius-pill);
 }

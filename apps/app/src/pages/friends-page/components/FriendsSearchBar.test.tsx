@@ -80,3 +80,38 @@ test('#1013: no currency filter without currencies', () => {
 
     expect(screen.queryByRole('group', { name: 'Filter by currency' })).toBeNull();
 });
+
+test.each([
+    ['another currency', ['USD']],
+    ['no currency', []],
+])(
+    '#1013: a selected currency outside the search result with %s stays a pressed chip and All resets',
+    async (_, currencies) => {
+        const onFilterChange = vi.fn();
+        const user = userEvent.setup();
+
+        render(
+            <FriendsSearchBar
+                search="zz"
+                onSearchChange={vi.fn()}
+                currencies={currencies}
+                filterKey="EUR"
+                onFilterChange={onFilterChange}
+                isLoading={false}
+            />,
+            { wrapper: Theme },
+        );
+
+        const chips = within(
+            screen.getByRole('group', { name: 'Filter by currency' }),
+        ).getAllByRole('button');
+
+        expect(chips.map(chip => chip.textContent)).toEqual(['All', ...currencies, 'EUR']);
+        expect(screen.getByRole('button', { name: 'EUR' }).getAttribute('aria-pressed')).toBe(
+            'true',
+        );
+
+        await user.click(screen.getByRole('button', { name: 'All' }));
+        expect(onFilterChange).toHaveBeenCalledWith('all');
+    },
+);

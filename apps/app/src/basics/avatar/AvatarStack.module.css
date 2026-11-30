@@ -30,7 +30,7 @@
     height: var(--_stack-size);
     border-radius: var(--cp-radius-pill);
     background-color: var(--cp-avatar-olive-surface);
-    color: var(--cp-text-secondary);
+    color: var(--cp-avatar-olive-text);
     font-family: var(--cp-font-sans);
     font-weight: var(--cp-font-weight-bold);
     font-size: var(--cp-font-size-1);

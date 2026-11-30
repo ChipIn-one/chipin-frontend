@@ -8,8 +8,8 @@ import { OwnDebtAmount } from './OwnDebtAmount';
 import { RecipeRow, type RecipeTargetOrControls } from './RecipeRow';
 
 interface MemberRowUser {
-    /** Seeds the initials colour; the name seeds it without an id. */
-    id?: string;
+    /** Seeds the initials colour. */
+    id: string;
     displayName: string;
     picture?: string | null;
 }

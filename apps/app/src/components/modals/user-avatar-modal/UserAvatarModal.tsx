@@ -165,7 +165,7 @@ const UserAvatarModal = ({ children }: Props) => {
                         name={user?.displayName}
                         src={resolvedPreviewUrl}
                         seed={user?.id}
-                        size={64}
+                        size={128}
                         decorative
                     />
                 </div>
