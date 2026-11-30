@@ -226,8 +226,8 @@ test('toggles group debts beyond the first three rows within their section', () 
                 name: 'group:page.settleUp.showMore',
             });
 
-            // The toggle's full width lives in DebtSection.module.css; jsdom applies no CSS Modules,
-            // so it is checked in owner QA.
+            // The toggle is a full-width DS Button (`fullWidth`); jsdom applies no CSS Modules,
+            // so its width is checked in owner QA.
 
             return user.click(showMoreButton);
         })

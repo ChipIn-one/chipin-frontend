@@ -18,7 +18,7 @@ import { SettleUpModal } from 'components/modals/settle-up-modal';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 import { UsersRow } from 'components/UsersRow';
 
-import GroupBalancesTab from './GroupBalancesTab';
+import { GroupBalancesTab } from './GroupBalancesTab';
 import GroupInviteEmptyState from './GroupInviteEmptyState';
 import { GroupSettingsTab } from './GroupSettingsTab';
 

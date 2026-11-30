@@ -264,6 +264,7 @@
             "showLess": "Скрыть"
         },
         "membersTab": {
+            "title": "Участники · {{count}}",
             "you": "Вы",
             "invitePeople": "Пригласить людей"
         }

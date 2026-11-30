@@ -1,6 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Card, Flex, Grid, Separator, Skeleton, Switch, Text } from '@radix-ui/themes';
-import { ReceiptTextIcon } from 'lucide-react';
+import { Box, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -12,7 +11,8 @@ import {
 import { useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
-import CurrencySelect from 'components/CurrencySelect';
+import { List, ListRow, ListRowSkeleton, ListSection, RowSwitch, SectionHeader } from 'basics/list';
+import { CurrencySelect } from 'components/CurrencySelect';
 import { CategorySearchSelect } from 'components/search-select';
 
 interface Props {
@@ -44,101 +44,63 @@ const ExpensePreferencesSection = ({ isLoading }: Props) => {
     };
 
     return (
-        <Card size="3">
-            <Flex direction="column" gap="4">
-                <Flex align="center" gap="3">
-                    <Skeleton loading={isLoading}>
-                        <Avatar
-                            variant="soft"
-                            size="3"
-                            color={PROP_COLOR.neutral}
-                            fallback={<ReceiptTextIcon size={20} />}
-                        />
-                    </Skeleton>
-                    <Flex direction="column">
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>{t('expense.title')}</Skeleton>
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            <Skeleton loading={isLoading}>{t('expense.description')}</Skeleton>
-                        </Text>
-                    </Flex>
-                </Flex>
-
-                <Separator size="4" />
-
-                <Box>
-                    <Text weight="medium">
-                        <Skeleton loading={isLoading}>
-                            {t('common:fields.defaultCurrency')}
-                        </Skeleton>
-                    </Text>
-                    <Box mt="2">
+        <ListSection>
+            <SectionHeader as="h2" title={t('expense.title')} />
+            <List>
+                {isLoading ? (
+                    <>
+                        <ListRowSkeleton hasLeading={false} hasDescription={false} />
+                        <ListRowSkeleton hasLeading={false} hasDescription={false} />
+                        <ListRowSkeleton hasLeading={false} />
+                        <ListRowSkeleton hasLeading={false} />
+                    </>
+                ) : (
+                    <>
                         <CurrencySelect
                             currency={defaultCurrency}
-                            isLoading={isLoading}
+                            label={t('common:fields.defaultCurrency')}
                             onChange={onDefaultCurrencyChange}
                         />
-                    </Box>
-                </Box>
-
-                <Separator size="4" />
-
-                <Grid columns={{ initial: '1', sm: '2' }} gap="4" align="end">
-                    <Box>
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>
-                                {t('expense.defaultCategoryTitle')}
-                            </Skeleton>
-                        </Text>
-                        <Box mt="2">
-                            <Skeleton loading={isLoading}>
-                                <CategorySearchSelect
-                                    value={defaultCategory}
-                                    isDisabled={skipCategory}
-                                    onChange={onDefaultCategoryChange}
-                                />
-                            </Skeleton>
-                        </Box>
-                    </Box>
-
-                    <Flex justify="between" align="center" gap="3">
-                        <Flex direction="column">
-                            <Text weight="medium">{t('expense.skipCategoryTitle')}</Text>
-                            <Text size="2" color={PROP_COLOR.neutral}>
-                                {t('expense.skipCategoryDescription')}
-                            </Text>
-                        </Flex>
-                        <Skeleton loading={isLoading}>
-                            <Switch
-                                checked={skipCategory}
-                                onCheckedChange={onSkipCategoryChange}
-                                aria-label={t('expense.skipCategoryTitle')}
-                            />
-                        </Skeleton>
-                    </Flex>
-                </Grid>
-
-                <Separator size="4" />
-
-                <Flex justify="between" align="center" gap="3">
-                    <Flex direction="column">
-                        <Text weight="medium">{t('expense.simplifyDebtsTitle')}</Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            {t('expense.simplifyDebtsDescription')}
-                        </Text>
-                    </Flex>
-                    <Skeleton loading={isLoading}>
-                        <Switch
-                            checked={simplifyDebts}
-                            onCheckedChange={onSimplifyDebtsChange}
-                            aria-label={t('expense.simplifyDebtsTitle')}
+                        <CategorySearchSelect
+                            value={defaultCategory}
+                            label={t('expense.defaultCategoryTitle')}
+                            isDisabled={skipCategory}
+                            onChange={onDefaultCategoryChange}
                         />
-                    </Skeleton>
-                </Flex>
-            </Flex>
-        </Card>
+                        <ListRow
+                            as="label"
+                            titleWeight="regular"
+                            title={t('expense.skipCategoryTitle')}
+                            description={t('expense.skipCategoryDescription')}
+                            trailing={
+                                <RowSwitch
+                                    checked={skipCategory}
+                                    onCheckedChange={onSkipCategoryChange}
+                                />
+                            }
+                        />
+                        <ListRow
+                            as="label"
+                            titleWeight="regular"
+                            title={t('expense.simplifyDebtsTitle')}
+                            description={t('expense.simplifyDebtsDescription')}
+                            trailing={
+                                <RowSwitch
+                                    checked={simplifyDebts}
+                                    onCheckedChange={onSimplifyDebtsChange}
+                                />
+                            }
+                        />
+                    </>
+                )}
+            </List>
+            <Box px="4" pt="2">
+                <Text as="p" size="1" color={PROP_COLOR.neutral}>
+                    {t('expense.description')}
+                </Text>
+            </Box>
+        </ListSection>
     );
 };
 
-export default ExpensePreferencesSection;
+export { ExpensePreferencesSection };

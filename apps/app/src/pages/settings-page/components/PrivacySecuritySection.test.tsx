@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 
-import PrivacySecuritySection from './PrivacySecuritySection';
+import { PrivacySecuritySection } from './PrivacySecuritySection';
 
 const translations: Record<string, string> = {
     'common:buttons.signOut': 'Sign out',

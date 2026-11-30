@@ -1,6 +1,0 @@
-/* Doubled to win over the DS `Button` root height by specificity, whatever the CSS order. */
-.root.root {
-    width: 100%;
-    min-width: 0;
-    height: 60px;
-}

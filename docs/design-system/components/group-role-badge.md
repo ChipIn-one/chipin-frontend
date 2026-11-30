@@ -1,15 +1,16 @@
 # GroupRoleBadge
 
-`import { GroupRoleBadge } from 'basics';` (default export of `basics/GroupRoleBadge.tsx`,
-re-exported by name from `basics`).
+`import { GroupRoleBadge } from 'basics';` (named export of `basics/GroupRoleBadge.tsx`, also
+re-exported from `basics`).
 
 ## Purpose
 
-An "Owner" badge for the group owner; renders nothing for other members.
+A neutral soft "Owner" badge for the group owner (the neutral badge of the #1008 Comp-Lists
+board); renders nothing for other members.
 
 ## When to use
 
-- Next to a member's name in group member lists.
+- Next to a member's name in group member lists; `MemberRow` uses it as its `titleAddon`.
 - Not for other labels: use a Radix `Badge` directly or [LedgerScopeBadge](ledger-scope-badge.md)
   for the group of a ledger entry.
 
@@ -21,7 +22,7 @@ Source: [`basics/GroupRoleBadge.tsx`](../../../apps/app/src/basics/GroupRoleBadg
 | --------- | --------- | -------- | --------------------------------- |
 | `isOwner` | `boolean` | required | Render the badge only when `true` |
 
-Renders a Radix `Badge size="1" color={PROP_COLOR.warning} variant="soft"`.
+Renders a Radix `Badge size="1" color={PROP_COLOR.neutral} variant="soft"`.
 
 ## States
 

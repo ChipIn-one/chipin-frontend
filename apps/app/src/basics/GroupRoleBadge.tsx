@@ -6,6 +6,7 @@ interface Props {
     isOwner: boolean;
 }
 
+/** The neutral soft "Owner" badge (#1008, Comp-Lists badges); nothing for other members. */
 const GroupRoleBadge = ({ isOwner }: Props) => {
     const { t } = useTranslation('common');
 
@@ -14,10 +15,10 @@ const GroupRoleBadge = ({ isOwner }: Props) => {
     }
 
     return (
-        <Badge size="1" color={PROP_COLOR.warning} variant="soft">
+        <Badge size="1" color={PROP_COLOR.neutral} variant="soft">
             {t('roles.owner')}
         </Badge>
     );
 };
 
-export default GroupRoleBadge;
+export { GroupRoleBadge };

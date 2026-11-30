@@ -7,7 +7,7 @@ import { useAuthStore } from 'store/authStore';
 import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 import { seedSelfUser } from 'test/selfUserSeed';
 
-import ExpensePreferencesSection from './ExpensePreferencesSection';
+import { ExpensePreferencesSection } from './ExpensePreferencesSection';
 
 import 'i18n/index';
 

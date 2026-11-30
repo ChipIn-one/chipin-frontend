@@ -23,7 +23,12 @@ const InternalPageLayout = ({ children, outbox }: Props) => {
 
     return (
         <>
-            <Box maxWidth={DESKTOP_SHELL_MAX_WIDTH} mx="auto" py={{ lg: '4' }}>
+            <Box
+                className={styles.shell}
+                maxWidth={DESKTOP_SHELL_MAX_WIDTH}
+                mx="auto"
+                py={{ lg: '4' }}
+            >
                 <Flex gap={{ lg: '6' }}>
                     <DesktopSidebar />
 

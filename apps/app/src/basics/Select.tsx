@@ -1,5 +1,8 @@
 import { Flex, Select as RadixSelect } from '@radix-ui/themes';
+import { Select as SelectPrimitive } from 'radix-ui';
 import type { ReactNode } from 'react';
+
+import { PickerRow } from './list';
 
 type RadixSelectRootProps = React.ComponentProps<typeof RadixSelect.Root>;
 type RadixSelectTriggerProps = React.ComponentProps<typeof RadixSelect.Trigger>;
@@ -29,7 +32,22 @@ interface Props {
     isContentHighContrast?: RadixSelectContentProps['highContrast'];
     renderValue?: (item: SelectItem | undefined) => ReactNode;
     renderItem?: (item: SelectItem, context: RenderItemContext) => ReactNode;
+    /**
+     * `default` is the Radix select trigger; `picker` is a `PickerRow` (label, value, chevron) for
+     * a row of a `List` (#1008). The `trigger*` look props apply only to `default`.
+     */
+    trigger?: 'default' | 'picker';
+    /** The picker row's label; its accessible name together with the value. */
+    pickerLabel?: ReactNode;
+    /** The picker row's 32 icon tile or avatar. */
+    pickerLeading?: ReactNode;
+    /** The picker row's invalid state: danger value and `aria-invalid`. */
+    isInvalid?: boolean;
+    isDisabled?: boolean;
 }
+
+/** The gap between a picker row and its open list, in px. */
+const PICKER_SIDE_OFFSET = 4;
 
 const Select = ({
     items,
@@ -45,24 +63,46 @@ const Select = ({
     isContentHighContrast,
     renderValue,
     renderItem,
+    trigger = 'default',
+    pickerLabel,
+    pickerLeading,
+    isInvalid = false,
+    isDisabled = false,
 }: Props) => {
     const selectedItem = items.find(item => item.value === value);
+    const shownValue = renderValue ? renderValue(selectedItem) : selectedItem?.label;
 
     return (
-        <RadixSelect.Root size={size} value={value} onValueChange={onChange}>
-            <RadixSelect.Trigger
-                placeholder={placeholder}
-                variant={triggerVariant}
-                color={triggerColor}
-                radius={triggerRadius}
-            >
-                {renderValue ? renderValue(selectedItem) : selectedItem?.label}
-            </RadixSelect.Trigger>
+        <RadixSelect.Root size={size} value={value} onValueChange={onChange} disabled={isDisabled}>
+            {trigger === 'picker' ? (
+                <SelectPrimitive.Trigger asChild>
+                    <PickerRow
+                        label={pickerLabel}
+                        leading={pickerLeading}
+                        value={shownValue}
+                        placeholder={placeholder}
+                        isInvalid={isInvalid}
+                    />
+                </SelectPrimitive.Trigger>
+            ) : (
+                <RadixSelect.Trigger
+                    placeholder={placeholder}
+                    variant={triggerVariant}
+                    color={triggerColor}
+                    radius={triggerRadius}
+                >
+                    {shownValue}
+                </RadixSelect.Trigger>
+            )}
 
             <RadixSelect.Content
                 variant={contentVariant}
                 color={contentColor}
                 highContrast={isContentHighContrast}
+                // The item-aligned position needs a `Select.Value` in the trigger, which a picker
+                // row does not have: the picker opens its list as a popover under the row.
+                position={trigger === 'picker' ? 'popper' : undefined}
+                sideOffset={trigger === 'picker' ? PICKER_SIDE_OFFSET : undefined}
             >
                 {items.map(item => {
                     const isSelectedItem = item.value === value;

@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { currencyRatesKeys } from 'entities/currency-rates';
 import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 
-import CurrencySelect from './CurrencySelect';
+import { CurrencySelect } from './CurrencySelect';
 
 import 'i18n/index';
 

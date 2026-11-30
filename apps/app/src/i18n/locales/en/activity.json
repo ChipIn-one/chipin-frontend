@@ -72,6 +72,7 @@
         "settlementCreatedDescription": "{{from}} paid {{to}} in {{group}}",
         "settlementReversedDescription": "{{actor}} deleted this settlement",
         "paidTo": "paid to",
+        "payment": "payment",
         "friendExpense": "friend expense",
         "groupCreatedMiddleText": "created the group",
         "groupUpdatedMiddleText": "updated the group",

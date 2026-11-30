@@ -1,1 +1,1 @@
-export { default as Component } from './SettingsPage';
+export { SettingsPage as Component } from './SettingsPage';

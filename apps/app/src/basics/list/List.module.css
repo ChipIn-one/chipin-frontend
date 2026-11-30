@@ -1,0 +1,78 @@
+/* Grouped inset List and SectionHeader (#1008, Comp-Lists board "List + SectionHeader"). */
+.list {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+    --_divider-start: var(--cp-space-4);
+}
+
+/* 68 = padding 16 + leading 40 + gap 12: the hairline starts under the title. */
+.leadingInset {
+    --_divider-start: calc(var(--cp-space-4) + 40px + var(--cp-space-3));
+}
+
+.list > * {
+    position: relative;
+}
+
+.list > * + *::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: var(--_divider-start);
+    height: 1px;
+    background: var(--cp-border-default);
+    pointer-events: none;
+}
+
+.header {
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--cp-space-3);
+    min-height: 32px;
+    padding: 0 var(--cp-space-4) var(--cp-space-2);
+    color: var(--cp-text-secondary);
+}
+
+.title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: inherit;
+    font: var(--cp-type-label);
+}
+
+.total {
+    flex: none;
+    font: var(--cp-type-caption);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+/* Icon buttons keep their 44 hit area; the negative margin lines their icons up with the text. */
+.action {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin: calc(var(--cp-space-2) * -1) calc(var(--cp-space-3) * -1) calc(var(--cp-space-2) * -1) 0;
+    color: var(--cp-text-primary);
+}
+
+.section {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sections {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-5);
+    min-width: 0;
+}

@@ -5,9 +5,10 @@ import { useTranslation } from 'react-i18next';
 import type { FriendCurrencyGroup, KnownUser } from 'entities/users';
 
 import { LoadErrorEmptyState, OfflineEmptyState } from 'basics/empty-states';
+import { ListSections } from 'basics/list';
 import { FriendsPageSkeleton } from 'components/skeletons';
 
-import CurrencyGroupCard from './CurrencyGroupCard';
+import { CurrencyGroupCard } from './CurrencyGroupCard';
 import { FriendInviteEmptyState } from './FriendInviteEmptyState';
 import { SettledUpCard } from './SettledUpCard';
 
@@ -52,8 +53,9 @@ const FriendsList = ({
     } else if (isEmpty) {
         content = <FriendInviteEmptyState />;
     } else {
+        // #1008: list sections stack 24 apart.
         content = (
-            <>
+            <ListSections>
                 {currencyGroups.map(group => (
                     <CurrencyGroupCard
                         key={group.currency}
@@ -64,7 +66,7 @@ const FriendsList = ({
                 ))}
 
                 {settledFriends.length > 0 && <SettledUpCard friends={settledFriends} />}
-            </>
+            </ListSections>
         );
     }
 

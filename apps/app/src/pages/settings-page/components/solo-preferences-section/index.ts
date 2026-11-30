@@ -1,3 +1,3 @@
-import SoloPreferencesSection from './SoloPreferencesSection';
+import { SoloPreferencesSection } from './SoloPreferencesSection';
 
 export { SoloPreferencesSection };
