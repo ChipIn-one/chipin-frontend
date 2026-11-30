@@ -2,7 +2,7 @@
 // Sentry report of a rejected wire amount; no React, no i18n (the locale is an argument).
 export { convert } from './convert';
 export type { FormatMoneyOptions } from './format';
-export { BELOW_MINOR_PREFIX, formatMoney, formatMoneyParts } from './format';
+export { BELOW_MINOR_PREFIX, decimalSeparator, formatMoney, formatMoneyParts } from './format';
 export { moneyInputText, moneyLedgerText, parseMoneyInput } from './input';
 export type { ApproxMoney, CurrencyCode, MinorUnits, Money, Sign } from './money';
 export {

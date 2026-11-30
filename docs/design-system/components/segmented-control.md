@@ -5,12 +5,16 @@
 
 ## Purpose
 
-A Radix segmented control built from an `items` list, with a responsive default size.
+A Radix segmented control built from an `items` list, in the Field family look (#1009,
+Comp-Inputs board "SegmentedControl"): 40 high, 2-3 options.
 
 ## When to use
 
-- Switching between two to four views or modes of the same content (tabs-like filters, split
-  type).
+- Switching between two or three views or modes of the same content ("I paid / They paid",
+  "Month / Year", a feed filter).
+- Four or more options become a radio list in a Sheet ([ListRow](list-row.md) with `RowRadio`).
+  The split method (four options in Add expense) keeps the control until the Split sheet lands.
+  Group sections (Expenses, Balances, Members) are tabs, never a segmented control.
 - A choice that is a form value with descriptions: `RadioCards` from `basics`. Many options or a
   long list: [Select](select.md). An actions menu: [Dropdown](dropdown.md).
 
@@ -19,11 +23,11 @@ A Radix segmented control built from an `items` list, with a responsive default 
 Source: [`basics/SegmentedControl.tsx`](../../../apps/app/src/basics/SegmentedControl.tsx). Plus
 Radix `SegmentedControl.Root` props (`value`, `defaultValue`, `onValueChange`, `radius`, …).
 
-| Prop    | Type                                    | Default                     | Description              |
-| ------- | --------------------------------------- | --------------------------- | ------------------------ |
-| `items` | `{ value: string; label: ReactNode }[]` | required                    | Segments, keyed by value |
-| `size`  | Radix `SegmentedControl.Root` `size`    | `{ initial: '2', sm: '3' }` | Control size             |
-| `fill`  | `boolean`                               | `false`                     | Fill the container width |
+| Prop    | Type                                    | Default  | Description                                 |
+| ------- | --------------------------------------- | -------- | ------------------------------------------- |
+| `items` | `{ value: string; label: ReactNode }[]` | required | Segments, keyed by value                    |
+| `size`  | Radix `SegmentedControl.Root` `size`    | `'3'`    | Radix size; the DS look is 40 at every size |
+| `fill`  | `boolean`                               | `false`  | Fill the container width                    |
 
 Use `fill` when the control must fit a narrow container or column: it takes the full width, keeps
 equal-width cells (the Radix indicator needs them), uses compact label padding and drops to the
@@ -33,9 +37,13 @@ inline-size containment gives it zero intrinsic width in a shrink-to-fit parent.
 
 ## States
 
-- Default: mandatory; one segment selected (controlled `value` or `defaultValue`).
-- Disabled: Radix `disabled` on the root (passed through the rest props) disables the whole control;
-  single items cannot be disabled.
+- Default: the secondary fill (`--cp-fill-secondary`), labels in the label role and
+  `--cp-text-secondary`; 40 (`--cp-space-7`) on every breakpoint.
+- Selected: mandatory; one segment (controlled `value` or `defaultValue`) on a
+  `--cp-surface-card` pill inset 3 with `--cp-elevation-1`, its label `--cp-text-primary`.
+- Focus: the T9 ring inset on the segment (`--cp-focus-ring`, `--cp-focus-ring-offset-inset`).
+- Disabled: Radix `disabled` on the root (passed through the rest props) disables the whole
+  control at `--cp-opacity-disabled`; single items cannot be disabled (Radix forces them on).
 - Loading, empty, error: n/a; do not render it with no items.
 
 ## Accessibility and i18n
@@ -46,6 +54,14 @@ inline-size containment gives it zero intrinsic width in a shrink-to-fit parent.
 - i18n: none; pass translated `label`s.
 - A `fill` label that is not plain text (an icon + text in a flex) gives its text its own ellipsis
   element: the basics guard on the label spans clips only inline text (ChipIn-one/chipin-frontend#316).
+
+## Platform mapping
+
+| ChipIn           | Material 3 / Android | iOS               | Flutter                            |
+| ---------------- | -------------------- | ----------------- | ---------------------------------- |
+| SegmentedControl | Segmented button     | Segmented control | `CupertinoSlidingSegmentedControl` |
+
+Max 3 options; one look on both platforms.
 
 ## Example
 

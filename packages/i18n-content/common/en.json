@@ -254,5 +254,27 @@
         "openDraft": "Open my changes",
         "discardDraft": "Discard my changes",
         "conflictDraftMarker": "Your unsaved changes are shown. Another member changed this expense meanwhile; saving replaces it with your version."
+    },
+    "field": {
+        "clearSearch": "Clear search",
+        "amount": {
+            "currency": "Currency: {{code}}, change",
+            "overMax": "Can't be more than <amount/>",
+            "remaining": "Remaining after this: <amount/>"
+        },
+        "photo": {
+            "add": "Add photo",
+            "hint": "JPEG, PNG or WebP up to {{size}} MB",
+            "change": "Change",
+            "remove": "Remove",
+            "retry": "Try again",
+            "uploading": "Uploading",
+            "progress": "{{progress}}%",
+            "progressLabel": "Upload progress",
+            "errors": {
+                "unsupportedType": "Use JPEG, PNG or WebP up to {{size}} MB.",
+                "tooLarge": "Use JPEG, PNG or WebP up to {{size}} MB."
+            }
+        }
     }
 }

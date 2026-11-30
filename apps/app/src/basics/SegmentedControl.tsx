@@ -1,6 +1,8 @@
 import { SegmentedControl as RadixSegmentedControl } from '@radix-ui/themes';
 import type { ComponentProps, ReactNode } from 'react';
 
+import { cx } from 'helpers/cx';
+
 import styles from './SegmentedControl.module.css';
 
 export interface SegmentedControlItem {
@@ -14,14 +16,13 @@ interface Props extends ComponentProps<typeof RadixSegmentedControl.Root> {
     fill?: boolean;
 }
 
-const SegmentedControl = ({
-    items,
-    size = { initial: '2', sm: '3' },
-    fill = false,
-    className,
-    ...rootProps
-}: Props) => {
-    const rootClassName = fill ? [styles.fill, className].filter(Boolean).join(' ') : className;
+/**
+ * The DS segmented control (#1009, Comp-Inputs board): 40 high, 2-3 options; four or more go in a
+ * radio list instead (the split method keeps four until its Sheet lands). Keyboard and roles come
+ * from Radix (radio items, arrows move the selection); `disabled` disables the whole control.
+ */
+const SegmentedControl = ({ items, size = '3', fill = false, className, ...rootProps }: Props) => {
+    const rootClassName = cx(styles.root, fill && styles.fill, className);
 
     return (
         <RadixSegmentedControl.Root {...rootProps} className={rootClassName} size={size}>

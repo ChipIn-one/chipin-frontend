@@ -10,9 +10,12 @@ required and length, and shows a validation message below the field.
 
 ## When to use
 
-- Every free-text field in a form (display name, group name, notes).
-- Not for money: use [AmountInput](amount-input.md).
-- Not for a search box: Radix `TextField.Root` with an `aria-label` ([forms.md](../patterns/forms.md#field-set)).
+- The existing free-text fields (display name, group name and description). New fields use
+  `TextField` and `TextArea` from the [Field family](field.md) (#1009): the label above, a 48
+  box, the hint and error below and an invalid state. `TextInput` stays on Radix until the group
+  form moves (#1010), whose test pins the Radix field and the `n / max` counter.
+- Not for money: use [AmountField](field.md).
+- Not for a search box: [SearchField](field.md).
 
 ## Props
 
