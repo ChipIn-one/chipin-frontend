@@ -1,4 +1,4 @@
-import { Theme } from '@radix-ui/themes';
+import { AlertDialog, Theme } from '@radix-ui/themes';
 import { onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group, SelfUser } from 'api/chipin.types';
+import { usersKeys } from 'entities/users';
 import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { toTestGroup } from 'test/groupFixtures';
@@ -26,6 +27,7 @@ const translations: Record<string, string> = {
     'group:page.membersTab.you': 'You',
     'group:page.settings.copyLinkTitle': 'Copy invite link',
     'group:page.settings.inviteSection': 'INVITE',
+    'group:page.settings.kickMemberLabel': 'Kick {{name}}',
     'group:page.settings.membersSection': 'MEMBERS',
     'group:page.settings.settingsSection': 'SETTINGS',
     'group:page.settings.showQRSubtitle': 'Scan to join the group',
@@ -43,7 +45,8 @@ const translations: Record<string, string> = {
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string) => translations[key] ?? key,
+        t: (key: string, options?: { name?: string }) =>
+            (translations[key] ?? key).replace('{{name}}', options?.name ?? ''),
     }),
 }));
 
@@ -70,8 +73,26 @@ vi.mock('hooks/pwaHooks', () => ({
     }),
 }));
 
+const KICK_DIALOG_DESCRIPTION = 'Kick dialog';
+const kickDialogTitle = (name: string) => `Kick confirmation for ${name}`;
+
+// A Radix alert dialog like the real one, so a test proves the kick trigger opens it.
 vi.mock('components/modals/kick-group-member-alert-dialog', () => ({
-    KickGroupMemberAlertDialog: ({ children }: { children?: ReactNode }) => children,
+    KickGroupMemberAlertDialog: ({
+        children,
+        member,
+    }: {
+        children?: ReactNode;
+        member: { displayName: string };
+    }) => (
+        <AlertDialog.Root>
+            <AlertDialog.Trigger>{children}</AlertDialog.Trigger>
+            <AlertDialog.Content>
+                <AlertDialog.Title>{kickDialogTitle(member.displayName)}</AlertDialog.Title>
+                <AlertDialog.Description>{KICK_DIALOG_DESCRIPTION}</AlertDialog.Description>
+            </AlertDialog.Content>
+        </AlertDialog.Root>
+    ),
 }));
 
 vi.mock('components/modals/leave-group-alert-dialog', () => ({
@@ -282,4 +303,76 @@ test('GRP-050 hides the delete group action for a non-owner member', () => {
 
     expect(screen.queryByRole('button', { name: 'Remove group' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Leave group' })).toBeTruthy();
+});
+
+const bobSummary = {
+    id: 'user-2',
+    email: 'bob@example.com',
+    displayName: 'Bob',
+    picture: null,
+    createdAt: 1,
+    updatedAt: 1,
+};
+
+const groupWithBob: Group = {
+    ...group,
+    members: [
+        { user: ownerSummary, balancesByCurrency: {} },
+        { user: bobSummary, balancesByCurrency: {} },
+    ],
+};
+
+const kickBob = () => screen.getByRole('button', { name: 'Kick Bob' });
+
+// The owner is the signed-in user: `isUserOwner` compares the self user with the group creator.
+const signInAsOwner = () => {
+    mountAsUserClient().setQueryData(usersKeys.self(), owner);
+};
+
+test('GRP-044 the owner kicks another member with a DS icon button that opens the confirmation', async () => {
+    const user = userEvent.setup();
+    signInAsOwner();
+    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} />, { wrapper: Theme });
+
+    // DS IconButton (#1035): a native button, ghost, icon-only with the member's name as its name.
+    expect(kickBob().tagName).toBe('BUTTON');
+    expect(kickBob().getAttribute('type')).toBe('button');
+    expect(kickBob().getAttribute('data-variant')).toBe('ghost');
+    expect(kickBob().textContent).toBe('');
+    expect(screen.queryByRole('button', { name: 'Kick Alice' })).toBeNull();
+
+    await user.click(kickBob());
+
+    expect(
+        (await screen.findByRole('alertdialog')).textContent?.includes('Kick confirmation for Bob'),
+    ).toBe(true);
+});
+
+test('GRP-044 NET-006: offline, the kick button is disabled and opens nothing', async () => {
+    // The blocked button has `pointer-events: none`; click it anyway to prove it opens nothing.
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    signInAsOwner();
+    act(() => {
+        onlineManager.setOnline(false);
+    });
+    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} />, { wrapper: Theme });
+
+    expect(kickBob()).toHaveProperty('disabled', true);
+    await user.click(kickBob());
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('GRP-044 a member who is not the owner sees no kick buttons', () => {
+    signInAsOwner();
+    const memberGroup: Group = {
+        ...groupWithBob,
+        creator: bobSummary,
+        role: 'MEMBER',
+    };
+    render(<GroupSettingsTab group={toTestGroup(memberGroup)} />, { wrapper: Theme });
+
+    // The member list renders (Bob's row), so the missing button is the owner rule, not a gap.
+    expect(screen.getByText('Bob')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Kick / })).toBeNull();
 });

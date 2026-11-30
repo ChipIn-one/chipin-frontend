@@ -235,6 +235,7 @@
         "settings": {
             "inviteSection": "INVITE",
             "membersSection": "MEMBERS",
+            "kickMemberLabel": "Kick {{name}}",
             "settingsSection": "SETTINGS",
             "copyLinkTitle": "Copy invite link",
             "showQRTitle": "Show QR code",

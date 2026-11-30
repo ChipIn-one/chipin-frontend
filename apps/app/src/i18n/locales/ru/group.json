@@ -235,6 +235,7 @@
         "settings": {
             "inviteSection": "ПРИГЛАШЕНИЕ",
             "membersSection": "УЧАСТНИКИ",
+            "kickMemberLabel": "Исключить участника {{name}}",
             "settingsSection": "НАСТРОЙКИ",
             "copyLinkTitle": "Скопировать ссылку",
             "showQRTitle": "Показать QR-код",
