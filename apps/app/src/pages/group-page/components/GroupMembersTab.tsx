@@ -1,5 +1,5 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Badge, Button, Card, Flex, Text } from '@radix-ui/themes';
+import { useId } from 'react';
+import { Flex } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,7 +7,9 @@ import type { Group } from 'entities/groups';
 import { buildGroupInviteLink } from 'helpers/url';
 import { useSelfUser } from 'hooks/useSelfUser';
 
-import GroupRoleBadge from 'basics/GroupRoleBadge';
+import { Button } from 'basics/buttons';
+import { List, ListSection, SectionHeader } from 'basics/list';
+import { MemberRow } from 'components/list-rows';
 
 interface Props {
     group: Group;
@@ -17,60 +19,39 @@ const GroupMembersTab = ({ group }: Props) => {
     const { t } = useTranslation('group');
     const user = useSelfUser();
     const inviteLink = buildGroupInviteLink({ inviteToken: group.inviteToken });
+    const titleId = useId();
 
     return (
         <Flex direction="column" gap="2">
-            {group.members.map(member => {
-                const isCurrentUser = member.user.id === user?.id;
-                const isOwner = member.user.id === group.creator.id;
-
-                return (
-                    <Card key={member.user.id} size="2">
-                        <Flex align="center" justify="between" gap="3">
-                            <Flex align="center" gap="3">
-                                <Avatar
-                                    size="3"
-                                    radius="full"
-                                    src={member.user.picture || ''}
-                                    alt={member.user.displayName}
-                                    fallback={member.user.displayName?.charAt(0)}
-                                />
-                                <Flex direction="column" gap="1">
-                                    <Flex align="center" gap="2">
-                                        <Text weight="medium" size="2">
-                                            {member.user.displayName}
-                                        </Text>
-                                        <GroupRoleBadge isOwner={isOwner} />
-                                        {isCurrentUser && (
-                                            <Badge
-                                                size="1"
-                                                color={PROP_COLOR.accent}
-                                                variant="soft"
-                                            >
-                                                {t('page.membersTab.you')}
-                                            </Badge>
-                                        )}
-                                    </Flex>
-                                    <Text size="1" color={PROP_COLOR.neutral} truncate>
-                                        {member.user.email}
-                                    </Text>
-                                </Flex>
-                            </Flex>
-                        </Flex>
-                    </Card>
-                );
-            })}
+            <ListSection aria-labelledby={titleId}>
+                <SectionHeader
+                    id={titleId}
+                    title={t('page.membersTab.title', { count: group.members.length })}
+                />
+                <List dividerInset="leading">
+                    {group.members.map(member => (
+                        <MemberRow
+                            key={member.user.id}
+                            user={member.user}
+                            isOwner={member.user.id === group.creator.id}
+                            isCurrentUser={member.user.id === user?.id}
+                            description={member.user.email}
+                        />
+                    ))}
+                </List>
+            </ListSection>
 
             {inviteLink && (
-                <Button variant="ghost" color={PROP_COLOR.neutral} size="2" mt="2" asChild>
-                    <a href={inviteLink} target="_blank" rel="noreferrer">
-                        <UserPlusIcon size={16} />
-                        {t('page.membersTab.invitePeople')}
-                    </a>
-                </Button>
+                <Flex direction="column" mt="2">
+                    <Button variant="tertiary" size="sm" leadingIcon={<UserPlusIcon />} asChild>
+                        <a href={inviteLink} target="_blank" rel="noreferrer">
+                            {t('page.membersTab.invitePeople')}
+                        </a>
+                    </Button>
+                </Flex>
             )}
         </Flex>
     );
 };
 
-export default GroupMembersTab;
+export { GroupMembersTab };

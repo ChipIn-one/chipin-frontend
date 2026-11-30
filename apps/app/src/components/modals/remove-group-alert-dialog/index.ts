@@ -1,3 +1,3 @@
-import RemoveGroupAlertDialog from './RemoveGroupAlertDialog';
+import { RemoveGroupAlertDialog } from './RemoveGroupAlertDialog';
 
 export { RemoveGroupAlertDialog };

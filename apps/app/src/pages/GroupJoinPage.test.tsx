@@ -4,11 +4,11 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { ROUTES } from 'constants/routes';
 import { clearLocalUserIdentity } from 'helpers/localStorage';
+import { toast } from 'helpers/toast';
 import { i18n } from 'i18n';
 import { useAuthStore } from 'store/authStore';
 import { loadSelfUserForSession, resetSessionSelfLoad } from 'store/sessionUser';
@@ -34,7 +34,7 @@ vi.mock('components/modals/auth-modal', () => ({
     AuthModal: () => <div data-testid="auth-modal" />,
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 
@@ -306,7 +306,7 @@ test('releases the loading state but does not navigate after the auth session ch
         })
         .then(() =>
             waitFor(() => {
-                expect(joinButton().hasAttribute('disabled')).toBe(false);
+                expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
             }),
         )
         .then(() => {
@@ -335,7 +335,7 @@ test('opening another invite on the same page starts from the ready screen', () 
         .then(() => {
             expect(currentRoute()).toBe(`${ROUTES.GROUP_JOIN}/${OTHER_INVITE_TOKEN}`);
             expect(screen.getByRole('heading', { name: i18n.t('group:join.title') })).toBeTruthy();
-            expect(joinButton().hasAttribute('disabled')).toBe(false);
+            expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
         });
 });
 
@@ -407,20 +407,46 @@ test('GRP-030 the join button waits for the session, then joins', async () => {
 
     const { rerender } = render(renderOnClient(createTestQueryClient(), 'anonymous'));
 
-    // The regression guard is `disabled`: on master the button was enabled, and the click was
-    // refused before any request, so the no-request check below passes there too.
-    expect(joinButton().hasAttribute('disabled')).toBe(true);
+    // The regression guard is the busy, `aria-disabled` state: on master the button was enabled,
+    // and the click was refused before any request, so the no-request check below passes there
+    // too. A loading DS Button keeps the focus, so it is `aria-disabled`, not natively disabled.
+    expect(joinButton().getAttribute('aria-disabled')).toBe('true');
+    expect(joinButton().getAttribute('aria-busy')).toBe('true');
     await user.click(joinButton());
     expect(mocks.joinGroup).not.toHaveBeenCalled();
 
     rerender(renderOnClient(userClient, 'user-1'));
 
-    expect(joinButton().hasAttribute('disabled')).toBe(false);
+    expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
     await user.click(joinButton());
     await waitFor(() => {
         expect(currentRoute()).toBe(`${ROUTES.GROUP}/group-1`);
     });
     expect(mocks.joinGroup).toHaveBeenCalledTimes(1);
+});
+
+test('GRP-030 the loading join button cannot be activated by keyboard', async () => {
+    const user = userEvent.setup();
+    mountAsUserClient();
+
+    render(renderOnClient(createTestQueryClient(), 'anonymous'));
+
+    // The DS loading contract: busy and `aria-disabled`, but not natively disabled, so the button
+    // keeps the focus and Enter/Space reach it. Two guards refuse them: the DS Button (its own
+    // keyboard test is in Button.test.tsx) and the `waiting` confirm in useInviteConfirmation.
+    const button = joinButton();
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.hasAttribute('disabled')).toBe(false);
+
+    act(() => {
+        button.focus();
+    });
+    expect(document.activeElement).toBe(button);
+
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(mocks.joinGroup).not.toHaveBeenCalled();
 });
 
 test('GRP-030 a failed first-sign-in account load shows an error whose Retry loads it again', async () => {

@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Card, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
@@ -10,6 +10,7 @@ import { useSelfUser } from 'hooks/useSelfUser';
 import { abs, fromUnits, isZero, negate, sign, sub } from 'shared/money';
 
 import { Amount, LedgerScopeBadge } from 'basics';
+import { Card } from 'basics/card';
 
 import { EventIcon } from '../activity-event/EventIcon';
 
@@ -19,9 +20,11 @@ import styles from './EventExpense.module.css';
 
 interface Props {
     event: ExpenseActivityEvent;
+    /** The activity page to open; the whole card becomes the link. */
+    to?: string;
 }
 
-const EventExpense = ({ event }: Props) => {
+const EventExpense = ({ event, to }: Props) => {
     const { t } = useTranslation('activity');
     const user = useSelfUser();
     const { groupId: routeGroupId } = useParams<{ groupId: string }>();
@@ -42,76 +45,83 @@ const EventExpense = ({ event }: Props) => {
     const description = event.metadata.description;
     const reversedClassName = isReversed ? styles.reversed : undefined;
 
-    return (
-        <Card size="1" mb="2" data-interactive-card>
-            <Flex justify="between" align="center" gap="3">
-                <Flex direction="column" gap="1" minWidth="0" flexGrow="1">
-                    <Flex gap="3" align="center" minWidth="0">
-                        <EventIcon event={event} isActorInText={isReversed}>
-                            <ExpenseIcon
-                                action={event.action}
-                                category={event.metadata.category}
-                                subcategory={event.metadata.subcategory}
-                                hasCurrentUser={Boolean(user)}
-                                isCurrentUserPayer={isCurrentUserPayer}
-                            />
-                        </EventIcon>
-                        <Flex direction="column" align="start" gap="1">
-                            {description ? (
-                                <Text size="3" weight="medium" className={reversedClassName}>
-                                    {description}
-                                </Text>
-                            ) : null}
-
-                            <Text size="2" color={PROP_COLOR.neutral} className={reversedClassName}>
-                                {t('event.paidAmount', {
-                                    payer: isCurrentUserPayer
-                                        ? t('event.you')
-                                        : event.metadata.payerDisplayName,
-                                })}{' '}
-                                <Amount
-                                    className={reversedClassName}
-                                    value={legacyAmountFromMoney(amount)}
-                                    tokenCode={amount.currency}
-                                    type="summary"
-                                />
+    const body = (
+        <Flex justify="between" align="center" gap="3">
+            <Flex direction="column" gap="1" minWidth="0" flexGrow="1">
+                <Flex gap="3" align="center" minWidth="0">
+                    <EventIcon event={event} isActorInText={isReversed}>
+                        <ExpenseIcon
+                            action={event.action}
+                            category={event.metadata.category}
+                            subcategory={event.metadata.subcategory}
+                            hasCurrentUser={Boolean(user)}
+                            isCurrentUserPayer={isCurrentUserPayer}
+                        />
+                    </EventIcon>
+                    <Flex direction="column" align="start" gap="1">
+                        {description ? (
+                            <Text size="3" weight="medium" className={reversedClassName}>
+                                {description}
                             </Text>
-                            {isReversed ? (
-                                <Text size="2" color={PROP_COLOR.neutral}>
-                                    {t('event.expenseReversedDescription', {
-                                        actor: event.actorSnapshot.displayName,
-                                    })}
-                                </Text>
-                            ) : null}
-                        </Flex>
+                        ) : null}
+
+                        <Text size="2" color={PROP_COLOR.neutral} className={reversedClassName}>
+                            {t('event.paidAmount', {
+                                payer: isCurrentUserPayer
+                                    ? t('event.you')
+                                    : event.metadata.payerDisplayName,
+                            })}{' '}
+                            <Amount
+                                className={reversedClassName}
+                                value={legacyAmountFromMoney(amount)}
+                                tokenCode={amount.currency}
+                                type="summary"
+                            />
+                        </Text>
+                        {isReversed ? (
+                            <Text size="2" color={PROP_COLOR.neutral}>
+                                {t('event.expenseReversedDescription', {
+                                    actor: event.actorSnapshot.displayName,
+                                })}
+                            </Text>
+                        ) : null}
                     </Flex>
                 </Flex>
-
-                <Flex direction="column" gap="1" align="end" flexShrink="0" maxWidth="50%">
-                    {isZero(userExpenseDebt) ? null : (
-                        <>
-                            <Text className={reversedClassName} color={debtColor} size="1">
-                                {t(isUserLender ? 'event.youLent' : 'event.youBorrowed')}
-                            </Text>
-                            <Text className={reversedClassName} color={debtColor} size="2">
-                                <Amount
-                                    className={reversedClassName}
-                                    value={legacyAmountFromMoney(abs(userExpenseDebt))}
-                                    tokenCode={amount.currency}
-                                    precision={2}
-                                    type="summary"
-                                />
-                            </Text>
-                        </>
-                    )}
-                    <LedgerScopeBadge
-                        groupId={event.metadata.groupId ?? null}
-                        groupName={event.metadata.groupName ?? null}
-                        currentGroupId={routeGroupId}
-                    />
-                </Flex>
             </Flex>
+
+            <Flex direction="column" gap="1" align="end" flexShrink="0" maxWidth="50%">
+                {isZero(userExpenseDebt) ? null : (
+                    <>
+                        <Text className={reversedClassName} color={debtColor} size="1">
+                            {t(isUserLender ? 'event.youLent' : 'event.youBorrowed')}
+                        </Text>
+                        <Text className={reversedClassName} color={debtColor} size="2">
+                            <Amount
+                                className={reversedClassName}
+                                value={legacyAmountFromMoney(abs(userExpenseDebt))}
+                                tokenCode={amount.currency}
+                                precision={2}
+                                type="summary"
+                            />
+                        </Text>
+                    </>
+                )}
+                <LedgerScopeBadge
+                    groupId={event.metadata.groupId ?? null}
+                    groupName={event.metadata.groupName ?? null}
+                    currentGroupId={routeGroupId}
+                />
+            </Flex>
+        </Flex>
+    );
+
+    // The whole card is the link to the activity page (#1012 Card), or a static card.
+    return to ? (
+        <Card as="link" to={to} className={styles.card}>
+            {body}
         </Card>
+    ) : (
+        <Card className={styles.card}>{body}</Card>
     );
 };
 

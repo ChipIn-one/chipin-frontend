@@ -12,16 +12,19 @@ badge. Approved design: ChipIn-one/chipin-frontend#1037 (canvas "Short logo, hor
 Three forward-leaning rounded pills that form a C: green top and bottom, gold in the middle. The
 sources live only in `packages/tokens/assets/` (viewBox `0 0 100 100`):
 
-| Asset                | Geometry                                                                                                                                           | Use                                                                              |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `logo.svg`           | `translate(8.4 0) skewX(-12)`; pills h 18 r 9: top x 32-84 yc 28, middle x 16-62 yc 50, bottom x 32-84 yc 72                                       | The mark above 32 px (site header, OG image, app icons)                          |
-| `logo-small.svg`     | Pixel-snapped small master: `translate(10.6 0) skewX(-12)`; pills h 25 r 12.5: top x 34-80 yc 18.75, middle x 14-56 yc 50, bottom x 34-80 yc 81.25 | The mark at 32 px or smaller (this lockup, the site footer)                      |
-| `favicon.svg`        | The small master with fixed fills; the gold switches under `prefers-color-scheme: dark`                                                            | Browser tab icon (app and site), the source of `favicon.ico` (16, 32 and 48 px)  |
-| `app-icon.svg`       | Full-bleed green tile, the main mark white + on-dark gold at 58% (`translate(21 21) scale(0.58)`)                                                  | PWA icons 64/192/512 and the Android maskable 512 (inside the 66 dp safe circle) |
-| `app-icon-apple.svg` | The same tile at 62% (`translate(19 19) scale(0.62)`)                                                                                              | iOS `apple-touch-icon-180x180.png`                                               |
+| Asset                | Geometry                                                                                                                                           | Use                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `logo.svg`           | `translate(8.4 0) skewX(-12)`; pills h 18 r 9: top x 32-84 yc 28, middle x 16-62 yc 50, bottom x 32-84 yc 72                                       | The mark above 24 px (this lockup and the site header at 40 px, the site footer at 28 px, OG image, app icons) |
+| `logo-small.svg`     | Pixel-snapped small master: `translate(10.6 0) skewX(-12)`; pills h 25 r 12.5: top x 34-80 yc 18.75, middle x 14-56 yc 50, bottom x 34-80 yc 81.25 | The mark at 24 px or smaller only (#1040)                                                                      |
+| `favicon.svg`        | The small master with fixed fills; the gold switches under `prefers-color-scheme: dark`                                                            | Browser tab icon (app and site), the source of `favicon.ico` (16, 32 and 48 px)                                |
+| `app-icon.svg`       | Full-bleed green tile, the main mark white + on-dark gold at 58% (`translate(21 21) scale(0.58)`)                                                  | PWA icons 64/192/512 and the Android maskable 512 (inside the 66 dp safe circle)                               |
+| `app-icon-apple.svg` | The same tile at 62% (`translate(19 19) scale(0.62)`)                                                                                              | iOS `apple-touch-icon-180x180.png`                                                                             |
+| `banners/*.svg`      | `logo.svg` in the [tagline lockup](#tagline-lockup), text outlined                                                                                 | OG image, X header, Google Play feature graphic (#1043)                                                        |
 
-- **The ≤32 px rule:** at 32 px or smaller use `logo-small.svg` (or `favicon.svg`); the plain
-  mark reads as "≡" there.
+- **The ≤24 px rule (#1040, was ≤32 px):** the small master `logo-small.svg` (or `favicon.svg`) is
+  only for 24 px and below, where the plain mark reads as "≡"; above 24 px always use `logo.svg`,
+  so the app and the site show one mark. The exception: the favicon files (`favicon.svg`,
+  `favicon.ico` at 16, 32 and 48 px) use the small master at every size.
 - **Optical centring:** the main mark uses `translate(8.4 0)`, not the `10.6` of the Issue: the
   owner's correction of 2026-11-29 puts the skewed ink (bbox and centroid) at x = 50. The small
   master keeps `10.6`.
@@ -56,12 +59,73 @@ Owner decision of 2026-11-29.
 
 - **The tagline** always stands next to the logo, in English in every locale; it is never
   translated.
+- **Text and image (#1043):** text uses keep the full tagline "Chip in, win-win." (the PWA
+  description, meta, store text, bios). The image lockup shows only "win-win." under "ChipIn"
+  ([Tagline lockup](#tagline-lockup)); no image says "Chip in, win-win.".
 - **The landing line** is landing copy (`landing.json`, #217), not app code.
 - **SEO titles and descriptions stay keyword-based** (for example "Split shared expenses without
   the spreadsheet"); the tagline does not replace them.
-- **Where the tagline goes:** OG and share previews (`apps/site/src/assets/og-image.svg`), the
-  store listing row, the PWA manifest `description` (`apps/app/pwa.config.ts`), social bios and the
-  ad end card.
+- **Where the tagline goes:** OG and share previews (`apps/site/src/assets/og-image.svg`, the
+  tagline lockup with "win-win."), the store listing row, the PWA manifest `description`
+  (`apps/app/pwa.config.ts`), social bios and the ad end card.
+
+## Tagline lockup
+
+Owner decision of 2026-11-29 (#1043, logo canvas v18): lockup B. The mark, then "Chip" + "In",
+then "win-win." on a second row, flush right with the right edge of "In". Lockup A (the tagline
+starting under "In") was rejected.
+
+Sizes, from the wordmark size `fs` (CSS px, rounded to whole px):
+
+| Part             | Size                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------- |
+| Wordmark         | `fs`, bold, line height 1.1, letter spacing -0.03em                                   |
+| Tagline          | `0.36 × fs`, weight 600, line height 1.2; row gap `max(3, 0.10 × fs)`                 |
+| Mark, horizontal | `1.42 × fs`, gap `0.26 × fs`; centred on the "ChipIn" row, the tagline hangs below it |
+| Mark, stacked    | `2.47 × fs` above the text, gap `0.18 × fs`                                           |
+| Minimum          | wordmark 32 px, tagline 12 px; below that drop the tagline (the short logo)           |
+
+Colours (`BRAND_BANNER_COLORS` and `BRAND_MARK_COLORS` in `@chipin/tokens/theme`):
+
+| Theme | Ground    | "Chip"    | "In"      | Tagline   | Gold pill |
+| ----- | --------- | --------- | --------- | --------- | --------- |
+| Light | `#F2F6EF` | `#111210` | `#009C4F` | `#4F554D` | `#B88300` |
+| Dark  | `#111210` | `#FFFFFF` | `#009C4F` | `#B4BAB1` | `#F5B700` |
+
+Mono: one colour for every part, `#111210` on light grounds, `#FFFFFF` on dark grounds.
+
+Contrast (WCAG 2.x): tagline `#4F554D` on `#F2F6EF` 7.01:1, `#B4BAB1` on `#111210` 9.48:1. Gold
+`#B88300` on `#F2F6EF` 3.06:1 (over the 3:1 of 1.4.11; logos are exempt from 1.4.3 and 1.4.11
+anyway, so the gold stays), `#F5B700` on `#111210` 10.43:1.
+
+The canvas draws the lockup in the system UI font. The exported assets outline the text from
+Inter (SIL OFL 1.1, bold for the wordmark, 600 for the tagline) with the same layout, so every OS
+renders them the same; the SVGs hold only paths (no `<text>`, no `font-family`).
+
+Exported banners (`packages/tokens/assets/banners/`, an SVG source and a PNG each, light and
+dark; regenerate a PNG with the sharp one-liner in the SVG's first comment):
+
+| File                        | Pixels   | Use                                                |
+| --------------------------- | -------- | -------------------------------------------------- |
+| `og-light`, `og-dark`       | 1200×630 | OG image                                           |
+| `x-header-light`, `-dark`   | 1500×500 | X (Twitter) profile header                         |
+| `store-light`, `store-dark` | 1024×500 | Google Play feature graphic (24-bit PNG, no alpha) |
+
+- `og-light.svg` and `og-light.png` are byte copies of `apps/site/src/assets/og-image.svg` and
+  `apps/site/public/og-image.png` (tested), so the one-liner in that SVG's comment writes the site
+  PNG. OG and X PNGs are palette PNGs; the store PNGs are truecolour without alpha, as Google Play
+  requires.
+- Regenerate every SVG and PNG with `packages/tokens/scripts/gen-banners.mjs` (a manual tool; it
+  outlines Inter 4.0 from `@fontsource/inter@5.1.0` and takes the colours from `theme.ts`), from
+  the repo root:
+  `npm i --no-save opentype.js@1.3.4 @fontsource/inter@5.1.0 && node packages/tokens/scripts/gen-banners.mjs .`
+
+- The wordmark size is 44 (OG), 42 (X) and 40 (store) canvas px, ×2.5 in the export; the lockup
+  is centred. OG and X have the mark as a 9% green watermark bleeding off a corner; the store
+  graphic has none.
+- The site serves only the OG image. The owner uploads the X header and the store graphic by hand.
+- Google Play draws a play button in the centre of the feature graphic if a promo video is
+  attached.
 
 ## When to use
 
@@ -69,7 +133,7 @@ Owner decision of 2026-11-29.
 - **App bar rule:** the top-left of the app bar always shows the lockup (mark + wordmark), at
   every width; never the bare mark. This replaces the #971 rule "below `sm` only the name hides".
 - The site (`apps/site`) does not need the mode: it uses `@chipin/tokens/assets/logo.svg` (header,
-  40 px) and `logo-small.svg` (footer, 28 px) as `<img>`.
+  40 px; footer, 28 px) as `<img>`.
 - Switching mode: `ViewModeSwitch`; this component only shows it.
 
 ## Props
@@ -81,10 +145,10 @@ Source: [`components/mode-logotype/ModeLogotype.tsx`](../../../apps/app/src/comp
 | `isSoloMode`         | `boolean` | required | Solo (violet) or group (grass) badge     |
 | `isModeBadgeVisible` | `boolean` | `true`   | Show the mode badge next to the wordmark |
 
-Layout: the mark at 32 px (`logo-small.svg`), the wordmark "Chip" (`--cp-text-primary`) + "In"
-(`--cp-brand-mark-green`) in bold Radix `Text size="6"`, then the badge. The mode signal is only
-the badge (`PROP_COLOR.solo` violet or `PROP_COLOR.accent` grass); the mark and the wordmark keep
-the brand colours in both modes.
+Layout: the mark at 40 px (`logo.svg`, the site header size, #1040), the wordmark "Chip"
+(`--cp-text-primary`) + "In" (`--cp-brand-mark-green`) in bold Radix `Text size="6"`, then the
+badge. The mode signal is only the badge (`PROP_COLOR.solo` violet or `PROP_COLOR.accent` grass);
+the mark and the wordmark keep the brand colours in both modes.
 
 ## States
 

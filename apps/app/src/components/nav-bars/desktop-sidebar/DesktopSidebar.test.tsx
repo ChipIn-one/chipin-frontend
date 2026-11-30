@@ -16,7 +16,7 @@ import '@radix-ui/themes/styles.css';
 
 import 'i18n/index';
 
-vi.mock('@chipin/tokens/assets/logo-small.svg?react', () => ({
+vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
     default: () => <svg aria-hidden />,
 }));
 
@@ -122,6 +122,28 @@ test('renders Group branding for a non-admin with stale Solo state', () => {
     expect(screen.getByRole('link', { name: `${PROJECT_NAME} Group` })).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Group mode' })).toBeNull();
 });
+
+test.each([APP_MODES.GROUP, APP_MODES.SOLO])(
+    'renders the same profile button, without a mode variant, in %s mode (#1035)',
+    appMode => {
+        useUiPrefsStore.setState({ appMode });
+        seedSelfUser({ ...user, role: 'ADMIN' });
+
+        render(
+            <MemoryRouter initialEntries={['/dashboard']}>
+                <Theme>
+                    <DesktopSidebar />
+                </Theme>
+            </MemoryRouter>,
+        );
+
+        const profileButton = screen.getByRole('button', { name: /Alex.*user@example\.com/i });
+
+        expect(profileButton.dataset.variant).toBe('secondary');
+        expect(profileButton.closest('[data-solo-mode]')).toBeNull();
+        expect(profileButton.className).not.toMatch(/solo/i);
+    },
+);
 
 test('shows the developer menu for an admin', () => {
     seedSelfUser({ ...user, role: 'ADMIN' });

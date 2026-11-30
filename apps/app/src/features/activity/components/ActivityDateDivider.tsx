@@ -6,7 +6,7 @@ import type { BalanceEntry } from 'api/chipin.raw.types';
 import { legacyPartitionEntries } from 'entities/balance';
 import { formatActivityDateDivider } from 'helpers/time';
 
-import { BalanceSummaryText } from 'basics';
+import { BalanceText } from 'basics/balance-text';
 
 interface Props {
     createdAt: number;
@@ -32,11 +32,7 @@ const ActivityDateDivider = ({ createdAt, summary }: Props) => {
             </Box>
 
             {summary.length > 0 && (
-                <BalanceSummaryText
-                    balances={legacyPartitionEntries(summary)}
-                    size="1"
-                    align="right"
-                />
+                <BalanceText {...legacyPartitionEntries(summary)} size="caption" align="end" />
             )}
         </Flex>
     );

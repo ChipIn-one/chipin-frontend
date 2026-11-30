@@ -1,20 +1,19 @@
-import { Theme } from '@radix-ui/themes';
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
 import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
+import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
-import CreateUpdateGroupModal from './CreateUpdateGroupModal';
+import { CreateUpdateGroupModal } from './CreateUpdateGroupModal';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -23,7 +22,7 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn() },
 }));
 
@@ -70,6 +69,17 @@ const answer = (write: () => Promise<Group>): Promise<Response> =>
         () => HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status: 500 }),
     );
 const OPEN_MODAL_LABEL = 'Open group modal';
+// The PhotoField file input is named by its label and "Add photo" (the mocked t returns keys).
+const COVER_INPUT_NAME = 'modal.cover.label field.photo.add';
+
+/** The cover file input: the whole empty box, or the hidden one behind Change. */
+const coverInput = (): HTMLInputElement => {
+    const input = document.querySelector('input[type="file"]');
+    if (!(input instanceof HTMLInputElement)) {
+        throw new Error('cover file input not found');
+    }
+    return input;
+};
 
 const LocationProbe = () => {
     const location = useLocation();
@@ -131,18 +141,36 @@ afterEach(() => {
     useAuthStore.setState({ status: 'unknown' });
 });
 
-test('hides the cover preview until a file is selected in create mode', () => {
+test('#1010 opens New group titled, with the close control and one primary, no Cancel', () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    return user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL })).then(() => {
+        expect(screen.getByRole('dialog', { name: 'modal.titleCreate' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'buttons.close' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'common:buttons.createGroup' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'buttons.cancel' })).toBeNull();
+    });
+});
+
+test('#1009 New group starts with the empty PhotoField above the name, no preview', () => {
     const interaction = userEvent.setup();
 
     renderModal('create');
 
     return interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL })).then(() => {
         const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
-        const coverPicker = screen.getByLabelText('modal.cover.pickerLabel');
+        const coverPicker = screen.getByLabelText(COVER_INPUT_NAME);
 
         expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
+        expect(screen.getByText('modal.cover.label')).toBeTruthy();
         expect(coverPicker.getAttribute('accept')).toBe(IMAGE_FILE_ACCEPT);
-        expect(nameInput.closest('.rt-TextFieldRoot')?.contains(coverPicker)).toBe(false);
+        // The cover field is its own field at the top of the form, not inside the name field.
+        expect(
+            coverPicker.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).not.toBe(0);
+        expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
     });
 });
 
@@ -158,15 +186,17 @@ test('#966 GRP-002 shows the required group name message below the field after i
     expect(screen.queryByText('modal.fields.nameRequired')).toBeNull();
     await interaction.tab();
 
+    const alert = screen.getByRole('alert');
     const message = screen.getByText('modal.fields.nameRequired');
-    expect(message.getAttribute('role')).toBe('alert');
+    expect(alert.textContent).toBe('modal.fields.nameRequired');
     expect(nameInput.getAttribute('aria-invalid')).toBe('true');
     expect(nameInput.getAttribute('aria-describedby')).toBe(message.id);
     expect(message.compareDocumentPosition(nameInput)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 
     await interaction.type(nameInput, 'Trip');
     expect(screen.queryByText('modal.fields.nameRequired')).toBeNull();
-    expect(nameInput.getAttribute('aria-invalid')).toBe('false');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(nameInput.getAttribute('aria-invalid')).toBeNull();
     expect(nameInput.getAttribute('aria-describedby')).toBeNull();
 });
 
@@ -183,7 +213,7 @@ test('reveals an optional description in create mode', () => {
                 name: 'modal.fields.addDescription',
             });
 
-            expect(descriptionButton.classList.contains('rt-variant-outline')).toBe(true);
+            expect(descriptionButton.dataset.variant).toBe('secondary');
             expect(
                 descriptionButton.querySelector('[data-expanded]')?.getAttribute('data-expanded'),
             ).toBe('false');
@@ -202,7 +232,7 @@ test('reveals an optional description in create mode', () => {
             });
 
             expect(descriptionInput.getAttribute('maxlength')).toBe('160');
-            expect(screen.getByText('0 / 160')).toBeTruthy();
+            expect(screen.getByText('0/160')).toBeTruthy();
         });
 });
 
@@ -215,7 +245,7 @@ test('GRP-002: the group name input allows 100 characters', () => {
         const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
 
         expect(nameInput.getAttribute('maxlength')).toBe('100');
-        expect(screen.getByText('0 / 100')).toBeTruthy();
+        expect(screen.getByText('0/100')).toBeTruthy();
     });
 });
 
@@ -260,7 +290,7 @@ test('GRP-002: caps a 101-character group name at 100 characters', () => {
                 'value',
                 'b'.repeat(100),
             );
-            expect(screen.getByText('100 / 100')).toBeTruthy();
+            expect(screen.getByText('100/100')).toBeTruthy();
         });
 });
 
@@ -277,18 +307,19 @@ test('GRP-002: update accepts a name up to 100 characters and caps it there', ()
         .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
         .then(() => {
             expect(nameInput()).toHaveProperty('value', existingName);
-            expect(nameInput().getAttribute('aria-invalid')).toBe('false');
-            expect(screen.getByText('99 / 100')).toBeTruthy();
+            // #1025: no error and no aria-invalid on open.
+            expect(nameInput().getAttribute('aria-invalid')).toBeNull();
+            expect(screen.getByText('99/100')).toBeTruthy();
             return interaction.type(nameInput(), 'd');
         })
         .then(() => {
             expect(nameInput()).toHaveProperty('value', `${existingName}d`);
-            expect(screen.getByText('100 / 100')).toBeTruthy();
+            expect(screen.getByText('100/100')).toBeTruthy();
             return interaction.paste('efg');
         })
         .then(() => {
             expect(nameInput()).toHaveProperty('value', `${existingName}d`);
-            expect(screen.getByText('100 / 100')).toBeTruthy();
+            expect(screen.getByText('100/100')).toBeTruthy();
             return interaction.click(
                 screen.getByRole('button', { name: 'common:buttons.saveGroup' }),
             );
@@ -350,21 +381,69 @@ test('shows the description textarea immediately in update mode when it is empty
     });
 });
 
-test('keeps the cover picker in the field row when the update cover is null', () => {
+test('#1009 Edit group without a cover opens with the empty, enabled PhotoField', () => {
     const interaction = userEvent.setup();
     const groupWithoutCover = { ...group, coverUrl: null } satisfies Group;
 
     renderModal('update', groupWithoutCover);
 
     return interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL })).then(() => {
-        const picker = screen.getByLabelText('modal.cover.pickerLabel');
+        const picker = screen.getByLabelText(COVER_INPUT_NAME);
 
-        // `position: absolute` comes from the CSS Module on this state (jsdom does not apply it).
-        expect(picker.parentElement?.getAttribute('data-overlay')).toBe('false');
-        // Radix styles any `[data-disabled]` button as disabled: the enabled picker has none.
-        expect(picker.parentElement?.hasAttribute('data-disabled')).toBe(false);
-        expect(picker.parentElement?.getAttribute('data-unavailable')).toBe('false');
+        expect(picker).toHaveProperty('disabled', false);
+        expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'field.photo.change' })).toBeNull();
     });
+});
+
+test('#1009 Edit group with a cover shows the preview with Change; Remove only for a new pick', async () => {
+    const interaction = userEvent.setup();
+    const file = new File(['cover'], 'cover.png', { type: 'image/png' });
+
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
+    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
+        'src',
+        group.coverUrl,
+    );
+    expect(screen.getByRole('button', { name: 'field.photo.change' })).toBeTruthy();
+    // There is no API to delete a saved cover: Remove shows only for a picked file.
+    expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
+
+    await interaction.upload(coverInput(), file);
+    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
+    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
+        'src',
+        'blob:group-cover-preview',
+    );
+
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.remove' }));
+    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
+    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
+        'src',
+        group.coverUrl,
+    );
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:group-cover-preview');
+    expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
+});
+
+test('#1009 Remove drops the picked cover of a New group back to the empty field', async () => {
+    const interaction = userEvent.setup();
+
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(
+        coverInput(),
+        new File(['cover'], 'cover.webp', { type: 'image/webp' }),
+    );
+
+    expect(screen.getByRole('button', { name: 'field.photo.change' })).toBeTruthy();
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.remove' }));
+
+    expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
+    expect(screen.getByLabelText(COVER_INPUT_NAME)).toBeTruthy();
 });
 
 test('creates a group before uploading the selected cover and closes after both succeed', () => {
@@ -387,7 +466,7 @@ test('creates a group before uploading the selected cover and closes after both 
     return interaction
         .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
         .then(() => {
-            expect(screen.getByLabelText('modal.cover.pickerLabel').getAttribute('accept')).toBe(
+            expect(screen.getByLabelText(COVER_INPUT_NAME).getAttribute('accept')).toBe(
                 IMAGE_FILE_ACCEPT,
             );
             return interaction.type(
@@ -395,7 +474,7 @@ test('creates a group before uploading the selected cover and closes after both 
                 'New Trip',
             );
         })
-        .then(() => interaction.upload(screen.getByLabelText('modal.cover.pickerLabel'), file))
+        .then(() => interaction.upload(coverInput(), file))
         .then(() => {
             fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
             expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
@@ -424,14 +503,15 @@ test('creates a group before uploading the selected cover and closes after both 
                 expect(uploadGroupCover).toHaveBeenCalledWith(group.id);
                 expect(screen.getByTestId('location').textContent).toBe('/dashboard');
                 expect(screen.getByRole('dialog')).toBeTruthy();
-                expect(screen.getByText(/^modal\.cover\.progress:\d+$/)).toBeTruthy();
+                // #1009 uploading: the PhotoField shows the percent and hides Change and Remove.
+                expect(screen.getByText(/^field\.photo\.progress:\d+$/)).toBeTruthy();
+                expect(screen.queryByRole('button', { name: 'field.photo.change' })).toBeNull();
                 expect(screen.getByRole('button', { name: 'buttons.close' })).toHaveProperty(
                     'disabled',
                     true,
                 );
-                expect(
-                    screen.getByRole('button', { name: 'common:buttons.cancel' }),
-                ).toHaveProperty('disabled', true);
+                // #1010: the close control is the only exit; there is no Cancel to disable.
+                expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
                 expect(screen.getByPlaceholderText('modal.fields.namePlaceholder')).toHaveProperty(
                     'disabled',
                     true,
@@ -496,10 +576,12 @@ test('rejects an unsupported cover before updating a group', () => {
                 'src',
                 group.coverUrl,
             );
-            return interaction.upload(screen.getByLabelText('modal.cover.pickerLabel'), file);
+            return interaction.upload(coverInput(), file);
         })
         .then(() => {
-            expect(screen.getByText('modal.cover.errors.unsupportedType')).toBeTruthy();
+            expect(screen.getByRole('alert').textContent).toBe(
+                'field.photo.errors.unsupportedType',
+            );
             expect(updateGroup).not.toHaveBeenCalled();
             expect(uploadGroupCover).not.toHaveBeenCalled();
         });
@@ -574,7 +656,7 @@ test('updates group fields before uploading a newly selected cover', () => {
 
     return interaction
         .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
-        .then(() => interaction.upload(screen.getByLabelText('modal.cover.pickerLabel'), file))
+        .then(() => interaction.upload(coverInput(), file))
         .then(() =>
             interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' })),
         )
@@ -607,7 +689,7 @@ test('locks created group details while retrying a failed cover upload', () => {
                 createdGroup.name,
             ),
         )
-        .then(() => interaction.upload(screen.getByLabelText('modal.cover.pickerLabel'), file))
+        .then(() => interaction.upload(coverInput(), file))
         .then(() =>
             interaction.click(screen.getByRole('button', { name: 'common:buttons.createGroup' })),
         )
@@ -622,6 +704,10 @@ test('locks created group details while retrying a failed cover upload', () => {
                     true,
                 );
                 expect(screen.getByRole('button', { name: 'modal.cover.retry' })).toBeTruthy();
+                // The upload failure stays in the cover field; the group exists, so no Remove.
+                expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+                expect(toast.error).not.toHaveBeenCalled();
+                expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
             }),
         )
         .then(() => interaction.click(screen.getByRole('button', { name: 'modal.cover.retry' })))
@@ -632,6 +718,202 @@ test('locks created group details while retrying a failed cover upload', () => {
                 expect(screen.queryByRole('dialog')).toBeNull();
             }),
         );
+});
+
+test('#1009 valid pick, then invalid pick: the error shows and Save does not upload the first pick', async () => {
+    const interaction = userEvent.setup({ applyAccept: false });
+    const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
+
+    createGroup.mockResolvedValue(createdGroup);
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.type(
+        screen.getByPlaceholderText('modal.fields.namePlaceholder'),
+        createdGroup.name,
+    );
+    await interaction.upload(
+        coverInput(),
+        new File(['cover'], 'cover.webp', { type: 'image/webp' }),
+    );
+    expect(screen.getByAltText('modal.cover.previewLabel')).toBeTruthy();
+
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.gif', { type: 'image/gif' }));
+
+    expect(screen.getByRole('alert').textContent).toBe('field.photo.errors.unsupportedType');
+    // The first pick is dropped: the empty field again, nothing to upload.
+    expect(screen.queryByAltText('modal.cover.previewLabel')).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:group-cover-preview');
+
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+    await waitFor(() => {
+        expect(createGroup).toHaveBeenCalledOnce();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(uploadGroupCover).not.toHaveBeenCalled();
+});
+
+test('#1009 a failed cover upload on Edit shows in the field; Try again re-runs the upload', async () => {
+    const interaction = userEvent.setup();
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    updateGroup.mockResolvedValue(group);
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...group, coverUrl: 'https://cdn/new.webp' });
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    // The details were saved by the first press: Try again re-runs only the upload.
+    expect(updateGroup).toHaveBeenCalledOnce();
+});
+
+test('#1009 Edit: Try again after the details changed only re-uploads; the primary saves the details', async () => {
+    const interaction = userEvent.setup();
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    updateGroup.mockImplementation((_groupId, body) =>
+        Promise.resolve({ ...group, ...(body as Partial<Group>) }),
+    );
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...group, coverUrl: 'https://cdn/new.webp' });
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+    expect(updateGroup).toHaveBeenCalledOnce();
+
+    await interaction.type(screen.getByPlaceholderText('modal.fields.namePlaceholder'), '!');
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+    // The upload went to the saved group; the edited name is not saved by Try again.
+    expect(uploadGroupCover).toHaveBeenLastCalledWith(group.id);
+    expect(updateGroup).toHaveBeenCalledOnce();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    // The uploaded file is now the saved cover: no Remove (the API cannot delete it).
+    expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
+
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+    await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(updateGroup).toHaveBeenCalledTimes(2);
+    expect(updateGroup).toHaveBeenLastCalledWith(group.id, {
+        name: `${group.name}!`,
+        description: group.description,
+    });
+    // The cover the Try again uploaded is not uploaded again.
+    expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+});
+
+test('#1009 Edit: Try again with a blank name still re-uploads the cover to the saved group', async () => {
+    const interaction = userEvent.setup();
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    updateGroup.mockResolvedValue(group);
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...group, coverUrl: 'https://cdn/new.webp' });
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+
+    await interaction.clear(screen.getByPlaceholderText('modal.fields.namePlaceholder'));
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+    });
+    expect(updateGroup).toHaveBeenCalledOnce();
+    // The blank name is not saved: the modal stays open with the primary disabled.
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(
+        screen.getByRole('button', { name: 'common:buttons.saveGroup' }).hasAttribute('disabled'),
+    ).toBe(true);
+});
+
+test('#1009 Create: Try again in the cover field uploads again without creating the group twice', async () => {
+    const interaction = userEvent.setup();
+    const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    createGroup.mockResolvedValue(createdGroup);
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...createdGroup, coverUrl: 'https://cdn/new.webp' });
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.type(
+        screen.getByPlaceholderText('modal.fields.namePlaceholder'),
+        createdGroup.name,
+    );
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(createGroup).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+});
+
+test('#1009 Create: with the group created and no cover file left, the primary only finishes', async () => {
+    const interaction = userEvent.setup({ applyAccept: false });
+    const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    createGroup.mockResolvedValue(createdGroup);
+    uploadGroupCover.mockRejectedValueOnce(new Error('Cover upload failed'));
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.type(
+        screen.getByPlaceholderText('modal.fields.namePlaceholder'),
+        createdGroup.name,
+    );
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'modal.cover.retry' })).toBeTruthy();
+    });
+
+    // A rejected pick drops the file: nothing is left to retry.
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.gif', { type: 'image/gif' }));
+    expect(screen.queryByRole('button', { name: 'modal.cover.retry' })).toBeNull();
+
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.close' }));
+    await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(createGroup).toHaveBeenCalledOnce();
+    expect(uploadGroupCover).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
 });
 
 // An update refused before it is sent (offline, or signed out meanwhile): saved in the modal.
@@ -651,37 +933,68 @@ const saveRefusedUpdate = async (): Promise<void> => {
 test('NET-006: flag off, offline: the cover picker is disabled with the hint; back online: enabled', async () => {
     const interaction = userEvent.setup();
 
-    render(
-        <MemoryRouter initialEntries={['/dashboard']}>
-            <Theme>
-                <CreateUpdateGroupModal type="create">
-                    <button type="button">{OPEN_MODAL_LABEL}</button>
-                </CreateUpdateGroupModal>
-            </Theme>
-        </MemoryRouter>,
-    );
+    renderModal('create');
     await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
     act(() => {
         onlineManager.setOnline(false);
     });
-    const picker = () => screen.getByLabelText('modal.cover.pickerLabel');
-    const blocked = picker().closest('[data-online-only="group.cover"]');
+    const picker = () => screen.getByLabelText(COVER_INPUT_NAME);
+    const description = (element: Element) =>
+        (element.getAttribute('aria-describedby') ?? '')
+            .split(' ')
+            .map(id => document.getElementById(id)?.textContent)
+            .join(' ');
 
-    expect(picker()).toHaveProperty('disabled', true);
-    expect(blocked).not.toBeNull();
-    expect(picker().parentElement?.getAttribute('data-unavailable')).toBe('true');
-    await interaction.hover(blocked ?? picker());
-    expect((await screen.findByRole('tooltip')).textContent).toContain(
-        'common:outbox.onlineRequired',
-    );
+    // #1035: blocked, the cover action stays in the Tab order, named, aria-disabled and described
+    // by the visible note that says why (as `<OnlineOnly>` keeps a blocked action focusable).
+    expect(picker()).toHaveProperty('disabled', false);
+    expect(picker().getAttribute('aria-disabled')).toBe('true');
+    expect(picker().closest('[data-online-only="group.cover"]')).not.toBeNull();
+    expect(screen.getByText('common:outbox.onlineRequired')).toBeTruthy();
+    expect(description(picker())).toContain('common:outbox.onlineRequired');
+    picker().focus();
+    expect(document.activeElement).toBe(picker());
+    // Activating it opens no file dialog, and a file dropped on it is ignored.
+    expect(fireEvent.click(picker())).toBe(false);
+    await interaction.upload(picker(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    expect(screen.queryByAltText('modal.cover.previewLabel')).toBeNull();
 
     act(() => {
         onlineManager.setOnline(true);
     });
     expect(picker()).toHaveProperty('disabled', false);
+    expect(picker().hasAttribute('aria-disabled')).toBe(false);
+    expect(description(picker())).not.toContain('common:outbox.onlineRequired');
     expect(picker().closest('[data-online-only]')).toBeNull();
-    expect(picker().parentElement?.getAttribute('data-unavailable')).toBe('false');
-    expect(picker().parentElement?.hasAttribute('data-disabled')).toBe(false);
+    expect(screen.queryByText('common:outbox.onlineRequired')).toBeNull();
+});
+
+test('NET-006 #1035: offline, Change and Remove of a picked cover stay focusable and say why', async () => {
+    const interaction = userEvent.setup();
+
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    act(() => {
+        onlineManager.setOnline(false);
+    });
+    const note = screen.getByText('common:outbox.onlineRequired');
+
+    for (const name of ['field.photo.change', 'field.photo.remove']) {
+        const button = screen.getByRole('button', { name });
+
+        expect(button).toHaveProperty('disabled', false);
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('aria-describedby')).toBe(note.id);
+        button.focus();
+        expect(document.activeElement).toBe(button);
+    }
+    // Remove does nothing while blocked: the picked cover stays.
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.remove' }));
+    expect(screen.getByAltText('modal.cover.previewLabel')).toHaveProperty(
+        'src',
+        'blob:group-cover-preview',
+    );
 });
 
 test('an update refused offline keeps the modal open and says the network is offline', async () => {
@@ -709,4 +1022,63 @@ test('an update refused after a sign-out keeps the modal open and shows no toast
     expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(updateGroup).not.toHaveBeenCalled();
+});
+
+test('#1010 a clean New group closes at once from the close control', async () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('#1010 a typed New group asks to discard; Cancel keeps the input, Discard closes', async () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Lisbon');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'common:fields.groupName' })).toHaveProperty(
+        'value',
+        'Lisbon',
+    );
+
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'buttons.discard' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('#1010 Edit group asks to discard only once a field differs from the opened group', async () => {
+    const user = userEvent.setup();
+    renderModal('update');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    const name = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+    await user.type(name, '!');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+    expect(name).toHaveProperty('value', 'Weekend Trip!');
+
+    await user.type(name, '{Backspace}');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
 });

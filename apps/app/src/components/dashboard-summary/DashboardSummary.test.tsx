@@ -64,14 +64,39 @@ test('renders a confirmed summary without entering a store snapshot update loop'
     }).not.toThrow();
 });
 
-test('uses one outer skeleton for the whole summary card while loading', () => {
-    const { container } = renderSummary(true);
+test('shows one busy summary card with skeletons and no amounts while loading', () => {
+    renderSummary(true);
 
-    expect(container.querySelectorAll('.rt-Skeleton')).toHaveLength(1);
-    expect(container.querySelector('.rt-Skeleton.rt-Card')).toBeTruthy();
+    const card = document.querySelector('section[aria-busy="true"]');
+
+    expect(card).toBeTruthy();
+    expect(card?.querySelectorAll('.rt-Skeleton').length).toBeGreaterThan(1);
+    expect(card?.textContent).not.toContain('USD');
 });
 
-test('keeps per-currency balances collapsed until the summary is expanded', () => {
+test('shows the net as the one hero with words and the converted split (#1012)', () => {
+    balances = [money(45, 'USD'), money(-20, 'USD')];
+
+    const { container } = renderSummary();
+
+    expect(screen.getByText('Total balance')).toBeTruthy();
+    expect(container.querySelectorAll('[data-kind]')).toHaveLength(1);
+    expect(container.querySelector('[data-kind]')?.textContent).toBe('+25 USD');
+    expect(screen.getByText("you're owed overall")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/-\d/);
+});
+
+test('shows a negative net without a minus sign, with its words', () => {
+    balances = [money(-12, 'USD')];
+
+    const { container } = renderSummary();
+
+    expect(container.querySelector('[data-kind]')?.textContent).toBe('12 USD');
+    expect(screen.getByText('you owe overall')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/-\d/);
+});
+
+test('BAL-022 keeps per-currency balances collapsed until the details are shown', () => {
     balances = [money(25, 'USD'), money(-10, 'EUR')];
     rates = { USD: '1', EUR: '2' };
 
@@ -79,28 +104,21 @@ test('keeps per-currency balances collapsed until the summary is expanded', () =
 
     expect(screen.queryByText('10 EUR')).toBeNull();
 
-    const toggle = screen.getByRole('button', { name: /Show balance details/ });
+    const toggle = screen.getByRole('button', { name: 'Show balance details' });
 
-    expect(toggle.querySelector('.lucide-trending-up')).toBeNull();
-    expect(toggle.querySelector('.lucide-trending-down')).toBeNull();
-    expect(toggle.classList.contains('rt-Card')).toBe(true);
-    expect(toggle.querySelector('.rt-Card')).toBeNull();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
     fireEvent.click(toggle);
 
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(toggle.textContent).toContain('Owed to you');
-    expect(toggle.textContent).toContain('You owe');
 
     const details = document.getElementById('dashboard-balance-summary-details');
 
     expect(details).toBeTruthy();
-    expect(details?.textContent?.indexOf('You owe')).toBeLessThan(
-        details?.textContent?.indexOf('Owed to you') ?? 0,
-    );
-    expect(screen.getByText('10 EUR')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Hide balance details/ })).toBeTruthy();
+    expect(toggle.getAttribute('aria-controls')).toBe(details?.id);
+    expect(details?.textContent).toContain('You are owed 25 USD');
+    expect(details?.textContent).toContain('You owe 10 EUR');
+    expect(screen.getByRole('button', { name: 'Hide balance details' })).toBeTruthy();
 });
 
 test('does not render zero-value debt directions or an empty details toggle', () => {
@@ -108,7 +126,7 @@ test('does not render zero-value debt directions or an empty details toggle', ()
 
     renderSummary();
 
-    expect(screen.queryByText('Owed to you')).toBeNull();
+    expect(screen.queryByText('You are owed')).toBeNull();
     expect(screen.queryByText('You owe')).toBeNull();
     expect(screen.queryByRole('button', { name: /Show balance details/ })).toBeNull();
 });
@@ -154,6 +172,24 @@ test('DSH-012 preserves debt detail when opposing balances net to zero', () => {
     renderSummary();
 
     expect(screen.queryByText('Total balance')).toBeNull();
+    expect(document.querySelector('[data-kind]')).toBeNull();
     expect(screen.getByText('You owe')).toBeTruthy();
-    expect(screen.getByText('Owed to you')).toBeTruthy();
+    expect(screen.getByText('You are owed')).toBeTruthy();
+});
+
+test('#1012 debts in currencies without a rate show their balances, not a "0 USD" split', () => {
+    balances = [money(10, 'EUR'), money(-5, 'GBP')];
+    rates = { USD: '1' };
+
+    const { container } = renderSummary();
+
+    expect(screen.queryByText('Total balance')).toBeNull();
+    expect(container.querySelector('[data-hero]')).toBeNull();
+    expect(container.textContent).not.toContain('0 USD');
+    expect(screen.queryByRole('button', { name: /balance details/ })).toBeNull();
+
+    const details = document.getElementById('dashboard-balance-summary-details');
+
+    expect(details?.textContent).toContain('You are owed 10 EUR');
+    expect(details?.textContent).toContain('You owe 5 GBP');
 });

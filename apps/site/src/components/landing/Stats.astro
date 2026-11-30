@@ -1,0 +1,66 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { messages } from '../../i18n/ui';
+import type { StatField } from '../../lib/landingStats';
+import Icon from '../Icon.astro';
+import Logo from '../Logo.astro';
+
+// Stats C, right after the first screen: the four live numbers of `/api/stats` around the device
+// tail (KB STAT-001, formatted by lib/landingStats.ts like the app's summary amounts) and two
+// facts. The numbers are hidden until the script has valid data and stay hidden on any failure;
+// "170+ currencies" and "Free" are always there.
+interface Props {
+    locale: SupportedLocale;
+}
+
+const { locale } = Astro.props;
+const { stats } = messages(locale).landing;
+const items: { field: StatField; label: string; position: string; unit?: string }[] = [
+    { field: 'expensesCount', label: stats.expensesSplit, position: 'l1' },
+    { field: 'debtsTrackedUsd', label: stats.debtsTracked, position: 'l2', unit: stats.debtsUnit },
+    { field: 'activeGroupsCount', label: stats.activeGroups, position: 'r1' },
+    { field: 'peopleSharingCount', label: stats.peopleSharing, position: 'r2' },
+];
+---
+
+<section class="g-field st-c" id="numbers" aria-labelledby="h-stats" data-block="stats">
+    <div class="g-wrap st-cw">
+        <h2 class="st-kick" id="h-stats">
+            <Logo tone="field" size={20} />
+            <span>{stats.kicker}</span>
+        </h2>
+        <ul class="st-list st-cgrid" role="list" data-landing-stats hidden>
+            {
+                items.map(item => (
+                    <li class:list={['st-cell', item.position]}>
+                        <span class="st-num">
+                            <span data-stat={item.field} />
+                            {item.unit !== undefined && <span class="st-unit">{item.unit}</span>}
+                        </span>
+                        <span class="st-lab">{item.label}</span>
+                    </li>
+                ))
+            }
+        </ul>
+        <ul class="st-list st-pills" role="list">
+            <li class="st-pill">
+                <span class="vx-ic"><Icon name="globe" size={16} /></span>
+                <span><b>{stats.currenciesValue}</b> {stats.currencies}</span>
+            </li>
+            <li class="st-pill">
+                <span class="vx-ic"><Icon name="gift" size={16} /></span>
+                <span><b>{stats.freeValue}</b> {stats.free}</span>
+            </li>
+        </ul>
+    </div>
+</section>
+
+<script>
+    import { loadLandingStats } from '../../lib/landingStats';
+
+    const block = document.querySelector<HTMLElement>('[data-landing-stats]');
+
+    if (block) {
+        void loadLandingStats(block);
+    }
+</script>

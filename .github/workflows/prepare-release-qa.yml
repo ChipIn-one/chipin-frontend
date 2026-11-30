@@ -21,9 +21,9 @@ on:
         type: choice
         options: [P0, P1, P2, P3]
       qa_login:
-        description: GitHub QA assignee; syllik makes the owner the only QA
+        description: GitHub QA assignee; the owner (syllik) is the default sole QA, another login adds a tester next to syllik
         required: false
-        default: SoRawSteak
+        default: syllik
         type: string
       reassign_qa:
         description: Owner explicitly moves an existing same-SHA QA Issue to qa_login

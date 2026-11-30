@@ -94,6 +94,8 @@ const INITIAL_EXPENSE_MODAL_STATE: ExpenseModalState = {
     editContext: null,
     clientEntryId: null,
     ownerId: null,
+    isSubmitAttempted: false,
+    isAmountErrorAnnouncedOnBlur: false,
 };
 
 // `crypto.randomUUID` needs a secure context and a recent browser; without it there is no id (the
@@ -317,6 +319,8 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             isOpened: true,
             mode: 'create',
             editContext: null,
+            isSubmitAttempted: false,
+            isAmountErrorAnnouncedOnBlur: false,
             openingContext: options?.context,
             openingFriendId: options?.friendId,
         }));
@@ -325,6 +329,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
         set(state => ({
             ...state,
             isOpened: false,
+            isAmountErrorAnnouncedOnBlur: false,
             openingContext: undefined,
             openingFriendId: undefined,
         }));
@@ -480,6 +485,8 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             ownerId: initialization.source.currentUser?.id ?? getLocalUser()?.id ?? null,
             isOpened: true,
             isCurrencyManuallyEdited: true,
+            isSubmitAttempted: false,
+            isAmountErrorAnnouncedOnBlur: false,
             openingContext: undefined,
             openingFriendId: undefined,
         }));
@@ -499,6 +506,9 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             ...draft,
             source: draft.source ?? EMPTY_SOURCE,
             isOpened: true,
+            // Transient press state never comes back from a stored draft.
+            isSubmitAttempted: false,
+            isAmountErrorAnnouncedOnBlur: false,
         }));
     },
     setDescription: description => {
@@ -506,6 +516,12 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
     },
     setAmount: amount => {
         set(state => ({ ...state, amount }));
+    },
+    attemptSubmit: () => {
+        set(state => ({ ...state, isSubmitAttempted: true }));
+    },
+    setAmountErrorAnnouncedOnBlur: isAnnounced => {
+        set(state => ({ ...state, isAmountErrorAnnouncedOnBlur: isAnnounced }));
     },
     setDate: date => {
         set(state => ({ ...state, date }));

@@ -19,7 +19,7 @@ describe('homeStructuredData', () => {
             '@id': 'https://chipin.one/#organization',
             name: 'ChipIn',
             url: 'https://chipin.one/',
-            logo: 'https://chipin.one/favicon.svg',
+            logo: 'https://chipin.one/logo.png',
             sameAs: [TELEGRAM_URL],
         });
         expect(website).toMatchObject({

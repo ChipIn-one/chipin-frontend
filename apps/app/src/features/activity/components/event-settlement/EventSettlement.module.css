@@ -3,3 +3,8 @@
 .reversed > span {
     text-decoration: line-through;
 }
+
+/* The feed gap under each card (doubled to win over the Card base margin). */
+.card.card {
+    margin-bottom: var(--cp-space-2);
+}

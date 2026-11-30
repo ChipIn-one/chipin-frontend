@@ -36,6 +36,10 @@
 # table (RELEASED with the Included Issues of the Release grouped by Issue Type, #908, and their milestone progress,
 # #919; rollback, not released, other outcomes; ALREADY_RELEASED of the newest tag is silent) and the shared org Slack action posts it (secret SLACK_WEBHOOK_FE_RELEASES; 10 s timeout;
 # never fails the run).
+# The close-qa job (#1045) runs after a fresh tag (RELEASED) too: scripts/release-qa-close.mjs comments
+# "Promoted to Production as <tag> (<sha>)." on the open `Release QA <sha>` Issue of the promoted SHA and closes it as
+# completed. No such Issue (a NO_MANUAL_QA_REQUIRED round, or closed by hand) is a notice; duplicate QA Issues or
+# ambiguous markers are a red job. Rerun-safe: a hidden marker in its comment stops a second comment.
 # Event fields reach `run:` only through env. Version from the tag and the redeploy: ChipIn-one/.github#172, #680.
 name: Release on Production deployment
 
@@ -154,6 +158,32 @@ jobs:
           VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
         run: node scripts/redeploy-tagged-production.mjs
+
+  close-qa:
+    needs: [guard, release]
+    if: needs.release.outputs.outcome == 'RELEASED'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read            # actions/checkout of this workflow's commit for the script
+      issues: write             # comment on and close the Release QA Issue of the promoted SHA
+    steps:
+      - name: Checkout the workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Comment on and close the Release QA Issue
+        env:
+          DEPLOYED_SHA: ${{ needs.guard.outputs.sha }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/release-qa-close.mjs
 
   notify:
     needs: [guard, release, redeploy]

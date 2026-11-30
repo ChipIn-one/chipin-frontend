@@ -24,7 +24,8 @@
         "copyReport": "Скопировать отчёт",
         "changePhoto": "Изменить фото",
         "invitePeople": "Пригласить людей",
-        "hide": "Скрыть"
+        "hide": "Скрыть",
+        "discard": "Не сохранять"
     },
     "fields": {
         "description": "Описание",
@@ -47,7 +48,10 @@
     "balances": {
         "youOwe": "Вы должны",
         "youAreOwed": "Вам должны",
-        "settledUp": "Долгов нет"
+        "settledUp": "Долгов нет",
+        "owedOverall": "вам должны в сумме",
+        "oweOverall": "вы должны в сумме",
+        "settledOverall": "долгов нет"
     },
     "header": {
         "signIn": "Войти",
@@ -137,15 +141,14 @@
         }
     },
     "errorBoundary": {
-        "title": "В приложении произошла ошибка",
-        "runtimeError": "Что-то пошло не так",
+        "title": "Что-то пошло не так",
+        "description": "Перезагрузите, чтобы попробовать снова. Ваши данные в сохранности.",
+        "reload": "Перезагрузить",
         "tryAgain": "Попробовать снова",
-        "goToDashboard": "На дашборд",
-        "or": "или",
-        "updateApp": "Обновить приложение",
         "updatingApp": "Обновляем приложение…",
-        "newVersionTitle": "Доступна новая версия",
-        "newVersionDescription": "Для этой страницы нужна последняя версия ChipIn. Обновите приложение, чтобы продолжить.",
+        "newVersionTitle": "Доступно обновление",
+        "newVersionDescription": "Перезагрузите, чтобы получить последнюю версию.",
+        "offlineChunkTitle": "Нет сети",
         "offlineChunk": "Вы не в сети, а эта страница ещё не загружена. Подключитесь и повторите."
     },
     "copy": {
@@ -267,5 +270,37 @@
         "openDraft": "Открыть мои изменения",
         "discardDraft": "Отменить мои изменения",
         "conflictDraftMarker": "Показаны ваши несохранённые изменения. Тем временем расход изменил другой участник; при сохранении он будет заменён вашей версией."
+    },
+    "overlays": {
+        "discardTitle": "Не сохранять изменения?",
+        "discardBody": "Введённые данные пропадут."
+    },
+    "field": {
+        "clearSearch": "Очистить поиск",
+        "amount": {
+            "currency": "Валюта: {{code}}, изменить",
+            "overMax": "Не больше <amount/>",
+            "remaining": "Останется после этого: <amount/>"
+        },
+        "photo": {
+            "add": "Добавить фото",
+            "hint": "JPEG, PNG или WebP до {{size}} МБ",
+            "change": "Изменить",
+            "remove": "Удалить",
+            "retry": "Попробовать снова",
+            "uploading": "Загрузка",
+            "progress": "{{progress}}%",
+            "progressLabel": "Прогресс загрузки",
+            "errors": {
+                "unsupportedType": "Выберите JPEG, PNG или WebP до {{size}} МБ.",
+                "tooLarge": "Выберите JPEG, PNG или WebP до {{size}} МБ."
+            }
+        },
+        "date": {
+            "today": "Сегодня",
+            "yesterday": "Вчера",
+            "previousMonth": "Предыдущий месяц",
+            "nextMonth": "Следующий месяц"
+        }
     }
 }

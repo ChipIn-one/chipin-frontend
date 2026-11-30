@@ -7,7 +7,7 @@ import { getOrThrow } from 'test/getOrThrow';
 import { groupBalances } from 'test/groupFixtures';
 import { seedSelfUser } from 'test/selfUserSeed';
 
-import GroupBalancesTab from './GroupBalancesTab';
+import { GroupBalancesTab } from './GroupBalancesTab';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),

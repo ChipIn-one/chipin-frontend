@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex, IconButton, Spinner, Tabs, Text } from '@radix-ui/themes';
+import { Box, Flex, Spinner, Tabs, Text } from '@radix-ui/themes';
 import { ChevronsDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,13 +11,14 @@ import { useGroupInvite } from 'hooks/pwaHooks';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 
+import { Button, IconButton } from 'basics/buttons';
 import { NoGroupExpensesEmptyState } from 'basics/empty-states';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 import { UsersRow } from 'components/UsersRow';
 
-import GroupBalancesTab from './GroupBalancesTab';
+import { GroupBalancesTab } from './GroupBalancesTab';
 import GroupInviteEmptyState from './GroupInviteEmptyState';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
@@ -69,14 +70,11 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity }: Props) => {
                     <Flex align="center" gap="2">
                         <UsersRow members={members} max={5} size="2" />
                         <IconButton
-                            size="2"
-                            color={PROP_COLOR.neutral}
-                            variant="outline"
-                            radius="full"
+                            variant="neutral-soft"
                             aria-label={t('common:buttons.invitePeople')}
                             onClick={() => void onInvitePeople()}
                         >
-                            <PlusIcon size={18} />
+                            <PlusIcon />
                         </IconButton>
                     </Flex>
                     <Box ml="auto">
@@ -121,12 +119,11 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity }: Props) => {
                                         {isGroupActivityNextPageError && (
                                             <Flex justify="center" py="4">
                                                 <Button
-                                                    type="button"
-                                                    size="1"
-                                                    variant="soft"
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    leadingIcon={<RefreshCwIcon />}
                                                     onClick={onRetryNextPage}
                                                 >
-                                                    <RefreshCwIcon size={14} />
                                                     {t('activity:retryAction')}
                                                 </Button>
                                             </Flex>

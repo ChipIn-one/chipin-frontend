@@ -1,13 +1,6 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Button, Card, Code, Flex, Separator, Skeleton, Text } from '@radix-ui/themes';
-import {
-    type LucideIcon,
-    MonitorIcon,
-    MoonIcon,
-    RefreshCwIcon,
-    Settings2Icon,
-    SunIcon,
-} from 'lucide-react';
+import { Box, Code, Flex, Text } from '@radix-ui/themes';
+import { type LucideIcon, MonitorIcon, MoonIcon, RefreshCwIcon, SunIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -19,6 +12,8 @@ import { useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 import { usePwaStore } from 'store/pwaStore';
 
+import { Button } from 'basics/buttons';
+import { List, ListRow, ListRowSkeleton, ListSection, SectionHeader } from 'basics/list';
 import { SegmentedControl } from 'basics/SegmentedControl';
 import { OnlineOnlyGroup } from 'components/online-only';
 
@@ -49,113 +44,94 @@ const AppSettingsSection = ({ isLoading }: Props) => {
     };
 
     return (
-        <Card size="3">
-            <Flex direction="column" gap="4">
-                <Flex align="center" gap="3">
-                    <Skeleton loading={isLoading}>
-                        <Avatar
-                            variant="soft"
-                            size="3"
-                            color={PROP_COLOR.neutral}
-                            fallback={<Settings2Icon size={20} />}
-                        />
-                    </Skeleton>
-                    <Flex direction="column">
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>{t('app.title')}</Skeleton>
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            <Skeleton loading={isLoading}>{t('app.description')}</Skeleton>
-                        </Text>
-                    </Flex>
-                </Flex>
-
-                <Separator size="4" />
-
-                <Flex direction="column" gap="4">
-                    <Flex direction="column">
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>{t('app.themeTitle')}</Skeleton>
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            <Skeleton loading={isLoading}>{t('app.themeDescription')}</Skeleton>
-                        </Text>
-                    </Flex>
-
-                    <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
-                        <Skeleton loading={isLoading}>
-                            <SegmentedControl
-                                fill
-                                className={styles.themeControl}
-                                value={theme}
-                                onValueChange={onChangeTheme}
-                                items={[
-                                    {
-                                        value: 'dark',
-                                        label: (
-                                            <ThemeOptionLabel
-                                                icon={MoonIcon}
-                                                text={t('app.themeOptions.dark')}
-                                            />
-                                        ),
-                                    },
-                                    {
-                                        value: 'light',
-                                        label: (
-                                            <ThemeOptionLabel
-                                                icon={SunIcon}
-                                                text={t('app.themeOptions.light')}
-                                            />
-                                        ),
-                                    },
-                                    {
-                                        value: 'system',
-                                        label: (
-                                            <ThemeOptionLabel
-                                                icon={MonitorIcon}
-                                                text={t('app.themeOptions.system')}
-                                            />
-                                        ),
-                                    },
-                                ]}
+        <ListSection>
+            <SectionHeader as="h2" title={t('app.title')} />
+            <List>
+                {isLoading ? (
+                    <>
+                        <ListRowSkeleton hasLeading={false} />
+                        <ListRowSkeleton hasLeading={false} />
+                    </>
+                ) : (
+                    <>
+                        {/* The theme row: its title, then the full-width control under it. */}
+                        <div>
+                            <ListRow
+                                titleWeight="regular"
+                                title={t('app.themeTitle')}
+                                description={t('app.themeDescription')}
                             />
-                        </Skeleton>
-                    </OnlineOnlyGroup>
-
-                    <Separator size="4" />
-
-                    <Flex justify="between" align="center">
-                        <Flex direction="column">
-                            <Text weight="medium">
-                                <Skeleton loading={isLoading}>{t('app.versionTitle')}</Skeleton>
-                            </Text>
-                            <Text size="2" color={PROP_COLOR.neutral}>
-                                <Skeleton loading={isLoading}>
-                                    {t('app.versionDescription')}
-                                </Skeleton>
-                            </Text>
-                            <Flex align="center" gap="3" mt="2">
-                                <Skeleton loading={isLoading}>
+                            <div className={styles.themeControlRow}>
+                                <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
+                                    <SegmentedControl
+                                        fill
+                                        className={styles.themeControl}
+                                        aria-label={t('app.themeTitle')}
+                                        value={theme}
+                                        onValueChange={onChangeTheme}
+                                        items={[
+                                            {
+                                                value: 'dark',
+                                                label: (
+                                                    <ThemeOptionLabel
+                                                        icon={MoonIcon}
+                                                        text={t('app.themeOptions.dark')}
+                                                    />
+                                                ),
+                                            },
+                                            {
+                                                value: 'light',
+                                                label: (
+                                                    <ThemeOptionLabel
+                                                        icon={SunIcon}
+                                                        text={t('app.themeOptions.light')}
+                                                    />
+                                                ),
+                                            },
+                                            {
+                                                value: 'system',
+                                                label: (
+                                                    <ThemeOptionLabel
+                                                        icon={MonitorIcon}
+                                                        text={t('app.themeOptions.system')}
+                                                    />
+                                                ),
+                                            },
+                                        ]}
+                                    />
+                                </OnlineOnlyGroup>
+                            </div>
+                        </div>
+                        <ListRow
+                            titleWeight="regular"
+                            title={t('app.versionTitle')}
+                            description={t('app.versionDescription')}
+                            trailing={
+                                <>
                                     <Code>{APP_VERSION}</Code>
-                                </Skeleton>
-                            </Flex>
-                        </Flex>
-                        {isSwUpdateAvailable && (
-                            <Button
-                                variant="soft"
-                                color={PROP_COLOR.accent}
-                                size="2"
-                                onClick={() => void updateServiceWorker(true)}
-                            >
-                                <RefreshCwIcon size={12} />
-                                {t('app.updateButton')}
-                            </Button>
-                        )}
-                    </Flex>
-                </Flex>
-            </Flex>
-        </Card>
+                                    {isSwUpdateAvailable && (
+                                        <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            leadingIcon={<RefreshCwIcon />}
+                                            onClick={() => void updateServiceWorker(true)}
+                                        >
+                                            {t('app.updateButton')}
+                                        </Button>
+                                    )}
+                                </>
+                            }
+                        />
+                    </>
+                )}
+            </List>
+            <Box px="4" pt="2">
+                <Text as="p" size="1" color={PROP_COLOR.neutral}>
+                    {t('app.description')}
+                </Text>
+            </Box>
+        </ListSection>
     );
 };
 
-export default AppSettingsSection;
+export { AppSettingsSection };

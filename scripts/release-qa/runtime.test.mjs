@@ -304,12 +304,12 @@ test('comment event re-reads Issue and comment before accepting current assigned
         body,
         created_at: '2026-10-23T10:00:00Z',
         html_url: 'https://github.com/ChipIn-one/chipin-frontend/issues/50',
-        assignees: [{ login: 'syllik' }, { login: 'SoRawSteak' }],
+        assignees: [{ login: 'syllik' }, { login: 'qa-tester' }],
     };
     const comment = {
         id: 8,
         issue_url: 'https://api.github.com/repos/ChipIn-one/chipin-frontend/issues/50',
-        user: { login: 'SoRawSteak', type: 'User' },
+        user: { login: 'qa-tester', type: 'User' },
         body: 'QA PASS',
         created_at: '2026-10-23T11:00:00Z',
         updated_at: '2026-10-23T11:00:00Z',
@@ -327,7 +327,7 @@ test('comment event re-reads Issue and comment before accepting current assigned
         .then(value => {
             expect(value).toMatchObject({
                 outcome: 'VALID_QA_RESULT',
-                result: { outcome: 'PASS', sha: SHA, qa: 'SoRawSteak' },
+                result: { outcome: 'PASS', sha: SHA, qa: 'qa-tester' },
             });
             return validateResultEvent({
                 event,
@@ -359,13 +359,13 @@ test('edited-to-PASS, edited-away and deleted QA results invalidate earlier vali
         body: `<!-- chipin-release-qa:v1 repo=ChipIn-one/chipin-frontend sha=${SHA} deployment=42 -->`,
         created_at: '2026-10-23T10:00:00Z',
         html_url: 'https://github.com/ChipIn-one/chipin-frontend/issues/50',
-        assignees: [{ login: 'syllik' }, { login: 'SoRawSteak' }],
+        assignees: [{ login: 'syllik' }, { login: 'qa-tester' }],
     };
     const original = 'QA FAIL\nLogin is broken';
     const comment = {
         id: 8,
         issue_url: 'https://api.github.com/repos/ChipIn-one/chipin-frontend/issues/50',
-        user: { login: 'SoRawSteak', type: 'User' },
+        user: { login: 'qa-tester', type: 'User' },
         body: 'QA PASS',
         created_at: '2026-10-23T11:00:00Z',
         updated_at: '2026-10-23T11:01:00Z',
@@ -424,7 +424,7 @@ test('comment on an Issue without exactly one QA marker is ignored', () => {
     const comment = {
         id: 8,
         issue_url: 'https://api.github.com/repos/ChipIn-one/chipin-frontend/issues/50',
-        user: { login: 'SoRawSteak', type: 'User' },
+        user: { login: 'qa-tester', type: 'User' },
         body: 'Please look',
         created_at: '2026-10-23T11:00:00Z',
         updated_at: '2026-10-23T11:00:00Z',
@@ -493,7 +493,7 @@ test('deleting a non-result comment on a QA Issue is ignored when its body is re
         body: `<!-- chipin-release-qa:v1 repo=ChipIn-one/chipin-frontend sha=${SHA} deployment=42 -->`,
         created_at: '2026-10-23T10:00:00Z',
         html_url: 'https://github.com/ChipIn-one/chipin-frontend/issues/50',
-        assignees: [{ login: 'SoRawSteak' }],
+        assignees: [{ login: 'qa-tester' }],
     };
     const note = 'Checking the preview now';
     const event = {
@@ -548,7 +548,7 @@ test('unauthorized QA result event cannot become a validated PASS', () => {
         title: `Release QA ${SHA}`,
         body: `<!-- chipin-release-qa:v1 repo=ChipIn-one/chipin-frontend sha=${SHA} deployment=42 -->`,
         created_at: '2026-10-23T10:00:00Z',
-        assignees: [{ login: 'syllik' }, { login: 'SoRawSteak' }],
+        assignees: [{ login: 'syllik' }, { login: 'qa-tester' }],
     };
     const comment = {
         id: 8,
@@ -1088,13 +1088,13 @@ test('dispatch outside the owner or with an invalid explicit priority is rejecte
     ).toThrow(/syllik/);
 });
 
-const DEN_ASSIGNED = [{ login: 'syllik' }, { login: 'SoRawSteak' }];
+const DEN_ASSIGNED = [{ login: 'syllik' }, { login: 'qa-tester' }];
 const OWNER_ONLY = [{ login: 'syllik' }];
 const OWNER = { login: 'syllik', type: 'User' };
 
 function resultFixture({
     body = 'QA PASS',
-    user = { login: 'SoRawSteak', type: 'User' },
+    user = { login: 'qa-tester', type: 'User' },
     updatedAt = '2026-10-23T11:00:00Z',
     state = 'open',
     title = `Release QA ${SHA}`,
@@ -1139,12 +1139,12 @@ test('a valid result with a leading space and notes returns one Slack line menti
     }).then(value => {
         expect(value).toMatchObject({
             outcome: 'VALID_QA_RESULT',
-            result: { outcome: 'PASS', sha: SHA, qa: 'SoRawSteak' },
+            result: { outcome: 'PASS', sha: SHA, qa: 'qa-tester' },
             slack: { failure: 'Slack delivery failed; check the webhook and channel.' },
         });
         const posted = [value.slack.text];
         expect(posted).toEqual([
-            `<@U0OWNER123> QA PASS по ${COMMIT_LINK} — <https://github.com/ChipIn-one/chipin-frontend/issues/50|QA Issue #50> (QA: SoRawSteak)`,
+            `<@U0OWNER123> QA PASS по ${COMMIT_LINK} — <https://github.com/ChipIn-one/chipin-frontend/issues/50|QA Issue #50> (QA: qa-tester)`,
         ]);
         noBareUrl(posted[0]);
         expect(posted[0]).not.toContain('All checks done');
@@ -1410,7 +1410,7 @@ test('a fallback candidate is labelled as not the master head on the handoff lin
 
 function editedFixture({
     action = 'edited',
-    user = { login: 'SoRawSteak', type: 'User' },
+    user = { login: 'qa-tester', type: 'User' },
     from = 'QA PASS',
     to = 'QA FAIL',
     assignees = DEN_ASSIGNED,
@@ -1662,7 +1662,7 @@ test('with Den as QA, an owner QA PASS is still ignored as a result; with the ow
     const env = { SLACK_USER_MAP: '{}' };
     const cases = [
         resultFixture({ user: OWNER, assignees: DEN_ASSIGNED }),
-        resultFixture({ user: { login: 'SoRawSteak', type: 'User' }, assignees: OWNER_ONLY }),
+        resultFixture({ user: { login: 'qa-tester', type: 'User' }, assignees: OWNER_ONLY }),
         resultFixture({ user: OWNER, assignees: [] }),
         resultFixture({ user: OWNER, assignees: OWNER_ONLY, updatedAt: '2026-10-23T11:05:00Z' }),
         resultFixture({ user: { login: 'syllik', type: 'Bot' }, assignees: OWNER_ONLY }),
@@ -1762,7 +1762,7 @@ test('editing or deleting an owner result withdraws it only when the owner is th
             expect(value).toMatchObject({
                 outcome: 'QA_RESULT_INVALIDATED',
                 withdrewResult: false,
-                currentQa: 'SoRawSteak',
+                currentQa: 'qa-tester',
             });
             expect(value).not.toHaveProperty('slack');
             expect(posted).toHaveLength(2);
@@ -1807,10 +1807,10 @@ function assignmentApi(initial) {
 
 test('assignment read-back accepts owner plus one QA, or the owner alone only when qa_login is the owner', () => {
     const fresh = assignmentApi(['syllik']);
-    return assignQa(fresh.readApi, fresh.writeApi, fresh.issue(), 'SoRawSteak', false)
+    return assignQa(fresh.readApi, fresh.writeApi, fresh.issue(), 'qa-tester', false)
         .then(value => {
-            expect(value.assignees.map(user => user.login)).toEqual(['syllik', 'SoRawSteak']);
-            expect(fresh.writes).toEqual([{ method: 'POST', assignees: ['SoRawSteak'] }]);
+            expect(value.assignees.map(user => user.login)).toEqual(['syllik', 'qa-tester']);
+            expect(fresh.writes).toEqual([{ method: 'POST', assignees: ['qa-tester'] }]);
             const owner = assignmentApi(['syllik']);
             return assignQa(owner.readApi, owner.writeApi, owner.issue(), 'syllik', false).then(
                 result => {
@@ -1820,7 +1820,7 @@ test('assignment read-back accepts owner plus one QA, or the owner alone only wh
             );
         })
         .then(() => {
-            const moved = assignmentApi(['syllik', 'SoRawSteak']);
+            const moved = assignmentApi(['syllik', 'qa-tester']);
             return assignQa(moved.readApi, moved.writeApi, moved.issue(), 'syllik', false)
                 .then(
                     () => {
@@ -1831,23 +1831,23 @@ test('assignment read-back accepts owner plus one QA, or the owner alone only wh
                 .then(() => assignQa(moved.readApi, moved.writeApi, moved.issue(), 'syllik', true))
                 .then(result => {
                     expect(result.assignees.map(user => user.login)).toEqual(['syllik']);
-                    expect(moved.writes).toEqual([{ method: 'DELETE', assignees: ['SoRawSteak'] }]);
+                    expect(moved.writes).toEqual([{ method: 'DELETE', assignees: ['qa-tester'] }]);
                 });
         })
         .then(() => {
             // Read-back that leaves the owner alone is not accepted for another QA.
             const lost = assignmentApi(['syllik']);
             const writeApi = { request: () => Promise.resolve(null) };
-            return assignQa(lost.readApi, writeApi, lost.issue(), 'SoRawSteak', false).then(
+            return assignQa(lost.readApi, writeApi, lost.issue(), 'qa-tester', false).then(
                 () => {
-                    throw new Error('Owner-only read-back accepted for SoRawSteak.');
+                    throw new Error('Owner-only read-back accepted for qa-tester.');
                 },
                 error => expect(error.message).toMatch(/read-back/),
             );
         })
         .then(() => {
             // Read-back that still has another QA is not accepted for the owner as QA.
-            const kept = assignmentApi(['syllik', 'SoRawSteak']);
+            const kept = assignmentApi(['syllik', 'qa-tester']);
             const writeApi = { request: () => Promise.resolve(null) };
             return assignQa(kept.readApi, writeApi, kept.issue(), 'syllik', true).then(
                 () => {
@@ -1857,7 +1857,7 @@ test('assignment read-back accepts owner plus one QA, or the owner alone only wh
             );
         })
         .then(() => {
-            const ownerless = assignmentApi(['SoRawSteak']);
+            const ownerless = assignmentApi(['qa-tester']);
             return assignQa(
                 ownerless.readApi,
                 ownerless.writeApi,
@@ -1902,72 +1902,82 @@ function sharedRoot() {
         });
 }
 
-test('dispatch with qa_login=syllik and reassign_qa moves an existing QA Issue to the owner alone and mentions nobody', () => {
-    const body = `<!-- chipin-release-qa:v1 repo=ChipIn-one/chipin-frontend sha=${SHA} deployment=42 -->\n- Immutable Preview URL: ${PREVIEW_URL}\n`;
-    const assignment = assignmentApi(['syllik', 'SoRawSteak']);
-    const evidence = evidenceApi({
-        files: ['apps/app/src/App.tsx'],
-        prFiles: ['apps/app/src/App.tsx'],
-    });
-    const readApi = {
-        ...evidence,
-        request: path => {
-            if (path.endsWith('/issues/12'))
-                return Promise.resolve({
-                    number: 12,
-                    repository_url: 'https://api.github.com/repos/ChipIn-one/chipin-frontend',
-                    body: '## Acceptance\n- [ ] QA: open the app => it loads',
-                });
-            if (path.endsWith('/issues/50') || /\/assignees\/[^/]+$/.test(path))
-                return assignment.readApi.request(path);
-            return evidence.request(path);
-        },
-        list: path =>
-            path.includes('/issues?state=all')
-                ? Promise.resolve([
-                      { ...assignment.issue(), body, title: `Release QA ${SHA}`, state: 'open' },
-                  ])
-                : evidence.list(path),
-    };
-    const posted = [];
-    const post = recordSlack(text => posted.push(text));
-    const env = {
-        ...ownerEnv,
-        CANDIDATE_SHA: SHA,
-        PREVIEW_DEPLOYMENT_ID: '42',
-        QA_PRIORITY: 'P2',
-        QA_LOGIN: 'syllik',
-        QA_REASSIGN: 'true',
-        CHIPIN_ISSUE_WRITE_TOKEN: 'write',
-        SLACK_USER_MAP: '{"SoRawSteak":"U0C9X8T4R2Q"}',
-    };
-    let root = null;
-    return sharedRoot()
-        .then(dir => {
-            root = dir;
-            return prepareAndRecord({
-                env,
-                readApi,
-                writeApi: assignment.writeApi,
-                sharedRoot: dir,
-                post,
-                probe: () => Promise.resolve(),
-            });
-        })
-        .finally(() => (root ? rm(root, { recursive: true, force: true }) : undefined))
-        .then(value => {
-            expect(value).toMatchObject({
-                outcome: 'QA_ISSUE_READY',
-                issue: 'https://github.com/ChipIn-one/chipin-frontend/issues/50',
-                slack: { text: expect.any(String) },
-            });
-            expect(assignment.writes).toEqual([{ method: 'DELETE', assignees: ['SoRawSteak'] }]);
-            expect(assignment.issue().assignees).toEqual([{ login: 'syllik' }]);
-            expect(posted).toEqual([
-                [`Релиз-кандидат ${COMMIT_LINK} — проверяет владелец`, ...LINK_LINES].join('\n'),
-            ]);
+// chipin-frontend#1045: the owner is the default QA; an empty qa_login acts as qa_login=syllik.
+for (const qaLogin of ['syllik', undefined]) {
+    test(`dispatch with qa_login=${qaLogin ?? '(default)'} and reassign_qa moves an existing QA Issue to the owner alone and mentions nobody`, () => {
+        const body = `<!-- chipin-release-qa:v1 repo=ChipIn-one/chipin-frontend sha=${SHA} deployment=42 -->\n- Immutable Preview URL: ${PREVIEW_URL}\n`;
+        const assignment = assignmentApi(['syllik', 'qa-tester']);
+        const evidence = evidenceApi({
+            files: ['apps/app/src/App.tsx'],
+            prFiles: ['apps/app/src/App.tsx'],
         });
-});
+        const readApi = {
+            ...evidence,
+            request: path => {
+                if (path.endsWith('/issues/12'))
+                    return Promise.resolve({
+                        number: 12,
+                        repository_url: 'https://api.github.com/repos/ChipIn-one/chipin-frontend',
+                        body: '## Acceptance\n- [ ] QA: open the app => it loads',
+                    });
+                if (path.endsWith('/issues/50') || /\/assignees\/[^/]+$/.test(path))
+                    return assignment.readApi.request(path);
+                return evidence.request(path);
+            },
+            list: path =>
+                path.includes('/issues?state=all')
+                    ? Promise.resolve([
+                          {
+                              ...assignment.issue(),
+                              body,
+                              title: `Release QA ${SHA}`,
+                              state: 'open',
+                          },
+                      ])
+                    : evidence.list(path),
+        };
+        const posted = [];
+        const post = recordSlack(text => posted.push(text));
+        const env = {
+            ...ownerEnv,
+            CANDIDATE_SHA: SHA,
+            PREVIEW_DEPLOYMENT_ID: '42',
+            QA_PRIORITY: 'P2',
+            ...(qaLogin ? { QA_LOGIN: qaLogin } : {}),
+            QA_REASSIGN: 'true',
+            CHIPIN_ISSUE_WRITE_TOKEN: 'write',
+            SLACK_USER_MAP: '{"qa-tester":"U0C9X8T4R2Q"}',
+        };
+        let root = null;
+        return sharedRoot()
+            .then(dir => {
+                root = dir;
+                return prepareAndRecord({
+                    env,
+                    readApi,
+                    writeApi: assignment.writeApi,
+                    sharedRoot: dir,
+                    post,
+                    probe: () => Promise.resolve(),
+                });
+            })
+            .finally(() => (root ? rm(root, { recursive: true, force: true }) : undefined))
+            .then(value => {
+                expect(value).toMatchObject({
+                    outcome: 'QA_ISSUE_READY',
+                    issue: 'https://github.com/ChipIn-one/chipin-frontend/issues/50',
+                    slack: { text: expect.any(String) },
+                });
+                expect(assignment.writes).toEqual([{ method: 'DELETE', assignees: ['qa-tester'] }]);
+                expect(assignment.issue().assignees).toEqual([{ login: 'syllik' }]);
+                expect(posted).toEqual([
+                    [`Релиз-кандидат ${COMMIT_LINK} — проверяет владелец`, ...LINK_LINES].join(
+                        '\n',
+                    ),
+                ]);
+            });
+    });
+}
 
 // FE#621: compares at or above the GitHub 300-file bound are rebuilt from per-commit file lists.
 const scopeSha = index => index.toString(16).padStart(40, 'c');
@@ -2396,9 +2406,9 @@ const uiEnv = dir => ({
     CANDIDATE_SHA: SHA,
     PREVIEW_DEPLOYMENT_ID: '42',
     QA_PRIORITY: 'P2',
-    QA_LOGIN: 'SoRawSteak',
+    QA_LOGIN: 'qa-tester',
     CHIPIN_ISSUE_WRITE_TOKEN: 'write',
-    SLACK_USER_MAP: '{"SoRawSteak":"U0C9X8T4R2Q"}',
+    SLACK_USER_MAP: '{"qa-tester":"U0C9X8T4R2Q"}',
     E2E_MATRIX_DIR: dir,
 });
 
@@ -2515,7 +2525,7 @@ test('a missing matrix (no artifacts, jobs unreadable) still creates the QA Issu
 
 test('a same-SHA rerun keeps the Issue body and posts the new matrix result as a comment before Slack', () => {
     const events = [];
-    const assignment = assignmentApi(['syllik', 'SoRawSteak']);
+    const assignment = assignmentApi(['syllik', 'qa-tester']);
     const existing = {
         ...assignment.issue(),
         title: `Release QA ${SHA}`,
@@ -2585,7 +2595,7 @@ test('a same-SHA rerun keeps the Issue body and posts the new matrix result as a
 });
 
 test('pass, then fail on a same-SHA rerun: the comment hands SMOKE-SHORT b-e back as unchecked boxes', () => {
-    const assignment = assignmentApi(['syllik', 'SoRawSteak']);
+    const assignment = assignmentApi(['syllik', 'qa-tester']);
     let root = null;
     let dir = null;
     let created = '';

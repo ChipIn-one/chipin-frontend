@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
-import { ChevronDownIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { EMPTY_CURRENCY_RATES, useCurrencyRatesQuery } from 'entities/currency-rates';
 
+import { PickerRow } from 'basics/list';
 import type { SearchSelectProps } from 'components/search-select';
 import { SearchSelect } from 'components/search-select';
 
@@ -16,6 +15,10 @@ type Props = Pick<
     currency?: string;
     isLoading?: boolean;
     triggerElement?: SearchSelectProps['triggerElement'];
+    /** The default picker row's label; "Currency" by default. */
+    label?: ReactNode;
+    /** The default picker row's 32 icon tile. */
+    leading?: ReactNode;
 };
 
 const CurrencySelect = ({
@@ -23,6 +26,8 @@ const CurrencySelect = ({
     isLoading = false,
     currency,
     triggerElement,
+    label,
+    leading,
     triggerWidth,
     contentWidth,
     contentMinWidth,
@@ -50,22 +55,14 @@ const CurrencySelect = ({
 
     const selectedCurrencyLabel = selectedCurrency ? `${t(selectedCurrency)}` : selectedCurrency;
 
+    // #1008: a picker row (label, value, chevron); put it in a `List`.
     const defaultTriggerElement = (
-        <Button
-            type="button"
-            variant="surface"
-            color={PROP_COLOR.neutral}
-            size="3"
-            radius="large"
-            loading={isLoading}
-        >
-            <Flex align="center" justify="between" gap="2" width="100%" minWidth="0">
-                <Text as="span" size="2" weight="medium" truncate>
-                    {selectedCurrencyLabel}
-                </Text>
-                <ChevronDownIcon size={16} />
-            </Flex>
-        </Button>
+        <PickerRow
+            label={label ?? t('common:fields.currency')}
+            leading={leading}
+            value={selectedCurrencyLabel}
+            isLoading={isLoading}
+        />
     );
 
     const onCurrencyChange = (nextValue: string) => {
@@ -92,4 +89,4 @@ const CurrencySelect = ({
     );
 };
 
-export default CurrencySelect;
+export { CurrencySelect };

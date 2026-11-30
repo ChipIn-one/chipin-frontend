@@ -1,5 +1,3 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-
 import type { BalanceEntry } from 'api/chipin.raw.types';
 import {
     legacyAmountFromMoney,
@@ -14,11 +12,9 @@ import { currencyRateLookup } from 'entities/currency-rates';
 import type { DashboardBalances } from 'entities/dashboard';
 import { sortBalancesByCurrency } from 'helpers/currencies';
 
-import type { BadgeItem } from 'basics/BalanceBadges';
-
 /**
  * The dashboard summary: the totals converted into `defaultCurrency` (exact, from `Money`) and the
- * per-currency badges, largest converted amount first. The display components still take numbers,
+ * per-currency balances, largest converted amount first. The display components still take numbers,
  * hence the legacy bridge at the end.
  */
 export const summarizeDashboard = (
@@ -33,7 +29,7 @@ export const summarizeDashboard = (
         legacyCurrencyOrDefault(defaultCurrency),
         currencyRateLookup(currencyRates),
     );
-    // The badge order still uses the number-based sort of `helpers/currencies`.
+    // The per-currency order still uses the number-based sort of `helpers/currencies`.
     const rates = legacyRatesFromDecimals(currencyRates.rates);
     const { owed, owe } = partitionBalances(balances, balance => balance);
     const sorted = (list: DashboardBalances): BalanceEntry[] =>
@@ -43,15 +39,7 @@ export const summarizeDashboard = (
         netTotalInBase: legacyAmountFromMoney(totals.net),
         owedTotalInBase: legacyAmountFromMoney(totals.owed),
         owingTotalInBase: legacyAmountFromMoney(totals.owing),
-        owedBadgeItems: sorted(owed).map<BadgeItem>(entry => ({
-            tokenCode: entry.currency,
-            value: entry.netBalance,
-            color: PROP_COLOR.debtOwed,
-        })),
-        oweBadgeItems: sorted(owe).map<BadgeItem>(entry => ({
-            tokenCode: entry.currency,
-            value: Math.abs(entry.netBalance),
-            color: PROP_COLOR.debtOwing,
-        })),
+        owedEntries: sorted(owed),
+        oweEntries: sorted(owe),
     };
 };

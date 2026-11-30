@@ -24,7 +24,8 @@
         "copyReport": "Copy report",
         "changePhoto": "Change photo",
         "invitePeople": "Invite people",
-        "hide": "Hide"
+        "hide": "Hide",
+        "discard": "Discard"
     },
     "fields": {
         "description": "Description",
@@ -47,7 +48,10 @@
     "balances": {
         "youOwe": "You owe",
         "youAreOwed": "You are owed",
-        "settledUp": "Settled up"
+        "settledUp": "Settled up",
+        "owedOverall": "you're owed overall",
+        "oweOverall": "you owe overall",
+        "settledOverall": "settled up"
     },
     "header": {
         "signIn": "Sign in",
@@ -137,15 +141,14 @@
         }
     },
     "errorBoundary": {
-        "title": "The app ran into a problem",
-        "runtimeError": "Something went wrong",
+        "title": "Something went wrong",
+        "description": "Reload to try again. Your data is safe.",
+        "reload": "Reload",
         "tryAgain": "Try again",
-        "goToDashboard": "Go to dashboard",
-        "or": "or",
-        "updateApp": "Update app",
         "updatingApp": "Updating app…",
-        "newVersionTitle": "A new version is available",
-        "newVersionDescription": "This page needs the latest version of ChipIn. Update the app to continue.",
+        "newVersionTitle": "Update available",
+        "newVersionDescription": "Reload to get the latest version.",
+        "offlineChunkTitle": "No network",
         "offlineChunk": "You are offline and this page has not been downloaded yet. Reconnect and try again."
     },
     "copy": {
@@ -255,5 +258,37 @@
         "openDraft": "Open my changes",
         "discardDraft": "Discard my changes",
         "conflictDraftMarker": "Your unsaved changes are shown. Another member changed this expense meanwhile; saving replaces it with your version."
+    },
+    "overlays": {
+        "discardTitle": "Discard changes?",
+        "discardBody": "What you entered will be lost."
+    },
+    "field": {
+        "clearSearch": "Clear search",
+        "amount": {
+            "currency": "Currency: {{code}}, change",
+            "overMax": "Can't be more than <amount/>",
+            "remaining": "Remaining after this: <amount/>"
+        },
+        "photo": {
+            "add": "Add photo",
+            "hint": "JPEG, PNG or WebP up to {{size}} MB",
+            "change": "Change",
+            "remove": "Remove",
+            "retry": "Try again",
+            "uploading": "Uploading",
+            "progress": "{{progress}}%",
+            "progressLabel": "Upload progress",
+            "errors": {
+                "unsupportedType": "Use JPEG, PNG or WebP up to {{size}} MB.",
+                "tooLarge": "Use JPEG, PNG or WebP up to {{size}} MB."
+            }
+        },
+        "date": {
+            "today": "Today",
+            "yesterday": "Yesterday",
+            "previousMonth": "Previous month",
+            "nextMonth": "Next month"
+        }
     }
 }

@@ -8,7 +8,7 @@ import { useAuthStore } from 'store/authStore';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
-import KickGroupMemberAlertDialog from './KickGroupMemberAlertDialog';
+import { KickGroupMemberAlertDialog } from './KickGroupMemberAlertDialog';
 
 const OPEN_KICK_LABEL = 'Open kick';
 
@@ -19,7 +19,7 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 

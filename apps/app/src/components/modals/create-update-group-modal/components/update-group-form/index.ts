@@ -1,3 +1,3 @@
-import UpdateGroupForm from './UpdateGroupForm';
+import { UpdateGroupForm } from './UpdateGroupForm';
 
 export { UpdateGroupForm };

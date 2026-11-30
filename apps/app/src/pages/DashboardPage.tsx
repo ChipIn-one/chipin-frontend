@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Container, Flex, Spinner, Text } from '@radix-ui/themes';
+import { Container, Flex, Spinner, Text } from '@radix-ui/themes';
 import { ChevronsDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -16,6 +16,7 @@ import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { useKnownUsers } from 'hooks/useKnownUsers';
 import { useSelfUserState } from 'hooks/useSelfUser';
 
+import { Button } from 'basics/buttons';
 import { EmptyState, NoActivityEmptyState, NoGroupsEmptyState } from 'basics/empty-states';
 import { DashboardOnboarding } from 'components/dashboard-onboarding';
 import { DashboardHeader, DashboardSummary } from 'components/dashboard-summary';
@@ -166,10 +167,10 @@ const DashboardPage = () => {
                                             >
                                                 <Button
                                                     className={styles.createGroupButton}
-                                                    size="2"
-                                                    variant="soft"
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    leadingIcon={<PlusIcon />}
                                                 >
-                                                    <PlusIcon size={14} />
                                                     {t('common:buttons.createGroup')}
                                                 </Button>
                                             </OnlineOnly>
@@ -200,8 +201,12 @@ const DashboardPage = () => {
                             <Text size="2" color={PROP_COLOR.neutral}>
                                 {t('errors.loadDescription')}
                             </Text>
-                            <Button type="button" size="1" variant="soft" onClick={onRetryLoad}>
-                                <RefreshCwIcon size={14} />
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                leadingIcon={<RefreshCwIcon />}
+                                onClick={onRetryLoad}
+                            >
                                 {t('activity:retryAction')}
                             </Button>
                         </Flex>
@@ -216,8 +221,12 @@ const DashboardPage = () => {
                         title={t('errors.loadTitle')}
                         description={t('errors.loadDescription')}
                         action={
-                            <Button type="button" variant="soft" onClick={onRetryLoad}>
-                                <RefreshCwIcon size={14} />
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                leadingIcon={<RefreshCwIcon />}
+                                onClick={onRetryLoad}
+                            >
                                 {t('activity:retryAction')}
                             </Button>
                         }
@@ -239,12 +248,11 @@ const DashboardPage = () => {
                             {isNextPageError && (
                                 <Flex justify="center" py="4">
                                     <Button
-                                        type="button"
-                                        size="1"
-                                        variant="soft"
+                                        variant="secondary"
+                                        size="sm"
+                                        leadingIcon={<RefreshCwIcon />}
                                         onClick={onRetryNextPage}
                                     >
-                                        <RefreshCwIcon size={14} />
                                         {t('activity:retryAction')}
                                     </Button>
                                 </Flex>

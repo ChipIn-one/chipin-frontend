@@ -1,0 +1,45 @@
+/* BalanceText (#1012): one line per direction, debt colours, tabular numbers. */
+.root {
+    display: inline-flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: start;
+}
+
+.end {
+    align-items: flex-end;
+    text-align: end;
+}
+
+.caption {
+    font: var(--cp-type-caption);
+}
+
+.bodySm {
+    font: var(--cp-type-body-sm);
+}
+
+.body {
+    font: var(--cp-type-body);
+}
+
+.line {
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+.amount {
+    font-weight: var(--cp-font-weight-medium);
+    white-space: nowrap;
+}
+
+.owed {
+    color: var(--cp-debt-owed);
+}
+
+.owe {
+    color: var(--cp-debt-owing);
+}
+
+.settled {
+    color: var(--cp-debt-settled);
+}

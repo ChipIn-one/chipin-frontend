@@ -1,28 +1,22 @@
 {
-    "buttons": {
-        "getStarted": "Начать",
-        "invitePeople": "Пригласить людей",
-        "settleUp": "Рассчитаться"
+    "header": {
+        "homeLabel": "ChipIn, главная"
+    },
+    "language": {
+        "label": "Язык",
+        "current": ", язык: русский",
+        "change": ", сменить язык",
+        "close": "Закрыть"
     },
     "footer": {
-        "copyright": "{{year}}. Все права защищены ©",
-        "mediaTitle": "Мы в медиа",
+        "heading": "Ссылки ChipIn",
+        "copyright": "© {{year}} ChipIn. Все права защищены.",
+        "socialLabel": "ChipIn в соцсетях",
+        "telegram": "ChipIn в Telegram",
+        "product": "Продукт",
+        "pricing": "Цены: бесплатно",
+        "legal": "Документы",
         "privacy": "Конфиденциальность",
         "terms": "Условия"
-    },
-    "preview": {
-        "members": "4 участника",
-        "owedToYou": "Вам должны",
-        "youAreOwed": "Вам должны",
-        "tabs": {
-            "expenses": "Расходы",
-            "balances": "Балансы",
-            "settings": "Настройки"
-        },
-        "today": "Сегодня",
-        "paidAmount": "{{payer}} заплатил(а)",
-        "you": "Вы",
-        "youLent": "Вы одолжили",
-        "youBorrowed": "Вы заняли"
     }
 }

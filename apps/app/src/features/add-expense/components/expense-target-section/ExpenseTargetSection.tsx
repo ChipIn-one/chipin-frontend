@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { selectIsDirectExpenseWithoutFriend } from 'store/expenseModalSelectors';
 import { type ExpenseTargetMode, useExpenseModalStore } from 'store/expenseModalStore';
 
+import { List } from 'basics/list';
 import { SegmentedControl } from 'basics/SegmentedControl';
 
 import { ExpensePayerSearchSelect } from '../expense-payer-search-select/ExpensePayerSearchSelect';
@@ -39,7 +40,9 @@ const ExpenseTargetSection = () => {
         return (
             <>
                 <ExpenseScopeContext />
-                <ExpensePayerSearchSelect />
+                <List>
+                    <ExpensePayerSearchSelect />
+                </List>
             </>
         );
     }
@@ -69,7 +72,11 @@ const ExpenseTargetSection = () => {
                 </Card>
             )}
 
-            {isPayerSelectVisible && <ExpensePayerSearchSelect />}
+            {isPayerSelectVisible && (
+                <List>
+                    <ExpensePayerSearchSelect />
+                </List>
+            )}
         </>
     );
 };

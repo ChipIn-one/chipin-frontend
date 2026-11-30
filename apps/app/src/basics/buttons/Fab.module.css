@@ -1,0 +1,66 @@
+/*
+ * DS FAB (#1035, Comp-Actions board): 56 x 56, primary fill (T1), elevation 2 (T8), no ring
+ * (T7). Pressed is :active; focus is :focus-visible (T9). Hidden on scroll down: it fades and
+ * slides down, then `visibility: hidden` takes it out of the tab order. The durations are 0 under
+ * prefers-reduced-motion (tokens.css), so it then hides and shows at once.
+ */
+.root {
+    appearance: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-fab-size);
+    height: var(--cp-fab-size);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-accent-solid);
+    color: var(--cp-accent-on-solid);
+    box-shadow: var(--cp-elevation-2);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color var(--cp-duration-fast) var(--cp-easing-standard),
+        transform var(--cp-duration-base) var(--cp-easing-enter),
+        opacity var(--cp-duration-base) var(--cp-easing-enter),
+        visibility 0s linear 0s;
+}
+
+.root svg {
+    width: var(--cp-icon-lg);
+    height: var(--cp-icon-lg);
+}
+
+@media (hover: hover) {
+    .root:hover:not(:disabled) {
+        background: var(--cp-accent-solid-hover);
+    }
+}
+
+.root:active:not(:disabled) {
+    background: var(--cp-accent-solid-pressed);
+}
+
+.root:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.root:disabled {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.root[data-hidden='true'] {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(var(--cp-space-4));
+    pointer-events: none;
+    transition:
+        background-color var(--cp-duration-fast) var(--cp-easing-standard),
+        transform var(--cp-duration-base) var(--cp-easing-exit),
+        opacity var(--cp-duration-base) var(--cp-easing-exit),
+        visibility 0s linear var(--cp-duration-base);
+}

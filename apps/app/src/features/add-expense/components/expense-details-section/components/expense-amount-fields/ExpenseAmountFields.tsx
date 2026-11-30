@@ -1,6 +1,3 @@
-import { useId } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Text, TextField } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -11,67 +8,100 @@ import {
 } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
-import { AmountInput } from 'basics';
+import { AmountField, TextField } from 'basics/field';
+import { CurrencySelect } from 'components/CurrencySelect';
+
+import { EXPENSE_AMOUNT_INPUT_ID } from '../../../../internal/hooks';
 
 import styles from './ExpenseAmountFields.module.css';
 
+/**
+ * The blur is the one of a press of the primary (`data-expense-submit` on the editor's submit) or
+ * leaves the focus nowhere (a browser that does not focus a pressed button). Any other target
+ * (another field, the currency chip) means a later press is not the press that blurred it.
+ */
+const isSubmitPressBlur = (element: EventTarget | null): boolean =>
+    element === null ||
+    (element instanceof HTMLElement && element.hasAttribute('data-expense-submit'));
+
 const ExpenseAmountFields = () => {
     const { t } = useTranslation('group');
-    const amountId = useId();
-    const amountErrorId = `${amountId}-error`;
-    const { amount, fractionDigits, description, isAmountBlocking, setAmount, setDescription } =
-        useExpenseModalStore(
-            useShallow(state => ({
-                amount: state.amount,
-                // The currency minor units; more only while the text already has more (an edit of a
-                // scale-4 amount, a currency switch), so the value is kept and can still be erased.
-                fractionDigits: selectInputFractionDigits(state, state.amount),
-                description: state.description,
-                // KB EXP-064: when the amount is the first blocking condition, its one explanation
-                // sits below the amount field (ExpenseButtons leaves it out of the form-level status).
-                isAmountBlocking:
-                    selectExpenseSubmitFeedback(state)?.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT,
-                setAmount: state.setAmount,
-                setDescription: state.setDescription,
-            })),
-        );
+    const {
+        amount,
+        currency,
+        fractionDigits,
+        description,
+        isAmountBlocking,
+        isSubmitAttempted,
+        setAmount,
+        setCurrency,
+        setDescription,
+        setAmountErrorAnnouncedOnBlur,
+    } = useExpenseModalStore(
+        useShallow(state => ({
+            amount: state.amount,
+            currency: state.currency,
+            // The currency minor units; more only while the text already has more (an edit of a
+            // scale-4 amount, a currency switch), so the value is kept and can still be erased.
+            fractionDigits: selectInputFractionDigits(state, state.amount),
+            description: state.description,
+            // KB EXP-064: when the amount is the first blocking condition, its one explanation
+            // sits below the amount field (ExpenseButtons leaves it out of the form-level status).
+            isAmountBlocking:
+                selectExpenseSubmitFeedback(state)?.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT,
+            isSubmitAttempted: state.isSubmitAttempted,
+            setAmount: state.setAmount,
+            setCurrency: state.setCurrency,
+            setDescription: state.setDescription,
+            setAmountErrorAnnouncedOnBlur: state.setAmountErrorAnnouncedOnBlur,
+        })),
+    );
 
     return (
         <div className={styles.root}>
-            <Text as="label" htmlFor={amountId} size="2" weight="bold" color={PROP_COLOR.neutral}>
-                {t('common:fields.amount')}
-            </Text>
-
-            <AmountInput
-                className={styles.amountInput}
-                id={amountId}
+            {/* KB EXP-064 (#1025): never on open; the error shows once the field is left or the
+                primary was pressed, and then follows the input. It mounts only at that moment, so
+                it is a `role="alert"` (the default): announced once as it appears, never with the
+                dialog. The chip shows the code and is a second entry to the currency picker of
+                ExpenseCurrencyCategoryFields (#1009): the same list and store setter, opened
+                under the chip; the picker row and its EXP-074 source note stay. */}
+            <AmountField
+                id={EXPENSE_AMOUNT_INPUT_ID}
+                label={t('common:fields.amount')}
                 value={amount}
-                onChange={setAmount}
+                onValueChange={setAmount}
+                currency={currency}
+                renderCurrencyPicker={chip => (
+                    <CurrencySelect
+                        currency={currency}
+                        triggerElement={chip}
+                        triggerWidth="content"
+                        contentWidth="content"
+                        contentMinWidth="240px"
+                        contentMaxWidth="var(--radix-popover-content-available-width)"
+                        onChange={setCurrency}
+                    />
+                )}
                 maxFractionDigits={fractionDigits}
-                aria-invalid={isAmountBlocking}
-                aria-describedby={isAmountBlocking ? amountErrorId : undefined}
-                color={PROP_COLOR.neutral}
-                size="3"
+                error={isAmountBlocking ? t('expenses.modal.submitFeedback.amount') : undefined}
+                isSubmitAttempted={isSubmitAttempted}
+                // The alert appears on this blur (it was not shown before): a press of the primary
+                // that caused the blur leaves the focus where it is, so it is read once (EXP-064).
+                // One-shot: any other blur clears it, so a later press still moves the focus.
+                onBlur={event =>
+                    setAmountErrorAnnouncedOnBlur(
+                        isAmountBlocking &&
+                            event.currentTarget.getAttribute('aria-invalid') !== 'true' &&
+                            isSubmitPressBlur(event.relatedTarget),
+                    )
+                }
+                onFocus={() => setAmountErrorAnnouncedOnBlur(false)}
                 autoFocus
             />
 
-            {/* Polite and always mounted: the blocker is visible from open, and an alert would be
-                announced assertively when the dialog mounts and again with the focused input. */}
-            <div className={styles.amountMessage} aria-live="polite" aria-atomic="true">
-                {isAmountBlocking && (
-                    <Text as="p" id={amountErrorId} size="2" color={PROP_COLOR.danger} m="0">
-                        {t('expenses.modal.submitFeedback.amount')}
-                    </Text>
-                )}
-            </div>
-
-            <TextField.Root
-                className={styles.descriptionInput}
-                type="text"
-                size="3"
-                variant="surface"
+            <TextField
+                label={t('common:fields.description')}
                 placeholder={t('expenses.modal.fields.descriptionPlaceholder')}
-                aria-label={t('common:fields.description')}
                 value={description}
                 onChange={event => setDescription(event.target.value)}
             />

@@ -1,92 +1,116 @@
 ---
 import type { SupportedLocale } from '../../i18n/locales';
 import { messages } from '../../i18n/ui';
+import { BLANK_IMAGE, HERO } from '../../lib/landingImages';
 import Icon from '../Icon.astro';
 
-import LandingStats from './LandingStats.astro';
+import Avatar from './Avatar.astro';
+import Coins from './Coins.astro';
+import DeviceScreen from './DeviceScreen.astro';
+import HeroNotes from './HeroNotes.astro';
 
-// The app hero-section. "Get started" opens the app sign-in with the page language for a new
-// account (spec 04 §4.4). The app's "Install app" button needs the app's PWA install prompt and
-// does not move to the site.
+// Block 1A: the H1 on the green field with parallax coins, the hero photo (a framed photo on phones
+// and tablets, the full-width ground from 1200 px) with two member tags, the call to action and the
+// device mock that hangs into the stats block below; block 2B (HeroNotes) sits around the device.
+// #1068 (board 1 a, 5 a): the H1 is the value line, the tagline "Chip in, win-win." stays English
+// in every language (`lang="en"`, decision 7A); "Get started" opens the app sign-in in the page
+// language (spec 04 §4.4) and the line under it says what happens next.
 interface Props {
     locale: SupportedLocale;
     signInUrl: string;
 }
 
 const { locale, signInUrl } = Astro.props;
-const { landing, shared } = messages(locale);
+const { hero } = messages(locale).landing;
+// The photo is the framed one below 1200 px and the full-width ground from 1200 px. Both are the
+// LCP image of their layout (eager, high priority); in the other layout a `<source>` swaps in a
+// blank image, so each layout downloads only its own photo.
+const DESKTOP = '(min-width: 1200px)';
+const BELOW_DESKTOP = '(max-width: 1199.98px)';
 ---
 
-<section class="hero">
-    <span class="badge">{landing.badge}</span>
-    <h1>
-        {landing.heroTitle}{' '}
-        <span class="highlight">{landing.heroTitleHighlight}</span>
-    </h1>
-    <p class="description">{landing.heroDescription}</p>
-    <div class="actions">
-        <a class="button-solid" href={signInUrl}>
-            {shared.buttons.getStarted}
-            <Icon name="arrowRight" size={18} />
-        </a>
+<section class="g-field g-hero" aria-labelledby="h-hero" data-block="hero">
+    <Coins variant="para" />
+    <div class="g-wrap g-copy">
+        <h1 id="h-hero" class="g-h1">{hero.title}</h1>
+        <p class="g-tagline" lang="en">{hero.tagline}</p>
+        <div class="g-hpeople g-onlyph">
+            <figure class="g-photo">
+                <picture>
+                    <source media={DESKTOP} srcset={BLANK_IMAGE} />
+                    <img
+                        class="g-ph-img"
+                        src={HERO.src}
+                        srcset={HERO.srcset}
+                        sizes="(min-width: 640px) 560px, 100vw"
+                        width={HERO.width}
+                        height={HERO.height}
+                        alt={hero.photoAlt}
+                        fetchpriority="high"
+                    />
+                </picture>
+                <span class="g-tag">
+                    <Avatar member="aleh" />
+                    <span class="g-tag-t">
+                        <span class="g-tag-n">Aleh</span>
+                        <span class="g-tag-m k-owed">{hero.tagAleh}</span>
+                    </span>
+                </span>
+                <span class="g-tag r">
+                    <Avatar member="michal" />
+                    <span class="g-tag-t">
+                        <span class="g-tag-n">Michał</span>
+                        <span class="g-tag-m">{hero.tagMichal}</span>
+                    </span>
+                </span>
+            </figure>
+        </div>
+        <p class="g-lead">{hero.lead}</p>
+        <div class="g-cta">
+            <a class="g-btn" href={signInUrl}>
+                {hero.cta}
+                <Icon name="arrowRight" size={20} />
+            </a>
+            <p class="g-micro">{hero.next}</p>
+        </div>
     </div>
-    <LandingStats locale={locale} />
+    <div class="g-scene">
+        <div class="g-hbg g-onlydk">
+            <picture>
+                <source media={BELOW_DESKTOP} srcset={BLANK_IMAGE} />
+                <img
+                    class="g-hbg-img"
+                    src={HERO.src}
+                    srcset={HERO.srcset}
+                    sizes="100vw"
+                    width={HERO.width}
+                    height={HERO.height}
+                    alt={hero.photoAlt}
+                    fetchpriority="high"
+                />
+            </picture>
+            <span class="g-tag hm">
+                <Avatar member="aleh" />
+                <span class="g-tag-t">
+                    <span class="g-tag-n">Aleh</span>
+                    <span class="g-tag-m k-owed">{hero.tagAleh}</span>
+                </span>
+            </span>
+            <span class="g-tag hs">
+                <Avatar member="michal" />
+                <span class="g-tag-t">
+                    <span class="g-tag-n">Michał</span>
+                    <span class="g-tag-m">{hero.tagMichal}</span>
+                </span>
+            </span>
+        </div>
+        <HeroNotes locale={locale} />
+        <div class="g-devwrap" role="img" aria-label={hero.sceneAlt}>
+            <div class="g-dev" inert>
+                <div class="g-dev-in">
+                    <div class="g-dev-sc"><DeviceScreen locale={locale} /></div>
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
-
-<style>
-    .hero {
-        display: flex;
-        flex-direction: column;
-        gap: var(--cp-space-5);
-        align-items: center;
-        max-width: 1136px;
-        margin: 0 auto;
-        padding: var(--cp-space-8) 0;
-        text-align: center;
-    }
-
-    .badge {
-        padding: var(--cp-space-1) var(--cp-space-3);
-        border: 1px solid var(--green-a6);
-        border-radius: var(--cp-radius-pill);
-        background: var(--green-a2);
-        color: var(--green-a11);
-        font-size: var(--cp-font-size-2);
-        font-weight: var(--cp-font-weight-medium);
-    }
-
-    h1 {
-        margin: 0;
-        font-size: var(--cp-font-size-8);
-        line-height: 1.2;
-    }
-
-    .highlight {
-        color: var(--green-11);
-    }
-
-    .description {
-        max-width: 560px;
-        margin: 0;
-        color: var(--cp-text-secondary);
-        font-size: var(--cp-font-size-4);
-    }
-
-    .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--cp-space-3);
-        justify-content: center;
-        padding-top: var(--cp-space-2);
-    }
-
-    @media (min-width: 1024px) {
-        h1 {
-            font-size: var(--cp-font-size-9);
-        }
-
-        .description {
-            font-size: var(--cp-font-size-5);
-        }
-    }
-</style>

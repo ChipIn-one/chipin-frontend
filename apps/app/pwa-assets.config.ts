@@ -10,8 +10,8 @@ export const PWA_ICON_SOURCE = resolve(TOKENS_ASSETS, 'app-icon.svg');
 /** The same tile with the mark at 62%: the iOS apple-touch-icon. */
 export const PWA_APPLE_ICON_SOURCE = resolve(TOKENS_ASSETS, 'app-icon-apple.svg');
 /**
- * The favicon (the small master, drawn for 32 px and smaller): favicon.ico packs it at 16, 32 and
- * 48 px; the browser scales favicon.svg itself.
+ * The favicon (the small master, drawn for 24 px and smaller; the favicon files use it at every
+ * size): favicon.ico packs it at 16, 32 and 48 px; the browser scales favicon.svg itself.
  */
 export const PWA_FAVICON_SOURCE = resolve(TOKENS_ASSETS, 'favicon.svg');
 /** The sizes inside favicon.ico; `index.html` and `pwa.config.ts` declare the same list. */

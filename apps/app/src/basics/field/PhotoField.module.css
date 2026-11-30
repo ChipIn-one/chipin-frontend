@@ -1,0 +1,138 @@
+/*
+ * PhotoField (#1009, Comp-Overlays board "PhotoField: states"): a 16:7 box (GROUP_COVER_RATIO, set
+ * as --_photo-ratio), empty with a dashed control border and the camera tile, or the photo
+ * filling it; Change and Remove under it. Px literals with no token: the 44 camera tile is the
+ * touch-target token, the 1.5 dashed border has none.
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+.box {
+    --_photo-ratio: auto;
+
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    aspect-ratio: var(--_photo-ratio);
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.empty {
+    border: 1.5px dashed var(--cp-border-control);
+    background: var(--cp-surface-card);
+    cursor: pointer;
+}
+
+.empty:has(.fileInput:focus-visible) {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.empty[data-invalid] {
+    border: 1.5px solid var(--cp-field-invalid-border);
+}
+
+.empty[data-disabled] {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.cameraTile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-touch-target);
+    height: var(--cp-touch-target);
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-accent-surface);
+    color: var(--cp-accent-text);
+}
+
+.cameraIcon {
+    width: var(--cp-icon-md);
+    height: var(--cp-icon-md);
+}
+
+.caption {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.preview {
+    border: 1px solid var(--cp-border-default);
+    background: var(--cp-surface-muted);
+}
+
+.image {
+    display: block;
+}
+
+/* Doubled to beat the `object-fit: contain` of `basics/Image`. */
+.image.image {
+    object-fit: cover;
+}
+
+.preview[data-busy] .image {
+    opacity: 0.5;
+}
+
+/* The file input covers the empty box: the whole box is the target. */
+.fileInput {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+
+.hiddenInput {
+    display: none;
+}
+
+.actions {
+    display: flex;
+    gap: var(--cp-space-2);
+}
+
+.actions > * {
+    flex: 1 1 0;
+}
+
+.progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.progressRow {
+    display: flex;
+    justify-content: space-between;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.progressTitle {
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.errorRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-3);
+}

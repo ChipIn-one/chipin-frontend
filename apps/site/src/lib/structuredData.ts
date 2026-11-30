@@ -4,12 +4,15 @@ import { messages } from '../i18n/ui';
 import { TELEGRAM_URL } from './siteLinks';
 
 // #941: the home page JSON-LD (schema.org) for search engines and AI assistants. Only facts the
-// landing states: the product is free ("Free forever · No credit card required"), it is a web app
-// in every site locale, its one public profile is the footer's Telegram channel. No Premium offer
-// (not public), no FAQPage (the home page shows no FAQ), no ratings or reviews.
+// landing states: the product is free ("Free · No credit card required"), it is a web app in every
+// site locale, its one public profile is the footer's Telegram channel. No Premium offer (not
+// public), no FAQPage (the home page shows no FAQ), no ratings or reviews.
 
-/** The brand mark at a stable root path: emitted by integrations/rootFavicons.ts. */
-const LOGO_PATH = '/favicon.svg';
+/**
+ * The brand logo at a stable root path: a 512x512 PNG emitted by integrations/rootFavicons.ts.
+ * #499: Google documents a raster logo of at least 112x112 px for Organization markup.
+ */
+const LOGO_PATH = '/logo.png';
 
 interface Offer {
     '@type': 'Offer';

@@ -1,9 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { SECOND } from 'constants/time';
 import type { Group } from 'entities/groups';
+import { toast } from 'helpers/toast';
 import { usePwaStore } from 'store/pwaStore';
 
 import { useCheckPwa, useFriendInvite, useGroupInvite } from './pwaHooks';
@@ -31,7 +31,7 @@ vi.mock('i18next', () => ({
     },
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: {
         dismiss: vi.fn(),
         error: vi.fn(),

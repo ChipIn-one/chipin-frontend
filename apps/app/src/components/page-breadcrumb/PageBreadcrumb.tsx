@@ -1,11 +1,13 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Flex, IconButton, Text } from '@radix-ui/themes';
+import { Box, Flex, Text } from '@radix-ui/themes';
 import { ChevronLeftIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useLocation } from 'react-router-dom';
 
 import { getBreadcrumbParentPath } from 'helpers/routes';
+
+import { IconButton } from 'basics/buttons';
 
 interface Props {
     title: ReactNode;
@@ -25,15 +27,9 @@ const PageBreadcrumb = ({ title, subtitle, action }: Props) => {
     return (
         <Flex align="center" gap="2" width="100%" minWidth="0">
             <Box flexShrink="0">
-                <IconButton
-                    asChild
-                    variant="soft"
-                    color={PROP_COLOR.neutral}
-                    size="2"
-                    aria-label={t('buttons.back')}
-                >
+                <IconButton asChild variant="ghost" aria-label={t('buttons.back')}>
                     <RouterLink to={parentPath}>
-                        <ChevronLeftIcon size={18} />
+                        <ChevronLeftIcon />
                     </RouterLink>
                 </IconButton>
             </Box>

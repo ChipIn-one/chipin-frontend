@@ -51,6 +51,9 @@ beforeEach(() => {
 test('EXP-064 announces the self-only blocker once beside submit when category is skipped', () => {
     initializeDirectExpense(true);
     renderSplitCard();
+    // KB EXP-064 (#1025): nothing before a press of the primary.
+    expect(screen.getByRole('status').textContent).toBe('');
+    act(() => useExpenseModalStore.getState().attemptSubmit());
 
     expect(screen.getByRole('status').textContent).toBe(
         i18n.t('group:expenses.modal.submitFeedback.noDebt'),
@@ -75,6 +78,7 @@ test('EXP-064 reports only the first cause even when the payer control is visibl
     initializeDirectExpense(false);
     renderSplitCard();
     render(<ExpensePayerSearchSelect />);
+    act(() => useExpenseModalStore.getState().attemptSubmit());
 
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(screen.getAllByText(i18n.t('group:expenses.modal.submitFeedback.noDebt'))).toHaveLength(
@@ -156,8 +160,8 @@ test('#970 the split-mode control fills the card, keeps the phone tap target and
     expect(controlStyles.splitControl).toBeTruthy();
     expect(root.classList).toContain(fillStyles.fill);
     expect(root.classList).toContain(controlStyles.splitControl);
-    expect(root.classList).toContain('rt-r-size-2');
-    expect(root.classList).toContain('sm:rt-r-size-3');
+    // #1009: the DS SegmentedControl is 40 (size 3) on every breakpoint.
+    expect(root.classList).toContain('rt-r-size-3');
     for (const [, key] of SPLIT_MODE_LABELS) {
         expect(screen.getByRole('radio', { name: splitModeLabel(key) })).toBeTruthy();
     }

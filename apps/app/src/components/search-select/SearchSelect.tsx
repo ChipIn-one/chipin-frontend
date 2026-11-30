@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex, Popover, ScrollArea, Text, TextField } from '@radix-ui/themes';
-import { SearchIcon } from 'lucide-react';
+import { Box, Flex, Popover, ScrollArea, Text } from '@radix-ui/themes';
 import type { ComponentProps } from 'react';
 
+import { cx } from 'helpers/cx';
 import { getFilterFunction } from 'helpers/text';
+
+import { Button } from 'basics/buttons';
+import { SearchField } from 'basics/field';
 
 import type { SearchSelectItem } from './types';
 
@@ -109,18 +112,13 @@ const SearchSelect = ({
             >
                 <Flex direction="column" gap="2" minHeight="0">
                     <Box flexShrink="0">
-                        <TextField.Root
+                        <SearchField
                             autoFocus
-                            size="3"
+                            label={searchPlaceholder}
                             placeholder={searchPlaceholder}
                             value={searchValue}
-                            onChange={event => setSearchValue(event.target.value)}
-                            aria-label={searchPlaceholder}
-                        >
-                            <TextField.Slot side="left">
-                                <SearchIcon size={16} />
-                            </TextField.Slot>
-                        </TextField.Root>
+                            onValueChange={setSearchValue}
+                        />
                     </Box>
 
                     <ScrollArea className={styles.options} type="auto" scrollbars="vertical">
@@ -147,16 +145,13 @@ const SearchSelect = ({
                                         return (
                                             <Button
                                                 key={item.value}
-                                                className={styles.option}
+                                                className={cx(
+                                                    styles.option,
+                                                    isSelected && styles.selected,
+                                                )}
                                                 asChild
-                                                size="3"
-                                                variant="soft"
-                                                color={
-                                                    isSelected
-                                                        ? PROP_COLOR.accent
-                                                        : PROP_COLOR.neutral
-                                                }
-                                                highContrast={isSelected}
+                                                variant="secondary"
+                                                fullWidth
                                             >
                                                 <a
                                                     href={item.href}
@@ -173,14 +168,12 @@ const SearchSelect = ({
                                     return (
                                         <Button
                                             key={item.value}
-                                            className={styles.option}
-                                            type="button"
-                                            size="3"
-                                            variant="soft"
-                                            color={
-                                                isSelected ? PROP_COLOR.accent : PROP_COLOR.neutral
-                                            }
-                                            highContrast={isSelected}
+                                            className={cx(
+                                                styles.option,
+                                                isSelected && styles.selected,
+                                            )}
+                                            variant="secondary"
+                                            fullWidth
                                             aria-pressed={
                                                 value === undefined ? undefined : isSelected
                                             }

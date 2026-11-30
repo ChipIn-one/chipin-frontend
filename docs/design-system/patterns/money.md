@@ -1,15 +1,16 @@
 # Money: amounts, debt direction and amount input
 
 Applies [principles.md](../principles.md) 2, 3 and 7 to every place that shows or takes money.
-Paths are inside `apps/app/src`. Component cards: [Amount](../components/amount.md), [DebtAmount](../components/debt-amount.md), [OwedStatusText](../components/owed-status-text.md), [BalanceBadges](../components/balance-badges.md), [BalanceSummaryText](../components/balance-summary-text.md), [AmountInput](../components/amount-input.md).
+Paths are inside `apps/app/src`. Component cards: [Amount](../components/amount.md), [BalanceText](../components/balance-text.md), [BalanceSummaryCard](../components/balance-summary-card.md), [AmountInput](../components/amount-input.md).
 
 ## Output goes through `Amount`
 
 - Every amount on screen is rendered by `Amount` (`basics/numbers`) or by a basic built on it:
-  `DebtAmount` (`basics/DebtAmount`), `OwedStatusText`, `BalanceBadges`, `BalanceSummaryText`
-  (`basics`). Feature and page code never formats money itself.
+  `BalanceText` (`basics/balance-text`), `BalanceSummaryCard` (`basics/balance-summary-card`),
+  `OwnDebtAmount` (`components/list-rows`). Feature and page code never formats money itself.
 - The currency is always next to the number: pass `tokenCode` to `Amount` (`currency` to
-  `DebtAmount`, `currencyCode` to `OwedStatusText`). A balance without its currency is a bug.
+  `BalanceSummaryCard` and `OwnDebtAmount`, entries with `currency` to `BalanceText`). A balance
+  without its currency is a bug.
 - Approximate amounts after a currency conversion carry the `~` prefix through `customPrefix`, as
   in [`GroupCard`](../../../apps/app/src/components/group-card/GroupCard.tsx). Tiny amounts render
   as `< 0.01 USD` inside `Amount`; do not round them away yourself.
@@ -32,12 +33,12 @@ The three debt roles exist once, in [`tokens.css`](../../../packages/tokens/toke
   `> 0` check.
 
 Every money color in `apps/app/src` comes from `PROP_COLOR` since ChipIn-one/chipin-frontend#1007
-(a palette literal in a JSX `color` attribute is the lint error `[prop-color-roles]`); only
-`DebtAmount` also takes its direction from `getBalanceDirection`. The rest still decides the
+(a palette literal in a JSX `color` attribute is the lint error `[prop-color-roles]`).
+`BalanceSummaryCard` and `OwnDebtAmount` take their direction from `getBalanceDirection`;
+`BalanceText` gets it from the caller's `entities/balance` partition. The rest still decides the
 direction locally:
 
-- Local sign checks: `OwedStatusText` (`value >= 0`), `GroupCard`, `EventExpense`;
-  `BalanceSummaryText` gets it from the caller's `legacyPartitionEntries` split.
+- Local sign checks: `GroupCard`, `EventExpense`.
 
 They move to `getBalanceDirection` when a design-system task touches them.
 
@@ -46,26 +47,30 @@ They move to `getBalanceDirection` when a design-system task touches them.
 - A debt is never told by sign or color alone. Visible words stand next to the amount: "You are
   owed", "You owe" or "Settled up" (`common:balances.*`) for balances; activity events use their
   own verbs ("You lent", "You borrowed").
-- Reference for the layout: [`OwedStatusText`](../../../apps/app/src/basics/OwedStatusText.tsx)
-  shows the words and the absolute amount in one colored line (its color and sign check are
-  legacy, see above).
-- `VisuallyHidden` words (as in `DebtAmount`) serve screen readers only; on their own they do not
+- Reference for the layout: [`BalanceText`](../components/balance-text.md) shows the words and
+  the absolute amount in one coloured line; [`BalanceSummaryCard`](../components/balance-summary-card.md)
+  puts the words under the hero.
+- `VisuallyHidden` words (as in `GroupCard`) serve screen readers only; on their own they do not
   meet this rule. They are enough only when the same words are visible nearby (a column or card
   titled "You owe").
 
 - Show the absolute value next to the words (`Math.abs`, or `Amount`'s default `isAbsolute`);
-  `+` is used only for "owed" (`DebtAmount withPlus`). Never show a minus sign to mean "you owe".
+  `+` is used only for an "owed" hero (`BalanceSummaryCard`). Never show a minus sign to mean "you
+  owe".
 
-Today `GroupCard`, `DashboardSummary` (total and its owed/owing lines) and `FriendListItem`
-(`pages/friends-page`) show direction to sighted users by color only, with hidden words. Fix them
-when a task touches them.
+Today `GroupCard` shows direction to sighted users by colour only, with hidden words
+(`FriendListItem` shows the words since #1008, `DashboardSummary` since #1012). Fix it when a
+task touches it.
 
 ## One large amount per screen
 
-- A screen has at most one key amount shown: size `7`, weight `bold` (the total balance in
-  `DashboardSummary`). It is level 3 of the [visibility scale](hierarchy.md#visibility-scale).
-- Other shown amounts on the same screen use size `2`-`4` (list rows `2`-`3`, summary cards `4`).
-- Sizes of shown amounts are Radix `size` props, never a `font-size` in CSS.
+- A screen has at most one key amount shown: the hero of
+  [`BalanceSummaryCard`](../components/balance-summary-card.md) (`--cp-type-amount-hero` 28/36
+  bold, tabular numbers), the total balance on the dashboard, the group balance on the group page.
+  It is level 3 of the [visibility scale](hierarchy.md#visibility-scale).
+- Other shown amounts on the same screen are body or caption size (list rows, the summary split).
+- Sizes of shown amounts come from a `--cp-type-*` role in a CSS Module or a Radix `size` prop,
+  never a raw `font-size`.
 
 The two large amount inputs set `font-size` and `font-weight` in their CSS Modules
 (`ExpenseAmountFields.module.css`, `SettlementAmountField.module.css`) with
@@ -94,5 +99,5 @@ a raw `TextField.Root`. They move to `AmountInput` when a task touches them.
 - A balance or amount without its currency code.
 - A debt direction told only by color, or only by sign.
 - Changing the color of an amount per screen, or any debt color outside the table above.
-- Two size-`7` amounts on one screen.
+- Two hero amounts on one screen.
 - A money field that is not `AmountInput`.

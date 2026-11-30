@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect } from 'react';
-import { Box, Button, Container, Flex, Grid } from '@radix-ui/themes';
+import { Box, Container, Flex, Grid } from '@radix-ui/themes';
 import { RefreshCwIcon, WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
+import { Button } from 'basics/buttons';
 import { EmptyState } from 'basics/empty-states';
 import { GroupsCards } from 'components/GroupsCards';
 import { GroupsCardsSkeleton } from 'components/skeletons';
@@ -122,8 +123,12 @@ const GroupPage = () => {
                         title={t('group:page.loadErrorTitle')}
                         description={t('group:page.loadErrorDescription')}
                         action={
-                            <Button type="button" variant="soft" onClick={detail.retry}>
-                                <RefreshCwIcon size={14} />
+                            <Button
+                                variant="secondary"
+                                size="sm"
+                                leadingIcon={<RefreshCwIcon />}
+                                onClick={detail.retry}
+                            >
                                 {t('activity:retryAction')}
                             </Button>
                         }
@@ -149,7 +154,7 @@ const GroupPage = () => {
             isCoverLoading={isGroupDataLoading}
         >
             <Box display={{ initial: 'block', sm: 'none' }} mb="4">
-                <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} />
+                <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} variant="header" />
             </Box>
 
             <GroupTabsContent

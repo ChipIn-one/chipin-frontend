@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Card, Flex, Text } from '@radix-ui/themes';
+import { Card, Flex, Text } from '@radix-ui/themes';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import {
     type ConflictDraftItem,
     discardConflictDraft,
     ledgerEntryQueryOptions,
 } from 'entities/ledger';
+import { toast } from 'helpers/toast';
+
+import { Button } from 'basics/buttons';
 
 import { useOpenConflictDraft } from './internal/useOpenConflictDraft';
 
@@ -55,9 +57,8 @@ export const ConflictDraftRow = ({ item }: { item: ConflictDraftItem }) => {
                 <Flex gap="2" justify="end" wrap="wrap">
                     {parentActivityId !== null && (
                         <Button
-                            type="button"
-                            size="1"
-                            variant="soft"
+                            variant="secondary"
+                            size="sm"
                             onClick={() => {
                                 openDraft(item.entryId, parentActivityId);
                             }}
@@ -66,10 +67,8 @@ export const ConflictDraftRow = ({ item }: { item: ConflictDraftItem }) => {
                         </Button>
                     )}
                     <Button
-                        type="button"
-                        size="1"
-                        variant="soft"
-                        color={PROP_COLOR.danger}
+                        variant="tertiary"
+                        size="sm"
                         loading={isDiscarding}
                         disabled={isDiscarding}
                         onClick={onDiscard}

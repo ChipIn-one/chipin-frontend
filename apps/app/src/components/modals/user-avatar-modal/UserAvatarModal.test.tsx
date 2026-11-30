@@ -18,7 +18,7 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn() },
 }));
 
@@ -154,10 +154,8 @@ test('previews a valid file, shows the upload in progress, and closes after succ
                 'disabled',
                 true,
             );
-            expect(screen.getByRole('button', { name: 'common:buttons.cancel' })).toHaveProperty(
-                'disabled',
-                true,
-            );
+            // #1010: the close control is the only exit; there is no Cancel next to it.
+            expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
 
             if (!resolveUpload) {
                 throw new Error('Upload resolver was not initialized');

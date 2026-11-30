@@ -26,14 +26,15 @@ How people and groups look on every screen. Paths are inside `apps/app/src`; che
 
 ## Roles
 
-- `GroupRoleBadge` (`basics`) is the only role badge: an amber soft "Owner" badge for the owner,
-  nothing for other members. Do not add a "Member" badge.
+- `GroupRoleBadge` (`basics`) is the only role badge: a neutral soft "Owner" badge for the owner
+  (approved #1008 design), nothing for other members; `MemberRow` draws it after the name. Do not
+  add a "Member" badge.
 - The badge sits right after the display name in member rows (members, balances and settings tabs
   of the group page). It only labels; it is not a permission check.
 
-Today those three tabs (`GroupMembersTab`, `GroupBalancesTab`, `GroupSettingsTab` in
-`pages/group-page/components`) draw member pictures with a raw Radix `Avatar`; they move to
-`UserAvatar` when touched.
+Those three tabs (`GroupMembersTab`, `GroupBalancesTab`, `GroupSettingsTab` in
+`pages/group-page/components`) render `MemberRow` ([list-rows.md](../components/list-rows.md)),
+which draws `UserAvatar` and `GroupRoleBadge` (#1008).
 
 ## Group card: fixed order
 
@@ -58,17 +59,13 @@ Rules:
 
 ## Interactive cards
 
-A card that opens something is a link wrapped around a Radix `Card`:
+A card that opens something is the ChipIn [Card](../components/card.md) as the target itself:
 
-- Use `InteractiveCard` from `components/interactive-card/InteractiveCard`. It is an unstyled
-  `NavButton` (a real link with `to`) whose CSS Module hides the link outline and draws hover,
-  pressed and focus on the inner element marked `data-interactive-card`.
-- Put `data-interactive-card` on the inner Radix `Card` yourself. It is required: without it the
-  keyboard focus is invisible. Selected styling (`data-selected`) belongs to the caller's CSS
-  Module (as in `GroupCard`).
-- `InteractiveCard` replaced the old styled-components helper `interactiveCardLinkStyles` (batch
-  C, ChipIn-one/chipin-frontend#896). Today `GroupCard` and the activity expense and settlement
-  events use it.
+- Use `Card as="link"` with `to` (or `as="button"` for an action) from `basics/card`. The card
+  is the `<a href>`: hover (pointer devices only), pressed and the inset focus ring are on it.
+- Selected styling (`data-selected`) belongs to the caller's CSS Module (as in `GroupCard`).
+- `Card` replaced `InteractiveCard` (ChipIn-one/chipin-frontend#1012), whose fills Radix hid.
+  Today `GroupCard` and the activity expense and settlement events use it.
 - A whole card is one link. No nested buttons or links inside it; a secondary action goes next
   to the card, not on it.
 - Never make a card clickable with `onClick` on a `div` or a `Card` (see
@@ -80,4 +77,4 @@ A card that opens something is a link wrapped around a Radix `Card`:
   `GroupAvatar`.
 - A role badge other than `GroupRoleBadge`.
 - A group row that is not `GroupCard`, or a `GroupCard` with its slots reordered.
-- A new clickable card that is not `InteractiveCard`.
+- A new clickable card that is not `Card as="link"` or `Card as="button"`.

@@ -103,7 +103,7 @@ const moneyFromLegacyNumber = (value: unknown, currency: unknown): Money | null 
     return fromUnits(negative ? -units : units, code);
 };
 
-/** A legacy amount number for the number-based display components (`Amount`, `DebtAmount`). */
+/** A legacy amount number for the number-based display components (`Amount`, `BalanceText`). */
 export const legacyAmountFromMoney = (money: Money): number => {
     const magnitude = abs(money).minor;
     const unit = 10n ** SCALE;

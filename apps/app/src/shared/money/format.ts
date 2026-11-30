@@ -2,6 +2,7 @@
 // formatter gets a decimal string built from `minor` (ES2023 `format(string)`), never a double.
 import type { Money } from './money';
 import {
+    currencyCode,
     fromUnits,
     LEDGER_SCALE,
     ledgerUnitsPerMinor,
@@ -103,4 +104,25 @@ export const formatMoneyParts = (
     );
 
     return shown.belowMinor ? [{ type: 'literal', value: BELOW_MINOR_PREFIX }, ...parts] : parts;
+};
+
+const separators = new Map<string, string>();
+
+/**
+ * The decimal separator of a locale ("." for en, "," for ru), read from the `decimal` part of a
+ * formatted amount; "." when the locale has none. For showing an amount field's text only.
+ */
+export const decimalSeparator = (locale?: string): string => {
+    const key = locale ?? '';
+    const cached = separators.get(key);
+
+    if (cached !== undefined) {
+        return cached;
+    }
+    const sample = fromUnits(15000n, currencyCode('USD'));
+    const part = formatMoneyParts(sample, { locale }).find(({ type }) => type === 'decimal');
+    const separator = part?.value ?? '.';
+
+    separators.set(key, separator);
+    return separator;
 };

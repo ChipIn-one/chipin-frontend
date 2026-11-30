@@ -1,3 +1,3 @@
-import ExpensePreferencesSection from './ExpensePreferencesSection';
+import { ExpensePreferencesSection } from './ExpensePreferencesSection';
 
 export { ExpensePreferencesSection };

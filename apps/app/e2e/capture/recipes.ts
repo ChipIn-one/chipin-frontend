@@ -210,7 +210,7 @@ const friendMenuDialog = (friend: string, item: string, prepare?: Recipe['prepar
 const addDirectExpenseWithA = async (context: CaptureContext): Promise<void> => {
     const { page } = context;
     await openFriendMenuItem(page, 'E2E A', 'Add expense');
-    const editor = dialog(page, 'Add an expense');
+    const editor = dialog(page, 'New expense');
     await editor.getByRole('textbox', { name: 'Amount', exact: true }).fill('20');
     await editor.getByRole('textbox', { name: 'Description', exact: true }).fill('E2E taxi');
     // The write has reached the server before the friends page is opened again.
@@ -219,7 +219,7 @@ const addDirectExpenseWithA = async (context: CaptureContext): Promise<void> => 
         editor.getByRole('button', { name: 'Add expense', exact: true }).click(),
     ]);
     expect(response.status(), 'POST /ledger/entries status').toBeLessThan(300);
-    await expect(page.getByRole('dialog', { name: 'Add an expense' })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'New expense' })).toBeHidden();
 };
 
 /** The Add expense editor on the group page, its group's members listed. */
@@ -230,7 +230,7 @@ const openGroupExpenseEditor = async (
     const { page } = context;
     await openGroupWithGroupsList(page, groupId(context));
     await clickButton(page, 'Add expense');
-    const editor = dialog(page, 'Add an expense');
+    const editor = dialog(page, 'New expense');
     await expectExpenseDialogMembers(editor, member);
 
     return editor;
@@ -245,13 +245,13 @@ const SITE_ROW: Recipe = recipe(async context => {
 
 /** Screen id → recipe. Keep the keys in manifest order. */
 const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
-    login: showsText('Sign in with Google', false),
+    login: showsText('Continue with Google', false),
     'login.return-to': recipe(async ({ page }) => {
         await page.goto('/settings');
         await expect(page).toHaveURL(/\/login\?returnTo=/);
-        await expectVisibleText(page, 'Sign in with Google');
+        await expectVisibleText(page, 'Continue with Google');
     }),
-    'login.in-app-browser': showsText(/does not work in this app's built-in browser/, false),
+    'login.in-app-browser': showsText('Google sign-in is off in Instagram', false),
     'oauth-callback.signing-in': recipe(async context => {
         await visit(context);
         await context.waitForHeldRequest();
@@ -416,10 +416,10 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
             await dialog(page, 'Choose a debt')
                 .getByRole('button', { name: new RegExp(escapeRegExp('E2E A')) })
                 .click();
-            const payment = dialog(page, 'Record payment');
+            const payment = dialog(page, 'Settle up');
             await payment.getByLabel('Payment amount').fill('7.5');
-            await payment.getByRole('button', { name: 'Record payment' }).click();
-            await expect(page.getByRole('dialog', { name: 'Record payment' })).toBeHidden();
+            await payment.getByRole('button', { name: /^Record / }).click();
+            await expect(page.getByRole('dialog', { name: 'Settle up' })).toBeHidden();
         },
     ),
     'activity-details.loading': recipe(async context => {
@@ -471,9 +471,9 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'not-found.signed-in': recipe(visitSignedIn),
     'app.backend-unavailable': recipe(async context => {
         await visit(context);
-        await expect(visibleOne(context.page.getByText('ChipIn will be back shortly'))).toBeVisible(
-            { timeout: ERROR_STATE_TIMEOUT },
-        );
+        await expect(visibleOne(context.page.getByText('ChipIn is unavailable'))).toBeVisible({
+            timeout: ERROR_STATE_TIMEOUT,
+        });
     }),
     'app.update-required': recipe(async context => {
         await visit(context);
@@ -490,14 +490,14 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'modal.create-group': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, /^Create group\b/);
-        await expect(dialog(context.page, 'Create new group')).toBeVisible();
+        await expect(dialog(context.page, 'New group')).toBeVisible();
     }),
     'modal.create-group.validation': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, /^Create group\b/);
         // The Create group button stays disabled without a name, so the form is never submitted
         // empty: the required-name message shows once the name field was touched and left empty.
-        const form = dialog(context.page, 'Create new group');
+        const form = dialog(context.page, 'New group');
         const name = form.getByRole('textbox', { name: 'Group name' });
         await name.fill('x');
         await name.fill('');
@@ -512,7 +512,7 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'modal.add-expense': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, 'Add expense');
-        await expect(dialog(context.page, 'Add an expense')).toBeVisible();
+        await expect(dialog(context.page, 'New expense')).toBeVisible();
     }),
     'modal.add-expense.group': recipe(async context => {
         await openGroupExpenseEditor(context, 'E2E B');
@@ -554,7 +554,7 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         await dialog(context.page, 'Choose a debt')
             .getByRole('button', { name: new RegExp(escapeRegExp('E2E A')) })
             .click();
-        await expect(dialog(context.page, 'Record payment')).toBeVisible();
+        await expect(dialog(context.page, 'Settle up')).toBeVisible();
     }),
     'modal.settle-up.friend': friendMenuDialog('E2E A', 'Settle up', addDirectExpenseWithA),
     'modal.invite-qr.group': settingsDialog(/Show QR code/),

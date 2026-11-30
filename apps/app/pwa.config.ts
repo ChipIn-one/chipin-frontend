@@ -10,6 +10,17 @@ import { PRIVATE_SPA_NAVIGATION_ALLOWLIST } from './scripts/private-spa-navigati
 /** The SW navigation fallback: the noindex SPA shell. */
 export const APP_SHELL = 'index.html';
 
+/**
+ * The version suffix of every icon URL in the manifest and in `index.html` (#1040). The icons keep
+ * their file names, so a new icon set only reaches browsers and installed PWAs (Android re-mints
+ * the WebAPK on its next manifest check) when the URL changes: bump it with every new icon set,
+ * here and in the `?v=` of the icon links in `index.html` (`pwa.config.test.ts` checks both).
+ */
+export const PWA_ICON_VERSION = '2';
+
+/** `/pwa-192x192.png` -> `/pwa-192x192.png?v=2`. */
+export const versionedIconUrl = (path: string) => `${path}?v=${PWA_ICON_VERSION}`;
+
 interface PwaOptionsInput {
     /** `ChipIn DEV` on the dev environment, `ChipIn` elsewhere. */
     appName: string;
@@ -44,47 +55,55 @@ export const buildPwaOptions = ({ appName }: PwaOptionsInput): Partial<VitePWAOp
 
         icons: [
             {
-                src: '/pwa-64x64.png',
+                src: versionedIconUrl('/pwa-64x64.png'),
                 sizes: '64x64',
                 type: 'image/png',
             },
             {
-                src: '/apple-touch-icon-180x180.png',
+                src: versionedIconUrl('/apple-touch-icon-180x180.png'),
                 sizes: '180x180',
                 type: 'image/png',
             },
             {
-                src: '/pwa-192x192.png',
+                src: versionedIconUrl('/pwa-192x192.png'),
                 sizes: '192x192',
                 type: 'image/png',
             },
             {
-                src: '/pwa-512x512.png',
+                src: versionedIconUrl('/pwa-512x512.png'),
                 sizes: '512x512',
                 type: 'image/png',
             },
             {
-                src: '/maskable-icon-512x512.png',
+                src: versionedIconUrl('/maskable-icon-512x512.png'),
                 sizes: '512x512',
                 type: 'image/png',
                 purpose: 'maskable',
             },
             {
-                src: '/favicon.ico',
+                src: versionedIconUrl('/favicon.ico'),
                 sizes: '16x16 32x32 48x48',
                 type: 'image/x-icon',
             },
             {
-                src: '/favicon.svg',
+                src: versionedIconUrl('/favicon.svg'),
                 sizes: 'any',
                 type: 'image/svg+xml',
             },
         ],
     },
-    includeManifestIcons: true,
+    // #1040: off, because vite-plugin-pwa@1.3.0 globs each icon `src` (minus the leading `/`) in
+    // `publicDir`, and `pwa-64x64.png?v=2` matches no file (`?` is a glob wildcard): the option
+    // would add nothing. The icon files are precached by `workbox.globPatterns` (png, ico, svg in
+    // `dist`, where `public/` and favicon.svg land) under their plain URLs.
+    includeManifestIcons: false,
 
     workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,ico}'],
+        // The icon URLs carry `?v=<PWA_ICON_VERSION>` (#1040) while the precache holds the plain
+        // file URLs: ignore `v` (next to the Workbox defaults) so a versioned icon request is still
+        // answered from the precache offline.
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^v$/],
         // Serve the noindex SPA shell for service-worker navigation fallback.
         navigateFallback: APP_SHELL,
         // Only explicitly listed SPA paths may use the offline shell; unknown URLs retain 404.

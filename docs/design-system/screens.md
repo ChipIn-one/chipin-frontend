@@ -50,11 +50,11 @@ One section per `APP_ROUTES` id (`apps/app/src/app/router/routeManifest.ts`).
 
 ### `login`
 
-| Id                     | Kind   | Path                          | How to reach                                                                                | Notes                                                                |
-| ---------------------- | ------ | ----------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `login`                | screen | `/login`                      | anonymous                                                                                   |                                                                      |
-| `login.return-to`      | state  | `/login?returnTo=%2Fsettings` | goto('/settings') signed out: redirects here                                                |                                                                      |
-| `login.in-app-browser` | state  | `/login`                      | `browser.newContext({ userAgent })`; in-app browser user agent. Variants: light/dark x 390. | InAppBrowserNotice above the Google button (helpers/inAppBrowser.ts) |
+| Id                     | Kind   | Path                          | How to reach                                                                                | Notes                                                                                                                                |
+| ---------------------- | ------ | ----------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `login`                | screen | `/login`                      | anonymous                                                                                   |                                                                                                                                      |
+| `login.return-to`      | state  | `/login?returnTo=%2Fsettings` | goto('/settings') signed out: redirects here                                                |                                                                                                                                      |
+| `login.in-app-browser` | state  | `/login`                      | `browser.newContext({ userAgent })`; in-app browser user agent. Variants: light/dark x 390. | SignInPanel in-app state: InAppBrowserNotice instead of the scene, no Google button, Open in browser leads (helpers/inAppBrowser.ts) |
 
 ### `oauthCallback`
 

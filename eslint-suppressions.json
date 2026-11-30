@@ -24,26 +24,6 @@
       "count": 1
     }
   },
-  "apps/app/src/basics/DebtAmount.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/GroupRoleBadge.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/OwedStatusText.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/buttons/BackButton.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/basics/buttons/CopyButton.tsx": {
     "import-x/no-default-export": {
       "count": 1
@@ -84,22 +64,7 @@
       "count": 1
     }
   },
-  "apps/app/src/components/CurrencySelect.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/GroupAvatar.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/GroupsSectionHeader.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/internal-page-layout/InternalPageLayout.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }
@@ -114,53 +79,8 @@
       "count": 1
     }
   },
-  "apps/app/src/components/modals/base-alert-dialog/BaseAlertDialog.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/base-modal/BaseModal.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/create-update-group-modal/CreateUpdateGroupModal.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/create-update-group-modal/components/create-group-form/CreateGroupForm.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/create-update-group-modal/components/update-group-form/UpdateGroupForm.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/modals/early-supporter-promo-modal/EarlySupporterPromoModal.tsx": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/kick-group-member-alert-dialog/KickGroupMemberAlertDialog.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/modal-router/ModalRouter.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/remove-group-alert-dialog/RemoveGroupAlertDialog.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/remove-ledger-entry-alert-dialog/RemoveLedgerEntryAlertDialog.tsx": {
-    "import-x/no-default-export": {
       "count": 1
     }
   },
@@ -174,45 +94,12 @@
       "count": 1
     }
   },
-  "apps/app/src/components/modals/settle-up-modal/components/SettlementForm.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/settle-up-modal/components/SettlementStatus.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/search-select/CategorySearchSelect.tsx": {
     "@typescript-eslint/no-unsafe-assignment": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
-    },
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/summary-debt-cards/OwedToYouCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/summary-debt-cards/SummaryDebtCards.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/summary-debt-cards/TotalBalanceCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/summary-debt-cards/YouOweCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
     }
   },
   "apps/app/src/features/activity/ActivitySidebar.tsx": {
@@ -239,16 +126,6 @@
     }
   },
   "apps/app/src/features/add-expense/components/expense-details-section/ExpenseDetailsSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/features/add-expense/components/expense-details-section/components/expense-currency-category-fields/ExpenseCurrencyCategoryFields.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/features/add-expense/components/expense-details-section/components/expense-date-field/ExpenseDateField.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }
@@ -333,11 +210,6 @@
       "count": 1
     }
   },
-  "apps/app/src/pages/404-page/components/HintCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/pages/ActivityPage.tsx": {
     "import-x/no-default-export": {
       "count": 1
@@ -353,17 +225,7 @@
       "count": 1
     }
   },
-  "apps/app/src/pages/friends-page/components/CurrencyGroupCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/pages/friends-page/components/FriendsPageHeader.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/group-page/components/GroupBalancesTab.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }
@@ -378,67 +240,12 @@
       "count": 1
     }
   },
-  "apps/app/src/pages/group-page/components/GroupMembersTab.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/group-page/components/GroupSummary.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/pages/group-page/components/GroupTabsContent.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }
   },
-  "apps/app/src/pages/settings-page/SettingsPage.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/components/AccountSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/components/AppSettingsSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/components/NotificationsSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/components/PrivacySecuritySection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/components/RegionalSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/pages/settings-page/components/SettingsPageHeader.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/components/expense-preferences-section/ExpensePreferencesSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/components/solo-preferences-section/SoloPreferencesSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/index.ts": {
     "import-x/no-default-export": {
       "count": 1
     }

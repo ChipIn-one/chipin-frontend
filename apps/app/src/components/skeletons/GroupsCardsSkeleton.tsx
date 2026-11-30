@@ -1,7 +1,10 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Button, Card, Flex, IconButton, Skeleton, Text } from '@radix-ui/themes';
+import { Avatar, Flex, Skeleton, Text } from '@radix-ui/themes';
 import { PlusIcon, SearchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
+import { Button, IconButton } from 'basics/buttons';
+import { Card } from 'basics/card';
 
 const SKELETON_COUNT = 3;
 
@@ -21,13 +24,19 @@ export const GroupsCardsSkeleton = ({ label }: Props) => {
                 </Text>
                 <Flex gap="3">
                     <Skeleton>
-                        <IconButton>
-                            <SearchIcon size={16} />
+                        <IconButton
+                            variant="neutral-soft"
+                            aria-label={tDashboard('groups.searchLabel')}
+                        >
+                            <SearchIcon />
                         </IconButton>
                     </Skeleton>
                     <Skeleton>
-                        <IconButton>
-                            <PlusIcon size={16} />
+                        <IconButton
+                            variant="neutral-soft"
+                            aria-label={tDashboard('common:buttons.createGroup')}
+                        >
+                            <PlusIcon />
                         </IconButton>
                     </Skeleton>
                 </Flex>
@@ -35,18 +44,18 @@ export const GroupsCardsSkeleton = ({ label }: Props) => {
 
             <Flex gap="2" wrap="wrap">
                 <Skeleton>
-                    <Button size="2">{tDashboard('groups.filterAll')}</Button>
+                    <Button variant="secondary">{tDashboard('groups.filterAll')}</Button>
                 </Skeleton>
                 <Skeleton>
-                    <Button size="2">{tDashboard('summary.owedToYou')}</Button>
+                    <Button variant="secondary">{tDashboard('summary.owedToYou')}</Button>
                 </Skeleton>
                 <Skeleton>
-                    <Button size="2">{tDashboard('summary.youOwe')}</Button>
+                    <Button variant="secondary">{tDashboard('summary.youOwe')}</Button>
                 </Skeleton>
             </Flex>
 
             {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-                <Card key={index} size="1">
+                <Card key={index}>
                     <Flex gap="3" align="center" justify="between">
                         <Skeleton>
                             <Avatar size="4" fallback="•" />

@@ -1,13 +1,12 @@
 import { type FocusEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex, IconButton, Separator, Text, TextField } from '@radix-ui/themes';
+import { Box, Flex, Separator, Text } from '@radix-ui/themes';
 import {
     ChevronDownIcon,
     ChevronUpIcon,
     CircleCheckIcon,
     PlusIcon,
     SearchIcon,
-    XIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -22,7 +21,9 @@ import { useGroupsList } from 'hooks/useGroupsList';
 import { useUserSetting } from 'hooks/useSelfUser';
 import { selectGroupsCardsView } from 'store/groupsSelectors';
 
+import { Button, IconButton } from 'basics/buttons';
 import { NoMatchingGroupsEmptyState } from 'basics/empty-states';
+import { SearchField } from 'basics/field';
 import { OnlineOnly } from 'components/online-only';
 
 import { GroupCard } from './group-card';
@@ -114,11 +115,6 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
         }
     };
 
-    const onClearSearch = () => {
-        searchInputRef.current?.focus();
-        setSearchQuery('');
-    };
-
     // `Show all` of an empty result (DSH-006): the All filter and no query. The action unmounts with
     // the empty state, so focus moves to the All filter instead of falling back to the page.
     const onShowAll = () => {
@@ -138,35 +134,16 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                             minWidth="0"
                             onBlur={onSearchBlur}
                         >
-                            <TextField.Root
+                            <SearchField
                                 ref={searchInputRef}
                                 autoFocus
                                 value={searchQuery}
-                                onChange={event => setSearchQuery(event.target.value)}
+                                onValueChange={setSearchQuery}
                                 onKeyDown={onSearchKeyDown}
                                 placeholder={t('groups.searchPlaceholder')}
-                                aria-label={t('groups.searchLabel')}
-                                size="2"
-                            >
-                                <TextField.Slot side="left">
-                                    <SearchIcon size={16} />
-                                </TextField.Slot>
-                                {hasSearchQuery && (
-                                    <TextField.Slot side="right">
-                                        <IconButton
-                                            type="button"
-                                            size="1"
-                                            variant="ghost"
-                                            color={PROP_COLOR.neutral}
-                                            aria-label={t('groups.clearSearch')}
-                                            onMouseDown={event => event.preventDefault()}
-                                            onClick={onClearSearch}
-                                        >
-                                            <XIcon size={14} />
-                                        </IconButton>
-                                    </TextField.Slot>
-                                )}
-                            </TextField.Root>
+                                label={t('groups.searchLabel')}
+                                clearLabel={t('groups.clearSearch')}
+                            />
                         </Box>
                     ) : (
                         <Text size="3" weight="bold" truncate>
@@ -180,15 +157,12 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                         <Flex as="span" display="inline-flex" position="relative">
                             <IconButton
                                 ref={searchButtonRef}
-                                type="button"
-                                size="2"
-                                variant="soft"
-                                color={PROP_COLOR.neutral}
+                                variant="neutral-soft"
                                 aria-label={searchButtonLabel}
                                 data-query-active={hasSearchQuery || undefined}
                                 onClick={() => setIsSearchOpen(true)}
                             >
-                                <SearchIcon size={17} />
+                                <SearchIcon />
                             </IconButton>
                             {hasSearchQuery && (
                                 <span className={styles.searchIndicator} aria-hidden />
@@ -198,12 +172,10 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     <CreateUpdateGroupModal type="create">
                         <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupCreate}>
                             <IconButton
-                                type="button"
-                                size="2"
-                                variant="soft"
+                                variant="neutral-soft"
                                 aria-label={t('common:buttons.createGroup')}
                             >
-                                <PlusIcon size={17} />
+                                <PlusIcon />
                             </IconButton>
                         </OnlineOnly>
                     </CreateUpdateGroupModal>
@@ -215,9 +187,8 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     <Button
                         key={item.value}
                         ref={item.value === GROUP_DEBT_FILTERS.ALL ? allFilterButtonRef : undefined}
-                        size="3"
-                        variant="soft"
-                        color={activeFilter === item.value ? PROP_COLOR.accent : PROP_COLOR.neutral}
+                        className={activeFilter === item.value ? styles.selectedFilter : undefined}
+                        variant="secondary"
                         aria-pressed={activeFilter === item.value}
                         onClick={() => setActiveFilter(item.value)}
                     >
@@ -231,7 +202,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     hasSearchQuery={hasSearchQuery}
                     action={
                         canShowAll ? (
-                            <Button type="button" variant="soft" onClick={onShowAll}>
+                            <Button variant="secondary" size="sm" onClick={onShowAll}>
                                 {t('activity:showAllAction')}
                             </Button>
                         ) : undefined
@@ -254,11 +225,8 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                         {t('groups.settledAutoHide')}
                     </Text>
                     <Button
-                        className={styles.settledToggle}
-                        type="button"
-                        size="3"
-                        variant="soft"
-                        color={PROP_COLOR.neutral}
+                        variant="secondary"
+                        fullWidth
                         aria-expanded={isSettledVisible}
                         onClick={() => setIsSettledVisible(isVisible => !isVisible)}
                     >

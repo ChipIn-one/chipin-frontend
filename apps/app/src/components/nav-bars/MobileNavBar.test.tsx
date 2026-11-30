@@ -122,8 +122,8 @@ test('EXP-062 removes the center slot and leaves four navigation items', () => {
 
     expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
     expect(screen.getAllByRole('link')).toHaveLength(4);
-    // Without the center action the surface is solid: no cutout for it.
-    expect(document.querySelector('[data-cutout]')?.getAttribute('data-cutout')).toBe('false');
+    // The surface never has a cutout (#1035: the FAB sits beside the bar, not in it).
+    expect(document.querySelector('[data-cutout]')).toBeNull();
 });
 
 test('EXP-062 keeps four mobile items with only a one-member group', () => {
@@ -143,7 +143,7 @@ test('EXP-062 keeps four mobile items with only a one-member group', () => {
     expect(screen.getAllByRole('link')).toHaveLength(4);
 });
 
-test('EXP-062 keeps the center action during a confirmed friend refresh', () => {
+test('EXP-062 keeps the Add Expense FAB during a confirmed friend refresh', () => {
     seedSelfUser(currentUser);
     // Cached friends stay a resolved target while the query refetches.
     seedKnownUsers([friend]);
@@ -160,7 +160,7 @@ test('EXP-062 keeps the center action during a confirmed friend refresh', () => 
     expect(screen.getAllByRole('link')).toHaveLength(4);
 });
 
-test('EXP-062 restores the lifted Add Expense slot for a valid target', () => {
+test('EXP-062 shows the Add Expense FAB beside the tab bar for a valid target (#1035)', () => {
     resolveGlobalTargets();
     seedSelfUser(currentUser);
     seedKnownUsers([friend]);
@@ -173,17 +173,15 @@ test('EXP-062 restores the lifted Add Expense slot for a valid target', () => {
         </MemoryRouter>,
     );
 
-    const addExpenseButton = screen.getByRole('button', {
-        name: 'Add expense',
-    });
-    const centerAction = addExpenseButton.parentElement as HTMLElement;
-    const navContent = centerAction.parentElement as HTMLElement;
-    const navSurface = navContent.previousElementSibling as HTMLElement;
+    const fab = screen.getByRole('button', { name: 'Add expense' });
+    const dashboardLink = screen.getByRole('link', { name: 'Dashboard' });
+    const fabSlot = fab.parentElement as HTMLElement;
 
-    // The lifted slot sits in the nav content, next to the items, over the surface cutout.
-    expect(navContent.contains(screen.getByRole('link', { name: 'Dashboard' }))).toBe(true);
-    expect(centerAction.contains(screen.getByRole('link', { name: 'Dashboard' }))).toBe(false);
-    expect(navSurface.getAttribute('data-cutout')).toBe('true');
+    // Not a lifted centre slot among the items: its own slot after the bar content, no cutout.
+    expect(fabSlot.contains(dashboardLink)).toBe(false);
+    expect(fabSlot.previousElementSibling?.contains(dashboardLink)).toBe(true);
+    expect(document.querySelector('[data-cutout]')).toBeNull();
+    expect(screen.getAllByRole('link')).toHaveLength(4);
 });
 
 test('marks the active item with aria-current, not by color alone', () => {

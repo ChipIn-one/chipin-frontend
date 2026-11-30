@@ -47,6 +47,14 @@ export const TYPE_ROLES = {
     caption: { size: '1', weight: 'regular' },
 } as const;
 
+/**
+ * Type roles off the Radix `<Text>` scale (#1034), used only as `font: var(--cp-type-<role>)` in
+ * CSS: each is built from `--cp-font-size-<role>`/`--cp-line-height-<role>`. `amount-input` is
+ * 40/48 bold (tabular numbers as amount hero); `display-lg` (44/52, 72/84 from `md`) and
+ * `display-md` (32/36, 48/56 from `md`) are for the site/landing and take the display tracking.
+ */
+export const CSS_TYPE_ROLES = ['amount-input', 'display-lg', 'display-md'] as const;
+
 /** Icon sizes in px for the lucide `size` prop; equal to `--cp-icon-*`. */
 export const ICON_SIZE = {
     sm: 16,
@@ -56,7 +64,7 @@ export const ICON_SIZE = {
     hero: 48,
 } as const;
 
-/** Radix breakpoints (min-width, px); `--cp-gutter` grows from `sm`. */
+/** Radix breakpoints (min-width, px); `--cp-gutter` grows from `sm`, the display sizes from `md`. */
 export const BREAKPOINTS = {
     xs: 520,
     sm: 768,
@@ -73,7 +81,6 @@ export const RADIX_PALETTES = [
     'blue',
     'brown',
     'crimson',
-    'cyan',
     'gold',
     'grass',
     'green',
@@ -93,7 +100,22 @@ export const RADIX_PALETTES = [
 export type RadixPalette = (typeof RADIX_PALETTES)[number];
 
 /** The scales the `--cp-*` roles of tokens.css reference (the component block excluded). */
-export const ROLE_SCALES = ['olive', 'amber', 'blue', 'grass', 'green', 'red', 'violet'] as const;
+export const ROLE_SCALES = [
+    'olive',
+    'amber',
+    'blue',
+    'grass',
+    'green',
+    'red',
+    'teal',
+    'violet',
+] as const;
+
+/**
+ * The avatar initials colours: each has `--cp-avatar-<color>-surface` (step 4) and
+ * `--cp-avatar-<color>-text` (step 12 light, 11 dark) in tokens.css (#1034).
+ */
+export const AVATAR_COLORS = ['blue', 'amber', 'violet', 'teal', 'red', 'olive'] as const;
 
 /** The palette of the expense categories (`constants/category-ui.ts` in the app). */
 export const CATEGORY_PALETTE = [
@@ -117,11 +139,11 @@ export const CATEGORY_PALETTE = [
 ] as const;
 
 /**
- * Legacy: palettes still used directly in apps/site (`var(--<palette>-N)`) but by no role or
- * category; apps/app/src takes `PROP_COLOR` roles since #1007 (lint `prop-color-roles`). They go
- * when the site moves to roles; `jade` also stays for `--cp-avatar-placeholder-from`.
+ * Scales only the component block of tokens.css references, by no role or category:
+ * `jade` for `--cp-avatar-placeholder-from`. The legacy site palettes went with #217 (cyan
+ * removed; the site uses `--cp-*` roles only).
  */
-export const LEGACY_PALETTES = ['cyan', 'jade'] as const;
+export const COMPONENT_SCALES = ['jade'] as const;
 
 /**
  * The only brand hex outside tokens.css (D23): the PWA manifest, `<meta name="theme-color">`
@@ -153,4 +175,19 @@ export const BRAND_MARK_COLORS = {
     goldOnDark: '#F5B700',
     onTile: '#FFFFFF',
     ink: '#111210',
+} as const;
+
+/**
+ * The banner colours of the tagline lockup (#1043), used with BRAND_MARK_COLORS only by the SVG
+ * sources in `assets/banners/` and the site OG image. None is a `--cp-*` token (the app draws no
+ * banners); `#FFFFFF` is also `--cp-media-on`. Light banner: ground `groundLight`, tagline
+ * `tagline` (7.01:1). Dark banner: ground `groundDark` (ink), "Chip" `chipOnDark` (onTile),
+ * tagline `taglineOnDark` (9.48:1).
+ */
+export const BRAND_BANNER_COLORS = {
+    groundLight: '#F2F6EF',
+    groundDark: BRAND_MARK_COLORS.ink,
+    tagline: '#4F554D',
+    taglineOnDark: '#B4BAB1',
+    chipOnDark: BRAND_MARK_COLORS.onTile,
 } as const;

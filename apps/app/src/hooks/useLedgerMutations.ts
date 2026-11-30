@@ -14,7 +14,6 @@ import { useCallback } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import i18n from 'i18next';
-import { toast } from 'sonner';
 
 import { invalidateActivityChildren, invalidateSelfActivity } from 'entities/activity';
 import {
@@ -38,6 +37,7 @@ import {
 } from 'entities/ledger';
 import { getAuthSessionVersion, isAuthSessionCurrent } from 'helpers/authSession';
 import { resolveApiErrorMessageFromError } from 'helpers/errors';
+import { toast } from 'helpers/toast';
 import { isNetworkUsable } from 'shared/offline/network';
 import {
     OutboxCreateSentError,
@@ -291,6 +291,10 @@ export const useUpdateExpense = () => {
 /** Whether an expense or a settlement is being created (one write of that kind at a time). */
 export const useIsLedgerEntryCreating = (): boolean =>
     useIsWriting(ledgerOnlineMutationKeys.createEntry);
+
+/** Whether an expense edit is being saved (one write of that kind at a time). */
+export const useIsLedgerEntryUpdating = (): boolean =>
+    useIsWriting(ledgerOnlineMutationKeys.updateEntry);
 
 /** Records a settlement (settle-up); resolves once what shows it has reloaded. */
 export const useCreateSettlement = () => {

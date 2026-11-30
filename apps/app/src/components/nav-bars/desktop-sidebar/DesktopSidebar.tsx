@@ -95,7 +95,7 @@ const DesktopSidebar = () => {
                     <Flex direction="column" gap="4" mt="auto">
                         <ViewModeSwitch />
                         <Separator size="4" />
-                        <ProfileActions isSoloMode={isSoloMode} />
+                        <ProfileActions />
                     </Flex>
                 </Flex>
             </Card>

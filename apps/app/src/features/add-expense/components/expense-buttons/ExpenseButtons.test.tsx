@@ -38,6 +38,11 @@ beforeEach(() => {
     });
 });
 
+// KB EXP-064 (#1025): a press of the primary while a condition blocks it.
+const attemptSubmit = (): void => {
+    act(() => useExpenseModalStore.getState().attemptSubmit());
+};
+
 afterEach(() => {
     vi.unstubAllEnvs();
     act(() => {
@@ -47,37 +52,50 @@ afterEach(() => {
     return i18n.changeLanguage('en');
 });
 
-test('EXP-064 leaves the blocking amount out of the form-level status (#966)', () => {
+test('EXP-064 leaves the blocking amount out of the form-level status (#966)', async () => {
+    const user = userEvent.setup();
     render(<ExpenseButtons onClose={vi.fn()} />);
 
     const status = screen.getByRole('status');
     const button = screen.getByRole('button', { name: 'Add expense' });
+    await user.click(button);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(true);
     expect(status.textContent).toBe('');
     expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
     expect(button.getAttribute('aria-describedby')).toBeNull();
-    expect(button).toHaveProperty('disabled', true);
+    expect(button).toHaveProperty('disabled', false);
 });
 
-test('EXP-064 describes another first blocker with a polite atomic status', () => {
+test('EXP-064 shows nothing on open; a blocked press describes the first blocker in a polite atomic status and sends nothing', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
     act(() => {
         const store = useExpenseModalStore.getState();
         store.toggleAllParticipants();
         store.setAmount('10');
     });
-    render(<ExpenseButtons onClose={vi.fn()} />);
+    render(<ExpenseButtons onClose={onClose} />);
 
     const status = screen.getByRole('status');
     const button = screen.getByRole('button', { name: 'Add expense' });
+    expect(status.textContent).toBe('');
+    expect(button.getAttribute('aria-describedby')).toBeNull();
+    expect(button).toHaveProperty('disabled', false);
+
+    await user.click(button);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(getDefaultTestQueryClient().isMutating()).toBe(0);
     expect(status.textContent).toBe(
         'Select eligible participants for this expense. For a direct expense, select a friend whose invitation has been accepted.',
     );
     expect(status.getAttribute('aria-live')).toBe('polite');
     expect(status.getAttribute('aria-atomic')).toBe('true');
     expect(button.getAttribute('aria-describedby')).toBe(status.id);
-    expect(button).toHaveProperty('disabled', true);
+    expect(button).toHaveProperty('disabled', false);
 });
 
-test('EXP-064 keeps the status mounted as participant feedback clears and returns', () => {
+test('EXP-064 keeps the status mounted and updates it as participant feedback clears and returns', () => {
+    attemptSubmit();
     render(<ExpenseButtons onClose={vi.fn()} />);
     const status = screen.getByRole('status');
     const button = screen.getByRole('button', { name: 'Add expense' });
@@ -90,7 +108,7 @@ test('EXP-064 keeps the status mounted as participant feedback clears and return
     expect(status.textContent).toBe(
         'Select eligible participants for this expense. For a direct expense, select a friend whose invitation has been accepted.',
     );
-    expect(button).toHaveProperty('disabled', true);
+    expect(button).toHaveProperty('disabled', false);
 
     act(() => useExpenseModalStore.getState().toggleAllParticipants());
     expect(screen.getByRole('status')).toBe(status);
@@ -112,10 +130,11 @@ test.each([
     store.setSplitMode(EXPENSE_SPLIT_MODES.PERCENT);
     store.setSplitValue(currentUser.id, self);
     store.setSplitValue(friend.id, other);
+    attemptSubmit();
     render(<ExpenseButtons onClose={vi.fn()} />);
 
     expect(screen.getByRole('status').textContent).toBe(message);
-    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
 
     act(() => store.setSplitValue(friend.id, String(100 - Number(self))));
     expect(screen.getByRole('status').textContent).toBe('');
@@ -154,13 +173,14 @@ test.each([
             [secondFriend.id]: true,
         },
     }));
+    attemptSubmit();
     render(<ExpenseButtons onClose={vi.fn()} />);
 
     const statusText = screen.getByRole('status').textContent ?? '';
     expect(statusText).toBe(message);
     expect(statusText).not.toContain(String(difference));
     expect(statusText).not.toMatch(/\d\.\d{3,}/);
-    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
 });
 
 test('EXP-064 keeps a sub-step percent difference visible instead of masking it as zero', () => {
@@ -182,13 +202,14 @@ test('EXP-064 keeps a sub-step percent difference visible instead of masking it 
             [secondFriend.id]: true,
         },
     }));
+    attemptSubmit();
     render(<ExpenseButtons onClose={vi.fn()} />);
 
     const statusText = screen.getByRole('status').textContent ?? '';
     expect(statusText).toBe('Percentages total 99.9999%. Add the remaining < 0.01% to reach 100%.');
     expect(statusText).not.toContain('0.0001');
     expect(statusText).not.toContain('total 0%');
-    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
 });
 
 test('EXP-064 explains a percent total that rounds below the display precision', () => {
@@ -210,13 +231,14 @@ test('EXP-064 explains a percent total that rounds below the display precision',
             [secondFriend.id]: true,
         },
     }));
+    attemptSubmit();
     render(<ExpenseButtons onClose={vi.fn()} />);
 
     const statusText = screen.getByRole('status').textContent ?? '';
     expect(statusText).toBe('Percentages total < 100%. Add the remaining < 0.01% to reach 100%.');
     expect(statusText).not.toContain('total 100%');
     expect(statusText).not.toContain('0.00001');
-    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
 });
 
 test.each([
@@ -234,10 +256,11 @@ test.each([
         splitMode: EXPENSE_SPLIT_MODES.AMOUNTS,
         amountShares: { self: allocated, friend: '0' },
     });
+    attemptSubmit();
     render(<ExpenseButtons onClose={vi.fn()} />);
 
     expect(screen.getByRole('status').textContent).toBe(message);
-    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
 
     act(() => useExpenseModalStore.setState({ amountShares: { self: '5', friend: '5' } }));
     expect(screen.getByRole('status').textContent).toBe('');
@@ -250,6 +273,7 @@ test('EXP-064 explains a non-positive total share weight', () => {
         splitMode: EXPENSE_SPLIT_MODES.SHARES,
         shareWeights: { self: '0', friend: '0' },
     });
+    attemptSubmit();
     render(<ExpenseButtons onClose={vi.fn()} />);
     expect(screen.getByRole('status').textContent).toBe(
         'Give at least one participant a positive share. The total share weight must be greater than zero.',
@@ -281,8 +305,11 @@ test('EXP-064 distinguishes an unchanged Save from invalid input and submission 
     render(<ExpenseButtons onClose={vi.fn()} />);
     const status = screen.getByRole('status');
     const button = screen.getByRole('button', { name: 'Save' });
+    // Nothing on open; a press of the enabled Save explains it.
+    expect(status.textContent).toBe('');
+    expect(button).toHaveProperty('disabled', false);
+    attemptSubmit();
     expect(status.textContent).toBe('Make a change to save this expense.');
-    expect(button).toHaveProperty('disabled', true);
 
     act(() => useExpenseModalStore.getState().setDescription('Lunch'));
     expect(status.textContent).toBe('');
@@ -301,12 +328,13 @@ test('EXP-064 distinguishes an unchanged Save from invalid input and submission 
                 }),
         }).mutate();
     });
+    // Submitting is busy, not natively disabled: the Save button keeps the focus.
     await waitFor(() => {
-        expect(button).toHaveProperty('disabled', true);
+        expect(button.getAttribute('aria-busy')).toBe('true');
     });
     expect(status.textContent).toBe('');
     expect(button.getAttribute('aria-describedby')).toBeNull();
-    expect(button).toHaveProperty('disabled', true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
 
     act(() => useExpenseModalStore.getState().toggleAllParticipants());
     expect(status.textContent).toBe('');
@@ -349,6 +377,7 @@ test.each(['en', 'ru'])('EXP-064 localizes all blocker messages in %s', language
             const store = useExpenseModalStore.getState();
             store.toggleAllParticipants();
             store.setAmount('10');
+            store.attemptSubmit();
         });
         render(<ExpenseButtons onClose={vi.fn()} />);
         const status = screen.getByRole('status');
@@ -362,13 +391,13 @@ test.each(['en', 'ru'])('EXP-064 localizes all blocker messages in %s', language
     });
 });
 
-test('keeps cancellation available while input is invalid', () => {
-    const user = userEvent.setup();
-    const onClose = vi.fn();
-    render(<ExpenseButtons onClose={onClose} />);
-    return user.click(screen.getByRole('button', { name: 'Cancel' })).then(() => {
-        expect(onClose).toHaveBeenCalledOnce();
-    });
+test('#1010 holds the one primary and no Cancel: the overlay close control is the exit', () => {
+    render(<ExpenseButtons onClose={vi.fn()} />);
+
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+        'Add expense',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
 });
 
 test('EXP-064 names a split value the backend cannot read', async () => {
@@ -377,12 +406,13 @@ test('EXP-064 names a split value the backend cannot read', async () => {
         splitMode: EXPENSE_SPLIT_MODES.AMOUNTS,
         amountShares: { [currentUser.id]: '1e3', [friend.id]: '0' },
     });
+    attemptSubmit();
     render(<ExpenseButtons onClose={vi.fn()} />);
 
     expect(screen.getByRole('status').textContent).toBe(
         'A split value is not a valid number. Correct it to continue.',
     );
-    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
 
     await act(() => i18n.changeLanguage('ru'));
     const russian = i18n.t('group:expenses.modal.submitFeedback.invalidValue');

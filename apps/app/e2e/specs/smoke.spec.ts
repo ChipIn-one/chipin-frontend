@@ -73,7 +73,7 @@ test.describe('SMOKE-SHORT', () => {
             .filter({ visible: true });
         await expect(addExpense).toHaveCount(1);
         await addExpense.click();
-        const dialog = page.getByRole('dialog', { name: 'Add an expense' });
+        const dialog = page.getByRole('dialog', { name: 'New expense' });
         // Neither field has an accessible label (the "Amount" text is not bound to the input), so
         // the placeholders are their only stable handles.
         await dialog.getByPlaceholder('0.00').fill('10');
@@ -142,7 +142,8 @@ test.describe('SMOKE-SHORT', () => {
         await clickAndSaveSettings(page, () => page.getByRole('radio', { name: 'Dark' }).click());
         await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
-        await page.getByRole('button', { name: 'English', exact: true }).click();
+        // #1008: the language picker row is named by its label and the language.
+        await page.getByRole('button', { name: 'Interface language English', exact: true }).click();
         await clickAndSaveSettings(page, () =>
             page.getByRole('button', { name: 'Russian', exact: true }).click(),
         );
@@ -219,7 +220,8 @@ test.describe('SMOKE-SHORT', () => {
         const page = await signIn(user);
 
         await page.goto('/settings');
-        await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
+        // #1008: the sign-out row is named by its title and its description.
+        await page.getByRole('button', { name: /^Sign out on this device/ }).click();
         await expect(page).not.toHaveURL(/\/settings/, { timeout: 10_000 });
 
         await page.goto('/settings');
@@ -227,6 +229,6 @@ test.describe('SMOKE-SHORT', () => {
         await expect(page).toHaveURL(/\/login\?returnTo=%2Fsettings$/);
         await page.reload();
         await expect(page).toHaveURL(/\/login\?returnTo=%2Fsettings$/);
-        await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
     });
 });

@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import { ROUTES } from 'constants/routes';
 import { APP_VERSION } from 'constants/version';
 
 const mocks = vi.hoisted(() => ({
@@ -47,7 +46,7 @@ beforeEach(() => {
     window.history.replaceState({}, '', '/groups/current');
 });
 
-test('renders only the mockup actions inside the shared background without providers', () => {
+test('#1011 renders the crash ResultScreen with one Reload inside the shared background without providers', () => {
     const { container } = render(
         <GlobalErrorBoundary>
             <CrashingChild />
@@ -58,21 +57,42 @@ test('renders only the mockup actions inside the shared background without provi
 
     expect(container.firstElementChild?.contains(fallback)).toBe(true);
     expect(container.firstElementChild).not.toBe(fallback);
-    expect(screen.getByRole('heading', { name: 'errorBoundary.title' })).toBeTruthy();
-    expect(screen.getByText('errorBoundary.runtimeError')).toBeTruthy();
-    expect(screen.queryByText('errorBoundary.subtitle')).toBeNull();
-    expect(screen.getByRole('button', { name: 'errorBoundary.tryAgain' })).toBeTruthy();
-    expect(
-        screen.getByRole('link', { name: 'errorBoundary.goToDashboard' }).getAttribute('href'),
-    ).toBe(ROUTES.DASHBOARD);
+    expect(fallback.tagName).toBe('MAIN');
+    expect(screen.getByRole('heading', { level: 1, name: 'errorBoundary.title' })).toBeTruthy();
+    expect(screen.getByText('errorBoundary.description')).toBeTruthy();
+    expect(fallback.querySelector('[data-result-tile]')?.getAttribute('data-result-tile')).toBe(
+        'danger',
+    );
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+        'errorBoundary.reload',
+    ]);
+    expect(screen.queryByRole('link')).toBeNull();
     expect(screen.queryByText(CRASH_MESSAGE)).toBeNull();
     expect(screen.queryByText(APP_VERSION)).toBeNull();
     expect(screen.queryByText('buttons.copyReport')).toBeNull();
-    expect(screen.queryByText('errorBoundary.or')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'errorBoundary.updateApp' })).toBeNull();
 });
 
-test('reloads the current page once when Try again is clicked repeatedly', () => {
+test('#1011 in dark mode the crash screen sets its own surface and colour scheme wrapper', () => {
+    document.documentElement.classList.add('dark');
+
+    try {
+        render(
+            <GlobalErrorBoundary>
+                <CrashingChild />
+            </GlobalErrorBoundary>,
+        );
+
+        const wrapper = screen.getByRole('alert').closest('[data-global-error]');
+        expect(wrapper?.classList.contains('global-error')).toBe(true);
+        // `styles.css`: `.global-error` sets the page surface and `color-scheme: light`, and
+        // `.dark .global-error` switches it to dark (jsdom applies no stylesheets).
+        expect(wrapper?.closest('.dark')).toBe(document.documentElement);
+    } finally {
+        document.documentElement.classList.remove('dark');
+    }
+});
+
+test('reloads the current page once when Reload is clicked repeatedly', () => {
     const user = userEvent.setup();
 
     render(
@@ -81,15 +101,16 @@ test('reloads the current page once when Try again is clicked repeatedly', () =>
         </GlobalErrorBoundary>,
     );
 
-    const tryAgain = screen.getByRole('button', { name: 'errorBoundary.tryAgain' });
+    const reload = screen.getByRole('button', { name: 'errorBoundary.reload' });
 
     return user
-        .click(tryAgain)
-        .then(() => user.click(tryAgain))
+        .click(reload)
+        .then(() => user.click(reload))
         .then(() => {
             // M1: the open draft may be what crashed, so it is not saved for after the reload.
             expect(mocks.reloadApp).toHaveBeenCalledExactlyOnceWith({ keepDraft: false });
-            expect(tryAgain.hasAttribute('disabled')).toBe(true);
+            expect(mocks.updateServiceWorker).not.toHaveBeenCalled();
+            expect(reload.hasAttribute('disabled')).toBe(true);
             expect(mocks.captureMessage).toHaveBeenCalledWith(
                 'Application recovery action',
                 expect.objectContaining({
@@ -103,24 +124,9 @@ test('reloads the current page once when Try again is clicked repeatedly', () =>
         });
 });
 
-test('shows the update section only when an update is available', () => {
-    mocks.checkForServiceWorkerUpdate.mockResolvedValue(true);
-
-    render(
-        <GlobalErrorBoundary>
-            <CrashingChild />
-        </GlobalErrorBoundary>,
-    );
-
-    return screen.findByRole('button', { name: 'errorBoundary.updateApp' }).then(updateButton => {
-        expect(updateButton).toBeTruthy();
-        expect(screen.getByText('errorBoundary.or')).toBeTruthy();
-    });
-});
-
-// Spec 04 §2.11 (A-26): the fallback applies the update through the single path of
-// `ServiceWorkerManager` (`updateServiceWorker(true)`), which reloads once the new worker controls.
-test('applies the available update through updateServiceWorker(true) without the draft', () => {
+// Spec 04 §2.11 (A-26): with a waiting worker the one Reload applies the update through the single
+// path of `ServiceWorkerManager` (`updateServiceWorker(true)`), which reloads once it controls.
+test('with an available update Reload applies it through updateServiceWorker(true) without the draft', () => {
     mocks.checkForServiceWorkerUpdate.mockResolvedValue(true);
     mocks.updateServiceWorker.mockReturnValue(new Promise<void>(() => undefined));
     const user = userEvent.setup();
@@ -131,34 +137,33 @@ test('applies the available update through updateServiceWorker(true) without the
         </GlobalErrorBoundary>,
     );
 
-    return screen.findByRole('button', { name: 'errorBoundary.updateApp' }).then(updateButton =>
-        user
-            .click(updateButton)
-            .then(() => user.click(updateButton))
-            .then(() => {
-                expect(mocks.updateServiceWorker).toHaveBeenCalledExactlyOnceWith(true, {
-                    keepDraft: false,
-                });
-                expect(mocks.reloadApp).not.toHaveBeenCalled();
-                expect(updateButton.hasAttribute('disabled')).toBe(true);
-                expect(updateButton.textContent).toContain('errorBoundary.updatingApp');
-                expect(
-                    screen
-                        .getByRole('link', { name: 'errorBoundary.goToDashboard' })
-                        .getAttribute('aria-disabled'),
-                ).toBe('true');
-                expect(mocks.captureMessage).toHaveBeenCalledWith(
-                    'Application recovery action',
-                    expect.objectContaining({
-                        extra: expect.objectContaining({ action: 'update-applied' }),
-                    }),
-                );
-            }),
-    );
+    const reload = screen.getByRole('button', { name: 'errorBoundary.reload' });
+
+    return vi
+        .waitFor(() => {
+            expect(mocks.checkForServiceWorkerUpdate).toHaveBeenCalledOnce();
+        })
+        .then(() => user.click(reload))
+        .then(() => user.click(reload))
+        .then(() => {
+            expect(mocks.updateServiceWorker).toHaveBeenCalledExactlyOnceWith(true, {
+                keepDraft: false,
+            });
+            expect(mocks.reloadApp).not.toHaveBeenCalled();
+            expect(reload.hasAttribute('disabled')).toBe(true);
+            expect(reload.textContent).toContain('errorBoundary.updatingApp');
+            expect(mocks.captureMessage).toHaveBeenCalledWith(
+                'Application recovery action',
+                expect.objectContaining({
+                    extra: expect.objectContaining({ action: 'update-applied' }),
+                }),
+            );
+        });
 });
 
-test('hides the update section when the update check fails', () => {
+test('reloads without an update when the update check fails', () => {
     mocks.checkForServiceWorkerUpdate.mockRejectedValue(new Error('offline'));
+    const user = userEvent.setup();
 
     render(
         <GlobalErrorBoundary>
@@ -170,9 +175,10 @@ test('hides the update section when the update check fails', () => {
         .waitFor(() => {
             expect(mocks.checkForServiceWorkerUpdate).toHaveBeenCalledOnce();
         })
+        .then(() => user.click(screen.getByRole('button', { name: 'errorBoundary.reload' })))
         .then(() => {
-            expect(screen.queryByText('errorBoundary.or')).toBeNull();
-            expect(screen.queryByRole('button', { name: 'errorBoundary.updateApp' })).toBeNull();
+            expect(mocks.reloadApp).toHaveBeenCalledOnce();
+            expect(mocks.updateServiceWorker).not.toHaveBeenCalled();
         });
 });
 
@@ -188,7 +194,7 @@ test('reloads even when action diagnostics cannot be reported', () => {
         </GlobalErrorBoundary>,
     );
 
-    return user.click(screen.getByRole('button', { name: 'errorBoundary.tryAgain' })).then(() => {
+    return user.click(screen.getByRole('button', { name: 'errorBoundary.reload' })).then(() => {
         expect(mocks.reloadApp).toHaveBeenCalledOnce();
     });
 });

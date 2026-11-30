@@ -1,17 +1,18 @@
-import { useId, useRef, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout } from '@radix-ui/themes';
-import { InfoIcon } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { useRef, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
+import { legacyAmountFromMoney } from 'entities/balance';
+import { toast } from 'helpers/toast';
 import { toastLedgerWriteError, useIsLedgerEntryCreating } from 'hooks/useLedgerMutations';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { minorUnits, moneyLedgerText } from 'shared/money';
 
+import { Amount } from 'basics';
+import { Banner } from 'basics/banner';
+import { Button } from 'basics/buttons';
+import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 import type { SelectItem } from 'basics/Select';
 
-import { OverlayBody, OverlayFooter } from '../../components';
 import {
     getHalfSettlementAmount,
     getSettlementAmount,
@@ -20,9 +21,13 @@ import {
 } from '../internal';
 import type { FriendSettleUpProps } from '../types';
 
-import { SettlementAmountField } from './SettlementAmountField';
+import {
+    SETTLEMENT_PRESETS,
+    SettlementAmountField,
+    type SettlementPreset,
+} from './SettlementAmountField';
 import { SettlementDebtSummary } from './SettlementDebtSummary';
-import SettlementStatus from './SettlementStatus';
+import { SettlementStatus } from './SettlementStatus';
 
 import styles from './SettlementFormContent.module.css';
 
@@ -37,12 +42,12 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
     const { t } = useTranslation(['common', 'friends', 'toasts']);
     const user = useSelfUser();
     const isSubmitting = useIsLedgerEntryCreating();
-    const amountInputId = useId();
     const [currency, setCurrency] = useState(initialCurrency);
     const isSubmitInFlight = useRef(false);
     const [isSubmitPending, setIsSubmitPending] = useState(false);
     const selectedBalance = selectSettlementBalance(balances, currency);
     const [amount, setAmount] = useState(() => getSettlementAmount(selectedBalance));
+    const [preset, setPreset] = useState<SettlementPreset>(SETTLEMENT_PRESETS.FULL);
     const currencyItems: SelectItem[] = balances.map(({ net }) => ({
         value: net.currency,
         label: net.currency,
@@ -63,7 +68,28 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
         const nextBalance = selectSettlementBalance(balances, nextCurrency);
 
         setCurrency(nextCurrency);
+        setPreset(SETTLEMENT_PRESETS.FULL);
         setAmount(getSettlementAmount(nextBalance));
+    };
+
+    // Full fills the debt rounded to minor units (3.3350 USD → "3.34"), which the field takes and
+    // which still sends the exact debt (`resolveSettleAmount`, spec 03 §4.5). Half is half of the
+    // exact debt rounded half-up to minor units, at least one minor unit (`halfSettlePrefill`:
+    // 45.00 → 22.50, 0.05 → 0.03, 0.0003 → 0.01, which settles that debt in full).
+    const onPresetChange = (nextPreset: SettlementPreset) => {
+        setPreset(nextPreset);
+
+        if (nextPreset === SETTLEMENT_PRESETS.FULL) {
+            setAmount(getSettlementAmount(selectedBalance));
+        } else if (nextPreset === SETTLEMENT_PRESETS.HALF) {
+            setAmount(getHalfSettlementAmount(selectedBalance));
+        }
+    };
+
+    // Typing an amount picks Other amount (Flow-SettleUp-Phone b2).
+    const onAmountChange = (nextAmount: string) => {
+        setPreset(SETTLEMENT_PRESETS.OTHER);
+        setAmount(nextAmount);
     };
 
     // The selected currency left the balances (a refetch): the fallback balance is another
@@ -94,9 +120,29 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
             });
     };
 
+    // Owner Q5 (#1010): the primary states the amount it records ("Record 45.00 USD"); with no
+    // amount that can be sent it keeps the plain verb.
+    const recordLabel = draft ? (
+        <Trans
+            t={t}
+            i18nKey="friends:settleUp.recordAmount"
+            components={{
+                amount: (
+                    <Amount
+                        value={legacyAmountFromMoney(draft.amount)}
+                        tokenCode={draft.amount.currency}
+                        precision={minorUnits(draft.amount.currency)}
+                    />
+                ),
+            }}
+        />
+    ) : (
+        t('friends:settleUp.recordPayment')
+    );
+
     return (
         <>
-            <OverlayBody>
+            <OverlayScroll>
                 <div className={styles.root}>
                     <SettlementDebtSummary
                         friend={friend}
@@ -106,16 +152,13 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
                         color={settlement.debtColor}
                     />
 
+                    {/* The over-debt error and "Remaining after this" are the field's (`max`). */}
                     <SettlementAmountField
-                        inputId={amountInputId}
                         amount={amount}
                         currency={currency}
                         currencyItems={currencyItems}
-                        maxFractionDigits={minorUnits(settlement.owed.currency)}
-                        error={
-                            settlement.isAboveDebt ? t('friends:settleUp.amountAboveDebt') : null
-                        }
-                        isAmountInvalid={settlement.isAmountInvalid}
+                        owed={settlement.owed}
+                        preset={preset}
                         hint={
                             settlement.fullSettlementAmount &&
                             t('friends:settleUp.fullSettlementHint', {
@@ -123,49 +166,28 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
                                 currency: settlement.fullSettlementAmount.currency,
                             })
                         }
-                        onAmountChange={setAmount}
+                        onAmountChange={onAmountChange}
+                        onPresetChange={onPresetChange}
                         onCurrencyChange={onCurrencyChange}
-                        onUseFullDebt={() => setAmount(getSettlementAmount(selectedBalance))}
-                        onUseHalfDebt={() => setAmount(getHalfSettlementAmount(selectedBalance))}
                     />
 
-                    <SettlementStatus
-                        isDebtSettled={settlement.isDebtSettled}
-                        remainingAmount={settlement.remaining}
-                        color={settlement.debtColor}
-                    />
+                    {settlement.isDebtSettled && <SettlementStatus />}
 
-                    <Callout.Root color={PROP_COLOR.accent} size="2">
-                        <Callout.Icon>
-                            <InfoIcon size={18} />
-                        </Callout.Icon>
-                        <Callout.Text>{t('friends:settleUp.noMoneyMoves')}</Callout.Text>
-                    </Callout.Root>
+                    <Banner variant="info" role="none">
+                        {t('friends:settleUp.noMoneyMoves')}
+                    </Banner>
                 </div>
-            </OverlayBody>
+            </OverlayScroll>
 
-            <OverlayFooter
-                cancelAction={
+            <StickyActionBar
+                primary={
                     <Button
-                        type="button"
-                        size="4"
-                        variant="soft"
-                        color={PROP_COLOR.neutral}
-                        onClick={onClose}
-                    >
-                        {t('common:buttons.cancel')}
-                    </Button>
-                }
-                primaryAction={
-                    <Button
-                        type="button"
-                        size="4"
-                        color={PROP_COLOR.accent}
+                        variant="primary"
                         disabled={!draft || isSubmitting || isSubmitPending}
                         loading={isSubmitting || isSubmitPending}
                         onClick={onFormSubmit}
                     >
-                        {t('friends:settleUp.recordPayment')}
+                        {recordLabel}
                     </Button>
                 }
             />

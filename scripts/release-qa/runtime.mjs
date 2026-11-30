@@ -1016,7 +1016,7 @@ export function prepareReleaseQa({
 }) {
     const probeUrl =
         probe ?? (url => probePublicPreview(url, fetch, env.VERCEL_AUTOMATION_BYPASS_SECRET));
-    const qaLogin = isOwnerLogin(env.QA_LOGIN) ? RELEASE_OWNER : env.QA_LOGIN || 'SoRawSteak';
+    const qaLogin = isOwnerLogin(env.QA_LOGIN) ? RELEASE_OWNER : env.QA_LOGIN || RELEASE_OWNER;
     const priority = env.QA_PRIORITY || 'P2';
     if (!['P0', 'P1', 'P2', 'P3'].includes(priority))
         throw new Error('QA_PRIORITY must be P0, P1, P2, or P3.');

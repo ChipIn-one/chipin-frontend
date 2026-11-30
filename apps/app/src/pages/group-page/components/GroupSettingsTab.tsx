@@ -1,16 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import {
-    Avatar,
-    Badge,
-    Box,
-    Button,
-    Card,
-    Flex,
-    Separator,
-    Spinner,
-    Switch,
-    Text,
-} from '@radix-ui/themes';
+import { Box, Button, Flex, Separator, Spinner, Text } from '@radix-ui/themes';
 import { LogOutIcon, Trash2Icon, UserMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,7 +9,9 @@ import { toastGroupWriteError, useUpdateGroup } from 'hooks/useGroupMutations';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useSelfUser } from 'hooks/useSelfUser';
 
-import GroupRoleBadge from 'basics/GroupRoleBadge';
+import { IconButton } from 'basics/buttons';
+import { List, ListRow, ListSection, ListSections, RowSwitch, SectionHeader } from 'basics/list';
+import { MemberRow } from 'components/list-rows';
 import { KickGroupMemberAlertDialog } from 'components/modals/kick-group-member-alert-dialog';
 import { LeaveGroupAlertDialog } from 'components/modals/leave-group-alert-dialog';
 import { RemoveGroupAlertDialog } from 'components/modals/remove-group-alert-dialog';
@@ -58,136 +49,112 @@ const GroupSettingsTab = ({ group }: Props) => {
         });
     };
 
+    const isSimplifyDebtsDisabled =
+        !isGroupOwner || !isSimplifyDebtsSupported || isGroupUpdatePending || isGroupUpdateBlocked;
+    let simplifyDebtsNote: string | null = null;
+
+    if (!isSimplifyDebtsSupported) {
+        simplifyDebtsNote = t('group:page.settings.simplifyDebtsUnsupported');
+    } else if (!isGroupOwner) {
+        simplifyDebtsNote = t('group:page.settings.simplifyDebtsOwnerOnly');
+    } else if (isGroupUpdateBlocked) {
+        // KB NET-006: the disabled switch says why.
+        simplifyDebtsNote = t('common:outbox.onlineRequired');
+    }
+
     return (
         <Flex direction="column" gap="5">
-            {/* ── INVITE section ── */}
-            <Flex direction="column" gap="2">
-                <Text size="1" color={PROP_COLOR.neutral} weight="medium">
-                    {t('group:page.settings.inviteSection')}
-                </Text>
-                <GroupInviteActionRows group={group} />
-            </Flex>
+            <ListSections>
+                {/* ── INVITE section ── */}
+                <ListSection>
+                    <SectionHeader title={t('group:page.settings.inviteSection')} />
+                    <GroupInviteActionRows group={group} />
+                </ListSection>
 
-            {/* ── MEMBERS section ── */}
-            <Flex direction="column" gap="2">
-                <Text size="1" color={PROP_COLOR.neutral} weight="medium">
-                    {t('group:page.settings.membersSection')}
-                </Text>
+                {/* ── MEMBERS section ── */}
+                <ListSection>
+                    <SectionHeader title={t('group:page.settings.membersSection')} />
+                    <List dividerInset="leading">
+                        {group.members.map(member => {
+                            const isCurrentUser = member.user.id === user?.id;
 
-                {group.members.map(member => {
-                    const isCurrentUser = member.user.id === user?.id;
-                    const isOwner = member.user.id === group.creator.id;
-
-                    return (
-                        <Card key={member.user.id} size="2">
-                            <Flex align="center" gap="3" justify="between">
-                                <Flex align="center" gap="3">
-                                    <Avatar
-                                        size="3"
-                                        radius="full"
-                                        src={member.user.picture || ''}
-                                        alt={member.user.displayName}
-                                        fallback={member.user.displayName?.charAt(0)}
-                                    />
-                                    <Flex direction="column" gap="1">
-                                        <Flex align="center" gap="2" wrap="wrap">
-                                            <Text weight="medium" size="2">
-                                                {member.user.displayName}
-                                            </Text>
-                                            <GroupRoleBadge isOwner={isOwner} />
-                                            {isCurrentUser && (
-                                                <Badge
-                                                    size="1"
-                                                    color={PROP_COLOR.accent}
-                                                    variant="soft"
-                                                >
-                                                    {t('group:page.membersTab.you')}
-                                                </Badge>
-                                            )}
-                                        </Flex>
-                                        <Text size="1" color={PROP_COLOR.neutral} truncate>
-                                            {member.user.email}
-                                        </Text>
-                                    </Flex>
-                                </Flex>
-                                {isUserOwner && !isCurrentUser && (
-                                    <KickGroupMemberAlertDialog
-                                        groupId={group.id}
-                                        member={member.user}
-                                    >
-                                        <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupKick}>
-                                            <Button
-                                                variant="soft"
-                                                color={PROP_COLOR.danger}
-                                                size="1"
+                            return (
+                                <MemberRow
+                                    key={member.user.id}
+                                    user={member.user}
+                                    isOwner={member.user.id === group.creator.id}
+                                    isCurrentUser={isCurrentUser}
+                                    description={member.user.email}
+                                    trailing={
+                                        isUserOwner && !isCurrentUser ? (
+                                            <KickGroupMemberAlertDialog
+                                                groupId={group.id}
+                                                member={member.user}
                                             >
-                                                <UserMinusIcon size={13} />
-                                                {t('common:buttons.kickMember')}
-                                            </Button>
-                                        </OnlineOnly>
-                                    </KickGroupMemberAlertDialog>
-                                )}
-                            </Flex>
-                        </Card>
-                    );
-                })}
-            </Flex>
+                                                <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupKick}>
+                                                    <IconButton
+                                                        aria-label={t(
+                                                            'group:page.settings.kickMemberLabel',
+                                                            { name: member.user.displayName },
+                                                        )}
+                                                    >
+                                                        <UserMinusIcon />
+                                                    </IconButton>
+                                                </OnlineOnly>
+                                            </KickGroupMemberAlertDialog>
+                                        ) : undefined
+                                    }
+                                />
+                            );
+                        })}
+                    </List>
+                </ListSection>
 
-            {/* ── SETTINGS section ── */}
-            <Flex direction="column" gap="2">
-                <Text size="1" color={PROP_COLOR.neutral} weight="medium">
-                    {t('group:page.settings.settingsSection')}
-                </Text>
-
-                <Card size="2">
-                    <Flex align="center" justify="between" gap="3">
-                        <Flex direction="column" gap="1">
-                            <Text size="2" weight="medium">
-                                {t('group:page.settings.simplifyDebtsTitle')}
-                            </Text>
-                            <Text size="1" color={PROP_COLOR.neutral}>
-                                {t('group:page.settings.simplifyDebtsSubtitle')}
-                            </Text>
-                            {!isSimplifyDebtsSupported ? (
-                                <Text size="1" color={PROP_COLOR.warning}>
-                                    {t('group:page.settings.simplifyDebtsUnsupported')}
-                                </Text>
-                            ) : !isGroupOwner ? (
-                                <Text size="1" color={PROP_COLOR.neutral}>
-                                    {t('group:page.settings.simplifyDebtsOwnerOnly')}
-                                </Text>
-                            ) : isGroupUpdateBlocked ? (
-                                // KB NET-006: the disabled switch says why.
-                                <Text size="1" color={PROP_COLOR.neutral}>
-                                    {t('common:outbox.onlineRequired')}
-                                </Text>
-                            ) : null}
-                        </Flex>
-                        <Flex align="center" gap="2" flexShrink="0">
-                            {isGroupUpdatePending && (
-                                <Flex align="center" gap="1" role="status">
-                                    <Spinner size="1" aria-hidden="true" />
-                                    <Text size="1" color={PROP_COLOR.neutral}>
-                                        {t('group:page.settings.simplifyDebtsUpdating')}
-                                    </Text>
+                {/* ── SETTINGS section ── */}
+                <ListSection>
+                    <SectionHeader title={t('group:page.settings.settingsSection')} />
+                    <List>
+                        <ListRow
+                            as="label"
+                            titleWeight="regular"
+                            title={t('group:page.settings.simplifyDebtsTitle')}
+                            description={
+                                <Flex as="span" direction="column">
+                                    {t('group:page.settings.simplifyDebtsSubtitle')}
+                                    {simplifyDebtsNote ? (
+                                        <Text
+                                            as="span"
+                                            size="1"
+                                            color={
+                                                isSimplifyDebtsSupported
+                                                    ? PROP_COLOR.neutral
+                                                    : PROP_COLOR.warning
+                                            }
+                                        >
+                                            {simplifyDebtsNote}
+                                        </Text>
+                                    ) : null}
+                                    {isGroupUpdatePending ? (
+                                        <Flex as="span" align="center" gap="1" role="status">
+                                            <Spinner size="1" aria-hidden="true" />
+                                            <Text as="span" size="1">
+                                                {t('group:page.settings.simplifyDebtsUpdating')}
+                                            </Text>
+                                        </Flex>
+                                    ) : null}
                                 </Flex>
-                            )}
-                            <Switch
-                                size="2"
-                                checked={isSimplifyDebtsEnabled}
-                                disabled={
-                                    !isGroupOwner ||
-                                    !isSimplifyDebtsSupported ||
-                                    isGroupUpdatePending ||
-                                    isGroupUpdateBlocked
-                                }
-                                aria-label={t('group:page.settings.simplifyDebtsTitle')}
-                                onCheckedChange={onSimplifyDebtsChange}
-                            />
-                        </Flex>
-                    </Flex>
-                </Card>
-            </Flex>
+                            }
+                            trailing={
+                                <RowSwitch
+                                    checked={isSimplifyDebtsEnabled}
+                                    disabled={isSimplifyDebtsDisabled}
+                                    onCheckedChange={onSimplifyDebtsChange}
+                                />
+                            }
+                        />
+                    </List>
+                </ListSection>
+            </ListSections>
 
             {/* ── Danger actions ── */}
             <Flex direction="column" gap="1">

@@ -1,10 +1,11 @@
-import { Button, Container, Flex } from '@radix-ui/themes';
+import { Container, Flex } from '@radix-ui/themes';
 import { LayoutDashboardIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useSwitchAppMode } from 'hooks/useSwitchAppMode';
 import { APP_MODES } from 'store/ui-prefs';
 
+import { Button } from 'basics/buttons';
 import { SoloInDevelopmentEmptyState } from 'basics/empty-states';
 import { DashboardHeader } from 'components/dashboard-summary';
 import { InternalPageColumnsFromSm } from 'components/internal-page-layout';
@@ -15,8 +16,12 @@ const SoloPage = () => {
     // While Solo features are unavailable, each placeholder leads back to the group Dashboard
     // (DSH-016), as the mode switch does.
     const goToDashboardAction = (
-        <Button type="button" variant="soft" onClick={() => switchAppMode(APP_MODES.GROUP)}>
-            <LayoutDashboardIcon size={14} />
+        <Button
+            variant="secondary"
+            size="sm"
+            leadingIcon={<LayoutDashboardIcon />}
+            onClick={() => switchAppMode(APP_MODES.GROUP)}
+        >
             {t('buttons.goToDashboard')}
         </Button>
     );

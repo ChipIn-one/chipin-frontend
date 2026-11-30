@@ -1,9 +1,11 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout, Flex } from '@radix-ui/themes';
+import { Flex } from '@radix-ui/themes';
 import { CloudUploadIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useOutboxSheetStore } from 'store/outboxSheetStore';
+
+import { Banner } from 'basics/banner';
+import { Button } from 'basics/buttons';
 
 interface Props {
     /** A group's settle-up names the group's expenses; the friends' one any unsent expense. */
@@ -21,24 +23,21 @@ const SettleUpQueuedHint = ({ isGroup, reason, onClose }: Props) => {
 
     return (
         <Flex direction="column" gap="3" align="start">
-            <Callout.Root color={PROP_COLOR.warning} size="1" role="status">
-                <Callout.Text>
-                    {reason === 'checking'
-                        ? t('outbox.settleUpChecking')
-                        : t(isGroup ? 'outbox.settleUpQueuedGroup' : 'outbox.settleUpQueued')}
-                </Callout.Text>
-            </Callout.Root>
+            <Banner variant="warning">
+                {reason === 'checking'
+                    ? t('outbox.settleUpChecking')
+                    : t(isGroup ? 'outbox.settleUpQueuedGroup' : 'outbox.settleUpQueued')}
+            </Banner>
             {reason === 'queued' && (
                 <Button
-                    type="button"
-                    variant="soft"
-                    color={PROP_COLOR.warning}
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<CloudUploadIcon aria-hidden="true" />}
                     onClick={() => {
                         onClose();
                         setIsOutboxOpen(true);
                     }}
                 >
-                    <CloudUploadIcon size={14} aria-hidden="true" />
                     {t('outbox.showUnsent')}
                 </Button>
             )}

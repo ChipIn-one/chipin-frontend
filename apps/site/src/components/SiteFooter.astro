@@ -1,136 +1,127 @@
 ---
-import logoUrl from '@chipin/tokens/assets/logo-small.svg?url';
-
 import { localizedPath, type SupportedLocale } from '../i18n/locales';
 import { interpolate, messages } from '../i18n/ui';
-import { TELEGRAM_URL } from '../lib/siteLinks';
+import { SOCIAL_LINKS } from '../lib/siteLinks';
 
 import Icon from './Icon.astro';
+import LanguageLinks from './LanguageLinks.astro';
+import LanguageMenu from './LanguageMenu.astro';
+import Logo from './Logo.astro';
 
-// The public footer of the app (components/Footer.tsx with PublicBuildYearContext, spec 04 §3.4):
-// the copyright year is the build year.
+import '../styles/chrome.css';
+
+// The footer 6A of every full page (#217 design): Lockup B to the locale home, the public
+// profiles, the language menu (plain language links without JavaScript), the Product and Legal
+// columns and the build year copyright. On phones and tablets the columns fold into native
+// `<details>` (no JS); each heading is a hidden `<h3>` before its summary, as screen readers drop a
+// heading inside `<summary>`. Only pages that exist are linked: the use-case, pricing and company
+// pages of the mockup are not built yet (#147), so "Pricing: free" is plain text.
 interface Props {
     locale: SupportedLocale;
+    slug: string;
+    locales: readonly SupportedLocale[];
 }
 
-const { locale } = Astro.props;
-const { meta, shared } = messages(locale);
+const { locale, slug, locales } = Astro.props;
+const { landing, shared } = messages(locale);
+const { footer } = shared;
+const home = localizedPath(locale, '');
 const year = new Date().getFullYear();
+const columns = [
+    {
+        id: 'product',
+        title: footer.product,
+        items: [
+            { label: landing.nav.features, href: `${home}#features` },
+            { label: landing.nav.why, href: `${home}#why` },
+            { label: landing.nav.uses, href: `${home}#uses` },
+            { label: footer.pricing },
+        ],
+    },
+    {
+        id: 'legal',
+        title: footer.legal,
+        items: [
+            { label: footer.privacy, href: localizedPath(locale, 'privacy') },
+            { label: footer.terms, href: localizedPath(locale, 'terms') },
+        ],
+    },
+];
 ---
 
-<footer class="site-footer">
-    <div class="columns">
-        <div class="brand">
-            <span class="brand-line">
-                <img src={logoUrl} alt="" width="28" height="28" />
-                <span class="brand-name">{meta.brand}</span>
-            </span>
-            <span class="muted">{interpolate(shared.footer.copyright, { year })}</span>
+<footer class="vx-foot">
+    <div class="g-wrap">
+        <h2 class="g-vh">{footer.heading}</h2>
+        <div class="vx-fgrid">
+            <div class="vx-fbrandcol">
+                <a class="vx-fhome" href={home} aria-label={shared.header.homeLabel}>
+                    <Logo tone="page" size={45} wordSize={32} tagline />
+                </a>
+                <ul class="vx-social" aria-label={footer.socialLabel}>
+                    {
+                        SOCIAL_LINKS.map(link => (
+                            <li>
+                                <a
+                                    class="vx-soc"
+                                    href={link.href}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    aria-label={footer[link.label]}
+                                >
+                                    <Icon name={link.icon} size={20} />
+                                </a>
+                            </li>
+                        ))
+                    }
+                </ul>
+                <LanguageMenu locale={locale} slug={slug} locales={locales} variant="footer" />
+                <noscript><LanguageLinks current={locale} slug={slug} locales={locales} /></noscript>
+            </div>
+            {
+                columns.map(column => (
+                    <nav class="vx-fcol" aria-label={column.title}>
+                        <h3>{column.title}</h3>
+                        <ul>
+                            {column.items.map(item => (
+                                <li>
+                                    {item.href === undefined ? (
+                                        <span>{item.label}</span>
+                                    ) : (
+                                        <a href={item.href}>{item.label}</a>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+                ))
+            }
+            <ul class="vx-acc">
+                {
+                    columns.map((column, index) => (
+                        <li>
+                            <h3 class="g-vh">{column.title}</h3>
+                            <details open={index === 0}>
+                                <summary>
+                                    <span class="vx-acc-t">{column.title}</span>
+                                    <Icon name="chevronDown" size={20} class="g-chev" />
+                                </summary>
+                                <ul>
+                                    {column.items.map(item => (
+                                        <li>
+                                            {item.href === undefined ? (
+                                                <span>{item.label}</span>
+                                            ) : (
+                                                <a href={item.href}>{item.label}</a>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </details>
+                        </li>
+                    ))
+                }
+            </ul>
         </div>
-        <div class="media">
-            <span class="muted">{shared.footer.mediaTitle}</span>
-            <a class="media-link" href={TELEGRAM_URL} target="_blank" rel="noreferrer">
-                <span class="media-icon"><Icon name="send" size={16} /></span>
-                {meta.footer.telegram}
-            </a>
-        </div>
-        <nav class="legal">
-            <a href={localizedPath(locale, 'privacy')}>{shared.footer.privacy}</a>
-            <a href={localizedPath(locale, 'terms')}>{shared.footer.terms}</a>
-        </nav>
+        <div class="vx-fbot"><span>{interpolate(footer.copyright, { year })}</span></div>
     </div>
 </footer>
-
-<style>
-    .site-footer {
-        margin-top: var(--cp-space-6);
-        padding: var(--cp-space-6) var(--cp-space-4);
-        border-top: 1px solid var(--cp-border-default);
-        font-size: var(--cp-font-size-2);
-    }
-
-    .columns {
-        display: flex;
-        flex-direction: column;
-        gap: var(--cp-space-4);
-        align-items: center;
-        max-width: 1136px;
-        margin: 0 auto;
-        text-align: center;
-    }
-
-    .brand {
-        display: flex;
-        flex-direction: column;
-        gap: var(--cp-space-2);
-    }
-
-    .brand-line {
-        display: flex;
-        gap: var(--cp-space-2);
-        align-items: center;
-        justify-content: center;
-    }
-
-    .brand-name {
-        font-size: var(--cp-font-size-3);
-        font-weight: var(--cp-font-weight-bold);
-    }
-
-    .muted,
-    .legal a,
-    .media-link {
-        color: var(--cp-text-secondary);
-    }
-
-    .media {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--cp-space-4);
-        align-items: center;
-        justify-content: center;
-    }
-
-    .media-link,
-    .legal a {
-        display: inline-flex;
-        gap: var(--cp-space-2);
-        align-items: center;
-        text-decoration: none;
-    }
-
-    .media-link:hover,
-    .legal a:hover {
-        text-decoration: underline;
-    }
-
-    .media-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 32px;
-        height: 32px;
-        border-radius: var(--cp-radius-pill);
-        background: var(--blue-a3);
-        color: var(--blue-a11);
-    }
-
-    .legal {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--cp-space-5);
-        justify-content: center;
-    }
-
-    @media (min-width: 1024px) {
-        .columns {
-            flex-direction: row;
-            justify-content: space-between;
-            text-align: start;
-        }
-
-        .brand-line {
-            justify-content: flex-start;
-        }
-    }
-</style>

@@ -1,5 +1,3 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge } from '@radix-ui/themes';
 import { WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,10 +18,10 @@ const OfflineStatusPill = () => {
 
     return (
         <div className={styles.root} role="status">
-            <Badge color={PROP_COLOR.warning} size="2" variant="solid" radius="full">
-                <WifiOffIcon size={14} aria-hidden="true" />
+            <span className={styles.pill}>
+                <WifiOffIcon size={16} aria-hidden="true" />
                 {t('network.offlineStatus')}
-            </Badge>
+            </span>
         </div>
     );
 };
@@ -31,7 +29,8 @@ const OfflineStatusPill = () => {
 /**
  * Compact offline status above every dialog and sheet (NET-004). Shown only while one is open: on a
  * page the inline `OfflineBanner` is the one offline indicator (#936). Informational only: no
- * focusable element and no pointer input; the inline `OfflineBanner` keeps the Retry control.
+ * focusable element and no pointer input; the inline `OfflineBanner` keeps the Retry control. Styled
+ * with the warning status role, like the offline `Banner` (#1011); the Banner does not replace it.
  */
 const OfflineStatus = () => {
     const isOffline = useConnectivityStore(state => state.mode === 'offline');

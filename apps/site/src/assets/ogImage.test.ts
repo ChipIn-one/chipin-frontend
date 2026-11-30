@@ -8,12 +8,18 @@ const PNG = readFileSync(new URL('../../public/og-image.png', import.meta.url));
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const read = (path: string): string => readFileSync(new URL(path, import.meta.url), 'utf8');
 const SVG = read('./og-image.svg');
+const BANNERS = '../../../../packages/tokens/assets/banners/';
 const LOGO = read('../../../../packages/tokens/assets/logo.svg');
 
 const skews = (source: string): string[] =>
     [...source.matchAll(/transform="([^"]*skewX[^"]*)"/g)].map(match => match[1] ?? '');
-const paths = (source: string): string[] =>
-    [...source.matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(match => match[1] ?? '');
+// The pill paths of the marks: the skewed groups only, not the outlined text.
+const markPaths = (source: string): string[] =>
+    [...source.matchAll(/<g transform="[^"]*skewX[^"]*"[^>]*>([\s\S]*?)<\/g>/g)].flatMap(group =>
+        [...(group[1] ?? '').matchAll(/<path[^>]*\sd="([^"]+)"/g)].map(match => match[1] ?? ''),
+    );
+const pathData = (source: string, id: string): string =>
+    new RegExp(`<path id="${id}" [^>]*\\sd="([^"]+)"`).exec(source)?.[1] ?? '';
 
 describe('og-image.png', () => {
     test('is a 1200x630 PNG under 300 KB', () => {
@@ -27,13 +33,26 @@ describe('og-image.png', () => {
 
     // #1037: one source of geometry: the lockup mark and the watermark redraw logo.svg.
     test('the source SVG draws the marks with the paths and the skew of logo.svg', () => {
-        expect(paths(LOGO)).toHaveLength(3);
+        expect(markPaths(LOGO)).toHaveLength(3);
         expect(skews(LOGO)).toHaveLength(1);
         expect(skews(SVG)).toEqual([...skews(LOGO), ...skews(LOGO)]);
-        expect(paths(SVG)).toEqual([...paths(LOGO), ...paths(LOGO)]);
+        expect(markPaths(SVG)).toEqual([...markPaths(LOGO), ...markPaths(LOGO)]);
     });
 
-    test('the source SVG carries the brand tagline', () => {
-        expect(SVG).toContain('>Chip in, win-win.</text>');
+    // #1043: lockup B, outlined so every OS renders it the same; the image shows only "win-win.".
+    test('#1043: the text is outlined paths, without "Chip in"', () => {
+        expect(SVG).not.toMatch(/<text|<tspan|font-family/);
+        expect(SVG).not.toMatch(/chip in/i);
+        for (const id of ['chip', 'in', 'tagline']) {
+            expect(pathData(SVG, id), id).toMatch(/^M/);
+        }
+    });
+
+    // The colour roles and the flush-right tagline are checked for every banner in tokens.test.ts.
+    test('#1043: the source is the og-light banner of @chipin/tokens, byte for byte', () => {
+        expect(SVG).toBe(read(`${BANNERS}og-light.svg`));
+        expect(PNG.equals(readFileSync(new URL(`${BANNERS}og-light.png`, import.meta.url)))).toBe(
+            true,
+        );
     });
 });

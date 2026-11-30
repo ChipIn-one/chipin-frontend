@@ -1,6 +1,4 @@
 import { useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, IconButton } from '@radix-ui/themes';
 import { BugIcon, CalendarPlusIcon, FlaskConicalIcon, MoonIcon, SunIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +8,7 @@ import { selectAuthStatus } from 'store/authSelectors';
 import { useAuthStore } from 'store/authStore';
 import { selectResolvedAppearance, selectSetPreference, useAppearanceStore } from 'store/ui-prefs';
 
+import { Button, IconButton } from 'basics/buttons';
 import { Dropdown } from 'basics/Dropdown';
 
 import styles from './DevMenu.module.css';
@@ -66,23 +65,14 @@ const DevMenu = ({ isShowLabel = false }: Props) => {
     const trigger = isShowLabel ? (
         <Button
             className={styles.labeledTrigger}
-            size="3"
-            variant="outline"
-            color={PROP_COLOR.neutral}
+            variant="secondary"
+            fullWidth
+            leadingIcon={<FlaskConicalIcon aria-hidden="true" />}
         >
-            <FlaskConicalIcon />
             {t('header.devMenu')}
         </Button>
     ) : (
-        <IconButton
-            size={{
-                initial: '2',
-                sm: '3',
-            }}
-            variant="soft"
-            color={PROP_COLOR.neutral}
-            aria-label={t('header.devMenu')}
-        >
+        <IconButton variant="neutral-soft" aria-label={t('header.devMenu')}>
             <FlaskConicalIcon />
         </IconButton>
     );

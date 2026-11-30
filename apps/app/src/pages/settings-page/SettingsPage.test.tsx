@@ -8,7 +8,7 @@ import { saveLocalUser } from 'helpers/localStorage';
 import { getOrThrow } from 'test/getOrThrow';
 import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 
-import SettingsPage from './SettingsPage';
+import { SettingsPage } from './SettingsPage';
 
 import 'i18n/index';
 

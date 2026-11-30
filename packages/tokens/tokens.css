@@ -4,12 +4,16 @@
  * Rules (checked by tokens.test.ts):
  * - Colors reference a concrete Radix scale imported by radix-colors.css (`var(--olive-11)`),
  *   never `--accent-*` or `--gray-*`: those exist only inside `.radix-themes`, and a custom
- *   property on `:root` that references a missing variable is invalid.
+ *   property on `:root` that references a missing variable is invalid. A hover, pressed or
+ *   light coloured-text step that Radix lacks is that step darkened with black:
+ *   `color-mix(in srgb, var(--grass-11), black 15%)` (#1034).
  * - Raw color literals live only here and only for the D23 exceptions:
  *   `--cp-brand-loader`, `--cp-brand-mark-green`, `--cp-brand-mark-gold`, `--cp-media-on`,
- *   `--cp-media-scrim`.
+ *   `--cp-media-scrim` (hex), and the `rgba()` shadows and scrim of #1034: the light
+ *   `--cp-elevation-2` and the dark `--cp-elevation-1..3` and `--cp-fill-scrim`.
  * - Light/dark comes from the scales themselves (they switch on `.dark`/`.dark-theme`); the
- *   dark override block holds only the literals that differ by theme (the mark gold, #1037).
+ *   dark override block holds only the tokens whose dark value is another step or literal
+ *   (DARK_OVERRIDES in tokens.test.ts): the mark gold (#1037) and the #1034 roles.
  * - Two rule blocks with the same selector list: primitives and roles first, then component
  *   tokens. A component token references a role when its value equals one; new ones are added
  *   by the design-phase PR that migrates their file.
@@ -73,16 +77,33 @@
     --cp-font-weight-medium: 500;
     --cp-font-weight-bold: 700;
     --cp-font-numeric-tabular: tabular-nums;
+    /* Off the Radix scale (#1034): the amount input and the landing display steps (phone; the
+       md block sets desktop). Line height = size x 8/7 (the display 35/40) on the 4px grid. */
+    --cp-font-size-amount-input: 40px;
+    --cp-line-height-amount-input: 48px;
+    --cp-font-size-display-lg: 44px;
+    --cp-line-height-display-lg: 52px;
+    --cp-font-size-display-md: 32px;
+    --cp-line-height-display-md: 36px;
 
     /* Type roles: `font: var(--cp-type-<role>)`; TYPE_ROLES in theme.ts for Radix Text */
     /* Display: site/landing only, with letter-spacing: var(--cp-type-display-tracking) */
     --cp-type-display: var(--cp-font-weight-bold) var(--cp-font-size-8) / var(--cp-line-height-8)
         var(--cp-font-sans);
     --cp-type-display-tracking: -0.02em;
+    /* Display large (landing H1) and medium (landing section headings): 44/32 phone, 72/48 from
+       md; the same weight and tracking as display */
+    --cp-type-display-lg: var(--cp-font-weight-bold) var(--cp-font-size-display-lg) /
+        var(--cp-line-height-display-lg) var(--cp-font-sans);
+    --cp-type-display-md: var(--cp-font-weight-bold) var(--cp-font-size-display-md) /
+        var(--cp-line-height-display-md) var(--cp-font-sans);
     /* Amount hero: font-variant-numeric: var(--cp-font-numeric-tabular) goes after the `font`
        shorthand, which resets it */
     --cp-type-amount-hero: var(--cp-font-weight-bold) var(--cp-font-size-7) /
         var(--cp-line-height-7) var(--cp-font-sans);
+    /* Amount input (T6): 40/48 bold, tabular numbers as amount hero */
+    --cp-type-amount-input: var(--cp-font-weight-bold) var(--cp-font-size-amount-input) /
+        var(--cp-line-height-amount-input) var(--cp-font-sans);
     --cp-type-title-1: var(--cp-font-weight-bold) var(--cp-font-size-6) / var(--cp-line-height-6)
         var(--cp-font-sans);
     --cp-type-title-2: var(--cp-font-weight-bold) var(--cp-font-size-5) / var(--cp-line-height-5)
@@ -103,9 +124,23 @@
     --cp-width-narrow: 360px;
     --cp-width-form: 480px;
     --cp-width-content: 560px;
+    /* Overlays (#1010): the confirm Dialog (ConfirmSheet from sm) and the desktop Menu popover */
+    --cp-width-confirm: 400px;
+    --cp-width-menu: 240px;
     /* Desktop shell: the 280px sidebar + Radix Container size 4 (1136px) + space-6 */
     --cp-width-shell: calc(280px + 1136px + var(--cp-space-6));
     --cp-touch-target: 44px;
+    /* Heights (T4): buttons and fields, small controls, one- and two-line rows, app bars */
+    --cp-control-height: 48px;
+    --cp-control-height-sm: 36px;
+    --cp-row-height: 48px;
+    --cp-row-height-2: 64px;
+    --cp-bar-height: 56px;
+    /* The floating action button (FAB, #1035): 56 x 56 */
+    --cp-fab-size: 56px;
+    /* The Sheet grabber (#1010): 36 x 4 */
+    --cp-grabber-width: 36px;
+    --cp-grabber-height: 4px;
 
     /* Icon sizes: ICON_SIZE in theme.ts for the lucide `size` prop */
     --cp-icon-sm: 16px;
@@ -114,17 +149,20 @@
     --cp-icon-tile: 32px;
     --cp-icon-hero: 48px;
 
-    /* Elevation 0-3 on the olive alpha scale: 0 flat (cards and lists use a border),
-       1 raised (sticky bar, hovered card), 2 popover, 3 modal (sheets, dialogs, toasts) */
+    /* Elevation 0-3: 0 flat (cards and lists use a border), 1 raised (sticky bar, hovered card),
+       2 popover (menus, the FAB; 16px blur, #1034), 3 modal (sheets, dialogs, toasts). Light on
+       olive alphas or olive-black rgba; dark is black (the dark block) */
     --cp-elevation-0: none;
     --cp-elevation-1: 0 1px 2px var(--olive-a3), 0 2px 8px var(--olive-a4);
-    --cp-elevation-2: 0 32px 80px -24px var(--olive-a9), 0 16px 36px -24px var(--olive-a8);
+    --cp-elevation-2: 0 6px 16px -4px rgba(0, 20, 0, 0.18), 0 2px 6px rgba(0, 20, 0, 0.1);
     --cp-elevation-3: 0 40px 96px -24px var(--olive-a10), 0 20px 44px -20px var(--olive-a9);
-    /* Shadows: --cp-shadow-card is deprecated (removed by the Card merge) */
-    --cp-shadow-card: 0 18px 56px var(--olive-a6);
     --cp-shadow-popover: var(--cp-elevation-2);
 
-    /* Layers: only the values in the code; modal layers come from Radix portals */
+    /* Disabled (T5): a disabled control is its real fill and label at this opacity */
+    --cp-opacity-disabled: 0.4;
+
+    /* Layers: only the values in the code; overlays and the pickers opened from them share raised,
+       stacked by portal (DOM) order */
     --cp-z-content: 0;
     --cp-z-raised: 1;
     --cp-z-floating: 2;
@@ -152,13 +190,17 @@
     /* Text */
     --cp-text-primary: var(--olive-12);
     --cp-text-secondary: var(--olive-11);
-    --cp-text-muted: var(--olive-10);
+    --cp-text-muted: var(--olive-11);
+    --cp-text-placeholder: var(--olive-11);
     --cp-text-inverse: var(--olive-1);
 
-    /* Surfaces */
+    /* Surfaces: page (grey) and card (white grouped lists, T3); inverse = the toast */
     --cp-surface-base: var(--olive-1);
     --cp-surface-subtle: var(--olive-2);
     --cp-surface-muted: var(--olive-3);
+    --cp-surface-page: var(--olive-3);
+    --cp-surface-card: var(--olive-1);
+    --cp-surface-inverse: var(--olive-12);
 
     /* Borders */
     --cp-border-default: var(--olive-6);
@@ -166,16 +208,27 @@
     --cp-border-translucent: var(--olive-a6);
     --cp-border-translucent-strong: var(--olive-a8);
     --cp-border-brand: var(--green-6);
+    /* Checkbox, radio, switch-off track and field boundaries: 3:1 on page and card (T10) */
+    --cp-border-control: var(--olive-10);
+    --cp-border-field: var(--cp-border-control);
 
-    /* Fills */
+    /* Fills: hover/pressed also of the tertiary button; secondary = secondary buttons, the
+       search pill, chips, soft icon buttons (T5b) */
     --cp-fill-hover: var(--olive-a2);
     --cp-fill-pressed: var(--olive-a3);
+    --cp-fill-secondary: var(--olive-a4);
+    --cp-fill-secondary-hover: var(--olive-a5);
+    --cp-fill-secondary-pressed: var(--olive-a6);
     --cp-fill-scrim: var(--olive-a9);
 
     /* Accent (also selected items: jade selection merged into grass) */
-    --cp-accent-solid: var(--grass-9);
-    --cp-accent-solid-hover: var(--grass-10);
-    --cp-accent-text: var(--grass-11);
+    /* The primary fill and its label (T1); light coloured text is step 11 + 15% black, which
+       passes on the page (#1034) */
+    --cp-accent-solid: var(--grass-11);
+    --cp-accent-solid-hover: color-mix(in srgb, var(--grass-11), black 10%);
+    --cp-accent-solid-pressed: color-mix(in srgb, var(--grass-11), black 20%);
+    --cp-accent-on-solid: var(--cp-text-inverse);
+    --cp-accent-text: color-mix(in srgb, var(--grass-11), black 15%);
     --cp-accent-surface: var(--grass-3);
     --cp-accent-surface-strong: var(--grass-4);
     --cp-accent-surface-subtle: var(--grass-a2);
@@ -184,35 +237,59 @@
     --cp-accent-border-subtle: var(--grass-7);
 
     /* States */
-    --cp-focus-ring: var(--grass-a8);
+    /* Solid focus ring (T9); inside a list the ring is inset */
+    --cp-focus-ring: var(--grass-11);
     --cp-focus-ring-width: 2px;
     --cp-focus-ring-offset: 2px;
+    --cp-focus-ring-offset-inset: -2px;
     --cp-field-invalid-border: var(--red-8);
 
-    /* Status */
-    --cp-status-success-text: var(--green-11);
+    /* Status: badge text sits on the status surface (step 12 light, 11 dark; T11); the
+       destructive fill and its label (T2) */
+    --cp-status-success-text: color-mix(in srgb, var(--green-11), black 15%);
     --cp-status-success-surface: var(--green-a3);
     --cp-status-success-border: var(--green-6);
-    --cp-status-danger-solid: var(--red-9);
-    --cp-status-danger-text: var(--red-11);
+    --cp-status-success-badge-text: var(--green-12);
+    --cp-status-danger-solid: var(--red-11);
+    --cp-status-danger-solid-hover: color-mix(in srgb, var(--red-11), black 10%);
+    --cp-status-danger-solid-pressed: color-mix(in srgb, var(--red-11), black 20%);
+    --cp-status-danger-on-solid: var(--cp-text-inverse);
+    --cp-status-danger-text: color-mix(in srgb, var(--red-11), black 15%);
     --cp-status-danger-surface: var(--red-a2);
     --cp-status-danger-border: var(--red-8);
-    --cp-status-warning-text: var(--amber-11);
+    --cp-status-danger-badge-text: var(--red-12);
+    --cp-status-warning-text: color-mix(in srgb, var(--amber-11), black 15%);
     --cp-status-warning-surface: var(--amber-a3);
     --cp-status-warning-border: var(--amber-6);
-    --cp-status-info-text: var(--blue-11);
+    --cp-status-warning-badge-text: var(--amber-12);
+    --cp-status-info-text: color-mix(in srgb, var(--blue-11), black 15%);
     --cp-status-info-surface: var(--blue-a3);
     --cp-status-info-border: var(--blue-6);
+    --cp-status-info-badge-text: var(--blue-12);
 
     /* Debts */
-    --cp-debt-owed: var(--green-11);
-    --cp-debt-owing: var(--red-11);
+    --cp-debt-owed: color-mix(in srgb, var(--green-11), black 15%);
+    --cp-debt-owing: color-mix(in srgb, var(--red-11), black 15%);
     --cp-debt-settled: var(--olive-11);
 
     /* Mode: solo (violet; PROP_COLOR.solo) */
     --cp-mode-solo-solid: var(--violet-9);
     --cp-mode-solo-text: var(--violet-11);
     --cp-mode-solo-surface: var(--violet-3);
+
+    /* Avatar initials: text step 12 (light) or 11 (dark) on step 4; AVATAR_COLORS in theme.ts */
+    --cp-avatar-blue-surface: var(--blue-4);
+    --cp-avatar-blue-text: var(--blue-12);
+    --cp-avatar-amber-surface: var(--amber-4);
+    --cp-avatar-amber-text: var(--amber-12);
+    --cp-avatar-violet-surface: var(--violet-4);
+    --cp-avatar-violet-text: var(--violet-12);
+    --cp-avatar-teal-surface: var(--teal-4);
+    --cp-avatar-teal-text: var(--teal-12);
+    --cp-avatar-red-surface: var(--red-4);
+    --cp-avatar-red-text: var(--red-12);
+    --cp-avatar-olive-surface: var(--olive-4);
+    --cp-avatar-olive-text: var(--olive-12);
 
     /* Media: text over a cover and its scrim, the same in both modes */
     --cp-media-on: #ffffff;
@@ -228,25 +305,64 @@
     /* Invite onboarding card glow */
     --cp-invite-glow: var(--green-a4);
     /* Activity sub-events details row divider */
-    --cp-subevents-divider: var(--olive-a4);
+    --cp-subevents-divider: var(--cp-fill-secondary);
 
     /* Shell (#894) */
     --cp-nav-highlight: var(--green-4);
     --cp-nav-highlight-solo: var(--violet-4);
-    --cp-fab-border: var(--cp-accent-border-subtle);
-    --cp-fab-border-solo: var(--violet-7);
 
     /* Modals (#897) */
     --cp-avatar-placeholder-from: var(--jade-7);
     --cp-avatar-placeholder-to: var(--mint-7);
-    --cp-auth-illustration-glow: var(--grass-a5);
 }
 
-/* Dark overrides: only the literals that differ by theme (a scale step switches by itself) */
+/* Dark overrides: only the tokens whose dark value is another step or literal (a scale step
+   switches by itself) */
 .dark,
 .dark-theme {
     /* The mark gold on dark grounds (#1037) */
     --cp-brand-mark-gold: #f5b700;
+
+    /* #1034: black shadows and scrim (T8) */
+    --cp-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --cp-elevation-2: 0 8px 24px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+    --cp-elevation-3: 0 24px 64px rgba(0, 0, 0, 0.6), 0 8px 20px rgba(0, 0, 0, 0.45);
+    --cp-fill-scrim: rgba(0, 0, 0, 0.6);
+
+    /* Surfaces (T3) */
+    --cp-surface-page: var(--olive-1);
+    --cp-surface-card: var(--olive-2);
+
+    /* Controls and focus (T10, T9) */
+    --cp-border-control: var(--olive-9);
+    --cp-focus-ring: var(--grass-a8);
+
+    /* Primary and destructive fills with dark text (T1, T2): pressed darker, hover lighter */
+    --cp-accent-solid: var(--grass-9);
+    --cp-accent-solid-hover: var(--grass-10);
+    --cp-accent-solid-pressed: color-mix(in srgb, var(--grass-9), black 15%);
+    --cp-status-danger-solid: var(--red-10);
+    --cp-status-danger-solid-hover: var(--red-11);
+    --cp-status-danger-solid-pressed: var(--red-9);
+
+    /* Coloured text: step 11 passes on dark grounds */
+    --cp-accent-text: var(--grass-11);
+    --cp-status-success-text: var(--green-11);
+    --cp-status-warning-text: var(--amber-11);
+    --cp-status-info-text: var(--blue-11);
+    --cp-status-danger-text: var(--red-11);
+    --cp-debt-owed: var(--green-11);
+    --cp-debt-owing: var(--red-11);
+    --cp-status-success-badge-text: var(--green-11);
+    --cp-status-danger-badge-text: var(--red-11);
+    --cp-status-warning-badge-text: var(--amber-11);
+    --cp-status-info-badge-text: var(--blue-11);
+    --cp-avatar-blue-text: var(--blue-11);
+    --cp-avatar-amber-text: var(--amber-11);
+    --cp-avatar-violet-text: var(--violet-11);
+    --cp-avatar-teal-text: var(--teal-11);
+    --cp-avatar-red-text: var(--red-11);
+    --cp-avatar-olive-text: var(--olive-11);
 }
 
 /* From sm (BREAKPOINTS.sm) */
@@ -257,6 +373,20 @@
     .dark,
     .dark-theme {
         --cp-gutter: 24px;
+    }
+}
+
+/* From md (BREAKPOINTS.md, the landing's desktop): the desktop display sizes (#1034) */
+@media (min-width: 1024px) {
+    :root,
+    .light,
+    .light-theme,
+    .dark,
+    .dark-theme {
+        --cp-font-size-display-lg: 72px;
+        --cp-line-height-display-lg: 84px;
+        --cp-font-size-display-md: 48px;
+        --cp-line-height-display-md: 56px;
     }
 }
 

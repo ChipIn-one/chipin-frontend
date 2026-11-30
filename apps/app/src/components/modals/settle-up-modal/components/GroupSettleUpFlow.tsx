@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge, Button, Flex, Text } from '@radix-ui/themes';
+import { Badge, Flex, Text } from '@radix-ui/themes';
 import { ArrowLeftRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,10 +10,10 @@ import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { selectGroupSettlementOptions } from 'store/groupsSelectors';
 
+import { Button } from 'basics/buttons';
+import { OverlayScroll } from 'basics/overlays';
 import { OnlineOnly } from 'components/online-only';
 
-import { MODAL_SIZES } from '../../base-modal';
-import { OverlayBody, OverlayFooter } from '../../components';
 import { type ModalNavigation, type ModalRoute, ModalRouter } from '../../modal-router';
 import { type DebtOption, getDebtOptions } from '../internal';
 import { useSettleUpRefusal } from '../internal/useSettleUpRefusal';
@@ -90,9 +90,9 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
         navigation: ModalNavigation<SettlementRouteId>,
         reason: 'queued' | 'checking',
     ) => (
-        <OverlayBody>
+        <OverlayScroll>
             <SettleUpQueuedHint isGroup reason={reason} onClose={navigation.close} />
-        </OverlayBody>
+        </OverlayScroll>
     );
 
     const routes: Record<SettlementRouteId, ModalRoute<SettlementRouteId>> = {
@@ -103,44 +103,29 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
                 refusal !== null ? (
                     renderRefusal(navigation, refusal)
                 ) : (
-                    <>
-                        <OverlayBody maxHeight="min(60dvh, 640px)">
-                            <DebtSelectionStep
-                                youOwe={youOwe}
-                                owedToYou={owedToYou}
-                                isYouOweExpanded={isYouOweExpanded}
-                                isOwedToYouExpanded={isOwedToYouExpanded}
-                                onToggleYouOwe={() =>
-                                    setIsYouOweExpanded(isExpanded => !isExpanded)
-                                }
-                                onToggleOwedToYou={() =>
-                                    setIsOwedToYouExpanded(isExpanded => !isExpanded)
-                                }
-                                onSelect={debt => {
-                                    setSelectedDebt(debt);
-                                    navigation.push(SETTLEMENT_ROUTES.PAYMENT);
-                                }}
-                            />
-                        </OverlayBody>
-                        <OverlayFooter
-                            cancelAction={
-                                <Button
-                                    type="button"
-                                    size="4"
-                                    variant="soft"
-                                    color={PROP_COLOR.neutral}
-                                    onClick={navigation.close}
-                                >
-                                    {t('common:buttons.cancel')}
-                                </Button>
+                    // A pick (L7): choosing a debt moves on, so there is no action bar and no
+                    // Cancel next to the close control.
+                    <OverlayScroll>
+                        <DebtSelectionStep
+                            youOwe={youOwe}
+                            owedToYou={owedToYou}
+                            isYouOweExpanded={isYouOweExpanded}
+                            isOwedToYouExpanded={isOwedToYouExpanded}
+                            onToggleYouOwe={() => setIsYouOweExpanded(isExpanded => !isExpanded)}
+                            onToggleOwedToYou={() =>
+                                setIsOwedToYouExpanded(isExpanded => !isExpanded)
                             }
-                            primaryAction={null}
+                            onSelect={debt => {
+                                setSelectedDebt(debt);
+                                navigation.push(SETTLEMENT_ROUTES.PAYMENT);
+                            }}
                         />
-                    </>
+                    </OverlayScroll>
                 ),
         },
         [SETTLEMENT_ROUTES.PAYMENT]: {
-            title: t('friends:settleUp.recordPayment'),
+            // Owner Q5 (#1010): the entry and the title are both "Settle up".
+            title: t('friends:settleUp.title'),
             accessibleDescription: t('friends:settleUp.noMoneyMoves'),
             render: navigation =>
                 refusal !== null ? (
@@ -161,9 +146,9 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
                         onClose={navigation.close}
                     />
                 ) : (
-                    <OverlayBody>
+                    <OverlayScroll>
                         <Text color={PROP_COLOR.neutral}>{t('group:page.balances.settled')}</Text>
-                    </OverlayBody>
+                    </OverlayScroll>
                 ),
         },
     };
@@ -187,16 +172,17 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
             onOpenChange={onOpenChange}
             initialRoute={SETTLEMENT_ROUTES.CHOOSE}
             routes={routes}
-            maxWidth={MODAL_SIZES.default}
+            // #1010: while the payment is recorded nothing dismisses the flow or steps back.
+            isCloseDisabled={isSettlementPending}
+            isBackDisabled={isSettlementPending}
             triggerElement={
                 <OnlineOnly action={ONLINE_ONLY_ACTIONS.settleUp}>
                     <Button
-                        size={memberId ? '1' : '2'}
-                        color={PROP_COLOR.success}
-                        variant="soft"
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<ArrowLeftRightIcon aria-hidden="true" />}
                         disabled={debts.length === 0}
                     >
-                        <ArrowLeftRightIcon size={15} />
                         {t('common:buttons.settleUp')}
                     </Button>
                 </OnlineOnly>

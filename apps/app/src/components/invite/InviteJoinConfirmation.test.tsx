@@ -84,7 +84,7 @@ test('#971 on a phone the screen has no card, full-size actions and the primary 
     expect(buttonNames()).toEqual([LABELS.cancelLabel, LABELS.confirmLabel]);
     expect(actions(container).classList.contains('rt-r-fd-column-reverse')).toBe(true);
     for (const button of screen.getAllByRole('button')) {
-        expect(button.classList.contains('rt-r-size-3')).toBe(true);
+        expect(button.dataset.size).toBe('md');
     }
 });
 
@@ -96,15 +96,13 @@ test('#971 from sm the screen keeps the card with Cancel, then Join at the end',
     expect(buttonNames()).toEqual([LABELS.cancelLabel, LABELS.confirmLabel]);
     expect(actions(container).classList.contains('rt-r-fd-row')).toBe(true);
     for (const button of screen.getAllByRole('button')) {
-        expect(button.classList.contains('rt-r-size-2')).toBe(true);
+        expect(button.dataset.size).toBe('sm');
     }
 });
 
 test.each([
     ['group', 'ready', PROP_COLOR.success],
     ['friend', 'ready', PROP_COLOR.accent],
-    ['group', 'invalid', PROP_COLOR.neutral],
-    ['friend', 'invalid', PROP_COLOR.neutral],
 ] as const)(
     '#971 a %s invite in the %s state has a decorative %s icon tile',
     (variant, status, color) => {
@@ -126,6 +124,18 @@ test('#971 the invalid state explains what to do and offers only Go to home', ()
     expect(screen.queryByText(LABELS.description)).toBeNull();
     expect(buttonNames()).toEqual([LABELS.goHomeLabel]);
 });
+
+test.each(['group', 'friend'] as const)(
+    '#1011 a %s invite in the invalid state is a result screen with a decorative danger tile',
+    variant => {
+        const { container } = renderConfirmation({ variant, status: 'invalid' });
+
+        const tile = container.querySelector('[data-result-tile]');
+        expect(tile?.getAttribute('aria-hidden')).toBe('true');
+        expect(tile?.getAttribute('data-result-tile')).toBe('danger');
+        expect(container.querySelector('[data-invite-join-actions]')).toBeNull();
+    },
+);
 
 test('the error state keeps the alert, Go to home and Retry', () => {
     renderConfirmation({ status: 'error', errorMessage: 'Could not join' });

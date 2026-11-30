@@ -1,24 +1,28 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { IconButton } from '@radix-ui/themes';
 import { ChevronLeftIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
-const BackButton = () => {
+import { IconButton, type IconButtonVariant } from './IconButton';
+
+interface Props {
+    /** ghost (default, top-left of a screen); on-media over a cover photo. */
+    variant?: Extract<IconButtonVariant, 'ghost' | 'on-media'>;
+}
+
+/** Goes back in history: a ghost `IconButton` top-left (#1035). */
+const BackButton = ({ variant = 'ghost' }: Props) => {
     const { t } = useTranslation('common');
     const navigate = useNavigate();
 
     return (
         <IconButton
-            variant="solid"
-            color={PROP_COLOR.neutral}
-            size="2"
+            variant={variant}
             aria-label={t('buttons.back')}
             onClick={() => void navigate(-1)}
         >
-            <ChevronLeftIcon size={18} />
+            <ChevronLeftIcon />
         </IconButton>
     );
 };
 
-export default BackButton;
+export { BackButton };

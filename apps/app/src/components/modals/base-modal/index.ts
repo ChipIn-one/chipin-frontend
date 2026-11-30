@@ -1,4 +1,3 @@
-import BaseModal from './BaseModal';
-import { MODAL_SIZES, type ModalSize } from './constants';
+import { BaseModal } from './BaseModal';
 
-export { BaseModal, MODAL_SIZES, type ModalSize };
+export { BaseModal };

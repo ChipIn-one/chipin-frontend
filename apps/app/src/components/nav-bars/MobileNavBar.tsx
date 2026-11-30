@@ -16,9 +16,7 @@ import styles from './MobileNavBar.module.css';
 const MobileNavBar = () => {
     const location = useLocation();
     const { t } = useTranslation('common');
-    const { isSoloMode, isVisible: isAddExpenseVisible } = useAddExpenseAvailability(
-        location.pathname,
-    );
+    const { isSoloMode } = useAddExpenseAvailability(location.pathname);
     const activeColor = isSoloMode ? PROP_COLOR.solo : PROP_COLOR.accent;
     const navElements = getNavElements(getPreferredModeRoute(isSoloMode));
 
@@ -49,25 +47,27 @@ const MobileNavBar = () => {
     return (
         <Box
             className={styles.root}
+            // Toasts sit 16 above the tab bar (#1011, `useToastBottomOffset`).
+            data-toast-anchor=""
             display={{ initial: 'block', sm: 'none' }}
             position="fixed"
             bottom="0"
             left="0"
             right="0"
         >
-            <Box className={styles.surface} data-cutout={isAddExpenseVisible} />
+            <Box className={styles.surface} />
 
             <Flex className={styles.content} position="relative" align="end">
                 <Flex width="100%" justify="between" align="end">
                     {navElements.map(renderNavItem)}
                 </Flex>
-
-                {isAddExpenseVisible && (
-                    <Box className={styles.centerAction}>
-                        <AddExpenseButton type="mobile" />
-                    </Box>
-                )}
             </Flex>
+
+            {/* The FAB: bottom-right, 16px above the tab bar (#1035, owner Q3). It renders
+                nothing without an add-expense target. */}
+            <div className={styles.fab}>
+                <AddExpenseButton type="mobile" />
+            </div>
         </Box>
     );
 };

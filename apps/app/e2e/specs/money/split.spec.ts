@@ -31,7 +31,7 @@ test.describe('EXP-011 unequal split', () => {
         await visibleOne(
             payerPage.getByRole('button', { name: 'Add expense', exact: true }),
         ).click();
-        const dialog = payerPage.getByRole('dialog', { name: 'Add an expense' });
+        const dialog = payerPage.getByRole('dialog', { name: 'New expense' });
         await expectExpenseDialogMembers(dialog, friend.displayName);
         await dialog.getByRole('textbox', { name: 'Amount', exact: true }).fill('30');
         await dialog.getByRole('textbox', { name: 'Description', exact: true }).fill(description);

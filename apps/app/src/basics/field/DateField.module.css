@@ -1,0 +1,143 @@
+/*
+ * DateField (#1009, Platforms "f3. DatePicker sheet"): the trigger is a 48 field box; the sheet
+ * holds the Today and Yesterday chips, the month row (title-3 with previous and next) and the
+ * Monday-first grid. A day is a 44 target with a 40 round mark: the picked day an accent fill,
+ * today an accent ring. Px literals with no token: the 40 mark and its 1.5 ring.
+ */
+.trigger {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    text-align: start;
+    cursor: pointer;
+}
+
+.trigger:disabled {
+    cursor: default;
+}
+
+.placeholder {
+    color: var(--cp-text-placeholder);
+}
+
+.calendar {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+}
+
+.chips {
+    display: flex;
+    gap: var(--cp-space-2);
+}
+
+.chip {
+    min-height: var(--cp-control-height-sm);
+    padding: 0 var(--cp-space-4);
+    border: 1px solid var(--cp-border-control);
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-surface-card);
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+    cursor: pointer;
+}
+
+.chip:hover:not(:disabled) {
+    background: var(--cp-fill-hover);
+}
+
+.chip[aria-pressed='true'] {
+    border-color: var(--cp-accent-border);
+    background: var(--cp-accent-surface);
+    color: var(--cp-accent-text);
+}
+
+.chip:disabled {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.chip:focus-visible,
+.day:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.monthRow {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+}
+
+.monthTitle {
+    flex: 1 1 auto;
+    margin: 0;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+}
+
+.grid {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.weekday {
+    height: var(--cp-space-6);
+    padding: 0;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+    text-align: center;
+}
+
+.grid td {
+    padding: 0;
+    text-align: center;
+}
+
+.day {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: var(--cp-touch-target);
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius-pill);
+    background: transparent;
+    font: var(--cp-type-body);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    color: var(--cp-text-primary);
+    cursor: pointer;
+}
+
+.dayMark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--cp-radius-pill);
+}
+
+.day:hover:not([aria-disabled='true']) .dayMark {
+    background: var(--cp-fill-hover);
+}
+
+.day[data-today] .dayMark {
+    box-shadow: inset 0 0 0 1.5px var(--cp-accent-border);
+    color: var(--cp-accent-text);
+    font-weight: 600;
+}
+
+.day[data-selected] .dayMark,
+.day[data-selected]:hover .dayMark {
+    background: var(--cp-accent-solid);
+    color: var(--cp-accent-on-solid);
+    font-weight: 600;
+}
+
+.day[aria-disabled='true'] {
+    color: var(--cp-text-muted);
+    cursor: default;
+}

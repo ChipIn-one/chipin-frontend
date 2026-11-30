@@ -1,59 +1,71 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button } from '@radix-ui/themes';
-import { CirclePlusIcon, PlusIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Flex } from '@radix-ui/themes';
+import { PlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 
 import { useAddExpenseAvailability } from 'hooks/useAddExpenseAvailability';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
-import styles from './AddExpenseButton.module.css';
+import { Button, Fab } from 'basics/buttons';
+
+import { useHideOnScrollDown } from './useHideOnScrollDown';
 
 interface Props {
+    /**
+     * mobile: the FAB (the phone tab bar places it); desktop: the page-header primary from `sm`
+     * to `lg`, right-aligned above the page content (the page-header TopBar is #1015); sidebar:
+     * the primary in the desktop sidebar (from `lg`).
+     */
     type?: 'mobile' | 'desktop' | 'sidebar';
 }
 
+// Its own component, so only the FAB listens to the scroll.
+const AddExpenseFab = ({ label, onClick }: { label: string; onClick: () => void }) => {
+    const isScrolledDown = useHideOnScrollDown();
+    // A keyboard-focused FAB never slides away: hiding it would drop the focus mid-scroll. Only
+    // :focus-visible counts, so a tap (Android focuses it; the dialog returns focus) still hides.
+    const [hasFocus, setHasFocus] = useState(false);
+    const isHidden = isScrolledDown && !hasFocus;
+
+    return (
+        <Fab
+            aria-label={label}
+            icon={<PlusIcon />}
+            isHidden={isHidden}
+            // Toasts sit 16 above the FAB while it is shown (#1011); a hidden FAB is no anchor.
+            data-toast-anchor={isHidden ? undefined : ''}
+            onFocus={event => setHasFocus(event.currentTarget.matches(':focus-visible'))}
+            onBlur={() => setHasFocus(false)}
+            onClick={onClick}
+        />
+    );
+};
+
+/**
+ * The global "Add expense" action. Group and solo use the same primary colour: solo mode shows
+ * in the header badge, not by recolouring the primary (#1035).
+ */
 const AddExpenseButton = ({ type = 'desktop' }: Props) => {
     const { t } = useTranslation('common');
     const location = useLocation();
-    const { isSoloMode, isVisible } = useAddExpenseAvailability(location.pathname);
+    const { isVisible } = useAddExpenseAvailability(location.pathname);
     const openExpenseModal = useExpenseModalStore(state => state.open);
 
     if (!isVisible) {
         return null;
     }
 
-    const buttonColor = isSoloMode ? PROP_COLOR.solo : PROP_COLOR.accent;
     const onClickAddExpense = () => {
         openExpenseModal();
     };
 
     if (type === 'mobile') {
-        return (
-            <Button
-                className={styles.root}
-                data-variant={isSoloMode ? 'solo' : 'group'}
-                type="button"
-                size="4"
-                radius="full"
-                color={buttonColor}
-                aria-label={t('buttons.addExpense')}
-                onClick={onClickAddExpense}
-            >
-                <PlusIcon size={28} />
-            </Button>
-        );
+        return <AddExpenseFab label={t('buttons.addExpense')} onClick={onClickAddExpense} />;
     }
 
     const addExpenseButton = (
-        <Button
-            type="button"
-            size="3"
-            radius="large"
-            color={buttonColor}
-            onClick={onClickAddExpense}
-        >
-            <CirclePlusIcon />
+        <Button variant="primary" leadingIcon={<PlusIcon />} onClick={onClickAddExpense}>
             {t('buttons.addExpense')}
         </Button>
     );
@@ -62,12 +74,11 @@ const AddExpenseButton = ({ type = 'desktop' }: Props) => {
         return addExpenseButton;
     }
 
+    // From `sm` the phone FAB is gone; from `lg` the sidebar has the button. Not floating.
     return (
-        <Box display={{ initial: 'none', sm: 'block', lg: 'none' }}>
-            <Box position="fixed" bottom="6" right="6">
-                {addExpenseButton}
-            </Box>
-        </Box>
+        <Flex display={{ initial: 'none', sm: 'flex', lg: 'none' }} justify="end" pb="4">
+            {addExpenseButton}
+        </Flex>
     );
 };
 

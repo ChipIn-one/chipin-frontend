@@ -1,10 +1,12 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout, Flex, VisuallyHidden } from '@radix-ui/themes';
-import { CloudUploadIcon, TriangleAlertIcon } from 'lucide-react';
+import { Box, Flex, VisuallyHidden } from '@radix-ui/themes';
+import { CloudUploadIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { type OutboxOverlay, useOutboxOverlay } from 'entities/ledger';
 import { useOutboxSheetStore } from 'store/outboxSheetStore';
+
+import { Banner } from 'basics/banner';
+import { Button } from 'basics/buttons';
 
 import { ConflictNotices } from './ConflictNotices';
 import { OutboxSheet } from './OutboxSheet';
@@ -18,25 +20,20 @@ const OutboxView = ({ overlay }: { overlay: OutboxOverlay }) => {
     return (
         <>
             {restore === 'failed' && (
-                <Callout.Root color={PROP_COLOR.warning} size="1" mb="3" role="status">
-                    <Callout.Icon>
-                        <TriangleAlertIcon size={16} aria-hidden="true" />
-                    </Callout.Icon>
-                    <Callout.Text>{t('outbox.unavailable')}</Callout.Text>
-                </Callout.Root>
+                <Box mb="3">
+                    <Banner variant="warning">{t('outbox.unavailable')}</Banner>
+                </Box>
             )}
             {count > 0 && (
                 <Flex justify="end" mb="3">
                     <Button
-                        type="button"
-                        size="1"
-                        variant="soft"
-                        color={PROP_COLOR.warning}
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<CloudUploadIcon aria-hidden="true" />}
                         onClick={() => {
                             setIsOpen(true);
                         }}
                     >
-                        <CloudUploadIcon size={14} aria-hidden="true" />
                         {t('outbox.badge', { count })}
                         <VisuallyHidden>{t('outbox.badgeHint')}</VisuallyHidden>
                     </Button>

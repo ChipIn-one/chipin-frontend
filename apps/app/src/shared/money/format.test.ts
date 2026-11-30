@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { formatMoney, formatMoneyParts } from './format';
+import { decimalSeparator, formatMoney, formatMoneyParts } from './format';
 import { currencyCode, fromUnits } from './money';
 
 // Locales use NBSP / narrow NBSP as separators; compare with plain spaces.
@@ -91,5 +91,15 @@ describe('formatMoneyParts', () => {
 
         expect(parts[0]).toEqual({ type: 'literal', value: '< ' });
         expect(parts.map(part => part.value).join('')).toBe('< $0.01');
+    });
+});
+
+describe('decimalSeparator', () => {
+    test.each([
+        ['en', '.'],
+        ['ru', ','],
+        ['de', ','],
+    ])('#1009 %s uses "%s"', (locale, expected) => {
+        expect(decimalSeparator(locale)).toBe(expected);
     });
 });

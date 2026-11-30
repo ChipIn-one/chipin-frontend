@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Dialog } from '@radix-ui/themes';
-import { RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
+import { Dialog } from '@radix-ui/themes';
+import { CloudOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useConnectivityStore } from 'store/connectivityStore';
+
+import { Button } from 'basics/buttons';
+import { ResultScreen } from 'basics/result-screen';
 
 import styles from './BackendUnavailablePage.module.css';
 
@@ -45,6 +47,8 @@ const BackendUnavailablePage = () => {
             });
     };
 
+    // NET-002/NET-005: a blocking dialog (focus stays in it, Escape and outside clicks do nothing)
+    // that shows the full-page ResultScreen (#1011); Try again stays focusable and operable.
     return (
         <Dialog.Root open>
             <Dialog.Content
@@ -52,44 +56,41 @@ const BackendUnavailablePage = () => {
                 onEscapeKeyDown={event => event.preventDefault()}
                 onInteractOutside={event => event.preventDefault()}
             >
-                <div className={styles.icon} aria-hidden="true">
-                    <TriangleAlertIcon size={34} strokeWidth={2} />
-                </div>
-
-                <p className={styles.eyebrow}>{t('backendUnavailable.eyebrow')}</p>
-                <Dialog.Title className={styles.title}>
-                    {t('backendUnavailable.title')}
-                </Dialog.Title>
-                <Dialog.Description className={styles.description}>
-                    {t('backendUnavailable.description')}
-                </Dialog.Description>
-
-                <div className={styles.actions}>
-                    <Button
-                        className={styles.retryButton}
-                        type="button"
-                        size="4"
-                        color={PROP_COLOR.neutral}
-                        highContrast
-                        disabled={isChecking}
-                        loading={isChecking}
-                        aria-busy={isChecking}
-                        onClick={onTryAgain}
-                    >
-                        <RefreshCwIcon size={19} aria-hidden="true" />
-                        {t('backendUnavailable.tryAgain')}
-                    </Button>
-                </div>
-
-                <p
-                    className={styles.retryMessage}
-                    role="status"
-                    aria-live="polite"
-                    aria-hidden={!hasRetryFailed}
-                    data-visible={hasRetryFailed}
-                >
-                    {t('backendUnavailable.retryFailed')}
-                </p>
+                <ResultScreen
+                    icon={CloudOffIcon}
+                    fullHeight
+                    title={t('backendUnavailable.title')}
+                    description={t('backendUnavailable.description')}
+                    renderTitle={({ className, children }) => (
+                        <Dialog.Title as="h1" className={className}>
+                            {children}
+                        </Dialog.Title>
+                    )}
+                    renderDescription={({ className, children }) => (
+                        <Dialog.Description className={className}>{children}</Dialog.Description>
+                    )}
+                    action={
+                        <Button
+                            variant="primary"
+                            fullWidth
+                            loading={isChecking}
+                            onClick={onTryAgain}
+                        >
+                            {t('backendUnavailable.tryAgain')}
+                        </Button>
+                    }
+                    footer={
+                        <p
+                            className={styles.retryMessage}
+                            role="status"
+                            aria-live="polite"
+                            aria-hidden={!hasRetryFailed}
+                            data-visible={hasRetryFailed}
+                        >
+                            {t('backendUnavailable.retryFailed')}
+                        </p>
+                    }
+                />
             </Dialog.Content>
         </Dialog.Root>
     );

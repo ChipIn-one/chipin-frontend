@@ -1,7 +1,7 @@
 import { Theme } from '@radix-ui/themes';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 
 import type { Group, SelfUser } from 'api/chipin.types';
 import { ROUTES } from 'constants/routes';
@@ -101,6 +101,17 @@ const renderButton = (pathname: string, type: 'mobile' | 'desktop' | 'sidebar' =
     );
 };
 
+const scrollTo = (y: number) => {
+    act(() => {
+        Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+        window.dispatchEvent(new Event('scroll'));
+    });
+};
+
+afterEach(() => {
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+});
+
 // The groups list has loaded without a group.
 const resolveGlobalTargets = () => {
     seedGroupsList([]);
@@ -198,7 +209,7 @@ test.each(['mobile', 'desktop', 'sidebar'] as const)(
     },
 );
 
-test('EXP-060 keeps the shown sidebar Add Expense solid on the non-welcome Dashboard', () => {
+test('EXP-060 keeps the shown sidebar Add Expense primary on the non-welcome Dashboard', () => {
     resolveGlobalTargets();
     seedGroupsList([readyGroup]);
 
@@ -206,7 +217,94 @@ test('EXP-060 keeps the shown sidebar Add Expense solid on the non-welcome Dashb
 
     const button = screen.getByRole('button', { name: 'Add expense' });
 
-    expect(button.classList.contains('rt-variant-solid')).toBe(true);
+    expect(button.getAttribute('data-variant')).toBe('primary');
+});
+
+test.each([APP_MODES.GROUP, APP_MODES.SOLO])(
+    'renders the same FAB, without a mode variant, in %s mode (#1035)',
+    appMode => {
+        useUiPrefsStore.setState({ appMode });
+        resolveGlobalTargets();
+        seedKnownUsers([friend]);
+
+        renderButton(ROUTES.DASHBOARD, 'mobile');
+
+        const fab = screen.getByRole('button', { name: 'Add expense' });
+
+        // The FAB has no label text, only its translated name, and no group/solo variant.
+        expect(fab.textContent).toBe('');
+        expect(fab.hasAttribute('data-variant')).toBe(false);
+        expect(fab.getAttribute('data-hidden')).toBe('false');
+    },
+);
+
+test.each(['desktop', 'sidebar'] as const)(
+    'renders the %s Add Expense as the DS primary Button with its label (#1035)',
+    type => {
+        resolveGlobalTargets();
+        seedKnownUsers([friend]);
+
+        renderButton(ROUTES.DASHBOARD, type);
+
+        const button = screen.getByRole('button', { name: 'Add expense' });
+
+        expect(button.getAttribute('data-variant')).toBe('primary');
+        expect(button.textContent).toBe('Add expense');
+    },
+);
+
+test('hides the FAB on scroll down and shows it again on scroll up (#1035)', () => {
+    resolveGlobalTargets();
+    seedKnownUsers([friend]);
+    renderButton(ROUTES.DASHBOARD, 'mobile');
+    const fab = () => screen.getByRole('button', { name: 'Add expense', hidden: true });
+
+    // A shown FAB lifts the toast (#1011); a hidden one is no anchor.
+    expect(fab().hasAttribute('data-toast-anchor')).toBe(true);
+
+    scrollTo(200);
+    expect(fab().getAttribute('data-hidden')).toBe('true');
+    expect(fab().hasAttribute('data-toast-anchor')).toBe(false);
+
+    scrollTo(100);
+    expect(fab().getAttribute('data-hidden')).toBe('false');
+    expect(fab().hasAttribute('data-toast-anchor')).toBe(true);
+
+    scrollTo(300);
+    expect(fab().getAttribute('data-hidden')).toBe('true');
+
+    // A nudge under the threshold keeps the state; the top always shows it.
+    scrollTo(297);
+    expect(fab().getAttribute('data-hidden')).toBe('true');
+
+    scrollTo(0);
+    expect(fab().getAttribute('data-hidden')).toBe('false');
+});
+
+test('keeps the FAB shown while it has the focus and hides it after blur (#1035)', () => {
+    resolveGlobalTargets();
+    seedKnownUsers([friend]);
+    renderButton(ROUTES.DASHBOARD, 'mobile');
+    const fab = () => screen.getByRole('button', { name: 'Add expense', hidden: true });
+
+    act(() => fab().focus());
+    scrollTo(200);
+    expect(fab().getAttribute('data-hidden')).toBe('false');
+    expect(document.activeElement).toBe(fab());
+
+    act(() => fab().blur());
+    expect(fab().getAttribute('data-hidden')).toBe('true');
+});
+
+test('opens Add Expense from the page-header primary', () => {
+    resolveGlobalTargets();
+    seedKnownUsers([friend]);
+
+    renderButton(ROUTES.DASHBOARD, 'desktop');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+
+    expect(useExpenseModalStore.getState().isOpened).toBe(true);
 });
 
 test('EXP-060 shows Add Expense for a two-member group', () => {

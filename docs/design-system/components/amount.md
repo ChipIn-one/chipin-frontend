@@ -11,8 +11,8 @@ output goes through it.
 ## When to use
 
 - Any money value on screen, including inside badges, cards and sentences.
-- Not for a debt with direction: use [DebtAmount](debt-amount.md) (color by direction) or
-  [OwedStatusText](owed-status-text.md) (words and color). Not for input: use
+- Not for a debt with direction: use [BalanceText](balance-text.md) (words and colour) or
+  [BalanceSummaryCard](balance-summary-card.md) (the hero). Not for input: use
   [AmountInput](amount-input.md).
 - Not for plain counts (members, items): those are not money.
 
@@ -42,7 +42,7 @@ The wrapper drops the inner `symbol` prop, so the currency is shown only through
 - Empty: `value` not a number renders `—`, or nothing with `isWithoutDash`.
 - Error: `type="integer"` with a non-integer value renders the `common:amount.notInteger` text.
 - Loading: n/a. Amount has no loading state; wrap it in Radix `Skeleton` or use
-  [DebtAmount](debt-amount.md) `isLoading`.
+  [BalanceSummaryCard](balance-summary-card.md) `isLoading`.
 - Disabled: n/a (display only).
 
 ## Accessibility and i18n
@@ -58,7 +58,7 @@ Money rules:
 
 - Always pass `tokenCode`: the currency code stays next to the number.
 - `isAbsolute` hides the sign, so direction is never shown by sign: say it in words and color
-  ([OwedStatusText](owed-status-text.md), [BalanceSummaryText](balance-summary-text.md)).
+  ([BalanceText](balance-text.md), [BalanceSummaryCard](balance-summary-card.md)).
 - Amount has no size, weight or color: the wrapping Radix `Text` sets them, so the screen decides
   which amount is the key one (level 3 in [patterns/hierarchy.md](../patterns/hierarchy.md)).
 

@@ -9,3 +9,21 @@
     pointer-events: none;
     user-select: none;
 }
+
+/* The warning status role on an opaque card ground: it floats over dialogs and their scrim. */
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+    min-height: var(--cp-space-6);
+    padding: 0 var(--cp-space-3);
+    border: 1px solid var(--cp-status-warning-border);
+    border-radius: var(--cp-radius-pill);
+    background:
+        linear-gradient(var(--cp-status-warning-surface), var(--cp-status-warning-surface)),
+        var(--cp-surface-card);
+    box-shadow: var(--cp-elevation-2);
+    color: var(--cp-status-warning-badge-text);
+    font: var(--cp-type-label);
+    white-space: nowrap;
+}

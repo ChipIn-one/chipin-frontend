@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
+import { Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { BaseAlertDialog } from '../base-alert-dialog';
@@ -16,6 +17,7 @@ const RemoveLedgerEntryAlertDialog = ({ children, isActionLoading, onAction }: P
 
     return (
         <BaseAlertDialog
+            icon={<Trash2Icon />}
             isOpened={isOpened}
             setIsOpened={setIsOpened}
             triggerElement={children}
@@ -29,4 +31,4 @@ const RemoveLedgerEntryAlertDialog = ({ children, isActionLoading, onAction }: P
     );
 };
 
-export default RemoveLedgerEntryAlertDialog;
+export { RemoveLedgerEntryAlertDialog };

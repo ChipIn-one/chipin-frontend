@@ -72,31 +72,14 @@
         "INVALID": "Google sign-in could not be completed. Please try again."
     },
     "page404": {
-        "code": "404",
-        "title": "\u2014 Page Not Found",
-        "subtitle": "The page you're looking for doesn't exist\nor has been moved to a different location.",
-        "whatYouCanDo": "What you can do:",
-        "checkUrl": {
-            "title": "Check the URL",
-            "description": "Make sure the web address is correct."
-        },
-        "goDashboard": {
-            "title": "Go to Dashboard",
-            "description": "Return to the homepage and start over."
-        },
-        "explore": {
-            "title": "Explore",
-            "description": "Browse other sections from the menu above."
-        },
-        "goHome": "Back to Home",
-        "backToDashboard": "Back to Dashboard"
+        "title": "Page not found",
+        "subtitle": "This link may be old or mistyped.",
+        "goHome": "Go to Home"
     },
     "backendUnavailable": {
-        "eyebrow": "Temporarily unavailable",
-        "title": "ChipIn will be back shortly",
-        "description": "We’re having trouble connecting right now. Your session and saved information are still here.",
+        "title": "ChipIn is unavailable",
+        "description": "We’re fixing it. Your data is safe.",
         "tryAgain": "Try again",
-        "checking": "Checking connection",
         "retryFailed": "It’s still unavailable. Please try again in a moment."
     }
 }

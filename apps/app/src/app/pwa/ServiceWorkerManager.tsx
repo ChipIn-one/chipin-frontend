@@ -5,17 +5,18 @@
 // Mounted once per page, above the per-user router (`root.tsx`); the app shell reports its route
 // changes and safe points (`ServiceWorkerSafePoints`).
 import { useEffect, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Card, Flex, Text } from '@radix-ui/themes';
+import { Box, Card, Flex, Text } from '@radix-ui/themes';
 import { RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 import { TOASTS_IDS } from 'constants/toasts';
 import { reloadApp, setServiceWorkerControls, updateServiceWorker } from 'helpers/appUpdate';
+import { toast } from 'helpers/toast';
 import { isNetworkUsable } from 'shared/offline/network';
 import { usePwaStore } from 'store/pwaStore';
+
+import { Button } from 'basics/buttons';
 
 import { isAtSafePoint, onRouteChange, reloadAtSafePoint } from './safePoint';
 import { createUpdateController, type UpdateController } from './updateController';
@@ -34,28 +35,23 @@ const UpdateAvailableToast = ({ onUpdate, onLater }: UpdateAvailableToastProps) 
     const { t } = useTranslation('pwa');
 
     return (
-        <Box minWidth="356px">
+        // The toaster width (356 px on desktop, the screen minus 16 + 16 on a phone).
+        <Box width="100%">
             <Card size="1">
                 <Flex align="center" gap="2" justify="between">
                     <Text size="1" weight="bold">
                         {t('update.available')}
                     </Text>
                     <Flex gap="4" align="center">
-                        <Button
-                            variant="ghost"
-                            color={PROP_COLOR.neutral}
-                            size="1"
-                            onClick={onLater}
-                        >
+                        <Button variant="tertiary" size="sm" onClick={onLater}>
                             {t('update.later')}
                         </Button>
                         <Button
-                            variant="soft"
-                            color={PROP_COLOR.accent}
-                            size="1"
+                            variant="secondary"
+                            size="sm"
+                            leadingIcon={<RefreshCwIcon aria-hidden="true" />}
                             onClick={onUpdate}
                         >
-                            <RefreshCwIcon size={14} aria-hidden="true" />
                             {t('update.action')}
                         </Button>
                     </Flex>

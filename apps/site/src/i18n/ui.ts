@@ -9,8 +9,8 @@ import ruMeta from './locales/ru/meta.json';
 import ruShared from './locales/ru/shared.json';
 
 // Every locale has the shape of `en` (type-checked here; key parity also in parity.test.ts).
-// `landing` and `shared` are copies of app texts (landingParity.test.ts): `landing` the part of the
-// app `landing` namespace the landing renders, `shared` the texts it takes from other namespaces.
+// `landing` holds the home page texts (#217), `shared` the header, footer and language menu of every
+// full page. The app ties are in landingParity.test.ts (the home title and the device-mock nav).
 type Messages = {
     meta: typeof enMeta;
     join: typeof enJoin;

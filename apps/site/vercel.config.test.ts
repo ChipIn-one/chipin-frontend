@@ -87,8 +87,10 @@ const request = (url: string, host: string): Response => {
 };
 
 const PROD = 'chipin.one';
-// Vercel attached www.chipin.one with chipin.one in step 2 (04-4b); it serves the site like prod.
-const PROD_HOSTS = [PROD, 'www.chipin.one'];
+// Vercel attached www.chipin.one with chipin.one in step 2 (04-4b); since #499 it is a 301 to
+// chipin.one (see "www.chipin.one → chipin.one" below) and serves no page of its own.
+const WWW = 'www.chipin.one';
+const PROD_HOSTS = [PROD];
 const NOINDEX_HOSTS = ['site-dev.chipin.one', 'dev.chipin.one', 'chipin-site-git-x.vercel.app'];
 
 describe('apps/site/vercel.json', () => {
@@ -177,7 +179,8 @@ interface Redirect {
 
 const redirects = (config as { redirects?: Redirect[] }).redirects ?? [];
 
-const SITE_HOSTS = ['chipin.one', 'www.chipin.one', 'dev.chipin.one', 'site-dev.chipin.one'];
+// The hosts that serve the site pages; www.chipin.one only redirects to chipin.one (#499).
+const SITE_HOSTS = ['chipin.one', 'dev.chipin.one', 'site-dev.chipin.one'];
 // The site preview and hosts that never belong to the site.
 const OTHER_HOSTS = [
     'chipin-site-git-x.vercel.app',
@@ -195,6 +198,9 @@ const TOKEN = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345';
 // The removed public locales (#609): a permanent rule of the site project (§4.2), as in the app.
 const isRemovedLocaleRedirect = (redirect: Redirect): boolean =>
     redirect.source.startsWith('/:locale(');
+
+// #499: the one host-scoped row, www.chipin.one → chipin.one.
+const isWwwRedirect = (redirect: Redirect): boolean => redirect.has !== undefined;
 
 /** Site files a redirect must never shadow: a Vercel redirect fires before a file (§4.1). */
 const listFiles = (dir: string): string[] =>
@@ -226,12 +232,18 @@ describe('site redirects (§3.2, §4.2, 04-5a)', () => {
         }
     });
 
-    test('no redirect is host-scoped', () => {
-        expect(redirects.filter(redirect => redirect.has !== undefined)).toEqual([]);
+    test('the only host-scoped redirect is the first row, www.chipin.one → chipin.one', () => {
+        expect(redirects.filter(isWwwRedirect)).toEqual([redirects[0]]);
+        expect(redirects[0]).toEqual({
+            source: '/:path(.*)',
+            has: [{ type: 'host', value: { eq: WWW } }],
+            destination: 'https://chipin.one/:path',
+            statusCode: 301,
+        });
     });
 
-    test('every redirect stays on the site', () => {
-        for (const redirect of redirects) {
+    test('every other redirect stays on the site', () => {
+        for (const redirect of redirects.filter(row => !isWwwRedirect(row))) {
             expect(redirect.destination).toMatch(/^\/(?![/\\])/);
         }
     });
@@ -261,6 +273,7 @@ describe('site redirects (§3.2, §4.2, 04-5a)', () => {
             expect(redirect.statusCode).toBe(301);
         }
         expect(permanent.filter(isRemovedLocaleRedirect)).toHaveLength(1);
+        expect(permanent.filter(isWwwRedirect)).toHaveLength(1);
     });
 
     // §3.2: `/<locale>` → `/<locale>/` for locale homes and `/<page>/` → `/<page>` for other pages.
@@ -282,7 +295,12 @@ describe('site redirects (§3.2, §4.2, 04-5a)', () => {
             }),
         );
         const trailingSlashRows = redirects
-            .filter(redirect => redirect.statusCode === 301 && !isRemovedLocaleRedirect(redirect))
+            .filter(
+                redirect =>
+                    redirect.statusCode === 301 &&
+                    !isRemovedLocaleRedirect(redirect) &&
+                    !isWwwRedirect(redirect),
+            )
             .map(({ source, destination }) => ({ source, destination }));
 
         expect(slugs).toContain('');
@@ -360,6 +378,8 @@ describe('paths the site never redirects (§4.2)', () => {
     // The rows only normalize site URLs (§3.2, A-33, #609).
     test('the redirect rows are the same-site ones', () => {
         expect(redirects.map(({ source }) => source)).toEqual([
+            // #499: www.chipin.one → chipin.one, pinned by "the only host-scoped redirect ...".
+            '/:path(.*)',
             '/sitemap.xml',
             '/index.html',
             '/:path([^/\\\\].*?)/index.html',
@@ -367,7 +387,10 @@ describe('paths the site never redirects (§4.2)', () => {
             // The trailing-slash 301 rows, pinned by "the trailing-slash 301 rows are LOCALE_PATH × pages".
             ...redirects
                 .filter(
-                    redirect => redirect.statusCode === 301 && !isRemovedLocaleRedirect(redirect),
+                    redirect =>
+                        redirect.statusCode === 301 &&
+                        !isRemovedLocaleRedirect(redirect) &&
+                        !isWwwRedirect(redirect),
                 )
                 .map(({ source }) => source),
         ]);
@@ -392,6 +415,19 @@ describe('no open redirect', () => {
         '/\\evil.example/index.html',
     ];
 
+    // #499: www.chipin.one sends every path to the same path on chipin.one, never to another host.
+    test('on www.chipin.one every Location stays on https://chipin.one/', () => {
+        for (const url of CRAFTED) {
+            const { status, location } = request(url, WWW);
+
+            expect([url, status, location?.startsWith('https://chipin.one/')]).toEqual([
+                url,
+                301,
+                true,
+            ]);
+        }
+    });
+
     test.each(ALL_HOSTS)('on %s every Location is a same-site path', host => {
         for (const url of CRAFTED) {
             const { status, location } = request(url, host);
@@ -403,6 +439,55 @@ describe('no open redirect', () => {
 
             expect([url, sameSite]).toEqual([url, true]);
         }
+    });
+});
+
+// #499 (owner decision 2026-11-29): one host for search engines. Vercel's own domain redirects
+// answer with `Cache-Control: public, max-age=0, must-revalidate`, so a browser that cached the
+// short-lived step-2 `308` chipin.one → www.chipin.one (04-4b) revalidates it and does not loop.
+describe('www.chipin.one → chipin.one (#499)', () => {
+    test.each([
+        '/',
+        '/ru/',
+        '/privacy',
+        '/ru/terms',
+        '/privacy/',
+        '/sitemap.xml',
+        '/robots.txt',
+        '/es/privacy',
+        '/api/stats',
+        '/favicon.svg',
+        `/join/group/${TOKEN}`,
+        '/dashboard',
+        '/missing/page',
+    ])('%s is one 301 to the same path on chipin.one', path => {
+        expect(request(path, WWW)).toEqual({
+            status: 301,
+            location: `https://chipin.one${path}`,
+            headers: {},
+        });
+    });
+
+    test('the query string is kept', () => {
+        expect(request('/ru/?utm_source=x&a=%2F', WWW).location).toBe(
+            'https://chipin.one/ru/?utm_source=x&a=%2F',
+        );
+    });
+
+    test.each(['//evil.example', '/%2F%2Fevil.example', '/\\evil.example', '/@evil.example'])(
+        '%s stays on chipin.one',
+        path => {
+            expect(request(path, WWW).location).toBe(`https://chipin.one${path}`);
+        },
+    );
+
+    test.each([
+        'chipin.one',
+        'www.chipin.one.evil.example',
+        'www.dev.chipin.one',
+        'dev.chipin.one',
+    ])('%s is not sent to chipin.one', host => {
+        expect(request('/privacy', host)).toMatchObject({ status: 200 });
     });
 });
 
@@ -487,12 +572,27 @@ describe('invite landing (§3.5)', () => {
         },
     );
 
-    test('USR-085 robots.txt disallows /join/ and /api/', () => {
+    // #499 (owner decision 2026-11-29): crawlers may fetch /join/ so they see its noindex; a
+    // Disallow would hide the noindex and let a shared invite URL be indexed URL-only.
+    test('USR-085 robots.txt disallows /api/ and not /join/', () => {
         const robots = readFileSync(join(SITE_DIR, 'public/robots.txt'), 'utf8');
         const disallowed = [...robots.matchAll(/^Disallow:\s*(\S+)\s*$/gm)].map(match => match[1]);
 
-        expect(disallowed).toEqual(expect.arrayContaining(['/join/', '/api/']));
+        expect(disallowed).toEqual(['/api/']);
         expect(robots).toMatch(/^User-agent: \*$/m);
+    });
+
+    test.each(PROD_HOSTS)('USR-085 on %s the landing sends X-Robots-Tag: noindex', host => {
+        for (const path of [`/join/group/${TOKEN}`, `/join/friend/${TOKEN}`, '/join/group']) {
+            expect(request(path, host).headers['X-Robots-Tag']).toBe('noindex');
+        }
+        expect(request('/joiner', host).headers['X-Robots-Tag']).toBeUndefined();
+    });
+
+    test.each(NOINDEX_HOSTS)('USR-085 on %s the landing stays noindex, nofollow', host => {
+        expect(request(`/join/group/${TOKEN}`, host).headers['X-Robots-Tag']).toBe(
+            'noindex, nofollow',
+        );
     });
 });
 
@@ -529,7 +629,6 @@ describe('/api/stats, the landing statistics proxy (§4.1)', () => {
     /** The backend of each host's environment, as the app project's `/api` proxy. */
     const STATS_BACKENDS: Record<string, string> = {
         'chipin.one': 'https://api.chipin.one/stats',
-        'www.chipin.one': 'https://api.chipin.one/stats',
         'dev.chipin.one': 'https://api-dev.chipin.one/stats',
         'site-dev.chipin.one': 'https://api-dev.chipin.one/stats',
         'chipin-site-git-x.vercel.app': 'https://api-dev.chipin.one/stats',
@@ -540,10 +639,12 @@ describe('/api/stats, the landing statistics proxy (§4.1)', () => {
         expect(rewriteOn('/api/stats', host)).toBe(backend);
     });
 
+    // www.chipin.one answers its 301 to chipin.one before any rewrite (#499).
     test.each([
         'app.chipin.one',
         'evil.example',
         'chipin.one.evil.example',
+        'www.chipin.one',
         'www.chipin.one.evil.example',
     ])('on %s proxies nothing', host => {
         expect(rewriteOn('/api/stats', host)).toBeUndefined();

@@ -1,4 +1,3 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Theme } from '@radix-ui/themes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -38,10 +37,10 @@ const user = {
 
 const signOut = useAuthStore.getState().signOut;
 
-const renderProfileActions = (isSoloMode = false) => {
+const renderProfileActions = () => {
     return render(
         <Theme>
-            <ProfileActions isSoloMode={isSoloMode} />
+            <ProfileActions />
         </Theme>,
     );
 };
@@ -59,7 +58,7 @@ test('expands and collapses the profile actions', () => {
     });
 
     expect(profileButton.getAttribute('aria-expanded')).toBe('false');
-    expect(profileButton.getAttribute('data-accent-color')).toBe(PROP_COLOR.accent);
+    expect(profileButton.dataset.variant).toBe('secondary');
     expect(profileButton.querySelector('.lucide-chevron-down')).toBeTruthy();
     expect(container.querySelector('.rt-AvatarRoot')?.classList.contains('rt-r-size-4')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Sign Out' })).toBeNull();
@@ -78,14 +77,13 @@ test('expands and collapses the profile actions', () => {
         });
 });
 
-test('uses the Solo mode color', () => {
-    renderProfileActions(true);
+test('has no mode-specific marker: the DS secondary button takes no mode tint', () => {
+    const { container } = renderProfileActions();
 
-    expect(
-        screen
-            .getByRole('button', { name: /Alex.*user@example\.com/i })
-            .getAttribute('data-accent-color'),
-    ).toBe(PROP_COLOR.solo);
+    expect(container.querySelector('[data-solo-mode]')).toBeNull();
+    expect(screen.getByRole('button', { name: /Alex.*user@example\.com/i }).dataset.variant).toBe(
+        'secondary',
+    );
 });
 
 test('signs out directly from the expanded profile actions', () => {

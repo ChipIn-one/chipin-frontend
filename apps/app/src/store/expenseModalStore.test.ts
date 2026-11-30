@@ -813,3 +813,115 @@ test('EXP-067 a selected friend restored before the friends loaded stays include
         participantIds: [currentUser.id, friend.id],
     });
 });
+
+test('EXP-064 #1025 a submit attempt is kept until the editor opens again or resets', () => {
+    const store = useExpenseModalStore.getState();
+    const source = {
+        context: 'group' as const,
+        currentUser,
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        skipCategory: false,
+        groups: [{ id: 'group-1', members: [groupMember, currentUser] }],
+        knownFriends: [friend],
+        defaultGroupId: 'group-1',
+    };
+
+    store.initialize(source);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+
+    store.attemptSubmit();
+    store.setAmount('10');
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(true);
+
+    store.initialize(source);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+
+    store.attemptSubmit();
+    store.reset();
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+});
+
+test('EXP-064 the amount error announced on blur is transient: open, close, reset and initialize clear it', () => {
+    const store = useExpenseModalStore.getState();
+    const source = {
+        context: 'group' as const,
+        currentUser,
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        skipCategory: false,
+        groups: [{ id: 'group-1', members: [groupMember, currentUser] }],
+        knownFriends: [friend],
+        defaultGroupId: 'group-1',
+    };
+    const isAnnounced = () => useExpenseModalStore.getState().isAmountErrorAnnouncedOnBlur;
+
+    store.initialize(source);
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    expect(isAnnounced()).toBe(true);
+    store.close();
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.reset();
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.open();
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.initialize(source);
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.attemptSubmit();
+    store.initializeEdit({
+        mode: 'edit',
+        source: { ...source, context: 'friends', groups: [], defaultGroupId: undefined },
+        targetMode: 'friends',
+        groupId: '',
+        selectedFriendId: friend.id,
+        description: 'Dinner',
+        amount: '120',
+        currency: 'USD',
+        category: 'food',
+        paidById: currentUser.id,
+        splitMode: EXPENSE_SPLIT_MODES.EQUAL,
+        percentShares: {},
+        amountShares: {},
+        shareWeights: {},
+        includedParticipantIds: { [currentUser.id]: true, [friend.id]: true },
+        isPercentManuallyEdited: false,
+        editContext: {
+            entryId: 'entry-1',
+            original: {
+                description: 'Dinner',
+                amount: fromUnits(1_200_000n, currencyCode('USD')),
+                payerId: currentUser.id,
+                participantIds: [currentUser.id, friend.id],
+                currency: 'USD',
+                category: 'food',
+                subcategory: null,
+                sharingMode: { type: 'AUTO' },
+            },
+        },
+    });
+    expect(isAnnounced()).toBe(false);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+
+    // A restored draft starts with neither flag, whatever the stored object carries.
+    const { isOpened: _isOpened, source: _source, ...fields } = useExpenseModalStore.getState();
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.attemptSubmit();
+    store.restoreDraft({
+        ...fields,
+        source: null,
+        isSubmitAttempted: true,
+        isAmountErrorAnnouncedOnBlur: true,
+    } as Parameters<typeof store.restoreDraft>[0]);
+    expect(isAnnounced()).toBe(false);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+});

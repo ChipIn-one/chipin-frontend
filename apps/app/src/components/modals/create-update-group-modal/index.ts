@@ -1,3 +1,3 @@
-import CreateUpdateGroupModal from './CreateUpdateGroupModal';
+import { CreateUpdateGroupModal } from './CreateUpdateGroupModal';
 
 export { CreateUpdateGroupModal };

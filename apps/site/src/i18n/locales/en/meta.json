@@ -2,12 +2,9 @@
     "ogLocale": "en_US",
     "languageName": "English",
     "brand": "ChipIn",
-    "ogImageAlt": "ChipIn logo with the tagline “Chip in, win-win.”",
+    "ogImageAlt": "ChipIn logo with “win-win.”",
     "header": {
         "openApp": "Open ChipIn"
-    },
-    "footer": {
-        "telegram": "Telegram"
     },
     "home": {
         "title": "ChipIn — Split shared expenses without the spreadsheet",

@@ -1,0 +1,41 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { messages } from '../../i18n/ui';
+import Logo from '../Logo.astro';
+
+// One push-style ChipIn notification of block 2B. Its numbers are the device screen's (viewer Den):
+// the request to Aleh is money coming back (green), Den's dinner share is money owed (red, and the
+// text says "Your share"), the rent is neutral.
+type NoteKey = 'request' | 'dinner' | 'rent';
+
+interface Props {
+    locale: SupportedLocale;
+    note: NoteKey;
+    /** The pop-in delay class of the desktop notes. */
+    pop?: 'd1' | 'd2' | 'd3';
+    hidden?: boolean;
+}
+
+const AMOUNT_CLASS: Record<NoteKey, string> = {
+    request: 'k-owed',
+    dinner: 'k-owe',
+    rent: 'k-amt',
+};
+
+const { locale, note, pop, hidden = false } = Astro.props;
+const { meta, landing } = messages(locale);
+const text = landing.notes[note];
+// A tail that starts with a comma follows the amount directly.
+const gap = text.after.startsWith(',') ? '' : ' ';
+---
+
+<div class:list={['vx-note', { 'vx-pop': pop !== undefined }, pop]} hidden={hidden} data-note>
+    <span class="vx-ni"><Logo tone="tile" size={36} /></span>
+    <span class="vx-nb">
+        <span class="vx-nh"><span>{meta.brand}</span><span>{text.when}</span></span>
+        <span class="vx-nt">{text.title}</span>
+        <span class="vx-nd"
+            >{text.before} <span class={AMOUNT_CLASS[note]}>{text.amount}</span>{gap}{text.after}</span
+        >
+    </span>
+</div>

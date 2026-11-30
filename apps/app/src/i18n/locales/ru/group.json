@@ -1,6 +1,6 @@
 {
     "modal": {
-        "titleCreate": "Создать новую группу",
+        "titleCreate": "Новая группа",
         "titleEdit": "Редактировать группу",
         "descriptionCreate": "Создайте группу, чтобы учитывать и делить общие расходы.",
         "descriptionEdit": "Измените название или описание группы.",
@@ -13,18 +13,8 @@
         },
         "cover": {
             "label": "Обложка группы",
-            "hint": "JPEG, PNG или WebP до 5 МБ",
-            "action": "Выбрать обложку группы",
-            "pickerLabel": "Выбрать изображение обложки группы",
             "previewLabel": "Предпросмотр обложки группы",
-            "uploading": "Загружаем обложку",
-            "retry": "Повторить загрузку обложки",
-            "progress": "{{progress}}%",
-            "progressLabel": "Прогресс загрузки обложки группы",
-            "errors": {
-                "unsupportedType": "Выберите изображение JPEG, PNG или WebP.",
-                "tooLarge": "Размер изображения не должен превышать 5 МБ."
-            }
+            "retry": "Повторить загрузку обложки"
         }
     },
     "qr": {
@@ -36,7 +26,7 @@
     },
     "expenses": {
         "modal": {
-            "title": "Добавить расход",
+            "title": "Новый расход",
             "titleEdit": "Редактировать расход",
             "description": "Разделите новый расход между участниками группы.",
             "descriptionEdit": "Измените этот расход.",
@@ -213,7 +203,7 @@
         "loadingGroup": "Загрузка группы...",
         "shareWarning": "Делитесь ссылкой-приглашением только с проверенными людьми.",
         "notFoundTitle": "Группа не найдена",
-        "notFoundDescription": "Возможно, её удалили или вы больше не участник.",
+        "notFoundDescription": "Её удалили, или вы больше не участник.",
         "loadErrorTitle": "Не удалось загрузить группу",
         "loadErrorDescription": "Попробуйте загрузить группу ещё раз.",
         "activityStubTitle": "Активность группы",
@@ -235,6 +225,7 @@
         "settings": {
             "inviteSection": "ПРИГЛАШЕНИЕ",
             "membersSection": "УЧАСТНИКИ",
+            "kickMemberLabel": "Исключить участника {{name}}",
             "settingsSection": "НАСТРОЙКИ",
             "copyLinkTitle": "Скопировать ссылку",
             "showQRTitle": "Показать QR-код",
@@ -264,9 +255,12 @@
             "showLess": "Скрыть"
         },
         "membersTab": {
+            "title": "Участники · {{count}}",
             "you": "Вы",
             "invitePeople": "Пригласить людей"
-        }
+        },
+        "balanceLabel": "В группе {{name}}",
+        "balanceRegion": "Ваш баланс в группе {{name}}"
     },
     "leaveModal": {
         "confirm": "Вы уверены, что хотите покинуть эту группу?",

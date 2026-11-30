@@ -1,12 +1,13 @@
 import { type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Callout } from '@radix-ui/themes';
-import { TriangleAlertIcon } from 'lucide-react';
+import { UserMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import type { GroupUser } from 'api/chipin.types';
+import { toast } from 'helpers/toast';
 import { toastGroupWriteError, useKickGroupMember } from 'hooks/useGroupMutations';
+
+import { Banner } from 'basics/banner';
 
 import { BaseAlertDialog } from '../base-alert-dialog';
 
@@ -38,6 +39,7 @@ const KickGroupMemberAlertDialog = ({ children, groupId, member }: Props) => {
 
     return (
         <BaseAlertDialog
+            icon={<UserMinusIcon />}
             isOpened={isOpened}
             setIsOpened={setIsOpened}
             triggerElement={children}
@@ -48,15 +50,12 @@ const KickGroupMemberAlertDialog = ({ children, groupId, member }: Props) => {
             isActionLoading={isKickingMember}
             onAction={onKickGroupMember}
             content={
-                <Callout.Root color={PROP_COLOR.warning} size="2">
-                    <Callout.Icon>
-                        <TriangleAlertIcon size={18} />
-                    </Callout.Icon>
-                    <Callout.Text>{t('group:kickModal.transferExpensesWarning')}</Callout.Text>
-                </Callout.Root>
+                <Banner variant="warning" role="none">
+                    {t('group:kickModal.transferExpensesWarning')}
+                </Banner>
             }
         />
     );
 };
 
-export default KickGroupMemberAlertDialog;
+export { KickGroupMemberAlertDialog };

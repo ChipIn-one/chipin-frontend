@@ -57,7 +57,7 @@ describe('formatSummary (the app summary format)', () => {
         [1200, '1.20K'],
         [1234.4, '1.23K'],
         [1234.5, '1.24K'],
-        [999_999, '1000.00K'],
+        [999_999, '1.00M'],
         [1_250_000.5, '1.25M'],
         [25_300_000, '25.30M'],
         [3e9, '3.00B'],
@@ -93,17 +93,29 @@ describe('formatSummary (the app summary format)', () => {
         expect(formatSummary(227, 2)).toBe('227');
     });
 
-    test('formats each metric, the debts total in USD', () => {
+    // #217: a value that rounds to 1000 of its unit moves to the next unit.
+    test.each([
+        [999_994, '999.99K'],
+        [999_995, '1.00M'],
+        [999_994_999, '999.99M'],
+        [999_995_000, '1.00B'],
+        [999_995_000_000, '1.00T'],
+        [999_995e9, '1.00Q'],
+    ])('%s rolls over to the next unit only when it rounds up: %s', (value, text) => {
+        expect(formatSummary(value)).toBe(text);
+    });
+
+    test('formats each metric; the page adds the debts unit', () => {
         expect(formatLandingStats(VALID)).toEqual({
             expensesCount: '25.30M',
-            debtsTrackedUsd: '1.25M USD',
+            debtsTrackedUsd: '1.25M',
             activeGroupsCount: '1.80K',
             peopleSharingCount: '42',
         });
     });
 });
 
-/** A block with one element per metric, as LandingStats.astro renders it. */
+/** A block with one element per metric, as Stats.astro renders it. */
 const fakeBlock = (fields: readonly string[] = STAT_FIELDS) => {
     const elements = new Map(fields.map(field => [field, { textContent: '' }]));
 
