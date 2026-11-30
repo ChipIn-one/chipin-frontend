@@ -27,6 +27,8 @@ three media blocks (DECISIONS D36, D37).
 - **Primitives:** space, radius, font sizes, line heights, weights, z-index layers and motion
   (`--cp-space-1..9`, `--cp-radius-1..6` and `--cp-radius-pill`, `--cp-font-size-1..9`,
   `--cp-line-height-1..9`, `--cp-font-weight-*`, `--cp-z-*`, `--cp-duration-*`, `--cp-easing-*`).
+  Overlays and Radix Themes popper content (menus, popovers, selects, tooltips) both sit on
+  `--cp-z-raised`: a picker opened from an overlay portals later, so DOM order puts it on top (#1072).
   Colors have no `--cp-` primitives: the primitives are the Radix scales from `radix-colors.css`
   (`--olive-11`, `--grass-9`).
 - **Roles** (first block): what UI code uses. Every color role references one step of a concrete

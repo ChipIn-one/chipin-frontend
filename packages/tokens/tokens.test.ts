@@ -905,6 +905,26 @@ describe('4. z-index scale', () => {
         expect(steps[1]).toBe(1);
         expect(Math.max(...steps)).toBeLessThan(10);
     });
+
+    // #1072: a picker opened from an overlay portals after it; on the same layer DOM order puts it
+    // on top. Radix copies the content's z-index into its wrapper on mount, so the content carries
+    // it. jsdom does not paint, so the contract is guarded as text.
+    test('Radix Themes popper content sits on raised, and the overlay scrim and panel no higher', () => {
+        const zIndexOf = (css: string, selector: string): string | undefined => {
+            const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const rule = new RegExp(`(?:^|\\n)${escaped}\\s*\\{[^}]*?z-index:\\s*([^;]+);`);
+            return rule.exec(css)?.[1]?.trim();
+        };
+        const overrides = read(join(APP_SRC, 'styles/radixStylesOverwrite.css'));
+        const overlay = read(join(APP_SRC, 'basics/overlays/Overlay.module.css'));
+
+        expect(
+            zIndexOf(overrides, '.rt-PopperContent,\n.rt-SelectContent,\n.rt-TooltipContent'),
+        ).toBe('var(--cp-z-raised)');
+        expect(zIndexOf(overlay, '.scrim')).toBe('var(--cp-z-raised)');
+        expect(zIndexOf(overlay, '.panel')).toBe('var(--cp-z-raised)');
+        expect(overlay).not.toMatch(/z-index:\s*var\(--cp-z-(?:floating|toast|blocking)\)/);
+    });
 });
 
 // #1034 (D37): the measured pairs. Colours come from the scale files that radix-colors.css
