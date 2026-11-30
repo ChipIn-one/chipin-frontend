@@ -205,15 +205,15 @@ interface SplitProgressProps {
     value: number;
     /** The translated name of the bar ("Total assigned"). */
     label: string;
-    /** Under and over in the danger role: only after a save attempt (#1025). */
+    /** Under and over (caption, and the over bar) in the danger role: only after a save attempt (#1025). */
     isErrorShown?: boolean;
     /** The caption: "115.00 USD of 120.00 USD · 5.00 USD left". */
     children: ReactNode;
 }
 
 /**
- * The progress line (Comp-Lists "SplitEditor: progress"): a 4 px bar, accent, danger when over,
- * and the caption with a check (valid) or an alert icon (under, over).
+ * The progress line (Comp-Lists "SplitEditor: progress"): a 4 px bar, accent (danger when over
+ * after a save attempt), and the caption with a check (valid) or an alert icon (under, over).
  */
 const SplitProgress = ({
     state,
@@ -236,7 +236,7 @@ const SplitProgress = ({
         <div className={styles.progress} data-split-state={state}>
             <ProgressBar
                 value={state === 'over' ? 100 : value}
-                color={state === 'over' ? PROP_COLOR.danger : PROP_COLOR.accent}
+                color={state === 'over' && isErrorShown ? PROP_COLOR.danger : PROP_COLOR.accent}
                 aria-label={label}
                 aria-describedby={captionId}
             />

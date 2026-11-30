@@ -66,16 +66,18 @@ inside). The field is the 44 inline `TextField` with a hidden label ("Alex amoun
 
 ## States
 
-| State | Bar                       | Caption                                                                      |
-| ----- | ------------------------- | ---------------------------------------------------------------------------- |
-| valid | full, accent              | check icon in `--cp-status-success-text`; "120 USD of 120 USD · fully split" |
-| under | the assigned part, accent | alert icon; "115 USD of 120 USD · 5 USD left"                                |
-| over  | full, danger              | alert icon; "125 USD of 120 USD · 5 USD over"                                |
-| idle  | empty                     | no icon; "0 USD of 0 USD" (no amount yet)                                    |
+| State | Bar                                       | Caption                                                                                                |
+| ----- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| valid | full, accent                              | check icon in `--cp-status-success-text`; "120 USD of 120 USD · fully split"                           |
+| under | the assigned part, accent                 | alert icon; "115 USD of 120 USD · 5 USD left"                                                          |
+| over  | full, accent; danger after a save attempt | alert icon; "125 USD of 120 USD · 5 USD over"                                                          |
+| idle  | empty                                     | no icon; "0 USD of 30 USD" (no amount yet, or a direct expense that is not exactly you and one friend) |
 
 The caption is secondary text (`--cp-text-secondary`, caption, tabular numbers); under and over
-switch to `--cp-status-danger-text` only after a save attempt (#1025). Percent counts in percent
-("95 of 100 % · 5 % left"); Shares is valid with any positive total ("5 shares · 120 USD of
+switch to `--cp-status-danger-text`, and the over bar to danger, only after a save attempt
+(#1025). The amounts are the exact values (precision 4) of the Amounts blocker message beside the
+primary, so both show the same remainder. Percent counts in percent
+("95 of 100 % · 5 % left"); Shares is valid with any positive share total and amount ("5 shares · 120 USD of
 120 USD · fully split") and under while every share is 0 ("Give at least one person a share").
 
 Rows: default; an excluded person has an unchecked box, a 0 share and a disabled field; the method

@@ -80,30 +80,42 @@ interface SplitProgressParams {
     splitMode: ExpenseSplitMode;
     status: keyof typeof PROGRESS_STATES;
     percentStatus: keyof typeof PROGRESS_STATES;
+    isReady: boolean;
     totalAmount: number;
     assignedAmount: number;
     shareCount: number;
 }
 
 /**
- * The progress line state: Percent follows the entered percentages; Shares is valid with any
- * positive total (it always splits the full amount) and "under" while every share is 0; Equal and
- * Amounts follow the assigned money. With no amount and nothing assigned the line is idle.
+ * The progress line state. A direct expense that is not ready (not exactly the viewer and one
+ * friend) assigns nothing: idle. Percent follows the entered percentages; Shares is valid with any
+ * positive share total and a positive amount (it always splits the full amount) and "under" while
+ * every share is 0; Equal and Amounts follow the assigned money. With no amount and nothing
+ * assigned the line is idle.
  */
 export const getSplitProgressState = ({
     splitMode,
     status,
     percentStatus,
+    isReady,
     totalAmount,
     assignedAmount,
     shareCount,
 }: SplitProgressParams): SplitProgressState => {
+    if (!isReady) {
+        return 'idle';
+    }
+
     if (splitMode === EXPENSE_SPLIT_MODES.PERCENT) {
         return PROGRESS_STATES[percentStatus];
     }
 
-    if (splitMode === EXPENSE_SPLIT_MODES.SHARES && shareCount <= 0) {
-        return 'under';
+    if (splitMode === EXPENSE_SPLIT_MODES.SHARES) {
+        if (shareCount <= 0) {
+            return 'under';
+        }
+
+        return totalAmount > 0 ? 'valid' : 'idle';
     }
 
     if (totalAmount === 0 && assignedAmount === 0) {

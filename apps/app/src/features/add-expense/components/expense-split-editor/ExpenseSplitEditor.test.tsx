@@ -1,3 +1,4 @@
+import { PROP_COLOR } from '@chipin/tokens/theme';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
@@ -11,6 +12,7 @@ import { ExpenseButtons } from '../expense-buttons/ExpenseButtons';
 import { ExpensePayerSearchSelect } from '../expense-payer-search-select/ExpensePayerSearchSelect';
 
 import { ExpenseSplitEditor } from './ExpenseSplitEditor';
+import { getSplitProgressState } from './helpers';
 
 const rowRender = vi.hoisted(() => vi.fn());
 
@@ -420,3 +422,96 @@ test('#1012 rerenders only the participant whose split value changed', () => {
     expect(rowRender).toHaveBeenCalledTimes(3);
     expect(rowRender).toHaveBeenLastCalledWith(currentUser.displayName);
 });
+
+const thirdFriend = { id: 'user-3', displayName: 'Third', picture: null };
+
+const initializeDirectNotReady = (splitMode: ExpenseSplitMode) => {
+    // An edit of a direct expense opens without a preferred friend (expenseModalEditMapping), so a
+    // third person can end up included: nothing is assigned then.
+    const store = useExpenseModalStore.getState();
+    store.initialize({
+        context: 'friends',
+        currentUser,
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        skipCategory: false,
+        groups: [],
+        knownFriends: [friend, thirdFriend],
+    });
+    store.setAmount('30');
+    store.setSplitMode(splitMode);
+    useExpenseModalStore.setState({
+        includedParticipantIds: {
+            [currentUser.id]: true,
+            [friend.id]: true,
+            [thirdFriend.id]: true,
+        },
+        percentShares: { [currentUser.id]: '34', [friend.id]: '33', [thirdFriend.id]: '33' },
+        shareWeights: { [currentUser.id]: '0', [friend.id]: '0', [thirdFriend.id]: '0' },
+    });
+};
+
+test.each([EXPENSE_SPLIT_MODES.PERCENT, EXPENSE_SPLIT_MODES.SHARES, EXPENSE_SPLIT_MODES.EQUAL])(
+    '#1012 a direct expense that is not ready shows the idle line in %s, never fully split',
+    splitMode => {
+        initializeDirectNotReady(splitMode);
+        renderSplitEditor();
+
+        expect(progressState()).toBe('idle');
+        expect(progressCaption().textContent).toContain('0 USD of 30 USD');
+        expect(progressCaption().textContent).not.toContain('fully split');
+        expect(progressCaption().textContent).not.toContain(split('progress.sharesNone'));
+        expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
+    },
+);
+
+test('#1012 the over bar turns danger only after a save attempt (#1025)', () => {
+    initializeGroupExpense('120', EXPENSE_SPLIT_MODES.AMOUNTS);
+    act(() => {
+        const store = useExpenseModalStore.getState();
+        store.setSplitValue(currentUser.id, '100');
+        store.setSplitValue(friend.id, '25');
+    });
+    renderSplitEditor();
+    const color = () => screen.getByRole('progressbar').getAttribute('data-accent-color');
+
+    expect(color()).toBe(PROP_COLOR.accent);
+    act(() => useExpenseModalStore.getState().attemptSubmit());
+    expect(color()).toBe(PROP_COLOR.danger);
+});
+
+test('#1012 the caption shows the same remainder as the Amounts blocker message', () => {
+    initializeGroupExpense('1', EXPENSE_SPLIT_MODES.AMOUNTS);
+    act(() => {
+        useExpenseModalStore.setState({
+            amountShares: { [currentUser.id]: '0.4955', [friend.id]: '0.5' },
+        });
+        useExpenseModalStore.getState().attemptSubmit();
+    });
+    renderSplitEditor();
+
+    expect(progressCaption().textContent).toBe('0.9955 USD of 1 USD · 0.0045 USD left');
+    expect(screen.getByRole('status').textContent).toContain('0.0045 USD');
+});
+
+test.each([
+    { shareCount: 3, totalAmount: 120, isReady: true, status: 'under', expected: 'valid' },
+    { shareCount: 3, totalAmount: 0, isReady: true, status: 'exact', expected: 'idle' },
+    { shareCount: 0, totalAmount: 120, isReady: true, status: 'under', expected: 'under' },
+    { shareCount: 3, totalAmount: 120, isReady: false, status: 'under', expected: 'idle' },
+] as const)(
+    'EXP-013 the Shares state does not depend on the money status: $shareCount shares, $totalAmount, ready $isReady -> $expected',
+    ({ shareCount, totalAmount, isReady, status, expected }) => {
+        expect(
+            getSplitProgressState({
+                splitMode: EXPENSE_SPLIT_MODES.SHARES,
+                status,
+                percentStatus: 'exact',
+                isReady,
+                totalAmount,
+                assignedAmount: 0,
+                shareCount,
+            }),
+        ).toBe(expected);
+    },
+);

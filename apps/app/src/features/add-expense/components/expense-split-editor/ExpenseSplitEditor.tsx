@@ -31,6 +31,9 @@ const SPLIT_METHODS = [
 ] as const;
 
 const REQUIRED_PERCENT = 100;
+const FULL_PROGRESS = 100;
+/** The precision of the Amounts blocker message (`ExpenseSubmitFeedbackMessage`). */
+const EXACT_PRECISION = 4;
 
 /** The caption key suffix of each progress state. */
 const STATE_KEYS = {
@@ -146,39 +149,51 @@ ExpenseSplitRow.displayName = 'ExpenseSplitRow';
 /** The progress line: assigned of the total and what is left or over, with the currency code. */
 const ExpenseSplitProgress = () => {
     const { t } = useTranslation('group');
-    const { currency, precision, splitMode, isSubmitAttempted, ...summary } = useExpenseModalStore(
+    const { currency, splitMode, isSubmitAttempted, ...summary } = useExpenseModalStore(
         useShallow(state => ({
             ...selectSplitSummary(state),
             currency: state.currency,
-            precision: selectAmountPrecision(state),
             splitMode: state.splitMode,
             isSubmitAttempted: state.isSubmitAttempted,
         })),
     );
     const progressState = getSplitProgressState({ splitMode, ...summary });
+    // The exact values at precision 4, as the Amounts blocker message beside the primary shows them.
     const amount = (value: number) => (
-        <Amount value={value} tokenCode={currency} precision={precision} />
+        <Amount value={value} tokenCode={currency} precision={EXACT_PRECISION} />
     );
     const amountComponents = {
-        assigned: amount(summary.assignedAmount),
-        total: amount(summary.totalAmount),
+        assigned: amount(summary.assignedExactAmount),
+        total: amount(summary.totalExactAmount),
         difference: amount(summary.remainderAmount),
     };
-    let value = summary.progressPercent;
-    let caption;
+    const amountsCaption = (
+        <Trans
+            t={t}
+            i18nKey={`expenses.modal.split.progress.amounts${STATE_KEYS[progressState]}`}
+            components={amountComponents}
+        />
+    );
+    let value = progressState === 'idle' ? 0 : summary.progressPercent;
+    let caption = amountsCaption;
 
-    if (splitMode === EXPENSE_SPLIT_MODES.PERCENT) {
+    // An idle Percent split (a direct expense not ready assigns nothing) says so in money.
+    if (splitMode === EXPENSE_SPLIT_MODES.PERCENT && progressState !== 'idle') {
         value = summary.percentCurrent;
-        caption = t(`expenses.modal.split.progress.percent${STATE_KEYS[progressState]}`, {
-            current: formatPercentTotal(summary.percentCurrent),
-            required: REQUIRED_PERCENT,
-            difference: formatPercentDifference(summary.percentDifference),
-        });
+        caption = (
+            <>
+                {t(`expenses.modal.split.progress.percent${STATE_KEYS[progressState]}`, {
+                    current: formatPercentTotal(summary.percentCurrent),
+                    required: REQUIRED_PERCENT,
+                    difference: formatPercentDifference(summary.percentDifference),
+                })}
+            </>
+        );
     } else if (splitMode === EXPENSE_SPLIT_MODES.SHARES) {
-        value = progressState === 'under' ? 0 : summary.progressPercent;
+        value = progressState === 'valid' ? FULL_PROGRESS : 0;
         caption =
             progressState === 'under' ? (
-                t('expenses.modal.split.progress.sharesNone')
+                <>{t('expenses.modal.split.progress.sharesNone')}</>
             ) : (
                 <Trans
                     t={t}
@@ -191,14 +206,6 @@ const ExpenseSplitProgress = () => {
                     components={amountComponents}
                 />
             );
-    } else {
-        caption = (
-            <Trans
-                t={t}
-                i18nKey={`expenses.modal.split.progress.amounts${STATE_KEYS[progressState]}`}
-                components={amountComponents}
-            />
-        );
     }
 
     return (

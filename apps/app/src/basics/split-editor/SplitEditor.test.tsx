@@ -88,7 +88,7 @@ test('#1012 a row with a field shows its unit and keeps a 44 hit area for the ch
 test.each([
     ['valid', PROP_COLOR.accent, '100'],
     ['under', PROP_COLOR.accent, '96'],
-    ['over', PROP_COLOR.danger, '100'],
+    ['over', PROP_COLOR.accent, '100'],
     ['idle', PROP_COLOR.accent, '0'],
 ] as const)(
     '#1012 the %s progress line has the %s bar at %s',
@@ -132,4 +132,27 @@ test('#1012 under and over turn the caption to the danger role only when the err
         </SplitProgress>,
     );
     expect(caption()?.classList).not.toContain(styles.captionError);
+});
+
+test('#1012 the over bar turns danger only when the error is shown (after a save attempt)', () => {
+    const { rerender } = render(
+        <SplitProgress state="over" value={104} label="Total assigned">
+            {CAPTION}
+        </SplitProgress>,
+    );
+    const bar = () => screen.getByRole('progressbar', { name: 'Total assigned' });
+
+    expect(bar().getAttribute('data-accent-color')).toBe(PROP_COLOR.accent);
+    rerender(
+        <SplitProgress state="over" value={104} label="Total assigned" isErrorShown>
+            {CAPTION}
+        </SplitProgress>,
+    );
+    expect(bar().getAttribute('data-accent-color')).toBe(PROP_COLOR.danger);
+    rerender(
+        <SplitProgress state="under" value={50} label="Total assigned" isErrorShown>
+            {CAPTION}
+        </SplitProgress>,
+    );
+    expect(bar().getAttribute('data-accent-color')).toBe(PROP_COLOR.accent);
 });
