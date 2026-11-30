@@ -304,5 +304,8 @@
             "previousMonth": "Предыдущий месяц",
             "nextMonth": "Следующий месяц"
         }
+    },
+    "combobox": {
+        "recent": "Недавние"
     }
 }

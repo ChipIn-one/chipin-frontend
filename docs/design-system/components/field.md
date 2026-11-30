@@ -69,11 +69,11 @@ label), `value`, `onValueChange`, `onClear`, `clearLabel` (default "Clear search
 
 Currency chip (#1009): with neither prop the chip is static (one possible currency, as Settle up
 with a debt in one currency). To open a picker from it, pass `renderCurrencyPicker` and render the
-chip as the picker's `triggerElement` (`triggerWidth="content"`): the picker opens under the chip,
-which gets `aria-haspopup` and `aria-expanded`, and its close gives the focus back to the chip.
-Add expense renders `CurrencySelect` there (the same list and store setter as its Currency picker
-row, which stays with its EXP-074 source note); Settle up renders a `SearchSelect` of the debt
-currencies, and a pick resets the amount to Full. `onCurrencyClick` stays for a plain handler
+chip as the `trigger` of a [Combobox](combobox.md) (`CurrencyCombobox`): the chip gets
+`aria-haspopup` and `aria-expanded`, the picker opens as a Sheet (a Dialog from `sm`), and its close
+gives the focus back to the chip. Add expense renders `CurrencyCombobox` there (the same list and
+store setter as its Currency picker row, which stays with its EXP-074 source note); Settle up
+renders a `CurrencyCombobox` of the debt currencies (`codes`), and a pick resets the amount to Full. `onCurrencyClick` stays for a plain handler
 (say, a Sheet the caller opens itself; the caller then returns the focus to the chip). The chip
 hit area is 48 high (the 40 chip with a 4 outset) and at least 96 wide, over the 44 minimum.
 
@@ -180,7 +180,7 @@ The PWA opens the OS chooser from the file input; ChipIn draws no chooser of its
 ```tsx
 import { AmountField, TextField } from 'basics/field';
 import { Amount } from 'basics';
-import { CurrencySelect } from 'components/CurrencySelect';
+import { CurrencyCombobox } from 'components/CurrencyCombobox';
 
 <AmountField
     label={t('common:fields.amount')}
@@ -188,14 +188,7 @@ import { CurrencySelect } from 'components/CurrencySelect';
     onValueChange={setAmount}
     currency={currency}
     renderCurrencyPicker={chip => (
-        <CurrencySelect
-            currency={currency}
-            triggerElement={chip}
-            triggerWidth="content"
-            contentWidth="content"
-            contentMinWidth="240px"
-            onChange={setCurrency}
-        />
+        <CurrencyCombobox value={currency} trigger={chip} onChange={setCurrency} />
     )}
     maxFractionDigits={fractionDigits}
     max={debt}

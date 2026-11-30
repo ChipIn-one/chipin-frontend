@@ -6,11 +6,11 @@ import { useGroups } from 'hooks/useGroupsList';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { Avatar } from 'basics/avatar';
-import { SearchSelect, type SearchSelectItem } from 'components/search-select';
+import { Combobox, type ComboboxItem } from 'basics/combobox';
 
-import { ExpenseSearchSelectContent } from '../../../expense-search-select-content/ExpenseSearchSelectContent';
+import { ExpensePickerRow } from '../../../expense-picker-row/ExpensePickerRow';
 
-const ExpenseGroupSearchSelect = () => {
+const ExpenseGroupCombobox = () => {
     const { t } = useTranslation('group');
     const groups = useGroups();
     const { groupId, setGroupId } = useExpenseModalStore(
@@ -20,7 +20,7 @@ const ExpenseGroupSearchSelect = () => {
         })),
     );
     let selectedGroup: Group | undefined;
-    const items: SearchSelectItem[] = [];
+    const items: ComboboxItem[] = [];
 
     for (const group of groups) {
         if (group.id === groupId) {
@@ -30,7 +30,7 @@ const ExpenseGroupSearchSelect = () => {
         items.push({
             value: group.id,
             label: group.name,
-            icon: (
+            leading: (
                 <Avatar
                     kind="group"
                     name={group.name}
@@ -40,18 +40,22 @@ const ExpenseGroupSearchSelect = () => {
                     decorative
                 />
             ),
-            searchFields: [group.name],
         });
     }
 
     return (
-        <SearchSelect
+        <Combobox
+            title={t('expenses.modal.fields.group')}
             items={items}
             value={groupId}
-            searchPlaceholder={t('expenses.modal.groupSearchPlaceholder')}
-            emptyText={t('expenses.modal.noGroups')}
-            triggerElement={
-                <ExpenseSearchSelectContent
+            onChange={setGroupId}
+            searchLabel={t('expenses.modal.groupSearchPlaceholder')}
+            noResultsText={query => t('expenses.modal.groupNoMatch', { query })}
+            // Recent: the picked group.
+            recentValues={[groupId]}
+            allLabel={t('expenses.modal.groupAll')}
+            trigger={
+                <ExpensePickerRow
                     icon={
                         selectedGroup ? (
                             <Avatar
@@ -68,9 +72,8 @@ const ExpenseGroupSearchSelect = () => {
                     value={selectedGroup?.name ?? t('expenses.modal.fields.group')}
                 />
             }
-            onChange={setGroupId}
         />
     );
 };
 
-export { ExpenseGroupSearchSelect };
+export { ExpenseGroupCombobox };

@@ -42,11 +42,15 @@
                 "friend": "Friend"
             },
             "categorySearchPlaceholder": "Search category",
-            "categorySearchEmpty": "No categories found",
+            "categoryNoMatch": "No categories match \"{{query}}\"",
+            "categoryAll": "All categories",
             "payerSearchPlaceholder": "Search payer",
+            "payerNoMatch": "No members match \"{{query}}\"",
+            "payerAll": "All members",
             "groupSearchPlaceholder": "Search groups",
+            "groupNoMatch": "No groups match \"{{query}}\"",
+            "groupAll": "All groups",
             "friendSearchPlaceholder": "Search friends",
-            "noGroups": "No groups found",
             "noKnownFriends": "No known friends yet",
             "includeInSolo": "Add to Solo",
             "currencySource": {

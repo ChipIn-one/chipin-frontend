@@ -89,14 +89,6 @@
       "count": 1
     }
   },
-  "apps/app/src/components/search-select/CategorySearchSelect.tsx": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
   "apps/app/src/features/activity/ActivitySidebar.tsx": {
     "import-x/no-default-export": {
       "count": 1

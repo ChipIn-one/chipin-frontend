@@ -322,7 +322,7 @@ test('updates the amount, context, and remaining debt when the currency changes'
 
     return user
         .click(currencyChip())
-        .then(() => user.click(screen.getByRole('button', { name: 'currencies:EUR' })))
+        .then(() => user.click(screen.getByRole('option', { name: /^EUR/ })))
         .then(() => {
             expect(screen.getByRole('textbox')).toHaveProperty('value', '30');
             expect(
@@ -533,10 +533,12 @@ test('#1009 with one currency the chip is static; with more it opens their picke
     await user.click(preset('half'));
     expect(input).toHaveProperty('value', '50');
 
-    await user.click(currencyChip());
-    expect(currencyChip().getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('button', { name: 'currencies:USD' })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'currencies:EUR' }));
+    // While the picker sheet is open the form under it is hidden from the tree: keep the chip.
+    const chip = currencyChip();
+    await user.click(chip);
+    expect(chip.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('option', { name: /^USD/ })).toBeTruthy();
+    await user.click(screen.getByRole('option', { name: /^EUR/ }));
 
     expect(input).toHaveProperty('value', '30');
     expect(preset('full').getAttribute('aria-checked')).toBe('true');
@@ -705,7 +707,7 @@ test('resets a quick-picked amount to the full debt when the currency changes', 
             expect(input).toHaveProperty('value', '50');
             return user.click(currencyChip());
         })
-        .then(() => user.click(screen.getByRole('button', { name: 'currencies:EUR' })))
+        .then(() => user.click(screen.getByRole('option', { name: /^EUR/ })))
         .then(() => {
             expect(input).toHaveProperty('value', '30');
             expect(preset('full').getAttribute('aria-checked')).toBe('true');

@@ -42,11 +42,15 @@
                 "friend": "Друг"
             },
             "categorySearchPlaceholder": "Поиск категории",
-            "categorySearchEmpty": "Категории не найдены",
+            "categoryNoMatch": "Нет категорий по запросу «{{query}}»",
+            "categoryAll": "Все категории",
             "payerSearchPlaceholder": "Поиск плательщика",
+            "payerNoMatch": "Нет участников по запросу «{{query}}»",
+            "payerAll": "Все участники",
             "groupSearchPlaceholder": "Поиск групп",
+            "groupNoMatch": "Нет групп по запросу «{{query}}»",
+            "groupAll": "Все группы",
             "friendSearchPlaceholder": "Поиск друзей",
-            "noGroups": "Группы не найдены",
             "noKnownFriends": "Пока нет знакомых друзей",
             "includeInSolo": "Добавить в Solo",
             "currencySource": {

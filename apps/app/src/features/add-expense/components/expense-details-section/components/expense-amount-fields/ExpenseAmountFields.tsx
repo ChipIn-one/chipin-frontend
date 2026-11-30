@@ -9,7 +9,7 @@ import {
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { AmountField, TextField } from 'basics/field';
-import { CurrencySelect } from 'components/CurrencySelect';
+import { CurrencyCombobox } from 'components/CurrencyCombobox';
 
 import { EXPENSE_AMOUNT_INPUT_ID } from '../../../../internal/hooks';
 
@@ -63,8 +63,8 @@ const ExpenseAmountFields = () => {
                 primary was pressed, and then follows the input. It mounts only at that moment, so
                 it is a `role="alert"` (the default): announced once as it appears, never with the
                 dialog. The chip shows the code and is a second entry to the currency picker of
-                ExpenseCurrencyCategoryFields (#1009): the same list and store setter, opened
-                under the chip; the picker row and its EXP-074 source note stay. */}
+                ExpenseCurrencyCategoryFields (#1009): the same Combobox and store setter (#1014);
+                the picker row and its EXP-074 source note stay. */}
             <AmountField
                 id={EXPENSE_AMOUNT_INPUT_ID}
                 label={t('common:fields.amount')}
@@ -72,15 +72,7 @@ const ExpenseAmountFields = () => {
                 onValueChange={setAmount}
                 currency={currency}
                 renderCurrencyPicker={chip => (
-                    <CurrencySelect
-                        currency={currency}
-                        triggerElement={chip}
-                        triggerWidth="content"
-                        contentWidth="content"
-                        contentMinWidth="240px"
-                        contentMaxWidth="var(--radix-popover-content-available-width)"
-                        onChange={setCurrency}
-                    />
+                    <CurrencyCombobox value={currency} trigger={chip} onChange={setCurrency} />
                 )}
                 maxFractionDigits={fractionDigits}
                 error={isAmountBlocking ? t('expenses.modal.submitFeedback.amount') : undefined}

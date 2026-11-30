@@ -8,7 +8,7 @@ import { Amount } from 'basics';
 import { AmountField } from 'basics/field';
 import { SegmentedControl } from 'basics/SegmentedControl';
 import type { SelectItem } from 'basics/Select';
-import { SearchSelect } from 'components/search-select';
+import { CurrencyCombobox } from 'components/CurrencyCombobox';
 
 import styles from './SettlementAmountField.module.css';
 
@@ -65,7 +65,7 @@ const SettlementAmountField = ({
     onPresetChange,
     onCurrencyChange,
 }: Props) => {
-    const { t } = useTranslation(['friends', 'common', 'currencies']);
+    const { t } = useTranslation(['friends', 'common']);
     const inputRef = useRef<HTMLInputElement>(null);
     // The first click after focus would otherwise move the caret and drop the focus selection.
     const isSelectOnClickPending = useRef(false);
@@ -107,11 +107,7 @@ const SettlementAmountField = ({
         }
     };
 
-    const currencyPickerItems = currencyItems.map(({ value }) => ({
-        value,
-        label: t(`currencies:${value}`),
-        searchFields: [value, t(`currencies:${value}`)],
-    }));
+    const currencyCodes = currencyItems.map(({ value }) => value);
 
     return (
         <div className={styles.root}>
@@ -125,16 +121,10 @@ const SettlementAmountField = ({
                 renderCurrencyPicker={
                     currencyItems.length > 1
                         ? chip => (
-                              <SearchSelect
-                                  items={currencyPickerItems}
+                              <CurrencyCombobox
                                   value={currency}
-                                  searchPlaceholder={t('currencies:searchPlaceholder')}
-                                  emptyText={t('currencies:searchEmpty')}
-                                  triggerElement={chip}
-                                  triggerWidth="content"
-                                  contentWidth="content"
-                                  contentMinWidth="240px"
-                                  contentMaxWidth="var(--radix-popover-content-available-width)"
+                                  codes={currencyCodes}
+                                  trigger={chip}
                                   onChange={onCurrencyChange}
                               />
                           )

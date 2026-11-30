@@ -24,8 +24,7 @@ interface PickerRowProps extends Omit<
 /**
  * A row that opens a picker (#1008): leading, label, value, chevron; 48 high. It is a `button`
  * that spreads every prop and the `ref`, so it works as the `asChild` trigger of a Radix
- * `Select.Trigger` or `Popover.Trigger` (`SearchSelect`). On phone it replaces the select
- * trigger; the popover stays until the Sheet lands (#1010).
+ * `Select.Trigger` or of the `Dialog.Trigger` of a `Combobox` (#1014), which opens a Sheet.
  */
 const PickerRow = ({
     leading,

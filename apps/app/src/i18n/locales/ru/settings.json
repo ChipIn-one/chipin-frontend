@@ -41,7 +41,7 @@
         "timeFormatTitle": "Формат времени",
         "timeFormatDescription": "Выберите формат времени.",
         "languageSearchPlaceholder": "Найти язык",
-        "languageSearchEmpty": "Языки не найдены.",
+        "languageNoMatch": "Нет языков по запросу «{{query}}»",
         "resetLanguage": "Сбросить язык"
     },
     "language": {

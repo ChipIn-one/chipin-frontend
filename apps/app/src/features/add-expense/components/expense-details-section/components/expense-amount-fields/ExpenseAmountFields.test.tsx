@@ -206,7 +206,7 @@ test('#1009 the currency chip opens the currency picker and a pick sets the expe
     expect(chip.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByPlaceholderText(i18n.t('currencies:searchPlaceholder'))).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: i18n.t('currencies:EUR') }));
+    await user.click(screen.getByRole('option', { name: new RegExp(i18n.t('currencies:EUR')) }));
 
     expect(useExpenseModalStore.getState().currency).toBe('EUR');
     expect(useExpenseModalStore.getState().isCurrencyManuallyEdited).toBe(true);

@@ -292,5 +292,8 @@
             "previousMonth": "Previous month",
             "nextMonth": "Next month"
         }
+    },
+    "combobox": {
+        "recent": "Recent"
     }
 }

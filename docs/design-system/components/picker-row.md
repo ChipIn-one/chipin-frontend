@@ -6,14 +6,15 @@
 
 A list row that opens a picker (ChipIn-one/chipin-frontend#1008, Comp-Inputs board "PickerRow"):
 leading icon or avatar, label, value, chevron; 48 high. It replaces the select triggers: `Select`
-with `trigger="picker"`, the default triggers of `CurrencySelect` and `CategorySearchSelect`, and
-the expense payer, category, currency and group pickers (`ExpenseSearchSelectContent`).
+with `trigger="picker"`, the default triggers of `CurrencyCombobox`, `CategoryCombobox` and
+`LanguageSelector`, and the expense payer, category, currency and group pickers
+(`ExpensePickerRow`).
 
 ## When to use
 
 - Picking one value from a list, as a row of a `List` ([list-row.md](list-row.md)).
-- The popover of `SearchSelect` / the Radix `Select` content still opens it; the phone Sheet and
-  the Combobox are ChipIn-one/chipin-frontend#1010 and #1014.
+- A searchable list opens from it as a [Combobox](combobox.md) (a Sheet on phone, a Dialog from
+  `sm`, #1014); a short fixed list as the Radix `Select` content.
 - A value that is typed (an amount, a name): a field ([field.md](field.md)), not a picker.
 
 ## Props
@@ -45,7 +46,8 @@ invalid (`--cp-status-danger-text` value), loading. Empty: `placeholder`.
 - A real `button`; as a Radix `Select.Trigger asChild` it is a `combobox`. Its name is the label
   and the value (`aria-labelledby`), unless the caller passes `aria-label` or `aria-labelledby`.
 - It spreads every prop and the `ref`, so `Select.Trigger asChild` and `Popover.Trigger` (in
-  `SearchSelect`) work on it; `aria-describedby` from the caller is kept (the currency source note).
+  `Dialog.Trigger` (in `Combobox`) work on it; `aria-describedby` from the caller is kept (the
+  currency source note).
 - Touch target: the row, 48 high.
 - i18n: none inside; pass translated `label`, `value` and `placeholder`.
 

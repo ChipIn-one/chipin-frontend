@@ -27,6 +27,7 @@ states, accessibility and i18n, example.
 - [Select](components/select.md)
 - [ListRow](components/list-row.md) (with `List`, `SectionHeader`, `RowCheckbox`, `RowRadio`, `RowSwitch`)
 - [PickerRow](components/picker-row.md)
+- [Combobox](components/combobox.md) (with `CurrencyCombobox`, `CategoryCombobox`)
 - [SplitEditor](components/split-editor.md) (with `SplitEditorRow`, `SplitProgress`)
 - [Row recipes](components/list-rows.md) (`GroupRow`, `MemberRow`, `FriendRow`, `ExpenseRow`, `SettlementRow`)
 - [Dropdown](components/dropdown.md)
@@ -92,6 +93,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `NoDirectFriendEmptyState`                                                                                                                            | `basics/empty-states`             | `EmptyState` for a direct expense with no mutual known user (EXP-067) ([card](components/empty-state.md))                                                                |
 | `OfflineEmptyState`                                                                                                                                   | `basics/empty-states`             | `EmptyState` for offline with nothing cached, no action ([card](components/empty-state.md))                                                                              |
 | `PickerRow`                                                                                                                                           | `basics/list`                     | Row that opens a picker: label, value, chevron; a Radix trigger ([card](components/picker-row.md))                                                                       |
+| `Combobox`                                                                                                                                            | `basics/combobox`                 | Searchable single-select picker: SearchField and list in a Sheet (Dialog from sm), Recent, results, no results ([card](components/combobox.md))                          |
 | `ProgressBar`                                                                                                                                         | `basics/progress-bar/ProgressBar` | Radix `Progress` with the value clamped to `0..max` ([card](components/progress-bar.md))                                                                                 |
 | `SegmentedControl`                                                                                                                                    | `basics/SegmentedControl`         | Radix segmented control of items: 40, 2-3 options, the Field family look ([card](components/segmented-control.md))                                                       |
 | `SplitEditor`, `SplitEditorRow`, `SplitProgress`                                                                                                      | `basics/split-editor`             | Split money editor: method radio list, rows with share and field, progress line (valid, under, over) ([card](components/split-editor.md))                                |
@@ -109,18 +111,19 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 
 ## components: top-level files
 
-| Name                          | Import path                   | Purpose                                                                                      |
-| ----------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------- |
-| `AddExpenseButton`            | `components/AddExpenseButton` | Add expense: phone FAB; header, sidebar primary ([card](components/button.md))               |
-| `AuthButtons`                 | `components/AuthButtons`      | Sign-in actions: Google, or the in-app-browser way out ([card](components/sign-in-panel.md)) |
-| `CurrencySelect`              | `components/CurrencySelect`   | Searchable currency picker                                                                   |
-| `Footer`                      | `components/Footer`           | Public pages footer with logo and media links                                                |
-| `GroupsCards`                 | `components/GroupsCards`      | Group card list with debt FilterChips, search and settled toggle                             |
-| `Header`                      | `components/Header`           | Sticky top header                                                                            |
-| `LanguageSelector`            | `components/LanguageSelector` | Language picker (compact or full)                                                            |
-| `NavButton`, `UnstyledButton` | `components/NavButton`        | Router link (`<a href>`) styled as a button; unstyled base with a focus ring                 |
-| `OfflineQRCode`               | `components/OfflineQRCode`    | QR code drawn locally on a canvas (works offline)                                            |
-| `ViewModeSwitch`              | `components/ViewModeSwitch`   | Switch between group and solo mode                                                           |
+| Name                          | Import path                   | Purpose                                                                                        |
+| ----------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `AddExpenseButton`            | `components/AddExpenseButton` | Add expense: phone FAB; header, sidebar primary ([card](components/button.md))                 |
+| `AuthButtons`                 | `components/AuthButtons`      | Sign-in actions: Google, or the in-app-browser way out ([card](components/sign-in-panel.md))   |
+| `CategoryCombobox`            | `components/CategoryCombobox` | Category picker: a `Combobox` of categories and subcategories ([card](components/combobox.md)) |
+| `CurrencyCombobox`            | `components/CurrencyCombobox` | Currency picker: a `Combobox` of codes with names ([card](components/combobox.md))             |
+| `Footer`                      | `components/Footer`           | Public pages footer with logo and media links                                                  |
+| `GroupsCards`                 | `components/GroupsCards`      | Group card list with debt FilterChips, search and settled toggle                               |
+| `Header`                      | `components/Header`           | Sticky top header                                                                              |
+| `LanguageSelector`            | `components/LanguageSelector` | Language picker (compact or full)                                                              |
+| `NavButton`, `UnstyledButton` | `components/NavButton`        | Router link (`<a href>`) styled as a button; unstyled base with a focus ring                   |
+| `OfflineQRCode`               | `components/OfflineQRCode`    | QR code drawn locally on a canvas (works offline)                                              |
+| `ViewModeSwitch`              | `components/ViewModeSwitch`   | Switch between group and solo mode                                                             |
 
 ## components: folders
 
@@ -145,7 +148,6 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `OnlineOnly`, `OnlineOnlyGroup`                                                                     | `components/online-only`                                                         | Disable an online-only button / group of controls offline, saying why                                                                  |
 | `OutboxBalanceCaption`                                                                              | `components/outbox-balance-caption`                                              | Caption that a balance excludes unsent operations                                                                                      |
 | `PageBreadcrumb`                                                                                    | `components/page-breadcrumb`                                                     | Back link to the parent page with the page title                                                                                       |
-| `SearchSelect`, `CategorySearchSelect`                                                              | `components/search-select`                                                       | Searchable select in a popover; the expense category picker                                                                            |
 | `SignInPanel`                                                                                       | `components/sign-in-panel`                                                       | Sign-in content of the prompt and `/login`: scene, logo, value line, actions ([card](components/sign-in-panel.md))                     |
 | `ActivityFeedSkeleton`, `ActivityDateDividerSkeleton`, `FriendsPageSkeleton`, `GroupsCardsSkeleton` | `components/skeletons`                                                           | Loading placeholders of those screens ([card](components/skeletons.md))                                                                |
 | `ActivityEventSkeleton`                                                                             | `components/skeletons/activity-event-skeleton`                                   | Loading placeholder of one activity event ([card](components/skeletons.md))                                                            |

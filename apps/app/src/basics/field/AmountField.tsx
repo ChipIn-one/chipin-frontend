@@ -108,8 +108,8 @@ type AmountFieldProps = Omit<
         onCurrencyClick?: () => void;
         /**
          * Makes the chip a button and renders it inside a picker whose trigger it becomes: pass it
-         * as the `triggerElement` of `CurrencySelect` or `SearchSelect`. The picker opens from the
-         * chip and gives the focus back to it on close.
+         * as the `trigger` of a `Combobox` (`CurrencyCombobox`). The picker opens from the chip and
+         * gives the focus back to it on close.
          */
         renderCurrencyPicker?: (chip: ReactElement) => ReactNode;
         /**

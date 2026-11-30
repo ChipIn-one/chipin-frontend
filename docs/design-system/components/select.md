@@ -9,8 +9,9 @@ A Radix select built from an `items` list, with custom value and item renders.
 ## When to use
 
 - Picking one value from a short, fixed list in a form or a setting.
-- A long or searchable list: `SearchSelect` (`components/search-select`); currencies:
-  `CurrencySelect`. Two to four always-visible options: [SegmentedControl](segmented-control.md).
+- A long or searchable list: [Combobox](combobox.md) (`basics/combobox`); currencies:
+  `CurrencyCombobox`, categories: `CategoryCombobox`. Two to four always-visible options:
+  [SegmentedControl](segmented-control.md).
   Actions, not a value: [Dropdown](dropdown.md).
 
 ## Props
