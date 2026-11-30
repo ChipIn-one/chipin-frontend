@@ -142,10 +142,11 @@ test.describe('SMOKE-SHORT', () => {
         await clickAndSaveSettings(page, () => page.getByRole('radio', { name: 'Dark' }).click());
         await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
-        // #1008: the language picker row is named by its label and the language.
+        // #1008: the language picker row is named by its label and the language; it opens the
+        // Combobox sheet (#1014), whose rows are listbox options.
         await page.getByRole('button', { name: 'Interface language English', exact: true }).click();
         await clickAndSaveSettings(page, () =>
-            page.getByRole('button', { name: 'Russian', exact: true }).click(),
+            page.getByRole('option', { name: 'Russian', exact: true }).click(),
         );
         await expect(page.getByText('Язык интерфейса')).toBeVisible();
         await expect

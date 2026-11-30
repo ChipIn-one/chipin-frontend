@@ -7,19 +7,19 @@ How ChipIn takes input. Paths are inside `apps/app/src`; money fields follow
 
 Use these; a new field type is added here first:
 
-| Input                 | Component                                                                                                                           |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Text, one line        | `TextField` (`basics/field`)                                                                                                        |
-| Text, several lines   | `TextArea` (`basics/field`)                                                                                                         |
-| Money                 | `AmountField` (`basics/field`); Settle up keeps `AmountInput` (`basics`) until #1010                                                |
-| Photo                 | `PhotoField` (`basics/field`), the group cover                                                                                      |
-| One of a short list   | `SegmentedControl` (`basics/SegmentedControl`), 2-3 options; four or more: a radio list in a Sheet                                  |
-| One of a few, rich    | `RadioCards` (`basics`), options with a title and a description                                                                     |
-| One of a long list    | `Select` (`basics/Select`); searchable: `SearchSelect` (`components/search-select`), `CurrencySelect` (`components/CurrencySelect`) |
-| Search box            | `SearchField` (`basics/field`): the 44 pill with a clear button (`GroupsCards`, `SearchSelect`, `FriendsSearchBar`)                 |
-| Date                  | `DateField` (`basics/field`): a month grid in a Sheet with Today and Yesterday (`ExpenseDateField`); never the browser date input   |
-| Yes/no, several picks | Radix `Checkbox` (as in the expense participants list)                                                                              |
-| On/off setting        | `RowSwitch` in a `ListRow` label row ([list-row](../components/list-row.md))                                                        |
+| Input                 | Component                                                                                                                         |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Text, one line        | `TextField` (`basics/field`)                                                                                                      |
+| Text, several lines   | `TextArea` (`basics/field`)                                                                                                       |
+| Money                 | `AmountField` (`basics/field`); Settle up keeps `AmountInput` (`basics`) until #1010                                              |
+| Photo                 | `PhotoField` (`basics/field`), the group cover                                                                                    |
+| One of a short list   | `SegmentedControl` (`basics/SegmentedControl`), 2-3 options; four or more: a radio list in a Sheet                                |
+| One of a few, rich    | `RadioCards` (`basics`), options with a title and a description                                                                   |
+| One of a long list    | `Select` (`basics/Select`); searchable: `Combobox` (`basics/combobox`), `CurrencyCombobox`, `CategoryCombobox` (`components`)     |
+| Search box            | `SearchField` (`basics/field`): the 44 pill with a clear button (`GroupsCards`, `Combobox`, `FriendsSearchBar`)                   |
+| Date                  | `DateField` (`basics/field`): a month grid in a Sheet with Today and Yesterday (`ExpenseDateField`); never the browser date input |
+| Yes/no, several picks | Radix `Checkbox` (as in the expense participants list)                                                                            |
+| On/off setting        | `RowSwitch` in a `ListRow` label row ([list-row](../components/list-row.md))                                                      |
 
 - A field that none of these covers: extend the nearest basic, then add it to
   [components.md](../components.md).

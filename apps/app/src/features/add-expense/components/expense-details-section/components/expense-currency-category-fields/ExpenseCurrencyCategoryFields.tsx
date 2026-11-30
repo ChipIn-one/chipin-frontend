@@ -10,11 +10,11 @@ import { selectCurrencySourceNote } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { List } from 'basics/list';
-import { CurrencySelect } from 'components/CurrencySelect';
-import { CategorySearchSelect } from 'components/search-select';
+import { CategoryCombobox } from 'components/CategoryCombobox';
+import { CurrencyCombobox } from 'components/CurrencyCombobox';
 
-import { ExpensePayerSearchSelect } from '../../../expense-payer-search-select/ExpensePayerSearchSelect';
-import { ExpenseSearchSelectContent } from '../../../expense-search-select-content/ExpenseSearchSelectContent';
+import { ExpensePayerCombobox } from '../../../expense-payer-combobox/ExpensePayerCombobox';
+import { ExpensePickerRow } from '../../../expense-picker-row/ExpensePickerRow';
 
 /** The 32 neutral icon tile of a picker row. */
 const PickerTile = ({ icon }: { icon: NonNullable<ReactNode> }) => (
@@ -39,10 +39,10 @@ const ExpenseCurrencyCategoryFields = () => {
     return (
         <Flex direction="column" gap="2" minWidth="0">
             <List dividerInset="leading">
-                <CurrencySelect
-                    currency={currency}
-                    triggerElement={
-                        <ExpenseSearchSelectContent
+                <CurrencyCombobox
+                    value={currency}
+                    trigger={
+                        <ExpensePickerRow
                             icon={<PickerTile icon={<CoinsIcon size={16} />} />}
                             title={t('common:fields.currency')}
                             value={currency}
@@ -53,15 +53,15 @@ const ExpenseCurrencyCategoryFields = () => {
                 />
 
                 {skipCategory ? (
-                    <ExpensePayerSearchSelect />
+                    <ExpensePayerCombobox />
                 ) : (
-                    <CategorySearchSelect
+                    <CategoryCombobox
                         value={category}
                         renderTrigger={selectedCategory => (
-                            <ExpenseSearchSelectContent
+                            <ExpensePickerRow
                                 icon={
                                     <PickerTile
-                                        icon={selectedCategory?.icon ?? <ShapesIcon size={16} />}
+                                        icon={selectedCategory?.leading ?? <ShapesIcon size={16} />}
                                     />
                                 }
                                 title={t('common:fields.category')}

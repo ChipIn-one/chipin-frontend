@@ -12,8 +12,8 @@ import { useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
 import { List, ListRow, ListRowSkeleton, ListSection, RowSwitch, SectionHeader } from 'basics/list';
-import { CurrencySelect } from 'components/CurrencySelect';
-import { CategorySearchSelect } from 'components/search-select';
+import { CategoryCombobox } from 'components/CategoryCombobox';
+import { CurrencyCombobox } from 'components/CurrencyCombobox';
 
 interface Props {
     isLoading: boolean;
@@ -56,12 +56,12 @@ const ExpensePreferencesSection = ({ isLoading }: Props) => {
                     </>
                 ) : (
                     <>
-                        <CurrencySelect
-                            currency={defaultCurrency}
+                        <CurrencyCombobox
+                            value={defaultCurrency}
                             label={t('common:fields.defaultCurrency')}
                             onChange={onDefaultCurrencyChange}
                         />
-                        <CategorySearchSelect
+                        <CategoryCombobox
                             value={defaultCategory}
                             label={t('expense.defaultCategoryTitle')}
                             isDisabled={skipCategory}

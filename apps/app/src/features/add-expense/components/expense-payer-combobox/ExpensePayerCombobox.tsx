@@ -5,11 +5,11 @@ import { selectPayerUsers } from 'store/expenseModalSelectors';
 import { type ExpenseParticipant, useExpenseModalStore } from 'store/expenseModalStore';
 
 import { Avatar } from 'basics/avatar';
-import { SearchSelect, type SearchSelectItem } from 'components/search-select';
+import { Combobox, type ComboboxItem } from 'basics/combobox';
 
-import { ExpenseSearchSelectContent } from '../expense-search-select-content/ExpenseSearchSelectContent';
+import { ExpensePickerRow } from '../expense-picker-row/ExpensePickerRow';
 
-const ExpensePayerSearchSelect = () => {
+const ExpensePayerCombobox = () => {
     const { t } = useTranslation('group');
     const members = useExpenseModalStore(useShallow(selectPayerUsers));
     const { paidById, targetMode, currentUserId, onPaidByChange } = useExpenseModalStore(
@@ -21,7 +21,7 @@ const ExpensePayerSearchSelect = () => {
         })),
     );
 
-    const items: SearchSelectItem[] = [];
+    const items: ComboboxItem[] = [];
     let selectedMember: ExpenseParticipant | undefined;
     let currentMember: ExpenseParticipant | undefined;
 
@@ -32,7 +32,7 @@ const ExpensePayerSearchSelect = () => {
         items.push({
             value: member.id,
             label,
-            icon: (
+            leading: (
                 <Avatar
                     name={member.displayName}
                     src={member.picture}
@@ -41,7 +41,7 @@ const ExpensePayerSearchSelect = () => {
                     decorative
                 />
             ),
-            searchFields: [label, member.displayName],
+            searchFields: [member.displayName],
         });
 
         if (member.id === paidById) {
@@ -64,13 +64,19 @@ const ExpensePayerSearchSelect = () => {
             : (resolvedMember?.displayName ?? t('expenses.modal.currentUser'));
 
     return (
-        <SearchSelect
+        <Combobox
+            title={t('common:fields.paidBy')}
             items={items}
             value={selectedPayer}
-            searchPlaceholder={t('expenses.modal.payerSearchPlaceholder')}
+            onChange={onPaidByChange}
+            searchLabel={t('expenses.modal.payerSearchPlaceholder')}
+            noResultsText={query => t('expenses.modal.payerNoMatch', { query })}
             emptyText={t('expenses.modal.noMembers')}
-            triggerElement={
-                <ExpenseSearchSelectContent
+            // Recent: the payer, then the user (the usual payer).
+            recentValues={[selectedPayer, currentUserId ?? '']}
+            allLabel={t('expenses.modal.payerAll')}
+            trigger={
+                <ExpensePickerRow
                     icon={
                         resolvedMember ? (
                             <Avatar
@@ -86,9 +92,8 @@ const ExpensePayerSearchSelect = () => {
                     value={selectedLabel}
                 />
             }
-            onChange={onPaidByChange}
         />
     );
 };
 
-export { ExpensePayerSearchSelect };
+export { ExpensePayerCombobox };

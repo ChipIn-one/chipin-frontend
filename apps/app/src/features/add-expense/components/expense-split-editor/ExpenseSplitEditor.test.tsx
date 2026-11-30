@@ -9,7 +9,7 @@ import { i18n } from 'i18n';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { ExpenseButtons } from '../expense-buttons/ExpenseButtons';
-import { ExpensePayerSearchSelect } from '../expense-payer-search-select/ExpensePayerSearchSelect';
+import { ExpensePayerCombobox } from '../expense-payer-combobox/ExpensePayerCombobox';
 
 import { ExpenseSplitEditor } from './ExpenseSplitEditor';
 import { getSplitProgressState } from './helpers';
@@ -139,7 +139,7 @@ test('EXP-064 announces the self-only blocker once beside submit when category i
 test('EXP-064 reports only the first cause even when the payer control is visible', () => {
     initializeDirectExpense(false);
     renderSplitEditor();
-    render(<ExpensePayerSearchSelect />);
+    render(<ExpensePayerCombobox />);
     act(() => useExpenseModalStore.getState().attemptSubmit());
 
     expect(screen.getAllByRole('status')).toHaveLength(1);

@@ -41,7 +41,8 @@
         "timeFormatTitle": "Time format",
         "timeFormatDescription": "Choose a time format.",
         "languageSearchPlaceholder": "Search language",
-        "languageSearchEmpty": "No languages found.",
+        "languageNoMatch": "No languages match \"{{query}}\"",
+        "languageEmpty": "No languages found",
         "resetLanguage": "Reset language"
     },
     "language": {

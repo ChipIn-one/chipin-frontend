@@ -6,7 +6,7 @@ import { useAuthStore } from 'store/authStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { seedGroupsList } from 'test/groupsList';
 
-import { ExpenseGroupSearchSelect } from './ExpenseGroupSearchSelect';
+import { ExpenseGroupCombobox } from './ExpenseGroupCombobox';
 
 const group = {
     id: 'group-1',
@@ -57,7 +57,7 @@ afterEach(() => {
 });
 
 test('shows the selected group cover as its avatar, decorative next to the name', async () => {
-    const { container } = render(<ExpenseGroupSearchSelect />);
+    const { container } = render(<ExpenseGroupCombobox />);
 
     await waitFor(() =>
         expect(container.querySelector('img')?.getAttribute('src')).toBe(group.coverUrl),

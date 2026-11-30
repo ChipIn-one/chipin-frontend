@@ -12,8 +12,8 @@ interface Props extends Omit<PickerRowProps, 'label' | 'leading' | 'value'> {
  * The expense form's picker trigger (#1008): a `PickerRow` (leading, label, value, chevron) that
  * spreads the popover trigger's props and ref. Put it in a `List` with the other pickers.
  */
-const ExpenseSearchSelectContent = ({ icon, title, value, ...pickerProps }: Props) => (
+const ExpensePickerRow = ({ icon, title, value, ...pickerProps }: Props) => (
     <PickerRow {...pickerProps} leading={icon} label={title} value={value} />
 );
 
-export { ExpenseSearchSelectContent };
+export { ExpensePickerRow };

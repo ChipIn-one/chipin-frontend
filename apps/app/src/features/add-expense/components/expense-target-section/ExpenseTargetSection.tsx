@@ -8,9 +8,9 @@ import { type ExpenseTargetMode, useExpenseModalStore } from 'store/expenseModal
 import { List } from 'basics/list';
 import { SegmentedControl } from 'basics/SegmentedControl';
 
-import { ExpensePayerSearchSelect } from '../expense-payer-search-select/ExpensePayerSearchSelect';
+import { ExpensePayerCombobox } from '../expense-payer-combobox/ExpensePayerCombobox';
 
-import { ExpenseGroupSearchSelect } from './components/expense-group-search-select/ExpenseGroupSearchSelect';
+import { ExpenseGroupCombobox } from './components/expense-group-combobox/ExpenseGroupCombobox';
 import ExpenseScopeContext from './components/expense-scope-context/ExpenseScopeContext';
 
 const ExpenseTargetSection = () => {
@@ -41,7 +41,7 @@ const ExpenseTargetSection = () => {
             <>
                 <ExpenseScopeContext />
                 <List>
-                    <ExpensePayerSearchSelect />
+                    <ExpensePayerCombobox />
                 </List>
             </>
         );
@@ -67,14 +67,14 @@ const ExpenseTargetSection = () => {
                             onValueChange={value => setTargetMode(value as ExpenseTargetMode)}
                         />
 
-                        {isGroupSelectVisible && <ExpenseGroupSearchSelect />}
+                        {isGroupSelectVisible && <ExpenseGroupCombobox />}
                     </Flex>
                 </Card>
             )}
 
             {isPayerSelectVisible && (
                 <List>
-                    <ExpensePayerSearchSelect />
+                    <ExpensePayerCombobox />
                 </List>
             )}
         </>
