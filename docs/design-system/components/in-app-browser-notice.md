@@ -32,11 +32,11 @@ Renders an info `Banner` (`long`, `role="none"`) with `BannerAction` buttons. Th
 ## States
 
 - Android, Instagram, Facebook or Telegram (`canOpenInChrome`): the notice, the Android menu steps,
-  a solid "Open in Chrome" link (an `intent://` URL of the current page, see
-  `buildAndroidChromeIntentUrl`) and an outline "Copy link". The host app resolves the intent;
+  an "Open in Chrome" link (an `intent://` URL of the current page, see
+  `buildAndroidChromeIntentUrl`) and "Copy link", both tertiary `BannerAction`s (Open in Chrome as an `asChild` link). The host app resolves the intent;
   without Chrome it reopens the same page in the in-app browser.
 - Steps only: a generic Android WebView or another app (`other-app`) on Android gets the Android
-  menu steps; iOS and other platforms get the iOS menu steps. Each has a solid "Copy link" and no
+  menu steps; iOS and other platforms get the iOS menu steps. Each has a tertiary `BannerAction` "Copy link" and no
   "Open in Chrome".
 - Copied: "Link copied" below the buttons.
 - Copy failed (clipboard unsupported or denied): the failure text and the whole URL as wrapping

@@ -16,13 +16,6 @@
     box-shadow: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-    /* The loading spinner inside the button (its leaves animate). */
-    .root.root button * {
-        animation: none;
-    }
-}
-
 /* Reserves its line before the first failed retry, so the layout does not jump. */
 .retryMessage {
     margin: 0;
