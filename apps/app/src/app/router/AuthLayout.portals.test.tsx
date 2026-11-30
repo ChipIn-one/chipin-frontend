@@ -14,6 +14,10 @@ vi.mock('assets/google-icon.svg?react', () => ({
     default: () => <svg aria-hidden="true" />,
 }));
 
+vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
+    default: () => <svg aria-hidden="true" />,
+}));
+
 const SETTLE_TITLE = 'Settle up';
 const SETTLE_ACTION = 'Pay 25.00';
 

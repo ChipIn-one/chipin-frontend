@@ -204,7 +204,7 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         expect(strings.filter(value => FOREVER.test(value))).toEqual([]);
     });
 
-    test('"Create a group" in the hero and the coins block opens the app sign-in in the page language', () => {
+    test('#1068 "Get started" in the hero and the coins block opens the app sign-in in the page language', () => {
         const signIn = `${APP_ORIGIN}/login?locale=${locale}`;
         const links = elements(page(locale).document).filter(
             element => element.tagName === 'a' && attr(element, 'href') === signIn,
@@ -214,6 +214,26 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
             landing.hero.cta,
             landing.hero.cta,
         ]);
+    });
+
+    test('#1068 the hero: value-line H1, the English tagline with lang="en", the lead and what happens next', () => {
+        const hero = elements(page(locale).document).find(
+            element => attr(element, 'data-block') === 'hero',
+        );
+        expect(hero).toBeTruthy();
+        const heroElements = hero ? elements(hero) : [];
+        const tagline = heroElements.find(
+            element => normalize(text(element)) === 'Chip in, win-win.',
+        );
+
+        expect(landing.hero.tagline).toBe('Chip in, win-win.');
+        expect(tagline && attr(tagline, 'lang')).toBe('en');
+        const texts = heroElements
+            .filter(element => element.tagName === 'p' || element.tagName === 'h1')
+            .map(element => normalize(text(element)));
+        expect(texts).toEqual(
+            expect.arrayContaining([landing.hero.title, landing.hero.lead, landing.hero.next]),
+        );
     });
 
     test('the header "Open ChipIn" opens the app sign-in', () => {

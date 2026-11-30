@@ -3,8 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { copyTextToClipboard } from 'helpers/clipboard';
-import { buildAndroidChromeIntentUrl } from 'helpers/inAppBrowser';
-import { checkIsPwaInstalled } from 'helpers/pwa';
+import { buildAndroidChromeIntentUrl, type InAppBrowser } from 'helpers/inAppBrowser';
 
 import { AuthButtons } from './AuthButtons';
 
@@ -14,155 +13,159 @@ vi.mock('assets/google-icon.svg?react', () => ({
     default: () => <svg aria-hidden="true" />,
 }));
 
-vi.mock('helpers/pwa', () => ({ checkIsPwaInstalled: vi.fn(() => false) }));
 vi.mock('helpers/clipboard', () => ({ copyTextToClipboard: vi.fn() }));
 
 afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    vi.mocked(checkIsPwaInstalled).mockReset().mockReturnValue(false);
     vi.mocked(copyTextToClipboard).mockReset();
     window.history.replaceState(null, '', '/');
 });
 
-const renderAuthButtons = () => render(<AuthButtons />);
-
-test('keeps Google sign-in and hides the unfinished Apple sign-in button', () => {
-    renderAuthButtons();
-
-    expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Sign in with Apple' })).toBeNull();
-});
-
-test('leaves for Google sign-in once and keeps the button busy while the page unloads', () => {
-    const user = userEvent.setup();
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    renderAuthButtons();
-    const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Sign in with Google' });
-
-    expect(button.disabled).toBe(false);
-
-    return user
-        .click(button)
-        .then(() => {
-            expect(assign).toHaveBeenCalledOnce();
-            // Busy keeps the focus: aria-disabled, not a native disabled.
-            expect(button.getAttribute('aria-disabled')).toBe('true');
-            expect(button.getAttribute('aria-busy')).toBe('true');
-
-            return user.click(button);
-        })
-        .then(() => {
-            expect(assign).toHaveBeenCalledOnce();
-        });
-});
-
-const IOS_INSTAGRAM_UA =
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 307.0.1.24.108 (iPhone14,5; iOS 17_1_2; en_US; en; scale=3.00; 1170x2532; 532277137)';
-const ANDROID_FACEBOOK_UA =
-    'Mozilla/5.0 (Linux; Android 13; Pixel 7 Build/TQ3A.230805.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/116.0.5845.163 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/432.0.0.29.102;]';
-const ANDROID_INSTAGRAM_UA =
-    'Mozilla/5.0 (Linux; Android 13; SM-S918B Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/119.0.6045.163 Mobile Safari/537.36 Instagram 309.0.0.40.113 Android (33/13; 480dpi; 1080x2115; samsung; SM-S918B; dm3q; qcom; en_US; 541635890)';
-const ANDROID_WEBVIEW_UA =
-    'Mozilla/5.0 (Linux; Android 5.1.1; Nexus 5 Build/LMY48B; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/43.0.2357.65 Mobile Safari/537.36';
-const IOS_SAFARI_UA =
-    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.1 Mobile/15E148 Safari/604.1';
-const INVITE_PATH = '/join/abc123?token=inv-tok_9&utm_source=instagram';
+const GOOGLE = 'Continue with Google';
+const EMAIL = 'Continue with email';
+const OPEN = 'Open in browser';
+const COPY = 'Copy link';
 const ANDROID_STEPS =
     /In the app menu \(⋮\), choose Open in Chrome, Open in browser or Open in external browser/;
-const IOS_STEPS = /Open in browser, Open in external browser or Open in Safari/;
+const IOS_STEPS = 'Tap the menu at the top, then Open in browser.';
+const INVITE_PATH = '/join/abc123?token=inv-tok_9&utm_source=instagram';
 
-const mockUserAgent = (userAgent: string) => {
-    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent);
-};
+const ANDROID_FACEBOOK: InAppBrowser = { kind: 'facebook', platform: 'android' };
+const ANDROID_TELEGRAM: InAppBrowser = { kind: 'telegram', platform: 'android' };
+const ANDROID_INSTAGRAM: InAppBrowser = { kind: 'instagram', platform: 'android' };
+const ANDROID_WEBVIEW: InAppBrowser = { kind: 'android-webview', platform: 'android' };
+const IOS_INSTAGRAM: InAppBrowser = { kind: 'instagram', platform: 'ios' };
 
-describe('AUTH-078 in-app browser notice', () => {
-    test('is absent in a normal browser', () => {
-        mockUserAgent(IOS_SAFARI_UA);
+const renderAuthButtons = ({
+    inAppBrowser = null,
+    emailSignInEnabled = false,
+    onEmailSignIn = vi.fn(),
+}: {
+    inAppBrowser?: InAppBrowser | null;
+    emailSignInEnabled?: boolean;
+    onEmailSignIn?: () => void;
+} = {}) =>
+    render(
+        <AuthButtons
+            inAppBrowser={inAppBrowser}
+            emailSignInEnabled={emailSignInEnabled}
+            onEmailSignIn={onEmailSignIn}
+        />,
+    );
+
+const variantOf = (element: HTMLElement) => element.getAttribute('data-variant');
+
+describe('AUTH-079 normal browser', () => {
+    test('offers Continue with Google as a full-width card button and no email row until #710', () => {
         renderAuthButtons();
 
-        expect(screen.queryByText(/Google sign-in does not work/)).toBeNull();
-        expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy();
+        const google = screen.getByRole('button', { name: GOOGLE });
+        expect(variantOf(google)).toBe('secondary');
+        expect(screen.queryByRole('button', { name: EMAIL })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Sign in with Apple' })).toBeNull();
     });
 
-    test('is absent in an installed PWA', () => {
-        mockUserAgent(ANDROID_FACEBOOK_UA);
-        vi.mocked(checkIsPwaInstalled).mockReturnValue(true);
+    test('leaves for Google sign-in once and keeps the button busy while the page unloads', async () => {
+        const user = userEvent.setup();
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
         renderAuthButtons();
+        const button = screen.getByRole<HTMLButtonElement>('button', { name: GOOGLE });
 
-        expect(screen.queryByText(/Google sign-in does not work/)).toBeNull();
+        expect(button.disabled).toBe(false);
+        await user.click(button);
+        expect(assign).toHaveBeenCalledOnce();
+        // Busy keeps the focus: aria-disabled, not a native disabled.
+        expect(button.getAttribute('aria-disabled')).toBe('true');
+        expect(button.getAttribute('aria-busy')).toBe('true');
+
+        await user.click(button);
+        expect(assign).toHaveBeenCalledOnce();
     });
 
-    test('offers Open in Chrome with an intent URL of the current page on Android', () => {
+    test('#710 flag on: Continue with email sits under Google as a secondary button', async () => {
+        const onEmailSignIn = vi.fn();
+        renderAuthButtons({ emailSignInEnabled: true, onEmailSignIn });
+
+        const buttons = screen.getAllByRole('button');
+        expect(buttons.map(button => button.textContent)).toEqual([GOOGLE, EMAIL]);
+        expect(variantOf(screen.getByRole('button', { name: EMAIL }))).toBe('secondary');
+
+        await userEvent.setup().click(screen.getByRole('button', { name: EMAIL }));
+        expect(onEmailSignIn).toHaveBeenCalledOnce();
+    });
+});
+
+describe('AUTH-078 in-app browser actions', () => {
+    test('Android app with an intent: primary Open in browser of the current page, secondary Copy link, no Google', () => {
         window.history.replaceState(null, '', INVITE_PATH);
-        mockUserAgent(ANDROID_FACEBOOK_UA);
-        renderAuthButtons();
+        renderAuthButtons({ inAppBrowser: ANDROID_FACEBOOK });
 
-        expect(screen.getByText(/Google sign-in does not work/)).toBeTruthy();
-        const link = screen.getByRole('link', { name: 'Open in Chrome' });
-        expect(link.getAttribute('href')).toBe(buildAndroidChromeIntentUrl(window.location.href));
-        expect(link.getAttribute('href')).toContain(`${INVITE_PATH}#Intent;`);
+        expect(screen.queryByRole('button', { name: GOOGLE })).toBeNull();
+        const open = screen.getByRole('link', { name: OPEN });
+        expect(variantOf(open)).toBe('primary');
+        expect(open.getAttribute('href')).toBe(buildAndroidChromeIntentUrl(window.location.href));
+        expect(open.getAttribute('href')).toContain(`${INVITE_PATH}#Intent;`);
+        expect(variantOf(screen.getByRole('button', { name: COPY }))).toBe('secondary');
+        expect(screen.queryByText(ANDROID_STEPS)).toBeNull();
+        expect(screen.queryByRole('button', { name: EMAIL })).toBeNull();
+    });
+
+    test.each([
+        ['Telegram', ANDROID_TELEGRAM],
+        ['Instagram', ANDROID_INSTAGRAM],
+    ])('%s on Android also gets a primary Open in browser and a secondary Copy link', (_, app) => {
+        renderAuthButtons({ inAppBrowser: app });
+
+        expect(variantOf(screen.getByRole('link', { name: OPEN }))).toBe('primary');
+        expect(variantOf(screen.getByRole('button', { name: COPY }))).toBe('secondary');
+        expect(screen.queryByRole('button', { name: GOOGLE })).toBeNull();
+    });
+
+    test('a generic Android WebView: the Android menu steps and a primary Copy link', () => {
+        renderAuthButtons({ inAppBrowser: ANDROID_WEBVIEW });
+
+        expect(screen.queryByRole('link', { name: OPEN })).toBeNull();
         expect(screen.getByText(ANDROID_STEPS)).toBeTruthy();
-        expect(screen.queryByText(IOS_STEPS)).toBeNull();
-        expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
-        // The Google button stays in case the detection was wrong.
-        expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy();
+        expect(variantOf(screen.getByRole('button', { name: COPY }))).toBe('primary');
+        expect(screen.queryByRole('button', { name: GOOGLE })).toBeNull();
     });
 
-    test('offers Open in Chrome and the Android menu steps in Instagram on Android', () => {
-        mockUserAgent(ANDROID_INSTAGRAM_UA);
-        renderAuthButtons();
+    test('iOS: the menu steps and a primary Copy link', () => {
+        renderAuthButtons({ inAppBrowser: IOS_INSTAGRAM });
 
-        expect(screen.getByRole('link', { name: 'Open in Chrome' })).toBeTruthy();
-        expect(screen.getByText(ANDROID_STEPS)).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
-    });
-
-    test('shows only the Android menu steps and Copy link in a generic Android WebView', () => {
-        mockUserAgent(ANDROID_WEBVIEW_UA);
-        renderAuthButtons();
-
-        expect(screen.getByText(/Google sign-in does not work/)).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'Open in Chrome' })).toBeNull();
-        expect(screen.getByText(ANDROID_STEPS)).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
-    });
-
-    test('detects the Telegram webview from window.TelegramWebviewProxy with a Safari user agent', () => {
-        mockUserAgent(IOS_SAFARI_UA);
-        Object.defineProperty(window, 'TelegramWebviewProxy', { value: {}, configurable: true });
-
-        try {
-            renderAuthButtons();
-
-            expect(screen.getByText(/Google sign-in does not work/)).toBeTruthy();
-            expect(screen.getByText(IOS_STEPS)).toBeTruthy();
-        } finally {
-            Reflect.deleteProperty(window, 'TelegramWebviewProxy');
-        }
-        expect('TelegramWebviewProxy' in window).toBe(false);
-    });
-
-    test('shows the app-menu steps and Copy link on iOS', () => {
-        mockUserAgent(IOS_INSTAGRAM_UA);
-        renderAuthButtons();
-
-        expect(screen.getByText(/Google sign-in does not work/)).toBeTruthy();
         expect(screen.getByText(IOS_STEPS)).toBeTruthy();
         expect(screen.queryByText(ANDROID_STEPS)).toBeNull();
-        expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'Open in Chrome' })).toBeNull();
+        expect(variantOf(screen.getByRole('button', { name: COPY }))).toBe('primary');
+        expect(screen.queryByRole('link', { name: OPEN })).toBeNull();
+        expect(screen.queryByRole('button', { name: GOOGLE })).toBeNull();
+    });
+
+    test('#710 flag on, Android app: primary Continue with email, tertiary Open in browser', () => {
+        renderAuthButtons({ inAppBrowser: ANDROID_FACEBOOK, emailSignInEnabled: true });
+
+        expect(variantOf(screen.getByRole('button', { name: EMAIL }))).toBe('primary');
+        expect(variantOf(screen.getByRole('link', { name: OPEN }))).toBe('tertiary');
+        expect(screen.queryByRole('button', { name: COPY })).toBeNull();
+        expect(screen.queryByRole('button', { name: GOOGLE })).toBeNull();
+    });
+
+    test('#710 flag on, iOS: primary Continue with email, the steps and a tertiary Copy link', () => {
+        renderAuthButtons({ inAppBrowser: IOS_INSTAGRAM, emailSignInEnabled: true });
+
+        expect(variantOf(screen.getByRole('button', { name: EMAIL }))).toBe('primary');
+        expect(screen.getByText(IOS_STEPS)).toBeTruthy();
+        expect(variantOf(screen.getByRole('button', { name: COPY }))).toBe('tertiary');
     });
 
     test('confirms a copied link', async () => {
         const user = userEvent.setup();
         window.history.replaceState(null, '', INVITE_PATH);
-        mockUserAgent(IOS_INSTAGRAM_UA);
         vi.mocked(copyTextToClipboard).mockResolvedValue('copied');
-        renderAuthButtons();
+        renderAuthButtons({ inAppBrowser: IOS_INSTAGRAM });
 
-        await user.click(screen.getByRole('button', { name: 'Copy link' }));
+        await user.click(screen.getByRole('button', { name: COPY }));
 
         expect(copyTextToClipboard).toHaveBeenCalledWith(window.location.href);
         expect(await screen.findByText(/Link copied/)).toBeTruthy();
@@ -175,11 +178,10 @@ describe('AUTH-078 in-app browser notice', () => {
     ])('shows the full URL as selectable text to copy by hand when %s', async (_, copy) => {
         const user = userEvent.setup();
         window.history.replaceState(null, '', INVITE_PATH);
-        mockUserAgent(IOS_INSTAGRAM_UA);
         vi.mocked(copyTextToClipboard).mockImplementation(copy);
-        renderAuthButtons();
+        renderAuthButtons({ inAppBrowser: ANDROID_FACEBOOK });
 
-        await user.click(screen.getByRole('button', { name: 'Copy link' }));
+        await user.click(screen.getByRole('button', { name: COPY }));
 
         expect(await screen.findByText(/Could not copy the link/)).toBeTruthy();
         const address = screen.getByRole('group', { name: 'Link to this page' });
@@ -190,11 +192,10 @@ describe('AUTH-078 in-app browser notice', () => {
 
     test('announces a repeated copy failure again', async () => {
         const user = userEvent.setup();
-        mockUserAgent(IOS_INSTAGRAM_UA);
         vi.mocked(copyTextToClipboard).mockResolvedValue('unsupported');
-        renderAuthButtons();
+        renderAuthButtons({ inAppBrowser: IOS_INSTAGRAM });
 
-        await user.click(screen.getByRole('button', { name: 'Copy link' }));
+        await user.click(screen.getByRole('button', { name: COPY }));
         expect(await screen.findByText(/Could not copy the link/)).toBeTruthy();
 
         let resolveCopy: (value: 'unsupported') => void = () => undefined;
@@ -203,7 +204,7 @@ describe('AUTH-078 in-app browser notice', () => {
                 resolveCopy = resolve;
             }),
         );
-        await user.click(screen.getByRole('button', { name: 'Copy link' }));
+        await user.click(screen.getByRole('button', { name: COPY }));
         // The live region is cleared while the copy runs, so the same result is spoken again.
         expect(screen.queryByText(/Could not copy the link/)).toBeNull();
 

@@ -9,7 +9,7 @@ import { expect, type Page, type Request, test } from '@playwright/test';
 const APP_SHELL_PATH = '/index.html';
 const PRIVATE_PATH = '/dashboard';
 const UPDATE_TOAST_TEXT = 'New version available';
-const SIGN_IN_BUTTON_NAME = 'Sign in with Google';
+const SIGN_IN_BUTTON_NAME = 'Continue with Google';
 
 interface RegistrationSnapshot {
     scope: string;

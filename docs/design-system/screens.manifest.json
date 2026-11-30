@@ -118,7 +118,7 @@
                 "fixture": "browser.newContext({ userAgent })",
                 "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 Instagram 350.0.0.0"
             },
-            "notes": "InAppBrowserNotice above the Google button (helpers/inAppBrowser.ts)"
+            "notes": "SignInPanel in-app state: InAppBrowserNotice instead of the scene, no Google button, Open in browser leads (helpers/inAppBrowser.ts)"
         },
         {
             "id": "oauth-callback.signing-in",

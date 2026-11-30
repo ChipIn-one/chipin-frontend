@@ -1,100 +1,45 @@
-import { useId, useState } from 'react';
-import { Box, Code, Flex, Text } from '@radix-ui/themes';
-import { CopyIcon, GlobeIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { copyTextToClipboard } from 'helpers/clipboard';
-import {
-    buildAndroidChromeIntentUrl,
-    canOpenInChrome,
-    type InAppBrowser,
-} from 'helpers/inAppBrowser';
+import { cx } from 'helpers/cx';
+import type { InAppBrowserKind } from 'helpers/inAppBrowser';
 
-import { Banner, BannerAction } from 'basics/banner';
+import { Banner } from 'basics/banner';
 
 import styles from './InAppBrowserNotice.module.css';
 
-type CopyState = 'idle' | 'copied' | 'failed';
+/**
+ * App names are brand names, the same in every language; other apps get the generic title.
+ * `facebook` is generic too: the kind covers Facebook and Messenger alike.
+ */
+const APP_NAMES: Partial<Record<InAppBrowserKind, string>> = {
+    telegram: 'Telegram',
+    instagram: 'Instagram',
+};
 
 interface Props {
-    inAppBrowser: InAppBrowser;
+    kind: InAppBrowserKind;
+    /** #710: with email sign-in the body offers email first, otherwise only the browser. */
+    emailSignInEnabled: boolean;
 }
 
 /**
- * AUTH-078: Google sign-in fails inside in-app browsers (`403 disallowed_useragent`), so this
- * notice, shown before the Google button, sends the person to a normal browser: "Open in Chrome"
- * through an `intent://` URL in Android apps known to hand it to the system (Instagram, Facebook,
- * Telegram), the app-menu steps (Android or iOS wording) and "Copy link" everywhere. The page URL
- * already carries the invite token; it only goes to the clipboard, the intent or the manual-copy
- * text on screen, never to logs. An info `Banner` (#1011): a tip, not a failure.
+ * AUTH-078: the one-line notice of the in-app-browser sign-in (board 1 c): Google sign-in does not
+ * work in this app's browser (`403 disallowed_useragent`), so `AuthButtons` offers no Google
+ * button and leads with the way out. A warning `Banner` (#1011) that is part of the screen from
+ * the start, so no live region. A named app's title and the body fit one line at 390 px in EN
+ * and RU; on a narrower screen they wrap rather than cut.
  */
-const InAppBrowserNotice = ({ inAppBrowser }: Props) => {
+const InAppBrowserNotice = ({ kind, emailSignInEnabled }: Props) => {
     const { t } = useTranslation('auth');
-    const [href] = useState(() => window.location.href);
-    const [intentUrl] = useState(() =>
-        canOpenInChrome(inAppBrowser) ? buildAndroidChromeIntentUrl(href) : null,
-    );
-    const [copyState, setCopyState] = useState<CopyState>('idle');
-    const addressLabelId = useId();
-    const instructionsKey =
-        inAppBrowser.platform === 'android'
-            ? 'inAppBrowser.instructionsAndroid'
-            : 'inAppBrowser.instructions';
-
-    const handleCopy = (): void => {
-        // Clear the previous result first so a repeated identical one is announced again.
-        setCopyState('idle');
-        void copyTextToClipboard(href).then(
-            result => setCopyState(result === 'copied' ? 'copied' : 'failed'),
-            () => setCopyState('failed'),
-        );
-    };
+    const appName = APP_NAMES[kind];
+    const title = appName ? t('inApp.title', { app: appName }) : t('inApp.titleGeneric');
 
     return (
-        <Banner variant="info" icon={GlobeIcon} long role="none">
-            <Flex direction="column" gap="2">
-                <Text as="p" size="2">
-                    {t('inAppBrowser.notice')}
-                </Text>
-                <Text as="p" size="2">
-                    {t(instructionsKey)}
-                </Text>
-                <Flex gap="2" wrap="wrap">
-                    {intentUrl ? (
-                        <BannerAction asChild>
-                            <a href={intentUrl}>{t('inAppBrowser.openInChrome')}</a>
-                        </BannerAction>
-                    ) : null}
-                    <BannerAction
-                        leadingIcon={<CopyIcon aria-hidden="true" />}
-                        onClick={handleCopy}
-                    >
-                        {t('inAppBrowser.copyLink')}
-                    </BannerAction>
-                </Flex>
-                <Box role="status" aria-live="polite">
-                    {copyState === 'copied' ? (
-                        <Text as="p" size="2" weight="medium">
-                            {t('inAppBrowser.copied')}
-                        </Text>
-                    ) : null}
-                    {copyState === 'failed' ? (
-                        <Flex direction="column" gap="2">
-                            <Text as="p" size="2" weight="medium">
-                                {t('inAppBrowser.copyFailed')}
-                            </Text>
-                            <Box role="group" aria-labelledby={addressLabelId}>
-                                <Text as="p" size="1" id={addressLabelId}>
-                                    {t('inAppBrowser.linkLabel')}
-                                </Text>
-                                <Code size="2" variant="ghost" className={styles.address}>
-                                    {href}
-                                </Code>
-                            </Box>
-                        </Flex>
-                    ) : null}
-                </Box>
-            </Flex>
+        <Banner variant="warning" role="none">
+            <p className={cx(styles.line, styles.title)}>{title}</p>
+            <p className={styles.line}>
+                {t(emailSignInEnabled ? 'inApp.body' : 'inApp.bodyInterim')}
+            </p>
         </Banner>
     );
 };
