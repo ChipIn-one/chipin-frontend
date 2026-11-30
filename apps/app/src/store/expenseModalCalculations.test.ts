@@ -96,6 +96,52 @@ test('calculates equal, percent, amount, and shares splits', () => {
     });
 });
 
+test('#1012 the split summary gives the remainder, the percent totals and the share count', () => {
+    initializeGroup();
+    const store = useExpenseModalStore.getState();
+
+    store.setSplitMode(EXPENSE_SPLIT_MODES.AMOUNTS);
+    store.setSplitValue(user.id, '30.25');
+    store.setSplitValue(friend.id, '60');
+    expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
+        assignedAmount: 90.25,
+        totalAmount: 100,
+        remainderAmount: 9.75,
+        status: 'under',
+    });
+
+    store.setSplitValue(friend.id, '80');
+    expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
+        remainderAmount: 10.25,
+        status: 'over',
+    });
+
+    store.setSplitMode(EXPENSE_SPLIT_MODES.PERCENT);
+    store.setSplitValue(user.id, '60');
+    store.setSplitValue(friend.id, '45');
+    expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
+        percentStatus: 'over',
+        percentCurrent: 105,
+        percentDifference: 5,
+    });
+
+    store.setSplitValue(friend.id, '40');
+    expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
+        percentStatus: 'exact',
+        percentCurrent: 100,
+        percentDifference: 0,
+    });
+
+    store.setSplitMode(EXPENSE_SPLIT_MODES.SHARES);
+    store.setSplitValue(user.id, '2');
+    store.setSplitValue(friend.id, '3');
+    expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
+        shareCount: 5,
+        remainderAmount: 0,
+        status: 'exact',
+    });
+});
+
 test('builds shares payload from included users only', () => {
     initializeGroup([friend, thirdUser, user]);
     useExpenseModalStore.getState().setSplitMode(EXPENSE_SPLIT_MODES.SHARES);

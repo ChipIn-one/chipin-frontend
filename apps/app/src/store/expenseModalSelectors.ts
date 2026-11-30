@@ -819,15 +819,35 @@ export const selectExpensePayload = (
     };
 };
 
+const getValueStatus = (value: bigint, required: bigint): ExpenseSplitStatus => {
+    if (value === required) {
+        return EXPENSE_SPLIT_STATUSES.EXACT;
+    }
+
+    return value < required ? EXPENSE_SPLIT_STATUSES.UNDER : EXPENSE_SPLIT_STATUSES.OVER;
+};
+
+/**
+ * The split totals for display (the SplitEditor progress line, #1012). `remainderAmount` is what is
+ * left or over (|assigned − total|); the percent and share fields are the entered values of their
+ * mode (not money), meaningful only in that mode.
+ */
 export const selectSplitSummary = (state: ExpenseModalState) => {
     const split = getSplit(state);
+    const { scale, total } = split.values;
+    const requiredPercent = percentTotal(scale);
 
     return {
         assignedAmount: toDisplayNumber(split.assigned),
         totalAmount: toDisplayNumber(split.total),
+        remainderAmount: toDisplayNumber(abs(sub(split.assigned, split.total))),
         status: split.status,
         progressPercent: split.progressPercent,
         yourShareAmount: toDisplayNumber(split.yourShare),
+        percentStatus: getValueStatus(total, requiredPercent),
+        percentCurrent: splitValueToNumber(total, scale),
+        percentDifference: splitValueToNumber(absValue(total - requiredPercent), scale),
+        shareCount: splitValueToNumber(total, scale),
     };
 };
 
