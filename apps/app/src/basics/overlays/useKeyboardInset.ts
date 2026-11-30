@@ -1,9 +1,10 @@
 import { type RefObject, useEffect, useState } from 'react';
 
 /** A focused field inside `container` that brings up the on-screen keyboard. */
-const isTypingIn = (container: HTMLElement | null): boolean => {
-    const active = document.activeElement;
-
+const isTypingIn = (
+    container: HTMLElement | null,
+    active: EventTarget | null = document.activeElement,
+): boolean => {
     return (
         active instanceof HTMLElement &&
         container !== null &&
@@ -27,10 +28,14 @@ const useKeyboardInset = (enabled: boolean, container: RefObject<HTMLElement | n
         if (!viewport) {
             return;
         }
-        const update = () => {
+        // During `focusout` the active element is `body`; the field taking the focus is
+        // `relatedTarget`, so moving to the next field while zoomed keeps the inset.
+        const update = (event?: Event) => {
             if (viewport.scale !== 1) {
+                const focused =
+                    event instanceof FocusEvent ? event.relatedTarget : document.activeElement;
                 // Read at the event: the panel mounts in a portal after this effect ran.
-                if (!isTypingIn(container.current)) {
+                if (!isTypingIn(container.current, focused)) {
                     setInset(0);
                 }
                 return;

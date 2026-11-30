@@ -42,6 +42,7 @@ const renderTask = () =>
             footer={<StickyActionBar primary={<button type="button">{ADD_EXPENSE}</button>} />}
         >
             <input aria-label="Amount" />
+            <input aria-label="Note" />
         </FullScreenTask>,
     );
 
@@ -140,9 +141,15 @@ test('zoomed in, the last inset is kept only while a field in the panel has the 
     });
     expect(panelInset()).toBe(`${KEYBOARD_PX}px`);
 
+    // Moving to the next field while zoomed keeps the inset (focusout sees `body` as active).
+    act(() => {
+        screen.getByRole('textbox', { name: 'Note' }).focus();
+    });
+    expect(panelInset()).toBe(`${KEYBOARD_PX}px`);
+
     // The field is left (the keyboard goes) while still zoomed: back to 0.
     act(() => {
-        field.blur();
+        screen.getByRole('textbox', { name: 'Note' }).blur();
     });
     expect(panelInset()).toBe('0px');
 });
