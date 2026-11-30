@@ -13,15 +13,9 @@
         "displayName": "Александр Иванов",
         "email": "alex@example.com"
     },
-    "balanceBadges": {
-        "amount": "300 USD"
-    },
     "dashboardHeader": {
         "greeting": "Привет, Алекс",
         "overview": "Вот ваша сводка"
-    },
-    "debtAmount": {
-        "amount": "1 200 USD"
     },
     "friendsPage": {
         "currency": "USD",

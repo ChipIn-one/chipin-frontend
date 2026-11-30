@@ -1,0 +1,41 @@
+/* Card (#1012, Comp-Lists board): card surface, radius-card, no border, padding 16. */
+.card {
+    box-sizing: border-box;
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: var(--cp-space-4);
+    border: 0;
+    border-radius: var(--cp-radius-card);
+    background-color: var(--cp-surface-card);
+    color: var(--cp-text-primary);
+    font: var(--cp-type-body);
+    text-align: start;
+    text-decoration: none;
+}
+
+/* The whole card is the target: a 48 touch target, the fills over the card surface. */
+.interactive {
+    min-height: var(--cp-row-height);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Hover only for a pointer that hovers: a touch screen never keeps a stuck hover fill. */
+@media (hover: hover) {
+    .interactive:hover {
+        background-image: linear-gradient(var(--cp-fill-hover), var(--cp-fill-hover));
+    }
+}
+
+.interactive:active {
+    background-image: linear-gradient(var(--cp-fill-pressed), var(--cp-fill-pressed));
+}
+
+/* Inset, as in ListRow: a parent with `overflow: hidden` never clips it. */
+.interactive:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
+}

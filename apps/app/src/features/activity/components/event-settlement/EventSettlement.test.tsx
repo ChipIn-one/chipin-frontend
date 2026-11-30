@@ -198,3 +198,30 @@ test("hides the group badge on the settlement's own group page", () => {
 
     expect(screen.getByText('Vietnam')).toBeTruthy();
 });
+
+test('#1012 the whole card is one link to the activity page when it gets `to`', () => {
+    const event = domainSettlementEvent(
+        createSettlementEvent({ groupId: 'group-1', groupName: 'Vietnam' }),
+    );
+    const { unmount } = render(
+        <MemoryRouter>
+            <EventSettlement event={event} to="/activity/activity-1" />
+        </MemoryRouter>,
+    );
+
+    const links = screen.getAllByRole('link');
+
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute('href')).toBe('/activity/activity-1');
+    expect(links[0]?.textContent).toContain('Ilya Govor');
+
+    unmount();
+    render(
+        <MemoryRouter>
+            <EventSettlement event={event} />
+        </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Ilya Govor')).toBeTruthy();
+});

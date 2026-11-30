@@ -48,7 +48,10 @@
     "balances": {
         "youOwe": "Вы должны",
         "youAreOwed": "Вам должны",
-        "settledUp": "Долгов нет"
+        "settledUp": "Долгов нет",
+        "owedOverall": "вам должны в сумме",
+        "oweOverall": "вы должны в сумме",
+        "settledOverall": "долгов нет"
     },
     "header": {
         "signIn": "Войти",

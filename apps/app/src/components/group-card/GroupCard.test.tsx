@@ -92,13 +92,12 @@ test('uses the group cover only for the avatar', () => {
 });
 
 test('shows the same dense selection outline for the card', () => {
-    const { container } = renderCard(createModel(), true);
-    const card = container.querySelector('[data-interactive-card]');
+    renderCard(createModel(), true);
+    // The whole card is the link (#1012 Card); the 2px outline lives in GroupCard.module.css.
+    const card = screen.getByRole('link');
 
-    expect(card).toBeTruthy();
-    // The 2px outline itself lives in GroupCard.module.css (jsdom applies no CSS Modules).
-    expect(card?.getAttribute('data-selected')).toBe('true');
-    expect(screen.getByRole('link').getAttribute('aria-current')).toBe('page');
+    expect(card.getAttribute('data-selected')).toBe('true');
+    expect(card.getAttribute('aria-current')).toBe('page');
 });
 
 test('renders the card without cover layers when the API cover is null', () => {

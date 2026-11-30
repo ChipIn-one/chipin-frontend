@@ -258,7 +258,9 @@
             "title": "Участники · {{count}}",
             "you": "Вы",
             "invitePeople": "Пригласить людей"
-        }
+        },
+        "balanceLabel": "В группе {{name}}",
+        "balanceRegion": "Ваш баланс в группе {{name}}"
     },
     "leaveModal": {
         "confirm": "Вы уверены, что хотите покинуть эту группу?",

@@ -6,7 +6,7 @@ import { buildGroupInviteLink } from 'helpers/url';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { selectMemberBalancePartition } from 'store/groupsSelectors';
 
-import { BalanceSummaryText } from 'basics/BalanceSummaryText';
+import { BalanceText } from 'basics/balance-text';
 import { Button } from 'basics/buttons';
 import { NoGroupMembersEmptyState } from 'basics/empty-states';
 import { List } from 'basics/list';
@@ -52,13 +52,7 @@ const GroupBalancesTab = ({ group, showInviteOnboarding }: Props) => {
                     key={member.user.id}
                     user={member.user}
                     isOwner={member.user.id === group.creator.id}
-                    description={
-                        <BalanceSummaryText
-                            balances={selectMemberBalancePartition(member)}
-                            size="1"
-                            align="left"
-                        />
-                    }
+                    description={<BalanceText {...selectMemberBalancePartition(member)} />}
                     trailing={
                         <SettleUpModal source="group" group={group} memberId={member.user.id} />
                     }

@@ -2,8 +2,6 @@ import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { ActivityEvent as ActivityEventModel } from 'entities/activity';
 import { buildActivitySubeventsRoute } from 'helpers/url';
 
-import { InteractiveCard } from 'components/interactive-card/InteractiveCard';
-
 import { EventExpense } from '../event-expense';
 import { EventExpenseTransferred } from '../event-expense-transferred';
 import { EventMemberKicked } from '../event-member-kicked';
@@ -30,17 +28,17 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
         case ACTIVITY_ACTIONS.EXPENSE_CREATED:
         case ACTIVITY_ACTIONS.EXPENSE_UPDATED:
         case ACTIVITY_ACTIONS.EXPENSE_REVERSED: {
-            const expenseCard = <EventExpense event={event} />;
             const activityId = parentActivityId ?? event.parentActivityId ?? event.id;
-
-            return isNavigable &&
+            const isLinked =
+                isNavigable &&
                 (event.action === ACTIVITY_ACTIONS.EXPENSE_CREATED ||
-                    event.action === ACTIVITY_ACTIONS.EXPENSE_UPDATED) ? (
-                <InteractiveCard to={buildActivitySubeventsRoute(activityId)}>
-                    {expenseCard}
-                </InteractiveCard>
-            ) : (
-                expenseCard
+                    event.action === ACTIVITY_ACTIONS.EXPENSE_UPDATED);
+
+            return (
+                <EventExpense
+                    event={event}
+                    to={isLinked ? buildActivitySubeventsRoute(activityId) : undefined}
+                />
             );
         }
         case ACTIVITY_ACTIONS.EXPENSE_TRANSFERRED_FROM:
@@ -48,14 +46,17 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
             return <EventExpenseTransferred event={event} />;
         case ACTIVITY_ACTIONS.SETTLEMENT_CREATED:
         case ACTIVITY_ACTIONS.SETTLEMENT_REVERSED: {
-            const settlementCard = <EventSettlement event={event} />;
+            const isLinked = isNavigable && event.action === ACTIVITY_ACTIONS.SETTLEMENT_CREATED;
 
-            return isNavigable && event.action === ACTIVITY_ACTIONS.SETTLEMENT_CREATED ? (
-                <InteractiveCard to={buildActivitySubeventsRoute(parentActivityId ?? event.id)}>
-                    {settlementCard}
-                </InteractiveCard>
-            ) : (
-                settlementCard
+            return (
+                <EventSettlement
+                    event={event}
+                    to={
+                        isLinked
+                            ? buildActivitySubeventsRoute(parentActivityId ?? event.id)
+                            : undefined
+                    }
+                />
             );
         }
         case ACTIVITY_ACTIONS.MEMBER_JOINED:

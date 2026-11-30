@@ -24,16 +24,6 @@
       "count": 1
     }
   },
-  "apps/app/src/basics/DebtAmount.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/OwedStatusText.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/basics/buttons/CopyButton.tsx": {
     "import-x/no-default-export": {
       "count": 1
@@ -110,26 +100,6 @@
     },
     "@typescript-eslint/no-unsafe-member-access": {
       "count": 2
-    }
-  },
-  "apps/app/src/components/summary-debt-cards/OwedToYouCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/summary-debt-cards/SummaryDebtCards.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/summary-debt-cards/TotalBalanceCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/summary-debt-cards/YouOweCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
     }
   },
   "apps/app/src/features/activity/ActivitySidebar.tsx": {
@@ -266,11 +236,6 @@
     }
   },
   "apps/app/src/pages/group-page/components/GroupInviteEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/group-page/components/GroupSummary.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }

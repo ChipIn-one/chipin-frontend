@@ -5,7 +5,8 @@ import { normalizeApiMoneyAmount } from './numbers';
 export type BalanceDirection = 'owed' | 'owe' | 'settled';
 
 // The sign rule of `displaySign` (entities/balance `balanceDirection`) for the number-based
-// `basics/DebtAmount`, which cannot import entities; settled only at zero after scale-4 rounding.
+// basics (`BalanceSummaryCard`), which cannot import entities; settled only at zero after scale-4
+// rounding.
 export const getBalanceDirection = (netBalance: number): BalanceDirection => {
     const normalized = normalizeApiMoneyAmount(netBalance);
 

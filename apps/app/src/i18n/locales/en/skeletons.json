@@ -13,15 +13,9 @@
         "displayName": "Jordan Lee",
         "email": "jordan@example.com"
     },
-    "balanceBadges": {
-        "amount": "300 USD"
-    },
     "dashboardHeader": {
         "greeting": "Hi, Jordan",
         "overview": "Here's your summary"
-    },
-    "debtAmount": {
-        "amount": "1,200 USD"
     },
     "friendsPage": {
         "currency": "USD",

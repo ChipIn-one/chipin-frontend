@@ -154,7 +154,7 @@ const GroupPage = () => {
             isCoverLoading={isGroupDataLoading}
         >
             <Box display={{ initial: 'block', sm: 'none' }} mb="4">
-                <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} />
+                <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} variant="header" />
             </Box>
 
             <GroupTabsContent

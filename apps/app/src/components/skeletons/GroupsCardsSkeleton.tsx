@@ -1,9 +1,10 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Card, Flex, Skeleton, Text } from '@radix-ui/themes';
+import { Avatar, Flex, Skeleton, Text } from '@radix-ui/themes';
 import { PlusIcon, SearchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Button, IconButton } from 'basics/buttons';
+import { Card } from 'basics/card';
 
 const SKELETON_COUNT = 3;
 
@@ -54,7 +55,7 @@ export const GroupsCardsSkeleton = ({ label }: Props) => {
             </Flex>
 
             {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-                <Card key={index} size="1">
+                <Card key={index}>
                     <Flex gap="3" align="center" justify="between">
                         <Skeleton>
                             <Avatar size="4" fallback="•" />
