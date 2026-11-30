@@ -4,13 +4,13 @@
 
 ## Purpose
 
-A gray badge naming the group of a ledger entry, or "Direct" for an entry between friends;
-hidden on that group's own page.
+The neutral [Badge](badge.md) preset naming the group of a ledger entry, or "Direct"
+for an entry between friends; hidden on that group's own page.
 
 ## When to use
 
 - In activity and ledger rows that can mix groups and direct entries.
-- Not for roles: use [GroupRoleBadge](group-role-badge.md).
+- Not for roles: a role is a [Badge](badge.md) ("Owner", "You") in `MemberRow`.
 
 ## Props
 
@@ -30,7 +30,7 @@ caller passes its route `groupId` (`useParams`), which is `undefined` off group 
 
 - Default: mandatory; group name (truncated) or "Direct".
 - Empty: on the entry's own group page renders `null`.
-- Loading: n/a; skeletons draw a gray badge placeholder (`skeletons:activityFeed.scope`).
+- Loading: n/a; skeletons draw a neutral `Badge` in a Radix `Skeleton` (`skeletons:activityFeed.scope`).
 - Error, disabled: n/a.
 
 ## Accessibility and i18n

@@ -52,12 +52,18 @@ test('a group row is a link named by the group, with the viewer’s balance', ()
     expect(toneOf('You are owed')).toBe('owed');
 });
 
-test('a member row has a neutral owner badge and the "You" badge', () => {
+test('a member row has the neutral "Owner" and "You" badge presets (#1013)', () => {
     renderRows(<MemberRow user={{ displayName: 'Alex' }} isOwner isCurrentUser />);
 
-    const owner = screen.getByText('Owner');
-    expect(owner.getAttribute('data-accent-color')).toBe('gray');
-    expect(screen.getByText('You')).toBeTruthy();
+    expect(screen.getByText('Owner').dataset.variant).toBe('neutral');
+    expect(screen.getByText('You').dataset.variant).toBe('neutral');
+});
+
+test('a member row has no role badge for a member who is not the owner', () => {
+    renderRows(<MemberRow user={{ displayName: 'Alex' }} />);
+
+    expect(screen.queryByText('Owner')).toBeNull();
+    expect(screen.queryByText('You')).toBeNull();
 });
 
 test('a payment and an expense without the viewer use text colours, not debt colours', () => {

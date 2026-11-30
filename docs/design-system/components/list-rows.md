@@ -43,7 +43,7 @@ control never sits inside a link or a button, so the types make a row with contr
   `--cp-debt-*` colour and the words `common:balances.*`; the sign comes from
   `getBalanceDirection`, the number is absolute and whole (`Amount` default type, 2 decimals, no
   K/M abbreviation).
-- `MemberRow` draws the owner badge with [`GroupRoleBadge`](group-role-badge.md) (neutral soft).
+- `MemberRow` draws the "Owner" and "You" badges as the neutral [Badge](badge.md) preset.
 
 ## States
 

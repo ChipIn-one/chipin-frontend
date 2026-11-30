@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge, Flex, Text, VisuallyHidden } from '@radix-ui/themes';
+import { Flex, Text, VisuallyHidden } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { GROUP_NET_CONVERSION_STATES } from 'constants/groups';
@@ -8,6 +8,7 @@ import type { GroupCardViewModel } from 'store/groupsSelectors';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
 import { Avatar } from 'basics/avatar';
+import { Badge } from 'basics/badges';
 import { Card } from 'basics/card';
 import { Amount } from 'basics/numbers';
 
@@ -52,7 +53,7 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
         model.sourceCurrencyBalance.currency !== model.netCurrency
     ) {
         secondaryBadge = (
-            <Badge color={PROP_COLOR.neutral} size="1" variant="soft">
+            <Badge>
                 <Amount
                     value={model.sourceCurrencyBalance.netBalance}
                     tokenCode={model.sourceCurrencyBalance.currency}
@@ -63,9 +64,7 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
         );
     } else if (!model.isSettled && model.activeCurrencyCount > 1) {
         secondaryBadge = (
-            <Badge color={PROP_COLOR.neutral} size="1" variant="soft">
-                {t('groupsCard.currencies', { count: model.activeCurrencyCount })}
-            </Badge>
+            <Badge>{t('groupsCard.currencies', { count: model.activeCurrencyCount })}</Badge>
         );
     }
 
@@ -96,9 +95,7 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
                 </Flex>
                 <Flex direction="column" align="end" gap="1" flexShrink="0" maxWidth="48%">
                     {model.isSettled ? (
-                        <Badge color={PROP_COLOR.neutral} size="1" variant="soft">
-                            {t('groupsCard.settled')}
-                        </Badge>
+                        <Badge>{t('groupsCard.settled')}</Badge>
                     ) : (
                         <>
                             <Text

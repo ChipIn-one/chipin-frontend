@@ -11,7 +11,6 @@ import {
     NoGroupMembersEmptyState,
     NoGroupsEmptyState,
 } from './empty-states';
-import { GroupRoleBadge } from './GroupRoleBadge';
 import { Image } from './Image';
 import { Amount } from './numbers';
 import { PageLoader } from './PageLoader';
@@ -25,7 +24,6 @@ export {
     BackgroundBox,
     ChipInLoader,
     EmptyState,
-    GroupRoleBadge,
     Image,
     LedgerScopeBadge,
     NoActivityEmptyState,

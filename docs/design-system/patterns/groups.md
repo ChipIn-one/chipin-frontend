@@ -1,7 +1,7 @@
 # Groups: avatars, members, roles and group cards
 
 How people and groups look on every screen. Paths are inside `apps/app/src`; check
-[components.md](../components.md) for the full registry. Component cards: [Avatar and AvatarStack](../components/avatar.md), [GroupRoleBadge](../components/group-role-badge.md).
+[components.md](../components.md) for the full registry. Component cards: [Avatar and AvatarStack](../components/avatar.md), [Badge](../components/badge.md).
 
 ## Avatars
 
@@ -26,15 +26,15 @@ How people and groups look on every screen. Paths are inside `apps/app/src`; che
 
 ## Roles
 
-- `GroupRoleBadge` (`basics`) is the only role badge: a neutral soft "Owner" badge for the owner
-  (approved #1008 design), nothing for other members; `MemberRow` draws it after the name. Do not
+- A role is the neutral [Badge](../components/badge.md) preset (#1013): "Owner" for the owner,
+  "You" for the viewer, nothing for other members; `MemberRow` draws them after the name. Do not
   add a "Member" badge.
 - The badge sits right after the display name in member rows (members, balances and settings tabs
   of the group page). It only labels; it is not a permission check.
 
 Those three tabs (`GroupMembersTab`, `GroupBalancesTab`, `GroupSettingsTab` in
 `pages/group-page/components`) render `MemberRow` ([list-rows.md](../components/list-rows.md)),
-which draws `Avatar` and `GroupRoleBadge` (#1008).
+which draws `Avatar` and the role badges (#1008, #1013).
 
 ## Group card: fixed order
 
@@ -45,8 +45,8 @@ shows one group in this order, left to right, on every screen:
 2. Name (size `3`, bold, truncated) with the member count below it (size `1`, gray).
 3. Balance, right-aligned: the net amount through `Amount` with its currency and debt color, a
    `~` prefix when converted, and the direction in words for screen readers
-   ([money.md](money.md#direction-in-words-and-color-together)). Settled groups show a gray
-   "Settled" badge instead. A second gray badge gives the source currency amount or the number of
+   ([money.md](money.md#direction-in-words-and-color-together)). Settled groups show a neutral
+   "Settled" `Badge` instead. A second neutral `Badge` gives the source currency amount or the number of
    currencies.
 
 Rules:
@@ -75,6 +75,6 @@ A card that opens something is the ChipIn [Card](../components/card.md) as the t
 
 - An avatar stack outside `AvatarStack`, a user or group picture outside `Avatar`, or an avatar
   size other than 24 / 32 / 40 / 64.
-- A role badge other than `GroupRoleBadge`.
+- A badge that is not a `Badge` preset, or a badge in another size.
 - A group row that is not `GroupCard`, or a `GroupCard` with its slots reordered.
 - A new clickable card that is not `Card as="link"` or `Card as="button"`.
