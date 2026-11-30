@@ -1,4 +1,7 @@
-/* The amount block of Settle up (#1009, Flow-SettleUp boards b, b2, b3): currency, field, presets. */
+/*
+ * The amount block of Settle up (#1009, Flow-SettleUp boards b, b2, b3): the field (its currency
+ * chip opens the picker), presets.
+ */
 .root {
     display: flex;
     flex-direction: column;

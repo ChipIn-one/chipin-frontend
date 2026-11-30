@@ -91,6 +91,13 @@ export interface ExpenseModalState {
      * explanation of the first blocker follows the input. False again on every open and reset.
      */
     isSubmitAttempted: boolean;
+    /**
+     * KB EXP-064: the amount error appeared as the focus left the amount input for a button or
+     * nothing (the press of the primary blurs it first), so its alert was just announced. That
+     * press leaves the focus where it is (moving it back would read the error twice). Transient:
+     * not saved with the draft; false again on open, close, reset and every initialize.
+     */
+    isAmountErrorAnnouncedOnBlur: boolean;
 }
 
 /**
@@ -99,7 +106,7 @@ export interface ExpenseModalState {
  */
 export type ExpenseModalDraft = Omit<
     ExpenseModalState,
-    'isOpened' | 'source' | 'isSubmitAttempted'
+    'isOpened' | 'source' | 'isSubmitAttempted' | 'isAmountErrorAnnouncedOnBlur'
 > & {
     source: ExpenseModalSource | null;
 };
@@ -150,6 +157,8 @@ interface ExpenseModalActions {
     setAmount: (amount: string) => void;
     /** KB EXP-064: a press of the primary that the first blocking condition stopped. */
     attemptSubmit: () => void;
+    /** The amount input's blur showed its error (`true`), or the focus came back to it (`false`). */
+    setAmountErrorAnnouncedOnBlur: (isAnnounced: boolean) => void;
     setDate: (date: number) => void;
     setCurrency: (currency: string) => void;
     setCategory: (category: string) => void;

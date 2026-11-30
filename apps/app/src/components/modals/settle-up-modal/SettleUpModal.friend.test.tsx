@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -65,6 +65,9 @@ const remainingHint = () => {
     const hint = screen.getByText(REMAINING_HINT, { exact: false });
     return hint.closest('[id]') ?? hint;
 };
+
+// The amount field's currency chip: a button opening the picker of the debt currencies (#1009).
+const currencyChip = () => screen.getByRole('button', { name: 'field.amount.currency' });
 
 // With no amount that can be sent the primary keeps the plain verb ("Record payment").
 const recordWithoutAmount = () =>
@@ -318,8 +321,8 @@ test('updates the amount, context, and remaining debt when the currency changes'
     );
 
     return user
-        .click(screen.getByRole('combobox'))
-        .then(() => user.click(screen.getByRole('option', { name: 'EUR' })))
+        .click(currencyChip())
+        .then(() => user.click(screen.getByRole('button', { name: 'currencies:EUR' })))
         .then(() => {
             expect(screen.getByRole('textbox')).toHaveProperty('value', '30');
             expect(
@@ -501,6 +504,46 @@ test('#1009 arrow keys keep the focus in the presets; Enter or Space on Other am
     expect(document.activeElement).toBe(input);
 });
 
+test('#1009 Other amount picked by a click alone focuses the field', () => {
+    renderFriendSettleUp(undefined, [balance('-45')]);
+
+    const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
+
+    // No pointerdown or key first: the value change itself moves the focus.
+    fireEvent.click(preset('otherAmount'));
+
+    expect(preset('otherAmount').getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(input);
+});
+
+test('#1009 with one currency the chip is static; with more it opens their picker and a pick resets to Full', async () => {
+    const user = userEvent.setup();
+    const view = renderFriendSettleUp(undefined, [balance('-45')]);
+
+    expect(screen.queryByRole('button', { name: 'field.amount.currency' })).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    view.unmount();
+
+    renderFriendSettleUp(undefined, [balance('-100', 'USD'), balance('-30', 'EUR')]);
+
+    const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
+
+    // The separate currency picker row is gone: the chip is the only entry.
+    expect(screen.queryByRole('combobox')).toBeNull();
+    await user.click(preset('half'));
+    expect(input).toHaveProperty('value', '50');
+
+    await user.click(currencyChip());
+    expect(currencyChip().getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: 'currencies:USD' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'currencies:EUR' }));
+
+    expect(input).toHaveProperty('value', '30');
+    expect(preset('full').getAttribute('aria-checked')).toBe('true');
+    expect(currencyChip().textContent).toContain('EUR');
+    expect(document.activeElement).toBe(currencyChip());
+});
+
 test('#1009 typing an amount picks Other amount', async () => {
     const user = userEvent.setup();
 
@@ -660,9 +703,9 @@ test('resets a quick-picked amount to the full debt when the currency changes', 
         .click(preset('half'))
         .then(() => {
             expect(input).toHaveProperty('value', '50');
-            return user.click(screen.getByRole('combobox'));
+            return user.click(currencyChip());
         })
-        .then(() => user.click(screen.getByRole('option', { name: 'EUR' })))
+        .then(() => user.click(screen.getByRole('button', { name: 'currencies:EUR' })))
         .then(() => {
             expect(input).toHaveProperty('value', '30');
             expect(preset('full').getAttribute('aria-checked')).toBe('true');

@@ -776,6 +776,102 @@ test('#1009 a failed cover upload on Edit shows in the field; Try again re-runs 
         expect(uploadGroupCover).toHaveBeenCalledTimes(2);
         expect(screen.queryByRole('dialog')).toBeNull();
     });
+    // The details were saved by the first press: Try again re-runs only the upload.
+    expect(updateGroup).toHaveBeenCalledOnce();
+});
+
+test('#1009 Edit: Try again after the details changed since the saved update runs the full save', async () => {
+    const interaction = userEvent.setup();
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    updateGroup.mockImplementation((_groupId, body) =>
+        Promise.resolve({ ...group, ...(body as Partial<Group>) }),
+    );
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...group, coverUrl: 'https://cdn/new.webp' });
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+    expect(updateGroup).toHaveBeenCalledOnce();
+
+    await interaction.type(screen.getByPlaceholderText('modal.fields.namePlaceholder'), '!');
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(updateGroup).toHaveBeenCalledTimes(2);
+    expect(updateGroup).toHaveBeenLastCalledWith(group.id, {
+        name: `${group.name}!`,
+        description: group.description,
+    });
+});
+
+test('#1009 Create: Try again in the cover field uploads again without creating the group twice', async () => {
+    const interaction = userEvent.setup();
+    const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    createGroup.mockResolvedValue(createdGroup);
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...createdGroup, coverUrl: 'https://cdn/new.webp' });
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.type(
+        screen.getByPlaceholderText('modal.fields.namePlaceholder'),
+        createdGroup.name,
+    );
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(createGroup).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+});
+
+test('#1009 Create: with the group created and no cover file left, the primary only finishes', async () => {
+    const interaction = userEvent.setup({ applyAccept: false });
+    const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    createGroup.mockResolvedValue(createdGroup);
+    uploadGroupCover.mockRejectedValueOnce(new Error('Cover upload failed'));
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.type(
+        screen.getByPlaceholderText('modal.fields.namePlaceholder'),
+        createdGroup.name,
+    );
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'modal.cover.retry' })).toBeTruthy();
+    });
+
+    // A rejected pick drops the file: nothing is left to retry.
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.gif', { type: 'image/gif' }));
+    expect(screen.queryByRole('button', { name: 'modal.cover.retry' })).toBeNull();
+
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.close' }));
+    await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(createGroup).toHaveBeenCalledOnce();
+    expect(uploadGroupCover).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
 });
 
 // An update refused before it is sent (offline, or signed out meanwhile): saved in the modal.

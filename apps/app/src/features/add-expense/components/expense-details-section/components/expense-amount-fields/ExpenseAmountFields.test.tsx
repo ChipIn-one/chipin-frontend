@@ -1,8 +1,12 @@
+import { Theme } from '@radix-ui/themes';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
 
+import { currencyRatesKeys } from 'entities/currency-rates';
 import { i18n } from 'i18n';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 
 import { ExpenseAmountFields } from './ExpenseAmountFields';
 
@@ -174,4 +178,40 @@ test('#966 EXP-064 leaves another first blocker off the amount field', () => {
     expect(screen.queryByText(i18n.t('group:expenses.modal.submitFeedback.amount'))).toBeNull();
     expect(amountInput().getAttribute('aria-invalid')).toBeNull();
     expect(amountInput().getAttribute('aria-describedby')).toBeNull();
+});
+
+test('#1009 the currency chip opens the currency picker and a pick sets the expense currency', async () => {
+    const user = userEvent.setup();
+    const client = createTestQueryClient();
+
+    client.setQueryData(currencyRatesKeys.all, {
+        base: 'USD',
+        timestamp: 1,
+        fetchedAt: 1,
+        stale: false,
+        rates: { USD: '1', EUR: '0.9' },
+    });
+    renderWithQueryClient(
+        <Theme>
+            <ExpenseAmountFields />
+        </Theme>,
+        client,
+    );
+
+    const chip = screen.getByRole('button', {
+        name: i18n.t('common:field.amount.currency', { code: 'USD' }),
+    });
+
+    await user.click(chip);
+    expect(chip.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByPlaceholderText(i18n.t('currencies:searchPlaceholder'))).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: i18n.t('currencies:EUR') }));
+
+    expect(useExpenseModalStore.getState().currency).toBe('EUR');
+    expect(useExpenseModalStore.getState().isCurrencyManuallyEdited).toBe(true);
+    const eurChip = screen.getByRole('button', {
+        name: i18n.t('common:field.amount.currency', { code: 'EUR' }),
+    });
+    expect(document.activeElement).toBe(eurChip);
 });

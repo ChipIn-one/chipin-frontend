@@ -26,6 +26,13 @@ interface Props {
     onDirtyChange: (isDirty: boolean) => void;
 }
 
+/** The group as the last successful update returned it, with the details that update sent. */
+interface SavedUpdate {
+    group: Group;
+    name: string;
+    description: string;
+}
+
 const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) => {
     const { t } = useTranslation('group');
     const { updateGroup, isPending: isUpdatingGroup } = useUpdateGroup();
@@ -33,6 +40,8 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
     const isSaving = isUpdatingGroup || isUploadingCover;
     const [inputName, setInputName] = useState(editedGroup.name);
     const [inputDescription, setInputDescription] = useState(editedGroup.description ?? '');
+    // Kept after the details were saved but the cover upload failed: Try again uploads only.
+    const [savedUpdate, setSavedUpdate] = useState<SavedUpdate>();
     const {
         coverPreviewUrl,
         selectedCoverFile,
@@ -96,6 +105,14 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
             groupName: normalizedGroupName,
             groupDescription: normalizedDescription,
         })
+            .then(savedGroup => {
+                setSavedUpdate({
+                    group: savedGroup,
+                    name: normalizedGroupName,
+                    description: normalizedDescription,
+                });
+                return savedGroup;
+            })
             .catch((error: unknown) => {
                 toastGroupWriteError(error, t('toasts:group.updateError'));
                 console.error('Error updating group:', error);
@@ -105,6 +122,24 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
             .then(onSaveSuccess, () => {
                 // The request stages already show the error and keep the form open.
             });
+    };
+
+    // Try again on the cover: with the details as the successful update saved them, only the
+    // upload runs again; details changed since then go through the full save.
+    const onRetryUpload = () => {
+        const isSavedUpdateCurrent =
+            savedUpdate !== undefined &&
+            savedUpdate.name === inputName.trim() &&
+            savedUpdate.description === inputDescription.trim();
+
+        if (!isSavedUpdateCurrent) {
+            onClickSave();
+            return;
+        }
+
+        uploadSelectedCover(savedUpdate.group).then(onSaveSuccess, () => {
+            // The upload stage already shows the error and keeps the form open.
+        });
     };
 
     const coverUrl = coverPreviewUrl ?? editedGroup.coverUrl;
@@ -119,7 +154,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                         isUploadingCover={isUploadingCover}
                         uploadProgress={uploadProgress}
                         uploadError={uploadError}
-                        onRetryUpload={onClickSave}
+                        onRetryUpload={onRetryUpload}
                         onFileSelect={selectCoverFile}
                         // A picked file can be dropped; the API has no delete for a saved cover.
                         onRemove={selectedCoverFile ? clearCoverFile : undefined}

@@ -116,6 +116,13 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         });
     };
 
+    // Once the group exists the primary retries the picked cover; with no file left (a rejected
+    // pick drops it) it only finishes: closes and opens the group.
+    const createdPrimaryLabel = selectedCoverFile
+        ? t('modal.cover.retry')
+        : t('common:buttons.close');
+    const primaryLabel = isGroupCreated ? createdPrimaryLabel : t('common:buttons.createGroup');
+
     return (
         <>
             <OverlayScroll>
@@ -128,7 +135,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         uploadError={uploadError}
                         onRetryUpload={onClickSave}
                         onFileSelect={selectCoverFile}
-                        // Once the group exists the primary retries the cover: nothing to remove.
+                        // Once the group exists its cover is retried or replaced: nothing to remove.
                         onRemove={isGroupCreated ? undefined : clearCoverFile}
                     />
 
@@ -151,7 +158,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         loading={isSaving}
                         onClick={onClickSave}
                     >
-                        {isGroupCreated ? t('modal.cover.retry') : t('common:buttons.createGroup')}
+                        {primaryLabel}
                     </Button>
                 }
             />

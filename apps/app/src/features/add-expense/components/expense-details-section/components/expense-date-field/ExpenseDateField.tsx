@@ -7,7 +7,8 @@ import { DateField } from 'basics/field';
 
 /**
  * The business date of an expense (#1009): a `DateField` whose calendar opens in a Sheet. The
- * store keeps a Unix time in seconds; picking a day keeps the stored time of day.
+ * store keeps a Unix time in seconds; picking a day keeps the stored time of day, clamped to now
+ * on today so the timestamp is never in the future.
  */
 const ExpenseDateField = () => {
     const { t } = useTranslation('group');
@@ -20,7 +21,9 @@ const ExpenseDateField = () => {
         const next = new Date(value);
 
         next.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
-        setDate(Math.floor(next.getTime() / 1000));
+        // Today with a kept time of day later than now (an expense edited the next morning):
+        // now, never a future timestamp.
+        setDate(Math.floor(Math.min(next.getTime(), Date.now()) / 1000));
     };
 
     return (

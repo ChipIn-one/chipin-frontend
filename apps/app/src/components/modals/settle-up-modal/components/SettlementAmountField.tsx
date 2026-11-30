@@ -1,10 +1,4 @@
-import {
-    type FocusEvent,
-    type KeyboardEvent,
-    type MouseEvent,
-    type ReactNode,
-    useRef,
-} from 'react';
+import { type FocusEvent, type MouseEvent, type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { legacyAmountFromMoney } from 'entities/balance';
@@ -13,7 +7,8 @@ import { minorUnits, type Money } from 'shared/money';
 import { Amount } from 'basics';
 import { AmountField } from 'basics/field';
 import { SegmentedControl } from 'basics/SegmentedControl';
-import { Select, type SelectItem } from 'basics/Select';
+import type { SelectItem } from 'basics/Select';
+import { SearchSelect } from 'components/search-select';
 
 import styles from './SettlementAmountField.module.css';
 
@@ -53,10 +48,11 @@ const renderAmount = (money: Money) => (
 
 /**
  * The Settle up amount (#1009): the hero AmountField with the debt as its maximum, then the
- * Full / Half / Other amount SegmentedControl. Full and Half fill the field; Other amount picked by
- * a pointer, Enter or Space focuses it with its text selected (an arrow key only moves the
- * selection, keeping the focus in the radio group), and typing in it also picks Other amount
- * (Flow-SettleUp-Phone b2).
+ * Full / Half / Other amount SegmentedControl. Full and Half fill the field; picking Other amount
+ * (a pointer, Enter or Space; arrow keys only move the focus through the radio group, never the
+ * value) focuses the field with its text selected, and typing in it also picks Other amount
+ * (Flow-SettleUp-Phone b2). With debts in more than one currency the currency chip opens the
+ * picker of those currencies; with one it is static.
  */
 const SettlementAmountField = ({
     amount,
@@ -69,12 +65,10 @@ const SettlementAmountField = ({
     onPresetChange,
     onCurrencyChange,
 }: Props) => {
-    const { t } = useTranslation(['friends', 'common']);
+    const { t } = useTranslation(['friends', 'common', 'currencies']);
     const inputRef = useRef<HTMLInputElement>(null);
     // The first click after focus would otherwise move the caret and drop the focus selection.
     const isSelectOnClickPending = useRef(false);
-    // A pointer, Enter or Space picks a preset; an arrow key only moves through the radio group.
-    const isPresetActivation = useRef(false);
 
     const onAmountFocus = (event: FocusEvent<HTMLInputElement>) => {
         isSelectOnClickPending.current = true;
@@ -104,36 +98,23 @@ const SettlementAmountField = ({
             return;
         }
         onPresetChange(value);
-        const isActivation = isPresetActivation.current;
 
-        isPresetActivation.current = false;
-
-        if (value === SETTLEMENT_PRESETS.OTHER && isActivation) {
-            // Focusing selects the amount (onAmountFocus), so typing replaces it.
+        // Only a pick changes the value (an arrow key moves the focus, not the selection), so
+        // Other amount always focuses the field. Focusing selects the amount (onAmountFocus), so
+        // typing replaces it.
+        if (value === SETTLEMENT_PRESETS.OTHER) {
             inputRef.current?.focus();
         }
     };
 
-    const onPresetPointerDown = () => {
-        isPresetActivation.current = true;
-    };
-
-    const onPresetKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-        isPresetActivation.current = event.key === 'Enter' || event.key === ' ';
-    };
+    const currencyPickerItems = currencyItems.map(({ value }) => ({
+        value,
+        label: t(`currencies:${value}`),
+        searchFields: [value, t(`currencies:${value}`)],
+    }));
 
     return (
         <div className={styles.root}>
-            {currencyItems.length > 1 && (
-                <Select
-                    trigger="picker"
-                    pickerLabel={t('common:fields.currency')}
-                    items={currencyItems}
-                    value={currency}
-                    onChange={onCurrencyChange}
-                />
-            )}
-
             <AmountField
                 ref={inputRef}
                 label={t('friends:settleUp.paymentAmount')}
@@ -141,6 +122,24 @@ const SettlementAmountField = ({
                 value={amount}
                 onValueChange={onAmountChange}
                 currency={currency}
+                renderCurrencyPicker={
+                    currencyItems.length > 1
+                        ? chip => (
+                              <SearchSelect
+                                  items={currencyPickerItems}
+                                  value={currency}
+                                  searchPlaceholder={t('currencies:searchPlaceholder')}
+                                  emptyText={t('currencies:searchEmpty')}
+                                  triggerElement={chip}
+                                  triggerWidth="content"
+                                  contentWidth="content"
+                                  contentMinWidth="240px"
+                                  contentMaxWidth="var(--radix-popover-content-available-width)"
+                                  onChange={onCurrencyChange}
+                              />
+                          )
+                        : undefined
+                }
                 max={owed}
                 renderAmount={renderAmount}
                 hint={hint}
@@ -156,8 +155,6 @@ const SettlementAmountField = ({
                 fill
                 value={preset}
                 onValueChange={onSegmentChange}
-                onPointerDown={onPresetPointerDown}
-                onKeyDown={onPresetKeyDown}
                 items={[
                     { value: SETTLEMENT_PRESETS.FULL, label: t('friends:settleUp.full') },
                     { value: SETTLEMENT_PRESETS.HALF, label: t('friends:settleUp.half') },

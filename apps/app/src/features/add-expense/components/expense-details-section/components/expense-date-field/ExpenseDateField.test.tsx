@@ -73,3 +73,17 @@ test('#1009 a future day cannot be picked: today is the latest day', async () =>
     await user.click(tomorrow);
     expect(useExpenseModalStore.getState().date).toBe(Math.floor(STORED.getTime() / 1000));
 });
+
+test('#1009 picking today with a kept time of day later than now stores now, never the future', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const now = new Date(2026, 0, 20, 12);
+    vi.setSystemTime(now);
+    const user = userEvent.setup();
+    render(<ExpenseDateField />);
+
+    await user.click(screen.getByRole('button', { name: /^Date / }));
+    await user.click(screen.getByRole('button', { name: dayName(now) }));
+
+    // The stored 18:45 would be later today: the time is clamped to now.
+    expect(useExpenseModalStore.getState().date).toBe(Math.floor(now.getTime() / 1000));
+});

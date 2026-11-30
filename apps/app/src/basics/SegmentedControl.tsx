@@ -19,7 +19,8 @@ interface Props extends ComponentProps<typeof RadixSegmentedControl.Root> {
 /**
  * The DS segmented control (#1009, Comp-Inputs board): 40 high, 2-3 options; four or more go in a
  * radio list instead (the split method keeps four until its Sheet lands). Keyboard and roles come
- * from Radix (radio items, arrows move the selection); `disabled` disables the whole control.
+ * from Radix (radio items; arrows move the focus, Enter or Space picks); `disabled` disables the
+ * whole control.
  */
 const SegmentedControl = ({ items, size = '3', fill = false, className, ...rootProps }: Props) => {
     const rootClassName = cx(styles.root, fill && styles.fill, className);

@@ -47,16 +47,6 @@ interface ExpenseModalSubmitResult {
 /** The id of the editor's amount input: a blocked submit moves the focus there (KB EXP-064). */
 export const EXPENSE_AMOUNT_INPUT_ID = 'expense-modal-amount';
 
-// The amount error appeared as the focus left the amount input for a button or nothing (the press
-// of the primary blurs it first): its alert was just announced. Moving the focus straight back to
-// the input it describes would read it twice, so that press leaves the focus where it is.
-let isAmountErrorJustAnnounced = false;
-
-/** The amount input's blur showed its error (`true`), or the focus came back to it (`false`). */
-export const noteAmountErrorAnnounced = (isAnnounced: boolean): void => {
-    isAmountErrorJustAnnounced = isAnnounced;
-};
-
 const getExpenseModalContext = (
     context: ExpenseModalSourceOptions['context'],
     pathname: string,
@@ -153,9 +143,10 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
         // any other in the form-level status).
         // An unchanged edit opened on a conflict draft is not blocked: it removes the draft below.
         const feedback = selectExpenseSubmitFeedback(state);
-        const wasAmountErrorJustAnnounced = isAmountErrorJustAnnounced;
+        // The amount error appeared on the blur this press caused: its alert was just read.
+        const wasAmountErrorJustAnnounced = state.isAmountErrorAnnouncedOnBlur;
 
-        isAmountErrorJustAnnounced = false;
+        state.setAmountErrorAnnouncedOnBlur(false);
         const isUnchangedDraft =
             feedback?.reason === EXPENSE_SUBMIT_BLOCKERS.UNCHANGED &&
             useConflictDraftStore.getState().openedEntryId === state.editContext?.entryId;

@@ -2,6 +2,7 @@ import {
     type ChangeEvent,
     type ComponentPropsWithRef,
     type FocusEvent,
+    type ReactElement,
     type ReactNode,
     useLayoutEffect,
     useRef,
@@ -106,6 +107,12 @@ type AmountFieldProps = Omit<
         /** Makes the chip a button that opens the currency picker. */
         onCurrencyClick?: () => void;
         /**
+         * Makes the chip a button and renders it inside a picker whose trigger it becomes: pass it
+         * as the `triggerElement` of `CurrencySelect` or `SearchSelect`. The picker opens from the
+         * chip and gives the focus back to it on close.
+         */
+        renderCurrencyPicker?: (chip: ReactElement) => ReactNode;
+        /**
          * Fraction digits allowed while typing; `null`: no limit. Default 2, or with `max` the
          * minor units of its currency.
          */
@@ -131,6 +138,7 @@ const AmountField = ({
     onValueChange,
     currency,
     onCurrencyClick,
+    renderCurrencyPicker,
     maxFractionDigits: maxFractionDigitsProp,
     variant = 'hero',
     hint,
@@ -247,22 +255,23 @@ const AmountField = ({
 
     const isHero = variant === 'hero';
     const chipLabel = t('field.amount.currency', { code: currency });
-    const chip = onCurrencyClick ? (
-        <button
-            type="button"
-            className={styles.chip}
-            aria-label={chipLabel}
-            disabled={disabled || readOnly}
-            onClick={onCurrencyClick}
-        >
-            {currency}
-            <ChevronDownIcon className={styles.chipIcon} aria-hidden />
-        </button>
-    ) : (
-        <span className={styles.chip} data-disabled={disabled || undefined}>
-            {currency}
-        </span>
-    );
+    const chip =
+        onCurrencyClick || renderCurrencyPicker ? (
+            <button
+                type="button"
+                className={styles.chip}
+                aria-label={chipLabel}
+                disabled={disabled || readOnly}
+                onClick={onCurrencyClick}
+            >
+                {currency}
+                <ChevronDownIcon className={styles.chipIcon} aria-hidden />
+            </button>
+        ) : (
+            <span className={styles.chip} data-disabled={disabled || undefined}>
+                {currency}
+            </span>
+        );
 
     return (
         <Field
@@ -301,7 +310,11 @@ const AmountField = ({
                         onChange={onChange}
                         onBlur={onInputBlur}
                     />
-                    {isHero ? chip : <span className={styles.inlineCode}>{currency}</span>}
+                    {isHero ? (
+                        (renderCurrencyPicker?.(chip) ?? chip)
+                    ) : (
+                        <span className={styles.inlineCode}>{currency}</span>
+                    )}
                 </FieldBox>
             )}
         </Field>

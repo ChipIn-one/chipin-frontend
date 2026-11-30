@@ -841,3 +841,38 @@ test('EXP-064 #1025 a submit attempt is kept until the editor opens again or res
     store.reset();
     expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 });
+
+test('EXP-064 the amount error announced on blur is transient: open, close, reset and initialize clear it', () => {
+    const store = useExpenseModalStore.getState();
+    const source = {
+        context: 'group' as const,
+        currentUser,
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        skipCategory: false,
+        groups: [{ id: 'group-1', members: [groupMember, currentUser] }],
+        knownFriends: [friend],
+        defaultGroupId: 'group-1',
+    };
+    const isAnnounced = () => useExpenseModalStore.getState().isAmountErrorAnnouncedOnBlur;
+
+    store.initialize(source);
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    expect(isAnnounced()).toBe(true);
+    store.close();
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.reset();
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.open();
+    expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.initialize(source);
+    expect(isAnnounced()).toBe(false);
+});

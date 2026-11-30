@@ -54,6 +54,8 @@
 }
 
 button.chip {
+    /* Kept over a picker trigger wrapper's `min-width: 0` utility. */
+    min-width: 88px;
     cursor: pointer;
 }
 
