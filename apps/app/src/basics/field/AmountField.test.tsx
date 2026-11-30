@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import { i18n } from 'i18n';
-import { currencyCode, type Money, moneyInputText, parseMoneyInput } from 'shared/money';
+import { currencyCode, fromUnits, type Money, moneyInputText, parseMoneyInput } from 'shared/money';
 
 import { AmountField, type AmountFieldProps } from './AmountField';
 
@@ -231,4 +231,83 @@ test('#1009 a press on the box outside the input focuses the input', () => {
 
     expect(document.activeElement).toBe(amountInput());
     expect(box.contains(document.activeElement)).toBe(true);
+});
+
+test('#1009 with a JPY max a lone "." or "," is refused; with a USD max it is kept', async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<Controlled currency="JPY" max={moneyOf('5000', JPY)} />);
+
+    await user.type(amountInput(), '.');
+    expect(amountInput().value).toBe('');
+    await user.type(amountInput(), ',');
+    expect(amountInput().value).toBe('');
+    unmount();
+
+    render(<Controlled max={moneyOf('45')} />);
+    await user.type(amountInput(), ',');
+    expect(amountInput().value).toBe('.');
+});
+
+const PRESET_LABEL = 'Full';
+
+test('#1009 a keystroke that changes nothing leaves no caret for a later preset fill', async () => {
+    const user = userEvent.setup();
+    const Preset = () => {
+        const [value, setValue] = useState('12');
+
+        return (
+            <>
+                <AmountField
+                    label="Amount"
+                    currency="USD"
+                    max={moneyOf('45')}
+                    renderAmount={renderAmount}
+                    value={value}
+                    onValueChange={setValue}
+                />
+                {/* A preset that keeps the focus in the field, like a keyboard shortcut would. */}
+                <button
+                    type="button"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => setValue('45.5')}
+                >
+                    {PRESET_LABEL}
+                </button>
+            </>
+        );
+    };
+    render(<Preset />);
+
+    // A space is dropped: the text stays "12", so nothing re-renders.
+    await user.type(amountInput(), ' ', { initialSelectionStart: 1, initialSelectionEnd: 1 });
+    expect(amountInput().value).toBe('12');
+
+    await user.click(screen.getByRole('button', { name: PRESET_LABEL }));
+    expect(document.activeElement).toBe(amountInput());
+    expect(amountInput().value).toBe('45.5');
+    expect(amountInput().selectionStart).toBe('45.5'.length);
+});
+
+test('#1009 within one minor unit of a sub-cent max is the max: no error, no remaining hint', async () => {
+    const user = userEvent.setup();
+    // 3.3350 USD: a debt finer than cents.
+    render(<Controlled max={fromUnits(33_350n, USD)} />);
+
+    await user.type(amountInput(), '3.34');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Remaining after this/)).toBeNull();
+
+    await user.clear(amountInput());
+    await user.type(amountInput(), '3.33');
+    expect(screen.queryByText(/Remaining after this/)).toBeNull();
+
+    await user.clear(amountInput());
+    await user.type(amountInput(), '3.32');
+    expect(screen.getByText(/Remaining after this/).textContent).toBe(
+        'Remaining after this: 0.015 USD',
+    );
+
+    await user.clear(amountInput());
+    await user.type(amountInput(), '3.35');
+    expect(screen.getByRole('alert').textContent).toBe("Can't be more than 3.335 USD");
 });

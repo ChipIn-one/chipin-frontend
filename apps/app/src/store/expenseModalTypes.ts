@@ -85,13 +85,22 @@ export interface ExpenseModalState {
     clientEntryId: string | null;
     /** The user the draft belongs to (spec 03 §1.5): another user's sign-in resets it. */
     ownerId: string | null;
+    /**
+     * KB EXP-064 (#1025): the primary was pressed while a condition blocked it. Until then no
+     * blocker shows (the amount error also shows once its field is left); from then on the one
+     * explanation of the first blocker follows the input. False again on every open and reset.
+     */
+    isSubmitAttempted: boolean;
 }
 
 /**
  * The draft of an open modal as saved before an app reload and restored at startup (spec 04 §2.11
  * item 4, 04-2d). A create draft has no `source`: the modal rebuilds it from the live data.
  */
-export type ExpenseModalDraft = Omit<ExpenseModalState, 'isOpened' | 'source'> & {
+export type ExpenseModalDraft = Omit<
+    ExpenseModalState,
+    'isOpened' | 'source' | 'isSubmitAttempted'
+> & {
     source: ExpenseModalSource | null;
 };
 
@@ -139,6 +148,8 @@ interface ExpenseModalActions {
     restoreDraft: (draft: ExpenseModalDraft) => void;
     setDescription: (description: string) => void;
     setAmount: (amount: string) => void;
+    /** KB EXP-064: a press of the primary that the first blocking condition stopped. */
+    attemptSubmit: () => void;
     setDate: (date: number) => void;
     setCurrency: (currency: string) => void;
     setCategory: (category: string) => void;

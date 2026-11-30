@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -37,6 +37,8 @@ vi.mock('react-i18next', () => ({
             }
             return options?.name ? `${key}:${options.name}` : key;
         },
+        // The AmountField shows the amount with the locale decimal separator.
+        i18n: { resolvedLanguage: 'en' },
     }),
 }));
 
@@ -50,6 +52,19 @@ const money = (decimal: string, currency = 'USD'): Money => {
 const balance = (net: string, currency = 'USD'): Balance => ({ net: money(net, currency) });
 
 const FULL_SETTLEMENT_HINT = 'friends:settleUp.fullSettlementHint';
+// The AmountField's own captions (its `max` is the debt), drawn by the mocked `Trans`.
+const REMAINING_HINT = 'field.amount.remaining:';
+const OVER_DEBT_ERROR = 'field.amount.overMax:';
+
+// The Full / Half / Other amount SegmentedControl (#1009): radio items.
+const preset = (name: 'full' | 'half' | 'otherAmount') =>
+    screen.getByRole('radio', { name: `friends:settleUp.${name}` });
+
+// The "Remaining after this" hint under the field (it describes the field).
+const remainingHint = () => {
+    const hint = screen.getByText(REMAINING_HINT, { exact: false });
+    return hint.closest('[id]') ?? hint;
+};
 
 // With no amount that can be sent the primary keeps the plain verb ("Record payment").
 const recordWithoutAmount = () =>
@@ -259,12 +274,12 @@ test('shows compact debt context and the remaining amount for a partial payment'
         .clear(amountInput)
         .then(() => user.type(amountInput, '40'))
         .then(() => {
-            const remainingLabel = screen.getByText('friends:settleUp.remainingDebt');
-            const remainingAmount = remainingLabel.nextElementSibling;
+            // #1009: the field's "Remaining after this" hint replaces the remaining-debt card.
+            const hint = remainingHint();
 
-            expect(remainingLabel.getAttribute('data-accent-color')).toBe(PROP_COLOR.neutral);
-            expect(remainingAmount?.getAttribute('data-accent-color')).toBe(PROP_COLOR.debtOwing);
-            expect(remainingAmount?.textContent).toContain('60 USD');
+            expect(hint.textContent).toBe(`${REMAINING_HINT}60 USD`);
+            expect(amountInput.getAttribute('aria-describedby')).toBe(hint.id);
+            expect(screen.queryByText('friends:settleUp.debtWillBeSettled')).toBeNull();
         });
 });
 
@@ -419,14 +434,56 @@ const renderFriendSettleUp = (
         />,
     );
 
-test('labels the amount as an editable payment amount field', () => {
+test('#1009 Full is the default preset of Full, Half and Other amount; the field shows the debt', () => {
     renderFriendSettleUp();
 
     const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
+    const presets = screen.getByRole('group', { name: 'friends:settleUp.amountPresets' });
 
     expect(input).toHaveProperty('value', '24.57');
-    expect(screen.getByRole('button', { name: 'friends:settleUp.fullDebt' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'friends:settleUp.half' })).toBeTruthy();
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+    expect(within(presets).getAllByRole('radio')).toEqual([
+        preset('full'),
+        preset('half'),
+        preset('otherAmount'),
+    ]);
+    expect(preset('full').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('friends:settleUp.debtWillBeSettled')).toBeTruthy();
+    expect(screen.queryByText(REMAINING_HINT, { exact: false })).toBeNull();
+});
+
+test('#1009 Other amount focuses the field with its amount selected, so typing replaces it', async () => {
+    const user = userEvent.setup();
+
+    renderFriendSettleUp(undefined, [balance('-45')]);
+
+    const input = screen.getByRole<HTMLInputElement>('textbox', {
+        name: 'friends:settleUp.paymentAmount',
+    });
+
+    await user.click(preset('otherAmount'));
+    expect(document.activeElement).toBe(input);
+    expect(preset('otherAmount').getAttribute('aria-checked')).toBe('true');
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe('45'.length);
+
+    await user.keyboard('33');
+    expect(input.value).toBe('33');
+    expect(remainingHint().textContent).toBe(`${REMAINING_HINT}12 USD`);
+    expect(
+        screen.getByRole('button', { name: 'friends:settleUp.recordAmount:33 USD' }),
+    ).toBeTruthy();
+});
+
+test('#1009 typing an amount picks Other amount', async () => {
+    const user = userEvent.setup();
+
+    renderFriendSettleUp(undefined, [balance('-45')]);
+
+    await user.keyboard('20');
+
+    expect(preset('otherAmount').getAttribute('aria-checked')).toBe('true');
+    expect(preset('full').getAttribute('aria-checked')).toBe('false');
 });
 
 test('selects the amount on tap so typing replaces it', () => {
@@ -477,7 +534,7 @@ test('selects the amount again when the field regains focus', () => {
     const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
 
     return user
-        .click(screen.getByRole('button', { name: 'friends:settleUp.half' }))
+        .click(preset('half'))
         .then(() => user.click(input))
         .then(() => user.keyboard('7'))
         .then(() => {
@@ -500,7 +557,7 @@ test('keeps the debt summary amount as plain text', () => {
     ]);
 });
 
-test('restores the full debt with the Full debt quick pick', () => {
+test('#1009 Full restores the full debt after a typed amount', () => {
     const user = userEvent.setup();
 
     renderFriendSettleUp();
@@ -512,16 +569,17 @@ test('restores the full debt with the Full debt quick pick', () => {
         .then(() => user.keyboard('4'))
         .then(() => {
             expect(input).toHaveProperty('value', '4');
-            return user.click(screen.getByRole('button', { name: 'friends:settleUp.fullDebt' }));
+            return user.click(preset('full'));
         })
         .then(() => {
             expect(input).toHaveProperty('value', '24.57');
+            expect(preset('full').getAttribute('aria-checked')).toBe('true');
             expect(screen.getByText('friends:settleUp.debtWillBeSettled')).toBeTruthy();
             expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:24.5678 BZD`)).toBeTruthy();
         });
 });
 
-test('submits half of the debt with the Half quick pick and shows the remaining debt', () => {
+test('#1009 Half submits half of the debt and shows the remaining hint', () => {
     const onSubmit = vi
         .fn<(params: SettlementDraft) => Promise<void>>()
         .mockResolvedValue(undefined);
@@ -532,12 +590,10 @@ test('submits half of the debt with the Half quick pick and shows the remaining 
     const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
 
     return user
-        .click(screen.getByRole('button', { name: 'friends:settleUp.half' }))
+        .click(preset('half'))
         .then(() => {
             expect(input).toHaveProperty('value', '50');
-            expect(
-                screen.getByText('friends:settleUp.remainingDebt').nextElementSibling?.textContent,
-            ).toContain('50 USD');
+            expect(remainingHint().textContent).toBe(`${REMAINING_HINT}50 USD`);
             return user.click(screen.getByRole('button', { name: RECORD_AMOUNT }));
         })
         .then(() => {
@@ -556,8 +612,9 @@ test('Half of a debt below one minor unit is one minor unit, which settles it in
 
     const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
 
-    return user.click(screen.getByRole('button', { name: 'friends:settleUp.half' })).then(() => {
+    return user.click(preset('half')).then(() => {
         expect(input).toHaveProperty('value', '0.01');
+        expect(screen.queryByRole('alert')).toBeNull();
         expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:0.0003 BZD`)).toBeTruthy();
         expect(screen.getByRole('button', { name: RECORD_AMOUNT })).toHaveProperty(
             'disabled',
@@ -574,13 +631,17 @@ test('resets a quick-picked amount to the full debt when the currency changes', 
     const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
 
     return user
-        .click(screen.getByRole('button', { name: 'friends:settleUp.half' }))
+        .click(preset('half'))
         .then(() => {
             expect(input).toHaveProperty('value', '50');
             return user.click(screen.getByRole('combobox'));
         })
         .then(() => user.click(screen.getByRole('option', { name: 'EUR' })))
-        .then(() => user.click(screen.getByRole('button', { name: 'friends:settleUp.half' })))
+        .then(() => {
+            expect(input).toHaveProperty('value', '30');
+            expect(preset('full').getAttribute('aria-checked')).toBe('true');
+            return user.click(preset('half'));
+        })
         .then(() => {
             expect(input).toHaveProperty('value', '15');
         });
@@ -691,7 +752,7 @@ test('prefills the debt rounded to minor units and sends the exact debt (spec 03
     });
 });
 
-test('the full-settlement caption disappears for a partial payment and for the exact debt', () => {
+test('the full-settlement caption gives way to the remaining hint for a partial payment', () => {
     const user = userEvent.setup();
 
     renderFriendSettleUp(undefined, [balance('-3.3333')]);
@@ -706,15 +767,15 @@ test('the full-settlement caption disappears for a partial payment and for the e
         .then(() => user.type(input, '3.32'))
         .then(() => {
             expect(screen.queryByText(caption)).toBeNull();
-            expect(input.getAttribute('aria-describedby')).toBeNull();
-            expect(
-                screen.getByText('friends:settleUp.remainingDebt').nextElementSibling?.textContent,
-            ).toContain('0.01 USD');
+            expect(remainingHint().textContent).toBe(`${REMAINING_HINT}0.01 USD`);
+            expect(input.getAttribute('aria-describedby')).toBe(remainingHint().id);
             return user.clear(input);
         })
         .then(() => user.type(input, '3.34'))
         .then(() => {
+            // Less than one minor unit above the 3.3333 debt is the debt itself: no error.
             expect(screen.getByText(caption)).toBeTruthy();
+            expect(screen.queryByRole('alert')).toBeNull();
             expect(recordPayment()).toHaveProperty('disabled', false);
         });
 });
@@ -743,7 +804,7 @@ test('a debt below one minor unit shows "< 0.01", prefills 0.01 and sends exactl
     });
 });
 
-test('SET-003 an input above the debt by a minor unit or more disables the payment', () => {
+test('SET-003 #1009 an input above the debt by a minor unit or more shows the error and disables the payment', () => {
     const onSubmit = vi.fn<(params: SettlementDraft) => Promise<void>>();
     const user = userEvent.setup();
 
@@ -757,10 +818,13 @@ test('SET-003 an input above the debt by a minor unit or more disables the payme
         .then(() => {
             expect(recordWithoutAmount()).toHaveProperty('disabled', true);
             expect(screen.queryByText(`${FULL_SETTLEMENT_HINT}:3.3333 USD`)).toBeNull();
-            const reason = screen.getByText('friends:settleUp.amountAboveDebt');
+            // Shown as you type: the limit is known (Flow-SettleUp-Phone b3).
+            const alert = screen.getByRole('alert');
 
+            expect(alert.textContent).toBe(`${OVER_DEBT_ERROR}3.33 USD`);
             expect(input.getAttribute('aria-invalid')).toBe('true');
-            expect(input.getAttribute('aria-describedby')).toBe(reason.id);
+            expect(input.getAttribute('aria-describedby')).toBe(`${input.id}-error`);
+            expect(screen.queryByText(REMAINING_HINT, { exact: false })).toBeNull();
             return user.click(recordWithoutAmount());
         })
         .then(() => {
@@ -781,7 +845,7 @@ test('the field refuses more fraction digits than the currency has, so 0.0000001
         .then(() => user.type(input, '0.0000001'))
         .then(() => {
             expect(input).toHaveProperty('value', '0.00');
-            expect(screen.queryByText('friends:settleUp.amountAboveDebt')).toBeNull();
+            expect(screen.queryByRole('alert')).toBeNull();
             expect(recordWithoutAmount()).toHaveProperty('disabled', true);
             return user.click(recordWithoutAmount());
         })
@@ -869,4 +933,51 @@ test('#1010 while a payment is recorded the close control is disabled and Escape
 
     onResolve?.();
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+});
+
+test('#1009 the primary is disabled while the amount is not positive', async () => {
+    const onSubmit = vi.fn<(params: SettlementDraft) => Promise<void>>();
+    const user = userEvent.setup();
+
+    renderFriendSettleUp(onSubmit, [balance('-45')]);
+
+    const input = screen.getByRole('textbox');
+
+    await user.clear(input);
+    expect(recordWithoutAmount()).toHaveProperty('disabled', true);
+
+    await user.type(input, '0');
+    expect(recordWithoutAmount()).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await user.click(recordWithoutAmount());
+    expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('#1009 Full of a sub-cent debt (3.3350 USD) fills 3.34 with no error and sends exactly 3.3350', async () => {
+    const onSubmit = vi
+        .fn<(params: SettlementDraft) => Promise<void>>()
+        .mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    renderFriendSettleUp(onSubmit, [balance('-3.3350')]);
+
+    const input = screen.getByRole('textbox');
+
+    await user.click(preset('half'));
+    expect(input).toHaveProperty('value', '1.67');
+    expect(remainingHint().textContent).toBe(`${REMAINING_HINT}1.67 USD`);
+
+    await user.click(preset('full'));
+    expect(input).toHaveProperty('value', '3.34');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(REMAINING_HINT, { exact: false })).toBeNull();
+    expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:3.3350 USD`)).toBeTruthy();
+
+    await user.click(recordPayment());
+    expect(onSubmit).toHaveBeenCalledWith({
+        fromUserId: currentUser.id,
+        toUserId: friend.id,
+        amount: money('3.3350'),
+    });
 });

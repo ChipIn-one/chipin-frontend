@@ -10,6 +10,8 @@ import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { AmountField, TextField } from 'basics/field';
 
+import { EXPENSE_AMOUNT_INPUT_ID } from '../../../../internal/hooks';
+
 import styles from './ExpenseAmountFields.module.css';
 
 const ExpenseAmountFields = () => {
@@ -20,6 +22,7 @@ const ExpenseAmountFields = () => {
         fractionDigits,
         description,
         isAmountBlocking,
+        isSubmitAttempted,
         setAmount,
         setDescription,
     } = useExpenseModalStore(
@@ -34,6 +37,7 @@ const ExpenseAmountFields = () => {
             // sits below the amount field (ExpenseButtons leaves it out of the form-level status).
             isAmountBlocking:
                 selectExpenseSubmitFeedback(state)?.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT,
+            isSubmitAttempted: state.isSubmitAttempted,
             setAmount: state.setAmount,
             setDescription: state.setDescription,
         })),
@@ -41,19 +45,20 @@ const ExpenseAmountFields = () => {
 
     return (
         <div className={styles.root}>
-            {/* KB EXP-064: the blocker is visible from open while save is disabled, so it sits in
-                the polite always-mounted region: an alert would be announced assertively when the
-                dialog mounts and again with the focused input. The currency picker stays in
-                ExpenseCurrencyCategoryFields; the chip shows the code. */}
+            {/* KB EXP-064 (#1025): never on open; the error shows once the field is left or the
+                primary was pressed, and then follows the input. It mounts only at that moment, so
+                it is a `role="alert"` (the default): announced once as it appears, never with the
+                dialog. The currency picker stays in ExpenseCurrencyCategoryFields; the chip shows
+                the code. */}
             <AmountField
+                id={EXPENSE_AMOUNT_INPUT_ID}
                 label={t('common:fields.amount')}
                 value={amount}
                 onValueChange={setAmount}
                 currency={currency}
                 maxFractionDigits={fractionDigits}
                 error={isAmountBlocking ? t('expenses.modal.submitFeedback.amount') : undefined}
-                isErrorVisible
-                errorLive="polite"
+                isSubmitAttempted={isSubmitAttempted}
                 autoFocus
             />
 

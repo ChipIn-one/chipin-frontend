@@ -14,8 +14,11 @@ import { parseAmountInput } from 'helpers/numbers';
 import {
     compare,
     decimalSeparator,
+    fromUnits,
+    ledgerUnitsPerMinor,
     minorUnits,
     type Money,
+    negate,
     parseMoneyInput,
     sub,
 } from 'shared/money';
@@ -46,12 +49,13 @@ const SPACES = /\s/g;
 /**
  * The next field text with `max` (new money code): `parseMoneyInput` of the limit currency decides
  * (minor units, "," or ".", spaces of a pasted "1 234,56"); while typing, '' and a lone separator
- * also pass. Returns the text with "." and no spaces, or `null` to refuse the keystroke.
+ * also pass, the separator only in a currency with fraction digits (none in JPY). Returns the text
+ * with "." and no spaces, or `null` to refuse the keystroke.
  */
 const nextMoneyText = (raw: string, max: Money, maxFractionDigits: number | null) => {
     const compact = raw.replace(SPACES, '');
 
-    if (compact === '' || LONE_SEPARATOR.test(compact)) {
+    if (compact === '' || (LONE_SEPARATOR.test(compact) && minorUnits(max.currency) > 0)) {
         return compact.replace(',', '.');
     }
     if (!parseMoneyInput(compact, max.currency)) {
@@ -66,7 +70,10 @@ const nextMoneyText = (raw: string, max: Money, maxFractionDigits: number | null
 type MaxProps =
     | { max?: undefined; renderAmount?: undefined }
     | {
-          /** The most the field takes (Settle up: the debt); over it the error shows as you type. */
+          /**
+           * The most the field takes (Settle up: the debt); over it the error shows as you type.
+           * Within one minor unit of it counts as it (a debt finer than the currency's cents).
+           */
           max: Money;
           /** Renders an amount through `Amount` for the over-limit error and the remaining hint. */
           renderAmount: (money: Money) => ReactNode;
@@ -152,7 +159,13 @@ const AmountField = ({
     const separator = decimalSeparator(i18n.resolvedLanguage);
     const displayValue = separator === '.' ? value : value.replace('.', separator);
     const amount = max && value !== '' ? parseMoneyInput(value, max.currency) : null;
-    const isOverMax = Boolean(max && amount && compare(amount, max) > 0);
+    // The field holds currency minor units while `max` may be finer (a debt of 3.3350 USD): an
+    // amount less than one minor unit away from `max` counts as `max` (3.34 is not over it and
+    // leaves nothing), so the limit and the remaining hint agree with what the caller sends.
+    const oneMinor = max ? fromUnits(ledgerUnitsPerMinor(max.currency), max.currency) : null;
+    const remaining = max && amount ? sub(max, amount) : null;
+    const isOverMax = Boolean(oneMinor && remaining && compare(remaining, negate(oneMinor)) <= 0);
+    const hasRemaining = Boolean(oneMinor && remaining && compare(remaining, oneMinor) >= 0);
     const { visibleError, markTouched } = useFieldError({
         error,
         isSubmitAttempted,
@@ -166,12 +179,12 @@ const AmountField = ({
             components={{ amount: <span className={styles.hintAmount}>{renderAmount(max)}</span> }}
         />
     );
-    const remainingHint = max && renderAmount && amount && !isOverMax && (
+    const remainingHint = renderAmount && remaining && hasRemaining && (
         <Trans
             t={t}
             i18nKey="field.amount.remaining"
             components={{
-                amount: <span className={styles.hintAmount}>{renderAmount(sub(max, amount))}</span>,
+                amount: <span className={styles.hintAmount}>{renderAmount(remaining)}</span>,
             }}
         />
     );
@@ -207,6 +220,12 @@ const AmountField = ({
             : parseAmountInput(raw, maxFractionDigits, value);
         const [integer = ''] = parsed?.split('.') ?? [];
 
+        if (parsed === value) {
+            // Nothing changes, so no render puts a caret back: a kept one would land later, when
+            // a preset (Settle up Full or Half) fills the focused field.
+            pendingCaretRef.current = null;
+            return;
+        }
         if (parsed !== null && integer.length <= MAX_INTEGER_DIGITS) {
             // Spaces dropped from a paste shift the caret left by as many characters.
             const removed = raw.length - parsed.length;

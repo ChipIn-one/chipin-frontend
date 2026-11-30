@@ -36,26 +36,32 @@ const CREATE: LedgerWriteTarget = { kind: 'create' };
  */
 const ExpenseButtons = ({ onClose }: Props) => {
     const { t } = useTranslation('group');
-    const { mode, currency, editedEntryId, isDirectWithoutFriend } = useExpenseModalStore(
-        useShallow(state => ({
-            mode: state.mode,
-            currency: state.currency,
-            editedEntryId: state.editContext?.entryId,
-            isDirectWithoutFriend: selectIsDirectExpenseWithoutFriend(state),
-        })),
-    );
+    const { mode, currency, editedEntryId, isDirectWithoutFriend, isSubmitAttempted } =
+        useExpenseModalStore(
+            useShallow(state => ({
+                mode: state.mode,
+                currency: state.currency,
+                editedEntryId: state.editContext?.entryId,
+                isDirectWithoutFriend: selectIsDirectExpenseWithoutFriend(state),
+                isSubmitAttempted: state.isSubmitAttempted,
+            })),
+        );
     const canQueueOffline = useCanQueueLedgerWrite(
         mode === 'edit' && editedEntryId !== undefined
             ? { kind: 'update', entryId: editedEntryId }
             : CREATE,
     );
     const submitFeedback = useExpenseModalStore(useShallow(selectExpenseSubmitFeedback));
-    // KB EXP-064: one explanation only; the amount blocker is shown below the amount field (and a
-    // direct expense with no friend has none here: its empty state explains it, EXP-067).
+    // KB EXP-064 (#1025): nothing on open; after a blocked press the one explanation of the first
+    // blocker, following the input from then on. The amount blocker is shown below the amount
+    // field (and a direct expense with no friend has none here: its empty state explains it,
+    // EXP-067).
     const feedback =
-        submitFeedback?.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT ? null : submitFeedback;
+        !isSubmitAttempted || submitFeedback?.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT
+            ? null
+            : submitFeedback;
     const feedbackId = useId();
-    const { isSubmitDisabled, isSubmitting, onSubmit } = useExpenseModalSubmit(onClose);
+    const { isSubmitting, onSubmit } = useExpenseModalSubmit(onClose);
 
     return (
         <Flex direction="column" minWidth="0" flexShrink="0">
@@ -86,10 +92,11 @@ const ExpenseButtons = ({ onClose }: Props) => {
                             action={ONLINE_ONLY_ACTIONS.expenseSave}
                             canQueueOffline={canQueueOffline}
                         >
+                            {/* KB EXP-064: enabled while the input is invalid; a press explains. */}
                             <Button
                                 className={styles.save}
                                 variant="primary"
-                                disabled={isSubmitDisabled || isSubmitting}
+                                disabled={isSubmitting}
                                 loading={isSubmitting}
                                 aria-describedby={
                                     !isSubmitting && feedback ? feedbackId : undefined

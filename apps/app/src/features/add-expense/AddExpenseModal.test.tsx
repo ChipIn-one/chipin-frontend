@@ -99,16 +99,62 @@ test('does not render a single-member notice in the modal', () => {
     );
 
     expect(screen.getByRole('status').textContent).toBe('');
-    // #966 EXP-064: the always-visible blocker is polite; nothing is announced assertively on open.
-    expect(screen.queryByRole('alert')).toBeNull();
-    // #966 EXP-064: the one amount explanation is linked to the amount field, not the form.
-    const [amountMessage] = screen.getAllByText('Enter an amount greater than zero.');
-    expect(screen.getAllByText('Enter an amount greater than zero.')).toHaveLength(1);
-    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
-    expect(amountInput.getAttribute('aria-invalid')).toBe('true');
-    expect(amountInput.getAttribute('aria-describedby')).toBe(amountMessage?.id);
     expect(screen.queryByText(/invite.*members/i)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
+});
+
+test('#1025 EXP-064 nothing is shown on open and the primary stays enabled', () => {
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
+    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+    expect(amountInput.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
+});
+
+test('#1025 EXP-064 a blocked press sends no request, shows the amount error and focuses the amount', async () => {
+    const user = userEvent.setup();
+    const client = ratesClient();
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        client,
+    );
+    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+
+    expect(client.getMutationCache().getAll()).toEqual([]);
+    expect(useExpenseModalStore.getState().isOpened).toBe(true);
+    // The one explanation: below the amount field, announced, linked; not in the status line.
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('Enter an amount greater than zero.');
+    expect(screen.getAllByText('Enter an amount greater than zero.')).toHaveLength(1);
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(amountInput.getAttribute('aria-invalid')).toBe('true');
+    expect(amountInput.getAttribute('aria-describedby')).toBe(
+        screen.getByText('Enter an amount greater than zero.').id,
+    );
+    expect(document.activeElement).toBe(amountInput);
+
+    // From then on the feedback follows the input.
+    enterAmount('10');
+    expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('#1025 EXP-064 a submit attempt is forgotten when the editor opens again', () => {
+    act(() => useExpenseModalStore.getState().attemptSubmit());
+    act(() => useExpenseModalStore.getState().close());
+    act(() => useExpenseModalStore.getState().open());
+
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 });
 
 const renderCreateModal = () =>
@@ -201,7 +247,8 @@ test('uses the edit title and Save action in edit mode', () => {
     );
 
     expect(screen.getByText('Edit expense')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+    // KB EXP-064 (#1025): enabled while the input is invalid; a press explains.
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false);
 });
 
 // Spec 03 §4.3 (03-14b): the form has no date field (removed in #327), so an edit never changes

@@ -813,3 +813,31 @@ test('EXP-067 a selected friend restored before the friends loaded stays include
         participantIds: [currentUser.id, friend.id],
     });
 });
+
+test('EXP-064 #1025 a submit attempt is kept until the editor opens again or resets', () => {
+    const store = useExpenseModalStore.getState();
+    const source = {
+        context: 'group' as const,
+        currentUser,
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        skipCategory: false,
+        groups: [{ id: 'group-1', members: [groupMember, currentUser] }],
+        knownFriends: [friend],
+        defaultGroupId: 'group-1',
+    };
+
+    store.initialize(source);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+
+    store.attemptSubmit();
+    store.setAmount('10');
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(true);
+
+    store.initialize(source);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+
+    store.attemptSubmit();
+    store.reset();
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+});

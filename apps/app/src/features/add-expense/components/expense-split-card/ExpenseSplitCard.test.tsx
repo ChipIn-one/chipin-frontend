@@ -51,6 +51,9 @@ beforeEach(() => {
 test('EXP-064 announces the self-only blocker once beside submit when category is skipped', () => {
     initializeDirectExpense(true);
     renderSplitCard();
+    // KB EXP-064 (#1025): nothing before a press of the primary.
+    expect(screen.getByRole('status').textContent).toBe('');
+    act(() => useExpenseModalStore.getState().attemptSubmit());
 
     expect(screen.getByRole('status').textContent).toBe(
         i18n.t('group:expenses.modal.submitFeedback.noDebt'),
@@ -75,6 +78,7 @@ test('EXP-064 reports only the first cause even when the payer control is visibl
     initializeDirectExpense(false);
     renderSplitCard();
     render(<ExpensePayerSearchSelect />);
+    act(() => useExpenseModalStore.getState().attemptSubmit());
 
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(screen.getAllByText(i18n.t('group:expenses.modal.submitFeedback.noDebt'))).toHaveLength(

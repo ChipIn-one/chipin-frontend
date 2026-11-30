@@ -114,28 +114,51 @@ test.each([
     },
 );
 
-test('#966 EXP-064 shows the zero-amount blocker below the amount field and links it', () => {
+const amountMessage = () => i18n.t('group:expenses.modal.submitFeedback.amount');
+
+test('#1025 EXP-064 shows no amount error on open', () => {
+    renderFields();
+
+    expect(document.activeElement).toBe(amountInput());
+    expect(screen.queryByText(amountMessage())).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(amountInput().getAttribute('aria-invalid')).toBeNull();
+});
+
+test('#966 #1025 EXP-064 shows the amount error below the field once it is left, as an alert, and follows the input', () => {
     renderFields();
     fireEvent.change(amountInput(), { target: { value: '0' } });
+    // Typing alone shows nothing yet.
+    expect(screen.queryByText(amountMessage())).toBeNull();
 
-    const message = screen
-        .getByText(i18n.t('group:expenses.modal.submitFeedback.amount'))
-        .closest('[id]');
+    fireEvent.blur(amountInput());
+    const alert = screen.getByRole('alert');
+    const message = screen.getByText(amountMessage()).closest('[id]');
     if (!(message instanceof HTMLElement)) {
         throw new Error('amount message not found');
     }
-    const region = message.closest('[aria-live]');
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(region?.getAttribute('aria-live')).toBe('polite');
-    expect(region?.getAttribute('aria-atomic')).toBe('true');
+    expect(alert.contains(message)).toBe(true);
     expect(amountInput().getAttribute('aria-invalid')).toBe('true');
     expect(amountInput().getAttribute('aria-describedby')).toBe(message.id);
     expect(message.compareDocumentPosition(amountInput())).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 
     fireEvent.change(amountInput(), { target: { value: '10' } });
-    expect(screen.queryByText(i18n.t('group:expenses.modal.submitFeedback.amount'))).toBeNull();
+    expect(screen.queryByText(amountMessage())).toBeNull();
     expect(amountInput().getAttribute('aria-invalid')).toBeNull();
     expect(amountInput().getAttribute('aria-describedby')).toBeNull();
+
+    fireEvent.change(amountInput(), { target: { value: '' } });
+    expect(screen.getByRole('alert').textContent).toBe(amountMessage());
+});
+
+test('#1025 EXP-064 shows the amount error after a blocked submit attempt', () => {
+    renderFields();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    act(() => useExpenseModalStore.getState().attemptSubmit());
+
+    expect(screen.getByRole('alert').textContent).toBe(amountMessage());
+    expect(amountInput().getAttribute('aria-invalid')).toBe('true');
 });
 
 test('#966 EXP-064 leaves another first blocker off the amount field', () => {
@@ -144,7 +167,9 @@ test('#966 EXP-064 leaves another first blocker off the amount field', () => {
         const store = useExpenseModalStore.getState();
         store.toggleAllParticipants();
         store.setAmount('10');
+        store.attemptSubmit();
     });
+    fireEvent.blur(amountInput());
 
     expect(screen.queryByText(i18n.t('group:expenses.modal.submitFeedback.amount'))).toBeNull();
     expect(amountInput().getAttribute('aria-invalid')).toBeNull();
