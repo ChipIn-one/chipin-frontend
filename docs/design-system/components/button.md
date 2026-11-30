@@ -27,7 +27,7 @@ replaces (#1015).
   [patterns/forms.md](../patterns/forms.md#buttons)). #1025 later changes it to stay enabled and
   show the errors on submit.
 - **secondary:** the other actions beside the primary ("Settle up", "Copy"), the cancel of a
-  dialog or form (`OverlayFooter`, `BaseAlertDialog`), and the sm Retry of a failed load or the
+  dialog or form (`StickyActionBar`, `ConfirmSheet`), and the sm Retry of a failed load or the
   "Show more" toggle of a list.
 - **tertiary:** low-emphasis actions ("Not now", "Later", the Cancel of an outbox row).
 - **destructive:** only the confirm button of a destructive confirmation (ConfirmSheet /
