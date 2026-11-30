@@ -44,9 +44,9 @@ stores can call it) and [`basics/toast/AppToaster.tsx`](../../../apps/app/src/ba
   replaces the current toast too, but a later result toast only covers it until it closes.
 - Phone: bottom centre, 16 above the tab bar, or 16 above the FAB when it is shown, or 16 above
   the top of an open sheet; on a full-height sheet it sits 16 above the sheet's footer anchor
-  (`OverlayFooter`), or 16 from the bottom edge without one. Measured by `useToastBottomOffset`
+  (`StickyActionBar`), or 16 from the bottom edge without one. Measured by `useToastBottomOffset`
   (`app/router`) from the `data-toast-anchor` elements (the mobile tab bar, the FAB and
-  `OverlayFooter`) and the open dialog. Desktop: bottom left, 16 from the edges. Never over the
+  `StickyActionBar`) and the open dialog. Desktop: bottom left, 16 from the edges. Never over the
   top-bar controls.
 - Height 48 (also with the close button or an action: they overflow into the padding with
   negative block margins), padding 8 / 8 / 8 / 16, gap 12, radius `--cp-radius-card`, `body-sm`.

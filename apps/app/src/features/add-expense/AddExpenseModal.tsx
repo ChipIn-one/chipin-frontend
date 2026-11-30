@@ -1,13 +1,18 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
-import { selectIsDirectExpenseWithoutFriend } from 'store/expenseModalSelectors';
+import { useIsLedgerEntryCreating, useIsLedgerEntryUpdating } from 'hooks/useLedgerMutations';
+import {
+    selectExpensePayload,
+    selectIsDirectExpenseWithoutFriend,
+} from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+import type { ExpenseModalState } from 'store/expenseModalTypes';
+import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
 
-import { BaseModal, MODAL_SIZES } from 'components/modals/base-modal';
-import { OverlayBody } from 'components/modals/components';
+import { FullScreenTask } from 'basics/overlays';
 
 import { ConflictDraftNotice } from './components/conflict-draft-notice/ConflictDraftNotice';
 import { ExpenseButtons } from './components/expense-buttons/ExpenseButtons';
@@ -16,6 +21,57 @@ import { ExpenseDirectNoFriendState } from './components/expense-direct-no-frien
 import ExpenseSplitCard from './components/expense-split-card/ExpenseSplitCard';
 import { ExpenseTargetSection } from './components/expense-target-section/ExpenseTargetSection';
 import { useExpenseModalOpenChange, useExpenseModalSource } from './internal/hooks';
+
+/**
+ * #1010: an edit with a valid form is dirty when it would change the saved expense (any field:
+ * payer, split, category too; a restored edit draft as well). Null while the form is invalid: the
+ * caller then compares the edit fields with what the form opened with.
+ */
+const selectEditChanges = (state: ExpenseModalState): boolean | null => {
+    if (state.mode !== 'edit' || !state.editContext) {
+        return null;
+    }
+    const payload = selectExpensePayload(state);
+
+    return payload ? buildExpenseUpdateParams(state.editContext.original, payload) !== null : null;
+};
+
+/** The fields an edit can change, compared while the form is invalid (no payload to diff). */
+const selectEditFields = (state: ExpenseModalState) => ({
+    amount: state.amount,
+    description: state.description,
+    currency: state.currency,
+    category: state.category,
+    paidById: state.paidById,
+    splitMode: state.splitMode,
+    percentShares: state.percentShares,
+    amountShares: state.amountShares,
+    shareWeights: state.shareWeights,
+    includedParticipantIds: state.includedParticipantIds,
+});
+
+type EditFields = ReturnType<typeof selectEditFields>;
+
+const isSameRecord = (
+    left: Record<string, string | boolean>,
+    right: Record<string, string | boolean>,
+): boolean => {
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+
+    return [...keys].every(key => left[key] === right[key]);
+};
+
+const areEditFieldsEqual = (left: EditFields, right: EditFields): boolean =>
+    left.amount === right.amount &&
+    left.description === right.description &&
+    left.currency === right.currency &&
+    left.category === right.category &&
+    left.paidById === right.paidById &&
+    left.splitMode === right.splitMode &&
+    isSameRecord(left.percentShares, right.percentShares) &&
+    isSameRecord(left.amountShares, right.amountShares) &&
+    isSameRecord(left.shareWeights, right.shareWeights) &&
+    isSameRecord(left.includedParticipantIds, right.includedParticipantIds);
 
 const AddExpenseModal = () => {
     const { t } = useTranslation('group');
@@ -31,6 +87,8 @@ const AddExpenseModal = () => {
         applyLateKnownFriends,
         reset,
         isDirectWithoutFriend,
+        amount,
+        description,
     } = useExpenseModalStore(
         useShallow(state => ({
             isOpened: state.isOpened,
@@ -44,8 +102,30 @@ const AddExpenseModal = () => {
             applyLateKnownFriends: state.applyLateKnownFriends,
             reset: state.reset,
             isDirectWithoutFriend: selectIsDirectExpenseWithoutFriend(state),
+            amount: state.amount,
+            description: state.description,
         })),
     );
+    // #1010: the edit fields as the form opened, for an edit whose input is invalid right now
+    // (an unbalanced split, the friend unticked): it is dirty once any of them differs.
+    const editFields = useExpenseModalStore(useShallow(selectEditFields));
+    const [editBaseline, setEditBaseline] = useState(() => (isOpened ? editFields : null));
+    const [wasOpened, setWasOpened] = useState(isOpened);
+    if (wasOpened !== isOpened) {
+        setWasOpened(isOpened);
+        setEditBaseline(isOpened ? editFields : null);
+    }
+    const editChanges = useExpenseModalStore(selectEditChanges);
+    // Saving: the close control is disabled and nothing dismisses the form.
+    const isCreating = useIsLedgerEntryCreating();
+    const isUpdating = useIsLedgerEntryUpdating();
+    const isSaving = mode === 'edit' ? isUpdating : isCreating;
+    // Unsaved input makes close, scrim and Escape ask to discard: a create once anything is typed.
+    const isDirty =
+        mode === 'edit'
+            ? (editChanges ??
+              (editBaseline !== null && !areEditFieldsEqual(editBaseline, editFields)))
+            : amount.trim() !== '' || description.trim() !== '';
     const source = useExpenseModalSource({
         context: openingContext,
         friendId: openingFriendId,
@@ -71,31 +151,28 @@ const AddExpenseModal = () => {
         applyLateKnownFriends(source);
     }, [applyLateGroups, applyLateKnownFriends, source]);
 
-    const content = (
-        <>
-            <OverlayBody>
-                <Flex direction="column" gap="4">
-                    <ConflictDraftNotice />
-                    <ExpenseDetailsSection />
-                    <ExpenseTargetSection />
-                    {isDirectWithoutFriend ? <ExpenseDirectNoFriendState /> : <ExpenseSplitCard />}
-                </Flex>
-            </OverlayBody>
-            <ExpenseButtons onClose={close} />
-        </>
-    );
-
+    // Owner Q2 (#1010): a FullScreenTask on phone ("New expense", one primary in the
+    // StickyActionBar), a 560 Dialog with a right-aligned footer from `sm`. The close control is
+    // the only exit, so there is no Cancel.
     return (
-        <BaseModal
-            isOpened={isOpened}
-            setIsOpened={setIsOpened}
+        <FullScreenTask
+            open={isOpened}
+            onOpenChange={setIsOpened}
             title={t(mode === 'edit' ? 'expenses.modal.titleEdit' : 'expenses.modal.title')}
-            accessibleDescription={t(
+            description={t(
                 mode === 'edit' ? 'expenses.modal.descriptionEdit' : 'expenses.modal.description',
             )}
-            maxWidth={MODAL_SIZES.desktop}
-            content={content}
-        />
+            dirty={isDirty}
+            busy={isSaving}
+            footer={<ExpenseButtons onClose={close} />}
+        >
+            <Flex direction="column" gap="4">
+                <ConflictDraftNotice />
+                <ExpenseDetailsSection />
+                <ExpenseTargetSection />
+                {isDirectWithoutFriend ? <ExpenseDirectNoFriendState /> : <ExpenseSplitCard />}
+            </Flex>
+        </FullScreenTask>
     );
 };
 

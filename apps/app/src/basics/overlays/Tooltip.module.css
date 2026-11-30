@@ -1,0 +1,22 @@
+/* Tooltip (#1010, Comp-Overlays .k-tip): inverse surface, caption, pointer and keyboard only. */
+.root {
+    z-index: var(--cp-z-toast);
+    max-width: var(--cp-width-menu);
+    /* The board's 6 x 10 and radius 8 have no token: the next step up (8 x 12, the 9 control radius). */
+    padding: var(--cp-space-2) var(--cp-space-3);
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-surface-inverse);
+    color: var(--cp-text-inverse);
+    font: var(--cp-type-caption);
+}
+
+.root[data-state='delayed-open'],
+.root[data-state='instant-open'] {
+    animation: fade-in var(--cp-duration-fast) var(--cp-easing-out);
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+}

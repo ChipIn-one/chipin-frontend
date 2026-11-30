@@ -39,6 +39,7 @@ states, accessibility and i18n, example.
 - [Banner](components/banner.md) (with `BannerAction`)
 - [Toast](components/toast.md) (`toast` from `helpers/toast`, `AppToaster`)
 - [ResultScreen](components/result-screen.md)
+- [Overlays](components/overlays.md) (`Dialog`, `Sheet`, `FullScreenTask`, `ConfirmSheet`, `StickyActionBar`, `Menu`, `Tooltip`)
 
 ## basics and components
 
@@ -101,6 +102,13 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `Banner`, `BannerAction`                                                                                                                              | `basics/banner`                          | Inline notice: info, warning, danger, success; optional action ([card](components/banner.md))                                             |
 | `ResultScreen`                                                                                                                                        | `basics/result-screen`                   | Full-page result: tile, title, one line, one primary ([card](components/result-screen.md))                                                |
 | `AppToaster`                                                                                                                                          | `basics/toast`                           | The one toaster (in `TopLayer`); `toast` is `helpers/toast` ([card](components/toast.md))                                                 |
+| `ConfirmSheet`                                                                                                                                        | `basics/overlays`                        | Question before an action: action sheet on phone (tile, destructive first, Cancel), 400 Dialog from sm ([card](components/overlays.md))   |
+| `Dialog`                                                                                                                                              | `basics/overlays`                        | Centred dialog: title, close X, 560 / 480 / 400 ([card](components/overlays.md))                                                          |
+| `FullScreenTask`                                                                                                                                      | `basics/overlays`                        | Phone form: full screen, close left, title-2; 560 Dialog from sm ([card](components/overlays.md))                                         |
+| `Menu`                                                                                                                                                | `basics/overlays`                        | Actions from a visible button: action sheet on phone, 240 popover from sm ([card](components/overlays.md))                                |
+| `Sheet`                                                                                                                                               | `basics/overlays`                        | Phone bottom sheet (grabber, swipe, unsaved-input guard); Dialog from sm ([card](components/overlays.md))                                 |
+| `StickyActionBar`                                                                                                                                     | `basics/overlays`                        | One full-width primary above the keyboard and safe area; dialog footer from sm ([card](components/overlays.md))                           |
+| `Tooltip`                                                                                                                                             | `basics/overlays`                        | Pointer hover and keyboard focus tooltip for an icon button, never the only label ([card](components/overlays.md))                        |
 
 ## components: top-level files
 
@@ -152,9 +160,10 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 
 ## components/modals
 
-Import from `components/modals`. Shells: `BaseModal` (dialog with header, back and close),
-`BaseAlertDialog` (confirmation of a destructive action), `OverlayBody`, `OverlayFooter`,
-`ModalOverlayGlobalStyles`, `ModalRouter` (multi-step modal navigation). Ready modals:
+Import from `components/modals`. The overlays themselves are `basics/overlays`
+([card](components/overlays.md)). Adapters: `BaseAlertDialog` (a `ConfirmSheet` with the older
+props), `BaseModal` with `OverlayBody` and `OverlayFooter` (a `Dialog`, only for `InviteQRModal`
+until #1036); `ModalRouter` (a multi-step `Sheet`). Ready modals:
 `AuthModal`, `CreateUpdateGroupModal`, `EarlySupporterPromoModal`, `SettleUpModal`,
 `UserAvatarModal`. `SignInEntry` (sign-in button that opens `AuthModal`) is imported from
 `components/modals/auth-modal`. Ready confirmations: `KickGroupMemberAlertDialog`, `LeaveGroupAlertDialog`,

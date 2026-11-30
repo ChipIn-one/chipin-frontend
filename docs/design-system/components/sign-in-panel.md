@@ -19,12 +19,12 @@ actions (`AuthButtons`), the trust line and the new-account line (normal browser
 
 Source: [`components/sign-in-panel/SignInPanel.tsx`](../../../apps/app/src/components/sign-in-panel/SignInPanel.tsx).
 
-| Prop                 | Type                | Default                 | Description                                                                      |
-| -------------------- | ------------------- | ----------------------- | -------------------------------------------------------------------------------- |
-| `authOptions`        | `SocialAuthOptions` | `undefined`             | `returnTo` and `locale` of the Google sign-in; `/login` passes them              |
-| `titleAs`            | `'h1' \| 'h2'`      | `'h1'`                  | Level of the "Sign in to ChipIn" heading under the logo; the modal passes `'h2'` |
-| `emailSignInEnabled` | `boolean`           | `EMAIL_SIGN_IN_ENABLED` | #710 flag (`constants/auth.ts`, false); a prop so tests cover both states        |
-| `onEmailSignIn`      | `() => void`        | no-op                   | #710 opens the email step; the button is absent while the flag is off            |
+| Prop                 | Type                | Default                 | Description                                                                                                  |
+| -------------------- | ------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `authOptions`        | `SocialAuthOptions` | `undefined`             | `returnTo` and `locale` of the Google sign-in; `/login` passes them                                          |
+| `heading`            | `'h1' \| 'none'`    | `'h1'`                  | The "Sign in to ChipIn" heading under the logo; the modal passes `'none'` (its Sheet header shows the title) |
+| `emailSignInEnabled` | `boolean`           | `EMAIL_SIGN_IN_ENABLED` | #710 flag (`constants/auth.ts`, false); a prop so tests cover both states                                    |
+| `onEmailSignIn`      | `() => void`        | no-op                   | #710 opens the email step; the button is absent while the flag is off                                        |
 
 Parts in the folder: `SignInScene.tsx` (the #763 "Huddle cast, sign-in" 3-cast on drifting bars,
 inline SVG, 280 x 210 on `viewBox` 240 x 180, `aria-hidden`; colours are roles only, see
@@ -62,9 +62,9 @@ normal browser, the way out (or email, with #710) in an in-app browser.
 ## Accessibility and i18n
 
 - The scene and the logo mark are decorative (`aria-hidden`); the title and the value line carry
-  the meaning. In the modal the visible title is the panel's h2; `BaseModal` gets
-  `isTitleVisuallyHidden`, so the dialog title "Sign in to ChipIn" names the dialog without a second
-  visible title in the header (only the close button). Its description is the value line.
+  the meaning. In the modal the [`Sheet`](../../../apps/app/src/basics/overlays/Sheet.tsx) header
+  (DS overlay, #1066) carries the title "Sign in to ChipIn" and names the dialog; the panel omits
+  its heading (`heading="none"`), so there is one visible title. Its description is the value line.
 - The tagline is English in every language (decision 7A) and marked `lang="en"`.
 - i18n: namespace `auth`, keys `title`, `subtitle`, `tagline`, `google`, `email`, `trust`,
   `newAccount`, and `inApp.*` for the in-app state.
@@ -77,8 +77,8 @@ import { SignInPanel } from 'components/sign-in-panel';
 // /login: the h1 and the validated return address.
 <SignInPanel authOptions={{ returnTo, locale: searchParams.get('locale') }} />;
 
-// AuthModal: an h2; the dialog title is visually hidden (BaseModal isTitleVisuallyHidden).
-<OverlayBody fillHeight>
-    <SignInPanel titleAs="h2" />
-</OverlayBody>;
+// AuthModal: the Sheet title is "Sign in to ChipIn"; the panel adds no heading.
+<Sheet trigger={trigger} title={t('title')} description={t('subtitle')}>
+    <SignInPanel heading="none" />
+</Sheet>;
 ```

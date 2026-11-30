@@ -33,13 +33,8 @@ test('AUTH-079 the sign-in prompt shows the shared sign-in content under the dia
 
     const dialog = screen.getByRole('dialog', { name: 'Sign in to ChipIn' });
     expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
-    // Board 1 b: the visible title is the panel's h2 under the logo; the dialog title that names
-    // the dialog is visually hidden, so the header shows only the close button.
-    const titles = screen.getAllByText('Sign in to ChipIn');
-    const hidden = titles.filter(title => title.closest('[style*="clip"]'));
-    const visible = titles.filter(title => !title.closest('[style*="clip"]'));
-    expect(hidden).toHaveLength(1);
-    expect(visible.map(title => title.tagName)).toEqual(['H2']);
+    // The Sheet header carries the title (#1066): exactly one visible heading, the panel adds none.
+    expect(screen.getAllByRole('heading', { name: 'Sign in to ChipIn' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
     expect(baseElement.querySelector('svg[viewBox="0 0 240 180"]')).toBeTruthy();
     expect(screen.getAllByText('Split costs with friends.').length).toBeGreaterThan(0);

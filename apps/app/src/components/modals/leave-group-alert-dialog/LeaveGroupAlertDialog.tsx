@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex } from '@radix-ui/themes';
+import { LogOutIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -76,6 +77,7 @@ const LeaveGroupAlertDialog = ({ children, group }: Props) => {
 
     return (
         <BaseAlertDialog
+            icon={<LogOutIcon />}
             isOpened={isOpened}
             setIsOpened={onOpenChange}
             triggerElement={children}

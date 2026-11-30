@@ -12,7 +12,7 @@ import { toTestGroup, wireGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
-import RemoveGroupAlertDialog from './RemoveGroupAlertDialog';
+import { RemoveGroupAlertDialog } from './RemoveGroupAlertDialog';
 
 const OPEN_REMOVE_LABEL = 'Open removal';
 

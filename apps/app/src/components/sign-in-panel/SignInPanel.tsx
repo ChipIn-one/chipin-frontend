@@ -23,8 +23,11 @@ const openEmailSignIn = (): void => undefined;
 interface Props {
     /** Without options the sign-in returns to this page; `/login` passes `returnTo` and `locale`. */
     authOptions?: SocialAuthOptions;
-    /** The level of the "Sign in to ChipIn" heading: h1 on `/login`, h2 in the modal. */
-    titleAs?: 'h1' | 'h2';
+    /**
+     * The "Sign in to ChipIn" heading under the logo: an h1 on `/login`; `none` in the modal,
+     * whose Sheet header already shows the title.
+     */
+    heading?: 'h1' | 'none';
     /** #710 flag, a prop so tests cover both states. */
     emailSignInEnabled?: boolean;
     onEmailSignIn?: () => void;
@@ -39,7 +42,7 @@ interface Props {
  */
 const SignInPanel = ({
     authOptions,
-    titleAs = 'h1',
+    heading = 'h1',
     emailSignInEnabled = EMAIL_SIGN_IN_ENABLED,
     onEmailSignIn = openEmailSignIn,
 }: Props) => {
@@ -51,9 +54,11 @@ const SignInPanel = ({
             <Flex direction="column" align="center" gap="2" width="100%" className={styles.intro}>
                 {inAppBrowser ? null : <SignInScene className={styles.scene} />}
                 <ModeLogotype isSoloMode={false} isModeBadgeVisible={false} />
-                <Heading as={titleAs} size="6" align="center">
-                    {t('title')}
-                </Heading>
+                {heading === 'none' ? null : (
+                    <Heading as={heading} size="6" align="center">
+                        {t('title')}
+                    </Heading>
+                )}
                 <Text as="p" size="3" color={PROP_COLOR.neutral} align="center">
                     {t('subtitle')}
                 </Text>

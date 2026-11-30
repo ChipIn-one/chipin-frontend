@@ -14,7 +14,7 @@ import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
-import CreateUpdateGroupModal from './CreateUpdateGroupModal';
+import { CreateUpdateGroupModal } from './CreateUpdateGroupModal';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -129,6 +129,19 @@ beforeEach(() => {
 afterEach(() => {
     onlineManager.setOnline(true);
     useAuthStore.setState({ status: 'unknown' });
+});
+
+test('#1010 opens New group titled, with the close control and one primary, no Cancel', () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    return user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL })).then(() => {
+        expect(screen.getByRole('dialog', { name: 'modal.titleCreate' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'buttons.close' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'common:buttons.createGroup' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'buttons.cancel' })).toBeNull();
+    });
 });
 
 test('hides the cover preview until a file is selected in create mode', () => {
@@ -429,9 +442,8 @@ test('creates a group before uploading the selected cover and closes after both 
                     'disabled',
                     true,
                 );
-                expect(
-                    screen.getByRole('button', { name: 'common:buttons.cancel' }),
-                ).toHaveProperty('disabled', true);
+                // #1010: the close control is the only exit; there is no Cancel to disable.
+                expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
                 expect(screen.getByPlaceholderText('modal.fields.namePlaceholder')).toHaveProperty(
                     'disabled',
                     true,
@@ -715,4 +727,63 @@ test('an update refused after a sign-out keeps the modal open and shows no toast
     expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(updateGroup).not.toHaveBeenCalled();
+});
+
+test('#1010 a clean New group closes at once from the close control', async () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('#1010 a typed New group asks to discard; Cancel keeps the input, Discard closes', async () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Lisbon');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'common:fields.groupName' })).toHaveProperty(
+        'value',
+        'Lisbon',
+    );
+
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'buttons.discard' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('#1010 Edit group asks to discard only once a field differs from the opened group', async () => {
+    const user = userEvent.setup();
+    renderModal('update');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    const name = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+    await user.type(name, '!');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+    expect(name).toHaveProperty('value', 'Weekend Trip!');
+
+    await user.type(name, '{Backspace}');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
 });

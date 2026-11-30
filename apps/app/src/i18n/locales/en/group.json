@@ -1,6 +1,6 @@
 {
     "modal": {
-        "titleCreate": "Create new group",
+        "titleCreate": "New group",
         "titleEdit": "Edit group",
         "descriptionCreate": "Create a group to track and split shared expenses.",
         "descriptionEdit": "Update this group's name or description.",
@@ -36,7 +36,7 @@
     },
     "expenses": {
         "modal": {
-            "title": "Add an expense",
+            "title": "New expense",
             "titleEdit": "Edit expense",
             "description": "Split a new expense with your group members.",
             "descriptionEdit": "Update this expense.",

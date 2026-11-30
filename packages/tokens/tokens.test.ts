@@ -95,7 +95,7 @@ const COLOR_LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklch|oklab
 const RGBA = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/g;
 // Tokens that are not colors; every other `--cp-*` is a color role.
 const NON_COLOR =
-    /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing|opacity)-|gutter$|touch-target$|(?:control|row|bar)-height|fab-size$|focus-ring-(?:width|offset|offset-inset)$)/;
+    /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing|opacity)-|gutter$|touch-target$|(?:control|row|bar)-height|fab-size$|grabber-(?:width|height)$|focus-ring-(?:width|offset|offset-inset)$)/;
 // The component block holds only these tokens (one component each); the roles block none.
 const COMPONENT_TOKEN =
     /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|avatar-placeholder-)/;

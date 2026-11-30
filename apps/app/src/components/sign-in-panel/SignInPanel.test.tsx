@@ -72,12 +72,12 @@ describe('AUTH-079 sign-in content', () => {
         expect(screen.getByText('Впервые в ChipIn? Аккаунт создастся при входе.')).toBeTruthy();
     });
 
-    test('in the modal the title is an h2', () => {
+    test('in the modal (heading none) the panel has no heading: the Sheet header shows the title', () => {
         mockUserAgent(IOS_SAFARI_UA);
-        render(<SignInPanel titleAs="h2" />);
+        render(<SignInPanel heading="none" />);
 
-        expect(screen.getByRole('heading', { level: 2, name: 'Sign in to ChipIn' })).toBeTruthy();
-        expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+        expect(screen.queryByRole('heading')).toBeNull();
+        expect(screen.getByText('Split costs with friends.')).toBeTruthy();
     });
 
     test('#710 flag on: Continue with email under Google', () => {

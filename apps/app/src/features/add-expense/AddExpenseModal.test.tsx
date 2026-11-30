@@ -4,8 +4,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group, SelfUser } from 'api/chipin.types';
+import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
 import { currencyRatesKeys, EMPTY_CURRENCY_RATES } from 'entities/currency-rates';
+import { ledgerOnlineMutationKeys } from 'entities/ledger';
 import type { SelfUser as DomainSelfUser } from 'entities/users';
+import { currencyCode, fromUnits } from 'shared/money';
 import { useAuthStore } from 'store/authStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { APP_MODES, useUiPrefsStore } from 'store/ui-prefs';
@@ -106,6 +109,85 @@ test('does not render a single-member notice in the modal', () => {
     expect(amountInput.getAttribute('aria-describedby')).toBe(amountMessage?.id);
     expect(screen.queryByText(/invite.*members/i)).toBeNull();
     expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
+});
+
+const renderCreateModal = () =>
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+test('#1010 opens as "New expense" with one primary and the close control, no Cancel', () => {
+    renderCreateModal();
+
+    expect(screen.getByRole('dialog', { name: 'New expense' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+});
+
+test('#1010 a clean form closes at once', async () => {
+    const user = userEvent.setup();
+    renderCreateModal();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+});
+
+test('#1010 a form with unsaved input asks to discard before it closes', async () => {
+    const user = userEvent.setup();
+    renderCreateModal();
+
+    await user.type(screen.getByRole('textbox', { name: 'Amount' }), '12');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    // Cancel keeps the editor and its input.
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(true);
+    expect(useExpenseModalStore.getState().amount).toBe('12');
+
+    // Escape asks too; Discard closes.
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+});
+
+test('#1010 an edit asks to discard only once its input changed', async () => {
+    useExpenseModalStore.setState({
+        mode: 'edit',
+        isOpened: true,
+        amount: '10',
+        description: 'Taxi',
+    });
+    const user = userEvent.setup();
+    const view = renderWithQueryClient(
+        <MemoryRouter initialEntries={['/activity']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+    act(() => {
+        useExpenseModalStore.setState({ description: 'Taxi home' });
+    });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    act(() => {
+        useExpenseModalStore.setState({ description: 'Taxi' });
+    });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+    view.unmount();
 });
 
 test('uses the edit title and Save action in edit mode', () => {
@@ -312,7 +394,9 @@ test('EXP-067 no friend: the empty state replaces the payer, the split and the s
     expect(screen.queryByText('Paid by')).toBeNull();
     expect(screen.queryByText('How to split')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Cancel' })).not.toBeNull();
+    // #1010: the close control is the exit; no Cancel next to it.
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close' })).not.toBeNull();
     // EXP-064: the empty state is the one explanation.
     expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
@@ -498,4 +582,184 @@ test('EXP-073 a preference that arrives late for an unchanged target replaces on
     });
     await receiveGroupsList([{ ...tripGroup, lastSelectedCurrency: 'VND' }]);
     expect(useExpenseModalStore.getState().currency).toBe('JPY');
+});
+
+// #1010 an edit of a direct expense: the form opened from the saved entry (Dinner, 12 USD, equal).
+const friendParticipant = { id: 'user-2', displayName: 'Bob', picture: null };
+const selfParticipant = { id: creator.id, displayName: creator.displayName, picture: null };
+
+const openEdit = () => {
+    useExpenseModalStore.getState().reset();
+    useExpenseModalStore.getState().initializeEdit({
+        mode: 'edit',
+        source: {
+            context: 'friends',
+            currentUser: selfParticipant,
+            defaultCurrency: 'USD',
+            defaultCategory: 'food',
+            skipCategory: false,
+            groups: [],
+            knownFriends: [friendParticipant],
+        },
+        targetMode: 'friends',
+        groupId: '',
+        selectedFriendId: friendParticipant.id,
+        description: 'Dinner',
+        amount: '12',
+        currency: 'USD',
+        category: 'food',
+        paidById: selfParticipant.id,
+        splitMode: EXPENSE_SPLIT_MODES.EQUAL,
+        percentShares: { [selfParticipant.id]: '50', [friendParticipant.id]: '50' },
+        amountShares: { [selfParticipant.id]: '0', [friendParticipant.id]: '0' },
+        shareWeights: { [selfParticipant.id]: '1', [friendParticipant.id]: '1' },
+        includedParticipantIds: { [selfParticipant.id]: true, [friendParticipant.id]: true },
+        isPercentManuallyEdited: false,
+        editContext: {
+            entryId: 'entry-1',
+            original: {
+                description: 'Dinner',
+                amount: fromUnits(120_000n, currencyCode('USD')),
+                payerId: selfParticipant.id,
+                participantIds: [selfParticipant.id, friendParticipant.id],
+                currency: 'USD',
+                category: 'food',
+                subcategory: null,
+                sharingMode: { type: 'AUTO' },
+            },
+        },
+    });
+};
+
+const renderEdit = () =>
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/activity']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+const closeAsks = async (user: ReturnType<typeof userEvent.setup>): Promise<boolean> => {
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    const isAsking = screen.queryByRole('alertdialog', { name: 'Discard changes?' }) !== null;
+    if (isAsking) {
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    }
+    return isAsking;
+};
+
+test('#1010 an unchanged edit closes at once; changing only the payer asks to discard', async () => {
+    openEdit();
+    const user = userEvent.setup();
+    renderEdit();
+
+    act(() => {
+        useExpenseModalStore.getState().setPaidById(friendParticipant.id);
+    });
+    expect(await closeAsks(user)).toBe(true);
+
+    act(() => {
+        useExpenseModalStore.getState().setPaidById(selfParticipant.id);
+    });
+    expect(await closeAsks(user)).toBe(false);
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+});
+
+test('#1010 an edit changing only the split asks to discard', async () => {
+    openEdit();
+    const user = userEvent.setup();
+    renderEdit();
+
+    act(() => {
+        useExpenseModalStore.getState().setSplitMode(EXPENSE_SPLIT_MODES.SHARES);
+        useExpenseModalStore.setState({
+            shareWeights: { [selfParticipant.id]: '1', [friendParticipant.id]: '2' },
+        });
+    });
+
+    expect(await closeAsks(user)).toBe(true);
+});
+
+test('#1010 a restored edit draft that differs from the saved expense asks to discard', async () => {
+    openEdit();
+    // An app reload saved the edit draft with its source (expenseDraftReload) and restores it.
+    const { isOpened: _isOpened, ...fields } = useExpenseModalStore.getState();
+    useExpenseModalStore.getState().reset();
+    useExpenseModalStore.getState().restoreDraft({ ...fields, description: 'Late dinner' });
+    const user = userEvent.setup();
+    renderEdit();
+
+    expect(await closeAsks(user)).toBe(true);
+});
+
+test('#1010 an edit with an invalid amount asks to discard, and Discard closes', async () => {
+    openEdit();
+    const user = userEvent.setup();
+    renderEdit();
+
+    act(() => {
+        useExpenseModalStore.getState().setAmount('abc');
+    });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+});
+
+test('#1010 while a create is saving the close control is disabled and Escape does not ask', async () => {
+    const client = ratesClient();
+    // A create in flight: the mutation never settles in this test.
+    void client
+        .getMutationCache()
+        .build(client, {
+            mutationKey: ledgerOnlineMutationKeys.createEntry,
+            mutationFn: () => new Promise<void>(() => undefined),
+        })
+        .execute(undefined);
+    const user = userEvent.setup();
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        client,
+    );
+    act(() => {
+        useExpenseModalStore.getState().setAmount('12');
+    });
+
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveProperty('disabled', true);
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(true);
+});
+
+test('#1010 an edit made invalid by an unbalanced exact split asks to discard', async () => {
+    openEdit();
+    const user = userEvent.setup();
+    renderEdit();
+
+    act(() => {
+        useExpenseModalStore.getState().setSplitMode(EXPENSE_SPLIT_MODES.AMOUNTS);
+        useExpenseModalStore.setState({
+            amountShares: { [selfParticipant.id]: '5', [friendParticipant.id]: '5' },
+        });
+    });
+
+    expect(await closeAsks(user)).toBe(true);
+});
+
+test('#1010 an edit made invalid by unticking the friend asks to discard', async () => {
+    openEdit();
+    const user = userEvent.setup();
+    renderEdit();
+
+    act(() => {
+        useExpenseModalStore.setState({
+            includedParticipantIds: { [selfParticipant.id]: true, [friendParticipant.id]: false },
+        });
+    });
+
+    expect(await closeAsks(user)).toBe(true);
 });

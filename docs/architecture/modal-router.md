@@ -4,9 +4,9 @@ Issue: ChipIn-one/chipin-frontend#314. Integration target: `dev`.
 
 ## Ownership
 
-- `BaseModal` owns one Radix Dialog.Root, content, overlay, close and the optional Back control immediately before Dialog.Title.
+- The DS `Sheet` (`basics/overlays`, #1010; a Dialog from `sm`) owns one Radix Dialog.Root, the scrim, close and the optional Back control immediately before the title. `ModalRouter` renders it with `ownBody`: each step lays out its own `OverlayScroll` body and, when it has an action, a `StickyActionBar`.
 - `ModalRouter` provides a typed, local route registry and `push`, `replace`, `back`, `close` navigation. It is not an app-global Zustand store and is independent of React Router URLs.
-- Every step renders **content** within a stable BaseModal. A step never returns a second BaseModal or Dialog.Root.
+- Every step renders **content** within the one stable Sheet. A step never returns a second overlay or Dialog.Root.
 - Feature components own domain selection and form drafts; the router only owns step identity and navigation history.
 
 ## Lifecycle and accessibility
@@ -15,7 +15,7 @@ Issue: ChipIn-one/chipin-frontend#314. Integration target: `dev`.
 - Close, X, outside interaction (where permitted), Escape, and parent-driven controlled `isOpened=false` transitions close the complete flow and reset history.
 - The active route supplies a translated title and accessible description; after a route change, focus moves synchronously to the new title before paint.
 - No CSS hiding tricks, timers, multiple overlapping Dialog.Root instances, custom global z-index scales or global scroll-lock state.
-- A single-step BaseModal remains supported unchanged. Standalone Friend Settle Up uses a BaseModal wrapping SettlementFormContent.
+- A single-step overlay uses `Sheet`, `FullScreenTask` or `Dialog` directly. Standalone Friend Settle Up is a `Sheet` (`ownBody`) wrapping SettlementFormContent.
 
 ## First adoption: group settlements
 
@@ -27,6 +27,6 @@ Issue: ChipIn-one/chipin-frontend#314. Integration target: `dev`.
 
 ## Validation gate
 
-- Run co-located ModalRouter tests, SettleUpModal group and friend tests, BaseModal tests (`npm run test:task`), then `npm run verify`; CI runs `npm run verify:full`.
+- Run co-located ModalRouter tests, SettleUpModal group and friend tests, the `basics/overlays` tests (`npm run test:task`), then `npm run verify`; CI runs `npm run verify:full`.
 - Visually verify DOM node identity, focus, Escape, overlay, scroll lock and mobile `100dvh` behavior in a real browser before merge.
 - Domain contracts such as `SET-003` remain unchanged; this is a frontend navigation and presentation refactor.

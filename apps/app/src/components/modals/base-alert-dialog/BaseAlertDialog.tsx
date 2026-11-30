@@ -1,21 +1,14 @@
-import { type MouseEvent, type ReactNode, useState } from 'react';
+import { isValidElement, type ReactNode } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { AlertDialog, Flex, Text } from '@radix-ui/themes';
-import { useTranslation } from 'react-i18next';
 
-import { Button } from 'basics/buttons';
-
-import {
-    MODAL_SIZES,
-    type ModalSize,
-    OverlayBody,
-    OverlayFooter,
-    OverlayHeader,
-} from '../components';
+import { ConfirmSheet } from 'basics/overlays';
 
 interface Props {
     triggerElement?: ReactNode;
+    /** Extra content under the description: a warning banner, a pick the action needs. */
     content?: ReactNode;
+    /** A lucide icon for the 48 tile of the phone action sheet. */
+    icon?: ReactNode;
     title: string;
     description: string;
     actionLabel: string;
@@ -25,109 +18,43 @@ interface Props {
     isActionLoading?: boolean;
     isOpened: boolean;
     setIsOpened: (isOpen: boolean) => void;
-    maxWidth?: ModalSize;
     onAction: () => Promise<void>;
 }
 
+/**
+ * A thin adapter over the DS `ConfirmSheet` (#1010): an action sheet on phone (the action first,
+ * Cancel tertiary under it), a 400 confirm dialog from `sm`. A pending action keeps it open, with
+ * Cancel disabled and no dismissal; a failed one keeps it open (the action owns its error).
+ */
 const BaseAlertDialog = ({
     triggerElement,
     content,
+    icon,
     title,
     description,
     actionLabel,
     actionColor,
     isActionDisabled = false,
-    isActionLoading = false,
+    isActionLoading,
     isOpened,
     setIsOpened,
-    maxWidth = MODAL_SIZES.default,
     onAction,
-}: Props) => {
-    const { t } = useTranslation('common');
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const isPending = isSubmitting || isActionLoading;
+}: Props) => (
+    <ConfirmSheet
+        open={isOpened}
+        onOpenChange={setIsOpened}
+        trigger={isValidElement(triggerElement) ? triggerElement : undefined}
+        icon={icon}
+        title={title}
+        description={description}
+        actionLabel={actionLabel}
+        tone={actionColor === PROP_COLOR.danger ? 'destructive' : 'neutral'}
+        isActionDisabled={isActionDisabled}
+        pending={isActionLoading}
+        onAction={onAction}
+    >
+        {content}
+    </ConfirmSheet>
+);
 
-    const onOpenChange = (isOpen: boolean) => {
-        if (!isOpen && isPending) {
-            return;
-        }
-
-        setIsOpened(isOpen);
-    };
-
-    const onActionClick = (event: MouseEvent<HTMLButtonElement>) => {
-        event.preventDefault();
-
-        if (isPending || isActionDisabled) {
-            return;
-        }
-
-        setIsSubmitting(true);
-        onAction()
-            .then(
-                () => {
-                    setIsOpened(false);
-                },
-                () => {
-                    // The action owns its user-facing error; keep the dialog open.
-                },
-            )
-            .finally(() => {
-                setIsSubmitting(false);
-            });
-    };
-
-    return (
-        <AlertDialog.Root open={isOpened} onOpenChange={onOpenChange}>
-            {triggerElement && <AlertDialog.Trigger>{triggerElement}</AlertDialog.Trigger>}
-
-            <AlertDialog.Content
-                maxWidth={maxWidth}
-                size={{ initial: '2', sm: '4' }}
-                className="modal-overlay-content"
-                onEscapeKeyDown={event => event.preventDefault()}
-            >
-                <OverlayHeader
-                    title={
-                        <AlertDialog.Title size="6" mb="0">
-                            <Text color={PROP_COLOR.neutral}>{title}</Text>
-                        </AlertDialog.Title>
-                    }
-                />
-
-                <OverlayBody>
-                    <Flex direction="column" gap="4">
-                        <AlertDialog.Description size="4">{description}</AlertDialog.Description>
-                        {content}
-                    </Flex>
-                </OverlayBody>
-
-                <OverlayFooter
-                    cancelAction={
-                        <AlertDialog.Cancel>
-                            <Button variant="secondary" disabled={isPending}>
-                                {t('buttons.cancel')}
-                            </Button>
-                        </AlertDialog.Cancel>
-                    }
-                    primaryAction={
-                        <AlertDialog.Action>
-                            <Button
-                                variant={
-                                    actionColor === PROP_COLOR.danger ? 'destructive' : 'primary'
-                                }
-                                disabled={isPending || isActionDisabled}
-                                loading={isPending}
-                                onClick={onActionClick}
-                            >
-                                {actionLabel}
-                            </Button>
-                        </AlertDialog.Action>
-                    }
-                />
-            </AlertDialog.Content>
-        </AlertDialog.Root>
-    );
-};
-
-export default BaseAlertDialog;
+export { BaseAlertDialog };

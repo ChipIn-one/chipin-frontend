@@ -292,6 +292,10 @@ export const useUpdateExpense = () => {
 export const useIsLedgerEntryCreating = (): boolean =>
     useIsWriting(ledgerOnlineMutationKeys.createEntry);
 
+/** Whether an expense edit is being saved (one write of that kind at a time). */
+export const useIsLedgerEntryUpdating = (): boolean =>
+    useIsWriting(ledgerOnlineMutationKeys.updateEntry);
+
 /** Records a settlement (settle-up); resolves once what shows it has reloaded. */
 export const useCreateSettlement = () => {
     const { mutateAsync } = useMutation(createSettlementMutationOptions(storeEffects));

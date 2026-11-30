@@ -14,7 +14,7 @@ import {
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { Button } from 'basics/buttons';
-import { OverlayFooter } from 'components/modals/components';
+import { StickyActionBar } from 'basics/overlays';
 import { OnlineOnly } from 'components/online-only';
 
 import { useExpenseModalSubmit } from '../../internal/hooks';
@@ -24,11 +24,16 @@ import { ExpenseSubmitFeedbackMessage } from './internal/ExpenseSubmitFeedbackMe
 import styles from './ExpenseButtons.module.css';
 
 interface Props {
+    /** Closes the editor after a successful save. */
     onClose: () => void;
 }
 
 const CREATE: LedgerWriteTarget = { kind: 'create' };
 
+/**
+ * The editor's footer (#1010): the form-level status line and the `StickyActionBar` with the one
+ * primary. The close control of the overlay is the only exit, so there is no Cancel.
+ */
 const ExpenseButtons = ({ onClose }: Props) => {
     const { t } = useTranslation('group');
     const { mode, currency, editedEntryId, isDirectWithoutFriend } = useExpenseModalStore(
@@ -53,8 +58,8 @@ const ExpenseButtons = ({ onClose }: Props) => {
     const { isSubmitDisabled, isSubmitting, onSubmit } = useExpenseModalSubmit(onClose);
 
     return (
-        <Flex direction="column" gap="2" minWidth="0" flexShrink="0">
-            <Box px={{ initial: '4', sm: '0' }}>
+        <Flex direction="column" minWidth="0" flexShrink="0">
+            <Box px={{ initial: '4', sm: '5' }}>
                 <Text
                     as="p"
                     id={feedbackId}
@@ -71,15 +76,10 @@ const ExpenseButtons = ({ onClose }: Props) => {
                     )}
                 </Text>
             </Box>
-            <OverlayFooter
-                cancelAction={
-                    <Button variant="secondary" onClick={onClose}>
-                        {t('common:buttons.cancel')}
-                    </Button>
-                }
-                primaryAction={
-                    // KB EXP-067: the empty state's invite is the one primary action; no submit.
-                    isDirectWithoutFriend ? null : (
+            {/* KB EXP-067: the empty state's invite is the one primary action; no submit. */}
+            {!isDirectWithoutFriend && (
+                <StickyActionBar
+                    primary={
                         // KB NET-007: offline the save is disabled with the hint (the form stays
                         // readable) unless the outbox can take it.
                         <OnlineOnly
@@ -103,9 +103,9 @@ const ExpenseButtons = ({ onClose }: Props) => {
                                 )}
                             </Button>
                         </OnlineOnly>
-                    )
-                }
-            />
+                    }
+                />
+            )}
         </Flex>
     );
 };

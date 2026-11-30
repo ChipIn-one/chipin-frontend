@@ -324,3 +324,21 @@ describe('§2.9: the group flow is online-only (KB NET-006: whether offline writ
         },
     );
 });
+
+// #1010 the primary's accessible name with the real i18n `Trans` (not mocked): "Record <amount>".
+test('#1010 the settle-up primary is named "Record 24.57 BZD" with the real translations', () => {
+    render(
+        <SettleUpModal
+            source="friend"
+            isOpened
+            onOpenChange={vi.fn()}
+            friend={friend}
+            balances={[{ net: fromUnits(-245_678n, currencyCode('BZD')) }]}
+            initialCurrency="BZD"
+            onSubmit={vi.fn()}
+        />,
+        { wrapper: Theme },
+    );
+
+    expect(screen.getByRole('button', { name: 'Record 24.57 BZD' })).toBeTruthy();
+});
