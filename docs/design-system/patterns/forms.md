@@ -18,7 +18,7 @@ Use these; a new field type is added here first:
 | Search box            | Radix `TextField.Root` with a search icon slot and a translated `aria-label` (`GroupsCards`, `SearchSelect`)                        |
 | Date                  | Radix `TextField.Root` with a visible label (`ExpenseDateField`)                                                                    |
 | Yes/no, several picks | Radix `Checkbox` (as in the expense participants list)                                                                              |
-| On/off setting        | Radix `Switch` (settings page, group settings)                                                                                      |
+| On/off setting        | `RowSwitch` in a `ListRow` label row ([list-row](../components/list-row.md))                                                        |
 
 - A field that none of these covers: extend the nearest basic, then add it to
   [components.md](../components.md).

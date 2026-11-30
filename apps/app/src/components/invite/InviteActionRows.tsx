@@ -1,17 +1,23 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Card, Flex, Text } from '@radix-ui/themes';
+import { Avatar } from '@radix-ui/themes';
 import { CheckIcon, Link2Icon, QrCodeIcon, Share2Icon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { UseInviteResult } from 'hooks/pwaHooks';
 
-import InviteQRModal from './InviteQRModal';
+import { List, ListRow } from 'basics/list';
 
-import styles from './InviteActionRows.module.css';
+import InviteQRModal from './InviteQRModal';
 
 interface Props {
     invite: UseInviteResult;
 }
+
+/** The 40 neutral icon tile of an invite action row. */
+const ActionTile = ({ icon }: { icon: NonNullable<ReactNode> }) => (
+    <Avatar size="3" radius="medium" variant="soft" color={PROP_COLOR.neutral} fallback={icon} />
+);
 
 const InviteActionRows = ({ invite }: Props) => {
     const { t } = useTranslation(['group', 'common']);
@@ -35,89 +41,40 @@ const InviteActionRows = ({ invite }: Props) => {
     };
 
     return (
-        <Flex direction="column" gap="2">
-            <Card asChild size="2">
-                <button
-                    className={styles.actionButton}
-                    type="button"
-                    onClick={() => void onPrimaryInvite()}
-                >
-                    <Flex align="center" gap="3" p="4">
-                        <Avatar
-                            size="3"
-                            radius="medium"
-                            variant="soft"
-                            color={PROP_COLOR.neutral}
-                            fallback={primaryIcon}
-                        />
-                        <Flex direction="column" gap="1">
-                            <Text size="2" weight="medium">
-                                {primaryLabel}
-                            </Text>
-                            <Text size="1" color={PROP_COLOR.neutral}>
-                                {t('group:page.shareWarning')}
-                            </Text>
-                        </Flex>
-                    </Flex>
-                </button>
-            </Card>
+        <List dividerInset="leading">
+            <ListRow
+                as="button"
+                leading={<ActionTile icon={primaryIcon} />}
+                title={primaryLabel}
+                description={t('group:page.shareWarning')}
+                onClick={() => void onPrimaryInvite()}
+            />
 
             {isNativeShareSupported && (
-                <Card asChild size="2">
-                    <button
-                        className={styles.actionButton}
-                        type="button"
-                        onClick={() => void onCopyLink()}
-                    >
-                        <Flex align="center" gap="3" p="4">
-                            <Avatar
-                                size="3"
-                                radius="medium"
-                                variant="soft"
-                                color={PROP_COLOR.neutral}
-                                fallback={
-                                    isCopied ? <CheckIcon size={16} /> : <Link2Icon size={16} />
-                                }
-                            />
-                            <Flex direction="column" gap="1">
-                                <Text size="2" weight="medium">
-                                    {isCopied
-                                        ? t('common:copy.copied')
-                                        : t('group:page.settings.copyLinkTitle')}
-                                </Text>
-                                <Text size="1" color={PROP_COLOR.neutral}>
-                                    {t('group:page.shareWarning')}
-                                </Text>
-                            </Flex>
-                        </Flex>
-                    </button>
-                </Card>
+                <ListRow
+                    as="button"
+                    leading={
+                        <ActionTile
+                            icon={isCopied ? <CheckIcon size={16} /> : <Link2Icon size={16} />}
+                        />
+                    }
+                    title={
+                        isCopied ? t('common:copy.copied') : t('group:page.settings.copyLinkTitle')
+                    }
+                    description={t('group:page.shareWarning')}
+                    onClick={() => void onCopyLink()}
+                />
             )}
 
             <InviteQRModal qrLink={inviteLink} content={qr}>
-                <Card asChild size="2">
-                    <button className={styles.actionButton} type="button">
-                        <Flex align="center" gap="3" p="4">
-                            <Avatar
-                                size="3"
-                                radius="medium"
-                                variant="soft"
-                                color={PROP_COLOR.neutral}
-                                fallback={<QrCodeIcon size={16} />}
-                            />
-                            <Flex direction="column" gap="1">
-                                <Text size="2" weight="medium">
-                                    {t('group:page.settings.showQRTitle')}
-                                </Text>
-                                <Text size="1" color={PROP_COLOR.neutral}>
-                                    {qr.subtitle}
-                                </Text>
-                            </Flex>
-                        </Flex>
-                    </button>
-                </Card>
+                <ListRow
+                    as="button"
+                    leading={<ActionTile icon={<QrCodeIcon size={16} />} />}
+                    title={t('group:page.settings.showQRTitle')}
+                    description={qr.subtitle}
+                />
             </InviteQRModal>
-        </Flex>
+        </List>
     );
 };
 

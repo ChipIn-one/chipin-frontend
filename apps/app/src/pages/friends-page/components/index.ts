@@ -1,4 +1,4 @@
-import CurrencyGroupCard from './CurrencyGroupCard';
+import { CurrencyGroupCard } from './CurrencyGroupCard';
 import { FriendActionsDropdown } from './FriendActionsDropdown';
 import { FriendInviteEmptyState } from './FriendInviteEmptyState';
 import { FriendListItem } from './FriendListItem';

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
-import InternalPageLayout from './InternalPageLayout';
+import { InternalPageLayout } from './InternalPageLayout';
 
 vi.mock('components/nav-bars', () => ({
     DESKTOP_SHELL_MAX_WIDTH: '1200px',

@@ -7,7 +7,7 @@ import type { ExpenseModalSource } from 'store/expenseModalStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 
-import ExpenseCurrencyCategoryFields from './ExpenseCurrencyCategoryFields';
+import { ExpenseCurrencyCategoryFields } from './ExpenseCurrencyCategoryFields';
 
 const currentUser = { id: 'self', displayName: 'You', picture: null };
 const friend = { id: 'friend', displayName: 'Alex', picture: null };

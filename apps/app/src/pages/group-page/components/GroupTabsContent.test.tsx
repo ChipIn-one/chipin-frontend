@@ -80,7 +80,7 @@ vi.mock('components/EmptyStateAddExpenseButton', () => ({
     },
 }));
 
-vi.mock('./GroupBalancesTab', () => ({ default: () => null }));
+vi.mock('./GroupBalancesTab', () => ({ GroupBalancesTab: () => null }));
 vi.mock('./GroupSettingsTab', () => ({ GroupSettingsTab: () => null }));
 
 const creator = {

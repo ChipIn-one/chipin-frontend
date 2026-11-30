@@ -1,17 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Button, Flex, Text } from '@radix-ui/themes';
-import {
-    ArrowDownLeftIcon,
-    ArrowUpRightIcon,
-    ChevronDownIcon,
-    ChevronRightIcon,
-    ChevronUpIcon,
-} from 'lucide-react';
+import { ArrowDownLeftIcon, ArrowUpRightIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { legacyAmountFromMoney } from 'entities/balance';
 
 import { Amount, UserAvatar } from 'basics';
+import { List, ListRow, RowAmount, RowValue } from 'basics/list';
 
 import type { DebtOption } from '../internal';
 
@@ -55,38 +50,34 @@ const DebtSection = ({ debts, isExpanded, isUserOwing, onToggle, onSelect }: Pro
                 </Text>
             </Flex>
 
-            {visibleDebts.map(debt => (
-                <Button
-                    key={`${debt.user.id}-${debt.balance.net.currency}`}
-                    className={styles.debtButton}
-                    type="button"
-                    size="3"
-                    variant="soft"
-                    color={PROP_COLOR.neutral}
-                    onClick={() => onSelect(debt)}
-                >
-                    <Flex align="center" justify="between" gap="3" width="100%">
-                        <Flex align="center" gap="3" minWidth="0">
-                            <UserAvatar user={debt.user} size="3" decorative />
-                            <Text weight="bold" size="2" truncate>
-                                {debt.user.displayName}
-                            </Text>
-                        </Flex>
-
-                        <Flex align="center" gap="2" flexShrink="0">
-                            <Text weight="bold" size="3" color={color}>
-                                <Amount
-                                    value={legacyAmountFromMoney(debt.balance.net)}
-                                    tokenCode={debt.balance.net.currency}
-                                    precision={2}
-                                    type="summary"
+            {/* The header above says the direction in words for every row of this list. */}
+            <List dividerInset="leading">
+                {visibleDebts.map(debt => (
+                    <ListRow
+                        key={`${debt.user.id}-${debt.balance.net.currency}`}
+                        as="button"
+                        leading={<UserAvatar user={debt.user} size="3" decorative />}
+                        title={debt.user.displayName}
+                        trailing={
+                            <>
+                                <RowAmount
+                                    tone={isUserOwing ? 'owing' : 'owed'}
+                                    amount={
+                                        <Amount
+                                            value={legacyAmountFromMoney(debt.balance.net)}
+                                            tokenCode={debt.balance.net.currency}
+                                            precision={2}
+                                            type="summary"
+                                        />
+                                    }
                                 />
-                            </Text>
-                            <ChevronRightIcon size={18} />
-                        </Flex>
-                    </Flex>
-                </Button>
-            ))}
+                                <RowValue hasChevron />
+                            </>
+                        }
+                        onClick={() => onSelect(debt)}
+                    />
+                ))}
+            </List>
 
             {hasCollapsibleDebts && (
                 <Button

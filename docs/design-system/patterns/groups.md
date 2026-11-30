@@ -26,14 +26,15 @@ How people and groups look on every screen. Paths are inside `apps/app/src`; che
 
 ## Roles
 
-- `GroupRoleBadge` (`basics`) is the only role badge: an amber soft "Owner" badge for the owner,
-  nothing for other members. Do not add a "Member" badge.
+- `GroupRoleBadge` (`basics`) is the only role badge: a neutral soft "Owner" badge for the owner
+  (approved #1008 design), nothing for other members; `MemberRow` draws it after the name. Do not
+  add a "Member" badge.
 - The badge sits right after the display name in member rows (members, balances and settings tabs
   of the group page). It only labels; it is not a permission check.
 
-Today those three tabs (`GroupMembersTab`, `GroupBalancesTab`, `GroupSettingsTab` in
-`pages/group-page/components`) draw member pictures with a raw Radix `Avatar`; they move to
-`UserAvatar` when touched.
+Those three tabs (`GroupMembersTab`, `GroupBalancesTab`, `GroupSettingsTab` in
+`pages/group-page/components`) render `MemberRow` ([list-rows.md](../components/list-rows.md)),
+which draws `UserAvatar` and `GroupRoleBadge` (#1008).
 
 ## Group card: fixed order
 

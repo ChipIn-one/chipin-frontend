@@ -8,7 +8,7 @@ import { type SelfUser, usersKeys } from 'entities/users';
 import { setupMswServer } from 'test/mswServer';
 import { serveSelfUpdates, signInWithSelf } from 'test/selfUser';
 
-import RegionalSection from './RegionalSection';
+import { RegionalSection } from './RegionalSection';
 
 import 'i18n/index';
 
@@ -76,6 +76,6 @@ test.each(['es', 'pt-BR', 'pt-PT'])('shows English for the removed saved languag
         </Theme>,
     );
 
-    expect(screen.getByRole('button', { name: 'English' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Interface language English' })).toBeTruthy();
     expect(updates).toEqual([]);
 });

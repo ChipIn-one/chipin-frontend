@@ -1,19 +1,23 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
-import { ChevronDownIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { matchLocale, SUPPORTED_LOCALES, type SupportedLocale } from 'helpers/locale';
 
+import { PickerRow } from 'basics/list';
 import { SearchSelect } from 'components/search-select';
 
 interface Props {
     value: SupportedLocale;
     onChange: (locale: SupportedLocale) => void;
     isLoading?: boolean;
+    /** The picker row's label; "Interface language" by default. */
+    label?: ReactNode;
+    /** The picker row's 32 icon tile. */
+    leading?: ReactNode;
 }
 
-const LanguageSelector = ({ value, onChange, isLoading = false }: Props) => {
+/** #1008: a picker row (label, the language, chevron); put it in a `List`. */
+const LanguageSelector = ({ value, onChange, isLoading = false, label, leading }: Props) => {
     const { t } = useTranslation('settings');
 
     const items = SUPPORTED_LOCALES.map(locale => ({
@@ -38,19 +42,12 @@ const LanguageSelector = ({ value, onChange, isLoading = false }: Props) => {
             searchPlaceholder={t('regional.languageSearchPlaceholder')}
             emptyText={t('regional.languageSearchEmpty')}
             triggerElement={
-                <Button
-                    type="button"
-                    variant="surface"
-                    color={PROP_COLOR.neutral}
-                    size="3"
-                    radius="large"
-                    loading={isLoading}
-                >
-                    <Flex align="center" justify="between" gap="2" width="100%">
-                        <Text truncate>{t(`language.options.${value}`)}</Text>
-                        <ChevronDownIcon size={16} />
-                    </Flex>
-                </Button>
+                <PickerRow
+                    label={label ?? t('common:fields.interfaceLanguage')}
+                    leading={leading}
+                    value={t(`language.options.${value}`)}
+                    isLoading={isLoading}
+                />
             }
             triggerWidth="full"
             contentWidth="trigger"

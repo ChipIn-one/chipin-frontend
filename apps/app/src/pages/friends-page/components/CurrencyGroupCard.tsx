@@ -1,15 +1,17 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Card, Flex, Separator, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { balanceDirection, legacyAmountFromMoney } from 'entities/balance';
 import type { FriendCurrencyGroup } from 'entities/users';
 
-import DebtAmount from 'basics/DebtAmount';
+import { List, ListSection, SectionHeader } from 'basics/list';
+import { Amount } from 'basics/numbers';
 import { OutboxBalanceCaption } from 'components/outbox-balance-caption';
 
 import { FriendListItem } from './FriendListItem';
 
+/** One currency: its net in the header (with the direction in words), then the friends list. */
 const CurrencyGroupCard = ({ currency, net, friends }: FriendCurrencyGroup) => {
     const { t } = useTranslation('common');
     const direction = balanceDirection(net);
@@ -25,37 +27,38 @@ const CurrencyGroupCard = ({ currency, net, friends }: FriendCurrencyGroup) => {
             : t(direction === 'owed' ? 'balances.youAreOwed' : 'balances.youOwe');
 
     return (
-        <Card>
-            <Flex justify="between" align="center" mb="3">
-                <Flex align="center" gap="2">
-                    <Text weight="bold" size="3" color={color}>
-                        {currency}
-                    </Text>
-                    <Text size="2" color={PROP_COLOR.neutral}>
-                        {directionLabel}
-                    </Text>
-                </Flex>
-
-                <DebtAmount
-                    amount={legacyAmountFromMoney(net)}
-                    currency={currency}
-                    weight="bold"
-                    size="3"
-                />
-            </Flex>
-
-            <Flex direction="column" gap="3">
-                {friends.map(({ friend, balance }, index) => (
-                    <Flex key={friend.user.id} direction="column" gap="3">
-                        {index === 0 && <Separator size="4" />}
-                        <FriendListItem friend={friend} balance={balance} />
+        <ListSection>
+            <SectionHeader
+                title={
+                    <Flex as="span" align="center" gap="2">
+                        <Text as="span" weight="bold" color={color}>
+                            {currency}
+                        </Text>
+                        <span>{directionLabel}</span>
                     </Flex>
-                ))}
+                }
+                total={
+                    // The exact total, as the friend rows show theirs (2 decimals, no K/M).
+                    <Text as="span" weight="medium" color={color}>
+                        <Amount
+                            value={legacyAmountFromMoney(net)}
+                            tokenCode={currency}
+                            precision={2}
+                        />
+                    </Text>
+                }
+            />
+            <Flex direction="column" gap="2">
+                <List dividerInset="leading">
+                    {friends.map(({ friend, balance }) => (
+                        <FriendListItem key={friend.user.id} friend={friend} balance={balance} />
+                    ))}
+                </List>
                 {/* §3: the balances exclude unsent operations (shown only while there are some). */}
                 <OutboxBalanceCaption />
             </Flex>
-        </Card>
+        </ListSection>
     );
 };
 
-export default CurrencyGroupCard;
+export { CurrencyGroupCard };

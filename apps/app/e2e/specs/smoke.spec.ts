@@ -142,7 +142,8 @@ test.describe('SMOKE-SHORT', () => {
         await clickAndSaveSettings(page, () => page.getByRole('radio', { name: 'Dark' }).click());
         await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
-        await page.getByRole('button', { name: 'English', exact: true }).click();
+        // #1008: the language picker row is named by its label and the language.
+        await page.getByRole('button', { name: 'Interface language English', exact: true }).click();
         await clickAndSaveSettings(page, () =>
             page.getByRole('button', { name: 'Russian', exact: true }).click(),
         );
@@ -219,7 +220,8 @@ test.describe('SMOKE-SHORT', () => {
         const page = await signIn(user);
 
         await page.goto('/settings');
-        await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
+        // #1008: the sign-out row is named by its title and its description.
+        await page.getByRole('button', { name: /^Sign out on this device/ }).click();
         await expect(page).not.toHaveURL(/\/settings/, { timeout: 10_000 });
 
         await page.goto('/settings');

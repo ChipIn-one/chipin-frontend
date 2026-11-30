@@ -1,11 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Callout, Container, Flex, Grid } from '@radix-ui/themes';
+import { Callout, Container } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useCanAccessSolo, useSelfUserState } from 'hooks/useSelfUser';
 
+import { ListSections } from 'basics/list';
 import { OnlineOnlyGroup } from 'components/online-only';
 
 import {
@@ -18,6 +19,7 @@ import {
     SoloPreferencesSection,
 } from './components';
 
+/** #1008: one column of grouped lists on the grey page, sections 24 apart. */
 const SettingsPage = () => {
     const isLoading = !useSelfUserState().isFetched;
     const canAccessSolo = useCanAccessSolo();
@@ -28,35 +30,31 @@ const SettingsPage = () => {
     return (
         <Container size="4" pb={{ initial: '9', sm: '4' }}>
             <SettingsPageHeader isLoading={isLoading} />
-            <Flex direction="column" gap="6">
+            <ListSections>
                 {isSettingsBlocked && (
                     <Callout.Root color={PROP_COLOR.neutral} size="1" role="status">
                         <Callout.Text>{t('outbox.settingsOnlineRequired')}</Callout.Text>
                     </Callout.Root>
                 )}
-                <Grid columns={{ initial: '1', md: '2' }} gap="5">
+                <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
+                    <AccountSection isLoading={isLoading} />
+                </OnlineOnlyGroup>
+                <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
+                    <RegionalSection isLoading={isLoading} />
+                </OnlineOnlyGroup>
+                <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
+                    <ExpensePreferencesSection isLoading={isLoading} />
+                </OnlineOnlyGroup>
+                {canAccessSolo && (
                     <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
-                        <AccountSection isLoading={isLoading} />
+                        <SoloPreferencesSection isLoading={isLoading} />
                     </OnlineOnlyGroup>
-                    <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
-                        <RegionalSection isLoading={isLoading} />
-                    </OnlineOnlyGroup>
-                    <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
-                        <ExpensePreferencesSection isLoading={isLoading} />
-                    </OnlineOnlyGroup>
-                    {canAccessSolo && (
-                        <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
-                            <SoloPreferencesSection isLoading={isLoading} />
-                        </OnlineOnlyGroup>
-                    )}
-                    <AppSettingsSection isLoading={isLoading} />
-                    <Box gridColumn={{ md: '1 / -1' }}>
-                        <PrivacySecuritySection isLoading={isLoading} />
-                    </Box>
-                </Grid>
-            </Flex>
+                )}
+                <AppSettingsSection isLoading={isLoading} />
+                <PrivacySecuritySection isLoading={isLoading} />
+            </ListSections>
         </Container>
     );
 };
 
-export default SettingsPage;
+export { SettingsPage };

@@ -1,0 +1,120 @@
+/* Trailing controls of a ListRow (#1008, Comp-Inputs board "Checkbox / Radio / Switch"). */
+.control {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+
+/* The native input covers the visual and stays focusable; the row draws the focus ring. */
+.input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+
+.checkbox,
+.radio {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1.5px solid var(--cp-border-control);
+    background: var(--cp-surface-card);
+    color: var(--cp-accent-on-solid);
+}
+
+.checkbox {
+    border-radius: var(--cp-radius-2);
+}
+
+.checkIcon {
+    visibility: hidden;
+}
+
+.input:checked + .checkbox {
+    border-color: var(--cp-accent-solid);
+    background: var(--cp-accent-solid);
+}
+
+.input:checked + .checkbox .checkIcon {
+    visibility: visible;
+}
+
+.radio {
+    border-radius: var(--cp-radius-pill);
+}
+
+.input:checked + .radio {
+    border: 7px solid var(--cp-accent-solid);
+}
+
+/* 44 x 26 (Comp-Inputs board); the thumb travels the width less itself and both insets. */
+.switch {
+    --_switch-width: 44px;
+    --_switch-inset: 3px;
+    --_thumb-size: 20px;
+
+    position: relative;
+    box-sizing: border-box;
+    width: var(--_switch-width);
+    height: calc(var(--_thumb-size) + 2 * var(--_switch-inset));
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-border-control);
+    transition: background-color var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+/* The thumb is white in both modes, like the media text on a cover. */
+.switch::after {
+    content: '';
+    position: absolute;
+    top: var(--_switch-inset);
+    left: var(--_switch-inset);
+    width: var(--_thumb-size);
+    height: var(--_thumb-size);
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-media-on);
+    box-shadow: var(--cp-elevation-1);
+    transition: transform var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+.input:checked + .switch {
+    background: var(--cp-accent-solid);
+}
+
+/* `tone="solo"`: a Solo setting is on in the Solo mode colour. */
+.input:checked + .switchSolo {
+    background: var(--cp-mode-solo-solid);
+}
+
+.input:checked + .switch::after {
+    transform: translateX(
+        calc(var(--_switch-width) - var(--_thumb-size) - 2 * var(--_switch-inset))
+    );
+}
+
+.input:disabled + .checkbox,
+.input:disabled + .radio,
+.input:disabled + .switch {
+    opacity: var(--cp-opacity-disabled);
+}
+
+/* A disabled row is already at 40 %: do not fade its control twice. */
+[data-disabled] .input:disabled + .checkbox,
+[data-disabled] .input:disabled + .radio,
+[data-disabled] .input:disabled + .switch {
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .switch,
+    .switch::after {
+        transition: none;
+    }
+}

@@ -72,6 +72,7 @@
         "settlementCreatedDescription": "{{from}} заплатил(а) {{to}} в группе {{group}}",
         "settlementReversedDescription": "{{actor}} удалил(а) этот расчёт",
         "paidTo": "заплатил(а)",
+        "payment": "платёж",
         "friendExpense": "расход с другом",
         "groupCreatedMiddleText": "создал(а) группу",
         "groupUpdatedMiddleText": "обновил(а) группу",

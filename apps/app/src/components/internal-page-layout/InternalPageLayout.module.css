@@ -1,0 +1,13 @@
+/*
+ * The grey page surface of the signed-in screens (#1008, T3): grouped lists and cards sit on it in
+ * `--cp-surface-card`. It paints the app theme root (the one with the Radix background) while this
+ * shell is mounted, so the header and the page gutters are grey too; the public pages, without
+ * this shell, keep the theme background.
+ */
+[data-has-background='true']:has(.shell) {
+    background-color: var(--cp-surface-page);
+}
+
+.shell {
+    min-width: 0;
+}

@@ -56,8 +56,8 @@ They move to `getBalanceDirection` when a design-system task touches them.
 - Show the absolute value next to the words (`Math.abs`, or `Amount`'s default `isAbsolute`);
   `+` is used only for "owed" (`DebtAmount withPlus`). Never show a minus sign to mean "you owe".
 
-Today `GroupCard`, `DashboardSummary` (total and its owed/owing lines) and `FriendListItem`
-(`pages/friends-page`) show direction to sighted users by color only, with hidden words. Fix them
+Today `GroupCard` and `DashboardSummary` (total and its owed/owing lines) show direction to
+sighted users by color only, with hidden words (`FriendListItem` shows the words since #1008). Fix them
 when a task touches them.
 
 ## One large amount per screen

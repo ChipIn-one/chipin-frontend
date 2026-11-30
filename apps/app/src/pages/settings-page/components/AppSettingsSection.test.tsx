@@ -26,8 +26,8 @@ import { mountAsUserClient } from 'test/userClient';
 
 import fillStyles from 'basics/SegmentedControl.module.css';
 
-import AppSettingsSection from './AppSettingsSection';
-import RegionalSection from './RegionalSection';
+import { AppSettingsSection } from './AppSettingsSection';
+import { RegionalSection } from './RegionalSection';
 
 import styles from './AppSettingsSection.module.css';
 
