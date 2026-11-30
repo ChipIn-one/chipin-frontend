@@ -3,9 +3,9 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { resolveApiErrorMessage, resolveApiErrorMessageFromError } from 'helpers/errors';
+import { toast } from 'helpers/toast';
 import { loginPathFor, resolveOAuthReturnTo } from 'helpers/url';
 import { isUnsentOpsConfirmOn } from 'hooks/unsentOpsConfirm';
 import { useAuthStore } from 'store/authStore';

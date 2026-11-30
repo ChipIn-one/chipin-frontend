@@ -8,11 +8,11 @@ import { useEffect, useState } from 'react';
 import { Box, Card, Flex, Text } from '@radix-ui/themes';
 import { RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 import { TOASTS_IDS } from 'constants/toasts';
 import { reloadApp, setServiceWorkerControls, updateServiceWorker } from 'helpers/appUpdate';
+import { toast } from 'helpers/toast';
 import { isNetworkUsable } from 'shared/offline/network';
 import { usePwaStore } from 'store/pwaStore';
 
@@ -35,7 +35,8 @@ const UpdateAvailableToast = ({ onUpdate, onLater }: UpdateAvailableToastProps) 
     const { t } = useTranslation('pwa');
 
     return (
-        <Box minWidth="356px">
+        // The toaster width (356 px on desktop, the screen minus 16 + 16 on a phone).
+        <Box width="100%">
             <Card size="1">
                 <Flex align="center" gap="2" justify="between">
                     <Text size="1" weight="bold">

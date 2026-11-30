@@ -3,11 +3,11 @@ import { Theme } from '@radix-ui/themes';
 import { render, screen } from '@testing-library/react';
 import axios, { type AxiosAdapter } from 'axios';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { InvalidPathSegmentError } from 'api/apiPath';
 import { apiInstance } from 'api/chipin.instance';
+import { toast } from 'helpers/toast';
 import { i18n } from 'i18n';
 import { api } from 'shared/api/client';
 import { startCacheRestore } from 'shared/offline/restore';
@@ -28,7 +28,7 @@ vi.mock('./RootLayout', async () => {
     return { RootLayout: () => <Outlet /> };
 });
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: {
         error: vi.fn(),
         success: vi.fn(),

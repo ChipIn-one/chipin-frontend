@@ -27,7 +27,7 @@ vi.mock('hooks/useLedgerMutations', async importOriginal => ({
     useCreateSettlement: () => ({ createSettlement, isPending: false }),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 

@@ -3,7 +3,6 @@ import { Flex } from '@radix-ui/themes';
 import { useQueryClient } from '@tanstack/react-query';
 import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import { ACTIVITY_ACTIONS, ACTIVITY_CATEGORIES } from 'constants/activity';
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -20,6 +19,7 @@ import {
     getActivityLedgerEntryId,
     getActivitySubeventsView,
 } from 'helpers/activityEvent';
+import { toast } from 'helpers/toast';
 import { toastLedgerWriteError, useDeleteLedgerEntry } from 'hooks/useLedgerMutations';
 import { prepareExpenseEdit, withConflictDraft } from 'store/activityExpenseEdit';
 import { useConflictDraftStore } from 'store/conflictDraftStore';

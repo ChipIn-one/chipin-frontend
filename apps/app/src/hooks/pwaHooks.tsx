@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import i18n from 'i18next';
-import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
 
 import { SECOND } from 'constants/time';
 import type { Group } from 'entities/groups';
 import { copyTextToClipboard } from 'helpers/clipboard';
 import { detectNativeShare, type InviteShareContent, shareInvite } from 'helpers/share';
+import { toast } from 'helpers/toast';
 import { buildFriendInviteLink, buildGroupInviteLink } from 'helpers/url';
 import { usePwaStore } from 'store/pwaStore';
 

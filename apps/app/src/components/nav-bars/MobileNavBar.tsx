@@ -47,6 +47,8 @@ const MobileNavBar = () => {
     return (
         <Box
             className={styles.root}
+            // Toasts sit 16 above the tab bar (#1011, `useToastBottomOffset`).
+            data-toast-anchor=""
             display={{ initial: 'block', sm: 'none' }}
             position="fixed"
             bottom="0"

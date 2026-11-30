@@ -1,11 +1,11 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Callout, Flex, VisuallyHidden } from '@radix-ui/themes';
-import { CloudUploadIcon, TriangleAlertIcon } from 'lucide-react';
+import { Box, Flex, VisuallyHidden } from '@radix-ui/themes';
+import { CloudUploadIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { type OutboxOverlay, useOutboxOverlay } from 'entities/ledger';
 import { useOutboxSheetStore } from 'store/outboxSheetStore';
 
+import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
 
 import { ConflictNotices } from './ConflictNotices';
@@ -20,12 +20,9 @@ const OutboxView = ({ overlay }: { overlay: OutboxOverlay }) => {
     return (
         <>
             {restore === 'failed' && (
-                <Callout.Root color={PROP_COLOR.warning} size="1" mb="3" role="status">
-                    <Callout.Icon>
-                        <TriangleAlertIcon size={16} aria-hidden="true" />
-                    </Callout.Icon>
-                    <Callout.Text>{t('outbox.unavailable')}</Callout.Text>
-                </Callout.Root>
+                <Box mb="3">
+                    <Banner variant="warning">{t('outbox.unavailable')}</Banner>
+                </Box>
             )}
             {count > 0 && (
                 <Flex justify="end" mb="3">

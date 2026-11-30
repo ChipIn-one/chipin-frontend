@@ -3,10 +3,10 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Box, Card, Flex, Grid, Separator, Skeleton, Text } from '@radix-ui/themes';
 import { LogOutIcon, ShieldIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { resolveApiErrorMessageFromError } from 'helpers/errors';
+import { toast } from 'helpers/toast';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useAuthStore } from 'store/authStore';
 

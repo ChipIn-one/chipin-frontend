@@ -1,7 +1,6 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group as WireGroup } from 'api/chipin.types';
@@ -13,6 +12,7 @@ import {
     isAuthSessionSwitchedSince,
 } from 'helpers/authSession';
 import { clearLocalUserIdentity, saveLocalUser } from 'helpers/localStorage';
+import { toast } from 'helpers/toast';
 import { ApiError } from 'shared/lib/apiError';
 import { onAccessTokenRefreshed, useAuthStore } from 'store/authStore';
 import { useUiPrefsStore } from 'store/ui-prefs';
@@ -33,7 +33,7 @@ import {
     useUpdateGroup,
 } from './useGroupMutations';
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 

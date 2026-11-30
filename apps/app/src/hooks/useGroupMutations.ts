@@ -6,7 +6,6 @@
 import { useCallback } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 
 import { invalidateSelfActivity } from 'entities/activity';
 import {
@@ -28,6 +27,7 @@ import {
 } from 'entities/groups';
 import { getAuthSessionVersion, isAuthSessionCurrent } from 'helpers/authSession';
 import { resolveApiErrorMessageFromError } from 'helpers/errors';
+import { toast } from 'helpers/toast';
 import { isNetworkUsable } from 'shared/offline/network';
 import { useUiPrefsStore } from 'store/ui-prefs';
 

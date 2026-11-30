@@ -26,12 +26,15 @@ const AddExpenseFab = ({ label, onClick }: { label: string; onClick: () => void 
     // A keyboard-focused FAB never slides away: hiding it would drop the focus mid-scroll. Only
     // :focus-visible counts, so a tap (Android focuses it; the dialog returns focus) still hides.
     const [hasFocus, setHasFocus] = useState(false);
+    const isHidden = isScrolledDown && !hasFocus;
 
     return (
         <Fab
             aria-label={label}
             icon={<PlusIcon />}
-            isHidden={isScrolledDown && !hasFocus}
+            isHidden={isHidden}
+            // Toasts sit 16 above the FAB while it is shown (#1011); a hidden FAB is no anchor.
+            data-toast-anchor={isHidden ? undefined : ''}
             onFocus={event => setHasFocus(event.currentTarget.matches(':focus-visible'))}
             onBlur={() => setHasFocus(false)}
             onClick={onClick}

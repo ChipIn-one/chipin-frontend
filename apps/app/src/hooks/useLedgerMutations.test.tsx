@@ -8,7 +8,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { clear } from 'idb-keyval';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { activityKeys, selfActivityPreviewsQueryOptions } from 'entities/activity';
@@ -30,6 +29,7 @@ import {
     isAuthSessionSwitchedSince,
 } from 'helpers/authSession';
 import { clearLocalUserIdentity, saveLocalUser } from 'helpers/localStorage';
+import { toast } from 'helpers/toast';
 import { ApiError } from 'shared/api/client';
 import { createQueryClient } from 'shared/api/queryClient';
 import { currencyCode, fromUnits } from 'shared/money';
@@ -61,7 +61,7 @@ import {
 import 'fake-indexeddb/auto';
 import 'i18n/index';
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: {
         error: vi.fn(),
         success: vi.fn(),

@@ -259,11 +259,16 @@ test('hides the FAB on scroll down and shows it again on scroll up (#1035)', () 
     renderButton(ROUTES.DASHBOARD, 'mobile');
     const fab = () => screen.getByRole('button', { name: 'Add expense', hidden: true });
 
+    // A shown FAB lifts the toast (#1011); a hidden one is no anchor.
+    expect(fab().hasAttribute('data-toast-anchor')).toBe(true);
+
     scrollTo(200);
     expect(fab().getAttribute('data-hidden')).toBe('true');
+    expect(fab().hasAttribute('data-toast-anchor')).toBe(false);
 
     scrollTo(100);
     expect(fab().getAttribute('data-hidden')).toBe('false');
+    expect(fab().hasAttribute('data-toast-anchor')).toBe(true);
 
     scrollTo(300);
     expect(fab().getAttribute('data-hidden')).toBe('true');

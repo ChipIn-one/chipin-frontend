@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import { type LedgerConflictNotice, useLedgerConflictNotices } from 'entities/ledger';
+import { toast } from 'helpers/toast';
 
 import { useOpenConflictDraft } from './internal/useOpenConflictDraft';
 

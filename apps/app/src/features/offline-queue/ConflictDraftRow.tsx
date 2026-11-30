@@ -3,13 +3,13 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Card, Flex, Text } from '@radix-ui/themes';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import {
     type ConflictDraftItem,
     discardConflictDraft,
     ledgerEntryQueryOptions,
 } from 'entities/ledger';
+import { toast } from 'helpers/toast';
 
 import { Button } from 'basics/buttons';
 

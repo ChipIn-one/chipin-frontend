@@ -13,7 +13,7 @@ vi.mock('helpers/pwa', () => ({
     checkIsPwaInstalled: () => false,
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { success: toastSuccess },
 }));
 

@@ -2,9 +2,9 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Card, Flex, Text } from '@radix-ui/themes';
 import { HeartCrackIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import type { FriendUser } from 'api/chipin.types';
+import { toast } from 'helpers/toast';
 import { useRemoveKnownUser } from 'hooks/useUserMutations';
 
 import { UserAvatar } from 'basics';
