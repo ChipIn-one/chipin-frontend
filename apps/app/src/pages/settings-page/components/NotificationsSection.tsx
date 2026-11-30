@@ -1,127 +1,57 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Card, Flex, Separator, Skeleton, Switch, Text } from '@radix-ui/themes';
-import { BellIcon } from 'lucide-react';
+import { Box, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { Banner } from 'basics/banner';
+import { List, ListRow, ListRowSkeleton, ListSection, RowSwitch, SectionHeader } from 'basics/list';
 
 interface Props {
     isLoading: boolean;
 }
 
+/** The notification settings are not built yet: every switch shows its planned default, disabled. */
+const NOTIFICATION_ROWS = [
+    { key: 'push', isOn: true },
+    { key: 'email', isOn: false },
+    { key: 'expenseReminders', isOn: true },
+    { key: 'weeklySummary', isOn: false },
+] as const;
+
 const NotificationsSection = ({ isLoading }: Props) => {
     const { t } = useTranslation('settings');
 
     return (
-        <Card size="3">
-            <Flex direction="column" gap="4">
-                <Flex align="center" gap="3">
-                    <Skeleton loading={isLoading}>
-                        <Avatar
-                            variant="soft"
-                            size="3"
-                            color={PROP_COLOR.neutral}
-                            fallback={<BellIcon size={20} />}
-                        />
-                    </Skeleton>
-                    <Flex direction="column">
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>{t('notifications.title')}</Skeleton>
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            <Skeleton loading={isLoading}>
-                                {t('notifications.description')}
-                            </Skeleton>
-                        </Text>
-                    </Flex>
-                </Flex>
-
+        <ListSection>
+            <SectionHeader as="h2" title={t('notifications.title')} />
+            <Box pb="3">
                 <Banner variant="info" role="none">
                     {t('notifications.workInProgress')}
                 </Banner>
-
-                <Separator size="4" />
-
-                <Flex justify="between" align="center" gap="3">
-                    <Flex direction="column">
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>{t('notifications.pushTitle')}</Skeleton>
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            <Skeleton loading={isLoading}>
-                                {t('notifications.pushDescription')}
-                            </Skeleton>
-                        </Text>
-                    </Flex>
-                    <Skeleton loading={isLoading}>
-                        <Switch disabled defaultChecked aria-label={t('notifications.pushTitle')} />
-                    </Skeleton>
-                </Flex>
-
-                <Separator size="4" />
-
-                <Flex justify="between" align="center" gap="3">
-                    <Flex direction="column">
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>{t('notifications.emailTitle')}</Skeleton>
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            <Skeleton loading={isLoading}>
-                                {t('notifications.emailDescription')}
-                            </Skeleton>
-                        </Text>
-                    </Flex>
-                    <Skeleton loading={isLoading}>
-                        <Switch disabled aria-label={t('notifications.emailTitle')} />
-                    </Skeleton>
-                </Flex>
-
-                <Separator size="4" />
-
-                <Flex justify="between" align="center" gap="3">
-                    <Flex direction="column">
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>
-                                {t('notifications.expenseRemindersTitle')}
-                            </Skeleton>
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            <Skeleton loading={isLoading}>
-                                {t('notifications.expenseRemindersDescription')}
-                            </Skeleton>
-                        </Text>
-                    </Flex>
-                    <Skeleton loading={isLoading}>
-                        <Switch
-                            disabled
-                            defaultChecked
-                            aria-label={t('notifications.expenseRemindersTitle')}
+            </Box>
+            <List>
+                {NOTIFICATION_ROWS.map(({ key, isOn }) =>
+                    isLoading ? (
+                        <ListRowSkeleton key={key} hasLeading={false} />
+                    ) : (
+                        <ListRow
+                            key={key}
+                            as="label"
+                            titleWeight="regular"
+                            title={t(`notifications.${key}Title`)}
+                            description={t(`notifications.${key}Description`)}
+                            isDisabled
+                            trailing={<RowSwitch checked={isOn} />}
                         />
-                    </Skeleton>
-                </Flex>
-
-                <Separator size="4" />
-
-                <Flex justify="between" align="center" gap="3">
-                    <Flex direction="column">
-                        <Text weight="medium">
-                            <Skeleton loading={isLoading}>
-                                {t('notifications.weeklySummaryTitle')}
-                            </Skeleton>
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            <Skeleton loading={isLoading}>
-                                {t('notifications.weeklySummaryDescription')}
-                            </Skeleton>
-                        </Text>
-                    </Flex>
-                    <Skeleton loading={isLoading}>
-                        <Switch disabled aria-label={t('notifications.weeklySummaryTitle')} />
-                    </Skeleton>
-                </Flex>
-            </Flex>
-        </Card>
+                    ),
+                )}
+            </List>
+            <Box px="4" pt="2">
+                <Text as="p" size="1" color={PROP_COLOR.neutral}>
+                    {t('notifications.description')}
+                </Text>
+            </Box>
+        </ListSection>
     );
 };
 
-export default NotificationsSection;
+export { NotificationsSection };

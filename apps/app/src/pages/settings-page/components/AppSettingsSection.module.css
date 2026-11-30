@@ -2,8 +2,10 @@
  * #316: the theme control is a basics `fill` SegmentedControl, so its root is the size container.
  * Widest label: "Системная" (ru), medium weight (the active span reserves it), ~77px at 14px,
  * ~66px at 12px, ~88px at 16px; the icon is 14px + a space-1 (4px) gap = 18px.
- * Control width = viewport - 2 x 16px page gutter (RootLayout px 4) - 2 x 24px card padding
- * (Card size 3): 320 -> 240px, 360 -> 280px, 375 -> 295px, 414 -> 334px.
+ * Control width = viewport - 2 x 16px page gutter (RootLayout px 4) - 2 x 16px row padding
+ * (`.themeControlRow`, #1008): 320 -> 256px, 360 -> 296px, 375 -> 311px, 414 -> 350px. The
+ * thresholds below are control widths, so they hold for any padding; the viewport figures further
+ * down were measured with the former 24px card padding and are now 16px more generous.
  * - Size 2 with icons: 77 + 18 + 2 x 8px padding = 111px x 3 = 333px; below 360px (~10% slack for
  *   Roboto and other fallback fonts) the icons go.
  * - Size 2 without icons: 77 + 16 = 93px x 3 = 279px, too tight for the 280px control at a 360
@@ -11,9 +13,14 @@
  * - Compact (12px, 2 x 4px padding) without icons: 66 + 8 = 74px x 3 = 222px <= 280px at 360 and
  *   240px at 320 (80px cells), so the labels stay whole. Below ~302px viewports the basics ellipsis
  *   is the last resort.
- * - Size 3 (sm and up) with icons: 88 + 18 + 16 = 122px x 3 = 366px; its narrowest settings column
- *   is ~408px (1280: two columns beside the 280px sidebar), so the icons stay.
+ * - Size 3 (sm and up) with icons: 88 + 18 + 16 = 122px x 3 = 366px; the settings column is
+ *   one full-width list (wider than 366px from sm), so the icons stay.
  */
+/* The theme control under its row title, inset like the row content (#1008). */
+.themeControlRow {
+    padding: 0 var(--cp-space-4) var(--cp-space-3);
+}
+
 @container (width < 360px) {
     .themeIcon {
         display: none;

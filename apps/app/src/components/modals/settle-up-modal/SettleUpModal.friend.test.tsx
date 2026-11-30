@@ -200,8 +200,9 @@ test('shows compact debt context and the remaining amount for a partial payment'
 
     const amountInput = screen.getByRole('textbox');
 
-    const debtSummary = screen.getByText('friends:settleUp.youOwe:Bob Builder').parentElement
-        ?.parentElement;
+    const debtSummary = screen
+        .getByText('friends:settleUp.youOwe:Bob Builder')
+        .closest('[data-debt-summary]');
 
     expect(debtSummary?.textContent).toContain('100 USD');
     expect(screen.queryByText('friends:settleUp.you')).toBeNull();
@@ -259,8 +260,9 @@ test('updates the amount, context, and remaining debt when the currency changes'
         .then(() => {
             expect(screen.getByRole('textbox')).toHaveProperty('value', '30');
             expect(
-                screen.getByText('friends:settleUp.youOwe:Bob Builder').parentElement?.parentElement
-                    ?.textContent,
+                screen
+                    .getByText('friends:settleUp.youOwe:Bob Builder')
+                    .closest('[data-debt-summary]')?.textContent,
             ).toContain('30 EUR');
             expect(screen.getByText('friends:settleUp.debtWillBeSettled')).toBeTruthy();
         });
@@ -444,8 +446,9 @@ test('selects the amount again when the field regains focus', () => {
 test('keeps the debt summary amount as plain text', () => {
     renderFriendSettleUp();
 
-    const debtSummary = screen.getByText('friends:settleUp.youOwe:Bob Builder').parentElement
-        ?.parentElement;
+    const debtSummary = screen
+        .getByText('friends:settleUp.youOwe:Bob Builder')
+        .closest('[data-debt-summary]');
 
     expect(debtSummary?.textContent).toContain('24.57 BZD');
     expect(debtSummary?.querySelector('button')).toBeNull();
@@ -681,7 +684,7 @@ test('a debt below one minor unit shows "< 0.01", prefills 0.01 and sends exactl
     renderFriendSettleUp(onSubmit, [balance('-0.0040')]);
 
     expect(
-        screen.getByText('friends:settleUp.youOwe:Bob Builder').parentElement?.parentElement
+        screen.getByText('friends:settleUp.youOwe:Bob Builder').closest('[data-debt-summary]')
             ?.textContent,
     ).toContain('< 0.01 USD');
     expect(screen.getByRole('textbox')).toHaveProperty('value', '0.01');

@@ -37,6 +37,7 @@
         "description": "Часовой пояс, язык и формат времени.",
         "autoTimezone": "Ваш часовой пояс",
         "autoTimezoneHint": "Определяется автоматически.",
+        "timezoneValue": "{{offset}} · {{zone}}",
         "timeFormatTitle": "Формат времени",
         "timeFormatDescription": "Выберите формат времени.",
         "languageSearchPlaceholder": "Найти язык",

@@ -262,6 +262,7 @@
             "showLess": "Show less"
         },
         "membersTab": {
+            "title": "Members · {{count}}",
             "you": "You",
             "invitePeople": "Invite people"
         }

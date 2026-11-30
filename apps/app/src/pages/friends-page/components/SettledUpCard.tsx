@@ -1,11 +1,9 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Card, Flex, Separator, Text } from '@radix-ui/themes';
-import { CircleCheckIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { KnownUser } from 'entities/users';
 
-import { UserAvatar } from 'basics/index';
+import { List, ListSection, SectionHeader } from 'basics/list';
+import { FriendRow } from 'components/list-rows';
 
 import { FriendActionsDropdown } from './FriendActionsDropdown';
 
@@ -13,38 +11,23 @@ interface Props {
     friends: readonly KnownUser[];
 }
 
+/** Friends with no open balance, under a "Settled up" header. */
 const SettledUpCard = ({ friends }: Props) => {
     const { t } = useTranslation('common');
 
     return (
-        <Card>
-            <Flex align="center" gap="2" mb="3">
-                <CircleCheckIcon size={24} />
-                <Text weight="bold" as="span" size="3" color={PROP_COLOR.neutral}>
-                    {t('balances.settledUp')}
-                </Text>
-            </Flex>
-            <Flex direction="column" gap="3">
-                {friends.map((friend, index) => (
-                    <Flex key={friend.user.id} direction="column" gap="3">
-                        {index === 0 && <Separator size="4" />}
-                        <Flex justify="between" align="center">
-                            <Flex align="center" gap="3">
-                                <UserAvatar
-                                    user={friend.user}
-                                    size={{ initial: '1', sm: '2' }}
-                                    decorative
-                                />
-                                <Text as="span" weight="medium" size={{ initial: '2', sm: '3' }}>
-                                    {friend.user.displayName}
-                                </Text>
-                            </Flex>
-                            <FriendActionsDropdown friend={friend} />
-                        </Flex>
-                    </Flex>
+        <ListSection>
+            <SectionHeader title={t('balances.settledUp')} />
+            <List dividerInset="leading">
+                {friends.map(friend => (
+                    <FriendRow
+                        key={friend.user.id}
+                        user={friend.user}
+                        actions={<FriendActionsDropdown friend={friend} />}
+                    />
                 ))}
-            </Flex>
-        </Card>
+            </List>
+        </ListSection>
     );
 };
 

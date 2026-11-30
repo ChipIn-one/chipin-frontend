@@ -37,6 +37,7 @@
         "description": "Timezone, language, and time display.",
         "autoTimezone": "Your timezone",
         "autoTimezoneHint": "Detected automatically.",
+        "timezoneValue": "{{offset}} · {{zone}}",
         "timeFormatTitle": "Time format",
         "timeFormatDescription": "Choose a time format.",
         "languageSearchPlaceholder": "Search language",

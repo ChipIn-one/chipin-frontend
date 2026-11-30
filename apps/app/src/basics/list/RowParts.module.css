@@ -1,0 +1,101 @@
+/* Trailing parts and the skeleton of a ListRow (#1008). */
+.value {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+    min-width: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-body);
+}
+
+.valueText {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chevron {
+    flex: none;
+    color: var(--cp-text-muted);
+}
+
+.invalid {
+    color: var(--cp-status-danger-text);
+}
+
+.amount {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: end;
+}
+
+.amountValue {
+    font: var(--cp-type-body);
+    font-weight: var(--cp-font-weight-medium);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    white-space: nowrap;
+}
+
+.amountWord {
+    font: var(--cp-type-caption);
+}
+
+.owed {
+    color: var(--cp-debt-owed);
+}
+
+.owing {
+    color: var(--cp-debt-owing);
+}
+
+.settled {
+    color: var(--cp-debt-settled);
+}
+
+.neutral {
+    color: var(--cp-text-primary);
+}
+
+.neutral .amountWord {
+    color: var(--cp-text-secondary);
+}
+
+.skeleton {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    min-height: var(--cp-row-height);
+    padding: var(--cp-space-2) var(--cp-space-4);
+}
+
+.skeletonDouble {
+    min-height: var(--cp-row-height-2);
+}
+
+.skeletonLeading {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--cp-radius-pill);
+}
+
+.skeletonMain {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+.skeletonTitle {
+    width: 50%;
+    height: 14px;
+}
+
+.skeletonDescription {
+    width: 30%;
+    height: 12px;
+}

@@ -42,7 +42,7 @@ test.describe('interface languages', () => {
         // In-app navigation there and back keeps one document: no reload races the settings write
         // (#719).
         await visibleOne(page.getByRole('link', { name: 'Settings', exact: true })).click();
-        await page.getByRole('button', { name: 'English', exact: true }).click();
+        await page.getByRole('button', { name: 'Interface language English', exact: true }).click();
         await clickAndSaveSettings(page, () =>
             page.getByRole('button', { name: 'Russian', exact: true }).click(),
         );

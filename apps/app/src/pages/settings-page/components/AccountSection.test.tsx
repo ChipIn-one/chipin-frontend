@@ -7,7 +7,7 @@ import { type SelfUser, usersKeys } from 'entities/users';
 import { setupMswServer } from 'test/mswServer';
 import { serveSelfUpdates, signInWithSelf } from 'test/selfUser';
 
-import AccountSection from './AccountSection';
+import { AccountSection } from './AccountSection';
 
 import 'i18n/index';
 
@@ -54,14 +54,16 @@ test('saves gender immediately without a page-level save action', () => {
     const maleRadio = screen.getByRole('radio', { name: 'Male' });
     const femaleRadio = screen.getByRole('radio', { name: 'Female' });
 
-    expect(maleRadio.getAttribute('aria-checked')).toBe('true');
-    expect(femaleRadio.getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByRole('radiogroup', { name: 'Gender' })).toBeTruthy();
+    expect(maleRadio).toHaveProperty('checked', true);
+    expect(femaleRadio).toHaveProperty('checked', false);
     expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
 
     return interaction.click(femaleRadio).then(() =>
         waitFor(() => {
             expect(updates).toEqual([{ settings: { sex: 'female' } }]);
             expect(selfInCache()?.settings.sex).toBe('female');
+            expect(femaleRadio).toHaveProperty('checked', true);
         }),
     );
 });

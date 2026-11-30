@@ -1,0 +1,125 @@
+/* ListRow (#1008, Comp-Lists board): 48 / 64 rows, padding 8 / 16, gap 12. */
+.row {
+    box-sizing: border-box;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    width: 100%;
+    min-width: 0;
+    min-height: var(--cp-row-height);
+    margin: 0;
+    padding: var(--cp-space-2) var(--cp-space-4);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-body);
+    text-align: start;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.double {
+    min-height: var(--cp-row-height-2);
+}
+
+.interactive {
+    cursor: pointer;
+}
+
+/* Hover only for a pointer that hovers: a touch screen never keeps a stuck hover fill. */
+/* A label row whose control is disabled (its own prop or a disabled fieldset) takes no fill. */
+@media (hover: hover) {
+    .interactive:hover:not([data-disabled]):not(:disabled):not(:has(input:disabled)) {
+        background: var(--cp-fill-hover);
+    }
+}
+
+.interactive:active:not([data-disabled]):not(:disabled):not(:has(input:disabled)) {
+    background: var(--cp-fill-pressed);
+}
+
+.row[data-selected] {
+    background: var(--cp-accent-surface-subtle);
+}
+
+/* Inside a list the ring sits inset, so `overflow: hidden` of the list never clips it. */
+.interactive:focus-visible,
+.row:has(input:focus-visible) {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
+    border-radius: var(--cp-radius-card);
+}
+
+.row[data-disabled],
+.row:disabled {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+a.row[data-disabled] {
+    pointer-events: none;
+}
+
+.row:has(input:disabled) {
+    cursor: default;
+}
+
+.leading {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+
+.main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.titleRow {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+.title {
+    overflow: hidden;
+    min-width: 0;
+    font: var(--cp-type-body);
+    font-weight: var(--cp-font-weight-medium);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.titleWrapped {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.titleRegular {
+    font-weight: var(--cp-font-weight-regular);
+}
+
+.description {
+    min-width: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-body-sm);
+    overflow-wrap: anywhere;
+}
+
+.trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cp-space-2);
+    max-width: 60%;
+}
+
+.check {
+    flex: none;
+    color: var(--cp-accent-text);
+}

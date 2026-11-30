@@ -1,4 +1,3 @@
-import { Avatar, Card, Flex, Text } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,7 +9,8 @@ import { selectMemberBalancePartition } from 'store/groupsSelectors';
 import { BalanceSummaryText } from 'basics/BalanceSummaryText';
 import { Button } from 'basics/buttons';
 import { NoGroupMembersEmptyState } from 'basics/empty-states';
-import GroupRoleBadge from 'basics/GroupRoleBadge';
+import { List } from 'basics/list';
+import { MemberRow } from 'components/list-rows';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 
 import GroupInviteEmptyState from './GroupInviteEmptyState';
@@ -46,48 +46,26 @@ const GroupBalancesTab = ({ group, showInviteOnboarding }: Props) => {
     }
 
     return (
-        <Flex direction="column" gap="2">
-            {otherMembers.map(member => {
-                return (
-                    <Card key={member.user.id} size="2">
-                        <Flex
-                            direction={{ initial: 'column', xs: 'row' }}
-                            align={{ initial: 'stretch', xs: 'center' }}
-                            justify="between"
-                            gap="4"
-                        >
-                            <Flex align="center" gap="3">
-                                <Avatar
-                                    size="3"
-                                    radius="full"
-                                    src={member.user.picture || ''}
-                                    alt={member.user.displayName}
-                                    fallback={member.user.displayName?.charAt(0)}
-                                />
-                                <Flex direction="column" gap="1">
-                                    <Flex align="center" gap="2">
-                                        <Text weight="medium" size="2">
-                                            {member.user.displayName}
-                                        </Text>
-                                        <GroupRoleBadge
-                                            isOwner={member.user.id === group.creator.id}
-                                        />
-                                    </Flex>
-                                    <BalanceSummaryText
-                                        balances={selectMemberBalancePartition(member)}
-                                        size="1"
-                                        align="left"
-                                    />
-                                </Flex>
-                            </Flex>
-
-                            <SettleUpModal source="group" group={group} memberId={member.user.id} />
-                        </Flex>
-                    </Card>
-                );
-            })}
-        </Flex>
+        <List dividerInset="leading">
+            {otherMembers.map(member => (
+                <MemberRow
+                    key={member.user.id}
+                    user={member.user}
+                    isOwner={member.user.id === group.creator.id}
+                    description={
+                        <BalanceSummaryText
+                            balances={selectMemberBalancePartition(member)}
+                            size="1"
+                            align="left"
+                        />
+                    }
+                    trailing={
+                        <SettleUpModal source="group" group={group} memberId={member.user.id} />
+                    }
+                />
+            ))}
+        </List>
     );
 };
 
-export default GroupBalancesTab;
+export { GroupBalancesTab };

@@ -1,12 +1,11 @@
 import { useMemo } from 'react';
-import { Flex, Text } from '@radix-ui/themes';
-import { ChevronDownIcon } from 'lucide-react';
+import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { EXPENSE_CATEGORY_KEYS } from 'constants/category';
 import { EXPENSE_CATEGORY_UI } from 'constants/category-ui';
 
-import { Button } from 'basics/buttons';
+import { PickerRow } from 'basics/list';
 
 import type { SearchSelectProps } from './SearchSelect';
 import { SearchSelect } from './SearchSelect';
@@ -19,6 +18,10 @@ type CategorySearchSelectProps = Pick<
     isLoading?: boolean;
     isDisabled?: boolean;
     renderTrigger?: (item: CategoryItem | undefined) => React.ReactElement;
+    /** The default picker row's label; "Category" by default. */
+    label?: React.ReactNode;
+    /** The default picker row's 32 icon tile. */
+    leading?: React.ReactNode;
 };
 
 type CategoryItem = SearchSelectItem & {
@@ -27,11 +30,21 @@ type CategoryItem = SearchSelectItem & {
     searchFields: string[];
 };
 
+/** The picked category in the picker row: its coloured icon, then its name. */
+const CategoryValue = ({ item }: { item: CategoryItem }) => (
+    <Flex as="span" align="center" gap="1" minWidth="0">
+        {item.icon}
+        <span>{item.label}</span>
+    </Flex>
+);
+
 const CategorySearchSelect = ({
     value,
     isLoading = false,
     isDisabled = false,
     renderTrigger,
+    label,
+    leading,
     triggerWidth,
     contentWidth,
     contentMinWidth,
@@ -75,20 +88,18 @@ const CategorySearchSelect = ({
 
     const selectedItem = items.find(item => item.value === value);
 
+    // #1008: a picker row (leading icon, label, value, chevron); put it in a `List`.
     const triggerElement = renderTrigger ? (
         renderTrigger(selectedItem)
     ) : (
-        <Button variant="secondary" loading={isLoading} disabled={isDisabled}>
-            <Flex align="center" justify="between" gap="2" width="100%" minWidth="0">
-                <Flex align="center" gap="2" minWidth="0" flexGrow="1">
-                    {selectedItem?.icon}
-                    <Text as="span" size="2" weight="medium" truncate>
-                        {selectedItem?.label ?? t('common:fields.category')}
-                    </Text>
-                </Flex>
-                <ChevronDownIcon size={16} />
-            </Flex>
-        </Button>
+        <PickerRow
+            label={label ?? t('common:fields.category')}
+            leading={leading}
+            value={selectedItem ? <CategoryValue item={selectedItem} /> : undefined}
+            placeholder={t('common:fields.category')}
+            isLoading={isLoading}
+            disabled={isDisabled}
+        />
     );
 
     return (
@@ -107,4 +118,4 @@ const CategorySearchSelect = ({
     );
 };
 
-export default CategorySearchSelect;
+export { CategorySearchSelect };

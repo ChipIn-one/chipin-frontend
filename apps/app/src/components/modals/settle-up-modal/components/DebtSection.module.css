@@ -1,7 +1,0 @@
-/* Doubled to beat the DS Button height and centring: a row holds the avatar, name and amount. */
-.debtButton.debtButton {
-    height: auto;
-    justify-content: stretch;
-    padding-block: var(--cp-space-3);
-    white-space: normal;
-}

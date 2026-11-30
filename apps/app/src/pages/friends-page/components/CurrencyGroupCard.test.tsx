@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest';
 import type { Money } from 'shared/money';
 import { currencyCode } from 'shared/money';
 
-import CurrencyGroupCard from './CurrencyGroupCard';
+import { CurrencyGroupCard } from './CurrencyGroupCard';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
