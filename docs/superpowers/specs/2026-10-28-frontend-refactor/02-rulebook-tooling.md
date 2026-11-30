@@ -181,7 +181,7 @@ Measurements of this spec (read-only, on `src` = `master`):
 | `docs/engineering/pr-metadata.md`, `release-qa.md`, `frontend-production-completion-canary.md` | keep | process, not code rules; AGENTS.md links to them |
 | `docs/api-notes/*`, `docs/architecture/modal-router.md`, `docs/contract-tests.md` | keep | reference |
 | `README.md` | rewrite the commands section | remove the boilerplate Vite/Babel text and the line "vercel-build: full test suite" (03:202) |
-| `.codex/config.toml` | keep | sandbox settings, not rules |
+| `.codex/config.toml` | **delete** (later, ChipIn-one/chipin-frontend#475) | agent-specific sandbox config, no longer referenced |
 | `docs/superpowers/specs/*` | keep, **the place for approved design specs** | see the "plan/spec" conflict in D4 |
 | `docs/superpowers/plans/*` (2 tracked) | keep as history | new plans are not committed |
 
