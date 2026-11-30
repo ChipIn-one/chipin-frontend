@@ -160,6 +160,11 @@ export function assertFullSha(value, label = 'SHA') {
     return value;
 }
 
+// Candidate SHAs of every `chipin-release-qa:v1` marker in a QA Issue body; a QA Issue has exactly one.
+export function qaMarkerShas(body) {
+    return [...(typeof body === 'string' ? body : '').matchAll(QA_MARKER)].map(match => match[1]);
+}
+
 export function isOwnerLogin(login) {
     return typeof login === 'string' && login.toLowerCase() === RELEASE_OWNER;
 }
