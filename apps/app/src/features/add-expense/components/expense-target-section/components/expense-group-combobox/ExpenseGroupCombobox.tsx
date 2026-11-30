@@ -51,6 +51,7 @@ const ExpenseGroupCombobox = () => {
             onChange={setGroupId}
             searchLabel={t('expenses.modal.groupSearchPlaceholder')}
             noResultsText={query => t('expenses.modal.groupNoMatch', { query })}
+            emptyText={t('expenses.modal.noGroups')}
             // Recent: the picked group.
             recentValues={[groupId]}
             allLabel={t('expenses.modal.groupAll')}

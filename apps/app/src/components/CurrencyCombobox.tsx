@@ -46,11 +46,14 @@ const CurrencyCombobox = ({
 
     const items = useMemo(
         () =>
-            (codes ?? Object.keys(currencyRates.rates)).map(code => ({
-                value: code,
-                label: code,
-                detail: t(code),
-            })),
+            (codes ?? Object.keys(currencyRates.rates)).map(code => {
+                const name = t(code);
+
+                // A currency without a name of its own (BTC) reads its code once.
+                return name === code
+                    ? { value: code, label: code }
+                    : { value: code, label: code, detail: name };
+            }),
         [codes, currencyRates, t],
     );
 
@@ -72,6 +75,7 @@ const CurrencyCombobox = ({
             onChange={onChange}
             searchLabel={t('searchPlaceholder')}
             noResultsText={query => t('noMatch', { query })}
+            emptyText={t('empty')}
             recentValues={codes ? [] : [value, defaultCurrency]}
             allLabel={t('all')}
         />

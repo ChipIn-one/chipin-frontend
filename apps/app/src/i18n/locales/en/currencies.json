@@ -1,6 +1,7 @@
 {
     "searchPlaceholder": "Search currencies",
     "noMatch": "No currencies match \"{{query}}\"",
+    "empty": "No currencies found",
     "all": "All currencies",
     "codeWithName": "{{code}} - {{name}}",
     "USD": "US Dollar",

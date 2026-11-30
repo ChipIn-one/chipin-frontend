@@ -54,8 +54,8 @@ interface ComboboxProps {
     searchLabel: string;
     /** The one line shown when nothing matches: `No currencies match "xyz"`. */
     noResultsText: (query: string) => string;
-    /** Shown when `items` is empty and nothing is typed ("No group members yet"). */
-    emptyText?: string;
+    /** Shown when `items` is empty and nothing is typed ("No groups yet"). */
+    emptyText: string;
     /**
      * Values shown first under "Recent" while the search is empty, in this order; a value with no
      * item or seen twice is dropped, and the section is hidden when none is left.
@@ -192,6 +192,10 @@ const Combobox = ({
         } else if (event.key === 'End' && !query) {
             next = last;
         } else if (event.key === 'Enter') {
+            // Enter that confirms an IME composition is not a pick.
+            if (event.nativeEvent.isComposing) {
+                return;
+            }
             event.preventDefault();
 
             if (activeOption) {
@@ -207,7 +211,7 @@ const Combobox = ({
         }
     };
 
-    const renderRow = (item: ComboboxItem, id: string) => {
+    const renderRow = (item: ComboboxItem, id: string, section: SectionKey) => {
         const isSelected = item.value === value;
         const hasDetail = item.detail !== undefined;
 
@@ -221,7 +225,11 @@ const Combobox = ({
                 aria-selected={isSelected}
                 data-active={id === activeId || undefined}
                 lang={item.lang}
-                className={cx(styles.option, item.isIndented && styles.indented)}
+                className={cx(
+                    styles.option,
+                    // Only the full list keeps the tree; Recent and results are flat.
+                    section === 'all' && item.isIndented && styles.indented,
+                )}
                 leading={item.leading}
                 title={highlightMatch(item.label, tokens)}
                 trailing={
@@ -240,16 +248,14 @@ const Combobox = ({
         );
     };
 
-    let content: ReactNode;
+    let statusText = '';
 
     if (options.length === 0) {
-        content = (
-            <p className={styles.status} role="status">
-                {filter ? noResultsText(query.trim()) : emptyText}
-            </p>
-        );
-    } else {
-        content = (
+        statusText = filter ? noResultsText(query.trim()) : emptyText;
+    }
+
+    const listbox =
+        options.length > 0 ? (
             <div className={styles.listbox} id={listboxId} role="listbox" aria-label={title}>
                 {sectionOptions.map(section => {
                     const headerId = `${baseId}-${section.key}-title`;
@@ -257,7 +263,9 @@ const Combobox = ({
                     if (!section.title) {
                         return (
                             <Fragment key={section.key}>
-                                {section.options.map(option => renderRow(option.item, option.id))}
+                                {section.options.map(option =>
+                                    renderRow(option.item, option.id, section.key),
+                                )}
                             </Fragment>
                         );
                     }
@@ -274,13 +282,14 @@ const Combobox = ({
                             <div aria-hidden>
                                 <SectionHeader as="h3" id={headerId} title={section.title} />
                             </div>
-                            {section.options.map(option => renderRow(option.item, option.id))}
+                            {section.options.map(option =>
+                                renderRow(option.item, option.id, section.key),
+                            )}
                         </div>
                     );
                 })}
             </div>
-        );
-    }
+        ) : null;
 
     return (
         <Sheet
@@ -308,7 +317,16 @@ const Combobox = ({
                     onKeyDown={onKeyDown}
                 />
             </div>
-            <OverlayScroll>{content}</OverlayScroll>
+            <OverlayScroll>
+                {listbox}
+                {/* Always mounted, so a screen reader announces the text when it appears. */}
+                <p
+                    className={cx(styles.status, !statusText && styles.visuallyHidden)}
+                    role="status"
+                >
+                    {statusText}
+                </p>
+            </OverlayScroll>
         </Sheet>
     );
 };

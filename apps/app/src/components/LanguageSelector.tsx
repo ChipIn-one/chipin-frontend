@@ -47,6 +47,7 @@ const LanguageSelector = ({ value, onChange, isLoading = false, label, leading }
             onChange={onValueChange}
             searchLabel={t('regional.languageSearchPlaceholder')}
             noResultsText={query => t('regional.languageNoMatch', { query })}
+            emptyText={t('regional.languageEmpty')}
             trigger={
                 <PickerRow
                     label={title}

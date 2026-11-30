@@ -118,6 +118,7 @@ const CategoryCombobox = ({
             onChange={onChange}
             searchLabel={t('expenses.modal.categorySearchPlaceholder')}
             noResultsText={query => t('expenses.modal.categoryNoMatch', { query })}
+            emptyText={t('expenses.modal.categoryEmpty')}
             recentValues={[value, defaultCategory]}
             allLabel={t('expenses.modal.categoryAll')}
         />

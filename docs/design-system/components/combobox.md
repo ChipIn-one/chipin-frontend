@@ -35,14 +35,16 @@ Source: [`basics/combobox/Combobox.tsx`](../../../apps/app/src/basics/combobox/C
 | `onChange`      | `(value: string) => void`   | required | Called with the picked value; the sheet then closes                                 |
 | `searchLabel`   | `string`                    | required | The search box name and placeholder ("Search currencies")                           |
 | `noResultsText` | `(query: string) => string` | required | The one no-results line: `No currencies match "xyz"`                                |
-| `emptyText`     | `string`                    | —        | Shown when `items` is empty and nothing is typed                                    |
+| `emptyText`     | `string`                    | required | Shown when `items` is empty and nothing is typed                                    |
 | `recentValues`  | `readonly string[]`         | `[]`     | Shown first under "Recent" while the search is empty; unknown or repeated dropped   |
 | `allLabel`      | `string`                    | —        | The title of the full list under Recent ("All currencies"); only with Recent        |
 
 `ComboboxItem`: `value`, `label` (the row title; searched and highlighted), `detail?` (the trailing
-value in secondary text; searched and highlighted), `leading?` (an icon tile, icon or avatar),
+value in secondary text; searched and highlighted; `CurrencyCombobox` omits it when the name is the
+code, as BTC), `leading?` (an icon tile, icon or avatar),
 `searchFields?` (more text the search matches but the row does not show, a subcategory's parent
-category), `lang?` (the row language), `isIndented?` (a child row, one level in).
+category), `lang?` (the row language), `isIndented?` (a child row, one level in; only in the full
+list, Recent and results are flat).
 
 Recent is not stored: each caller passes it.
 
@@ -70,8 +72,11 @@ code with the currency name as the trailing value, the default row shows "USD - 
   active.
 - No results: one centred secondary body-sm line, `role="status"`; no illustration.
 - Selected: the picked row has the selected fill and a trailing check in accent text,
-  `aria-selected="true"`; in Recent and All both rows are selected.
-- Empty list: `emptyText` in the same line. Loading and disabled are the trigger's
+  `aria-selected="true"`. While the search is empty the picked item shows in both Recent and All
+  (as drawn on the board), and both rows are selected (`aria-selected="true"`, check).
+- Empty list: `emptyText` in the same line (required, so no caller shows a blank sheet). The line
+  is one always-mounted `role="status"` region, visually hidden while empty, so its text is
+  announced. Loading and disabled are the trigger's
   ([PickerRow](picker-row.md) `isLoading`, `disabled`).
 
 ## Accessibility and i18n

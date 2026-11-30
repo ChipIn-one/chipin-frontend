@@ -1,6 +1,7 @@
 {
     "searchPlaceholder": "Найти валюту",
     "noMatch": "Нет валют по запросу «{{query}}»",
+    "empty": "Валюты не найдены",
     "all": "Все валюты",
     "codeWithName": "{{code}} - {{name}}",
     "USD": "Доллар США",

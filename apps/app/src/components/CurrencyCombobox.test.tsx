@@ -64,3 +64,19 @@ test('#1014 a given list of codes has no Recent section', async () => {
     await user.click(screen.getByRole('option', { name: /GBP/ }));
     expect(onChange).toHaveBeenCalledWith('GBP');
 });
+
+test('#1014 a currency named by its code reads the code once; an empty list says so', async () => {
+    const user = userEvent.setup();
+    renderCombobox({ value: 'BTC', codes: ['BTC'] });
+
+    await user.click(screen.getByRole('button', { name: /BTC/ }));
+    expect(screen.getAllByRole('option').map(option => option.textContent)).toEqual(['BTC']);
+});
+
+test('#1014 no currencies: the empty line, not a blank sheet', async () => {
+    const user = userEvent.setup();
+    renderCombobox({ value: 'USD', codes: [] });
+
+    await user.click(screen.getByRole('button', { name: /USD/ }));
+    expect(screen.getByRole('status').textContent).toBe(i18n.t('currencies:empty'));
+});

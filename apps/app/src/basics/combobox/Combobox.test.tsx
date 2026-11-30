@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Theme } from '@radix-ui/themes';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
@@ -216,6 +216,49 @@ test('#1014 the clear button empties the search and keeps the focus in it', asyn
     expect(screen.getAllByRole('group')).toHaveLength(2);
 });
 
+test('#1014 a child row is indented only in the full list', async () => {
+    const user = userEvent.setup();
+    const items: ComboboxItem[] = [
+        { value: 'USD', label: 'USD' },
+        { value: 'EUR', label: 'EUR', isIndented: true },
+    ];
+    renderPicker({ items, recentValues: ['EUR'] });
+    const { search } = await open(user);
+    const isIndented = (option: HTMLElement) => /indented/.test(option.className);
+
+    const recent = screen.getByRole('group', { name: i18n.t('common:combobox.recent') });
+    const all = screen.getByRole('group', { name: 'All currencies' });
+    expect(isIndented(within(recent).getByRole('option', { name: 'EUR' }))).toBe(false);
+    expect(isIndented(within(all).getByRole('option', { name: 'EUR' }))).toBe(true);
+
+    await user.type(search, 'eu');
+    expect(isIndented(screen.getByRole('option', { name: 'EUR' }))).toBe(false);
+});
+
+test('#1014 the status region stays mounted and only its text changes', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+    const { search } = await open(user);
+    const status = screen.getByRole('status');
+
+    expect(status.textContent).toBe('');
+    await user.type(search, 'xyz');
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.textContent).toBe('No currencies match "xyz"');
+});
+
+test('#1014 Enter that ends an IME composition does not pick', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderPicker();
+    const { search } = await open(user);
+
+    await user.type(search, 'eu');
+    fireEvent.keyDown(search, { key: 'Enter', isComposing: true });
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: TITLE })).toBeTruthy();
+});
+
 // #1072: a picker opened from an overlay is usable and Escape closes only the picker.
 const OVERLAYS = [
     { name: 'Sheet', Overlay: Sheet },
@@ -228,9 +271,10 @@ test.each(OVERLAYS.map((entry, index) => [entry.name, index] as const))(
         const user = userEvent.setup();
         const { Overlay } = OVERLAYS[index] ?? OVERLAYS[0];
         const onChange = vi.fn();
+        const outerChange = vi.fn();
         render(
             <Theme>
-                <Overlay title="Add expense" open onOpenChange={() => undefined}>
+                <Overlay title="Add expense" open onOpenChange={outerChange}>
                     <Picker onChange={onChange} />
                 </Overlay>
             </Theme>,
@@ -242,6 +286,7 @@ test.each(OVERLAYS.map((entry, index) => [entry.name, index] as const))(
         expect(screen.getByRole('dialog', { name: 'Add expense' })).toBeTruthy();
         await waitFor(() => expect(document.activeElement).toBe(trigger));
         expect(search.isConnected).toBe(false);
+        expect(outerChange).not.toHaveBeenCalled();
 
         await user.click(trigger);
         await user.type(await screen.findByRole('combobox', { name: SEARCH }), 'pound{Enter}');
@@ -249,6 +294,7 @@ test.each(OVERLAYS.map((entry, index) => [entry.name, index] as const))(
         expect(onChange).toHaveBeenCalledWith('GBP');
         await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull());
         expect(screen.getByRole('dialog', { name: 'Add expense' })).toBeTruthy();
+        expect(outerChange).not.toHaveBeenCalled();
         await waitFor(() =>
             expect(document.activeElement).toBe(
                 screen.getByRole('button', { name: 'Currency GBP' }),
