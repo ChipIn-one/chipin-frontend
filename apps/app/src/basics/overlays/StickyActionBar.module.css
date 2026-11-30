@@ -1,11 +1,10 @@
 /*
- * StickyActionBar (#1010, Comp-Overlays .k-bar): 16 + 48 + 16 + env(safe-area-inset-bottom),
- * elevation 1. `--_keyboard-inset` lifts it above the on-screen keyboard (then without the safe
- * area, which the keyboard covers). From sm it is the desktop dialog footer (.k-bar.desk).
+ * StickyActionBar (#1010, Comp-Overlays .k-bar): 16 + 48 + 16 + the bottom safe area, elevation 1.
+ * The overlay panel shrinks above the on-screen keyboard, so the bar sits on it; the panel's
+ * `--_safe-bottom` is 0 then (the keyboard covers the safe area). From sm it is the desktop dialog
+ * footer (.k-bar.desk).
  */
 .root {
-    --_keyboard-inset: 0px;
-
     position: sticky;
     bottom: 0;
     z-index: var(--cp-z-raised);
@@ -16,14 +15,9 @@
     align-items: stretch;
     gap: var(--cp-space-2);
     padding: var(--cp-space-4) var(--cp-space-4)
-        calc(var(--cp-space-4) + env(safe-area-inset-bottom));
+        calc(var(--cp-space-4) + var(--_safe-bottom, env(safe-area-inset-bottom)));
     background: var(--_bar-surface, var(--cp-surface-card));
     box-shadow: var(--cp-elevation-1);
-    transform: translateY(calc(-1 * var(--_keyboard-inset)));
-}
-
-.root[data-keyboard='open'] {
-    padding-bottom: var(--cp-space-4);
 }
 
 .primary,

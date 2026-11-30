@@ -1,18 +1,23 @@
 import { act, render, screen } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
+import { FullScreenTask } from './FullScreenTask';
+import { emulatePhone, resetViewport } from './overlayTestUtils';
 import { StickyActionBar } from './StickyActionBar';
 
 const ADD_EXPENSE = 'Add expense';
 const NOT_NOW = 'Not now';
+const KEYBOARD_PX = 300;
 
 class FakeVisualViewport extends EventTarget {
     height = window.innerHeight;
     offsetTop = 0;
+    scale = 1;
 }
 
 afterEach(() => {
     Reflect.deleteProperty(window, 'visualViewport');
+    resetViewport();
 });
 
 const installViewport = (): FakeVisualViewport => {
@@ -21,13 +26,27 @@ const installViewport = (): FakeVisualViewport => {
     return viewport;
 };
 
-const barOf = (button: HTMLElement): HTMLElement => {
-    const bar = button.closest<HTMLElement>('[data-toast-anchor]');
-    if (!bar) {
-        throw new Error('No bar');
-    }
-    return bar;
-};
+const openKeyboard = (viewport: FakeVisualViewport, scale = 1) =>
+    act(() => {
+        viewport.scale = scale;
+        viewport.height = window.innerHeight - KEYBOARD_PX;
+        viewport.dispatchEvent(new Event('resize'));
+    });
+
+/** A task with a bar: the keyboard inset lands on the panel, which holds the body and the bar. */
+const renderTask = () =>
+    render(
+        <FullScreenTask
+            title="New expense"
+            open
+            footer={<StickyActionBar primary={<button type="button">{ADD_EXPENSE}</button>} />}
+        >
+            <input aria-label="Amount" />
+        </FullScreenTask>,
+    );
+
+const panelInset = (): string =>
+    screen.getByRole('dialog').style.getPropertyValue('--_keyboard-inset');
 
 test('holds the primary, a tertiary under it and a gated-step hint', () => {
     render(
@@ -43,34 +62,60 @@ test('holds the primary, a tertiary under it and a gated-step hint', () => {
     expect(buttons).toEqual(['Add expense', 'Not now']);
 });
 
-test('rides above the on-screen keyboard reported by visualViewport', () => {
+test('on a phone the keyboard shrinks the panel, so the body scrolls and the bar sits on it', () => {
+    emulatePhone();
     const viewport = installViewport();
-    render(<StickyActionBar primary={<button type="button">{ADD_EXPENSE}</button>} />);
-    const bar = barOf(screen.getByRole('button', { name: 'Add expense' }));
+    renderTask();
 
-    expect(bar.style.getPropertyValue('--_keyboard-inset')).toBe('0px');
-    expect(bar.dataset.keyboard).toBeUndefined();
+    expect(panelInset()).toBe('0px');
+    expect(screen.getByRole('dialog').dataset.keyboard).toBeUndefined();
 
-    act(() => {
-        viewport.height = window.innerHeight - 300;
-        viewport.dispatchEvent(new Event('resize'));
-    });
-
-    expect(bar.style.getPropertyValue('--_keyboard-inset')).toBe('300px');
-    expect(bar.dataset.keyboard).toBe('open');
+    openKeyboard(viewport);
+    expect(panelInset()).toBe(`${KEYBOARD_PX}px`);
+    expect(screen.getByRole('dialog').dataset.keyboard).toBe('open');
 
     act(() => {
         viewport.height = window.innerHeight;
         viewport.dispatchEvent(new Event('resize'));
     });
-
-    expect(bar.style.getPropertyValue('--_keyboard-inset')).toBe('0px');
+    expect(panelInset()).toBe('0px');
 });
 
-test('without visualViewport it stays at the bottom', () => {
-    Reflect.deleteProperty(window, 'visualViewport');
-    render(<StickyActionBar primary={<button type="button">{ADD_EXPENSE}</button>} />);
+test('from sm (a centred dialog) the keyboard lifts nothing', () => {
+    const viewport = installViewport();
+    renderTask();
 
-    const bar = barOf(screen.getByRole('button', { name: 'Add expense' }));
-    expect(bar.style.getPropertyValue('--_keyboard-inset')).toBe('0px');
+    openKeyboard(viewport);
+
+    expect(panelInset()).toBe('0px');
+    expect(screen.getByRole('dialog').dataset.keyboard).toBeUndefined();
+});
+
+test('a pinch zoom (scale not 1) is not read as a keyboard', () => {
+    emulatePhone();
+    const viewport = installViewport();
+    renderTask();
+
+    openKeyboard(viewport, 2);
+
+    expect(panelInset()).toBe('0px');
+});
+
+test('the viewport listeners are removed on unmount', () => {
+    emulatePhone();
+    const viewport = installViewport();
+    const remove = vi.spyOn(viewport, 'removeEventListener');
+    const { unmount } = renderTask();
+
+    unmount();
+
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
+    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function));
+});
+
+test('without visualViewport nothing moves', () => {
+    emulatePhone();
+    renderTask();
+
+    expect(panelInset()).toBe('0px');
 });

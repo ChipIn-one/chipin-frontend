@@ -584,3 +584,26 @@ test('a group debt below one minor unit is listed as "< 0.01" and settled exactl
             });
         });
 });
+
+test('#1010 while a group payment is recorded Close and Back are disabled and Escape does not close', async () => {
+    let onResolve: (() => void) | undefined;
+    createSettlement.mockReturnValue(
+        new Promise<void>(resolve => {
+            onResolve = resolve;
+        }),
+    );
+    const user = userEvent.setup();
+    render(<SettleUpModal source="group" group={group} />);
+
+    await user.click(screen.getByRole('button', { name: 'common:buttons.settleUp' }));
+    await user.click(screen.getByRole('button', { name: /Debtor Person Full.*823/ }));
+    await user.click(screen.getByRole('button', { name: RECORD_AMOUNT }));
+
+    expect(screen.getByRole('button', { name: 'buttons.close' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'buttons.back' })).toHaveProperty('disabled', true);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    onResolve?.();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});

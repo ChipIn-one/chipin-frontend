@@ -17,21 +17,28 @@ interface TooltipProps {
 
 /**
  * A plain tooltip (Comp-Overlays: Tooltip) for icon-only buttons: on pointer hover and keyboard
- * focus only (Radix ignores touch; a tap does not open it), never the only label.
+ * focus only (Radix ignores touch; a tap does not open it), never the only label. The text repeats
+ * the trigger's name, so it is visual only: the trigger gets no `aria-describedby` and the content
+ * is `aria-hidden` (a screen reader reads the name once). The Tooltip provider is the root `Theme`.
  */
 const Tooltip = ({ content, children, side = 'top' }: TooltipProps) => (
-    <TooltipPrimitive.Provider delayDuration={TOOLTIP_DELAY_MS}>
-        <TooltipPrimitive.Root>
-            <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
-            <TooltipPrimitive.Portal>
-                <Theme asChild>
-                    <TooltipPrimitive.Content className={styles.root} side={side} sideOffset={6}>
-                        {content}
-                    </TooltipPrimitive.Content>
-                </Theme>
-            </TooltipPrimitive.Portal>
-        </TooltipPrimitive.Root>
-    </TooltipPrimitive.Provider>
+    <TooltipPrimitive.Root delayDuration={TOOLTIP_DELAY_MS}>
+        <TooltipPrimitive.Trigger asChild aria-describedby={undefined}>
+            {children}
+        </TooltipPrimitive.Trigger>
+        <TooltipPrimitive.Portal>
+            <Theme asChild>
+                <TooltipPrimitive.Content
+                    className={styles.root}
+                    side={side}
+                    sideOffset={6}
+                    aria-hidden
+                >
+                    {content}
+                </TooltipPrimitive.Content>
+            </Theme>
+        </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
 );
 
 export { Tooltip, type TooltipProps };

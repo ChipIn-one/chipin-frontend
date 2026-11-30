@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Trash2Icon } from 'lucide-react';
@@ -5,7 +6,7 @@ import { expect, test, vi } from 'vitest';
 
 import { ConfirmSheet } from './ConfirmSheet';
 
-const renderConfirm = (onAction: () => void | Promise<void>, pending = false) => {
+const renderConfirm = (onAction: () => void | Promise<void>, pending?: boolean) => {
     const onOpenChange = vi.fn();
     render(
         <ConfirmSheet
@@ -30,13 +31,14 @@ const scrimOf = (panel: HTMLElement): Element => {
     return scrim;
 };
 
-test('a destructive confirm keeps Cancel and the action, destructive first', () => {
+test('a destructive confirm keeps Cancel and the action; the DOM (Tab) order is Cancel, then the action', () => {
     renderConfirm(vi.fn());
 
+    // From sm Cancel sits left of the action, as in the DOM; on phone CSS draws the action first.
     const buttons = screen.getAllByRole('button');
-    expect(buttons.map(button => button.textContent)).toEqual(['Delete group', 'Cancel']);
-    expect(buttons[0]?.getAttribute('data-variant')).toBe('destructive');
-    expect(buttons[1]?.getAttribute('data-variant')).toBe('tertiary');
+    expect(buttons.map(button => button.textContent)).toEqual(['Cancel', 'Delete group']);
+    expect(buttons[0]?.getAttribute('data-variant')).toBe('tertiary');
+    expect(buttons[1]?.getAttribute('data-variant')).toBe('destructive');
     expect(screen.getByRole('alertdialog', { name: 'Delete Lisbon trip?' })).toBeTruthy();
 });
 
@@ -118,4 +120,58 @@ test('extra content sits under the consequence; a disabled action never runs, Ca
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+test('a void action closes it at once without a pending prop; with one the consumer closes it', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = renderConfirm(vi.fn());
+
+    await user.click(screen.getByRole('button', { name: 'Delete group' }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+test('a controlled pending prop with a void action keeps it open until the consumer closes it', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    const onOpenChange = renderConfirm(onAction, false);
+
+    await user.click(screen.getByRole('button', { name: 'Delete group' }));
+
+    expect(onAction).toHaveBeenCalledOnce();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+});
+
+const OPEN_CONFIRM = 'Delete';
+
+const ControlledConfirm = () => {
+    const [isOpen, setIsOpen] = useState(false);
+
+    return (
+        <>
+            <button type="button" onClick={() => setIsOpen(true)}>
+                {OPEN_CONFIRM}
+            </button>
+            <ConfirmSheet
+                open={isOpen}
+                onOpenChange={setIsOpen}
+                title="Delete Lisbon trip?"
+                description="All expenses are removed."
+                actionLabel="Delete group"
+                onAction={vi.fn()}
+            />
+        </>
+    );
+};
+
+test('Cancel returns the focus to what opened the confirm', async () => {
+    const user = userEvent.setup();
+    render(<ControlledConfirm />);
+    const opener = screen.getByRole('button', { name: OPEN_CONFIRM });
+
+    await user.click(opener);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
 });

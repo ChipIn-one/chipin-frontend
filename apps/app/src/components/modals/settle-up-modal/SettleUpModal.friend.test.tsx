@@ -841,3 +841,32 @@ test('never sends the typed amount in another currency when the selected one dis
             expect(onSubmit).not.toHaveBeenCalled();
         });
 });
+
+test('#1010 while a payment is recorded the close control is disabled and Escape does not close', async () => {
+    let onResolve: (() => void) | undefined;
+    const pendingRequest = new Promise<void>(resolve => {
+        onResolve = resolve;
+    });
+    const onOpenChange = vi.fn<(isOpen: boolean) => void>();
+    const user = userEvent.setup();
+    render(
+        <SettleUpModal
+            source="friend"
+            isOpened
+            onOpenChange={onOpenChange}
+            friend={friend}
+            balances={[balance('-100', 'USD')]}
+            initialCurrency="USD"
+            onSubmit={() => pendingRequest}
+        />,
+    );
+
+    await user.click(screen.getByRole('button', { name: RECORD_AMOUNT }));
+
+    expect(screen.getByRole('button', { name: 'buttons.close' })).toHaveProperty('disabled', true);
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    onResolve?.();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+});

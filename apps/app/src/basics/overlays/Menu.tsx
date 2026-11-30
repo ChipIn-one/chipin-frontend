@@ -1,4 +1,4 @@
-import { Fragment, type ReactElement, type ReactNode, useState } from 'react';
+import { Fragment, type ReactElement, type ReactNode, useRef, useState } from 'react';
 import { Theme } from '@radix-ui/themes';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 
@@ -12,6 +12,10 @@ interface MenuItem {
     label: string;
     /** A lucide icon before the label. */
     icon?: ReactNode;
+    /**
+     * Runs after the menu has closed and the focus is back on its trigger, so a ConfirmSheet it
+     * opens returns the focus there too.
+     */
     onSelect: () => void;
     /** danger: a destructive entry (last, after a divider); it opens a ConfirmSheet, never acts. */
     tone?: 'danger';
@@ -30,12 +34,32 @@ interface MenuProps {
     align?: 'start' | 'center' | 'end';
 }
 
+/** The picked item's action, run once the menu has closed and the focus is on its trigger. */
+const usePendingSelect = () => {
+    const pending = useRef<(() => void) | null>(null);
+
+    const run = () => {
+        const select = pending.current;
+        pending.current = null;
+        select?.();
+    };
+
+    return { pending, run };
+};
+
 /** Phone: the items as 48 rows in a Sheet; the scrim or close dismisses it (no Cancel row). */
 const MenuSheet = ({ trigger, title, items }: MenuProps) => {
     const [isOpen, setIsOpen] = useState(false);
+    const select = usePendingSelect();
 
     return (
-        <Sheet trigger={trigger} title={title} open={isOpen} onOpenChange={setIsOpen}>
+        <Sheet
+            trigger={trigger}
+            title={title}
+            open={isOpen}
+            onOpenChange={setIsOpen}
+            onAfterClose={select.run}
+        >
             <div className={styles.sheetList}>
                 {items.map(item => (
                     <button
@@ -45,8 +69,8 @@ const MenuSheet = ({ trigger, title, items }: MenuProps) => {
                         data-tone={item.tone}
                         disabled={item.isDisabled}
                         onClick={() => {
+                            select.pending.current = item.onSelect;
                             setIsOpen(false);
-                            item.onSelect();
                         }}
                     >
                         {item.icon}
@@ -59,38 +83,56 @@ const MenuSheet = ({ trigger, title, items }: MenuProps) => {
 };
 
 /** From `sm`: a 240 popover, items 44, elevation 2, a divider before the danger items. */
-const MenuPopover = ({ trigger, items, align = 'end' }: MenuProps) => (
-    <DropdownMenuPrimitive.Root>
-        <DropdownMenuPrimitive.Trigger asChild>{trigger}</DropdownMenuPrimitive.Trigger>
-        <DropdownMenuPrimitive.Portal>
-            <Theme asChild>
-                <DropdownMenuPrimitive.Content
-                    className={styles.popover}
-                    align={align}
-                    sideOffset={4}
-                    collisionPadding={16}
-                >
-                    {items.map(item => (
-                        <Fragment key={item.value}>
-                            {item.separatorBefore && (
-                                <DropdownMenuPrimitive.Separator className={styles.separator} />
-                            )}
-                            <DropdownMenuPrimitive.Item
-                                className={styles.popoverItem}
-                                data-tone={item.tone}
-                                disabled={item.isDisabled}
-                                onSelect={item.onSelect}
-                            >
-                                {item.icon}
-                                {item.label}
-                            </DropdownMenuPrimitive.Item>
-                        </Fragment>
-                    ))}
-                </DropdownMenuPrimitive.Content>
-            </Theme>
-        </DropdownMenuPrimitive.Portal>
-    </DropdownMenuPrimitive.Root>
-);
+const MenuPopover = ({ trigger, items, align = 'end' }: MenuProps) => {
+    const triggerRef = useRef<HTMLButtonElement>(null);
+    const select = usePendingSelect();
+
+    return (
+        <DropdownMenuPrimitive.Root>
+            <DropdownMenuPrimitive.Trigger asChild ref={triggerRef}>
+                {trigger}
+            </DropdownMenuPrimitive.Trigger>
+            <DropdownMenuPrimitive.Portal>
+                <Theme asChild>
+                    <DropdownMenuPrimitive.Content
+                        className={styles.popover}
+                        align={align}
+                        sideOffset={4}
+                        collisionPadding={16}
+                        onCloseAutoFocus={event => {
+                            if (!select.pending.current) {
+                                return;
+                            }
+                            // An item was picked: focus the trigger first, then run its action.
+                            event.preventDefault();
+                            triggerRef.current?.focus();
+                            select.run();
+                        }}
+                    >
+                        {items.map(item => (
+                            <Fragment key={item.value}>
+                                {item.separatorBefore && (
+                                    <DropdownMenuPrimitive.Separator className={styles.separator} />
+                                )}
+                                <DropdownMenuPrimitive.Item
+                                    className={styles.popoverItem}
+                                    data-tone={item.tone}
+                                    disabled={item.isDisabled}
+                                    onSelect={() => {
+                                        select.pending.current = item.onSelect;
+                                    }}
+                                >
+                                    {item.icon}
+                                    {item.label}
+                                </DropdownMenuPrimitive.Item>
+                            </Fragment>
+                        ))}
+                    </DropdownMenuPrimitive.Content>
+                </Theme>
+            </DropdownMenuPrimitive.Portal>
+        </DropdownMenuPrimitive.Root>
+    );
+};
 
 /**
  * A menu of actions (Comp-Overlays: Menu), always opened by a visible button: an action sheet on

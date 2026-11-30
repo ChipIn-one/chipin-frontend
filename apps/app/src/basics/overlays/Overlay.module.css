@@ -22,10 +22,16 @@
     animation: fade-out var(--cp-duration-base) var(--cp-easing-exit) forwards;
 }
 
-/* The panel: a centred dialog by default (the sm layout of every kind). */
+/*
+ * The panel: a centred dialog by default (the sm layout of every kind). `--_keyboard-inset` (the
+ * on-screen keyboard, set inline below sm only) shrinks it on phone; while the keyboard is open the
+ * bottom safe area (`--_safe-bottom`, read by the body and the StickyActionBar) is 0.
+ */
 .panel {
     --_width: var(--cp-width-form);
     --_bar-surface: var(--cp-surface-card);
+    --_keyboard-inset: 0px;
+    --_safe-bottom: env(safe-area-inset-bottom);
 
     position: fixed;
     inset: 0;
@@ -43,6 +49,10 @@
     box-shadow: var(--cp-elevation-3);
     color: var(--cp-text-primary);
     outline: none;
+}
+
+.panel[data-keyboard='open'] {
+    --_safe-bottom: 0px;
 }
 
 .panel[data-size='form-lg'] {
@@ -157,20 +167,26 @@
 
 .confirmActions {
     display: flex;
-    flex-direction: row-reverse;
-    justify-content: flex-start;
+    flex-direction: row;
+    justify-content: flex-end;
     gap: var(--cp-space-2);
     padding: var(--cp-space-4) var(--cp-space-5);
     border-top: 1px solid var(--cp-border-default);
 }
 
 @media (max-width: 767px) {
+    /* The keyboard shrinks the panel: the body stays scrollable, the bar sits on the keyboard. */
+    .panel {
+        bottom: var(--_keyboard-inset);
+        max-height: calc(100dvh - var(--_keyboard-inset) - 2 * var(--cp-space-6));
+    }
+
     /* Sheet: bottom, top radius 18, content height up to 90 % of the viewport. */
     .panel[data-kind='sheet'],
     .panel[data-kind='confirm'] {
-        inset: auto 0 0;
+        inset: auto 0 var(--_keyboard-inset);
         width: 100%;
-        max-height: 90dvh;
+        max-height: min(90dvh, calc(100dvh - var(--_keyboard-inset) - var(--cp-space-6)));
         margin: 0;
         border-radius: var(--cp-radius-sheet) var(--cp-radius-sheet) 0 0;
         transform: translateY(var(--_drag-y, 0));
@@ -220,16 +236,16 @@
     }
 
     .panel[data-kind='sheet'] .body:last-child {
-        padding-bottom: calc(var(--cp-space-2) + env(safe-area-inset-bottom));
+        padding-bottom: calc(var(--cp-space-2) + var(--_safe-bottom));
     }
 
     /* FullScreenTask: full screen on the page surface, close left, title-2 left (.k-topbar). */
     .panel[data-kind='task'] {
         --_bar-surface: var(--cp-surface-page);
 
-        inset: 0;
+        inset: 0 0 auto;
         width: 100%;
-        height: 100dvh;
+        height: calc(100dvh - var(--_keyboard-inset));
         max-height: none;
         margin: 0;
         border-radius: 0;
@@ -263,7 +279,7 @@
     }
 
     .panel[data-kind='task'] .body:last-child {
-        padding-bottom: calc(var(--cp-space-4) + env(safe-area-inset-bottom));
+        padding-bottom: calc(var(--cp-space-4) + var(--_safe-bottom));
     }
 
     /* ConfirmSheet on phone: centred, tile 48, stacked full-width actions, destructive first. */
@@ -299,8 +315,9 @@
         padding: 0 var(--cp-space-4) var(--cp-space-4);
     }
 
+    /* Cancel is first in the DOM (the desktop order); on phone the action is drawn above it. */
     .panel[data-kind='confirm'] .confirmActions {
-        flex-direction: column;
+        flex-direction: column-reverse;
         padding: 0 var(--cp-space-4) calc(var(--cp-space-4) + env(safe-area-inset-bottom));
         border-top: 0;
     }

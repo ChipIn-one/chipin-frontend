@@ -1,7 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { ConfirmSheet } from './ConfirmSheet';
 import { Menu, type MenuItem } from './Menu';
 import { emulatePhone, resetViewport } from './overlayTestUtils';
 
@@ -47,8 +49,8 @@ test('from sm the menu is a popover opened by its visible button', async () => {
     ]);
     await user.click(screen.getByRole('menuitem', { name: 'Edit group' }));
 
-    expect(onEdit).toHaveBeenCalledOnce();
     expect(screen.queryByRole('menu')).toBeNull();
+    await waitFor(() => expect(onEdit).toHaveBeenCalledOnce());
 });
 
 test('on a phone the menu is an action sheet with a close control and no Cancel row', async () => {
@@ -64,6 +66,62 @@ test('on a phone the menu is an action sheet with a close control and no Cancel 
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Delete group' }));
 
-    expect(onDelete).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(onDelete).toHaveBeenCalledOnce());
+});
+
+/** A danger item opens a ConfirmSheet, as a group menu does. */
+const MenuWithConfirm = () => {
+    const [isConfirming, setIsConfirming] = useState(false);
+
+    return (
+        <>
+            <Menu
+                title="Lisbon trip"
+                items={[
+                    {
+                        value: 'delete',
+                        label: 'Delete group',
+                        onSelect: () => setIsConfirming(true),
+                        tone: 'danger',
+                    },
+                ]}
+                trigger={
+                    <button type="button" aria-label="Group actions">
+                        {MORE}
+                    </button>
+                }
+            />
+            <ConfirmSheet
+                open={isConfirming}
+                onOpenChange={setIsConfirming}
+                title="Delete Lisbon trip?"
+                description="All expenses are removed."
+                actionLabel="Delete group"
+                onAction={vi.fn()}
+            />
+        </>
+    );
+};
+
+const cancelConfirmFromMenu = async (itemRole: 'menuitem' | 'button') => {
+    const user = userEvent.setup();
+    render(<MenuWithConfirm />);
+    const trigger = screen.getByRole('button', { name: 'Group actions' });
+
+    await user.click(trigger);
+    await user.click(screen.getByRole(itemRole, { name: 'Delete group' }));
+    await screen.findByRole('alertdialog', { name: 'Delete Lisbon trip?' });
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+};
+
+test('from sm a danger item opens its confirm; Cancel returns the focus to the menu trigger', () =>
+    cancelConfirmFromMenu('menuitem'));
+
+test('on a phone a danger item opens its confirm; Cancel returns the focus to the menu trigger', () => {
+    emulatePhone();
+    return cancelConfirmFromMenu('button');
 });

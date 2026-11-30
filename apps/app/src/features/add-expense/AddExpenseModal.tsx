@@ -3,8 +3,14 @@ import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
-import { selectIsDirectExpenseWithoutFriend } from 'store/expenseModalSelectors';
+import { useIsLedgerEntryCreating, useIsLedgerEntryUpdating } from 'hooks/useLedgerMutations';
+import {
+    selectExpensePayload,
+    selectIsDirectExpenseWithoutFriend,
+} from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+import type { ExpenseModalState } from 'store/expenseModalTypes';
+import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
 
 import { FullScreenTask } from 'basics/overlays';
 
@@ -15,6 +21,20 @@ import { ExpenseDirectNoFriendState } from './components/expense-direct-no-frien
 import ExpenseSplitCard from './components/expense-split-card/ExpenseSplitCard';
 import { ExpenseTargetSection } from './components/expense-target-section/ExpenseTargetSection';
 import { useExpenseModalOpenChange, useExpenseModalSource } from './internal/hooks';
+
+/**
+ * #1010: an edit with a valid form is dirty when it would change the saved expense (any field:
+ * payer, split, category too; a restored edit draft as well). Null while the form is invalid: the
+ * caller then compares the amount and description with what the form opened with.
+ */
+const selectEditChanges = (state: ExpenseModalState): boolean | null => {
+    if (state.mode !== 'edit' || !state.editContext) {
+        return null;
+    }
+    const payload = selectExpensePayload(state);
+
+    return payload ? buildExpenseUpdateParams(state.editContext.original, payload) !== null : null;
+};
 
 const AddExpenseModal = () => {
     const { t } = useTranslation('group');
@@ -58,11 +78,17 @@ const AddExpenseModal = () => {
         setWasOpened(isOpened);
         setEditBaseline(isOpened ? { amount, description } : null);
     }
+    const editChanges = useExpenseModalStore(selectEditChanges);
+    // Saving: the close control is disabled and nothing dismisses the form.
+    const isCreating = useIsLedgerEntryCreating();
+    const isUpdating = useIsLedgerEntryUpdating();
+    const isSaving = mode === 'edit' ? isUpdating : isCreating;
     // Unsaved input makes close, scrim and Escape ask to discard: a create once anything is typed.
     const isDirty =
         mode === 'edit'
-            ? editBaseline !== null &&
-              (editBaseline.amount !== amount || editBaseline.description !== description)
+            ? (editChanges ??
+              (editBaseline !== null &&
+                  (editBaseline.amount !== amount || editBaseline.description !== description)))
             : amount.trim() !== '' || description.trim() !== '';
     const source = useExpenseModalSource({
         context: openingContext,
@@ -101,6 +127,7 @@ const AddExpenseModal = () => {
                 mode === 'edit' ? 'expenses.modal.descriptionEdit' : 'expenses.modal.description',
             )}
             dirty={isDirty}
+            busy={isSaving}
             footer={<ExpenseButtons onClose={close} />}
         >
             <Flex direction="column" gap="4">

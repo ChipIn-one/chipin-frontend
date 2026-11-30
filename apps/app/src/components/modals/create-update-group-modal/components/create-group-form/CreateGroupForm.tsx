@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
@@ -17,9 +17,11 @@ import { GroupDetailsFields } from '../group-details-fields';
 
 interface Props {
     onClose: () => void;
+    /** Unsaved input (#1010): any field filled in or a cover picked; the task asks to discard. */
+    onDirtyChange: (isDirty: boolean) => void;
 }
 
-const CreateGroupForm = ({ onClose }: Props) => {
+const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const { t } = useTranslation('group');
     const navigate = useAppNavigate();
     const { createGroup, isPending: isCreatingGroup } = useCreateGroup();
@@ -37,6 +39,15 @@ const CreateGroupForm = ({ onClose }: Props) => {
         onCoverChange,
         setUploadProgress,
     } = useGroupCoverDraft(isSaving);
+    const isDirty =
+        inputName.trim() !== '' ||
+        inputDescription.trim() !== '' ||
+        selectedCoverFile !== undefined;
+
+    useEffect(() => {
+        onDirtyChange(isDirty);
+    }, [isDirty, onDirtyChange]);
+
     const uploadSelectedCover = (group: Group): Promise<Group> => {
         if (!selectedCoverFile) {
             return Promise.resolve(group);

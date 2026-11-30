@@ -15,13 +15,15 @@ type Props = { children: React.ReactNode } & (
 /**
  * New group and Edit group (Comp-Overlays, #1010): a FullScreenTask on phone (a form, L7: close
  * left, the StickyActionBar with the one primary), a 560 Dialog from `sm`. The close control is
- * the only exit (no Cancel); while saving nothing dismisses it.
+ * the only exit (no Cancel); while saving nothing dismisses it; unsaved input asks to discard.
  */
 const CreateUpdateGroupModal = ({ children, ...target }: Props) => {
     const { t } = useTranslation('group');
     const isCreateMode = target.type === 'create';
     const isSaving = useIsGroupFormSaving();
     const [isModalOpened, setIsModalOpened] = useState(false);
+    // Reported by the open form: unsaved input makes close, scrim and Escape ask to discard.
+    const [isDirty, setIsDirty] = useState(false);
 
     const formKey = isModalOpened ? (target.type === 'create' ? 'create' : target.group.id) : null;
 
@@ -31,6 +33,15 @@ const CreateUpdateGroupModal = ({ children, ...target }: Props) => {
         }
 
         setIsModalOpened(isOpen);
+        if (!isOpen) {
+            setIsDirty(false);
+        }
+    };
+
+    // A saved form closes without asking.
+    const onSaved = () => {
+        setIsModalOpened(false);
+        setIsDirty(false);
     };
 
     return (
@@ -41,15 +52,21 @@ const CreateUpdateGroupModal = ({ children, ...target }: Props) => {
             title={isCreateMode ? t('modal.titleCreate') : t('modal.titleEdit')}
             description={isCreateMode ? t('modal.descriptionCreate') : t('modal.descriptionEdit')}
             busy={isSaving}
+            dirty={isDirty}
             ownBody
         >
             {target.type === 'create' ? (
-                <CreateGroupForm key={String(formKey)} onClose={() => setIsModalOpened(false)} />
+                <CreateGroupForm
+                    key={String(formKey)}
+                    onClose={onSaved}
+                    onDirtyChange={setIsDirty}
+                />
             ) : (
                 <UpdateGroupForm
                     key={String(formKey)}
                     group={target.group}
-                    onClose={() => setIsModalOpened(false)}
+                    onClose={onSaved}
+                    onDirtyChange={setIsDirty}
                 />
             )}
         </FullScreenTask>

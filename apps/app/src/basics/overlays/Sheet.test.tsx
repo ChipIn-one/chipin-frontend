@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { OverlayScroll } from './OverlayShell';
-import { emulatePhone, resetViewport } from './overlayTestUtils';
+import { emulatePhone, nextTick, resetViewport } from './overlayTestUtils';
 import { Sheet } from './Sheet';
 import { StickyActionBar } from './StickyActionBar';
 
@@ -134,4 +134,47 @@ test('a step shows Back before the title; ownBody children lay out the body and 
 
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledOnce();
+});
+
+test('closed from outside while asking to discard, the next open does not ask at once', async () => {
+    const user = userEvent.setup();
+    const renderSheet = (open: boolean) => (
+        <Sheet title="Paid by" open={open} dirty onOpenChange={vi.fn()}>
+            <p>{ROWS}</p>
+        </Sheet>
+    );
+    const { rerender } = render(renderSheet(true));
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+
+    rerender(renderSheet(false));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    rerender(renderSheet(true));
+    expect(screen.getByRole('dialog', { name: 'Paid by' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('discard asked from a scrim press (nothing focused): Cancel returns the focus to the sheet', async () => {
+    const user = userEvent.setup();
+    render(<ControlledSheet dirty onOpenChange={vi.fn()} />);
+    const sheet = screen.getByRole('dialog', { name: 'Paid by' });
+    const scrim = sheet.previousElementSibling;
+    if (!scrim) {
+        throw new Error('The sheet has no scrim');
+    }
+
+    await nextTick();
+    // A press on the scrim leaves nothing focused in a browser.
+    if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+    }
+    fireEvent.pointerDown(scrim);
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(sheet));
 });

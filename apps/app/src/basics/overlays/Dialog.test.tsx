@@ -10,6 +10,15 @@ const BODY = 'Body';
 const TOAST_ACTION = 'Toast action';
 const OUTSIDE = 'Outside';
 
+/** The scrim is the overlay element rendered right before the panel. */
+const scrimOf = (panel: HTMLElement): Element => {
+    const scrim = panel.previousElementSibling;
+    if (!scrim) {
+        throw new Error('The dialog has no scrim');
+    }
+    return scrim;
+};
+
 const renderDialog = (onOpenChange = vi.fn()) =>
     render(
         <Dialog
@@ -60,8 +69,26 @@ test('Escape and a press on the scrim close it', async () => {
 
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await nextTick();
-    fireEvent.pointerDown(document.body);
+    fireEvent.pointerDown(scrimOf(screen.getByRole('dialog')));
     expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('busy: the close control is disabled and Escape and the scrim do not close it', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(
+        <Dialog title="New group" open busy onOpenChange={onOpenChange}>
+            <p>{BODY}</p>
+        </Dialog>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveProperty('disabled', true);
+    await user.keyboard('{Escape}');
+    await nextTick();
+    fireEvent.pointerDown(scrimOf(screen.getByRole('dialog')));
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'New group' })).toBeTruthy();
 });
 
 test('NET-003: a press on the top layer is not an outside press', async () => {

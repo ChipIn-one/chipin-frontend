@@ -36,9 +36,11 @@ const useIsBelowSm = (): boolean => useSyncExternalStore(subscribeBelowSm, isBel
 /**
  * Focus returns to what opened the overlay: Radix returns it only to its own `Trigger`, so a
  * controlled overlay opened from elsewhere would drop it. The opener is read when Radix moves the
- * focus in (its mount event fires before the move).
+ * focus in (its mount event fires before the move). When the opener is gone (detached) or nothing
+ * was focused (a press on a scrim), the focus goes to `fallback`; without one, Radix keeps its own
+ * behaviour (its `Trigger`).
  */
-const useFocusReturn = () => {
+const useFocusReturn = (fallback?: RefObject<HTMLElement | null>) => {
     const opener = useRef<HTMLElement | null>(null);
 
     const onOpenAutoFocus = () => {
@@ -47,9 +49,13 @@ const useFocusReturn = () => {
     };
 
     const onCloseAutoFocus = (event: Event) => {
-        event.preventDefault();
-        opener.current?.focus();
+        const target = [opener.current, fallback?.current].find(element => element?.isConnected);
         opener.current = null;
+        if (!target) {
+            return;
+        }
+        event.preventDefault();
+        target.focus();
     };
 
     return { onOpenAutoFocus, onCloseAutoFocus };
@@ -74,8 +80,13 @@ const useOverlayOpen = (open: boolean | undefined, onOpenChange?: (open: boolean
  * The unsaved-input guard: while `dirty`, every dismissal (close, scrim, Escape, swipe) asks to
  * discard instead of closing; Discard closes, Cancel keeps the overlay and its input.
  */
-const useDiscardGuard = (dirty: boolean, setOpen: (open: boolean) => void) => {
+const useDiscardGuard = (isOpen: boolean, dirty: boolean, setOpen: (open: boolean) => void) => {
     const [isAsking, setIsAsking] = useState(false);
+    // Closed from outside (a controlled `open={false}`) while asking: the question is gone too, so
+    // the next open does not ask at once.
+    if (!isOpen && isAsking) {
+        setIsAsking(false);
+    }
 
     const requestOpenChange = (next: boolean) => {
         if (!next && dirty) {

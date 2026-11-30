@@ -2,8 +2,8 @@
 .root {
     z-index: var(--cp-z-toast);
     max-width: var(--cp-width-menu);
-    padding: 6px 10px;
-    border-radius: 8px;
+    padding: var(--cp-space-1) var(--cp-space-2);
+    border-radius: var(--cp-radius-2);
     background: var(--cp-surface-inverse);
     color: var(--cp-text-inverse);
     font: var(--cp-type-caption);

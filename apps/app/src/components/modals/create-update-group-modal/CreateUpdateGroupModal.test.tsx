@@ -728,3 +728,62 @@ test('an update refused after a sign-out keeps the modal open and shows no toast
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(updateGroup).not.toHaveBeenCalled();
 });
+
+test('#1010 a clean New group closes at once from the close control', async () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('#1010 a typed New group asks to discard; Cancel keeps the input, Discard closes', async () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Lisbon');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'common:fields.groupName' })).toHaveProperty(
+        'value',
+        'Lisbon',
+    );
+
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'buttons.discard' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('#1010 Edit group asks to discard only once a field differs from the opened group', async () => {
+    const user = userEvent.setup();
+    renderModal('update');
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    const name = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+    await user.type(name, '!');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+    expect(name).toHaveProperty('value', 'Weekend Trip!');
+
+    await user.type(name, '{Backspace}');
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+});

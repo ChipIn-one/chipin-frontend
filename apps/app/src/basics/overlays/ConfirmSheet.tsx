@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, type RefObject, useRef, useState } from 'react';
 import { Theme } from '@radix-ui/themes';
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
 import { useTranslation } from 'react-i18next';
@@ -20,14 +20,18 @@ interface ConfirmSheetProps {
     actionLabel: string;
     /**
      * Runs the action. A promise keeps the sheet pending until it settles: resolved closes it,
-     * rejected keeps it open (the action owns its error message).
+     * rejected keeps it open (the action owns its error message). A void result closes it at once,
+     * unless `pending` is passed: then the consumer closes it (`onOpenChange`).
      */
     onAction: () => void | Promise<void>;
     /** destructive (default): the destructive Button and a danger tile; neutral: primary. */
     tone?: ConfirmSheetTone;
     /** A lucide icon for the 48 tile on phone; no tile without it. */
     icon?: ReactNode;
-    /** Pending from outside (a mutation in flight): same as a pending `onAction` promise. */
+    /**
+     * Pending from outside (a mutation in flight): same as a pending `onAction` promise. Passing
+     * it (even `false`) makes the consumer own the close after a void `onAction`.
+     */
     pending?: boolean;
     /** The action cannot run yet (a required pick below is missing); Cancel stays available. */
     isActionDisabled?: boolean;
@@ -37,12 +41,18 @@ interface ConfirmSheetProps {
     onOpenChange?: (open: boolean) => void;
     /** The visible button that opens the confirm; focus returns to it on close. */
     trigger?: ReactElement;
+    /**
+     * Where the focus goes on close when nothing was focused at open (a press on a scrim) or the
+     * opener is gone; without it Radix focuses `trigger`.
+     */
+    fallbackFocusRef?: RefObject<HTMLElement | null>;
 }
 
 /**
  * A question before an action (Comp-Overlays: ConfirmSheet): an action sheet on phone (tile 48,
  * title, body, the action first and Cancel tertiary under it), a 400 confirm Dialog from `sm`
- * (Cancel left of the action). Pending: the action shows `loading`, Cancel is disabled, and the
+ * (Cancel left of the action). Cancel is first in the DOM, so the Tab order follows the desktop
+ * order; on phone CSS draws the action above it. Pending: the action shows `loading`, Cancel is disabled, and the
  * scrim, Escape and swipe do not dismiss.
  */
 const ConfirmSheet = ({
@@ -52,19 +62,20 @@ const ConfirmSheet = ({
     onAction,
     tone = 'destructive',
     icon,
-    pending = false,
+    pending,
     isActionDisabled = false,
     children,
     open,
     onOpenChange,
     trigger,
+    fallbackFocusRef,
 }: ConfirmSheetProps) => {
     const { t } = useTranslation('common');
     const panelRef = useRef<HTMLDivElement>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const isPending = pending || isSubmitting;
+    const isPending = pending === true || isSubmitting;
     const { isOpen, setOpen } = useOverlayOpen(open, onOpenChange);
-    const focusReturn = useFocusReturn();
+    const focusReturn = useFocusReturn(fallbackFocusRef);
 
     const requestOpenChange = (next: boolean) => {
         if (!next && isPending) {
@@ -81,7 +92,10 @@ const ConfirmSheet = ({
         }
         const result = onAction();
         if (!(result instanceof Promise)) {
-            setOpen(false);
+            // A controlled `pending` means the consumer closes it when its work is done.
+            if (pending === undefined) {
+                setOpen(false);
+            }
             return;
         }
         setIsSubmitting(true);
@@ -141,6 +155,11 @@ const ConfirmSheet = ({
                             <div className={styles.confirmContent}>{children}</div>
                         )}
                         <div className={styles.confirmActions}>
+                            <AlertDialogPrimitive.Cancel asChild>
+                                <Button variant="tertiary" disabled={isPending}>
+                                    {t('buttons.cancel')}
+                                </Button>
+                            </AlertDialogPrimitive.Cancel>
                             <Button
                                 variant={tone === 'destructive' ? 'destructive' : 'primary'}
                                 loading={isPending}
@@ -149,11 +168,6 @@ const ConfirmSheet = ({
                             >
                                 {actionLabel}
                             </Button>
-                            <AlertDialogPrimitive.Cancel asChild>
-                                <Button variant="tertiary" disabled={isPending}>
-                                    {t('buttons.cancel')}
-                                </Button>
-                            </AlertDialogPrimitive.Cancel>
                         </div>
                     </AlertDialogPrimitive.Content>
                 </Theme>

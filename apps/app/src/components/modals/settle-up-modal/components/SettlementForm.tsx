@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+import type { SettlementDraft } from 'entities/ledger';
 
 import { OverlayScroll, Sheet } from 'basics/overlays';
 
@@ -19,6 +22,16 @@ const SettlementForm = ({
 }: SettlementFormProps) => {
     const { t } = useTranslation('friends');
     const refusal = useSettleUpRefusal(null);
+    // #1010: while the payment is recorded the close control is disabled and nothing dismisses it.
+    const [isRecording, setIsRecording] = useState(false);
+    const onRecord = (settlement: SettlementDraft): Promise<void> => {
+        const stop = () => setIsRecording(false);
+        const request = onSubmit(settlement);
+        setIsRecording(true);
+        // The form reads the request itself (its errors too); this only tracks when it settles.
+        void request.then(stop, stop);
+        return request;
+    };
 
     return (
         <Sheet
@@ -26,6 +39,7 @@ const SettlementForm = ({
             onOpenChange={onOpenChange}
             title={t('friends:settleUp.title')}
             description={t('friends:settleUp.noMoneyMoves')}
+            busy={isRecording}
             ownBody
         >
             {refusal !== null ? (
@@ -41,7 +55,7 @@ const SettlementForm = ({
                     friend={friend}
                     balances={balances}
                     initialCurrency={initialCurrency}
-                    onSubmit={onSubmit}
+                    onSubmit={onRecord}
                     onClose={() => onOpenChange(false)}
                 />
             )}

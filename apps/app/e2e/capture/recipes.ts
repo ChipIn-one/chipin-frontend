@@ -490,14 +490,14 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'modal.create-group': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, /^Create group\b/);
-        await expect(dialog(context.page, 'Create new group')).toBeVisible();
+        await expect(dialog(context.page, 'New group')).toBeVisible();
     }),
     'modal.create-group.validation': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, /^Create group\b/);
         // The Create group button stays disabled without a name, so the form is never submitted
         // empty: the required-name message shows once the name field was touched and left empty.
-        const form = dialog(context.page, 'Create new group');
+        const form = dialog(context.page, 'New group');
         const name = form.getByRole('textbox', { name: 'Group name' });
         await name.fill('x');
         await name.fill('');

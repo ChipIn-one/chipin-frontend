@@ -30,9 +30,11 @@ the outbox are Sheets, and `BaseAlertDialog` (`components/modals`) is an adapter
   from `sm`.
 - **ConfirmSheet:** a question before an action: an action sheet on phone (icon tile 48, title,
   one line of consequence, stacked full-width buttons: the action first, Cancel tertiary under
-  it); a 400 confirm Dialog from `sm` (no close X, Cancel left of the action).
+  it); a 400 confirm Dialog from `sm` (no close X, Cancel left of the action). Cancel is first in
+  the DOM, so the Tab order follows the desktop order; on phone CSS draws the action above it.
 - **StickyActionBar:** the bottom bar of a task: one full-width primary (optionally a tertiary under
-  it), 16 + 48 + 16 + the safe area, elevation 1, riding above the on-screen keyboard. In a Dialog
+  it), 16 + 48 + 16 + the safe area, elevation 1. On phone the on-screen keyboard shrinks the
+  overlay panel, so the body stays scrollable and the bar sits on the keyboard. In a Dialog
   from `sm` it is the right-aligned footer with a top border (`.k-bar.desk`).
 - **Menu:** a list of actions, always opened by a visible button: an action sheet (48 rows in a
   Sheet, no Cancel row) on phone, a 240 popover (items 44, elevation 2, a divider before the danger
@@ -77,21 +79,23 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 | `onBack`         | `() => void`                       | none                                                  | A step of a flow: a Back control (44 x 44) before the title          |
 | `isBackDisabled` | `boolean`                          | `false`                                               | Back is disabled                                                     |
 | `titleRef`       | `Ref<HTMLHeadingElement>`          | none                                                  | The title, focusable (`tabIndex -1`) for a step change               |
+| `onAfterClose`   | `() => void`                       | none                                                  | Runs after it closed and the focus is back on its opener             |
 
 ### ConfirmSheet
 
-| Prop                              | Type                          | Default         | Description                                                             |
-| --------------------------------- | ----------------------------- | --------------- | ----------------------------------------------------------------------- |
-| `title`                           | `string`                      | required        | The question ("Delete Lisbon trip?")                                    |
-| `description`                     | `ReactNode`                   | required        | One line of consequence                                                 |
-| `actionLabel`                     | `string`                      | required        | A verb ("Delete group")                                                 |
-| `onAction`                        | `() => void \| Promise<void>` | required        | A promise keeps it pending; resolved closes it, rejected keeps it open  |
-| `tone`                            | `'destructive' \| 'neutral'`  | `'destructive'` | destructive Button and danger tile, or primary Button and neutral tile  |
-| `icon`                            | `ReactNode`                   | none            | A lucide icon for the 48 tile (phone only); no tile without it          |
-| `pending`                         | `boolean`                     | `false`         | Pending from outside (a mutation in flight)                             |
-| `isActionDisabled`                | `boolean`                     | `false`         | The action cannot run yet (a required pick is missing); Cancel works    |
-| `children`                        | `ReactNode`                   | none            | Extra content under the consequence: a warning, a pick the action needs |
-| `open`, `onOpenChange`, `trigger` | as above                      |                 |                                                                         |
+| Prop                              | Type                             | Default         | Description                                                                                                                                               |
+| --------------------------------- | -------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`                           | `string`                         | required        | The question ("Delete Lisbon trip?")                                                                                                                      |
+| `description`                     | `ReactNode`                      | required        | One line of consequence                                                                                                                                   |
+| `actionLabel`                     | `string`                         | required        | A verb ("Delete group")                                                                                                                                   |
+| `onAction`                        | `() => void \| Promise<void>`    | required        | A promise keeps it pending; resolved closes it, rejected keeps it open; a void result closes it, unless `pending` is passed (the consumer closes it then) |
+| `tone`                            | `'destructive' \| 'neutral'`     | `'destructive'` | destructive Button and danger tile, or primary Button and neutral tile                                                                                    |
+| `icon`                            | `ReactNode`                      | none            | A lucide icon for the 48 tile (phone only); no tile without it                                                                                            |
+| `pending`                         | `boolean`                        | none            | Pending from outside (a mutation in flight); passing it makes the consumer close it after a void `onAction`                                               |
+| `isActionDisabled`                | `boolean`                        | `false`         | The action cannot run yet (a required pick is missing); Cancel works                                                                                      |
+| `children`                        | `ReactNode`                      | none            | Extra content under the consequence: a warning, a pick the action needs                                                                                   |
+| `open`, `onOpenChange`, `trigger` | as above                         |                 |                                                                                                                                                           |
+| `fallbackFocusRef`                | `RefObject<HTMLElement \| null>` | none            | Gets the focus on close when nothing was focused at open (a scrim press) or the opener is gone                                                            |
 
 ### StickyActionBar
 
@@ -103,12 +107,12 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 
 ### Menu
 
-| Prop      | Type                           | Default  | Description                                                                         |
-| --------- | ------------------------------ | -------- | ----------------------------------------------------------------------------------- |
-| `trigger` | `ReactElement`                 | required | The visible, named button (an `IconButton`)                                         |
-| `title`   | `string`                       | required | The phone sheet's title; the popover is named by its trigger                        |
-| `items`   | `MenuItem[]`                   | required | `{ value, label, icon?, onSelect, tone?: 'danger', isDisabled?, separatorBefore? }` |
-| `align`   | `'start' \| 'center' \| 'end'` | `'end'`  | The popover's alignment to its trigger from `sm`                                    |
+| Prop      | Type                           | Default  | Description                                                                                                                                                |
+| --------- | ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trigger` | `ReactElement`                 | required | The visible, named button (an `IconButton`)                                                                                                                |
+| `title`   | `string`                       | required | The phone sheet's title; the popover is named by its trigger                                                                                               |
+| `items`   | `MenuItem[]`                   | required | `{ value, label, icon?, onSelect, tone?: 'danger', isDisabled?, separatorBefore? }`; `onSelect` runs after the menu closed and the focus is on its trigger |
+| `align`   | `'start' \| 'center' \| 'end'` | `'end'`  | The popover's alignment to its trigger from `sm`                                                                                                           |
 
 ### Tooltip
 
@@ -120,15 +124,15 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 
 ## States
 
-| State           | Behaviour                                                                                                                                                           |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Open            | Scrim `--cp-fill-scrim` (olive alpha in light, black 60 % in dark, T8); panel `--cp-surface-card` (FullScreenTask on phone `--cp-surface-page`), `--cp-elevation-3` |
-| Dirty           | Every dismissal opens the discard ConfirmSheet ("Discard changes?", destructive "Discard" + Cancel); Discard closes, Cancel keeps the input                         |
-| Busy            | Close disabled; scrim, Escape and swipe do nothing                                                                                                                  |
-| Confirm pending | The action shows `loading` (`aria-busy`), Cancel is disabled, the scrim, Escape and swipe do not dismiss; the panel is `aria-busy`                                  |
-| Gated bar       | `hint` caption above a disabled primary (40 %); gated steps only                                                                                                    |
-| Keyboard open   | The bar lifts by the keyboard height from `visualViewport` and drops the safe-area padding; without `visualViewport` it stays at the bottom                         |
-| Menu item       | Hover / keyboard highlight `--cp-fill-hover`; danger `--cp-status-danger-text`; disabled at `--cp-opacity-disabled`                                                 |
+| State           | Behaviour                                                                                                                                                                                                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Open            | Scrim `--cp-fill-scrim` (olive alpha in light, black 60 % in dark, T8); panel `--cp-surface-card` (FullScreenTask on phone `--cp-surface-page`), `--cp-elevation-3`                                                                                                                          |
+| Dirty           | Every dismissal opens the discard ConfirmSheet ("Discard changes?", destructive "Discard" + Cancel); Discard closes, Cancel keeps the input                                                                                                                                                  |
+| Busy            | Close disabled; scrim, Escape and swipe do nothing                                                                                                                                                                                                                                           |
+| Confirm pending | The action shows `loading` (`aria-busy`), Cancel is disabled, the scrim, Escape and swipe do not dismiss; the panel is `aria-busy`                                                                                                                                                           |
+| Gated bar       | `hint` caption above a disabled primary (40 %); gated steps only                                                                                                                                                                                                                             |
+| Keyboard open   | Below `sm` the panel shrinks by the keyboard height from `visualViewport` (sheet `bottom`, task height), the body stays scrollable, the bar sits on the keyboard without the safe-area padding; a pinch zoom is not read as a keyboard; from `sm` and without `visualViewport` nothing moves |
+| Menu item       | Hover / keyboard highlight `--cp-fill-hover`; danger `--cp-status-danger-text`; disabled at `--cp-opacity-disabled`                                                                                                                                                                          |
 
 ## Motion
 
@@ -148,7 +152,10 @@ follows the finger and snaps back under `--cp-duration-base`.
 
 - Radix Dialog / AlertDialog: `role="dialog"` (`alertdialog` for ConfirmSheet), `aria-modal`, the
   title as the name, focus trapped inside and returned on close to what opened it (the `trigger`,
-  or the element focused when a controlled overlay opened).
+  or the element focused when a controlled overlay opened). When that element is gone or nothing
+  was focused (the discard confirm opened by a scrim press), the focus goes to the parent panel.
+- Menu: an item's action runs after the menu closed and the focus is back on its trigger, so a
+  ConfirmSheet it opens returns the focus to the trigger.
 - NET-003: a press inside `[data-top-layer]` (toasts, the update-required screen) is not an
   outside press, so it never closes an overlay and drops a draft.
 - The close X is a ghost `IconButton` named `t('buttons.close')`, 44 x 44; the primary is 48.
@@ -157,6 +164,8 @@ follows the finger and snaps back under `--cp-duration-base`.
 - Menu: Radix DropdownMenu from `sm` (arrow keys, typeahead, named by its trigger); on phone a
   Sheet of plain buttons.
 - Tooltip: Radix Tooltip ignores touch (a tap never opens it) and opens on keyboard focus at once.
+  Its text repeats the trigger's name, so it is visual only: the content is `aria-hidden` and the
+  trigger gets no `aria-describedby` (the name is read once). The provider is the root `Theme`.
 - Strings: `buttons.close`, `buttons.cancel`, `buttons.discard`, `overlays.discardTitle`,
   `overlays.discardBody` (`common`, every locale). Titles, labels and tooltip text come from the
   caller through i18n.

@@ -35,7 +35,7 @@ const BaseAlertDialog = ({
     actionLabel,
     actionColor,
     isActionDisabled = false,
-    isActionLoading = false,
+    isActionLoading,
     isOpened,
     setIsOpened,
     onAction,

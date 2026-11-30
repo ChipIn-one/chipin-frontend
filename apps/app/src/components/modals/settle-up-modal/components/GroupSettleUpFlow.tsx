@@ -172,6 +172,9 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
             onOpenChange={onOpenChange}
             initialRoute={SETTLEMENT_ROUTES.CHOOSE}
             routes={routes}
+            // #1010: while the payment is recorded nothing dismisses the flow or steps back.
+            isCloseDisabled={isSettlementPending}
+            isBackDisabled={isSettlementPending}
             triggerElement={
                 <OnlineOnly action={ONLINE_ONLY_ACTIONS.settleUp}>
                     <Button

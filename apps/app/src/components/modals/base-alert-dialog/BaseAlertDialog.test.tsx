@@ -124,10 +124,48 @@ test('does not dismiss a destructive alert with Escape during the request', () =
         });
 });
 
-test('#1010 a destructive confirm keeps Cancel next to the action, the action first', () => {
+test('#1010 a destructive confirm keeps Cancel next to the action, Cancel first in the Tab order', () => {
     render(<AlertDialogHarness onAction={() => Promise.resolve()} />);
 
+    // From sm Cancel sits left of the action, as in the DOM; on phone CSS draws the action first.
     const buttons = screen.getAllByRole('button').map(button => button.textContent);
 
-    expect(buttons).toEqual(['Remove', 'buttons.cancel']);
+    expect(buttons).toEqual(['buttons.cancel', 'Remove']);
+});
+
+const LoadingHarness = ({ onAction }: HarnessProps) => {
+    const [isOpened, setIsOpened] = useState(true);
+
+    return (
+        <BaseAlertDialog
+            isOpened={isOpened}
+            setIsOpened={setIsOpened}
+            title="Remove item"
+            description="This action cannot be undone."
+            actionLabel="Remove"
+            actionColor={PROP_COLOR.danger}
+            isActionLoading={false}
+            onAction={onAction}
+        />
+    );
+};
+
+test('#1010 with a controlled loading flag it still closes after success and stays open on error', async () => {
+    const user = userEvent.setup();
+    const failing = render(<LoadingHarness onAction={() => Promise.reject(new Error('failed'))} />);
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'buttons.cancel' })).toHaveProperty(
+            'disabled',
+            false,
+        ),
+    );
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    failing.unmount();
+
+    render(<LoadingHarness onAction={() => Promise.resolve()} />);
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 });

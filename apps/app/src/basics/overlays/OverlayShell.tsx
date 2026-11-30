@@ -1,4 +1,4 @@
-import { type ReactElement, type ReactNode, type Ref, useRef } from 'react';
+import { type CSSProperties, type ReactElement, type ReactNode, type Ref, useRef } from 'react';
 import { Theme } from '@radix-ui/themes';
 import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive, VisuallyHidden } from 'radix-ui';
@@ -12,9 +12,11 @@ import {
     keepOpenOnTopLayer,
     useDiscardGuard,
     useFocusReturn,
+    useIsBelowSm,
     useOverlayOpen,
     useSwipeToDismiss,
 } from './overlayBehavior';
+import { useKeyboardInset } from './useKeyboardInset';
 
 import styles from './Overlay.module.css';
 
@@ -48,12 +50,21 @@ interface OverlayBaseProps {
     isBackDisabled?: boolean;
     /** The title element, focusable (`tabIndex -1`) so a step change can move the focus to it. */
     titleRef?: Ref<HTMLHeadingElement>;
+    /**
+     * Runs once the overlay has closed and the focus is back on its opener: an action that opens
+     * another overlay (a Menu item opening a ConfirmSheet) starts here, so that one returns the
+     * focus to the same opener.
+     */
+    onAfterClose?: () => void;
 }
 
 interface OverlayShellProps extends OverlayBaseProps {
     kind: 'dialog' | 'sheet' | 'task';
     size: DialogSize;
 }
+
+// The keyboard inset reaches the module as a local custom property.
+type KeyboardInsetStyle = CSSProperties & Record<'--_keyboard-inset', string>;
 
 /** The scrolling body of an `ownBody` overlay; a `StickyActionBar` may follow it. */
 const OverlayScroll = ({ children }: { children: ReactNode }) => (
@@ -80,12 +91,18 @@ const OverlayShell = ({
     onBack,
     isBackDisabled = false,
     titleRef,
+    onAfterClose,
 }: OverlayShellProps) => {
     const { t } = useTranslation('common');
     const panelRef = useRef<HTMLDivElement>(null);
     const { isOpen, setOpen } = useOverlayOpen(open, onOpenChange);
-    const guard = useDiscardGuard(dirty, setOpen);
+    const guard = useDiscardGuard(isOpen, dirty, setOpen);
     const focusReturn = useFocusReturn();
+    // Below `sm` the on-screen keyboard shrinks the panel (Overlay.module.css), so the body stays
+    // scrollable and the StickyActionBar sits on the keyboard; from `sm` nothing moves.
+    const isBelowSm = useIsBelowSm();
+    const keyboardInset = useKeyboardInset(isOpen && isBelowSm);
+    const keyboardStyle: KeyboardInsetStyle = { '--_keyboard-inset': `${keyboardInset}px` };
 
     const requestOpenChange = (next: boolean) => {
         if (!next && busy) {
@@ -113,11 +130,16 @@ const OverlayShell = ({
                         className={styles.panel}
                         data-kind={kind}
                         data-size={size}
+                        data-keyboard={keyboardInset > 0 ? 'open' : undefined}
+                        style={keyboardStyle}
                         // Without a description Radix wants `aria-describedby` set to undefined.
                         {...(description === undefined && { 'aria-describedby': undefined })}
                         onInteractOutside={keepOpenOnTopLayer}
                         onOpenAutoFocus={focusReturn.onOpenAutoFocus}
-                        onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+                        onCloseAutoFocus={event => {
+                            focusReturn.onCloseAutoFocus(event);
+                            onAfterClose?.();
+                        }}
                     >
                         {kind === 'sheet' && (
                             <div className={styles.grabber} aria-hidden {...swipe} />
@@ -176,6 +198,8 @@ const OverlayShell = ({
                             description={t('overlays.discardBody')}
                             actionLabel={t('buttons.discard')}
                             onAction={guard.discard}
+                            // Opened by a press on the scrim, nothing was focused: back to the panel.
+                            fallbackFocusRef={panelRef}
                         />
                     </DialogPrimitive.Content>
                 </Theme>

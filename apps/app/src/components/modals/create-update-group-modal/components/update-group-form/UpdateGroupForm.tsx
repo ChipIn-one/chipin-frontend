@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
@@ -17,9 +17,11 @@ interface Props {
     /** The group being edited. */
     group: Group;
     onClose: () => void;
+    /** Unsaved input (#1010): a field differs from the opened group or a cover is picked. */
+    onDirtyChange: (isDirty: boolean) => void;
 }
 
-const UpdateGroupForm = ({ group: editedGroup, onClose }: Props) => {
+const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) => {
     const { t } = useTranslation('group');
     const { updateGroup, isPending: isUpdatingGroup } = useUpdateGroup();
     const { uploadGroupCover, isPending: isUploadingCover } = useUploadGroupCover();
@@ -34,6 +36,14 @@ const UpdateGroupForm = ({ group: editedGroup, onClose }: Props) => {
         onCoverChange,
         setUploadProgress,
     } = useGroupCoverDraft(isSaving);
+    const isDirty =
+        inputName !== editedGroup.name ||
+        inputDescription !== (editedGroup.description ?? '') ||
+        selectedCoverFile !== undefined;
+
+    useEffect(() => {
+        onDirtyChange(isDirty);
+    }, [isDirty, onDirtyChange]);
 
     const uploadSelectedCover = (group: Group): Promise<Group> => {
         if (!selectedCoverFile) {

@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react';
 
 /**
- * How far the on-screen keyboard covers the layout viewport, in px (0 when closed). Read from
- * `visualViewport`; 0 where the browser lacks it (the bar then stays at the bottom, as before).
+ * How far the on-screen keyboard covers the layout viewport, in px (0 when closed), while
+ * `enabled`. Read from `visualViewport`; 0 where the browser lacks it. A pinch zoom (`scale` not 1)
+ * also shrinks the visual viewport, so readings while zoomed are ignored.
  */
-const useKeyboardInset = (): number => {
+const useKeyboardInset = (enabled: boolean): number => {
     const [inset, setInset] = useState(0);
 
     useEffect(() => {
-        const viewport = typeof window === 'undefined' ? undefined : window.visualViewport;
+        const viewport =
+            enabled && typeof window !== 'undefined' ? window.visualViewport : undefined;
         if (!viewport) {
             return;
         }
         const update = () => {
+            if (viewport.scale !== 1) {
+                return;
+            }
             const covered = window.innerHeight - viewport.height - viewport.offsetTop;
             setInset(Math.max(0, Math.round(covered)));
         };
@@ -23,9 +28,9 @@ const useKeyboardInset = (): number => {
             viewport.removeEventListener('resize', update);
             viewport.removeEventListener('scroll', update);
         };
-    }, []);
+    }, [enabled]);
 
-    return inset;
+    return enabled ? inset : 0;
 };
 
 export { useKeyboardInset };
