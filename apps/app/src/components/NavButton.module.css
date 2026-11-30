@@ -9,7 +9,7 @@
  * - `.root.root` (0,2,0) unsets only what Radix sets on the element, so it beats Radix
  *   without beating the consumers' `display` or `width`. Radix's `display: inline-flex`
  *   equals the base value, so it is left alone. A consumer that replaces the `:focus-visible`
- *   outline uses (0,3,0) (`.root.root:focus-visible`).
+ *   outline needs (0,3,0), such as a doubled class with `:focus-visible`.
  */
 .root {
     all: unset;

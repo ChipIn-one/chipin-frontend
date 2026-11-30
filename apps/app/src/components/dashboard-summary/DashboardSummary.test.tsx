@@ -176,3 +176,20 @@ test('DSH-012 preserves debt detail when opposing balances net to zero', () => {
     expect(screen.getByText('You owe')).toBeTruthy();
     expect(screen.getByText('You are owed')).toBeTruthy();
 });
+
+test('#1012 debts in currencies without a rate show their balances, not a "0 USD" split', () => {
+    balances = [money(10, 'EUR'), money(-5, 'GBP')];
+    rates = { USD: '1' };
+
+    const { container } = renderSummary();
+
+    expect(screen.queryByText('Total balance')).toBeNull();
+    expect(container.querySelector('[data-hero]')).toBeNull();
+    expect(container.textContent).not.toContain('0 USD');
+    expect(screen.queryByRole('button', { name: /balance details/ })).toBeNull();
+
+    const details = document.getElementById('dashboard-balance-summary-details');
+
+    expect(details?.textContent).toContain('You are owed 10 EUR');
+    expect(details?.textContent).toContain('You owe 5 GBP');
+});

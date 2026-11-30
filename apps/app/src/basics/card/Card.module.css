@@ -21,7 +21,6 @@
     min-height: var(--cp-row-height);
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color var(--cp-duration-fast) var(--cp-easing-standard);
 }
 
 /* Hover only for a pointer that hovers: a touch screen never keeps a stuck hover fill. */

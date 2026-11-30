@@ -36,6 +36,11 @@
     overflow-wrap: anywhere;
 }
 
+/* A long amount may wrap (the code goes to the next line first) instead of overflowing a phone. */
+.hero .heroAmount {
+    white-space: normal;
+}
+
 .caption {
     font: var(--cp-type-caption);
 }

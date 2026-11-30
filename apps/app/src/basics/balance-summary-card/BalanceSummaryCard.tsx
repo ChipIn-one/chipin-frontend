@@ -40,7 +40,10 @@ interface BalanceSummaryCardProps {
     caption?: ReactNode;
     /** "You are owed X / You owe Y": neutral amounts under secondary captions. */
     split?: BalanceSummarySplit;
-    /** Lines under the hero or the split: a friend's per-group lines, per-currency details. */
+    /**
+     * Lines under the hero or the split: a friend's per-group lines, per-currency details. In
+     * `header` they sit in the column under the hero (or instead of it).
+     */
     children?: ReactNode;
     /** One secondary sm action, such as Settle up. */
     action?: ReactNode;
@@ -112,8 +115,9 @@ const BalanceSummaryCard = ({
     const direction = balance ? getBalanceDirection(balance.amount) : 'settled';
     const hero = balance ? (
         <>
-            <span className={cx(styles.hero, styles[direction])} data-kind={direction}>
+            <span className={cx(styles.hero, styles[direction])} data-hero="" data-kind={direction}>
                 <Amount
+                    className={styles.heroAmount}
                     value={balance.amount}
                     tokenCode={balance.currency}
                     precision={2}
@@ -133,7 +137,10 @@ const BalanceSummaryCard = ({
                 aria-label={ariaLabel}
                 className={cx(styles.root, styles.header, className)}
             >
-                <span className={styles.column}>{hero}</span>
+                <span className={styles.column}>
+                    {hero}
+                    {children}
+                </span>
                 {action}
             </Card>
         );

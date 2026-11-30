@@ -8,6 +8,7 @@ import { useUserSetting } from 'hooks/useSelfUser';
 import { calcGroupSummary, selectGroupBalances } from 'store/groupsSelectors';
 
 import { BalanceSummaryCard } from 'basics/balance-summary-card';
+import { BalanceText } from 'basics/balance-text';
 import { OutboxBalanceCaption } from 'components/outbox-balance-caption';
 
 interface Props {
@@ -17,19 +18,34 @@ interface Props {
     variant?: 'card' | 'header';
 }
 
-/** The viewer's balance in the group (#1012 BalanceHeader): the converted net and its split. */
+/** The viewer's balance in the group (#1012 BalanceHeader): the converted net, its split
+ * and the balances per currency. */
 const GroupSummary = ({ group, isLoading, variant = 'card' }: Props) => {
     const { t } = useTranslation('group');
     const defaultCurrency = useUserSetting(userCurrency);
     const { data: currencyRates = EMPTY_CURRENCY_RATES } = useCurrencyRatesQuery();
-    const { netTotalInBase, owedTotalInBase, owingTotalInBase } = calcGroupSummary(
-        selectGroupBalances(group),
-        currencyRates.base,
-        legacyRatesFromDecimals(currencyRates.rates),
-        defaultCurrency,
-    );
-    // A settled group shows the settled hero alone (Comp-Lists "settled").
-    const hasDebts = owedTotalInBase !== 0 || owingTotalInBase !== 0;
+    const { netTotalInBase, owedTotalInBase, owingTotalInBase, owedEntries, oweEntries } =
+        calcGroupSummary(
+            selectGroupBalances(group),
+            currencyRates.base,
+            legacyRatesFromDecimals(currencyRates.rates),
+            defaultCurrency,
+        );
+    // Settled only without any debt: a currency without a rate drops out of the converted totals.
+    const hasDebts = owedEntries.length > 0 || oweEntries.length > 0;
+    // DSH-012, as on the dashboard: debts that net to zero (or cannot be converted) show no hero.
+    const hasHero = !hasDebts || netTotalInBase !== 0;
+    const hasSplit = owedTotalInBase !== 0 || owingTotalInBase !== 0;
+    const isHeader = variant === 'header';
+    // More than one currency: the hero may leave one out (no rate), so its lines stay visible.
+    const isMultiCurrency =
+        new Set([...owedEntries, ...oweEntries].map(entry => entry.currency)).size > 1;
+    // The per-currency balances; the phone header shows them in place of the hero, or under it
+    // when the debts are in more than one currency.
+    const details =
+        hasDebts && (!isHeader || !hasHero || isMultiCurrency) ? (
+            <BalanceText owed={owedEntries} owe={oweEntries} />
+        ) : undefined;
 
     // §3: the balance excludes unsent operations (rendered only while there are some).
     return (
@@ -39,9 +55,11 @@ const GroupSummary = ({ group, isLoading, variant = 'card' }: Props) => {
                 isLoading={isLoading}
                 aria-label={t('page.balanceRegion', { name: group.name })}
                 label={t('page.balanceLabel', { name: group.name })}
-                balance={{ amount: netTotalInBase, currency: defaultCurrency }}
+                balance={
+                    hasHero ? { amount: netTotalInBase, currency: defaultCurrency } : undefined
+                }
                 split={
-                    hasDebts
+                    hasSplit
                         ? {
                               owed: owedTotalInBase,
                               owing: owingTotalInBase,
@@ -49,7 +67,9 @@ const GroupSummary = ({ group, isLoading, variant = 'card' }: Props) => {
                           }
                         : undefined
                 }
-            />
+            >
+                {details}
+            </BalanceSummaryCard>
             <OutboxBalanceCaption />
         </>
     );

@@ -29,18 +29,18 @@ owe Y" as neutral amounts under secondary captions. A [Card](card.md). It replac
 Source:
 [`basics/balance-summary-card/BalanceSummaryCard.tsx`](../../../apps/app/src/basics/balance-summary-card/BalanceSummaryCard.tsx).
 
-| Prop           | Type                                        | Default  | Description                                                       |
-| -------------- | ------------------------------------------- | -------- | ----------------------------------------------------------------- |
-| `layout`       | `'card' \| 'header'`                        | `'card'` | `header`: the phone group row, hero + caption beside `action`     |
-| `label`        | `ReactNode`                                 | —        | Secondary caption above the hero ("Total balance")                |
-| `labelLeading` | `ReactNode`                                 | —        | Before the label: a friend's 24 avatar                            |
-| `balance`      | `{ amount: number; currency: string }`      | —        | The hero; positive is owed to the viewer. Omit: split only        |
-| `caption`      | `ReactNode`                                 | by kind  | Replaces "you're owed overall" / "you owe overall" / "settled up" |
-| `split`        | `{ owed: number; owing: number; currency }` | —        | The neutral split; not shown in `header`                          |
-| `children`     | `ReactNode`                                 | —        | Lines under the split: per-group lines, per-currency details      |
-| `action`       | `ReactNode`                                 | —        | One secondary sm action (Settle up)                               |
-| `isLoading`    | `boolean`                                   | `false`  | Skeletons, `aria-busy`                                            |
-| `aria-label`   | `string`                                    | —        | Names the card region ("Your balance in Lisbon trip")             |
+| Prop           | Type                                        | Default  | Description                                                                                                     |
+| -------------- | ------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `layout`       | `'card' \| 'header'`                        | `'card'` | `header`: the phone group row, hero + caption beside `action`                                                   |
+| `label`        | `ReactNode`                                 | —        | Secondary caption above the hero ("Total balance")                                                              |
+| `labelLeading` | `ReactNode`                                 | —        | Before the label: a friend's 24 avatar                                                                          |
+| `balance`      | `{ amount: number; currency: string }`      | —        | The hero; positive is owed to the viewer. Omit: split only                                                      |
+| `caption`      | `ReactNode`                                 | by kind  | Replaces "you're owed overall" / "you owe overall" / "settled up"                                               |
+| `split`        | `{ owed: number; owing: number; currency }` | —        | The neutral split; not shown in `header`                                                                        |
+| `children`     | `ReactNode`                                 | —        | Lines under the split (per-group lines, per-currency `BalanceText`); in `header` under the hero or in its place |
+| `action`       | `ReactNode`                                 | —        | One secondary sm action (Settle up)                                                                             |
+| `isLoading`    | `boolean`                                   | `false`  | Skeletons, `aria-busy`                                                                                          |
+| `aria-label`   | `string`                                    | —        | Names the card region ("Your balance in Lisbon trip")                                                           |
 
 Hero: `Amount precision={2}`, `+` before an owed hero only, never a minus. Spacing from the board:
 padding 20 16 16, gap 4; the split 12 above a 1 px `--cp-border-default` line, 12 below, columns
@@ -48,13 +48,13 @@ split by the same line with 16 inside.
 
 ## States
 
-| State   | Shows                                                                                         |
-| ------- | --------------------------------------------------------------------------------------------- |
-| Owed    | "+25 USD" in `--cp-debt-owed`, "you're owed overall"                                          |
-| Owe     | "15 USD" in `--cp-debt-owing`, "you owe overall"                                              |
-| Settled | "0 USD" in `--cp-debt-settled`, "settled up" (group; the dashboard omits a zero net, DSH-012) |
-| Loading | label, hero and split skeletons; the region is `aria-busy`, no amounts                        |
-| No hero | the split only (dashboard: opposing debts that net to zero)                                   |
+| State   | Shows                                                                                                                     |
+| ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Owed    | "+25 USD" in `--cp-debt-owed`, "you're owed overall"                                                                      |
+| Owe     | "15 USD" in `--cp-debt-owing`, "you owe overall"                                                                          |
+| Settled | "0 USD" in `--cp-debt-settled`, "settled up" (group; the dashboard omits a zero net, DSH-012)                             |
+| Loading | label, hero and split skeletons; the region is `aria-busy`, no amounts                                                    |
+| No hero | the split and per-currency lines: debts that net to zero, or debts without a rate; never "settled up" while a debt exists |
 
 ## Accessibility and i18n
 

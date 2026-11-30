@@ -269,3 +269,28 @@ test("hides the group badge on the expense's own group page", () => {
 
     expect(screen.getByText('Vietnam')).toBeTruthy();
 });
+
+test('#1012 the whole card is one link to the activity page when it gets `to`', () => {
+    const event = domainExpenseEvent(createExpenseEvent({ groupId: 'group-1', groupName: 'Trip' }));
+    const { unmount } = render(
+        <MemoryRouter>
+            <EventExpense event={event} to="/activity/activity-1" />
+        </MemoryRouter>,
+    );
+
+    const links = screen.getAllByRole('link');
+
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute('href')).toBe('/activity/activity-1');
+    expect(links[0]?.textContent).toContain('Dinner');
+
+    unmount();
+    render(
+        <MemoryRouter>
+            <EventExpense event={event} />
+        </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Dinner')).toBeTruthy();
+});

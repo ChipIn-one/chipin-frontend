@@ -57,6 +57,10 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
 
     // DSH-012: opposing debts that net to zero keep the split and the details, not the total.
     const isNetZero = netTotalInBase === 0;
+    // No converted total at all (rates loading, or no rate for any debt): no "0 USD" split; the
+    // per-currency balances are the summary, shown open.
+    const isUnconverted = owedTotalInBase === 0 && owingTotalInBase === 0;
+    const isDetailsShown = isUnconverted || isExpanded;
 
     return (
         <>
@@ -65,29 +69,35 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
                 balance={
                     isNetZero ? undefined : { amount: netTotalInBase, currency: defaultCurrency }
                 }
-                split={{
-                    owed: owedTotalInBase,
-                    owing: owingTotalInBase,
-                    currency: defaultCurrency,
-                }}
+                split={
+                    isUnconverted
+                        ? undefined
+                        : {
+                              owed: owedTotalInBase,
+                              owing: owingTotalInBase,
+                              currency: defaultCurrency,
+                          }
+                }
             >
-                <span>
-                    <Button
-                        variant="tertiary"
-                        size="sm"
-                        aria-expanded={isExpanded}
-                        aria-controls={SUMMARY_DETAILS_ID}
-                        leadingIcon={isExpanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
-                        onClick={() => setIsExpanded(expanded => !expanded)}
-                    >
-                        {t(
-                            isExpanded
-                                ? 'summary.hideBalanceDetails'
-                                : 'summary.showBalanceDetails',
-                        )}
-                    </Button>
-                </span>
-                {isExpanded ? (
+                {isUnconverted ? null : (
+                    <span>
+                        <Button
+                            variant="tertiary"
+                            size="sm"
+                            aria-expanded={isExpanded}
+                            aria-controls={SUMMARY_DETAILS_ID}
+                            leadingIcon={isExpanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                            onClick={() => setIsExpanded(expanded => !expanded)}
+                        >
+                            {t(
+                                isExpanded
+                                    ? 'summary.hideBalanceDetails'
+                                    : 'summary.showBalanceDetails',
+                            )}
+                        </Button>
+                    </span>
+                )}
+                {isDetailsShown ? (
                     <BalanceText
                         id={SUMMARY_DETAILS_ID}
                         owed={owedEntries}
