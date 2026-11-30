@@ -9,6 +9,10 @@ vi.mock('assets/google-icon.svg?react', () => ({
     default: () => <svg aria-hidden="true" />,
 }));
 
+vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
+    default: () => <svg aria-hidden="true" />,
+}));
+
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -43,7 +47,7 @@ test.each(['app.chipin.one', 'app-dev.chipin.one', 'chipin-git-x.vercel.app', 'l
             .click(screen.getByRole('button', { name: SIGN_IN }))
             .then(() => {
                 expect(assign).not.toHaveBeenCalled();
-                expect(screen.getByRole('dialog', { name: 'modal.title' })).toBeTruthy();
+                expect(screen.getByRole('dialog', { name: 'title' })).toBeTruthy();
             });
     },
 );

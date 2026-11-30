@@ -81,12 +81,15 @@
     text-wrap: balance;
 }
 
-.g-sub {
+/* The tagline "Chip in, win-win." under the H1 (#1068, decision 7A): the bold title type, well
+   below the H1 (the board's semibold has no weight token). The board draws it in the accent text
+   on white; on the green field the accent text would not read, so it takes the on-field text, as
+   the H1 does. */
+.g-tagline {
     margin: -4px 0 0;
-    font: var(--cp-type-title-1);
+    font: var(--cp-type-title-2);
     letter-spacing: -0.01em;
     color: var(--cp-media-on);
-    text-wrap: balance;
 }
 
 .g-lead {
@@ -1412,11 +1415,8 @@
 }
 
 @media (min-width: 1024px) {
-    .g-sub {
-        max-width: 900px;
-        margin-top: -8px;
-        font: var(--cp-type-display);
-        letter-spacing: var(--cp-type-display-tracking);
+    .g-tagline {
+        font: var(--cp-type-title-1);
     }
 
     .g-copy {

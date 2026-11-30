@@ -229,6 +229,6 @@ test.describe('SMOKE-SHORT', () => {
         await expect(page).toHaveURL(/\/login\?returnTo=%2Fsettings$/);
         await page.reload();
         await expect(page).toHaveURL(/\/login\?returnTo=%2Fsettings$/);
-        await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
     });
 });

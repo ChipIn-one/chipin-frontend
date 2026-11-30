@@ -98,7 +98,7 @@ const NON_COLOR =
     /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing|opacity)-|gutter$|touch-target$|(?:control|row|bar)-height|fab-size$|grabber-(?:width|height)$|focus-ring-(?:width|offset|offset-inset)$)/;
 // The component block holds only these tokens (one component each); the roles block none.
 const COMPONENT_TOKEN =
-    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|avatar-placeholder-|auth-illustration-glow$)/;
+    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|avatar-placeholder-)/;
 // A step Radix lacks: a scale step darkened with black (#1034).
 // Opaque steps only: resolveColor does not mix alpha steps (premultiplied).
 const MIX_STEP = /^color-mix\(in srgb, var\((--([a-z]+)-\d+)\), black (\d+)%\)$/;

@@ -15,6 +15,10 @@ vi.mock('assets/google-icon.svg?react', () => ({
     default: () => <svg aria-hidden="true" />,
 }));
 
+vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
+    default: () => <svg aria-hidden="true" />,
+}));
+
 vi.mock('basics/PageLoader', () => ({
     PageLoader: ({ children }: { children?: ReactNode }) => (
         <div data-testid="page-loader">{children}</div>
@@ -68,11 +72,26 @@ afterEach(() => {
 });
 
 describe('signed out', () => {
-    test('04-2f login: renders the sign-in screen with the Google button', () => {
+    test('04-2f login, AUTH-079: renders the shared sign-in content with its h1 and Google', () => {
         renderLogin('/login');
 
-        expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy();
+        expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();
+        expect(screen.getByText('Split costs with friends.')).toBeTruthy();
+        expect(screen.getByText('Chip in, win-win.').getAttribute('lang')).toBe('en');
+        expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+        expect(screen.getByText('We use only your name and email. No spam.')).toBeTruthy();
+        expect(screen.getByText('New to ChipIn? Signing in creates your account.')).toBeTruthy();
+    });
+
+    test('AUTH-078 login: inside an in-app browser there is no Google button', () => {
+        vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+            'Mozilla/5.0 (iPhone; CPU iPhone OS 17_1_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 307.0.1.24.108',
+        );
+        renderLogin('/login');
+
+        expect(screen.getByText('Google sign-in is off in Instagram')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull();
+        expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
     });
 
     test('04-2f login: an unresolved session shows the loader, not the sign-in', () => {
@@ -81,7 +100,7 @@ describe('signed out', () => {
         renderLogin('/login?returnTo=%2Fsettings');
 
         expect(screen.getByTestId('page-loader')).toBeTruthy();
-        expect(screen.queryByRole('button', { name: 'Sign in with Google' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Continue with Google' })).toBeNull();
     });
 
     test('#950: the loader of an unresolved session says "Signing you in…" in a status', () => {
@@ -109,7 +128,7 @@ describe('signed out', () => {
             const interaction = userEvent.setup();
             renderLogin(`/login?returnTo=${encoded}`);
 
-            await interaction.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+            await interaction.click(screen.getByRole('button', { name: 'Continue with Google' }));
 
             expect(signInTarget(assign)).toMatchObject({
                 callback: '/oauth/callback',
@@ -129,7 +148,7 @@ describe('signed out', () => {
         const interaction = userEvent.setup();
         renderLogin(`/login?locale=${locale}`);
 
-        await interaction.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+        await interaction.click(screen.getByRole('button', { name: 'Continue with Google' }));
 
         expect(signInTarget(assign).locale).toBe(expected);
     });

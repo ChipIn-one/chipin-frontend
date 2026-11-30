@@ -38,6 +38,10 @@ vi.mock('assets/google-icon.svg?react', () => ({
     default: () => <svg aria-hidden="true" />,
 }));
 
+vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
+    default: () => <svg aria-hidden="true" />,
+}));
+
 const CurrentRoute = () => {
     const location = useLocation();
 
@@ -157,7 +161,7 @@ describe.each(PAGES)('$name under AuthLayout', page => {
         expect(new URLSearchParams(router.state.location.search).get('returnTo')).toBe(joinPath);
 
         // The Google button leaves for the provider with the callback returning to the join path.
-        await interaction.click(screen.getByRole('button', { name: 'Sign in with Google' }));
+        await interaction.click(screen.getByRole('button', { name: 'Continue with Google' }));
         const authUrl = new URL(String(assign.mock.calls[0]?.[0]));
         const callbackUrl = new URL(authUrl.searchParams.get('redirect_to') ?? '');
         expect(callbackUrl.pathname).toBe(ROUTES.OAUTH_CALLBACK);
