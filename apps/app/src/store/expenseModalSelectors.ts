@@ -206,7 +206,7 @@ export const selectInputFractionDigits = (
     current: string | undefined,
 ): number => Math.max(minorUnits(selectCurrencyCode(state)), fractionDigits(current));
 
-/** The EXACT-mode amount entered for `userId` (zero when empty or not a decimal). */
+/** The expense total as Money (zero when empty or not a decimal). */
 const getTotalMoney = (state: ExpenseModalState): Money =>
     fromUnits(scaledOrZero(state.amount, LEDGER_SCALE), selectCurrencyCode(state));
 
