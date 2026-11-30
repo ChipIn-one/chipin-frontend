@@ -506,6 +506,9 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             ...draft,
             source: draft.source ?? EMPTY_SOURCE,
             isOpened: true,
+            // Transient press state never comes back from a stored draft.
+            isSubmitAttempted: false,
+            isAmountErrorAnnouncedOnBlur: false,
         }));
     },
     setDescription: description => {

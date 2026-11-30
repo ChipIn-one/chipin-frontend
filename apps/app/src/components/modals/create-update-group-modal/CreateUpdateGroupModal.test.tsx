@@ -809,6 +809,8 @@ test('#1009 Edit: Try again after the details changed only re-uploads; the prima
     expect(uploadGroupCover).toHaveBeenLastCalledWith(group.id);
     expect(updateGroup).toHaveBeenCalledOnce();
     expect(screen.getByRole('dialog')).toBeTruthy();
+    // The uploaded file is now the saved cover: no Remove (the API cannot delete it).
+    expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
 
     await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
     await waitFor(() => {

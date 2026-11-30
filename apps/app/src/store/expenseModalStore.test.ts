@@ -913,16 +913,15 @@ test('EXP-064 the amount error announced on blur is transient: open, close, rese
     expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 
     // A restored draft starts with neither flag, whatever the stored object carries.
-    const {
-        isOpened: _isOpened,
-        source: _source,
-        isSubmitAttempted: _isSubmitAttempted,
-        isAmountErrorAnnouncedOnBlur: _isAnnounced,
-        ...fields
-    } = useExpenseModalStore.getState();
+    const { isOpened: _isOpened, source: _source, ...fields } = useExpenseModalStore.getState();
     store.setAmountErrorAnnouncedOnBlur(true);
     store.attemptSubmit();
-    store.restoreDraft({ ...fields, source: null });
+    store.restoreDraft({
+        ...fields,
+        source: null,
+        isSubmitAttempted: true,
+        isAmountErrorAnnouncedOnBlur: true,
+    } as Parameters<typeof store.restoreDraft>[0]);
     expect(isAnnounced()).toBe(false);
     expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 });

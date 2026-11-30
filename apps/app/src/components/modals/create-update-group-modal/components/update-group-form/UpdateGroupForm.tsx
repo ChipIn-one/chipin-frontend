@@ -170,8 +170,13 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                         uploadError={uploadError}
                         onRetryUpload={onRetryUpload}
                         onFileSelect={selectCoverFile}
-                        // A picked file can be dropped; the API has no delete for a saved cover.
-                        onRemove={selectedCoverFile ? clearCoverFile : undefined}
+                        // A picked file can be dropped; the API has no delete for a saved cover,
+                        // and a file the retry already uploaded is a saved cover.
+                        onRemove={
+                            selectedCoverFile && selectedCoverFile !== uploadedCoverFile
+                                ? clearCoverFile
+                                : undefined
+                        }
                     />
 
                     <GroupDetailsFields
