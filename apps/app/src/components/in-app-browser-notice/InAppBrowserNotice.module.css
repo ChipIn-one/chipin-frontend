@@ -1,11 +1,11 @@
-/* AUTH-078: the manual-copy address. iOS WKWebView in-app browsers often block selecting text in
-   a read-only field, and a one-line field hides most of the URL; wrapping text that a long-press
-   selects as a whole works in every webview. */
-.address {
-    display: block;
-    user-select: all;
-    -webkit-user-select: all;
-    overflow-wrap: anywhere;
-    word-break: break-all;
-    white-space: normal;
+/* AUTH-078 (board 1 c): the notice title and body. They fit one line at 390 px for a named app in
+   EN and RU; a longer title or a narrower screen wraps them, balanced, never cut. */
+.line {
+    margin: 0;
+    text-wrap: balance;
+}
+
+/* The Banner title style: the notice builds its own title next to its own body. */
+.title {
+    font: var(--cp-type-label);
 }

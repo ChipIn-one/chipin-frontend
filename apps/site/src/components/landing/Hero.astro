@@ -12,7 +12,9 @@ import HeroNotes from './HeroNotes.astro';
 // Block 1A: the H1 on the green field with parallax coins, the hero photo (a framed photo on phones
 // and tablets, the full-width ground from 1200 px) with two member tags, the call to action and the
 // device mock that hangs into the stats block below; block 2B (HeroNotes) sits around the device.
-// "Create a group" opens the app sign-in in the page language (spec 04 §4.4).
+// #1068 (board 1 a, 5 a): the H1 is the value line, the tagline "Chip in, win-win." stays English
+// in every language (`lang="en"`, decision 7A); "Get started" opens the app sign-in in the page
+// language (spec 04 §4.4) and the line under it says what happens next.
 interface Props {
     locale: SupportedLocale;
     signInUrl: string;
@@ -31,7 +33,7 @@ const BELOW_DESKTOP = '(max-width: 1199.98px)';
     <Coins variant="para" />
     <div class="g-wrap g-copy">
         <h1 id="h-hero" class="g-h1">{hero.title}</h1>
-        <p class="g-sub">{hero.subhead}</p>
+        <p class="g-tagline" lang="en">{hero.tagline}</p>
         <div class="g-hpeople g-onlyph">
             <figure class="g-photo">
                 <picture>
@@ -69,7 +71,7 @@ const BELOW_DESKTOP = '(max-width: 1199.98px)';
                 {hero.cta}
                 <Icon name="arrowRight" size={20} />
             </a>
-            <p class="g-micro">{hero.micro}</p>
+            <p class="g-micro">{hero.next}</p>
         </div>
     </div>
     <div class="g-scene">

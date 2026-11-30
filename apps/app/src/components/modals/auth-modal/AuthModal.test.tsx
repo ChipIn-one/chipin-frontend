@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import { i18n } from 'i18n';
 
 import { AuthModal } from './AuthModal';
 
@@ -8,60 +10,50 @@ vi.mock('assets/google-icon.svg?react', () => ({
     default: () => <svg aria-hidden="true" />,
 }));
 
-vi.mock('react-i18next', () => ({
-    useTranslation: () => ({
-        t: (key: string) => {
-            const translations: Record<string, string> = {
-                'button.google': 'Sign in with Google',
-                'buttons.close': 'Close',
-                'modal.headlineAccent': 'without the mess.',
-                'modal.headlinePrimary': 'Split shared spending',
-                'modal.title': 'Welcome to ChipIn',
-                'modal.trust': 'Secure sign-in with Google. No spam.',
-            };
-
-            return translations[key] ?? key;
-        },
-    }),
+vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
+    default: () => <svg aria-hidden="true" />,
 }));
+
+vi.mock('helpers/pwa', () => ({ checkIsPwaInstalled: () => false }));
 
 const OPEN_SIGN_IN_LABEL = 'Open sign in';
 
-test('renders the approved mobile sign-in composition without the old intro block', () => {
+beforeEach(() => i18n.changeLanguage('en'));
+
+test('AUTH-079 the sign-in prompt shows the shared sign-in content under the dialog title', async () => {
     const user = userEvent.setup();
 
-    render(
+    const { baseElement } = render(
         <AuthModal>
             <button type="button">{OPEN_SIGN_IN_LABEL}</button>
         </AuthModal>,
     );
 
-    return user.click(screen.getByRole('button', { name: OPEN_SIGN_IN_LABEL })).then(() => {
-        expect(screen.getByRole('dialog', { name: 'Welcome to ChipIn' })).toBeTruthy();
-        expect(
-            screen.getByRole('heading', {
-                name: 'Split shared spending without the mess.',
-            }),
-        ).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy();
-        expect(
-            screen.getByText('Secure sign-in with Google. No spam.', { selector: 'span' }),
-        ).toBeTruthy();
-        expect(
-            screen.queryByText('Sign in to track and split expenses with your friends'),
-        ).toBeNull();
-    });
+    await user.click(screen.getByRole('button', { name: OPEN_SIGN_IN_LABEL }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Sign in to ChipIn' });
+    expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
+    // The Sheet header carries the title (#1066): exactly one visible heading, the panel adds none.
+    expect(screen.getAllByRole('heading', { name: 'Sign in to ChipIn' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(baseElement.querySelector('svg[viewBox="0 0 240 180"]')).toBeTruthy();
+    expect(screen.getAllByText('Split costs with friends.').length).toBeGreaterThan(0);
+    expect(screen.getByText('Chip in, win-win.').getAttribute('lang')).toBe('en');
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+    expect(screen.getByText('We use only your name and email. No spam.')).toBeTruthy();
+    expect(screen.getByText('New to ChipIn? Signing in creates your account.')).toBeTruthy();
+    // The stock illustration is gone.
+    expect(baseElement.querySelector('img')).toBeNull();
 });
 
-test('can render as a controlled auth gate and request close', () => {
+test('can render as a controlled auth gate and request close', async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
 
     render(<AuthModal isOpened onOpenChange={onOpenChange} />);
 
-    expect(screen.getByRole('dialog', { name: 'Welcome to ChipIn' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Sign in to ChipIn' })).toBeTruthy();
 
-    return user.click(screen.getByRole('button', { name: 'Close' })).then(() => {
-        expect(onOpenChange).toHaveBeenCalledWith(false);
-    });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
 });
