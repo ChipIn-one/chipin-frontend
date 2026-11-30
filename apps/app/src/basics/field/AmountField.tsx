@@ -1,10 +1,24 @@
+import {
+    type ChangeEvent,
+    type ComponentPropsWithRef,
+    type FocusEvent,
+    type ReactNode,
+    useLayoutEffect,
+    useRef,
+} from 'react';
 import { ChevronDownIcon } from 'lucide-react';
-import type { ChangeEvent, ComponentPropsWithRef, FocusEvent, ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { cx } from 'helpers/cx';
 import { parseAmountInput } from 'helpers/numbers';
-import { compare, type Money, parseMoneyInput, sub } from 'shared/money';
+import {
+    compare,
+    decimalSeparator,
+    minorUnits,
+    type Money,
+    parseMoneyInput,
+    sub,
+} from 'shared/money';
 
 import { Field, FIELD_INPUT_CLASS, FieldBox } from './Field';
 import { useFieldError } from './useFieldError';
@@ -26,9 +40,28 @@ const fontStepOf = (text: string): AmountFontStep => {
     return text.length >= FONT_STEP_MD_FROM ? 'md' : 'lg';
 };
 
-/** The locale decimal separator, for display only (not money: the digits are not formatted). */
-const decimalSeparatorOf = (locale: string | undefined): '.' | ',' =>
-    (1.5).toLocaleString(locale).includes(',') ? ',' : '.';
+const LONE_SEPARATOR = /^[.,]$/;
+const SPACES = /\s/g;
+
+/**
+ * The next field text with `max` (new money code): `parseMoneyInput` of the limit currency decides
+ * (minor units, "," or ".", spaces of a pasted "1 234,56"); while typing, '' and a lone separator
+ * also pass. Returns the text with "." and no spaces, or `null` to refuse the keystroke.
+ */
+const nextMoneyText = (raw: string, max: Money, maxFractionDigits: number | null) => {
+    const compact = raw.replace(SPACES, '');
+
+    if (compact === '' || LONE_SEPARATOR.test(compact)) {
+        return compact.replace(',', '.');
+    }
+    if (!parseMoneyInput(compact, max.currency)) {
+        return null;
+    }
+    const text = compact.replace(',', '.');
+    const [, fraction = ''] = text.split('.');
+
+    return maxFractionDigits === null || fraction.length <= maxFractionDigits ? text : null;
+};
 
 type MaxProps =
     | { max?: undefined; renderAmount?: undefined }
@@ -64,7 +97,10 @@ type AmountFieldProps = Omit<
         currency: string;
         /** Makes the chip a button that opens the currency picker. */
         onCurrencyClick?: () => void;
-        /** Fraction digits allowed while typing (the currency minor units); `null`: no limit. */
+        /**
+         * Fraction digits allowed while typing; `null`: no limit. Default 2, or with `max` the
+         * minor units of its currency.
+         */
         maxFractionDigits?: number | null;
         /** hero: the 72 box in T6; inline: the 44 split-row field. */
         variant?: 'hero' | 'inline';
@@ -87,7 +123,7 @@ const AmountField = ({
     onValueChange,
     currency,
     onCurrencyClick,
-    maxFractionDigits = 2,
+    maxFractionDigits: maxFractionDigitsProp,
     variant = 'hero',
     hint,
     error,
@@ -102,10 +138,18 @@ const AmountField = ({
     readOnly,
     placeholder,
     onBlur,
+    ref,
     ...inputProps
 }: AmountFieldProps) => {
     const { t, i18n } = useTranslation('common');
-    const separator = decimalSeparatorOf(i18n.resolvedLanguage);
+    const inputRef = useRef<HTMLInputElement | null>(null);
+    // The caret of an accepted keystroke, put back after React writes the normalised text.
+    const pendingCaretRef = useRef<number | null>(null);
+    // With `max`, the limit currency decides the fraction digits (JPY 0, KWD 3).
+    const defaultFractionDigits = max ? minorUnits(max.currency) : 2;
+    const maxFractionDigits =
+        maxFractionDigitsProp === undefined ? defaultFractionDigits : maxFractionDigitsProp;
+    const separator = decimalSeparator(i18n.resolvedLanguage);
     const displayValue = separator === '.' ? value : value.replace('.', separator);
     const amount = max && value !== '' ? parseMoneyInput(value, max.currency) : null;
     const isOverMax = Boolean(max && amount && compare(amount, max) > 0);
@@ -132,11 +176,45 @@ const AmountField = ({
         />
     );
 
+    useLayoutEffect(() => {
+        const caret = pendingCaretRef.current;
+        const input = inputRef.current;
+
+        pendingCaretRef.current = null;
+
+        if (caret !== null && input && input.ownerDocument.activeElement === input) {
+            const position = Math.min(caret, input.value.length);
+
+            input.setSelectionRange(position, position);
+        }
+    }, [displayValue]);
+
+    const setInputRef = (element: HTMLInputElement | null) => {
+        inputRef.current = element;
+
+        if (typeof ref === 'function') {
+            ref(element);
+        } else if (ref) {
+            ref.current = element;
+        }
+    };
+
     const onChange = (event: ChangeEvent<HTMLInputElement>) => {
-        const parsed = parseAmountInput(event.target.value, maxFractionDigits, value);
+        const raw = event.target.value;
+        // Without `max` the legacy store path (Add expense) keeps `parseAmountInput`.
+        const parsed = max
+            ? nextMoneyText(raw, max, maxFractionDigits)
+            : parseAmountInput(raw, maxFractionDigits, value);
         const [integer = ''] = parsed?.split('.') ?? [];
 
         if (parsed !== null && integer.length <= MAX_INTEGER_DIGITS) {
+            // Spaces dropped from a paste shift the caret left by as many characters.
+            const removed = raw.length - parsed.length;
+
+            pendingCaretRef.current =
+                event.target.selectionStart === null
+                    ? null
+                    : Math.max(0, event.target.selectionStart - removed);
             onValueChange(parsed);
         }
     };
@@ -186,6 +264,7 @@ const AmountField = ({
                     <input
                         {...inputProps}
                         {...control}
+                        ref={setInputRef}
                         className={cx(
                             FIELD_INPUT_CLASS,
                             isHero ? styles.heroInput : styles.inlineInput,

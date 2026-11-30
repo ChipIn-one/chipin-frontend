@@ -276,7 +276,7 @@
         },
         "photo": {
             "add": "Добавить фото",
-            "hint": "JPEG, PNG или WebP до 5 МБ",
+            "hint": "JPEG, PNG или WebP до {{size}} МБ",
             "change": "Изменить",
             "remove": "Удалить",
             "retry": "Попробовать снова",
@@ -284,8 +284,8 @@
             "progress": "{{progress}}%",
             "progressLabel": "Прогресс загрузки",
             "errors": {
-                "unsupportedType": "Выберите JPEG, PNG или WebP до 5 МБ.",
-                "tooLarge": "Выберите JPEG, PNG или WebP до 5 МБ."
+                "unsupportedType": "Выберите JPEG, PNG или WebP до {{size}} МБ.",
+                "tooLarge": "Выберите JPEG, PNG или WebP до {{size}} МБ."
             }
         }
     }

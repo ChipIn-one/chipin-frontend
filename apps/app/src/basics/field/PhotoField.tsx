@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { GROUP_COVER_RATIO } from 'constants/groupCover';
 import {
     IMAGE_FILE_ACCEPT,
+    IMAGE_MAX_FILE_SIZE_BYTES,
     type ImageFileValidationError,
     validateImageFile,
 } from 'helpers/imageFile';
@@ -22,6 +23,9 @@ import { ProgressBar } from 'basics/progress-bar/ProgressBar';
 
 import fieldStyles from './Field.module.css';
 import styles from './PhotoField.module.css';
+
+/** The upload limit in MB for the texts, from the one limit of `helpers/imageFile`. */
+const MAX_FILE_SIZE_MB = IMAGE_MAX_FILE_SIZE_BYTES / (1024 * 1024);
 
 interface PhotoFieldProps {
     /** The visible label above the box ("Group cover"). */
@@ -66,7 +70,9 @@ const PhotoField = ({
     const errorId = `${id}-error`;
     const inputRef = useRef<HTMLInputElement>(null);
     const [fileError, setFileError] = useState<ImageFileValidationError | null>(null);
-    const errorMessage = fileError ? t(`field.photo.errors.${fileError}`) : error;
+    const errorMessage = fileError
+        ? t(`field.photo.errors.${fileError}`, { size: MAX_FILE_SIZE_MB })
+        : error;
     const hasError = Boolean(errorMessage);
     const isLocked = isDisabled || isUploading;
     // The ratio constant reaches the module as a local custom property.
@@ -164,7 +170,7 @@ const PhotoField = ({
                     </span>
                     <span id={addId}>{t('field.photo.add')}</span>
                     <span id={hintId} className={styles.caption}>
-                        {t('field.photo.hint')}
+                        {t('field.photo.hint', { size: MAX_FILE_SIZE_MB })}
                     </span>
                 </label>
             )}

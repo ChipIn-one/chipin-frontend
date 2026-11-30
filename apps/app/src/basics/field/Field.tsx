@@ -56,6 +56,7 @@ const Field = ({
     const isInvalid = hasError(error);
     const isHintShown = !isInvalid && hint !== undefined && hint !== null && hint !== '';
     const describedBy = [isHintShown && hintId, isInvalid && errorId].filter(Boolean).join(' ');
+    const isAlertShown = isInvalid && errorLive === 'alert';
     const errorMessage = isInvalid && (
         <span id={errorId} className={styles.error}>
             <CircleAlertIcon className={styles.errorIcon} aria-hidden />
@@ -78,21 +79,22 @@ const Field = ({
                 'aria-invalid': isInvalid || undefined,
             })}
 
-            {(isHintShown || isInvalid || counter !== undefined || errorLive === 'polite') && (
+            {(isHintShown || isAlertShown || counter !== undefined) && (
                 <div className={styles.hintRow}>
                     {isHintShown && (
                         <span id={hintId} className={styles.hint}>
                             {hint}
                         </span>
                     )}
-                    {errorLive === 'polite' ? (
-                        <div className={styles.live} aria-live="polite" aria-atomic="true">
-                            {errorMessage}
-                        </div>
-                    ) : (
-                        isInvalid && <div role="alert">{errorMessage}</div>
-                    )}
+                    {isAlertShown && <div role="alert">{errorMessage}</div>}
                     {counter !== undefined && <span className={styles.counter}>{counter}</span>}
+                </div>
+            )}
+
+            {/* Outside the hint row: while empty it is `display: none`, so it adds no gap. */}
+            {errorLive === 'polite' && (
+                <div className={styles.live} aria-live="polite" aria-atomic="true">
+                    {errorMessage}
                 </div>
             )}
         </div>
@@ -108,7 +110,13 @@ interface FieldBoxProps extends ComponentPropsWithRef<'div'> {
     isMultiline?: boolean;
 }
 
-/** The control box: 1 px field border, focus (accent 1.5 + ring), invalid, disabled, read-only. */
+const INTERACTIVE = 'input, textarea, select, button, a, label';
+
+/**
+ * The control box: 1 px field border, focus (accent 1.5 + ring), invalid, disabled, read-only.
+ * A press on the box outside a control (its padding, an icon slot) focuses the inner input, as
+ * the Radix `TextField.Root` did.
+ */
 const FieldBox = ({
     size = 'md',
     shape = 'default',
@@ -117,10 +125,30 @@ const FieldBox = ({
     isReadOnly = false,
     isMultiline = false,
     className,
+    onPointerDown,
     ...props
 }: FieldBoxProps) => (
     <div
         {...props}
+        onPointerDown={event => {
+            onPointerDown?.(event);
+            const { target, currentTarget } = event;
+
+            if (
+                event.defaultPrevented ||
+                !(target instanceof Element) ||
+                target.closest(INTERACTIVE)
+            ) {
+                return;
+            }
+            const control = currentTarget.querySelector('input, textarea');
+
+            if (control instanceof HTMLElement && !control.matches(':disabled')) {
+                // Keep the press from moving the focus to the box (or blurring the input).
+                event.preventDefault();
+                control.focus();
+            }
+        }}
         className={cx(styles.box, className)}
         data-size={size}
         data-shape={shape}

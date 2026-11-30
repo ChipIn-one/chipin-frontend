@@ -53,18 +53,18 @@ label), `value`, `onValueChange`, `onClear`, `clearLabel` (default "Clear search
 
 `AmountField` (plus native `input` props except `type`, `inputMode`, `max`):
 
-| Prop                                                                | Type                          | Default    | Description                                                            |
-| ------------------------------------------------------------------- | ----------------------------- | ---------- | ---------------------------------------------------------------------- |
-| `label`                                                             | `ReactNode`                   | required   | Visible label above; `isLabelHidden` for split rows                    |
-| `value`                                                             | `string`                      | required   | The amount text with "." ("12.5"); shown with the locale separator     |
-| `onValueChange`                                                     | `(value: string) => void`     | required   | The next valid text; invalid keystrokes are dropped                    |
-| `currency`                                                          | `string`                      | required   | The code, always shown (the chip, or after an inline amount)           |
-| `onCurrencyClick`                                                   | `() => void`                  | —          | Makes the chip a button that opens the currency picker                 |
-| `maxFractionDigits`                                                 | `number \| null`              | `2`        | The currency minor units (`parseAmountInput`); `null`: no limit        |
-| `variant`                                                           | `'hero' \| 'inline'`          | `'hero'`   | The 72 box in T6, or the 44 split-row box                              |
-| `max`                                                               | `Money`                       | —          | The limit (the debt); over it the error shows while typing             |
-| `renderAmount`                                                      | `(money: Money) => ReactNode` | with `max` | Renders the limit and the remaining amount through `Amount`            |
-| `hint`, `error`, `isSubmitAttempted`, `isErrorVisible`, `errorLive` |                               |            | As `TextField`; the over-limit error and the remaining hint come first |
+| Prop                                                                | Type                          | Default                                | Description                                                                          |
+| ------------------------------------------------------------------- | ----------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------ |
+| `label`                                                             | `ReactNode`                   | required                               | Visible label above; `isLabelHidden` for split rows                                  |
+| `value`                                                             | `string`                      | required                               | The amount text with "." ("12.5"); shown with the locale separator                   |
+| `onValueChange`                                                     | `(value: string) => void`     | required                               | The next valid text; invalid keystrokes are dropped                                  |
+| `currency`                                                          | `string`                      | required                               | The code, always shown (the chip, or after an inline amount)                         |
+| `onCurrencyClick`                                                   | `() => void`                  | —                                      | Makes the chip a button that opens the currency picker                               |
+| `maxFractionDigits`                                                 | `number \| null`              | `2`, or the `max` currency minor units | Without `max`: `parseAmountInput` (legacy store path); with `max`: `parseMoneyInput` |
+| `variant`                                                           | `'hero' \| 'inline'`          | `'hero'`                               | The 72 box in T6, or the 44 split-row box                                            |
+| `max`                                                               | `Money`                       | —                                      | The limit (the debt); over it the error shows while typing                           |
+| `renderAmount`                                                      | `(money: Money) => ReactNode` | with `max`                             | Renders the limit and the remaining amount through `Amount`                          |
+| `hint`, `error`, `isSubmitAttempted`, `isErrorVisible`, `errorLive` |                               |                                        | As `TextField`; the over-limit error and the remaining hint come first               |
 
 `PhotoField`: `label`, `previewUrl`, `previewAlt` (translated), `isUploading`, `progress` (0-100),
 `error` (an upload error from outside), `isDisabled`, `ratio` (default `GROUP_COVER_RATIO`, 16:7),

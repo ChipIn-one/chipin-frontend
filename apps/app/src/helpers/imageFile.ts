@@ -24,5 +24,5 @@ const validateImageFile = (file: File): ImageFileValidationError | null => {
     return null;
 };
 
-export { IMAGE_FILE_ACCEPT, validateImageFile };
+export { IMAGE_FILE_ACCEPT, IMAGE_MAX_FILE_SIZE_BYTES, validateImageFile };
 export type { ImageFileValidationError };

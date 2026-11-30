@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test } from 'vitest';
 
@@ -170,4 +170,31 @@ test('#1025 useFieldError: hidden until touched or submitted; isErrorVisible ove
 
     const { result: empty } = renderHook(() => useFieldError({ error: '', isErrorVisible: true }));
     expect(empty.current.visibleError).toBeUndefined();
+});
+
+test('#1009 a press on the box padding or an icon slot focuses the input, not a control', () => {
+    render(
+        <TextField
+            label="Search"
+            leading={<svg data-testid="icon" />}
+            trailing={<button type="button" aria-label="Clear" />}
+        />,
+    );
+
+    const input = screen.getByRole('textbox', { name: 'Search' });
+    fireEvent.pointerDown(screen.getByTestId('icon'));
+    expect(document.activeElement).toBe(input);
+
+    input.blur();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Clear' }));
+    expect(document.activeElement).not.toBe(input);
+});
+
+test('#1009 an empty polite error region sits outside the hint row and takes no row', () => {
+    const { container } = render(<TextField label="Amount" errorLive="polite" />);
+
+    const region = container.querySelector('[aria-live="polite"]');
+    expect(region?.childElementCount).toBe(0);
+    // Direct child of the field: label, box, region; no hint row is rendered.
+    expect(region?.parentElement?.childElementCount).toBe(3);
 });

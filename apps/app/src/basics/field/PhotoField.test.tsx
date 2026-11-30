@@ -28,7 +28,8 @@ test('#1009 empty: the whole box is the picker, named by the label and "Add phot
     const input = fileInput(container);
     expect(input.getAttribute('accept')).toBe(IMAGE_FILE_ACCEPT);
     expect(screen.getByLabelText(`Group cover ${t('field.photo.add')}`)).toBe(input);
-    expect(screen.getByText(t('field.photo.hint'))).toBeTruthy();
+    // #1009: the limit comes from IMAGE_MAX_FILE_SIZE_BYTES, not the text.
+    expect(screen.getByText('JPEG, PNG or WebP up to 5 MB')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
 });
 
@@ -45,11 +46,13 @@ test('#1009 a valid file is passed on; a wrong type or a file over 5 MB shows th
     expect(screen.queryByRole('alert')).toBeNull();
 
     await user.upload(fileInput(container), image('cover.gif', 'image/gif'));
-    expect(screen.getByRole('alert').textContent).toBe(t('field.photo.errors.unsupportedType'));
+    expect(screen.getByRole('alert').textContent).toBe(
+        t('field.photo.errors.unsupportedType', { size: 5 }),
+    );
     expect(fileInput(container).getAttribute('aria-invalid')).toBe('true');
 
     await user.upload(fileInput(container), image('big.jpg', 'image/jpeg', 5 * 1024 * 1024 + 1));
-    expect(screen.getByRole('alert').textContent).toBe(t('field.photo.errors.tooLarge'));
+    expect(screen.getByRole('alert').textContent).toBe('Use JPEG, PNG or WebP up to 5 MB.');
     expect(onFileSelect).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: t('field.photo.retry') })).toBeTruthy();
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
@@ -9,10 +9,12 @@ import { currencyCode, type Money, moneyInputText, parseMoneyInput } from 'share
 import { AmountField, type AmountFieldProps } from './AmountField';
 
 const USD = currencyCode('USD');
+const JPY = currencyCode('JPY');
+const KWD = currencyCode('KWD');
 const renderAmount = (money: Money) => `${moneyInputText(money)} ${money.currency}`;
 
-const moneyOf = (text: string): Money => {
-    const money = parseMoneyInput(text, USD);
+const moneyOf = (text: string, currency = USD): Money => {
+    const money = parseMoneyInput(text, currency);
     if (!money) {
         throw new Error(`not an amount: ${text}`);
     }
@@ -171,4 +173,62 @@ test('#1009 the inline variant is the 44 split-row box with the code after the a
     expect(input.parentElement?.getAttribute('data-size')).toBe('inline');
     expect(input.hasAttribute('data-font-step')).toBe(false);
     expect(screen.getByText('USD')).toBeTruthy();
+});
+
+test('#1009 with a JPY max the field takes no fraction and the limit still applies', async () => {
+    const user = userEvent.setup();
+    render(<Controlled currency="JPY" max={moneyOf('5000', JPY)} />);
+
+    await user.type(amountInput(), '1000');
+    await user.type(amountInput(), '.');
+    await user.type(amountInput(), ',');
+    expect(amountInput().value).toBe('1000');
+    expect(screen.getByText(/4000 JPY/)).toBeTruthy();
+
+    await user.type(amountInput(), '0');
+    expect(screen.getByRole('alert').textContent).toBe("Can't be more than 5000 JPY");
+});
+
+test('#1009 with a KWD max the field keeps the third fraction digit', async () => {
+    const user = userEvent.setup();
+    render(<Controlled currency="KWD" max={moneyOf('10', KWD)} />);
+
+    await user.type(amountInput(), '1.2345');
+
+    expect(amountInput().value).toBe('1.234');
+});
+
+test('#1009 with a max a pasted "1 234,56" is taken as 1234.56', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn<(value: string) => void>();
+    render(<Controlled max={moneyOf('5000')} onChange={onChange} />);
+
+    await user.click(amountInput());
+    await user.paste('1 234,56');
+
+    expect(onChange).toHaveBeenLastCalledWith('1234.56');
+    expect(amountInput().value).toBe('1234.56');
+});
+
+test('#1009 a separator typed mid-value keeps the caret after it', async () => {
+    const user = userEvent.setup();
+    render(<Controlled initialValue="125" />);
+
+    await user.type(amountInput(), ',', { initialSelectionStart: 2, initialSelectionEnd: 2 });
+
+    expect(amountInput().value).toBe('12.5');
+    expect(amountInput().selectionStart).toBe(3);
+});
+
+test('#1009 a press on the box outside the input focuses the input', () => {
+    render(<Controlled />);
+
+    const box = amountInput().parentElement;
+    if (!box) {
+        throw new Error('box not found');
+    }
+    fireEvent.pointerDown(screen.getByText('USD'));
+
+    expect(document.activeElement).toBe(amountInput());
+    expect(box.contains(document.activeElement)).toBe(true);
 });
