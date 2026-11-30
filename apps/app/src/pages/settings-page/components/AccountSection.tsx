@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Skeleton, Text } from '@radix-ui/themes';
+import { Box, Skeleton, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -9,6 +9,7 @@ import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
 import { TextInput } from 'basics';
+import { Button } from 'basics/buttons';
 import {
     List,
     ListRow,
@@ -67,12 +68,7 @@ const AccountSection = ({ isLoading }: Props) => {
                             trailing={
                                 <UserAvatarModal>
                                     <OnlineOnly action={ONLINE_ONLY_ACTIONS.avatarUpload}>
-                                        <Button
-                                            type="button"
-                                            size="2"
-                                            variant="soft"
-                                            color={PROP_COLOR.neutral}
-                                        >
+                                        <Button variant="secondary" size="sm">
                                             {t('common:buttons.changePhoto')}
                                         </Button>
                                     </OnlineOnly>

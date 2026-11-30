@@ -1,4 +1,4 @@
-import { Box, Button, Container, Flex } from '@radix-ui/themes';
+import { Box, Container, Flex } from '@radix-ui/themes';
 import { LogInIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -13,6 +13,7 @@ import { selectIsAuthResolved, selectIsLoggedIn } from 'store/authSelectors';
 import { useAuthStore } from 'store/authStore';
 import { selectIsSoloMode, useUiPrefsStore } from 'store/ui-prefs';
 
+import { Button } from 'basics/buttons';
 import { ModeLogotype } from 'components/mode-logotype';
 import { NavButton, UnstyledButton } from 'components/NavButton';
 
@@ -90,14 +91,11 @@ const Header = () => {
                         {!isLoggedIn && !isLoginPage && (
                             <SignInEntry>
                                 <Button
-                                    size={{
-                                        initial: '2',
-                                        sm: '3',
-                                    }}
-                                    variant="outline"
+                                    variant="secondary"
+                                    size="sm"
+                                    leadingIcon={<LogInIcon aria-hidden="true" />}
                                 >
                                     {t('header.signIn')}
-                                    <LogInIcon />
                                 </Button>
                             </SignInEntry>
                         )}

@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Spinner, Text } from '@radix-ui/themes';
+import { Flex, Spinner, Text } from '@radix-ui/themes';
 import {
     ChevronsDownIcon,
     CircleAlertIcon,
@@ -13,6 +13,7 @@ import { ActivityEventsList } from 'features/activity';
 import type { ActivityHistoryResult } from 'hooks/useActivityHistory';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 
+import { Button } from 'basics/buttons';
 import { EmptyState } from 'basics/empty-states';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
@@ -53,8 +54,12 @@ const ActivitySubeventsFeed = ({ history }: Props) => {
                 title={t('subeventsLoadErrorTitle')}
                 description={t('subeventsLoadErrorDescription')}
                 action={
-                    <Button type="button" size="1" variant="soft" onClick={reload}>
-                        <RefreshCwIcon size={14} />
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<RefreshCwIcon />}
+                        onClick={reload}
+                    >
                         {t('retryAction')}
                     </Button>
                 }
@@ -92,8 +97,12 @@ const ActivitySubeventsFeed = ({ history }: Props) => {
 
                 {isNextPageError && (
                     <Flex justify="center" py="4">
-                        <Button type="button" size="1" variant="soft" onClick={loadMore}>
-                            <RefreshCwIcon size={14} />
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            leadingIcon={<RefreshCwIcon />}
+                            onClick={loadMore}
+                        >
                             {t('retryAction')}
                         </Button>
                     </Flex>

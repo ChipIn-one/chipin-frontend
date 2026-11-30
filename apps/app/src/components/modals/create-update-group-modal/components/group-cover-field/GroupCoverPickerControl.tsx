@@ -1,5 +1,4 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { IconButton, Tooltip } from '@radix-ui/themes';
+import { Tooltip } from '@radix-ui/themes';
 import { ImageUpIcon } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
+
+import { IconButton } from 'basics/buttons';
 
 import styles from './GroupCoverPickerControl.module.css';
 
@@ -23,7 +24,8 @@ const GroupCoverPickerControl = ({ isOverlay = false, isSaving, onCoverChange }:
     const isDisabled = isBlocked || isSaving;
 
     const picker = (
-        <IconButton asChild variant="surface" color={PROP_COLOR.neutral} size="2">
+        // The inner file input carries the name (`modal.cover.pickerLabel`).
+        <IconButton asChild variant="neutral-soft">
             <label
                 className={styles.root}
                 data-unavailable={isDisabled}
@@ -32,9 +34,13 @@ const GroupCoverPickerControl = ({ isOverlay = false, isSaving, onCoverChange }:
                 title={isBlocked ? undefined : t('modal.cover.action')}
                 // Blocked, the file input is disabled: the label takes focus for the tooltip.
                 tabIndex={isBlocked ? 0 : undefined}
+                // Blocked, the focusable label needs its own name and role (the input is disabled).
+                role={isBlocked ? 'button' : undefined}
+                aria-label={isBlocked ? t('modal.cover.action') : undefined}
+                aria-disabled={isBlocked || undefined}
                 data-online-only={isBlocked ? ONLINE_ONLY_ACTIONS.groupCover : undefined}
             >
-                <ImageUpIcon size={20} aria-hidden />
+                <ImageUpIcon aria-hidden />
                 <input
                     className={styles.hiddenInput}
                     type="file"

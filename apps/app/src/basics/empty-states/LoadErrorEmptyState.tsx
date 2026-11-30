@@ -1,6 +1,7 @@
-import { Button } from '@radix-ui/themes';
 import { RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
+import { Button } from 'basics/buttons';
 
 import EmptyState from './EmptyState';
 
@@ -21,8 +22,12 @@ const LoadErrorEmptyState = ({ title, description, onRetry }: Props) => {
             title={title}
             description={description}
             action={
-                <Button type="button" variant="soft" onClick={onRetry}>
-                    <RefreshCwIcon size={14} />
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<RefreshCwIcon aria-hidden="true" />}
+                    onClick={onRetry}
+                >
                     {t('retryAction')}
                 </Button>
             }

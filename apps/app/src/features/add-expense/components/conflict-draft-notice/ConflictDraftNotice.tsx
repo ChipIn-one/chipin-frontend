@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout, Flex } from '@radix-ui/themes';
+import { Callout, Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useShallow } from 'zustand/react/shallow';
@@ -8,6 +8,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { discardConflictDraft, useOutboxOverlay } from 'entities/ledger';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+
+import { Button } from 'basics/buttons';
 
 /**
  * Spec 03 §2.6 (03-16b): the edit form opened on a conflict draft marks the user's unsaved changes
@@ -59,10 +61,8 @@ export const ConflictDraftNotice = () => {
                 <Callout.Text>{t('outbox.conflictDraftMarker')}</Callout.Text>
                 <Flex justify="end">
                     <Button
-                        type="button"
-                        size="1"
-                        variant="soft"
-                        color={PROP_COLOR.danger}
+                        variant="tertiary"
+                        size="sm"
                         loading={isDiscarding}
                         disabled={isDiscarding}
                         onClick={onDiscard}

@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "apps/app/src/basics/buttons/BackButton.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/basics/buttons/CopyButton.tsx": {
     "import-x/no-default-export": {
       "count": 1
@@ -95,11 +90,6 @@
     }
   },
   "apps/app/src/components/modals/base-alert-dialog/BaseAlertDialog.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/base-modal/BaseModal.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }

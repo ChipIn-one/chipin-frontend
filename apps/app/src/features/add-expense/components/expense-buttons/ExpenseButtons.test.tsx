@@ -301,12 +301,13 @@ test('EXP-064 distinguishes an unchanged Save from invalid input and submission 
                 }),
         }).mutate();
     });
+    // Submitting is busy, not natively disabled: the Save button keeps the focus.
     await waitFor(() => {
-        expect(button).toHaveProperty('disabled', true);
+        expect(button.getAttribute('aria-busy')).toBe('true');
     });
     expect(status.textContent).toBe('');
     expect(button.getAttribute('aria-describedby')).toBeNull();
-    expect(button).toHaveProperty('disabled', true);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
 
     act(() => useExpenseModalStore.getState().toggleAllParticipants());
     expect(status.textContent).toBe('');

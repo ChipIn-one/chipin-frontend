@@ -53,12 +53,19 @@ only a placeholder; fix them when touched.
 
 ## Buttons
 
-- One primary button per form: Radix `Button` `variant="solid"`, the verb of the result
-  ("Create group", "Save", "Settle up"). Cancel is `variant="soft"` with
-  `color={PROP_COLOR.neutral}`.
+Buttons are the DS `Button` (`basics/buttons`, [button.md](../components/button.md)).
+
+- One primary per form: the submit is `variant="primary"` (`type="submit"` where the form submits),
+  named with the verb of the result ("Create group", "Save", "Settle up").
   [principles.md](../principles.md) 3 applies inside modals too.
-- The primary button shows progress with `loading` and is `disabled` while the form is invalid or
-  saving. Do not hide it.
+- Cancel is `variant="secondary"` (`OverlayFooter`'s `cancelAction`, the cancel of
+  `BaseAlertDialog`).
+- `destructive` only on the confirm button of a destructive confirmation (`BaseAlertDialog`, see
+  below), never as a form submit.
+- The primary is `disabled` while the form is invalid (today's rule, KB EXP-064) and shows
+  `loading` while it saves; loading keeps the focus (`aria-busy`, `aria-disabled`, no native
+  `disabled`). Do not hide it. #1025 later changes the invalid case: the primary stays enabled and
+  the errors show on submit.
 - Online-only submits are wrapped in `OnlineOnly` ([states.md](states.md#offline)).
 - After a failed submit the form stays open with the user's input; the result goes to a toast
   ([states.md](states.md#toasts)).
@@ -83,7 +90,8 @@ only a placeholder; fix them when touched.
   new one on `BaseAlertDialog`. Most live in `components/modals`; `useSignOutConfirm`,
   `AccountSwitchDialog` (`pages/oauth-callback-page`) and `OutboxItemRow` (`features/offline-queue`)
   use it in place.
-- The action button says what happens ("Remove group"), with `actionColor={PROP_COLOR.danger}`;
+- The action button says what happens ("Remove group"), with `actionColor={PROP_COLOR.danger}`
+  (it renders the `destructive` Button);
   leave and kick use it too ([hierarchy.md](hierarchy.md#button---outcome-map)). Radix
   `AlertDialog` focuses Cancel on open; keep it that way.
 
@@ -102,7 +110,7 @@ only a placeholder; fix them when touched.
 
 - A raw `<input>`, `<select>` or `<textarea>` in product UI, or a Radix `TextField` without a
   visible label (search boxes aside).
-- Two solid buttons in one form, or a primary button named with a noun.
+- Two primary buttons in one form, or a primary button named with a noun.
 - A second `BaseModal` or `Dialog.Root` opened from inside a modal step.
 - A destructive action without `AlertDialog`.
 - Side-by-side fields on phones (amount + currency aside).

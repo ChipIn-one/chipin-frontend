@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Box, Card, Flex, Heading, Text } from '@radix-ui/themes';
 import { RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,6 +11,8 @@ import {
     updateServiceWorker,
     waitForWaitingWorker,
 } from 'helpers/appUpdate';
+
+import { Button } from 'basics/buttons';
 
 import { UPDATE_REQUIRED_WAIT_MS, useIsUpdateRequired } from './updateRequired';
 
@@ -81,12 +83,11 @@ const UpdateRequiredView = () => {
                             </Text>
                         )}
                         <Button
-                            size="3"
-                            color={PROP_COLOR.accent}
+                            variant="primary"
+                            leadingIcon={<RefreshCwIcon aria-hidden="true" />}
                             disabled={status === 'checking'}
                             onClick={onUpdate}
                         >
-                            <RefreshCwIcon size={16} aria-hidden="true" />
                             {status === 'checking'
                                 ? t('updateRequired.checking')
                                 : t('updateRequired.action')}

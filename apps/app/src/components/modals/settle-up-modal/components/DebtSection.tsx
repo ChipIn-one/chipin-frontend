@@ -1,16 +1,15 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { ArrowDownLeftIcon, ArrowUpRightIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { legacyAmountFromMoney } from 'entities/balance';
 
 import { Amount, UserAvatar } from 'basics';
+import { Button } from 'basics/buttons';
 import { List, ListRow, RowAmount, RowValue } from 'basics/list';
 
 import type { DebtOption } from '../internal';
-
-import styles from './DebtSection.module.css';
 
 const COLLAPSED_DEBT_COUNT = 3;
 
@@ -81,17 +80,20 @@ const DebtSection = ({ debts, isExpanded, isUserOwing, onToggle, onSelect }: Pro
 
             {hasCollapsibleDebts && (
                 <Button
-                    className={styles.showMoreButton}
-                    type="button"
-                    size="4"
-                    variant="soft"
-                    color={color}
+                    variant="secondary"
+                    fullWidth
+                    leadingIcon={
+                        isExpanded ? (
+                            <ChevronUpIcon aria-hidden="true" />
+                        ) : (
+                            <ChevronDownIcon aria-hidden="true" />
+                        )
+                    }
                     onClick={onToggle}
                 >
                     {isExpanded
                         ? t('group:page.settleUp.showLess')
                         : t('group:page.settleUp.showMore', { count: hiddenDebtCount })}
-                    {isExpanded ? <ChevronUpIcon size={18} /> : <ChevronDownIcon size={18} />}
                 </Button>
             )}
         </Flex>

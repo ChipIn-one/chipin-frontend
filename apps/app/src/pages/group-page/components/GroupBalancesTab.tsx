@@ -1,5 +1,3 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +7,7 @@ import { useSelfUser } from 'hooks/useSelfUser';
 import { selectMemberBalancePartition } from 'store/groupsSelectors';
 
 import { BalanceSummaryText } from 'basics/BalanceSummaryText';
+import { Button } from 'basics/buttons';
 import { NoGroupMembersEmptyState } from 'basics/empty-states';
 import { List } from 'basics/list';
 import { MemberRow } from 'components/list-rows';
@@ -36,9 +35,8 @@ const GroupBalancesTab = ({ group, showInviteOnboarding }: Props) => {
         return (
             <NoGroupMembersEmptyState
                 action={
-                    <Button size="2" variant="soft" color={PROP_COLOR.accent} asChild>
+                    <Button variant="secondary" size="sm" leadingIcon={<UserPlusIcon />} asChild>
                         <a href={inviteLink} target="_blank" rel="noreferrer">
-                            <UserPlusIcon size={14} />
                             {t('page.membersTab.invitePeople')}
                         </a>
                     </Button>

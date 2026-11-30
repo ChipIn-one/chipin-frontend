@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Callout, Flex, Heading, Text } from '@radix-ui/themes';
+import { Callout, Flex, Heading, Text } from '@radix-ui/themes';
 import * as Sentry from '@sentry/react';
 import { onlineManager } from '@tanstack/react-query';
 import { DownloadIcon, HouseIcon, RefreshCwIcon, TriangleAlertIcon } from 'lucide-react';
@@ -22,6 +22,7 @@ import { Page404 } from 'pages/404-page';
 import { isNetworkUsable } from 'shared/offline/network';
 
 import BackgroundBox from 'basics/BackgroundBox';
+import { Button } from 'basics/buttons';
 
 import { markRouteErrorShown } from './routeErrorTitle';
 
@@ -86,12 +87,14 @@ const ChunkErrorCard = () => {
                     {t('errorBoundary.offlineChunk')}
                 </Text>
                 <Button
+                    variant="primary"
+                    size="sm"
+                    leadingIcon={<RefreshCwIcon aria-hidden="true" />}
                     onClick={() => {
                         // The same URL again: the router retries the failed chunk.
                         void navigate(`${location.pathname}${location.search}`, { replace: true });
                     }}
                 >
-                    <RefreshCwIcon size={18} aria-hidden="true" />
                     {t('errorBoundary.tryAgain')}
                 </Button>
             </Flex>
@@ -105,13 +108,15 @@ const ChunkErrorCard = () => {
                 {t('errorBoundary.newVersionDescription')}
             </Text>
             <Button
+                variant="primary"
+                size="sm"
+                leadingIcon={<DownloadIcon aria-hidden="true" />}
                 disabled={isUpdating}
                 onClick={() => {
                     setIsUpdating(true);
                     void applyUpdateOrReload().finally(() => setIsUpdating(false));
                 }}
             >
-                <DownloadIcon size={18} aria-hidden="true" />
                 {isUpdating ? t('errorBoundary.updatingApp') : t('errorBoundary.updateApp')}
             </Button>
         </Flex>
@@ -140,13 +145,21 @@ const RecoveryCard = ({ error, routeId }: { error: unknown; routeId: string }) =
                 <Callout.Text>{t('errorBoundary.title')}</Callout.Text>
             </Callout.Root>
             <Flex gap="3" wrap="wrap" justify="center">
-                <Button onClick={() => reloadApp({ keepDraft: false })}>
-                    <RefreshCwIcon size={18} aria-hidden="true" />
+                <Button
+                    variant="primary"
+                    size="sm"
+                    leadingIcon={<RefreshCwIcon aria-hidden="true" />}
+                    onClick={() => reloadApp({ keepDraft: false })}
+                >
                     {t('errorBoundary.tryAgain')}
                 </Button>
-                <Button variant="soft" asChild>
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<HouseIcon aria-hidden="true" />}
+                    asChild
+                >
                     <Link to={ROUTES.DASHBOARD} reloadDocument>
-                        <HouseIcon size={18} aria-hidden="true" />
                         {t('errorBoundary.goToDashboard')}
                     </Link>
                 </Button>

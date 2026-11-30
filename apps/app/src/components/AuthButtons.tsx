@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex } from '@radix-ui/themes';
+import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { detectInAppBrowser, type InAppBrowser } from 'helpers/inAppBrowser';
 import { checkIsPwaInstalled } from 'helpers/pwa';
 import { getSocialAuthUrl, type SocialAuthOptions } from 'helpers/url';
+
+import { Button } from 'basics/buttons';
 
 import GoogleIconSvg from 'assets/google-icon.svg?react';
 
@@ -46,15 +47,12 @@ const AuthButtons = (options: SocialAuthOptions) => {
         <Flex direction="column" gap="4">
             {inAppBrowser ? <InAppBrowserNotice inAppBrowser={inAppBrowser} /> : null}
             <Button
-                size="4"
-                variant="soft"
-                color={PROP_COLOR.info}
-                radius="full"
+                variant="secondary"
+                leadingIcon={<GoogleIconSvg aria-hidden="true" />}
                 loading={isGoogleLoginLoading}
                 disabled={isGoogleLoginLoading}
                 onClick={handleGoogleSignIn}
             >
-                <GoogleIconSvg width={18} height={18} />
                 {t('button.google')}
             </Button>
         </Flex>

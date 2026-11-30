@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Button, Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Avatar, Box, Card, Flex, Heading, Text } from '@radix-ui/themes';
 import { CircleAlertIcon, type LucideIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
@@ -7,6 +7,7 @@ import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { useIsMobile } from 'hooks/common';
 import type { InviteConfirmationStatus } from 'hooks/useInviteConfirmation';
 
+import { Button } from 'basics/buttons';
 import { OnlineOnly } from 'components/online-only';
 
 type InviteJoinVariant = 'group' | 'friend';
@@ -62,7 +63,7 @@ const InviteJoinConfirmation = ({
     const isInvalid = status === 'invalid';
     const isError = status === 'error';
     const { Icon, color: iconColor } = ICON_TILES[isInvalid ? 'invalid' : variant];
-    const buttonSize = isMobile ? '3' : '2';
+    const buttonSize = isMobile ? 'md' : 'sm';
 
     const content = (
         <Flex direction="column" gap="4">
@@ -100,24 +101,18 @@ const InviteJoinConfirmation = ({
             data-invite-join-actions
         >
             {isInvalid ? (
-                <Button type="button" size={buttonSize} onClick={onCancel}>
+                <Button variant="primary" size={buttonSize} onClick={onCancel}>
                     {goHomeLabel}
                 </Button>
             ) : (
                 <>
-                    <Button
-                        type="button"
-                        size={buttonSize}
-                        variant="soft"
-                        color={PROP_COLOR.neutral}
-                        onClick={onCancel}
-                    >
+                    <Button variant="secondary" size={buttonSize} onClick={onCancel}>
                         {isError ? goHomeLabel : cancelLabel}
                     </Button>
                     <OnlineOnly action={ONLINE_ONLY_ACTIONS.inviteAccept} isFullWidth={isMobile}>
                         <Box width={isMobile ? '100%' : undefined} asChild>
                             <Button
-                                type="button"
+                                variant="primary"
                                 size={buttonSize}
                                 loading={status === 'joining' || status === 'waiting'}
                                 onClick={onConfirm}

@@ -38,8 +38,9 @@ size-3 `Badge` with `Amount type="summary" precision={0}` (absolute value, K/M/B
 
 ## Accessibility and i18n
 
-- The toggle is a Radix `Button`. "+N" is its only text (no `aria-label`); "Hide" has a
-  `ChevronLeftIcon` and the `common:buttons.hide` text.
+- The toggle is the DS `Button` (`secondary`, `sm`; [button.md](button.md)). "+N" is its only
+  text (no `aria-label`); "Hide" has a `ChevronLeftIcon` leading icon and the
+  `common:buttons.hide` text.
 - Loading text comes from `skeletons:balanceBadges.amount`.
 
 Money rules: badges show absolute values and direction only by color, so the visible heading must

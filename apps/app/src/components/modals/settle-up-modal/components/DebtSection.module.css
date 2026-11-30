@@ -1,5 +1,0 @@
-/* App CSS loads before Radix, so the rule on the Radix `Button` is doubled to win by specificity. */
-.showMoreButton.showMoreButton {
-    width: 100%;
-    justify-content: center;
-}

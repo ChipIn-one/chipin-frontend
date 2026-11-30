@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex } from '@radix-ui/themes';
+import { Flex } from '@radix-ui/themes';
 import { useQueryClient } from '@tanstack/react-query';
 import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +25,7 @@ import { prepareExpenseEdit, withConflictDraft } from 'store/activityExpenseEdit
 import { useConflictDraftStore } from 'store/conflictDraftStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
+import { Button } from 'basics/buttons';
 import { RemoveLedgerEntryAlertDialog } from 'components/modals/remove-ledger-entry-alert-dialog';
 import { OnlineOnly } from 'components/online-only';
 
@@ -208,23 +208,22 @@ const ActivitySubeventsButtons = ({
 
     const editButton = (
         <Button
-            size="1"
-            variant="soft"
+            variant="secondary"
+            size="sm"
+            leadingIcon={<PencilIcon />}
             disabled={!parentEntryId || !isExpense || !isChangeable}
             onClick={onEdit}
         >
-            <PencilIcon size={14} />
             {t('subeventsUpdateAction')}
         </Button>
     );
     const deleteButton = (
         <Button
-            size="1"
-            variant="soft"
-            color={PROP_COLOR.danger}
+            variant="tertiary"
+            size="sm"
+            leadingIcon={<Trash2Icon />}
             disabled={!parentEntryId || isRemoving || !isChangeable}
         >
-            <Trash2Icon size={14} />
             {t('subeventsDeleteAction')}
         </Button>
     );

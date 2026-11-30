@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Callout, Code, Flex, Text } from '@radix-ui/themes';
+import { Box, Callout, Code, Flex, Text } from '@radix-ui/themes';
 import { CopyIcon, GlobeIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +10,8 @@ import {
     canOpenInChrome,
     type InAppBrowser,
 } from 'helpers/inAppBrowser';
+
+import { Button } from 'basics/buttons';
 
 import styles from './InAppBrowserNotice.module.css';
 
@@ -59,18 +61,16 @@ const InAppBrowserNotice = ({ inAppBrowser }: Props) => {
                 <Callout.Text>{t(instructionsKey)}</Callout.Text>
                 <Flex gap="2" wrap="wrap">
                     {intentUrl ? (
-                        <Button asChild size="2" color={PROP_COLOR.warning}>
+                        <Button variant="primary" size="sm" asChild>
                             <a href={intentUrl}>{t('inAppBrowser.openInChrome')}</a>
                         </Button>
                     ) : null}
                     <Button
-                        type="button"
-                        size="2"
-                        variant={intentUrl ? 'outline' : 'solid'}
-                        color={PROP_COLOR.warning}
+                        variant={intentUrl ? 'secondary' : 'primary'}
+                        size="sm"
+                        leadingIcon={<CopyIcon aria-hidden="true" />}
                         onClick={handleCopy}
                     >
-                        <CopyIcon size={16} aria-hidden="true" />
                         {t('inAppBrowser.copyLink')}
                     </Button>
                 </Flex>

@@ -1,6 +1,10 @@
 import { Box, Flex } from '@radix-ui/themes';
 import type { ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 
+import { useAddExpenseAvailability } from 'hooks/useAddExpenseAvailability';
+
+import { AddExpenseButton } from 'components/AddExpenseButton';
 import { DESKTOP_SHELL_MAX_WIDTH, DesktopSidebar, MobileNavBar } from 'components/nav-bars';
 import { OfflineBanner } from 'components/offline-banner';
 
@@ -12,22 +16,39 @@ interface Props {
     outbox?: ReactNode;
 }
 
-const InternalPageLayout = ({ children, outbox }: Props) => (
-    <>
-        <Box className={styles.shell} maxWidth={DESKTOP_SHELL_MAX_WIDTH} mx="auto" py={{ lg: '4' }}>
-            <Flex gap={{ lg: '6' }}>
-                <DesktopSidebar />
+const InternalPageLayout = ({ children, outbox }: Props) => {
+    const { pathname } = useLocation();
+    // The phone FAB shows exactly when Add Expense is available (AddExpenseButton).
+    const { isVisible: isFabVisible } = useAddExpenseAvailability(pathname);
 
-                <Box flexGrow="1" minWidth="0">
-                    <OfflineBanner />
-                    {outbox}
-                    {children}
-                </Box>
-            </Flex>
-        </Box>
+    return (
+        <>
+            <Box
+                className={styles.shell}
+                maxWidth={DESKTOP_SHELL_MAX_WIDTH}
+                mx="auto"
+                py={{ lg: '4' }}
+            >
+                <Flex gap={{ lg: '6' }}>
+                    <DesktopSidebar />
 
-        <MobileNavBar />
-    </>
-);
+                    <Box
+                        className={styles.content}
+                        data-fab-clearance={isFabVisible}
+                        flexGrow="1"
+                        minWidth="0"
+                    >
+                        <OfflineBanner />
+                        {outbox}
+                        <AddExpenseButton type="desktop" />
+                        {children}
+                    </Box>
+                </Flex>
+            </Box>
+
+            <MobileNavBar />
+        </>
+    );
+};
 
 export { InternalPageLayout };

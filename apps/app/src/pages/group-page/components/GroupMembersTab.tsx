@@ -1,6 +1,5 @@
 import { useId } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex } from '@radix-ui/themes';
+import { Flex } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -8,6 +7,7 @@ import type { Group } from 'entities/groups';
 import { buildGroupInviteLink } from 'helpers/url';
 import { useSelfUser } from 'hooks/useSelfUser';
 
+import { Button } from 'basics/buttons';
 import { List, ListSection, SectionHeader } from 'basics/list';
 import { MemberRow } from 'components/list-rows';
 
@@ -42,12 +42,13 @@ const GroupMembersTab = ({ group }: Props) => {
             </ListSection>
 
             {inviteLink && (
-                <Button variant="ghost" color={PROP_COLOR.neutral} size="2" mt="2" asChild>
-                    <a href={inviteLink} target="_blank" rel="noreferrer">
-                        <UserPlusIcon size={16} />
-                        {t('page.membersTab.invitePeople')}
-                    </a>
-                </Button>
+                <Flex direction="column" mt="2">
+                    <Button variant="tertiary" size="sm" leadingIcon={<UserPlusIcon />} asChild>
+                        <a href={inviteLink} target="_blank" rel="noreferrer">
+                            {t('page.membersTab.invitePeople')}
+                        </a>
+                    </Button>
+                </Flex>
             )}
         </Flex>
     );

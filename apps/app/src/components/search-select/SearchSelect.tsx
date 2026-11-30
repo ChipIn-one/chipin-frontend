@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex, Popover, ScrollArea, Text, TextField } from '@radix-ui/themes';
+import { Box, Flex, Popover, ScrollArea, Text, TextField } from '@radix-ui/themes';
 import { SearchIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
+import { cx } from 'helpers/cx';
 import { getFilterFunction } from 'helpers/text';
+
+import { Button } from 'basics/buttons';
 
 import type { SearchSelectItem } from './types';
 
@@ -147,16 +150,13 @@ const SearchSelect = ({
                                         return (
                                             <Button
                                                 key={item.value}
-                                                className={styles.option}
+                                                className={cx(
+                                                    styles.option,
+                                                    isSelected && styles.selected,
+                                                )}
                                                 asChild
-                                                size="3"
-                                                variant="soft"
-                                                color={
-                                                    isSelected
-                                                        ? PROP_COLOR.accent
-                                                        : PROP_COLOR.neutral
-                                                }
-                                                highContrast={isSelected}
+                                                variant="secondary"
+                                                fullWidth
                                             >
                                                 <a
                                                     href={item.href}
@@ -173,14 +173,12 @@ const SearchSelect = ({
                                     return (
                                         <Button
                                             key={item.value}
-                                            className={styles.option}
-                                            type="button"
-                                            size="3"
-                                            variant="soft"
-                                            color={
-                                                isSelected ? PROP_COLOR.accent : PROP_COLOR.neutral
-                                            }
-                                            highContrast={isSelected}
+                                            className={cx(
+                                                styles.option,
+                                                isSelected && styles.selected,
+                                            )}
+                                            variant="secondary"
+                                            fullWidth
                                             aria-pressed={
                                                 value === undefined ? undefined : isSelected
                                             }

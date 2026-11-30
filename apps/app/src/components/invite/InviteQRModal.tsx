@@ -1,11 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Card, Dialog, Flex, Text } from '@radix-ui/themes';
+import { Card, Dialog, Flex, Text } from '@radix-ui/themes';
 import { QrCodeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { InviteQrContent } from 'hooks/pwaHooks';
 
+import { Button } from 'basics/buttons';
 import { BaseModal, OverlayBody, OverlayFooter } from 'components/modals';
 import { OfflineQRCode } from 'components/OfflineQRCode';
 
@@ -24,12 +25,13 @@ const InviteQRModal = ({ children, content, qrLink }: Props) => {
             accessibleDescription={content.accessibleDescription}
             triggerElement={
                 children ?? (
-                    <Box width="100%" asChild>
-                        <Button variant="soft" size="3">
-                            <QrCodeIcon />
-                            {t('buttons.showQRCode')}
-                        </Button>
-                    </Box>
+                    <Button
+                        variant="secondary"
+                        fullWidth
+                        leadingIcon={<QrCodeIcon aria-hidden="true" />}
+                    >
+                        {t('buttons.showQRCode')}
+                    </Button>
                 )
             }
             content={
@@ -51,14 +53,7 @@ const InviteQRModal = ({ children, content, qrLink }: Props) => {
                     <OverlayFooter
                         cancelAction={
                             <Dialog.Close>
-                                <Button
-                                    type="button"
-                                    size="3"
-                                    variant="soft"
-                                    color={PROP_COLOR.neutral}
-                                >
-                                    {t('buttons.close')}
-                                </Button>
+                                <Button variant="secondary">{t('buttons.close')}</Button>
                             </Dialog.Close>
                         }
                         primaryAction={null}

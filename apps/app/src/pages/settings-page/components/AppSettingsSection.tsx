@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Code, Flex, Text } from '@radix-ui/themes';
+import { Box, Code, Flex, Text } from '@radix-ui/themes';
 import { type LucideIcon, MonitorIcon, MoonIcon, RefreshCwIcon, SunIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -12,6 +12,7 @@ import { useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 import { usePwaStore } from 'store/pwaStore';
 
+import { Button } from 'basics/buttons';
 import { List, ListRow, ListRowSkeleton, ListSection, SectionHeader } from 'basics/list';
 import { SegmentedControl } from 'basics/SegmentedControl';
 import { OnlineOnlyGroup } from 'components/online-only';
@@ -110,12 +111,11 @@ const AppSettingsSection = ({ isLoading }: Props) => {
                                     <Code>{APP_VERSION}</Code>
                                     {isSwUpdateAvailable && (
                                         <Button
-                                            variant="soft"
-                                            color={PROP_COLOR.accent}
-                                            size="2"
+                                            variant="secondary"
+                                            size="sm"
+                                            leadingIcon={<RefreshCwIcon />}
                                             onClick={() => void updateServiceWorker(true)}
                                         >
-                                            <RefreshCwIcon size={12} />
                                             {t('app.updateButton')}
                                         </Button>
                                     )}
