@@ -5,16 +5,6 @@ import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
 import { getLocalUser } from 'helpers/localStorage';
 import { parseAmountInput } from 'helpers/numbers';
 import { getUnixTimestampInSec } from 'helpers/time';
-import {
-    add,
-    fromUnits,
-    LEDGER_SCALE,
-    minorUnits,
-    type Money,
-    roundToMinor,
-    sign,
-    toUnits,
-} from 'shared/money';
 
 import {
     type ExpenseModalCurrencyTarget,
@@ -22,7 +12,6 @@ import {
 } from './expenseModalCurrency';
 import {
     selectAllUsersSelected,
-    selectAmountShare,
     selectIncludedUsers,
     selectInputFractionDigits,
     selectUsers,
@@ -286,23 +275,6 @@ const getInitializedState = (source: ExpenseModalSource): ExpenseModalState => {
         ...state,
         ...getSplitDefaults(state),
     };
-};
-
-const LEDGER_UNIT = 10n ** BigInt(LEDGER_SCALE);
-
-/**
- * `amount + delta` whole currency units, not below zero, rounded to the currency minor units and
- * written as input text with exactly that many fraction digits ("2.25", "3", "1.250").
- */
-const stepAmount = (amount: Money, delta: number): string => {
-    const stepped = add(amount, fromUnits(BigInt(delta) * LEDGER_UNIT, amount.currency));
-    const units = toUnits(
-        roundToMinor(sign(stepped) < 0 ? fromUnits(0n, amount.currency) : stepped),
-    );
-    const digits = minorUnits(amount.currency);
-    const fraction = (units % LEDGER_UNIT).toString().padStart(LEDGER_SCALE, '0').slice(0, digits);
-
-    return digits > 0 ? `${units / LEDGER_UNIT}.${fraction}` : `${units / LEDGER_UNIT}`;
 };
 
 // Spec 04 §2.11 item 4 (04-2d): `app/pwa/expenseDraftReload.ts` saves the open draft to
@@ -704,32 +676,5 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
                 },
             }));
         }
-    },
-    stepSplitValue: (participantId, delta) => {
-        const state = get();
-
-        if (state.splitMode === EXPENSE_SPLIT_MODES.AMOUNTS) {
-            if (Number.isSafeInteger(delta)) {
-                state.setSplitValue(
-                    participantId,
-                    stepAmount(selectAmountShare(state, participantId), delta),
-                );
-            }
-            return;
-        }
-
-        let currentValue: number;
-
-        // Not money: the stepper reads the percent/weight text (display input, not the
-        // write path; spec 03 §4.3, the 03-14b deviation).
-        if (state.splitMode === EXPENSE_SPLIT_MODES.PERCENT) {
-            currentValue = Number(state.percentShares[participantId]) || 0;
-        } else if (state.splitMode === EXPENSE_SPLIT_MODES.SHARES) {
-            currentValue = Number(state.shareWeights[participantId]) || 0;
-        } else {
-            return;
-        }
-
-        state.setSplitValue(participantId, String(Math.max(0, currentValue + delta)));
     },
 }));

@@ -1278,7 +1278,7 @@ The main protection is the types, lint is a safety net:
   because `parseMoneyInput` refuses more fraction digits than the currency has and an edit-loaded scale-4 amount (an expense
   of `10.1234` USD) could then not be saved; the payload equals what the preview showed. A form whose currency is not a valid
   code gives no payload (the submit does nothing) instead of sending it. The stepper of percents and weights
-  (`stepSplitValue`, `Number(...)` of an integer input) is display input, not the write path, and stays.
+  (`stepSplitValue`, `Number(...)` of an integer input) was display input, not the write path; it was removed with the steppers in #1012.
 - Lint is heuristic (by property names) and catches leftovers in not-yet-migrated code; it does not see `Number(amount)` with an identifier
   (like `settle-up-modal/internal/helpers.ts:50`) — such places are listed in §4.4. Non-money
 `toFixed`/Intl (percentages, KMB `helpers/numbers.ts:236`) move to `shared/lib/formatNumber.ts` (in `ignores`).

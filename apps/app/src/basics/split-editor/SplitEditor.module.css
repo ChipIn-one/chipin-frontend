@@ -1,0 +1,86 @@
+/*
+ * SplitEditor (#1012, Comp-Lists "SplitEditor: progress" and "Percent and Shares", Add expense c).
+ * Px literals only where no token exists: the 6 caption gap, and the field widths (112 for an
+ * amount with its code, 72 for a percent or a share count with its unit).
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-5);
+}
+
+.trailing {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+}
+
+.share {
+    flex: none;
+    font: var(--cp-type-body);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    color: var(--cp-text-secondary);
+}
+
+.field {
+    flex: none;
+}
+
+.fieldAmount {
+    width: 112px;
+}
+
+.fieldCompact {
+    width: 72px;
+}
+
+.input {
+    text-align: end;
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+.unit {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+/* Beside a field the checkbox keeps its own 44 x 44 hit area (the row is not its label). */
+.include {
+    justify-content: center;
+    min-width: var(--cp-touch-target);
+    min-height: var(--cp-touch-target);
+}
+
+.progress {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--cp-space-3) var(--cp-space-4) 0;
+}
+
+.caption {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font: var(--cp-type-caption);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    color: var(--cp-text-secondary);
+}
+
+.captionText {
+    min-width: 0;
+}
+
+.captionError {
+    color: var(--cp-status-danger-text);
+}
+
+.icon {
+    flex: none;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+.iconValid {
+    color: var(--cp-status-success-text);
+}

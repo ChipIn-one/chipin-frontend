@@ -130,16 +130,6 @@
       "count": 1
     }
   },
-  "apps/app/src/features/add-expense/components/expense-split-card/ExpenseSplitCard.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/features/add-expense/components/expense-split-card/components/split-type-header/SplitTypeHeader.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/features/add-expense/components/expense-target-section/components/expense-group-search-select/ExpenseGroupSearchSelect.tsx": {
     "import-x/no-default-export": {
       "count": 1
