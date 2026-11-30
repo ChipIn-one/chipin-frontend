@@ -4,7 +4,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { selectPayerUsers } from 'store/expenseModalSelectors';
 import { type ExpenseParticipant, useExpenseModalStore } from 'store/expenseModalStore';
 
-import { UserAvatar } from 'basics';
+import { Avatar } from 'basics/avatar';
 import { SearchSelect, type SearchSelectItem } from 'components/search-select';
 
 import { ExpenseSearchSelectContent } from '../expense-search-select-content/ExpenseSearchSelectContent';
@@ -32,7 +32,15 @@ const ExpensePayerSearchSelect = () => {
         items.push({
             value: member.id,
             label,
-            icon: <UserAvatar size="1" user={member} decorative />,
+            icon: (
+                <Avatar
+                    name={member.displayName}
+                    src={member.picture}
+                    seed={member.id}
+                    size={32}
+                    decorative
+                />
+            ),
             searchFields: [label, member.displayName],
         });
 
@@ -65,7 +73,13 @@ const ExpensePayerSearchSelect = () => {
                 <ExpenseSearchSelectContent
                     icon={
                         resolvedMember ? (
-                            <UserAvatar size="2" user={resolvedMember} decorative />
+                            <Avatar
+                                name={resolvedMember.displayName}
+                                src={resolvedMember.picture}
+                                seed={resolvedMember.id}
+                                size={32}
+                                decorative
+                            />
                         ) : null
                     }
                     title={t('common:fields.paidBy')}

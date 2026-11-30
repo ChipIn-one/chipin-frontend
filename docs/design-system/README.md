@@ -24,7 +24,7 @@ Each layer uses only the layer below it. Docs never name a value that is not in
 | [principles.md](principles.md)                 | The seven product principles                                                   |
 | [patterns/hierarchy.md](patterns/hierarchy.md) | Visibility scale, one screen = one task, navigation, audit list                |
 | [patterns/money.md](patterns/money.md)         | Amounts, debt colors and direction, one key amount, amount input               |
-| [patterns/groups.md](patterns/groups.md)       | Avatars, `UsersRow`, role badge, group card order, interactive cards           |
+| [patterns/groups.md](patterns/groups.md)       | Avatars, `AvatarStack`, role badge, group card order, interactive cards        |
 | [patterns/states.md](patterns/states.md)       | Loading, empty, error and offline states; when to toast                        |
 | [patterns/forms.md](patterns/forms.md)         | Field set, labels and errors, buttons, modals, destructive confirms            |
 | [tokens.md](tokens.md)                         | How to read and add tokens, what is forbidden and which check bans it          |

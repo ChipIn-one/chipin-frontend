@@ -1,9 +1,7 @@
 import { Theme } from '@radix-ui/themes';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
-
-import styles from 'basics/SegmentedControl.module.css';
 
 import { ActivityHeader } from './ActivityHeader';
 
@@ -22,32 +20,34 @@ test('removes the settings action and keeps activity filters interactive', () =>
     );
 
     expect(screen.queryByRole('button', { name: 'filterSettingsAction' })).toBeNull();
-    expect(screen.getByRole('radio', { name: 'filterAll' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'filterExpenses' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'filterSettlements' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'filterAll' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'filterExpenses' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'filterSettlements' })).toBeTruthy();
 
-    return user.click(screen.getByRole('radio', { name: 'filterExpenses' })).then(() => {
+    return user.click(screen.getByRole('button', { name: 'filterExpenses' })).then(() => {
         expect(onFilterChange).toHaveBeenCalledWith('expenses');
     });
 });
 
-test('#969: the filter control fills its column at size 2 with all three labels', () => {
+test('#1013: the activity filters are FilterChips in one named group, the active one pressed', () => {
     render(
         <Theme>
-            <ActivityHeader isLoading={false} activeFilter="all" onFilterChange={vi.fn()} />
+            <ActivityHeader isLoading={false} activeFilter="settlements" onFilterChange={vi.fn()} />
         </Theme>,
     );
 
-    const root = screen
-        .getByRole('radio', { name: 'filterAll' })
-        .closest('.rt-SegmentedControlRoot');
-    if (!(root instanceof HTMLElement)) {
-        throw new Error('SegmentedControl root not found');
-    }
+    const chips = within(screen.getByRole('group', { name: 'filtersLabel' })).getAllByRole(
+        'button',
+    );
 
-    expect(root.classList).toContain(styles.fill);
-    expect(root.classList).toContain('rt-r-size-2');
-    expect([...root.classList].some(name => name.startsWith('sm:'))).toBe(false);
-    expect(screen.getByRole('radio', { name: 'filterExpenses' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'filterSettlements' })).toBeTruthy();
+    expect(chips.map(chip => chip.textContent)).toEqual([
+        'filterAll',
+        'filterExpenses',
+        'filterSettlements',
+    ]);
+    expect(chips.map(chip => chip.getAttribute('aria-pressed'))).toEqual([
+        'false',
+        'false',
+        'true',
+    ]);
 });

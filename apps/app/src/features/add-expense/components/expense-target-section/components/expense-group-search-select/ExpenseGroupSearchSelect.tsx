@@ -5,7 +5,7 @@ import type { Group } from 'entities/groups';
 import { useGroups } from 'hooks/useGroupsList';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
-import GroupAvatar from 'components/GroupAvatar';
+import { Avatar } from 'basics/avatar';
 import { SearchSelect, type SearchSelectItem } from 'components/search-select';
 
 import { ExpenseSearchSelectContent } from '../../../expense-search-select-content/ExpenseSearchSelectContent';
@@ -30,7 +30,16 @@ const ExpenseGroupSearchSelect = () => {
         items.push({
             value: group.id,
             label: group.name,
-            icon: <GroupAvatar group={group} size="2" />,
+            icon: (
+                <Avatar
+                    kind="group"
+                    name={group.name}
+                    src={group.coverUrl}
+                    seed={group.id}
+                    size={32}
+                    decorative
+                />
+            ),
             searchFields: [group.name],
         });
     }
@@ -43,7 +52,18 @@ const ExpenseGroupSearchSelect = () => {
             emptyText={t('expenses.modal.noGroups')}
             triggerElement={
                 <ExpenseSearchSelectContent
-                    icon={selectedGroup ? <GroupAvatar group={selectedGroup} size="2" /> : null}
+                    icon={
+                        selectedGroup ? (
+                            <Avatar
+                                kind="group"
+                                name={selectedGroup.name}
+                                src={selectedGroup.coverUrl}
+                                seed={selectedGroup.id}
+                                size={32}
+                                decorative
+                            />
+                        ) : null
+                    }
                     title={t('expenses.modal.fields.group')}
                     value={selectedGroup?.name ?? t('expenses.modal.fields.group')}
                 />
@@ -53,4 +73,4 @@ const ExpenseGroupSearchSelect = () => {
     );
 };
 
-export default ExpenseGroupSearchSelect;
+export { ExpenseGroupSearchSelect };

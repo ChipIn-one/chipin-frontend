@@ -167,10 +167,12 @@
     },
     "members": {
         "overflow": "+{{count}}",
-        "overflowLabel_one": "Ещё {{count}} участник",
-        "overflowLabel_few": "Ещё {{count}} участника",
-        "overflowLabel_many": "Ещё {{count}} участников",
-        "overflowLabel_other": "Ещё {{count}} участника"
+        "namesSeparator": ", ",
+        "stackLabel": "{{names}}",
+        "stackLabelMore_one": "{{names}} и ещё {{count}}",
+        "stackLabelMore_few": "{{names}} и ещё {{count}}",
+        "stackLabelMore_many": "{{names}} и ещё {{count}}",
+        "stackLabelMore_other": "{{names}} и ещё {{count}}"
     },
     "roles": {
         "owner": "Владелец"

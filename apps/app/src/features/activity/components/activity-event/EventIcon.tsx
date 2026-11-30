@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { ActivityEvent } from 'entities/activity';
 
-import { UserAvatar } from 'basics';
+import { Avatar } from 'basics/avatar';
 
 import { FullActivityFeedContext } from './ActivityFeedContext';
 
@@ -26,10 +26,12 @@ const ActorAvatar = ({ event, isActorInText }: ActorAvatarProps) => {
     }
 
     return (
-        <UserAvatar
+        <Avatar
             className={styles.actorAvatar}
-            size="1"
-            user={event.actorSnapshot}
+            size={24}
+            name={event.actorSnapshot.displayName}
+            src={event.actorSnapshot.picture}
+            seed={event.actorUserId}
             decorative={isActorInText}
             alt={t('event.actorAvatarLabel', { actor: event.actorSnapshot.displayName })}
             data-testid="activity-actor-avatar"
@@ -38,7 +40,7 @@ const ActorAvatar = ({ event, isActorInText }: ActorAvatarProps) => {
 };
 
 interface EventActorInlineAvatarProps {
-    event: Pick<ActivityEvent, 'actorSnapshot'>;
+    event: Pick<ActivityEvent, 'actorSnapshot' | 'actorUserId'>;
     // The event text names the actor: the avatar is decorative, so the name is not read twice.
     isActorInText?: boolean;
 }
@@ -52,9 +54,11 @@ const EventActorInlineAvatar = ({ event, isActorInText = false }: EventActorInli
     }
 
     return (
-        <UserAvatar
-            size="1"
-            user={event.actorSnapshot}
+        <Avatar
+            size={24}
+            name={event.actorSnapshot.displayName}
+            src={event.actorSnapshot.picture}
+            seed={event.actorUserId ?? undefined}
             decorative={isActorInText}
             alt={t('event.actorAvatarLabel', { actor: event.actorSnapshot.displayName })}
             data-testid="activity-inline-actor-avatar"

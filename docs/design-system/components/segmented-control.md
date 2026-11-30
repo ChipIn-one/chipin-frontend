@@ -11,7 +11,8 @@ Comp-Inputs board "SegmentedControl"): 40 high, 2-3 options.
 ## When to use
 
 - Switching between two or three views or modes of the same content ("I paid / They paid",
-  "Month / Year", a feed filter).
+  "Month / Year"). A filter of a list (debt, activity type, currency) is a
+  [FilterChip](filter-chip.md) row (#1013).
 - Four or more options become a radio list ([ListRow](list-row.md) with `RowRadio`), as the split
   method of [SplitEditor](split-editor.md).
   Group sections (Expenses, Balances, Members) are tabs, never a segmented control.

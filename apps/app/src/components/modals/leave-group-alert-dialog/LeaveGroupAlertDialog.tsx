@@ -11,7 +11,7 @@ import { toast } from 'helpers/toast';
 import { toastGroupWriteError, useLeaveGroup } from 'hooks/useGroupMutations';
 import { useSelfUser } from 'hooks/useSelfUser';
 
-import { UserAvatar } from 'basics';
+import { Avatar } from 'basics/avatar';
 import { Banner } from 'basics/banner';
 import { Select, type SelectItem } from 'basics/Select';
 
@@ -110,7 +110,13 @@ const LeaveGroupAlertDialog = ({ children, group }: Props) => {
 
                                 return (
                                     <Flex align="center" gap="2">
-                                        <UserAvatar size="1" user={member.user} decorative />
+                                        <Avatar
+                                            name={member.user.displayName}
+                                            src={member.user.picture}
+                                            seed={member.user.id}
+                                            size={24}
+                                            decorative
+                                        />
                                         {member.user.displayName}
                                     </Flex>
                                 );
@@ -124,7 +130,13 @@ const LeaveGroupAlertDialog = ({ children, group }: Props) => {
 
                                 return (
                                     <Flex align="center" gap="2">
-                                        <UserAvatar size="1" user={member.user} decorative />
+                                        <Avatar
+                                            name={member.user.displayName}
+                                            src={member.user.picture}
+                                            seed={member.user.id}
+                                            size={24}
+                                            decorative
+                                        />
                                         {member.user.displayName}
                                     </Flex>
                                 );

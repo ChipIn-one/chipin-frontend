@@ -46,3 +46,11 @@ test('shows between friends when the group name is no longer available', () => {
 
     expect(screen.getByText('event.betweenFriends')).toBeTruthy();
 });
+
+test('#1013: is the neutral Badge preset', () => {
+    render(<LedgerScopeBadge groupId="group-1" groupName="Vietnam" />);
+
+    expect(
+        screen.getByText('Vietnam').closest('[data-variant]')?.getAttribute('data-variant'),
+    ).toBe('neutral');
+});

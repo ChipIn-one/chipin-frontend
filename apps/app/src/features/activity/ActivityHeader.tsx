@@ -3,7 +3,7 @@ import { Avatar, Box, Flex, Skeleton, Text } from '@radix-ui/themes';
 import { ChartBarIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { SegmentedControl } from 'basics/SegmentedControl';
+import { FilterChip, FilterChipGroup } from 'basics/filter-chip';
 
 export type ActivityFilter = 'all' | 'expenses' | 'settlements';
 
@@ -16,7 +16,7 @@ interface Props {
 const ActivityHeader = ({ isLoading, activeFilter, onFilterChange }: Props) => {
     const { t } = useTranslation('activity');
 
-    const filterItems = [
+    const filterItems: { value: ActivityFilter; label: string }[] = [
         { value: 'all', label: t('filterAll') },
         { value: 'expenses', label: t('filterExpenses') },
         { value: 'settlements', label: t('filterSettlements') },
@@ -46,13 +46,17 @@ const ActivityHeader = ({ isLoading, activeFilter, onFilterChange }: Props) => {
 
             <Box mt="3">
                 <Skeleton loading={isLoading}>
-                    <SegmentedControl
-                        fill
-                        size="2"
-                        items={filterItems}
-                        value={activeFilter}
-                        onValueChange={value => onFilterChange(value as ActivityFilter)}
-                    />
+                    <FilterChipGroup label={t('filtersLabel')}>
+                        {filterItems.map(item => (
+                            <FilterChip
+                                key={item.value}
+                                selected={activeFilter === item.value}
+                                onClick={() => onFilterChange(item.value)}
+                            >
+                                {item.label}
+                            </FilterChip>
+                        ))}
+                    </FilterChipGroup>
                 </Skeleton>
             </Box>
         </Box>

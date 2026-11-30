@@ -2,7 +2,7 @@ import { CurrencyGroupCard } from './CurrencyGroupCard';
 import { FriendActionsDropdown } from './FriendActionsDropdown';
 import { FriendInviteEmptyState } from './FriendInviteEmptyState';
 import { FriendListItem } from './FriendListItem';
-import { FriendsFilterDropdown } from './FriendsFilterDropdown';
+import { FriendsCurrencyFilter } from './FriendsCurrencyFilter';
 import { FriendsList } from './FriendsList';
 import FriendsPageHeader from './FriendsPageHeader';
 import { FriendsSearchBar } from './FriendsSearchBar';
@@ -14,7 +14,7 @@ export {
     FriendActionsDropdown,
     FriendInviteEmptyState,
     FriendListItem,
-    FriendsFilterDropdown,
+    FriendsCurrencyFilter,
     FriendsList,
     FriendsPageHeader,
     FriendsSearchBar,

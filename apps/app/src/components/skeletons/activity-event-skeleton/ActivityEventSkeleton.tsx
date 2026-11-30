@@ -1,6 +1,8 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Badge, Card, Flex, Skeleton, Text } from '@radix-ui/themes';
+import { Avatar, Card, Flex, Skeleton, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
+
+import { Badge } from 'basics/badges';
 
 const ActivityEventSkeletonIcon = () => (
     <Skeleton>
@@ -26,9 +28,7 @@ const ActivityEventSkeleton = () => {
                                 <Skeleton>{t('activityFeed.expenseDescription')}</Skeleton>
                             </Text>
                             <Skeleton>
-                                <Badge size="1" variant="soft" color={PROP_COLOR.neutral}>
-                                    {t('activityFeed.scope')}
-                                </Badge>
+                                <Badge>{t('activityFeed.scope')}</Badge>
                             </Skeleton>
                         </Flex>
                     </Flex>

@@ -1,0 +1,38 @@
+/* AvatarStack (#1013, Comp-Lists): 6px overlap, a 2px card ring between the avatars. */
+.root {
+    --_stack-size: var(--cp-space-5);
+
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    vertical-align: middle;
+}
+
+.root[data-size='32'] {
+    --_stack-size: var(--cp-space-6);
+}
+
+.item {
+    box-shadow: 0 0 0 2px var(--cp-surface-card);
+}
+
+.item + .item {
+    margin-inline-start: calc(-1 * (var(--cp-space-1) + var(--cp-space-1) / 2));
+}
+
+.more {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--_stack-size);
+    height: var(--_stack-size);
+    border-radius: var(--cp-radius-pill);
+    background-color: var(--cp-avatar-olive-surface);
+    color: var(--cp-avatar-olive-text);
+    font-family: var(--cp-font-sans);
+    font-weight: var(--cp-font-weight-bold);
+    font-size: var(--cp-font-size-1);
+    line-height: 1;
+}

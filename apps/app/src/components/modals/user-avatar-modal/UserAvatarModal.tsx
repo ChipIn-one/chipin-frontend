@@ -14,7 +14,7 @@ import { toast } from 'helpers/toast';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { useUploadAvatar } from 'hooks/useUserMutations';
 
-import { UserAvatar } from 'basics';
+import { Avatar as ProfileAvatar } from 'basics/avatar';
 import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
 import { Sheet, StickyActionBar } from 'basics/overlays';
@@ -161,11 +161,11 @@ const UserAvatarModal = ({ children }: Props) => {
                     role="img"
                     aria-label={t('avatarModal.previewLabel')}
                 >
-                    <UserAvatar
-                        user={user ?? undefined}
+                    <ProfileAvatar
+                        name={user?.displayName}
                         src={resolvedPreviewUrl}
-                        size="8"
-                        variant="solid"
+                        seed={user?.id}
+                        size={128}
                         decorative
                     />
                 </div>
