@@ -9,6 +9,11 @@ import {
     appEnvironmentCondition,
     appEnvironmentNames,
     isAppEnvironment,
+    isSiteEnvironment,
+    SITE_ENVIRONMENTS,
+    SITE_VERCEL_PROJECT,
+    siteEnvironmentCondition,
+    siteEnvironmentNames,
 } from './deployment-environments.mjs';
 
 // chipin-frontend#801. Environment names as Vercel writes them (U+2013 EN DASH between spaces).
@@ -86,6 +91,50 @@ describe('app environment names', () => {
     });
 });
 
+// chipin-frontend#499 item 7: the site's names, used by indexnow.yml.
+describe('site environment names', () => {
+    test('are only the chipin-site-suffixed names', () => {
+        expect(SITE_VERCEL_PROJECT).toBe('chipin-site');
+        expect(SITE_ENVIRONMENTS).toEqual({
+            Production: [SITE_PRODUCTION],
+            Preview: [SITE_PREVIEW],
+        });
+        expect(Object.isFrozen(SITE_ENVIRONMENTS)).toBe(true);
+        expect(Object.isFrozen(SITE_ENVIRONMENTS.Production)).toBe(true);
+        expect(siteEnvironmentNames('Production')).toBe(SITE_ENVIRONMENTS.Production);
+        expect(() => siteEnvironmentNames('production')).toThrow(/Unknown deployment kind/u);
+    });
+
+    test.each([
+        ['Production', SITE_PRODUCTION, true],
+        ['Production', 'Production', false],
+        ['Production', APP_PRODUCTION, false],
+        ['Production', SITE_PREVIEW, false],
+        ['Production', 'Production - chipin-site', false],
+        ['Production', 'production – chipin-site', false],
+        ['Production', undefined, false],
+        ['Preview', SITE_PREVIEW, true],
+        ['Preview', 'Preview', false],
+        ['Preview', APP_PREVIEW, false],
+    ])('%s matches %j: %s', (kind, environment, expected) => {
+        expect(isSiteEnvironment(kind, environment)).toBe(expected);
+    });
+
+    test('no name belongs to both projects', () => {
+        const app = [...APP_ENVIRONMENTS.Production, ...APP_ENVIRONMENTS.Preview];
+        const site = [...SITE_ENVIRONMENTS.Production, ...SITE_ENVIRONMENTS.Preview];
+        expect(
+            app.filter(name => site.some(other => other.toLowerCase() === name.toLowerCase())),
+        ).toEqual([]);
+    });
+
+    test('the workflow condition embeds the list as JSON', () => {
+        expect(siteEnvironmentCondition('Production')).toBe(
+            `contains(fromJSON('["${SITE_PRODUCTION}"]'), github.event.deployment.environment)`,
+        );
+    });
+});
+
 describe('workflows filter the deployment environment only through the shared list', () => {
     test.each(workflowFiles)('%s has no hand-written environment comparison', name => {
         const text = readWorkflow(name);
@@ -96,7 +145,11 @@ describe('workflows filter the deployment environment only through the shared li
         expect(references).toHaveLength(conditions.length);
         for (const [, array] of conditions) {
             const names = JSON.parse(array);
-            expect([APP_ENVIRONMENTS.Production, APP_ENVIRONMENTS.Preview]).toContainEqual(names);
+            expect([
+                APP_ENVIRONMENTS.Production,
+                APP_ENVIRONMENTS.Preview,
+                SITE_ENVIRONMENTS.Production,
+            ]).toContainEqual(names);
         }
     });
 
@@ -106,15 +159,24 @@ describe('workflows filter the deployment environment only through the shared li
         );
         expect(production.sort()).toEqual([
             'forward-production-deployment.yml',
+            'indexnow.yml',
             'release-on-production.yml',
         ]);
-        for (const name of production) {
+        for (const name of production.filter(file => file !== 'indexnow.yml')) {
             const workflow = parse(readWorkflow(name));
             for (const job of Object.values(workflow.jobs)) {
                 if (typeof job.if === 'string' && job.if.includes('deployment.environment'))
                     expect(job.if).toContain(appEnvironmentCondition('Production'));
             }
         }
+    });
+
+    test('indexnow.yml uses the shared site Production condition and no app name', () => {
+        const text = readWorkflow('indexnow.yml');
+        const job = parse(text).jobs.ping;
+        expect(job.if).toContain(siteEnvironmentCondition('Production'));
+        expect([...text.matchAll(CONDITION)]).toHaveLength(1);
+        expect(text).not.toContain(appEnvironmentCondition('Production'));
     });
 });
 
@@ -127,6 +189,14 @@ describe('dry run on deployment_status payloads', () => {
         [APP_PREVIEW, false],
         [SITE_PREVIEW, false],
     ];
+
+    // The IndexNow ping runs only for the site's Production deployment (#499 item 7).
+    test.each(cases)('%s → IndexNow runs: %s', environment => {
+        const indexnow = parse(readWorkflow('indexnow.yml'));
+        expect(evaluateConditions(indexnow.jobs.ping.if, payload(environment))).toEqual([
+            environment === SITE_PRODUCTION,
+        ]);
+    });
 
     test.each(cases)('%s → release and forward run: %s', (environment, expected) => {
         const event = payload(environment);

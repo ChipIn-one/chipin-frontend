@@ -256,6 +256,41 @@ Only the app hosts are installable as the app: the site has no
 `manifest.webmanifest`, no `<link rel="manifest">` and no
 `mobile-web-app-capable` / `apple-mobile-web-app-*` metas (#758).
 
+### IndexNow (#499)
+
+`chipin.one` pings IndexNow (Bing, Yandex and the other engines that share it)
+so they discover site changes sooner; it does not change ranking.
+
+- Key: the one file `apps/site/public/206db2d02f2f52c7a8bf0f80b22a9b30.txt`;
+  its body is the key, and the site serves it at
+  `https://chipin.one/206db2d02f2f52c7a8bf0f80b22a9b30.txt`. The key is public.
+- Trigger: `.github/workflows/indexnow.yml` runs on a successful `vercel[bot]`
+  status of the site Production deployment (`Production – chipin-site`), that
+  is after a site Promote. `scripts/indexnow-ping.mjs` checks the live key
+  file, reads the URLs from `sitemap-index.xml` and POSTs them to
+  `https://api.indexnow.org/indexnow`; `200` or `202` is a green run. The run
+  uses the workflow file at the deployed SHA, so the first ping is the first
+  site Promote of a `master` build that has the workflow.
+- Today the trigger is dormant: GitHub has no deployment of `chipin-site`
+  yet (only `… – chipin-frontend`). Run it by hand after a site Promote. It
+  starts on its own once Vercel posts GitHub Deployments for `chipin-site`
+  (the owner checks that project's Git settings; nothing changes in the repo).
+- Manual run: `gh workflow run indexnow.yml`; dry run (prints the payload,
+  sends nothing): `gh workflow run indexnow.yml -f dry_run=true`.
+- Check: `curl -s https://chipin.one/206db2d02f2f52c7a8bf0f80b22a9b30.txt`
+  prints the key.
+- Key rotation: replace the file with `<new key>.txt` holding a new
+  32-character lowercase hex key (the script reads the key from the file name)
+  and Promote the site; the old key stops working once its file is gone.
+
+Crawler access: `apps/site/vercel.config.test.ts` checks that `robots.txt` and
+`apps/site/vercel.json` let `OAI-SearchBot`, `PerplexityBot`,
+`Claude-SearchBot`, `GPTBot`, `bingbot` and `Googlebot` fetch the public pages
+(no `Disallow`, no `X-Robots-Tag`, no rule on `User-Agent`). The Vercel
+Firewall (bot protection, custom rules) of `chipin-site` is dashboard config,
+not in the repository: check by hand after a Firewall change that it does not
+block or challenge those crawlers.
+
 ### Rollback of the domains
 
 The domain move is not rolled back any more: since 04-5a the app project has no
