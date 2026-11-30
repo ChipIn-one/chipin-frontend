@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Card, Flex, Heading, Text } from '@radix-ui/themes';
 import { UserPlusIcon, UsersRoundIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +7,7 @@ import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { useFriendInvite } from 'hooks/pwaHooks';
 import { useSelfUser } from 'hooks/useSelfUser';
 
+import { Button } from 'basics/buttons';
 import { Image } from 'basics/Image';
 import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
 import { OnlineOnly } from 'components/online-only';
@@ -88,21 +89,22 @@ const DashboardOnboarding = () => {
                     >
                         <CreateUpdateGroupModal type="create">
                             <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupCreate}>
-                                <Button className={styles.actionButton} type="button" size="3">
-                                    <UsersRoundIcon size={18} />
+                                <Button
+                                    className={styles.actionButton}
+                                    variant="primary"
+                                    leadingIcon={<UsersRoundIcon aria-hidden="true" />}
+                                >
                                     {t('common:buttons.createGroup')}
                                 </Button>
                             </OnlineOnly>
                         </CreateUpdateGroupModal>
                         <Button
                             className={styles.actionButton}
-                            type="button"
-                            size="3"
-                            variant="soft"
+                            variant="secondary"
+                            leadingIcon={<UserPlusIcon aria-hidden="true" />}
                             disabled={!inviteToken}
                             onClick={() => void onInviteFriend()}
                         >
-                            <UserPlusIcon size={18} />
                             {t('onboarding.actions.inviteFriend')}
                         </Button>
                     </Flex>

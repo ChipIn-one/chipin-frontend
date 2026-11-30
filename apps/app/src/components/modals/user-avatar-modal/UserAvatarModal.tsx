@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Button, Dialog, Flex, Text } from '@radix-ui/themes';
+import { Avatar, Box, Dialog, Flex, Text } from '@radix-ui/themes';
 import { ImageUpIcon } from 'lucide-react';
 import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,7 @@ import { useUploadAvatar } from 'hooks/useUserMutations';
 
 import { UserAvatar } from 'basics';
 import { Banner } from 'basics/banner';
+import { Button } from 'basics/buttons';
 import { ProgressBar } from 'basics/progress-bar/ProgressBar';
 
 import { BaseModal } from '../base-modal';
@@ -226,20 +227,14 @@ const UserAvatarModal = ({ children }: Props) => {
                     <OverlayFooter
                         cancelAction={
                             <Dialog.Close>
-                                <Button
-                                    size="3"
-                                    variant="soft"
-                                    color={PROP_COLOR.neutral}
-                                    disabled={isUploading}
-                                >
+                                <Button variant="secondary" disabled={isUploading}>
                                     {t('common:buttons.cancel')}
                                 </Button>
                             </Dialog.Close>
                         }
                         primaryAction={
                             <Button
-                                type="button"
-                                size="3"
+                                variant="primary"
                                 disabled={!selectedFile || isUploading}
                                 loading={isUploading}
                                 onClick={onUpload}

@@ -1,9 +1,11 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text, VisuallyHidden } from '@radix-ui/themes';
+import { Flex, Text, VisuallyHidden } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { useOutboxOverlay } from 'entities/ledger';
 import { useOutboxSheetStore } from 'store/outboxSheetStore';
+
+import { Button } from 'basics/buttons';
 
 /**
  * Spec 03 §3: a balance is the server's and is never recomputed here, so while unsent operations
@@ -24,10 +26,8 @@ export const OutboxBalanceCaption = () => {
                 {t('outbox.balanceExcludesPending')}
             </Text>
             <Button
-                type="button"
-                size="1"
-                variant="soft"
-                color={PROP_COLOR.warning}
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                     setIsOpen(true);
                 }}

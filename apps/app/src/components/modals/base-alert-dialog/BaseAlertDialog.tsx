@@ -1,7 +1,9 @@
-import { type ComponentProps, type MouseEvent, type ReactNode, useState } from 'react';
+import { type MouseEvent, type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { AlertDialog, Button, Flex, Text } from '@radix-ui/themes';
+import { AlertDialog, Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
+
+import { Button } from 'basics/buttons';
 
 import {
     MODAL_SIZES,
@@ -17,7 +19,8 @@ interface Props {
     title: string;
     description: string;
     actionLabel: string;
-    actionColor: ComponentProps<typeof Button>['color'];
+    /** `PROP_COLOR.danger` draws the destructive action; any other colour, the primary one. */
+    actionColor: (typeof PROP_COLOR)[keyof typeof PROP_COLOR];
     isActionDisabled?: boolean;
     isActionLoading?: boolean;
     isOpened: boolean;
@@ -102,12 +105,7 @@ const BaseAlertDialog = ({
                 <OverlayFooter
                     cancelAction={
                         <AlertDialog.Cancel>
-                            <Button
-                                size="3"
-                                variant="soft"
-                                color={PROP_COLOR.neutral}
-                                disabled={isPending}
-                            >
+                            <Button variant="secondary" disabled={isPending}>
                                 {t('buttons.cancel')}
                             </Button>
                         </AlertDialog.Cancel>
@@ -115,9 +113,9 @@ const BaseAlertDialog = ({
                     primaryAction={
                         <AlertDialog.Action>
                             <Button
-                                size="3"
-                                variant="solid"
-                                color={actionColor}
+                                variant={
+                                    actionColor === PROP_COLOR.danger ? 'destructive' : 'primary'
+                                }
                                 disabled={isPending || isActionDisabled}
                                 loading={isPending}
                                 onClick={onActionClick}

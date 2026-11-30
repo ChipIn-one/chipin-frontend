@@ -91,7 +91,9 @@ test('#1011 the action is a small tertiary button with the 44 px hit-area class,
     const retry = screen.getByRole('button', { name: 'Retry' });
     expect(retry.classList.contains(styles.action ?? '')).toBe(true);
     expect(retry.getAttribute('type')).toBe('button');
-    expect(retry.className).toContain('rt-variant-ghost');
+    // The DS Button (#1035): sm tertiary; its sm size carries the 44 px hit area.
+    expect(retry.getAttribute('data-variant')).toBe('tertiary');
+    expect(retry.getAttribute('data-size')).toBe('sm');
     expect(retry.closest('[data-banner-action]')).not.toBeNull();
     // The action slot is the last child, after the text.
     expect(screen.getByRole('alert').lastElementChild?.contains(retry)).toBe(true);

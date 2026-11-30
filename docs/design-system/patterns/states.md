@@ -59,10 +59,10 @@ in order: loading -> skeleton, first load failed -> error with Retry, offline wi
 
 - A failed first load renders in place of the content: `LoadErrorEmptyState`
   (`basics/empty-states`), an `EmptyState` with a `RefreshCwIcon`, the block's error title and
-  description from i18n, and a `soft` Retry button (`activity:retryAction`, also reused by the
-  group page) that calls `onRetry` to refetch. The Friends page uses it; `ActivityList` still
+  description from i18n, and a DS `Button` `secondary` `sm` Retry with a `RefreshCwIcon`
+  (`activity:retryAction`, also reused by the group page) that calls `onRetry` to refetch. The Friends page uses it; `ActivityList` still
   renders the same card inline and moves to the variant when touched.
-- A failed next page keeps the loaded list and shows a small `soft` Retry button below it
+- A failed next page keeps the loaded list and shows a `secondary` `sm` Retry button below it
   (`ActivityList`, `GroupTabsContent`).
 - Whole-app failures are not screen states: a route render or loader error goes to
   `RouteErrorView` (every route's `errorElement`), a crash outside the router to

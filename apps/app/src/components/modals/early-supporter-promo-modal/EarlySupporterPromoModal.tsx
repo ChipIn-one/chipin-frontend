@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Badge, Button, Flex, Heading, Text } from '@radix-ui/themes';
+import { Avatar, Badge, Flex, Heading, Text } from '@radix-ui/themes';
 import { Clock3Icon, CrownIcon, SparklesIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +9,8 @@ import { usePremiumPromo } from 'hooks/useKnownUsers';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { useAuthStore } from 'store/authStore';
 import { useConnectivityStore } from 'store/connectivityStore';
+
+import { Button } from 'basics/buttons';
 
 import { BaseModal } from '../base-modal';
 import { MODAL_SIZES, OverlayBody, OverlayFooter } from '../components';
@@ -65,12 +67,7 @@ const EarlySupporterPromoModal = () => {
     };
 
     const thankYouAction = (
-        <Button
-            size="3"
-            color={PROP_COLOR.warning}
-            highContrast
-            onClick={() => onOpenChange(false)}
-        >
+        <Button variant="primary" onClick={() => onOpenChange(false)}>
             {t('promo.button')}
         </Button>
     );

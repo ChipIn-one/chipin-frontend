@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Button, Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Avatar, Box, Card, Flex, Heading, Text } from '@radix-ui/themes';
 import { LinkIcon, type LucideIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
@@ -7,6 +7,7 @@ import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { useIsMobile } from 'hooks/common';
 import type { InviteConfirmationStatus } from 'hooks/useInviteConfirmation';
 
+import { Button } from 'basics/buttons';
 import { ResultScreen } from 'basics/result-screen';
 import { OnlineOnly } from 'components/online-only';
 
@@ -62,7 +63,7 @@ const InviteJoinConfirmation = ({
     const isInvalid = status === 'invalid';
     const isError = status === 'error';
     const { Icon, color: iconColor } = ICON_TILES[variant];
-    const buttonSize = isMobile ? '3' : '2';
+    const buttonSize = isMobile ? 'md' : 'sm';
 
     // An invalid or expired invite is a result screen (#1011): a danger tile, one way home.
     if (isInvalid) {
@@ -73,7 +74,7 @@ const InviteJoinConfirmation = ({
                 title={invalidTitle}
                 description={invalidDescription}
                 action={
-                    <Button type="button" size="4" onClick={onCancel}>
+                    <Button variant="primary" fullWidth onClick={onCancel}>
                         {goHomeLabel}
                     </Button>
                 }
@@ -116,19 +117,13 @@ const InviteJoinConfirmation = ({
             wrap={isMobile ? 'nowrap' : 'wrap'}
             data-invite-join-actions
         >
-            <Button
-                type="button"
-                size={buttonSize}
-                variant="soft"
-                color={PROP_COLOR.neutral}
-                onClick={onCancel}
-            >
+            <Button variant="secondary" size={buttonSize} onClick={onCancel}>
                 {isError ? goHomeLabel : cancelLabel}
             </Button>
             <OnlineOnly action={ONLINE_ONLY_ACTIONS.inviteAccept} isFullWidth={isMobile}>
                 <Box width={isMobile ? '100%' : undefined} asChild>
                     <Button
-                        type="button"
+                        variant="primary"
                         size={buttonSize}
                         loading={status === 'joining' || status === 'waiting'}
                         onClick={onConfirm}

@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import {
     ArrowDownLeftIcon,
     ArrowUpRightIcon,
@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { legacyAmountFromMoney } from 'entities/balance';
 
 import { Amount, UserAvatar } from 'basics';
+import { Button } from 'basics/buttons';
 
 import type { DebtOption } from '../internal';
 
@@ -59,10 +60,8 @@ const DebtSection = ({ debts, isExpanded, isUserOwing, onToggle, onSelect }: Pro
                 <Button
                     key={`${debt.user.id}-${debt.balance.net.currency}`}
                     className={styles.debtButton}
-                    type="button"
-                    size="3"
-                    variant="soft"
-                    color={PROP_COLOR.neutral}
+                    variant="secondary"
+                    fullWidth
                     onClick={() => onSelect(debt)}
                 >
                     <Flex align="center" justify="between" gap="3" width="100%">
@@ -90,17 +89,20 @@ const DebtSection = ({ debts, isExpanded, isUserOwing, onToggle, onSelect }: Pro
 
             {hasCollapsibleDebts && (
                 <Button
-                    className={styles.showMoreButton}
-                    type="button"
-                    size="4"
-                    variant="soft"
-                    color={color}
+                    variant="secondary"
+                    fullWidth
+                    leadingIcon={
+                        isExpanded ? (
+                            <ChevronUpIcon aria-hidden="true" />
+                        ) : (
+                            <ChevronDownIcon aria-hidden="true" />
+                        )
+                    }
                     onClick={onToggle}
                 >
                     {isExpanded
                         ? t('group:page.settleUp.showLess')
                         : t('group:page.settleUp.showMore', { count: hiddenDebtCount })}
-                    {isExpanded ? <ChevronUpIcon size={18} /> : <ChevronDownIcon size={18} />}
                 </Button>
             )}
         </Flex>

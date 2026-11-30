@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Card, Flex, Text } from '@radix-ui/themes';
+import { Card, Flex, Text } from '@radix-ui/themes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -15,6 +15,7 @@ import {
 import { toast } from 'helpers/toast';
 import type { Money } from 'shared/money';
 
+import { Button } from 'basics/buttons';
 import { Amount } from 'basics/numbers';
 import { BaseAlertDialog } from 'components/modals';
 
@@ -53,7 +54,7 @@ const CancelOperation = ({ item }: { item: Item }) => {
             isOpened={isOpened}
             setIsOpened={setIsOpened}
             triggerElement={
-                <Button type="button" size="1" variant="soft" color={PROP_COLOR.danger}>
+                <Button variant="tertiary" size="sm">
                     {t('outbox.cancel')}
                 </Button>
             }
@@ -94,9 +95,8 @@ const RetryOperation = ({ item }: { item: FailedOutboxItem }) => {
 
     return (
         <Button
-            type="button"
-            size="1"
-            variant="soft"
+            variant="secondary"
+            size="sm"
             loading={isRequesting}
             disabled={isRequesting}
             onClick={onRetry}

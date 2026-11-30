@@ -1,36 +1,33 @@
-import {
-    type ComponentPropsWithoutRef,
-    type ComponentRef,
-    forwardRef,
-    type ReactNode,
-} from 'react';
+import { type ComponentPropsWithoutRef, forwardRef, type ReactNode } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { ChevronDownIcon } from 'lucide-react';
 
 import { cx } from 'helpers/cx';
 
+import { Button } from 'basics/buttons';
+
 import styles from './ExpenseSearchSelectContent.module.css';
 
-interface Props extends Omit<ComponentPropsWithoutRef<typeof Button>, 'children' | 'value'> {
+interface Props extends Omit<
+    ComponentPropsWithoutRef<typeof Button>,
+    'children' | 'value' | 'variant'
+> {
     icon?: ReactNode;
     title: string;
     value: string;
     isLoading?: boolean;
 }
 
-const ExpenseSearchSelectContent = forwardRef<ComponentRef<typeof Button>, Props>(
+const ExpenseSearchSelectContent = forwardRef<HTMLButtonElement, Props>(
     ({ icon, title, value, isLoading = false, className, ...triggerProps }, ref) => {
         return (
             <Button
                 {...triggerProps}
                 ref={ref}
                 className={cx(styles.root, className)}
-                type="button"
-                variant="surface"
-                color={PROP_COLOR.neutral}
-                size="3"
-                radius="large"
+                variant="secondary"
+                fullWidth
                 loading={isLoading}
             >
                 <Flex align="center" gap="3" width="100%" minWidth="0">

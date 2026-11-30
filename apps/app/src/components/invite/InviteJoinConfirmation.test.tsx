@@ -84,7 +84,7 @@ test('#971 on a phone the screen has no card, full-size actions and the primary 
     expect(buttonNames()).toEqual([LABELS.cancelLabel, LABELS.confirmLabel]);
     expect(actions(container).classList.contains('rt-r-fd-column-reverse')).toBe(true);
     for (const button of screen.getAllByRole('button')) {
-        expect(button.classList.contains('rt-r-size-3')).toBe(true);
+        expect(button.dataset.size).toBe('md');
     }
 });
 
@@ -96,7 +96,7 @@ test('#971 from sm the screen keeps the card with Cancel, then Join at the end',
     expect(buttonNames()).toEqual([LABELS.cancelLabel, LABELS.confirmLabel]);
     expect(actions(container).classList.contains('rt-r-fd-row')).toBe(true);
     for (const button of screen.getAllByRole('button')) {
-        expect(button.classList.contains('rt-r-size-2')).toBe(true);
+        expect(button.dataset.size).toBe('sm');
     }
 });
 

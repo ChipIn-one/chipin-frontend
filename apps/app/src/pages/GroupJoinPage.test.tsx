@@ -306,7 +306,7 @@ test('releases the loading state but does not navigate after the auth session ch
         })
         .then(() =>
             waitFor(() => {
-                expect(joinButton().hasAttribute('disabled')).toBe(false);
+                expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
             }),
         )
         .then(() => {
@@ -335,7 +335,7 @@ test('opening another invite on the same page starts from the ready screen', () 
         .then(() => {
             expect(currentRoute()).toBe(`${ROUTES.GROUP_JOIN}/${OTHER_INVITE_TOKEN}`);
             expect(screen.getByRole('heading', { name: i18n.t('group:join.title') })).toBeTruthy();
-            expect(joinButton().hasAttribute('disabled')).toBe(false);
+            expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
         });
 });
 
@@ -407,15 +407,17 @@ test('GRP-030 the join button waits for the session, then joins', async () => {
 
     const { rerender } = render(renderOnClient(createTestQueryClient(), 'anonymous'));
 
-    // The regression guard is `disabled`: on master the button was enabled, and the click was
-    // refused before any request, so the no-request check below passes there too.
-    expect(joinButton().hasAttribute('disabled')).toBe(true);
+    // The regression guard is the busy, `aria-disabled` state: on master the button was enabled,
+    // and the click was refused before any request, so the no-request check below passes there
+    // too. A loading DS Button keeps the focus, so it is `aria-disabled`, not natively disabled.
+    expect(joinButton().getAttribute('aria-disabled')).toBe('true');
+    expect(joinButton().getAttribute('aria-busy')).toBe('true');
     await user.click(joinButton());
     expect(mocks.joinGroup).not.toHaveBeenCalled();
 
     rerender(renderOnClient(userClient, 'user-1'));
 
-    expect(joinButton().hasAttribute('disabled')).toBe(false);
+    expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
     await user.click(joinButton());
     await waitFor(() => {
         expect(currentRoute()).toBe(`${ROUTES.GROUP}/group-1`);

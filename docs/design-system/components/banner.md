@@ -37,9 +37,10 @@ Source: [`basics/banner/Banner.tsx`](../../../apps/app/src/basics/banner/Banner.
 | `long`     | `boolean`                                      | `false`                         | 3+ lines: the icon stays on the first line           |
 | `role`     | `'status' \| 'alert' \| 'none'`                | `alert` for danger, else status | `none`: a static notice without a live region        |
 
-`BannerAction` takes the Radix `Button` props except `size`, `variant` and `color`: a small (36 px)
-tertiary button (ghost, high-contrast neutral, underlined) with a 44 px hit area; `asChild` for a
-link.
+`BannerAction` is the DS [`Button`](button.md) (#1035) `variant="tertiary"` `size="sm"`: it takes the
+`Button` props except `size`, `variant` and `fullWidth` (`leadingIcon`, `loading`, `disabled`,
+`asChild` for a link). 36 px high with the Button's 44 px hit area; the label is
+`--cp-text-primary`, underlined, not the accent.
 
 ## Layout and states
 
@@ -47,7 +48,7 @@ link.
   `label` title.
 - 1-2 lines: the icon and the action are vertically centred on the text block. `long` (3+ lines):
   the icon is on the first line; the action stays centred.
-- The action's loading state is the Radix `loading` prop (offline Retry while `/health` runs).
+- The action's loading state is the Button `loading` prop (offline Retry while `/health` runs).
 
 ## Accessibility and i18n
 

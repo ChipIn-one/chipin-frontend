@@ -1,5 +1,4 @@
-/* Doubled to beat the Radix Button alignment (app CSS loads before Radix). */
+/* Doubled to beat the DS Button centring (`fullWidth` sets the width). */
 .labeledTrigger.labeledTrigger {
-    width: 100%;
     justify-content: flex-start;
 }

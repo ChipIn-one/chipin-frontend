@@ -1,6 +1,4 @@
 import { useId, useRef, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { toast } from 'helpers/toast';
@@ -9,6 +7,7 @@ import { useSelfUser } from 'hooks/useSelfUser';
 import { minorUnits, moneyLedgerText } from 'shared/money';
 
 import { Banner } from 'basics/banner';
+import { Button } from 'basics/buttons';
 import type { SelectItem } from 'basics/Select';
 
 import { OverlayBody, OverlayFooter } from '../../components';
@@ -143,21 +142,13 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
 
             <OverlayFooter
                 cancelAction={
-                    <Button
-                        type="button"
-                        size="4"
-                        variant="soft"
-                        color={PROP_COLOR.neutral}
-                        onClick={onClose}
-                    >
+                    <Button variant="secondary" onClick={onClose}>
                         {t('common:buttons.cancel')}
                     </Button>
                 }
                 primaryAction={
                     <Button
-                        type="button"
-                        size="4"
-                        color={PROP_COLOR.accent}
+                        variant="primary"
                         disabled={!draft || isSubmitting || isSubmitPending}
                         loading={isSubmitting || isSubmitPending}
                         onClick={onFormSubmit}

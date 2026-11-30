@@ -47,7 +47,9 @@ test('leaves for Google sign-in once and keeps the button busy while the page un
         .click(button)
         .then(() => {
             expect(assign).toHaveBeenCalledOnce();
-            expect(button.disabled).toBe(true);
+            // Busy keeps the focus: aria-disabled, not a native disabled.
+            expect(button.getAttribute('aria-disabled')).toBe('true');
+            expect(button.getAttribute('aria-busy')).toBe('true');
 
             return user.click(button);
         })

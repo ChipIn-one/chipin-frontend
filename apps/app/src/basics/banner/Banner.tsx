@@ -1,5 +1,3 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button } from '@radix-ui/themes';
 import {
     CircleAlertIcon,
     CircleCheckIcon,
@@ -7,7 +5,9 @@ import {
     type LucideIcon,
     TriangleAlertIcon,
 } from 'lucide-react';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+
+import { Button, type ButtonProps } from 'basics/buttons';
 
 import styles from './Banner.module.css';
 
@@ -75,18 +75,17 @@ const Banner = ({ variant, children, title, icon, action, long = false, role }: 
     );
 };
 
-type BannerActionProps = Omit<ComponentProps<typeof Button>, 'size' | 'variant' | 'color'>;
+type BannerActionProps = Omit<ButtonProps, 'size' | 'variant' | 'fullWidth'>;
 
-/** The small (36) tertiary Banner button with a 44 px hit area; `asChild` for a link. */
-const BannerAction = ({ className, type, asChild, ...props }: BannerActionProps) => (
+/**
+ * The DS `Button` (#1035) as the Banner action: sm (36) tertiary, with the Button's 44 px hit
+ * area; `asChild` for a link. The label is the text colour, underlined (#1011), not the accent.
+ */
+const BannerAction = ({ className, ...props }: BannerActionProps) => (
     <Button
         {...props}
-        asChild={asChild}
-        type={asChild ? undefined : (type ?? 'button')}
-        size="2"
-        variant="ghost"
-        color={PROP_COLOR.neutral}
-        highContrast
+        variant="tertiary"
+        size="sm"
         className={[styles.action, className].filter(Boolean).join(' ')}
     />
 );

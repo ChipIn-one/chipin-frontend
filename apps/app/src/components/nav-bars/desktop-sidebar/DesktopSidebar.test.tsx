@@ -123,6 +123,28 @@ test('renders Group branding for a non-admin with stale Solo state', () => {
     expect(screen.queryByRole('switch', { name: 'Group mode' })).toBeNull();
 });
 
+test.each([APP_MODES.GROUP, APP_MODES.SOLO])(
+    'renders the same profile button, without a mode variant, in %s mode (#1035)',
+    appMode => {
+        useUiPrefsStore.setState({ appMode });
+        seedSelfUser({ ...user, role: 'ADMIN' });
+
+        render(
+            <MemoryRouter initialEntries={['/dashboard']}>
+                <Theme>
+                    <DesktopSidebar />
+                </Theme>
+            </MemoryRouter>,
+        );
+
+        const profileButton = screen.getByRole('button', { name: /Alex.*user@example\.com/i });
+
+        expect(profileButton.dataset.variant).toBe('secondary');
+        expect(profileButton.closest('[data-solo-mode]')).toBeNull();
+        expect(profileButton.className).not.toMatch(/solo/i);
+    },
+);
+
 test('shows the developer menu for an admin', () => {
     seedSelfUser({ ...user, role: 'ADMIN' });
 

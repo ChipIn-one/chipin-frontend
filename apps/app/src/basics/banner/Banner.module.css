@@ -80,20 +80,11 @@
     color: var(--cp-status-success-text);
 }
 
-/* The small (36) tertiary action: doubled to beat the Radix ghost Button size, margin and colour
-   (app CSS loads before Radix). The ::after strip makes the hit area 44 px high. */
-.action.action {
-    position: relative;
-    height: var(--cp-control-height-sm);
-    margin: 0;
+/* The DS sm tertiary Button (36, 44 px hit area from the Button) in the text colour, underlined
+   (#1011): the accent label would not read on every status surface. Raised above the Button's
+   `.root[data-variant]` colour, whatever order the two modules load in. */
+.action.action[data-variant] {
     color: var(--cp-text-primary);
-    font: var(--cp-type-label);
     text-decoration: underline;
     text-underline-offset: 3px;
-}
-
-.action.action::after {
-    position: absolute;
-    inset: calc((var(--cp-control-height-sm) - var(--cp-touch-target)) / 2) 0;
-    content: '';
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Text } from '@radix-ui/themes';
+import { Box, Text } from '@radix-ui/themes';
 import { RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -12,6 +12,7 @@ import {
     waitForWaitingWorker,
 } from 'helpers/appUpdate';
 
+import { Button } from 'basics/buttons';
 import { ResultScreen } from 'basics/result-screen';
 
 import { UPDATE_REQUIRED_WAIT_MS, useIsUpdateRequired } from './updateRequired';
@@ -70,8 +71,8 @@ const UpdateRequiredView = () => {
                 description={t('updateRequired.description')}
                 action={
                     <Button
-                        size="4"
-                        color={PROP_COLOR.accent}
+                        variant="primary"
+                        fullWidth
                         disabled={status === 'checking'}
                         onClick={onUpdate}
                     >

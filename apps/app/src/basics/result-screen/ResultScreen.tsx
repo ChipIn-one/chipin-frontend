@@ -17,7 +17,7 @@ interface Props {
     tone?: ResultScreenTone;
     title: string;
     description: string;
-    /** The one primary action (an existing `Button`), shown full width. */
+    /** The one primary action: the DS `Button` `variant="primary"` `fullWidth` (#1035). */
     action: ReactNode;
     /** An optional live line under the action (a failed retry). */
     footer?: ReactNode;

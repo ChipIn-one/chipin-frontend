@@ -95,7 +95,7 @@ const COLOR_LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklch|oklab
 const RGBA = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/g;
 // Tokens that are not colors; every other `--cp-*` is a color role.
 const NON_COLOR =
-    /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing|opacity)-|gutter$|touch-target$|(?:control|row|bar)-height|focus-ring-(?:width|offset|offset-inset)$)/;
+    /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing|opacity)-|gutter$|touch-target$|(?:control|row|bar)-height|fab-size$|focus-ring-(?:width|offset|offset-inset)$)/;
 // The component block holds only these tokens (one component each); the roles block none.
 const COMPONENT_TOKEN =
     /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|avatar-placeholder-|auth-illustration-glow$)/;
@@ -1101,7 +1101,17 @@ describe('5. contrast of the #1034 roles (light and dark, on page and card)', ()
                 colorString(TOKENS_CSS, theme, '--cp-surface-page'),
             );
         }
-        const pairs = ['--cp-fill-secondary', '--cp-fill-secondary-hover'].map(fill => ({
+        const fills = [
+            '--cp-fill-secondary',
+            '--cp-fill-secondary-hover',
+            '--cp-fill-secondary-pressed',
+        ];
+        // Rest, hover and pressed of the secondary button are three different fills (#1035).
+        for (const theme of THEMES) {
+            const colors = fills.map(fill => colorString(TOKENS_CSS, theme, fill));
+            expect(new Set(colors).size, theme).toBe(fills.length);
+        }
+        const pairs = fills.map(fill => ({
             fg: '--cp-text-primary',
             on: [fill],
             min: TEXT,

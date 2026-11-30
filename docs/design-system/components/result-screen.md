@@ -27,18 +27,18 @@ line of `body-sm` secondary text and one full-width primary action.
 
 Source: [`basics/result-screen/ResultScreen.tsx`](../../../apps/app/src/basics/result-screen/ResultScreen.tsx).
 
-| Prop                               | Type                       | Default     | Description                                                |
-| ---------------------------------- | -------------------------- | ----------- | ---------------------------------------------------------- |
-| `icon`                             | `LucideIcon`               | required    | 40 px icon in the decorative tile                          |
-| `tone`                             | `'neutral' \| 'danger'`    | `'neutral'` | Neutral fill tile, or the danger status surface            |
-| `title`                            | `string`                   | required    | The `h1` (`title-2`)                                       |
-| `description`                      | `string`                   | required    | One line, `body-sm` secondary                              |
-| `action`                           | `ReactNode`                | required    | The one primary: an existing `Button`, full width          |
-| `footer`                           | `ReactNode`                | —           | A live line under the action (a failed retry)              |
-| `as`                               | `'main' \| 'div'`          | `'div'`     | `main` when it is the whole page                           |
-| `role`                             | `'alert' \| 'alertdialog'` | —           | With a role it is labelled by its title and line           |
-| `fullHeight`                       | `boolean`                  | `false`     | Fill the viewport (blocking screens) instead of the layout |
-| `renderTitle`, `renderDescription` | `(props) => ReactNode`     | —           | A dialog renders `Dialog.Title` / `Dialog.Description`     |
+| Prop                               | Type                       | Default     | Description                                                    |
+| ---------------------------------- | -------------------------- | ----------- | -------------------------------------------------------------- |
+| `icon`                             | `LucideIcon`               | required    | 40 px icon in the decorative tile                              |
+| `tone`                             | `'neutral' \| 'danger'`    | `'neutral'` | Neutral fill tile, or the danger status surface                |
+| `title`                            | `string`                   | required    | The `h1` (`title-2`)                                           |
+| `description`                      | `string`                   | required    | One line, `body-sm` secondary                                  |
+| `action`                           | `ReactNode`                | required    | The one primary: the DS `Button` `primary` `fullWidth` (md 48) |
+| `footer`                           | `ReactNode`                | —           | A live line under the action (a failed retry)                  |
+| `as`                               | `'main' \| 'div'`          | `'div'`     | `main` when it is the whole page                               |
+| `role`                             | `'alert' \| 'alertdialog'` | —           | With a role it is labelled by its title and line               |
+| `fullHeight`                       | `boolean`                  | `false`     | Fill the viewport (blocking screens) instead of the layout     |
+| `renderTitle`, `renderDescription` | `(props) => ReactNode`     | —           | A dialog renders `Dialog.Title` / `Dialog.Description`         |
 
 Plain elements and a CSS Module only (no Radix primitives inside), so the global crash fallback can
 render it outside the Radix theme with a native button.
@@ -59,9 +59,9 @@ render it outside the Radix theme with a native button.
     title={t('page404.title')}
     description={t('page404.subtitle')}
     action={
-        <NavButton to={ROUTES.DASHBOARD} size="4" variant="solid">
-            {t('page404.goHome')}
-        </NavButton>
+        <Button variant="primary" fullWidth asChild>
+            <Link to={ROUTES.DASHBOARD}>{t('page404.goHome')}</Link>
+        </Button>
     }
 />
 ```

@@ -65,8 +65,10 @@ const InAppBrowserNotice = ({ inAppBrowser }: Props) => {
                             <a href={intentUrl}>{t('inAppBrowser.openInChrome')}</a>
                         </BannerAction>
                     ) : null}
-                    <BannerAction onClick={handleCopy}>
-                        <CopyIcon size={16} aria-hidden="true" />
+                    <BannerAction
+                        leadingIcon={<CopyIcon aria-hidden="true" />}
+                        onClick={handleCopy}
+                    >
                         {t('inAppBrowser.copyLink')}
                     </BannerAction>
                 </Flex>

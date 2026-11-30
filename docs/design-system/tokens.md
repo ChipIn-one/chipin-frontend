@@ -71,6 +71,7 @@ three media blocks (DECISIONS D36, D37).
 | States    | `--cp-opacity-disabled` (0.4), `--cp-focus-ring-offset-inset` (-2px)                                               | A disabled control = its real fill and label at 40 % (T5); the focus ring inside a list                     |
 | Layout    | `--cp-gutter` (16px, 24px from sm), `--cp-width-narrow` 360, `-form` 480, `-content` 560, `-shell`                 | Page side padding; max widths; `-shell` = desktop shell                                                     |
 | Layout    | `--cp-touch-target` (44px)                                                                                         | Minimum hit area                                                                                            |
+| Layout    | `--cp-fab-size` (56px)                                                                                             | The FAB (#1035)                                                                                             |
 | Radius    | `--cp-radius-control` (3), `--cp-radius-card` (4), `--cp-radius-sheet` (5)                                         | Inputs and buttons; cards; sheets and dialogs                                                               |
 | Elevation | `--cp-elevation-0` (none), `-1`, `-2`, `-3`                                                                        | Flat (cards use a border); raised; popover; modal                                                           |
 | Icons     | `--cp-icon-sm` 16, `-md` 20, `-lg` 24, `-tile` 32, `-hero` 48                                                      | Icon sizes; `ICON_SIZE` for the lucide `size` prop                                                          |
@@ -109,7 +110,7 @@ unavailable dialog, takes `--cp-elevation-3`). `BREAKPOINTS` in `theme.ts` are t
 | Text     | `--cp-text-primary`, `-secondary`, `-muted`, `-placeholder`, `-inverse`                                                                                                             | Text by emphasis; field placeholder; text on a solid fill         |
 | Surfaces | `--cp-surface-page`, `-card`, `-inverse`; `--cp-surface-base`, `-subtle`, `-muted`                                                                                                  | Grey page, white grouped lists (T3); toast; panel backgrounds     |
 | Borders  | `--cp-border-default`, `-strong`, `-translucent`, `-translucent-strong`, `-brand`, `-control`, `-field`                                                                             | Dividers and outlines; checkbox/radio/switch and field (T10)      |
-| Fills    | `--cp-fill-hover`, `-pressed`, `-secondary`, `-secondary-hover`, `-scrim`                                                                                                           | Hover/press (also tertiary); secondary fill (T5b); scrim          |
+| Fills    | `--cp-fill-hover`, `-pressed`, `-secondary`, `-secondary-hover`, `-secondary-pressed`, `-scrim`                                                                                     | Hover/press (also tertiary); secondary fill (T5b); scrim          |
 | Accent   | `--cp-accent-solid`, `-solid-hover`, `-solid-pressed`, `-on-solid`, `-text`, `-surface`, `-surface-strong`, `-surface-subtle`, `-surface-subtle-hover`, `-border`, `-border-subtle` | Primary fill and its label (T1); grass text; selected items (D36) |
 | Success  | `--cp-status-success-text`, `-success-surface`, `-success-border`, `-success-badge-text`                                                                                            | Green feedback                                                    |
 | Danger   | `--cp-status-danger-solid`, `-danger-solid-hover`, `-danger-solid-pressed`, `-danger-on-solid`, `-danger-text`, `-danger-surface`, `-danger-border`, `-danger-badge-text`           | Red feedback; the destructive fill and its label (T2)             |
@@ -130,7 +131,7 @@ Values by theme (light / dark). The dark value comes from the override block whe
 | `--cp-accent-solid`, `-hover`, `-pressed`                              | grass-11, +10 % black, +20 % black                            | grass-9, grass-10, +15 % black                           |
 | `--cp-accent-on-solid`, `--cp-status-danger-on-solid`                  | `--cp-text-inverse` (olive-1)                                 | `--cp-text-inverse` (olive-1)                            |
 | `--cp-status-danger-solid`, `-hover`, `-pressed`                       | red-11, +10 % black, +20 % black                              | red-10, red-11, red-9                                    |
-| `--cp-fill-secondary`, `-hover`                                        | olive-a4, olive-a5                                            | olive-a4, olive-a5                                       |
+| `--cp-fill-secondary`, `-hover`, `-pressed`                            | olive-a4, olive-a5, olive-a6                                  | olive-a4, olive-a5, olive-a6                             |
 | `--cp-fill-hover`, `-pressed` (tertiary hover/pressed)                 | olive-a2, olive-a3                                            | olive-a2, olive-a3                                       |
 | `--cp-focus-ring` (2 px, offset 2 px, inset -2 px)                     | grass-11                                                      | grass-a8                                                 |
 | `--cp-border-control`, `--cp-border-field`                             | olive-10                                                      | olive-9                                                  |
@@ -158,6 +159,7 @@ card olive-2; alpha steps composited over the surface):
 | T3     | `--cp-surface-card` vs `--cp-surface-page`                              | 1.11       |            | 1.06      |           |
 | T5b    | `--cp-text-primary` on `--cp-fill-secondary`                            | 11.82      | 13.13      | 12.40     | 11.36     |
 | T5b    | on `--cp-fill-secondary-hover`                                          | 11.06      | 12.27      | 11.25     | 10.29     |
+| T5b    | on `--cp-fill-secondary-pressed` (#1035)                                | 10.27      | 11.38      | 9.85      | 9.01      |
 | T9     | `--cp-focus-ring` (3:1)                                                 | 4.46       | 4.97       | 3.62      | 3.59      |
 | T10    | `--cp-border-control` / `-field` (3:1)                                  | 3.36       | 3.75       | 3.67      | 3.44      |
 | F12    | `--cp-accent-text` (tertiary, link)                                     | 5.73       | 6.38       | 9.89      | 9.29      |

@@ -1,11 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Button, Flex, Skeleton, Text } from '@radix-ui/themes';
+import { Avatar, Flex, Skeleton, Text } from '@radix-ui/themes';
 import { PlusIcon, UsersIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 
+import { Button } from 'basics/buttons';
 import { OnlineOnly } from 'components/online-only';
 
 import { CreateUpdateGroupModal } from './modals';
@@ -35,8 +36,12 @@ const GroupsSectionHeader = ({ label, isLoading = false, ...flexProps }: Props) 
 
             <CreateUpdateGroupModal type="create">
                 <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupCreate}>
-                    <Button size="2" variant="soft" loading={isLoading}>
-                        <PlusIcon size={16} />
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<PlusIcon aria-hidden="true" />}
+                        loading={isLoading}
+                    >
                         {t('common:buttons.create')}
                     </Button>
                 </OnlineOnly>

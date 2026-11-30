@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Dialog, Flex } from '@radix-ui/themes';
+import { Dialog, Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
@@ -8,6 +7,8 @@ import type { Group } from 'entities/groups';
 import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
 import { toastGroupWriteError, useCreateGroup, useUploadGroupCover } from 'hooks/useGroupMutations';
+
+import { Button } from 'basics/buttons';
 
 import { OverlayBody, OverlayFooter } from '../../../components';
 import { useGroupCoverDraft } from '../../internal';
@@ -125,20 +126,14 @@ const CreateGroupForm = ({ onClose }: Props) => {
             <OverlayFooter
                 cancelAction={
                     <Dialog.Close>
-                        <Button
-                            size="3"
-                            variant="soft"
-                            color={PROP_COLOR.neutral}
-                            disabled={isSaving}
-                        >
+                        <Button variant="secondary" disabled={isSaving}>
                             {t('common:buttons.cancel')}
                         </Button>
                     </Dialog.Close>
                 }
                 primaryAction={
                     <Button
-                        size="3"
-                        variant="solid"
+                        variant="primary"
                         disabled={!inputName.trim() || coverValidationError !== null || isSaving}
                         loading={isSaving}
                         onClick={onClickSave}

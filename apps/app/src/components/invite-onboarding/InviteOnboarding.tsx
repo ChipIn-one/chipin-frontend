@@ -1,10 +1,11 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Card, Flex, Heading, Text } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { UseInviteResult } from 'hooks/pwaHooks';
 
+import { Button } from 'basics/buttons';
 import { InviteActionRows } from 'components/invite';
 
 import InviteIllustrationAsset from 'assets/group-invite-empty-state.webp';
@@ -48,14 +49,11 @@ const InviteOnboarding = ({ invite }: Props) => {
                     </Flex>
 
                     <Button
-                        className={styles.inviteButton}
-                        type="button"
-                        size="3"
-                        color={PROP_COLOR.accent}
-                        radius="full"
+                        variant="primary"
+                        fullWidth
+                        leadingIcon={<UserPlusIcon aria-hidden="true" />}
                         onClick={() => void onInviteFriends()}
                     >
-                        <UserPlusIcon size={18} />
                         {t('page.expenses.inviteAction')}
                     </Button>
                 </Flex>

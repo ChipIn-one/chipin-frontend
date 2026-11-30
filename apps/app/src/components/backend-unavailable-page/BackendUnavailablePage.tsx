@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Dialog } from '@radix-ui/themes';
+import { Dialog } from '@radix-ui/themes';
 import { CloudOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useConnectivityStore } from 'store/connectivityStore';
 
+import { Button } from 'basics/buttons';
 import { ResultScreen } from 'basics/result-screen';
 
 import styles from './BackendUnavailablePage.module.css';
@@ -70,11 +71,9 @@ const BackendUnavailablePage = () => {
                     )}
                     action={
                         <Button
-                            type="button"
-                            size="4"
-                            disabled={isChecking}
+                            variant="primary"
+                            fullWidth
                             loading={isChecking}
-                            aria-busy={isChecking}
                             onClick={onTryAgain}
                         >
                             {t('backendUnavailable.tryAgain')}

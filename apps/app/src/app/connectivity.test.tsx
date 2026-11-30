@@ -3,7 +3,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { requireSession } from 'app/auth/requireSession';
@@ -67,11 +67,13 @@ const answer = (stats: () => Response, health: () => Response) => {
 
 const renderApp = () =>
     render(
-        <BackendUnavailableGate>
-            <InternalPageLayout>
-                <p>{PAGE_CONTENT}</p>
-            </InternalPageLayout>
-        </BackendUnavailableGate>,
+        <MemoryRouter>
+            <BackendUnavailableGate>
+                <InternalPageLayout>
+                    <p>{PAGE_CONTENT}</p>
+                </InternalPageLayout>
+            </BackendUnavailableGate>
+        </MemoryRouter>,
     );
 
 const requestStats = () => act(() => publicApi('get', '/stats').then(() => undefined));

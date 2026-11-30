@@ -1,13 +1,11 @@
 import { type ComponentProps, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge, Button, Flex } from '@radix-ui/themes';
+import { Badge, Flex } from '@radix-ui/themes';
 import { ChevronLeftIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { Button } from './buttons';
 import { Amount } from './numbers';
 import { BalanceBadgesSkeleton } from './skeletons/BalanceBadgesSkeleton';
-
-import styles from './BalanceBadges.module.css';
 
 export interface BadgeItem {
     tokenCode: string;
@@ -21,14 +19,12 @@ interface Props {
     items: BadgeItem[];
     isLoading?: boolean;
     maxVisible?: number;
-    overflowColor?: ComponentProps<typeof Badge>['color'];
 }
 
 const BalanceBadges: React.FC<Props> = ({
     items,
     isLoading = false,
     maxVisible = DEFAULT_MAX_VISIBLE,
-    overflowColor = PROP_COLOR.neutral,
 }) => {
     const { t } = useTranslation('common');
     const [isExpanded, setIsExpanded] = useState(false);
@@ -58,26 +54,18 @@ const BalanceBadges: React.FC<Props> = ({
             ))}
 
             {!isExpanded && hiddenCount > 0 && (
-                <Button
-                    className={styles.toggleButton}
-                    color={overflowColor}
-                    variant="soft"
-                    size="2"
-                    onClick={() => setIsExpanded(true)}
-                >
+                <Button variant="secondary" size="sm" onClick={() => setIsExpanded(true)}>
                     +{hiddenCount}
                 </Button>
             )}
 
             {isExpanded && (
                 <Button
-                    className={styles.toggleButton}
-                    color={overflowColor}
-                    variant="soft"
-                    size="2"
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon={<ChevronLeftIcon aria-hidden="true" />}
                     onClick={() => setIsExpanded(false)}
                 >
-                    <ChevronLeftIcon size={16} />
                     {t('buttons.hide')}
                 </Button>
             )}

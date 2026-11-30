@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Box, Button } from '@radix-ui/themes';
+import { Box } from '@radix-ui/themes';
 import * as Sentry from '@sentry/react';
 import { onlineManager } from '@tanstack/react-query';
 import { RefreshCwIcon, TriangleAlertIcon, WifiOffIcon } from 'lucide-react';
@@ -19,6 +19,7 @@ import { Page404 } from 'pages/404-page';
 import { isNetworkUsable } from 'shared/offline/network';
 
 import BackgroundBox from 'basics/BackgroundBox';
+import { Button } from 'basics/buttons';
 import { ResultScreen } from 'basics/result-screen';
 
 import { markRouteErrorShown } from './routeErrorTitle';
@@ -86,7 +87,8 @@ const ChunkErrorCard = () => {
                 description={t('errorBoundary.offlineChunk')}
                 action={
                     <Button
-                        size="4"
+                        variant="primary"
+                        fullWidth
                         onClick={() => {
                             // The same URL again: the router retries the failed chunk.
                             void navigate(`${location.pathname}${location.search}`, {
@@ -110,7 +112,8 @@ const ChunkErrorCard = () => {
             description={t('errorBoundary.newVersionDescription')}
             action={
                 <Button
-                    size="4"
+                    variant="primary"
+                    fullWidth
                     disabled={isUpdating}
                     onClick={() => {
                         setIsUpdating(true);
@@ -147,7 +150,7 @@ const RecoveryCard = ({ error, routeId }: { error: unknown; routeId: string }) =
             title={t('errorBoundary.title')}
             description={t('errorBoundary.description')}
             action={
-                <Button size="4" onClick={() => reloadApp({ keepDraft: false })}>
+                <Button variant="primary" fullWidth onClick={() => reloadApp({ keepDraft: false })}>
                     {t('errorBoundary.reload')}
                 </Button>
             }

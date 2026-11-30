@@ -1,10 +1,10 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { ChevronDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { matchLocale, SUPPORTED_LOCALES, type SupportedLocale } from 'helpers/locale';
 
+import { Button } from 'basics/buttons';
 import { SearchSelect } from 'components/search-select';
 
 interface Props {
@@ -38,14 +38,7 @@ const LanguageSelector = ({ value, onChange, isLoading = false }: Props) => {
             searchPlaceholder={t('regional.languageSearchPlaceholder')}
             emptyText={t('regional.languageSearchEmpty')}
             triggerElement={
-                <Button
-                    type="button"
-                    variant="surface"
-                    color={PROP_COLOR.neutral}
-                    size="3"
-                    radius="large"
-                    loading={isLoading}
-                >
+                <Button variant="secondary" loading={isLoading}>
                     <Flex align="center" justify="between" gap="2" width="100%">
                         <Text truncate>{t(`language.options.${value}`)}</Text>
                         <ChevronDownIcon size={16} />

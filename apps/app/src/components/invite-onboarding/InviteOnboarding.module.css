@@ -12,10 +12,6 @@
     margin: 0 auto;
 }
 
-.inviteButton {
-    width: 100%;
-}
-
 .shareDivider::before,
 .shareDivider::after {
     content: '';

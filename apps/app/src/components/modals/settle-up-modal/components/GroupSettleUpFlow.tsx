@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge, Button, Flex, Text } from '@radix-ui/themes';
+import { Badge, Flex, Text } from '@radix-ui/themes';
 import { ArrowLeftRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +10,7 @@ import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { selectGroupSettlementOptions } from 'store/groupsSelectors';
 
+import { Button } from 'basics/buttons';
 import { OnlineOnly } from 'components/online-only';
 
 import { MODAL_SIZES } from '../../base-modal';
@@ -124,13 +125,7 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
                         </OverlayBody>
                         <OverlayFooter
                             cancelAction={
-                                <Button
-                                    type="button"
-                                    size="4"
-                                    variant="soft"
-                                    color={PROP_COLOR.neutral}
-                                    onClick={navigation.close}
-                                >
+                                <Button variant="secondary" onClick={navigation.close}>
                                     {t('common:buttons.cancel')}
                                 </Button>
                             }
@@ -191,12 +186,11 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
             triggerElement={
                 <OnlineOnly action={ONLINE_ONLY_ACTIONS.settleUp}>
                     <Button
-                        size={memberId ? '1' : '2'}
-                        color={PROP_COLOR.success}
-                        variant="soft"
+                        variant="secondary"
+                        size="sm"
+                        leadingIcon={<ArrowLeftRightIcon aria-hidden="true" />}
                         disabled={debts.length === 0}
                     >
-                        <ArrowLeftRightIcon size={15} />
                         {t('common:buttons.settleUp')}
                     </Button>
                 </OnlineOnly>

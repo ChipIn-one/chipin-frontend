@@ -1,10 +1,11 @@
 import { useId, useRef } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Button, Card, Flex, Text, TextField } from '@radix-ui/themes';
+import { Card, Flex, Text, TextField } from '@radix-ui/themes';
 import { PencilIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { AmountInput } from 'basics';
+import { Button } from 'basics/buttons';
 import { Select, type SelectItem } from 'basics/Select';
 
 import styles from './SettlementAmountField.module.css';
@@ -135,22 +136,10 @@ const SettlementAmountField = ({
             )}
 
             <Flex gap="2">
-                <Button
-                    type="button"
-                    size="2"
-                    variant="soft"
-                    color={PROP_COLOR.neutral}
-                    onClick={onUseFullDebt}
-                >
+                <Button variant="secondary" size="sm" onClick={onUseFullDebt}>
                     {t('friends:settleUp.fullDebt')}
                 </Button>
-                <Button
-                    type="button"
-                    size="2"
-                    variant="soft"
-                    color={PROP_COLOR.neutral}
-                    onClick={onUseHalfDebt}
-                >
+                <Button variant="secondary" size="sm" onClick={onUseHalfDebt}>
                     {t('friends:settleUp.half')}
                 </Button>
             </Flex>

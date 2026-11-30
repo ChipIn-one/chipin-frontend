@@ -166,13 +166,12 @@ test('BAL-023: an open member flow stays open when its debt settles, then shows 
         });
 });
 
-test('renders the group header settle-up trigger as a soft button', () => {
+test('renders the group header settle-up trigger as a secondary button', () => {
     render(<SettleUpModal source="group" group={group} />);
 
     const trigger = screen.getByRole('button', { name: 'common:buttons.settleUp' });
 
-    expect(trigger.classList.contains('rt-variant-soft')).toBe(true);
-    expect(trigger.classList.contains('rt-variant-solid')).toBe(false);
+    expect(trigger.dataset.variant).toBe('secondary');
 });
 
 test('lists one row per group debt with display names and two-digit precision', () => {
@@ -519,10 +518,12 @@ test('keeps payment content while its already-started settlement request refresh
             expect(screen.getByRole('dialog')).toBe(dialog);
             expect(screen.getByRole('textbox')).toBeTruthy();
             expect(
-                screen.getByRole('button', {
-                    name: 'friends:settleUp.recordPayment',
-                }),
-            ).toHaveProperty('disabled', true);
+                screen
+                    .getByRole('button', {
+                        name: 'friends:settleUp.recordPayment',
+                    })
+                    .getAttribute('aria-disabled'),
+            ).toBe('true');
 
             onResolve?.();
             return waitFor(() => {
