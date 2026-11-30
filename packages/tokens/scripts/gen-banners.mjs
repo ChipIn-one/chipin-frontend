@@ -1,12 +1,13 @@
 // #1043: generates the brand banners in packages/tokens/assets/banners (and the site OG image, a
-// byte copy of og-light): lockup B (the mark, "Chip" + "In", "win-win." flush right with "In"),
+// byte copy of og-light): lockup B (the mark, "Chip" + "In", "win-win" from the middle of "p"),
 // with the text outlined from Inter 4.0 (SIL OFL 1.1), then renders the PNGs with sharp.
 // A manual tool, not a build step; its two font packages are not repo dependencies.
 //
 // Usage (from the repo root):
 //   npm i --no-save opentype.js@1.3.4 @fontsource/inter@5.1.0 && node packages/tokens/scripts/gen-banners.mjs .
 //
-// The layout copies the canvas components Lockup.dc.html and Banner.dc.html (logo canvas v18):
+// The layout copies the canvas components brand-Lockup.dc.html (align B) and brand-Banner.dc.html
+// (screens canvas, page Brand, approved 2026-12-01, #1085):
 // CSS px at canvas scale, times 2.5. The colours are read from src/theme.ts.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -206,40 +207,47 @@ const MARK = [
 ];
 const SKEW = 'translate(8.4 0) skewX(-12)';
 
-// Lockup.dc.html (canvas px, Math.round), times SCALE.
+// brand-Lockup.dc.html, align B (canvas px, Math.round), times SCALE.
 const lockupSizes = fs => {
     const ms = Math.round(fs * 1.42);
     return {
         fs: fs * SCALE,
         tf: Math.round(fs * 0.36) * SCALE,
         ms: ms * SCALE,
-        gap: Math.round(fs * 0.26) * SCALE,
+        gap: Math.round(fs * 0.03) * SCALE,
         pt: Math.max(0, Math.round((ms - fs * 1.1) / 2)) * SCALE,
-        rg: Math.max(3, Math.round(fs * 0.1)) * SCALE,
+        // Row gap 0; the tagline is tucked up by its negative top margin.
+        up: -Math.round(fs * 0.08) * SCALE,
     };
 };
 
+// Lockup B: the mark, then a grid of "Chi" | "p" | "In" (three CSS spans, so no kerning between
+// them); "win-win" sits in the "p" column from its middle (margin-left 50%), with width 0, so it
+// is not counted in the lockup width and the wordmark stays centred.
 const lockup = (canvasFs, width, height, theme) => {
     const size = lockupSizes(canvasFs);
     const letterSpacing = -0.03 * size.fs;
-    const chipWidth = span(BOLD, 'Chip', 0, 0, size.fs, letterSpacing).width;
+    const chiWidth = span(BOLD, 'Chi', 0, 0, size.fs, letterSpacing).width;
+    const pWidth = span(BOLD, 'p', 0, 0, size.fs, letterSpacing).width;
     const inWidth = span(BOLD, 'In', 0, 0, size.fs, letterSpacing).width;
-    const taglineWidth = span(SEMIBOLD, 'win-win.', 0, 0, size.tf, 0).width;
-    const boxWidth = size.ms + size.gap + Math.max(chipWidth + inWidth, taglineWidth);
-    const boxHeight = Math.max(size.ms, size.pt + 1.1 * size.fs + size.rg + 1.2 * size.tf);
+    const boxWidth = size.ms + size.gap + chiWidth + pWidth + inWidth;
+    const row1Height = 1.1 * size.fs;
+    const row2Height = 1.2 * size.tf + size.up;
+    const boxHeight = Math.max(size.ms, size.pt + row1Height + row2Height);
     const left = (width - boxWidth) / 2;
     const top = (height - boxHeight) / 2;
     const textX = left + size.ms + size.gap;
     const row1 = top + size.pt;
-    const baseline1 = baselineIn(BOLD, row1, 1.1 * size.fs, size.fs);
-    const row2 = row1 + 1.1 * size.fs + size.rg;
+    const baseline1 = baselineIn(BOLD, row1, row1Height, size.fs);
+    const row2 = row1 + row1Height + size.up;
     const baseline2 = baselineIn(SEMIBOLD, row2, 1.2 * size.tf, size.tf);
-    const chip = span(BOLD, 'Chip', textX, baseline1, size.fs, letterSpacing);
-    const inn = span(BOLD, 'In', textX + chipWidth, baseline1, size.fs, letterSpacing);
-    const inRight = textX + chipWidth + inWidth;
-    const tagline = span(SEMIBOLD, 'win-win.', inRight - taglineWidth, baseline2, size.tf, 0);
+    const chi = span(BOLD, 'Chi', textX, baseline1, size.fs, letterSpacing);
+    const p = span(BOLD, 'p', textX + chiWidth, baseline1, size.fs, letterSpacing);
+    const inn = span(BOLD, 'In', textX + chiWidth + pWidth, baseline1, size.fs, letterSpacing);
+    const taglineX = textX + chiWidth + pWidth / 2;
+    const tagline = span(SEMIBOLD, 'win-win', taglineX, baseline2, size.tf, 0);
     return [
-        `  <!-- Lockup B (#1043), centred: mark ${size.ms} px, gap ${size.gap}; "Chip" + "In" Inter Bold ${size.fs} px, letter-spacing ${round2(letterSpacing)}; "win-win." Inter SemiBold ${size.tf} px, ${size.rg} px below, flush right with "In". -->`,
+        `  <!-- Lockup B (#1043, #1085), centred on the wordmark: mark ${size.ms} px, gap ${size.gap}; "Chip" + "In" Inter Bold ${size.fs} px, letter-spacing ${round2(letterSpacing)}; "win-win" Inter SemiBold ${size.tf} px from the middle of "p" (x ${round2(taglineX)}), tucked up ${-size.up} px, not counted in the width. -->`,
         `  <svg x="${round2(left)}" y="${round2(top)}" width="${size.ms}" height="${size.ms}" viewBox="0 0 100 100">`,
         `    <g transform="${SKEW}">`,
         `      <path d="${MARK[0]}" fill="${theme.green}"/>`,
@@ -248,7 +256,7 @@ const lockup = (canvasFs, width, height, theme) => {
         `    </g>`,
         `  </svg>`,
         `  <g id="wordmark">`,
-        `    <path id="chip" fill="${theme.chip}" d="${chip.d}"/>`,
+        `    <path id="chip" fill="${theme.chip}" d="${chi.d}${p.d}"/>`,
         `    <path id="in" fill="${theme.word}" d="${inn.d}"/>`,
         `  </g>`,
         `  <path id="tagline" fill="${theme.sub}" d="${tagline.d}"/>`,
@@ -285,7 +293,7 @@ const BANNERS = [
         width: 1200,
         height: 630,
         fs: 44,
-        // Banner.dc.html: right -64, bottom -78, size 250 (canvas px).
+        // brand-Banner.dc.html: right -64, bottom -78, size 250 (canvas px).
         mark: { size: 625, x: 1200 + 160 - 625, y: 630 + 195 - 625 },
         what: 'Open Graph image',
         png: PALETTE_PNG,
@@ -320,12 +328,12 @@ for (const banner of BANNERS) {
         const file = `packages/tokens/assets/banners/${banner.name}-${themeName}`;
         const isSiteOg = banner.name === 'og' && themeName === 'light';
         const header = isSiteOg
-            ? `<!-- Source of ${SITE_PNG} (#940, #1037, #1043); the same bytes as ${file}.svg (ogImage.test.ts). ${TEXT_NOTE} Regenerate the PNG from the repo root: ${oneLiner(SITE_SVG, SITE_PNG, banner.png)} -->`
-            : `<!-- ${banner.what}, ${themeName} (#1043), ${banner.width}x${banner.height}. ${TEXT_NOTE} Regenerate the PNG from the repo root: ${oneLiner(`${file}.svg`, `${file}.png`, banner.png)} -->`;
+            ? `<!-- Source of ${SITE_PNG} (#940, #1037, #1043, #1085); the same bytes as ${file}.svg (ogImage.test.ts). ${TEXT_NOTE} Regenerate the PNG from the repo root: ${oneLiner(SITE_SVG, SITE_PNG, banner.png)} -->`
+            : `<!-- ${banner.what}, ${themeName} (#1043, #1085), ${banner.width}x${banner.height}. ${TEXT_NOTE} Regenerate the PNG from the repo root: ${oneLiner(`${file}.svg`, `${file}.png`, banner.png)} -->`;
         const source = [
             header,
             `<svg xmlns="http://www.w3.org/2000/svg" width="${banner.width}" height="${banner.height}" viewBox="0 0 ${banner.width} ${banner.height}">`,
-            `  <!-- The "${banner.name}" ${themeName} banner of the logo canvas (#1043): colours from BRAND_MARK_COLORS and BRAND_BANNER_COLORS in @chipin/tokens; the mark is packages/tokens/assets/logo.svg. -->`,
+            `  <!-- The "${banner.name}" ${themeName} banner of the Brand page (#1043, #1085): colours from BRAND_MARK_COLORS and BRAND_BANNER_COLORS in @chipin/tokens; the mark is packages/tokens/assets/logo.svg. -->`,
             `  <rect width="${banner.width}" height="${banner.height}" fill="${theme.bg}"/>`,
             ...(banner.mark ? [watermark(banner.mark, theme.green)] : []),
             lockup(banner.fs, banner.width, banner.height, theme),

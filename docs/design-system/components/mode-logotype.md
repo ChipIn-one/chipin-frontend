@@ -54,36 +54,44 @@ Owner decision of 2026-11-29.
 
 | Copy         | Text                                                                      | Owner                                       |
 | ------------ | ------------------------------------------------------------------------- | ------------------------------------------- |
-| Tagline      | "Chip in, win-win."                                                       | This doc                                    |
+| Tagline      | "Chip in, win-win"                                                        | This doc                                    |
 | Landing line | EN "Track the spend, keep the friend." / RU "Расходы пополам — без драм." | The landing, ChipIn-one/chipin-frontend#217 |
 
 - **The tagline** always stands next to the logo, in English in every locale; it is never
   translated.
-- **Text and image (#1043):** text uses keep the full tagline "Chip in, win-win." (the PWA
-  description, meta, store text, bios). The image lockup shows only "win-win." under "ChipIn"
-  ([Tagline lockup](#tagline-lockup)); no image says "Chip in, win-win.".
+- **Text and image (#1043):** text uses keep the full tagline "Chip in, win-win" (the PWA
+  description, meta, store text, bios). The image lockup shows only "win-win" under "ChipIn"
+  ([Tagline lockup](#tagline-lockup)); no image says "Chip in, win-win".
+- **No trailing dot (#1085):** the owner approved the tagline without a dot on 2026-12-01 (Brand
+  page); no string, asset or test writes "win-win" with a dot.
 - **The landing line** is landing copy (`landing.json`, #217), not app code.
 - **SEO titles and descriptions stay keyword-based** (for example "Split shared expenses without
   the spreadsheet"); the tagline does not replace them.
 - **Where the tagline goes:** OG and share previews (`apps/site/src/assets/og-image.svg`, the
-  tagline lockup with "win-win."), the store listing row, the PWA manifest `description`
+  tagline lockup with "win-win"), the store listing row, the PWA manifest `description`
   (`apps/app/pwa.config.ts`), social bios and the ad end card.
 
 ## Tagline lockup
 
-Owner decision of 2026-11-29 (#1043, logo canvas v18): lockup B. The mark, then "Chip" + "In",
-then "win-win." on a second row, flush right with the right edge of "In". Lockup A (the tagline
-starting under "In") was rejected.
+Owner decision of 2026-11-29 (#1043), revised on 2026-11-30 and approved on 2026-12-01 (#1085,
+screens canvas page Brand, `brand-Lockup` align B): lockup B. The mark, then "Chip" + "In", then
+"win-win" on a second row, starting at the horizontal middle of the "p" glyph box (right of its
+descender) and tucked up beside the descender, so mark, wordmark and tagline read as one unit.
+The tagline is not counted in the lockup width (CSS `width: 0`), so the wordmark stays centred in
+banners and stacks. Lockup A (the tagline starting under "In", lower) was rejected.
 
 Sizes, from the wordmark size `fs` (CSS px, rounded to whole px):
 
 | Part             | Size                                                                                  |
 | ---------------- | ------------------------------------------------------------------------------------- |
 | Wordmark         | `fs`, bold, line height 1.1, letter spacing -0.03em                                   |
-| Tagline          | `0.36 × fs`, weight 600, line height 1.2; row gap `max(3, 0.10 × fs)`                 |
-| Mark, horizontal | `1.42 × fs`, gap `0.26 × fs`; centred on the "ChipIn" row, the tagline hangs below it |
-| Mark, stacked    | `2.47 × fs` above the text, gap `0.18 × fs`                                           |
+| Tagline          | `0.36 × fs`, weight 600, line height 1.2; row gap 0, margin-top `-0.08 × fs`          |
+| Tagline start    | the middle of the "p" glyph box ("Chi", "p", "In" are three columns; margin-left 50%) |
+| Mark, horizontal | `1.42 × fs`, gap `0.03 × fs`; centred on the "ChipIn" row, the tagline hangs below it |
+| Mark, stacked    | `2.47 × fs` above the text, gap 0                                                     |
 | Minimum          | wordmark 32 px, tagline 12 px; below that drop the tagline (the short logo)           |
+
+The short logo (no tagline) keeps gap 0.26 × fs (brand-LogoSheet).
 
 Colours (`BRAND_BANNER_COLORS` and `BRAND_MARK_COLORS` in `@chipin/tokens/theme`):
 

@@ -37,6 +37,9 @@ const elements = (node: Node): Element[] => {
 const attr = (element: Element, name: string): string | undefined =>
     element.attrs.find(attribute => attribute.name === name)?.value;
 
+const hasClass = (element: Element, name: string): boolean =>
+    (attr(element, 'class') ?? '').split(/\s+/).includes(name);
+
 const hasAttr = (element: Element, name: string): boolean =>
     element.attrs.some(attribute => attribute.name === name);
 
@@ -223,10 +226,10 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         expect(hero).toBeTruthy();
         const heroElements = hero ? elements(hero) : [];
         const tagline = heroElements.find(
-            element => normalize(text(element)) === 'Chip in, win-win.',
+            element => normalize(text(element)) === 'Chip in, win-win',
         );
 
-        expect(landing.hero.tagline).toBe('Chip in, win-win.');
+        expect(landing.hero.tagline).toBe('Chip in, win-win');
         expect(tagline && attr(tagline, 'lang')).toBe('en');
         const texts = heroElements
             .filter(element => element.tagName === 'p' || element.tagName === 'h1')
@@ -234,6 +237,33 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         expect(texts).toEqual(
             expect.arrayContaining([landing.hero.title, landing.hero.lead, landing.hero.next]),
         );
+    });
+
+    test('#1085 the footer Lockup B: "win-win" without a dot, under the "p"; the header logo has no tagline', () => {
+        const all = elements(page(locale).document);
+        const footer = all.find(element => element.tagName === 'footer');
+        const header = all.find(element => element.tagName === 'header');
+        expect(footer).toBeTruthy();
+        expect(header).toBeTruthy();
+        const lockups = (footer ? elements(footer) : []).filter(element =>
+            hasClass(element, 'lg-lockup'),
+        );
+        expect(lockups).toHaveLength(1);
+        const lockup = lockups[0] ? elements(lockups[0]) : [];
+        expect(
+            lockup
+                .filter(element => hasClass(element, 'lg-tagline'))
+                .map(element => text(element).trim()),
+        ).toEqual(['win-win']);
+        expect(lockup.filter(element => hasClass(element, 'lg-p')).map(text)).toEqual(['p']);
+        const headerLogo = (header ? elements(header) : []).filter(
+            element => hasClass(element, 'lg') || hasClass(element, 'lg-lockup'),
+        );
+        expect(headerLogo.length).toBeGreaterThan(0);
+        expect(headerLogo.filter(element => hasClass(element, 'lg-lockup'))).toEqual([]);
+        expect(
+            (header ? elements(header) : []).filter(element => hasClass(element, 'lg-tagline')),
+        ).toEqual([]);
     });
 
     test('the header "Open ChipIn" opens the app sign-in', () => {
@@ -437,5 +467,22 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         });
 
         expect(problems).toEqual([]);
+    });
+});
+
+// #1085: the short logo keeps the brand-LogoSheet gap; only Lockup B (with the tagline) brings the
+// mark to 0.03 x the wordmark size (brand-Lockup).
+describe('#1085 logo gaps in chrome.css', () => {
+    const CHROME = readFileSync(new URL('apps/site/src/styles/chrome.css', REPO), 'utf8');
+    const rule = (selector: string): string =>
+        new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')} \\{([^}]*)\\}`).exec(CHROME)?.[1] ??
+        '';
+
+    test('.lg keeps gap 0.26 x the wordmark size', () => {
+        expect(rule('.lg')).toContain('gap: calc(var(--_ws) * 0.26);');
+    });
+
+    test('.lg-lockup has gap 0.03 x the wordmark size', () => {
+        expect(rule('.lg-lockup')).toContain('gap: calc(var(--_ws) * 0.03);');
     });
 });

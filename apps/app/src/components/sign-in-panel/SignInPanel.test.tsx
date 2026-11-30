@@ -52,7 +52,7 @@ describe('AUTH-079 sign-in content', () => {
         expect(screen.getByText('Chip').textContent).toBe('ChipIn');
         expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();
         expect(screen.getByText('Split costs with friends.')).toBeTruthy();
-        expect(screen.getByText('Chip in, win-win.').getAttribute('lang')).toBe('en');
+        expect(screen.getByText('Chip in, win-win').getAttribute('lang')).toBe('en');
         expect(screen.getByRole('button', { name: GOOGLE })).toBeTruthy();
         expect(screen.getByText('We use only your name and email. No spam.')).toBeTruthy();
         expect(screen.getByText('New to ChipIn? Signing in creates your account.')).toBeTruthy();
@@ -67,7 +67,7 @@ describe('AUTH-079 sign-in content', () => {
 
         expect(screen.getByRole('heading', { level: 1, name: 'Вход в ChipIn' })).toBeTruthy();
         expect(screen.getByText('Делите расходы с друзьями.')).toBeTruthy();
-        expect(screen.getByText('Chip in, win-win.').getAttribute('lang')).toBe('en');
+        expect(screen.getByText('Chip in, win-win').getAttribute('lang')).toBe('en');
         expect(screen.getByRole('button', { name: 'Продолжить с Google' })).toBeTruthy();
         expect(screen.getByText('Впервые в ChipIn? Аккаунт создастся при входе.')).toBeTruthy();
     });
@@ -104,7 +104,7 @@ describe('AUTH-078 in-app browser state', () => {
         expect(screen.getByTestId('logo-mark')).toBeTruthy();
         expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();
         expect(screen.getByText('Split costs with friends.')).toBeTruthy();
-        expect(screen.queryByText('Chip in, win-win.')).toBeNull();
+        expect(screen.queryByText('Chip in, win-win')).toBeNull();
         expect(screen.queryByText('We use only your name and email. No spam.')).toBeNull();
         expect(screen.queryByText('New to ChipIn? Signing in creates your account.')).toBeNull();
     });

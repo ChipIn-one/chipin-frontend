@@ -35,7 +35,7 @@ token). The actions are `AuthButtons` (`components/AuthButtons`).
 ## States
 
 - Normal browser and installed PWA (board 1 b): scene, logo, title (h1 on `/login`), value line
-  "Split costs with friends." (body, secondary text), tagline "Chip in, win-win." (label type,
+  "Split costs with friends." (body, secondary text), tagline "Chip in, win-win" (label type,
   accent text, `lang="en"` in every language), "Continue with Google" (secondary `Button`, full
   width), trust line with a shield icon and the new-account line (caption, secondary). No email row
   while `EMAIL_SIGN_IN_ENABLED` is false (absent, not disabled); with it, "Continue with email"

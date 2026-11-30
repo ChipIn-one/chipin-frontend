@@ -77,7 +77,7 @@ describe('signed out', () => {
 
         expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();
         expect(screen.getByText('Split costs with friends.')).toBeTruthy();
-        expect(screen.getByText('Chip in, win-win.').getAttribute('lang')).toBe('en');
+        expect(screen.getByText('Chip in, win-win').getAttribute('lang')).toBe('en');
         expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
         expect(screen.getByText('We use only your name and email. No spam.')).toBeTruthy();
         expect(screen.getByText('New to ChipIn? Signing in creates your account.')).toBeTruthy();
