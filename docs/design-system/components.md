@@ -28,6 +28,7 @@ states, accessibility and i18n, example.
 - [Select](components/select.md)
 - [ListRow](components/list-row.md) (with `List`, `SectionHeader`, `RowCheckbox`, `RowRadio`, `RowSwitch`)
 - [PickerRow](components/picker-row.md)
+- [SplitEditor](components/split-editor.md) (with `SplitEditorRow`, `SplitProgress`)
 - [Row recipes](components/list-rows.md) (`GroupRow`, `MemberRow`, `FriendRow`, `ExpenseRow`, `SettlementRow`)
 - [Dropdown](components/dropdown.md)
 - [ProgressBar](components/progress-bar.md)
@@ -93,6 +94,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `PickerRow`                                                                                                                                           | `basics/list`                     | Row that opens a picker: label, value, chevron; a Radix trigger ([card](components/picker-row.md))                                                                  |
 | `ProgressBar`                                                                                                                                         | `basics/progress-bar/ProgressBar` | Radix `Progress` with the value clamped to `0..max` ([card](components/progress-bar.md))                                                                            |
 | `SegmentedControl`                                                                                                                                    | `basics/SegmentedControl`         | Radix segmented control of items: 40, 2-3 options, the Field family look ([card](components/segmented-control.md))                                                  |
+| `SplitEditor`, `SplitEditorRow`, `SplitProgress`                                                                                                      | `basics/split-editor`             | Split money editor: method radio list, rows with share and field, progress line (valid, under, over) ([card](components/split-editor.md))                           |
 | `Select`                                                                                                                                              | `basics/Select`                   | Radix select from items, with a custom item render; a `PickerRow` trigger ([card](components/select.md))                                                            |
 | `Banner`, `BannerAction`                                                                                                                              | `basics/banner`                   | Inline notice: info, warning, danger, success; optional action ([card](components/banner.md))                                                                       |
 | `ResultScreen`                                                                                                                                        | `basics/result-screen`            | Full-page result: tile, title, one line, one primary ([card](components/result-screen.md))                                                                          |
