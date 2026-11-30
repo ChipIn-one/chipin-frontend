@@ -245,13 +245,13 @@ const SITE_ROW: Recipe = recipe(async context => {
 
 /** Screen id → recipe. Keep the keys in manifest order. */
 const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
-    login: showsText('Sign in with Google', false),
+    login: showsText('Continue with Google', false),
     'login.return-to': recipe(async ({ page }) => {
         await page.goto('/settings');
         await expect(page).toHaveURL(/\/login\?returnTo=/);
-        await expectVisibleText(page, 'Sign in with Google');
+        await expectVisibleText(page, 'Continue with Google');
     }),
-    'login.in-app-browser': showsText(/does not work in this app's built-in browser/, false),
+    'login.in-app-browser': showsText('Google sign-in is off in Instagram', false),
     'oauth-callback.signing-in': recipe(async context => {
         await visit(context);
         await context.waitForHeldRequest();

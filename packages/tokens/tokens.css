@@ -307,7 +307,6 @@
     /* Modals (#897) */
     --cp-avatar-placeholder-from: var(--jade-7);
     --cp-avatar-placeholder-to: var(--mint-7);
-    --cp-auth-illustration-glow: var(--grass-a5);
 }
 
 /* Dark overrides: only the tokens whose dark value is another step or literal (a scale step

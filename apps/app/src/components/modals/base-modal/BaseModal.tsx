@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Dialog, Text, VisuallyHidden } from '@radix-ui/themes';
+import { Dialog, Flex, Text, VisuallyHidden } from '@radix-ui/themes';
 import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +30,8 @@ interface Props {
     onBack?: () => void;
     isBackDisabled?: boolean;
     titleRef?: Ref<HTMLHeadingElement>;
+    /** The title only names the dialog; its content shows it as a heading (the sign-in prompt). */
+    isTitleVisuallyHidden?: boolean;
 }
 
 const BaseModal = ({
@@ -44,6 +46,7 @@ const BaseModal = ({
     onBack,
     isBackDisabled = false,
     titleRef,
+    isTitleVisuallyHidden = false,
 }: Props) => {
     const { t } = useTranslation('common');
 
@@ -71,14 +74,23 @@ const BaseModal = ({
                         ) : undefined
                     }
                     title={
-                        <Dialog.Title
-                            ref={titleRef}
-                            tabIndex={titleRef ? -1 : undefined}
-                            size="6"
-                            mb="0"
-                        >
-                            <Text color={PROP_COLOR.neutral}>{title}</Text>
-                        </Dialog.Title>
+                        isTitleVisuallyHidden ? (
+                            // The growing box keeps the close button on the right.
+                            <Flex flexGrow="1">
+                                <VisuallyHidden>
+                                    <Dialog.Title ref={titleRef}>{title}</Dialog.Title>
+                                </VisuallyHidden>
+                            </Flex>
+                        ) : (
+                            <Dialog.Title
+                                ref={titleRef}
+                                tabIndex={titleRef ? -1 : undefined}
+                                size="6"
+                                mb="0"
+                            >
+                                <Text color={PROP_COLOR.neutral}>{title}</Text>
+                            </Dialog.Title>
+                        )
                     }
                     closeControl={
                         <Dialog.Close>

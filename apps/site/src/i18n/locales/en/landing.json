@@ -6,11 +6,11 @@
         "features": "Features"
     },
     "hero": {
-        "title": "Split shared expenses without the spreadsheet.",
-        "subhead": "Track the spend, keep the friend.",
-        "lead": "Create a group, add expenses, and keep a clear balance with the people you share costs with — from trips and roommates to everyday plans.",
-        "cta": "Create a group",
-        "micro": "Free to use · Unlimited groups",
+        "title": "Split costs with friends.",
+        "tagline": "Chip in, win-win.",
+        "lead": "Trips, rent, dinners: add what you spend and see who owes whom.",
+        "cta": "Get started",
+        "next": "Next: sign in with Google. Free, unlimited groups.",
         "photoAlt": "three friends laughing outdoors at sunset",
         "tagAleh": "owes you 40.00 EUR",
         "tagMichal": "Dinner · paid 100.00 EUR",
