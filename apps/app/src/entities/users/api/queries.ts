@@ -122,7 +122,23 @@ interface KnownUsersQueryParams<T> {
 export const useKnownUsersQuery = <T>({ select, enabled }: KnownUsersQueryParams<T>) =>
     useQuery({ ...knownUsersQueryOptions(), select, enabled });
 
-/** Unused first-user premium promo places; not persisted (spec 03 §1.4). */
+/** The first-user premium promo: unused places and the limit (null when the server omits it). */
+export interface PremiumPromo {
+    remaining: number;
+    limit: number | null;
+}
+
+// USR-036: the limit comes from the server, never from the client. Older backends (production
+// before chipin-backend#309) omit `premiumPromoLimit`, and the OpenAPI snapshot does not have it
+// yet (it is synced later), so it is read without a response type; an absent or invalid value is
+// null.
+const readPromoLimit = (response: object): number | null => {
+    const limit: unknown = 'premiumPromoLimit' in response ? response.premiumPromoLimit : undefined;
+
+    return typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0 ? limit : null;
+};
+
+/** Unused first-user premium promo places and their limit; not persisted (spec 03 §1.4). */
 export const premiumPromoQueryOptions = () =>
     queryOptions({
         queryKey: usersKeys.premiumPromo(),
@@ -132,9 +148,10 @@ export const premiumPromoQueryOptions = () =>
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
         queryFn: ({ signal }) =>
-            api('get', '/users/premium-promo', { signal }).then(
-                response => response.premiumPromoRemaining,
-            ),
+            api('get', '/users/premium-promo', { signal }).then((response): PremiumPromo => ({
+                remaining: response.premiumPromoRemaining,
+                limit: readPromoLimit(response),
+            })),
     });
 
 export const usePremiumPromoQuery = ({ enabled }: { enabled: boolean }) =>

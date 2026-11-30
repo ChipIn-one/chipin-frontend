@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { SelfUser } from 'api/chipin.types';
+import type { PremiumPromo } from 'entities/users';
 import { usersKeys } from 'entities/users';
 import { useAuthStore } from 'store/authStore';
 import { useConnectivityStore } from 'store/connectivityStore';
@@ -80,8 +81,14 @@ const seedSelfUser = (user: SelfUser | null): void => {
     }
 };
 
+/** A `GET /users/premium-promo` body: `premiumPromoLimit` is absent on older backends. */
+interface PromoBody {
+    premiumPromoRemaining: number;
+    premiumPromoLimit?: number;
+}
+
 /** Serves `GET /users/premium-promo` (`failed`: a 500, `pending`: never answers). */
-const servePromo = (promo: number | 'failed' | 'pending'): { count: number } => {
+const servePromo = (promo: PromoBody | 'failed' | 'pending'): { count: number } => {
     const counter = { count: 0 };
 
     server.use(
@@ -92,7 +99,7 @@ const servePromo = (promo: number | 'failed' | 'pending'): { count: number } => 
             }
             return promo === 'failed'
                 ? HttpResponse.json({}, { status: 500 })
-                : HttpResponse.json({ premiumPromoRemaining: promo });
+                : HttpResponse.json(promo);
         }),
     );
     return counter;
@@ -102,10 +109,10 @@ const servePromo = (promo: number | 'failed' | 'pending'): { count: number } => 
 const setSession = (
     isNewUser: boolean | null,
     user: SelfUser | null,
-    promo: number | 'failed' | 'pending' = 417,
+    promo: PremiumPromo | 'failed' | 'pending' = { remaining: 417, limit: 500 },
 ) => {
     mountAsUserClient();
-    if (typeof promo === 'number') {
+    if (typeof promo === 'object') {
         getDefaultTestQueryClient().setQueryData(usersKeys.premiumPromo(), promo);
     } else {
         servePromo(promo);
@@ -132,7 +139,7 @@ beforeEach(() => {
 
 test('shows the promo for a newly registered user with backend Premium', () => {
     const subscriptionUntil = Math.floor(Date.UTC(2027, 8, 13, 12) / 1000);
-    setSession(true, createUser('new-user', subscriptionUntil), 417);
+    setSession(true, createUser('new-user', subscriptionUntil), { remaining: 417, limit: 500 });
 
     render(<EarlySupporterPromoModal />);
 
@@ -143,17 +150,17 @@ test('shows the promo for a newly registered user with backend Premium', () => {
     }).format(new Date(subscriptionUntil * 1000));
 
     expect(screen.getByRole('dialog', { name: 'Welcome to ChipIn' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'You’re #4,583 of 5,000' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'You’re #83 of 500' })).toBeTruthy();
     expect(screen.getByText(`Expires on ${expectedDate}`)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thank you' })).toBeTruthy();
 });
 
 test('renders the first promo position from the remaining counter', () => {
-    setSession(true, createUser('first-promo-user', 1_820_000_000), 4_999);
+    setSession(true, createUser('first-promo-user', 1_820_000_000), { remaining: 499, limit: 500 });
 
     render(<EarlySupporterPromoModal />);
 
-    expect(screen.getByRole('heading', { name: 'You’re #1 of 5,000' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'You’re #1 of 500' })).toBeTruthy();
 });
 
 test('falls back to the generic first-5,000 copy when the counter is unavailable', async () => {
@@ -175,7 +182,7 @@ test('waits for the promo counter request before opening the modal', async () =>
 
 test("requests the counter once for a new user, on the user's client", async () => {
     mountAsUserClient();
-    const requests = servePromo(4_999);
+    const requests = servePromo({ premiumPromoRemaining: 499, premiumPromoLimit: 500 });
     act(() => {
         useAuthStore.setState({ isNewUser: true, status: 'authenticated' });
         seedSelfUser(createUser('requesting-user', 1_820_000_000));
@@ -183,7 +190,7 @@ test("requests the counter once for a new user, on the user's client", async () 
 
     render(<EarlySupporterPromoModal />);
 
-    expect(await screen.findByRole('heading', { name: 'You’re #1 of 5,000' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'You’re #1 of 500' })).toBeTruthy();
     expect(requests.count).toBe(1);
     // Never persisted (spec 03 §1.4).
     expect(
@@ -195,7 +202,7 @@ test("requests the counter once for a new user, on the user's client", async () 
 test('requests the counter once per session: no focus, reconnect or post-dismissal reload', async () => {
     const user = userEvent.setup();
     mountAsUserClient();
-    const requests = servePromo(417);
+    const requests = servePromo({ premiumPromoRemaining: 417, premiumPromoLimit: 500 });
     act(() => {
         useAuthStore.setState({ isNewUser: true, status: 'authenticated' });
         seedSelfUser(createUser('once-user', 1_820_000_000));
@@ -204,7 +211,7 @@ test('requests the counter once per session: no focus, reconnect or post-dismiss
     await screen.findByRole('dialog', { name: 'Welcome to ChipIn' });
     const client = getDefaultTestQueryClient();
     // Stale, then a focus and a reconnect: neither reloads it.
-    client.setQueryData(usersKeys.premiumPromo(), 417, { updatedAt: 0 });
+    client.setQueryData(usersKeys.premiumPromo(), { remaining: 417, limit: 500 }, { updatedAt: 0 });
 
     act(() => {
         focusManager.setFocused(false);
@@ -231,7 +238,7 @@ test.each([
         if (userClient) {
             mountAsUserClient();
         }
-        const requests = servePromo(417);
+        const requests = servePromo({ premiumPromoRemaining: 417, premiumPromoLimit: 500 });
         act(() => {
             useAuthStore.setState({
                 isNewUser,
@@ -264,13 +271,54 @@ test('does not show the promo when a new user did not receive Premium', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-test('shows promo position #5,000 for the final eligible registration', () => {
-    setSession(true, createUser('final-eligible-user', 1_820_000_000), 0);
+test('USR-036 shows the position against the limit from the server', async () => {
+    mountAsUserClient();
+    servePromo({ premiumPromoRemaining: 485, premiumPromoLimit: 500 });
+    act(() => {
+        useAuthStore.setState({ isNewUser: true, status: 'authenticated' });
+        seedSelfUser(createUser('limit-user', 1_820_000_000));
+    });
+
+    render(<EarlySupporterPromoModal />);
+
+    expect(await screen.findByRole('heading', { name: 'You’re #15 of 500' })).toBeTruthy();
+});
+
+test('USR-036 shows the generic title when an older backend omits the limit', async () => {
+    mountAsUserClient();
+    servePromo({ premiumPromoRemaining: 485 });
+    act(() => {
+        useAuthStore.setState({ isNewUser: true, status: 'authenticated' });
+        seedSelfUser(createUser('no-limit-user', 1_820_000_000));
+    });
+
+    render(<EarlySupporterPromoModal />);
+
+    expect(await screen.findByRole('heading', { name: 'You’re #1–5,000' })).toBeTruthy();
+});
+
+test.each([
+    { name: 'no place is taken (position 0)', remaining: 500 },
+    { name: 'the counter is above the limit', remaining: 600 },
+    { name: 'the counter is negative', remaining: -1 },
+])('USR-036 shows the generic title when $name', ({ remaining }) => {
+    setSession(true, createUser('out-of-range-user', 1_820_000_000), { remaining, limit: 500 });
+
+    render(<EarlySupporterPromoModal />);
+
+    expect(screen.getByRole('heading', { name: 'You’re #1–5,000' })).toBeTruthy();
+});
+
+test('USR-036 shows the last place as the limit of the limit', () => {
+    setSession(true, createUser('final-eligible-user', 1_820_000_000), {
+        remaining: 0,
+        limit: 500,
+    });
 
     render(<EarlySupporterPromoModal />);
 
     expect(screen.getByRole('dialog', { name: 'Welcome to ChipIn' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'You’re #5,000 of 5,000' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'You’re #500 of 500' })).toBeTruthy();
 });
 
 test('dismisses the promo for the current registration and allows a later registration', () => {

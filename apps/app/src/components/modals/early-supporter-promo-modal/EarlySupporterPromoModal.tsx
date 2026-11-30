@@ -13,8 +13,6 @@ import { useConnectivityStore } from 'store/connectivityStore';
 import { Button } from 'basics/buttons';
 import { Sheet, StickyActionBar } from 'basics/overlays';
 
-const PREMIUM_PROMO_LIMIT = 5000;
-
 const EarlySupporterPromoModal = () => {
     const { t, i18n } = useTranslation('landing');
     const isNewUser = useAuthStore(state => state.isNewUser);
@@ -26,8 +24,11 @@ const EarlySupporterPromoModal = () => {
     const isDismissed = dismissedUserId !== null && dismissedUserId === userId;
     // Requested only for a new user's first sign-in, as before the migration, and not again once
     // the modal is dismissed.
-    const { remaining: premiumPromoRemaining, isResolved: isPremiumPromoResolved } =
-        usePremiumPromo(isNewUser === true && !isDismissed);
+    const {
+        remaining: premiumPromoRemaining,
+        limit: premiumPromoLimit,
+        isResolved: isPremiumPromoResolved,
+    } = usePremiumPromo(isNewUser === true && !isDismissed);
 
     if (
         isBackendUnavailable ||
@@ -46,17 +47,23 @@ const EarlySupporterPromoModal = () => {
         month: 'long',
         year: 'numeric',
     }).format(new Date(subscriptionUntil * SECOND));
+    // USR-036: the limit comes from the server; without it (an older backend) or with a position
+    // out of range, the generic title is shown.
     const promoPosition =
-        premiumPromoRemaining === null ? null : PREMIUM_PROMO_LIMIT - premiumPromoRemaining;
-    const isPromoPositionValid =
-        promoPosition !== null && promoPosition >= 1 && promoPosition <= PREMIUM_PROMO_LIMIT;
+        premiumPromoLimit === null || premiumPromoRemaining === null
+            ? null
+            : premiumPromoLimit - premiumPromoRemaining;
     const numberFormatter = new Intl.NumberFormat(locale);
-    const promoTitle = isPromoPositionValid
-        ? t('promo.position', {
-              position: numberFormatter.format(promoPosition),
-              total: numberFormatter.format(PREMIUM_PROMO_LIMIT),
-          })
-        : t('promo.title');
+    const promoTitle =
+        premiumPromoLimit !== null &&
+        promoPosition !== null &&
+        promoPosition >= 1 &&
+        promoPosition <= premiumPromoLimit
+            ? t('promo.position', {
+                  position: numberFormatter.format(promoPosition),
+                  total: numberFormatter.format(premiumPromoLimit),
+              })
+            : t('promo.title');
 
     const onOpenChange = (isOpen: boolean) => {
         if (!isOpen) {
