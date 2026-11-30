@@ -1,8 +1,8 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Callout, Text } from '@radix-ui/themes';
-import { InfoIcon } from 'lucide-react';
+import { Box, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
+import { Banner } from 'basics/banner';
 import { List, ListRow, ListRowSkeleton, ListSection, RowSwitch, SectionHeader } from 'basics/list';
 
 interface Props {
@@ -24,12 +24,9 @@ const NotificationsSection = ({ isLoading }: Props) => {
         <ListSection>
             <SectionHeader as="h2" title={t('notifications.title')} />
             <Box pb="3">
-                <Callout.Root color={PROP_COLOR.info} size="1">
-                    <Callout.Icon>
-                        <InfoIcon size={16} />
-                    </Callout.Icon>
-                    <Callout.Text>{t('notifications.workInProgress')}</Callout.Text>
-                </Callout.Root>
+                <Banner variant="info" role="none">
+                    {t('notifications.workInProgress')}
+                </Banner>
             </Box>
             <List>
                 {NOTIFICATION_ROWS.map(({ key, isOn }) =>

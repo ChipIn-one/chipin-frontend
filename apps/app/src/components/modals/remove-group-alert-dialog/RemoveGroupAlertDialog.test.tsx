@@ -3,10 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
+import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { toTestGroup, wireGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
@@ -20,7 +20,7 @@ vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 

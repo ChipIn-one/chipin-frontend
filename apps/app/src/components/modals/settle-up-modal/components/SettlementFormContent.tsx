@@ -1,14 +1,12 @@
 import { useId, useRef, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Callout } from '@radix-ui/themes';
-import { InfoIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
+import { toast } from 'helpers/toast';
 import { toastLedgerWriteError, useIsLedgerEntryCreating } from 'hooks/useLedgerMutations';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { minorUnits, moneyLedgerText } from 'shared/money';
 
+import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
 import type { SelectItem } from 'basics/Select';
 
@@ -136,12 +134,9 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
                         color={settlement.debtColor}
                     />
 
-                    <Callout.Root color={PROP_COLOR.accent} size="2">
-                        <Callout.Icon>
-                            <InfoIcon size={18} />
-                        </Callout.Icon>
-                        <Callout.Text>{t('friends:settleUp.noMoneyMoves')}</Callout.Text>
-                    </Callout.Root>
+                    <Banner variant="info" role="none">
+                        {t('friends:settleUp.noMoneyMoves')}
+                    </Banner>
                 </div>
             </OverlayBody>
 

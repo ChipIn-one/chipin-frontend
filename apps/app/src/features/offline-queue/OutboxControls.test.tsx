@@ -1,7 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
@@ -11,6 +10,7 @@ import {
     type OutboxOverlay,
     type PendingOutboxItem,
 } from 'entities/ledger';
+import { toast } from 'helpers/toast';
 import { currencyCode, fromUnits } from 'shared/money';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
 import { useOutboxSheetStore } from 'store/outboxSheetStore';
@@ -20,7 +20,7 @@ import { OutboxControls } from './index';
 
 import 'i18n/index';
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: {
         error: vi.fn(),
         success: vi.fn(),

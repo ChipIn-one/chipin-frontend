@@ -1,7 +1,9 @@
 # States: loading, empty, error, offline and toasts
 
 Every screen or block that shows loaded data handles four states besides "data". Paths are inside
-`apps/app/src`. Component cards: [EmptyState](../components/empty-state.md), [skeletons](../components/skeletons.md).
+`apps/app/src`. Component cards: [EmptyState](../components/empty-state.md), [skeletons](../components/skeletons.md),
+[Banner](../components/banner.md), [Toast](../components/toast.md),
+[ResultScreen](../components/result-screen.md).
 
 ## The four states
 
@@ -10,7 +12,7 @@ Every screen or block that shows loaded data handles four states besides "data".
 | Loading | A skeleton of the same layout                        | A centered spinner for the content |
 | Empty   | An `EmptyState` variant with one action              | Blank space, or ad-hoc markup      |
 | Error   | Inline, where the data would be, with a Retry button | A toast, or a "no data" variant    |
-| Offline | The offline badge/banner; cached data stays visible  | A blocking modal                   |
+| Offline | The offline Banner (pill over dialogs); data stays   | A blocking modal                   |
 
 Reference: [`ActivityList`](../../../apps/app/src/features/activity/ActivityList.tsx) checks them
 in order: loading -> skeleton, first load failed -> error with Retry, offline with nothing cached
@@ -67,13 +69,23 @@ in order: loading -> skeleton, first load failed -> error with Retry, offline wi
   `GlobalErrorBoundary`. The only full-screen blocks are `BackendUnavailableGate` (backend down)
   and `UpdateRequiredScreen` (app version too old).
 
+## Banners and result screens
+
+- A notice about the page or section is a `Banner` (`basics/banner`) in the page flow: `info`
+  (neutral, never the accent), `warning`, `danger` (a failure) or `success`. Never a raw Radix
+  `Callout`. Every `danger` or offline banner has a visible Retry action (`BannerAction`); no
+  gesture-only recovery.
+- A page that cannot show its content is a `ResultScreen` (`basics/result-screen`): 404, group not
+  found (GRP-017), an invalid or expired invite, backend down, a crash, an update. One primary
+  action; the danger tile only when something failed or expired.
+
 ## Offline
 
 - Offline is shown by status, not a modal. `OfflineBanner` (`components/offline-banner`) is the
-  inline amber notice with Retry; it is already mounted by `InternalPageLayout` (every signed-in
+  inline warning `Banner` with Retry; it is already mounted by `InternalPageLayout` (every signed-in
   page) and the route guard (`GuardLoader`), so screens never add their own. `OfflineStatus`
-  (`components/offline-status`) is the compact badge on top of dialogs and sheets; it has no
-  controls (mounted once in `app/router/TopLayer.tsx`).
+  (`components/offline-status`) is the compact pill (warning status role) on top of dialogs and
+  sheets (NET-004); it has no controls and the Banner does not replace it (mounted once in `app/router/TopLayer.tsx`).
 - Cached data stays on screen while offline. A block with nothing cached shows an `EmptyState`
   with the offline title and no Retry: `OfflineEmptyState` (`basics/empty-states`,
   `errors:network.offline`). The page banner has Retry, and the load resumes by itself on
@@ -87,9 +99,10 @@ in order: loading -> skeleton, first load failed -> error with Retry, offline wi
 
 ## Toasts
 
-- Toasts (`toast` from `sonner`, rendered by the one toaster in `app/router/TopLayer.tsx`) report
-  the result of an action the user just took: saved, created, copied, failed to save (including
-  "you are offline" when the action could not run).
+- Toasts (`toast` from `helpers/toast`, the one wrapper over sonner, rendered by `AppToaster` in
+  `app/router/TopLayer.tsx`; [card](../components/toast.md)) report the result of an action the
+  user just took: saved, created, copied, failed to save (including "you are offline" when the
+  action could not run). One at a time; success 4 s, error until dismissed, Undo 6 s.
 - Allowed system events, the only exceptions: the result of a queued offline operation
   (`ConflictNotices`, a toast and never a dialog), session and token problems (`useAuthToasts`), the PWA
   update and install messages, and the public site's language suggestion.

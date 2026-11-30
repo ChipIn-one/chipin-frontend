@@ -4,13 +4,13 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import { activityKeys } from 'entities/activity';
 import { clearLocalUserIdentity, saveLocalUser } from 'helpers/localStorage';
+import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
@@ -19,7 +19,7 @@ import ActivitySubeventsPage from './ActivitySubeventsPage';
 
 import 'i18n/index';
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn() },
 }));
 

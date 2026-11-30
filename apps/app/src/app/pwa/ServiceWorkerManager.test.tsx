@@ -1,7 +1,6 @@
 // Spec 04 §2.11 (04-2d): the single registration and the wiring of the update policy.
 import { useState } from 'react';
 import { act, render } from '@testing-library/react';
-import { toast } from 'sonner';
 import type { RegisterSWOptions } from 'vite-plugin-pwa/types';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -15,6 +14,7 @@ import {
     updateServiceWorker,
 } from 'helpers/appUpdate';
 import { LocalStorage } from 'helpers/localStorage';
+import { toast } from 'helpers/toast';
 import { usePwaStore } from 'store/pwaStore';
 
 import {
@@ -35,7 +35,7 @@ const pwa = vi.hoisted(() => ({
 }));
 
 vi.mock('virtual:pwa-register/react', () => ({ useRegisterSW: pwa.useRegisterSW }));
-vi.mock('sonner', () => ({ toast: { custom: vi.fn(), dismiss: vi.fn() } }));
+vi.mock('helpers/toast', () => ({ toast: { custom: vi.fn(), dismiss: vi.fn() } }));
 vi.mock('shared/offline/network', () => ({ isNetworkUsable: vi.fn(() => true) }));
 
 const START = Date.UTC(2026, 10, 19, 12);

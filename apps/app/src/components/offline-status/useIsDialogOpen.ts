@@ -26,4 +26,4 @@ const subscribe = (onChange: () => void): (() => void) => {
 const useIsDialogOpen = (): boolean =>
     useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-export { useIsDialogOpen };
+export { OPEN_DIALOG_SELECTOR, useIsDialogOpen };

@@ -1,9 +1,9 @@
 import { AlertDialog, Dialog, Popover, Theme } from '@radix-ui/themes';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { toast } from 'sonner';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { resetUpdateRequiredForTests, showUpdateRequired } from 'app/pwa/updateRequired';
+import { toast } from 'helpers/toast';
 import { i18n } from 'i18n';
 import { useConnectivityStore } from 'store/connectivityStore';
 
@@ -177,7 +177,7 @@ test('NET-003 portals the layer into the app root container, next to the root th
     render(<Shell />, { container: appRoot });
 
     act(() => {
-        toast('Saved');
+        toast.info('Saved');
     });
     const layer = (await findToaster())?.closest('.radix-themes');
 
@@ -201,7 +201,7 @@ test('NET-003 a pointerdown on a toast or the update screen does not close an op
         </Theme>,
     );
     act(() => {
-        toast('Saved');
+        toast.info('Saved');
     });
     const toastElement = await waitFor(() => {
         const element = document.querySelector('[data-sonner-toast]');
@@ -233,7 +233,7 @@ test('renders the update-required screen last in the layer, above the toasts', a
     render(<Shell />);
     act(() => {
         showUpdateRequired();
-        toast('Saved');
+        toast.info('Saved');
     });
     const layer = (await findToaster())?.closest('.radix-themes');
     const updateScreen = screen.getByRole('alertdialog');
@@ -248,7 +248,7 @@ test('renders the update-required screen last in the layer, above the toasts', a
 test("NET-003 puts the toaster on the z-index token scale instead of sonner's own value", async () => {
     render(<Shell />);
     act(() => {
-        toast('Saved');
+        toast.info('Saved');
     });
     const toaster = await findToaster();
 

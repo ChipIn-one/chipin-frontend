@@ -1,16 +1,17 @@
 import { type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Callout, Flex } from '@radix-ui/themes';
+import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
+import { toast } from 'helpers/toast';
 import { toastGroupWriteError, useLeaveGroup } from 'hooks/useGroupMutations';
 import { useSelfUser } from 'hooks/useSelfUser';
 
 import { UserAvatar } from 'basics';
+import { Banner } from 'basics/banner';
 import { Select, type SelectItem } from 'basics/Select';
 
 import { BaseAlertDialog } from '../base-alert-dialog';
@@ -88,9 +89,9 @@ const LeaveGroupAlertDialog = ({ children, group }: Props) => {
             content={
                 mustTransfer ? (
                     <Flex direction="column" gap="4">
-                        <Callout.Root color={PROP_COLOR.warning} size="2">
-                            <Callout.Text>{t('group:leaveModal.ownerWarning')}</Callout.Text>
-                        </Callout.Root>
+                        <Banner variant="warning" role="none">
+                            {t('group:leaveModal.ownerWarning')}
+                        </Banner>
 
                         <Select
                             items={ownerItems}

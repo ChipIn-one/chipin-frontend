@@ -1,12 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { toast } from 'sonner';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { SelfUser } from 'api/chipin.types';
 import type { Balance } from 'entities/balance';
 import type { SettlementDraft } from 'entities/ledger';
+import { toast } from 'helpers/toast';
 import { currencyCode, fromUnits, type Money } from 'shared/money';
 import { getOrThrow } from 'test/getOrThrow';
 import { seedSelfUser } from 'test/selfUserSeed';
@@ -35,7 +35,7 @@ const balance = (net: string, currency = 'USD'): Balance => ({ net: money(net, c
 
 const FULL_SETTLEMENT_HINT = 'friends:settleUp.fullSettlementHint';
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 

@@ -1,6 +1,6 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Box, Card, Flex, Heading, Text } from '@radix-ui/themes';
-import { CircleAlertIcon, type LucideIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
+import { LinkIcon, type LucideIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -8,6 +8,7 @@ import { useIsMobile } from 'hooks/common';
 import type { InviteConfirmationStatus } from 'hooks/useInviteConfirmation';
 
 import { Button } from 'basics/buttons';
+import { ResultScreen } from 'basics/result-screen';
 import { OnlineOnly } from 'components/online-only';
 
 type InviteJoinVariant = 'group' | 'friend';
@@ -36,10 +37,9 @@ interface IconTile {
 
 // Decorative tiles through `PROP_COLOR`; the friend tile is the accent, matching the DS EmptyState
 // tile of friends (`NoFriendsEmptyState`).
-const ICON_TILES: Record<InviteJoinVariant | 'invalid', IconTile> = {
+const ICON_TILES: Record<InviteJoinVariant, IconTile> = {
     group: { Icon: UsersIcon, color: PROP_COLOR.success },
     friend: { Icon: UserPlusIcon, color: PROP_COLOR.accent },
-    invalid: { Icon: CircleAlertIcon, color: PROP_COLOR.neutral },
 };
 
 // The primary button never gets autoFocus: Enter or a double tap right after the
@@ -62,8 +62,25 @@ const InviteJoinConfirmation = ({
     const isMobile = useIsMobile();
     const isInvalid = status === 'invalid';
     const isError = status === 'error';
-    const { Icon, color: iconColor } = ICON_TILES[isInvalid ? 'invalid' : variant];
+    const { Icon, color: iconColor } = ICON_TILES[variant];
     const buttonSize = isMobile ? 'md' : 'sm';
+
+    // An invalid or expired invite is a result screen (#1011): a danger tile, one way home.
+    if (isInvalid) {
+        return (
+            <ResultScreen
+                icon={LinkIcon}
+                tone="danger"
+                title={invalidTitle}
+                description={invalidDescription}
+                action={
+                    <Button variant="primary" fullWidth onClick={onCancel}>
+                        {goHomeLabel}
+                    </Button>
+                }
+            />
+        );
+    }
 
     const content = (
         <Flex direction="column" gap="4">
@@ -77,10 +94,10 @@ const InviteJoinConfirmation = ({
                 />
             </Flex>
             <Heading as="h1" size={isMobile ? '6' : '5'}>
-                {isInvalid ? invalidTitle : title}
+                {title}
             </Heading>
             <Text as="p" size={isMobile ? '3' : '2'} color={PROP_COLOR.neutral}>
-                {isInvalid ? invalidDescription : description}
+                {description}
             </Text>
             {isError && (
                 <Text as="p" size={isMobile ? '3' : '2'} color={PROP_COLOR.danger} role="alert">
@@ -100,29 +117,21 @@ const InviteJoinConfirmation = ({
             wrap={isMobile ? 'nowrap' : 'wrap'}
             data-invite-join-actions
         >
-            {isInvalid ? (
-                <Button variant="primary" size={buttonSize} onClick={onCancel}>
-                    {goHomeLabel}
-                </Button>
-            ) : (
-                <>
-                    <Button variant="secondary" size={buttonSize} onClick={onCancel}>
-                        {isError ? goHomeLabel : cancelLabel}
+            <Button variant="secondary" size={buttonSize} onClick={onCancel}>
+                {isError ? goHomeLabel : cancelLabel}
+            </Button>
+            <OnlineOnly action={ONLINE_ONLY_ACTIONS.inviteAccept} isFullWidth={isMobile}>
+                <Box width={isMobile ? '100%' : undefined} asChild>
+                    <Button
+                        variant="primary"
+                        size={buttonSize}
+                        loading={status === 'joining' || status === 'waiting'}
+                        onClick={onConfirm}
+                    >
+                        {isError ? retryLabel : confirmLabel}
                     </Button>
-                    <OnlineOnly action={ONLINE_ONLY_ACTIONS.inviteAccept} isFullWidth={isMobile}>
-                        <Box width={isMobile ? '100%' : undefined} asChild>
-                            <Button
-                                variant="primary"
-                                size={buttonSize}
-                                loading={status === 'joining' || status === 'waiting'}
-                                onClick={onConfirm}
-                            >
-                                {isError ? retryLabel : confirmLabel}
-                            </Button>
-                        </Box>
-                    </OnlineOnly>
-                </>
-            )}
+                </Box>
+            </OnlineOnly>
         </Flex>
     );
 

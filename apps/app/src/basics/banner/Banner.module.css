@@ -1,0 +1,90 @@
+/* Banner (#1011, Comp-Feedback): inline in the page flow, status roles only. 1-2 lines: the icon and
+   the action are centred on the text block; `long` (3+ lines) pins the icon to the first line and
+   keeps the action centred. */
+.root {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-3) var(--cp-space-3) var(--cp-space-3) var(--cp-space-4);
+    border: 1px solid;
+    border-radius: var(--cp-radius-card);
+    color: var(--cp-text-primary);
+    font: var(--cp-type-body-sm);
+}
+
+.long {
+    align-items: flex-start;
+}
+
+.icon {
+    display: inline-flex;
+    flex: none;
+}
+
+.content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: calc(var(--cp-space-1) / 2);
+    min-width: 0;
+}
+
+.title {
+    margin: 0;
+    font: var(--cp-type-label);
+}
+
+.text {
+    margin: 0;
+}
+
+.actionSlot {
+    display: flex;
+    flex: none;
+    align-self: center;
+}
+
+.info {
+    border-color: var(--cp-status-info-border);
+    background-color: var(--cp-status-info-surface);
+}
+
+.info .icon {
+    color: var(--cp-status-info-text);
+}
+
+.warning {
+    border-color: var(--cp-status-warning-border);
+    background-color: var(--cp-status-warning-surface);
+}
+
+.warning .icon {
+    color: var(--cp-status-warning-text);
+}
+
+.danger {
+    border-color: var(--cp-status-danger-border);
+    background-color: var(--cp-status-danger-surface);
+}
+
+.danger .icon {
+    color: var(--cp-status-danger-text);
+}
+
+.success {
+    border-color: var(--cp-status-success-border);
+    background-color: var(--cp-status-success-surface);
+}
+
+.success .icon {
+    color: var(--cp-status-success-text);
+}
+
+/* The DS sm tertiary Button (36, 44 px hit area from the Button) in the text colour, underlined
+   (#1011): the accent label would not read on every status surface. Raised above the Button's
+   `.root[data-variant]` colour, whatever order the two modules load in. */
+.action.action[data-variant] {
+    color: var(--cp-text-primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}

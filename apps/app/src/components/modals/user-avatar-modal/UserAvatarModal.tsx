@@ -1,20 +1,21 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Callout, Dialog, Flex, Text } from '@radix-ui/themes';
-import { CircleAlertIcon, ImageUpIcon } from 'lucide-react';
+import { Avatar, Box, Dialog, Flex, Text } from '@radix-ui/themes';
+import { ImageUpIcon } from 'lucide-react';
 import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
 
 import {
     IMAGE_FILE_ACCEPT,
     type ImageFileValidationError,
     validateImageFile,
 } from 'helpers/imageFile';
+import { toast } from 'helpers/toast';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { useUploadAvatar } from 'hooks/useUserMutations';
 
 import { UserAvatar } from 'basics';
+import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
 import { ProgressBar } from 'basics/progress-bar/ProgressBar';
 
@@ -195,14 +196,9 @@ const UserAvatarModal = ({ children }: Props) => {
 
                             {validationError && (
                                 <Box width="100%">
-                                    <Callout.Root color={PROP_COLOR.danger} role="alert" size="1">
-                                        <Callout.Icon>
-                                            <CircleAlertIcon />
-                                        </Callout.Icon>
-                                        <Callout.Text>
-                                            {t(`avatarModal.errors.${validationError}`)}
-                                        </Callout.Text>
-                                    </Callout.Root>
+                                    <Banner variant="danger">
+                                        {t(`avatarModal.errors.${validationError}`)}
+                                    </Banner>
                                 </Box>
                             )}
 

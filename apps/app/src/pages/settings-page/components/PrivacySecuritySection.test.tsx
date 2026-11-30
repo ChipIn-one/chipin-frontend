@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { toast } from 'sonner';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 
 import { PrivacySecuritySection } from './PrivacySecuritySection';
@@ -33,7 +33,7 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: {
         error: vi.fn(),
         info: vi.fn(),

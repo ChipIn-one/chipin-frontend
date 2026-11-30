@@ -1,10 +1,11 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Callout, Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Card, Flex, Heading, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import type { OutboxOverlay } from 'entities/ledger';
 import { useOutboxSheetStore } from 'store/outboxSheetStore';
 
+import { Banner } from 'basics/banner';
 import { BaseModal } from 'components/modals';
 
 import { ConflictDraftRow } from './ConflictDraftRow';
@@ -34,9 +35,9 @@ export const OutboxSheet = ({ overlay }: Props) => {
             content={
                 <Flex direction="column" gap="4">
                     {isStorageNotPersisted && (
-                        <Callout.Root color={PROP_COLOR.warning} size="1">
-                            <Callout.Text>{t('outbox.storageNotPersisted')}</Callout.Text>
-                        </Callout.Root>
+                        <Banner variant="warning" role="none">
+                            {t('outbox.storageNotPersisted')}
+                        </Banner>
                     )}
                     {unreadableCount > 0 && (
                         <Card size="1">

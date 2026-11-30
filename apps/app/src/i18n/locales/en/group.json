@@ -213,7 +213,7 @@
         "loadingGroup": "Loading group...",
         "shareWarning": "Share invite link with trusted people only.",
         "notFoundTitle": "Group not found",
-        "notFoundDescription": "It may have been deleted, or you are no longer a member.",
+        "notFoundDescription": "It was deleted or you’re no longer a member.",
         "loadErrorTitle": "Couldn't load this group",
         "loadErrorDescription": "Try loading the group again.",
         "activityStubTitle": "Group activity",

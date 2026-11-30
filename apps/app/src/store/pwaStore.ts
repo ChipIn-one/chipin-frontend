@@ -1,9 +1,9 @@
 import * as Sentry from '@sentry/react';
 import i18n from 'i18next';
-import { toast } from 'sonner';
 import { create } from 'zustand';
 
 import { checkIsPwaInstalled } from 'helpers/pwa';
+import { toast } from 'helpers/toast';
 
 interface PwaStore {
     isPwaInstalled: boolean;

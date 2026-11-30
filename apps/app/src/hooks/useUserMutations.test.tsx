@@ -1,12 +1,12 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { type KnownUser, type SelfUser, usersKeys, UserWriteRefusedError } from 'entities/users';
 import { invalidateAuthSession } from 'helpers/authSession';
 import { clearLocalUserIdentity, getLocalUser, saveLocalUser } from 'helpers/localStorage';
+import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { createKnownUser } from 'test/knownUsers';
 import { setupMswServer } from 'test/mswServer';
@@ -21,7 +21,7 @@ import {
     useUploadAvatar,
 } from './useUserMutations';
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn() },
 }));
 

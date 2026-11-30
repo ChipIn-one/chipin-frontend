@@ -4,11 +4,11 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { ROUTES } from 'constants/routes';
 import { clearLocalUserIdentity } from 'helpers/localStorage';
+import { toast } from 'helpers/toast';
 import { i18n } from 'i18n';
 import { useAuthStore } from 'store/authStore';
 import { loadSelfUserForSession, resetSessionSelfLoad } from 'store/sessionUser';
@@ -34,7 +34,7 @@ vi.mock('components/modals/auth-modal', () => ({
     AuthModal: () => <div data-testid="auth-modal" />,
 }));
 
-vi.mock('sonner', () => ({
+vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
 }));
 

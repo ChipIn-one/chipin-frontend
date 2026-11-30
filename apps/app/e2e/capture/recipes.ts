@@ -471,9 +471,9 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'not-found.signed-in': recipe(visitSignedIn),
     'app.backend-unavailable': recipe(async context => {
         await visit(context);
-        await expect(visibleOne(context.page.getByText('ChipIn will be back shortly'))).toBeVisible(
-            { timeout: ERROR_STATE_TIMEOUT },
-        );
+        await expect(visibleOne(context.page.getByText('ChipIn is unavailable'))).toBeVisible({
+            timeout: ERROR_STATE_TIMEOUT,
+        });
     }),
     'app.update-required': recipe(async context => {
         await visit(context);

@@ -10,7 +10,8 @@ interface Props {
 
 const OverlayFooter = ({ cancelAction, primaryAction }: Props) => {
     return (
-        <div className={styles.root}>
+        // In a full-height sheet a toast sits 16 above this footer, not over it (#1011).
+        <div className={styles.root} data-toast-anchor="">
             <Separator className={styles.separator} orientation="horizontal" size="4" />
             <div className={styles.footer}>
                 {cancelAction}
