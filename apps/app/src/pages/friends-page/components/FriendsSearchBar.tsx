@@ -1,6 +1,7 @@
-import { Box, Flex, Skeleton, TextField } from '@radix-ui/themes';
-import { SearchIcon } from 'lucide-react';
+import { Box, Flex, Skeleton } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
+
+import { SearchField } from 'basics/field';
 
 import { FriendsFilterDropdown } from './FriendsFilterDropdown';
 
@@ -27,17 +28,12 @@ const FriendsSearchBar = ({
         <Skeleton loading={isLoading}>
             <Flex gap="2" direction={{ initial: 'row', lg: 'column' }}>
                 <Box flexGrow="1">
-                    <TextField.Root
+                    <SearchField
+                        label={t('searchPlaceholder')}
                         placeholder={t('searchPlaceholder')}
-                        aria-label={t('searchPlaceholder')}
                         value={search}
-                        onChange={e => onSearchChange(e.target.value)}
-                        size="3"
-                    >
-                        <TextField.Slot>
-                            <SearchIcon size={16} />
-                        </TextField.Slot>
-                    </TextField.Root>
+                        onValueChange={onSearchChange}
+                    />
                 </Box>
                 <Flex flexBasis={{ sm: '33%', lg: 'auto' }} flexShrink="0" direction="column">
                     <FriendsFilterDropdown

@@ -1,7 +1,7 @@
 # Forms: fields, buttons, modals and confirmations
 
 How ChipIn takes input. Paths are inside `apps/app/src`; money fields follow
-[money.md](money.md#input-goes-through-amountinput). Component cards: [TextInput](../components/text-input.md), [AmountInput](../components/amount-input.md), [Select](../components/select.md), [SegmentedControl](../components/segmented-control.md), [Dropdown](../components/dropdown.md).
+[money.md](money.md#input-goes-through-amountinput). Component cards: [Field family](../components/field.md), [TextInput](../components/text-input.md), [AmountInput](../components/amount-input.md), [Select](../components/select.md), [SegmentedControl](../components/segmented-control.md), [Dropdown](../components/dropdown.md).
 
 ## Field set
 
@@ -9,13 +9,14 @@ Use these; a new field type is added here first:
 
 | Input                 | Component                                                                                                                           |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Text, one line        | `TextInput` (`basics`)                                                                                                              |
-| Text, several lines   | `TextArea` (`basics`)                                                                                                               |
-| Money                 | `AmountInput` (`basics`)                                                                                                            |
-| One of a short list   | `SegmentedControl` (`basics/SegmentedControl`)                                                                                      |
+| Text, one line        | `TextField` (`basics/field`); existing forms keep `TextInput` (`basics`) until they move                                            |
+| Text, several lines   | `TextArea` (`basics/field`); existing forms keep `TextArea` (`basics`) until they move                                              |
+| Money                 | `AmountField` (`basics/field`); Settle up keeps `AmountInput` (`basics`) until #1010                                                |
+| Photo                 | `PhotoField` (`basics/field`), the group cover                                                                                      |
+| One of a short list   | `SegmentedControl` (`basics/SegmentedControl`), 2-3 options; four or more: a radio list in a Sheet                                  |
 | One of a few, rich    | `RadioCards` (`basics`), options with a title and a description                                                                     |
 | One of a long list    | `Select` (`basics/Select`); searchable: `SearchSelect` (`components/search-select`), `CurrencySelect` (`components/CurrencySelect`) |
-| Search box            | Radix `TextField.Root` with a search icon slot and a translated `aria-label` (`GroupsCards`, `SearchSelect`)                        |
+| Search box            | `SearchField` (`basics/field`): the 44 pill with a clear button (`GroupsCards`, `SearchSelect`, `FriendsSearchBar`)                 |
 | Date                  | Radix `TextField.Root` with a visible label (`ExpenseDateField`)                                                                    |
 | Yes/no, several picks | Radix `Checkbox` (as in the expense participants list)                                                                              |
 | On/off setting        | `RowSwitch` in a `ListRow` label row ([list-row](../components/list-row.md))                                                        |
@@ -25,31 +26,48 @@ Use these; a new field type is added here first:
 
 ## Label above, error below
 
-- Every field has a visible label above it, tied to the control (`TextInput`/`TextArea` render a
-  `<label htmlFor>` from their `label` prop). A placeholder is never the label. A search box is
+The Field family ([field.md](../components/field.md), #1009) draws this: label above (label
+role), 48 box, hint or error below in caption; the error replaces the hint and carries an alert
+icon; the invalid box has a 1.5 `--cp-field-invalid-border`.
+
+### When an error shows (#1025)
+
+- Never on open: a form opens without errors and without `aria-invalid`.
+- A field's error shows after the user leaves the field (blur) or after a submit attempt
+  (`isSubmitAttempted`), whichever comes first; it goes away as soon as the value is valid.
+- The one exception is a limit the user already knows: `AmountField` over its `max` (the debt
+  in Settle up) shows the error while typing.
+- `useFieldError` (`basics/field`) implements this for custom controls; the Field family
+  components use it inside.
+- Until #1025 lands in a form, a form-level blocker that keeps the primary disabled may stay
+  visible from open (Add expense, KB EXP-064, in a polite region).
+
+- Every field has a visible label above it, tied to the control (the Field family and
+  `TextInput`/`TextArea` render a `<label htmlFor>` from their `label` prop). A placeholder is never the label. A search box is
   the one exception: its icon and `aria-label` name it.
 - Help text goes in `description` (under the label in `TextInput`, beside it in `TextArea`); it is
   linked by `aria-describedby`.
-- The control's `aria-invalid` follows its validity from the first render. The validation text
-  (only when `validationMessage` is passed) shows after the field is touched (on blur), below the
-  field, in `PROP_COLOR.danger` with `role="alert"`. It comes from i18n.
+- Field family: `aria-invalid` is set only while the error shows; the message mounts below the
+  field in `--cp-status-danger-text` with `role="alert"`. Legacy `TextInput`/`TextArea`: the
+  control's `aria-invalid` follows its validity from the first render and the text (only when
+  `validationMessage` is passed) shows after blur, in `PROP_COLOR.danger` with `role="alert"`.
+  Messages come from i18n.
 - The label stays; the message never replaces it. `aria-describedby` lists the description and the
   message ids, only those shown (`TextInput`, `TextArea`, `SettlementAmountField`,
   `ExpenseAmountFields`).
-- `ExpenseAmountFields` shows the expense's "amount greater than zero" blocker below the amount
-  field from the first render, as the form-level blocker message did (KB EXP-064: one visible
-  explanation while save is disabled); `ExpenseButtons` leaves that blocker out of its form-level
-  status, which keeps every other blocker. Because it is visible from open, it sits in an
-  always-mounted `aria-live="polite"` `aria-atomic` region, not `role="alert"`: an alert would be
-  announced assertively as the dialog mounts and again with the autofocused input.
+- `ExpenseAmountFields` shows the expense's "amount greater than zero" blocker below the
+  `AmountField` from the first render, as the form-level blocker message did (KB EXP-064: one
+  visible explanation while save is disabled; `isErrorVisible`); `ExpenseButtons` leaves that
+  blocker out of its form-level status, which keeps every other blocker. Because it is visible
+  from open, it sits in an always-mounted `aria-live="polite"` `aria-atomic` region
+  (`errorLive="polite"`), not `role="alert"`: an alert would be announced assertively as the
+  dialog mounts and again with the autofocused input.
 - `SettlementAmountField` has no `role="alert"`; fix when touched.
 
 - Required fields pass `isRequired` to the basic, which sets `required` and checks for an empty
   value.
 
-Today the expense description field (`expense-amount-fields`) has only a placeholder and an
-`aria-label`, no visible label, and `FriendsSearchBar` (`pages/friends-page`) has no `aria-label`,
-only a placeholder; fix them when touched.
+The expense description field (`expense-amount-fields`) has a visible label since #1009.
 
 ## Buttons
 
@@ -103,8 +121,10 @@ Buttons are the DS `Button` (`basics/buttons`, [button.md](../components/button.
 - On phones (below `sm`) `BaseModal` fills the screen, the header and footer are sticky, and
   `OverlayFooter` puts the buttons at the bottom in a `1fr 2fr` grid (cancel, then the wider
   primary) above the safe area. A single button takes the full width.
-- Controls use Radix `size="3"` in modal forms, so the tap target stays large.
-- The keyboard type matches the data: `inputMode="decimal"` for money comes from `AmountInput`.
+- Fields are 48 (`--cp-control-height`) on phones; 40 (`size="dense"`) only from `md` in dense
+  toolbars; inline split amounts at least 44. Radix controls use `size="3"` in modal forms.
+- The keyboard type matches the data: `inputMode="decimal"` for money comes from `AmountField`
+  (and the legacy `AmountInput`).
 
 ## Forbidden
 

@@ -1,0 +1,115 @@
+/*
+ * AmountField (#1009, Comp-Inputs board "AmountField", recommended layout): a 72 box, the amount
+ * left in T6 (40/48 bold tabular), the currency chip right (min 88 x 40, 48 hit) 12 apart; the
+ * amount takes the rest (flex 1, min-width 0) and steps its font down 40 -> 32 -> 24, never under
+ * the chip and never with an ellipsis. Px literals with no token: the 72 box, the chip 88 x 40,
+ * its 4 hit outset, and the 32/40 and 24/32 step line heights.
+ */
+.hero.hero {
+    height: 72px;
+    gap: var(--cp-space-3);
+    padding: 0 var(--cp-space-3) 0 var(--cp-space-4);
+}
+
+.heroInput {
+    font: var(--cp-type-amount-input);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    white-space: nowrap;
+    text-overflow: clip;
+}
+
+.heroInput[data-font-step='md'] {
+    font-size: 32px;
+    line-height: 40px;
+}
+
+.heroInput[data-font-step='sm'] {
+    font-size: var(--cp-font-size-6);
+    line-height: 32px;
+}
+
+.chip {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cp-space-1);
+    box-sizing: border-box;
+    min-width: 88px;
+    height: 40px;
+    margin: 0;
+    padding: 0 var(--cp-space-2) 0 var(--cp-space-3);
+    border: 0;
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-fill-secondary);
+    color: var(--cp-text-primary);
+    font: var(--cp-type-label);
+    appearance: none;
+}
+
+/* The static code (no picker): the same chip without the chevron. */
+.chip:not(button) {
+    padding: 0 var(--cp-space-3);
+}
+
+button.chip {
+    cursor: pointer;
+}
+
+/* 48 hit area around the 40 chip. */
+button.chip::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+}
+
+@media (hover: hover) {
+    button.chip:hover:not(:disabled) {
+        background: var(--cp-fill-secondary-hover);
+    }
+}
+
+button.chip:active:not(:disabled) {
+    background: var(--cp-fill-secondary-pressed);
+}
+
+button.chip:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+button.chip:disabled,
+.chip[data-disabled] {
+    color: var(--cp-text-muted);
+    cursor: default;
+}
+
+.chipIcon {
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+/* Inline (split rows): the 44 box, the amount right, the code as a caption after it. */
+.inlineInput {
+    text-align: right;
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+.inlineCode {
+    flex: none;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+/* The amount turns danger with the field. */
+[data-invalid] > .heroInput,
+[data-invalid] > .heroInput::placeholder {
+    color: var(--cp-status-danger-text);
+}
+
+.hintAmount {
+    font-weight: var(--cp-font-weight-medium);
+    color: var(--cp-text-primary);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}

@@ -1,0 +1,183 @@
+/*
+ * The Field family (#1009, Comp-Inputs board "Field: states"): label above (label role), a 48
+ * control, the hint, counter or error below (caption). Px literals only where no token exists:
+ * the 6 field gap, the 14 control inset, the 1.5 state border and the md (1024) media query.
+ */
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.label {
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+/* A label read by assistive technology only (a search box, an inline split amount). */
+.labelHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+.hintRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--cp-space-3);
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.hint {
+    min-width: 0;
+}
+
+.counter {
+    flex: none;
+    margin-inline-start: auto;
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+/* The polite region stays mounted; empty, it takes no room. */
+.live:empty {
+    display: none;
+}
+
+.error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font: var(--cp-type-caption);
+    color: var(--cp-status-danger-text);
+}
+
+.errorIcon {
+    flex: none;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+/*
+ * The control box. The 1 px field border (T10) grows to 1.5 in focus and invalid through an inset
+ * shadow, so the content never moves; focus adds the solid T9 ring outside.
+ */
+.box {
+    --_state-color: transparent;
+
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    min-width: 0;
+    height: var(--cp-control-height);
+    padding: 0 14px;
+    border: 1px solid var(--cp-border-field);
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-surface-card);
+    color: var(--cp-text-secondary);
+    box-shadow: inset 0 0 0 0.5px var(--_state-color);
+}
+
+.box:has(.input:focus),
+.box:has(.input:focus-visible) {
+    --_state-color: var(--cp-accent-border);
+
+    border-color: var(--_state-color);
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.box[data-invalid] {
+    --_state-color: var(--cp-field-invalid-border);
+
+    border-color: var(--_state-color);
+}
+
+.box[data-disabled] {
+    background: var(--cp-surface-muted);
+    color: var(--cp-text-muted);
+}
+
+.box[data-readonly] {
+    border-style: dashed;
+    background: transparent;
+}
+
+/* Inline split amount rows: at least the 44 touch target. */
+.box[data-size='inline'] {
+    height: var(--cp-touch-target);
+    padding: 0 var(--cp-space-2);
+}
+
+/* Dense toolbars: 40 only from md (Radix md, 1024); phones keep 48. */
+@media (min-width: 1024px) {
+    .box[data-size='dense'] {
+        height: var(--cp-space-7);
+    }
+}
+
+/* SearchField: the 44 pill on the secondary fill, no border until focus. */
+.box[data-shape='pill'] {
+    height: var(--cp-touch-target);
+    padding: 0 var(--cp-space-1) 0 var(--cp-space-3);
+    border-color: transparent;
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-fill-secondary);
+}
+
+.box[data-multiline] {
+    align-items: flex-start;
+    height: auto;
+    min-height: calc(2 * var(--cp-control-height));
+    padding-block: var(--cp-space-3);
+}
+
+.input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font: var(--cp-type-body);
+    color: var(--cp-text-primary);
+    appearance: none;
+}
+
+.input::placeholder {
+    color: var(--cp-text-placeholder);
+}
+
+.input:disabled {
+    color: var(--cp-text-muted);
+    cursor: default;
+}
+
+.textarea {
+    min-height: calc(2 * var(--cp-control-height) - 2 * var(--cp-space-3));
+    resize: vertical;
+}
+
+.slot {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+
+.slotIcon {
+    width: var(--cp-icon-md);
+    height: var(--cp-icon-md);
+}

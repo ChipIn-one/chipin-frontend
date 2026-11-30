@@ -1,54 +1,7 @@
+/* The amount hero and the description field, stacked (Flow-AddExpense-Phone a). */
 .root {
     display: flex;
     flex-direction: column;
-    gap: var(--cp-space-2);
+    gap: var(--cp-space-4);
     min-width: 0;
-    padding: var(--cp-space-4);
-    border: 2px solid var(--cp-accent-border);
-    border-radius: var(--cp-radius-5);
-}
-
-/* The empty live region takes no room: it cancels the root gap it would add. */
-.amountMessage:empty {
-    margin-top: calc(-1 * var(--cp-space-2));
-}
-
-/*
- * Borderless Radix text fields inside the box. App CSS loads before Radix, so the rules are
- * doubled to win by specificity; the Radix custom properties turn off its border and focus ring.
- */
-.amountInput.amountInput,
-.descriptionInput.descriptionInput {
-    --text-field-border-width: 0px;
-    --text-field-focus-color: transparent;
-
-    height: auto;
-    padding: 0;
-    background: transparent !important;
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-.amountInput.amountInput:focus-within,
-.descriptionInput.descriptionInput:focus-within {
-    box-shadow: none !important;
-    outline: none !important;
-}
-
-.amountInput.amountInput input,
-.descriptionInput.descriptionInput input {
-    height: auto;
-    padding: 0;
-    background: transparent;
-    text-indent: 0;
-}
-
-.amountInput.amountInput input {
-    font-size: var(--cp-font-size-8);
-    font-weight: var(--cp-font-weight-bold);
-    line-height: 1.05;
-}
-
-.descriptionInput.descriptionInput input {
-    color: var(--cp-text-secondary);
 }

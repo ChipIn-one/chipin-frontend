@@ -1,0 +1,144 @@
+import { type ComponentPropsWithRef, type ReactNode, useId } from 'react';
+import { CircleAlertIcon } from 'lucide-react';
+
+import { cx } from 'helpers/cx';
+
+import { hasError } from './useFieldError';
+
+import styles from './Field.module.css';
+
+/** md 48 (every phone field), dense 40 from md only (desktop toolbars), inline 44 (split rows). */
+type FieldSize = 'md' | 'dense' | 'inline';
+
+/** What the control inside a `Field` takes: its id and the ids that describe it. */
+interface FieldControlProps {
+    id: string;
+    'aria-describedby'?: string;
+    'aria-invalid'?: true;
+}
+
+interface FieldProps {
+    id?: string;
+    /** Always a visible label above the control unless `isLabelHidden` (search, inline amounts). */
+    label: ReactNode;
+    isLabelHidden?: boolean;
+    /** A caption under the control; the error replaces it while shown. */
+    hint?: ReactNode;
+    /** A caption at the end of the hint row ("12/60"). */
+    counter?: ReactNode;
+    /** The error to show now; the timing is the caller's (`useFieldError`). */
+    error?: ReactNode;
+    /**
+     * `alert` (default) mounts the message with `role="alert"`; `polite` keeps an always-mounted
+     * `aria-live="polite"` region, for a message that may be visible as the form opens.
+     */
+    errorLive?: 'alert' | 'polite';
+    className?: string;
+    children: (control: FieldControlProps) => ReactNode;
+}
+
+/** Label above, the control, then the hint or the error with its icon (danger text) below. */
+const Field = ({
+    id,
+    label,
+    isLabelHidden = false,
+    hint,
+    counter,
+    error,
+    errorLive = 'alert',
+    className,
+    children,
+}: FieldProps) => {
+    const generatedId = useId();
+    const controlId = id ?? generatedId;
+    const hintId = `${controlId}-hint`;
+    const errorId = `${controlId}-error`;
+    const isInvalid = hasError(error);
+    const isHintShown = !isInvalid && hint !== undefined && hint !== null && hint !== '';
+    const describedBy = [isHintShown && hintId, isInvalid && errorId].filter(Boolean).join(' ');
+    const errorMessage = isInvalid && (
+        <span id={errorId} className={styles.error}>
+            <CircleAlertIcon className={styles.errorIcon} aria-hidden />
+            <span>{error}</span>
+        </span>
+    );
+
+    return (
+        <div className={cx(styles.field, className)}>
+            <label
+                htmlFor={controlId}
+                className={cx(styles.label, isLabelHidden && styles.labelHidden)}
+            >
+                {label}
+            </label>
+
+            {children({
+                id: controlId,
+                'aria-describedby': describedBy || undefined,
+                'aria-invalid': isInvalid || undefined,
+            })}
+
+            {(isHintShown || isInvalid || counter !== undefined || errorLive === 'polite') && (
+                <div className={styles.hintRow}>
+                    {isHintShown && (
+                        <span id={hintId} className={styles.hint}>
+                            {hint}
+                        </span>
+                    )}
+                    {errorLive === 'polite' ? (
+                        <div className={styles.live} aria-live="polite" aria-atomic="true">
+                            {errorMessage}
+                        </div>
+                    ) : (
+                        isInvalid && <div role="alert">{errorMessage}</div>
+                    )}
+                    {counter !== undefined && <span className={styles.counter}>{counter}</span>}
+                </div>
+            )}
+        </div>
+    );
+};
+
+interface FieldBoxProps extends ComponentPropsWithRef<'div'> {
+    size?: FieldSize;
+    shape?: 'default' | 'pill';
+    isInvalid?: boolean;
+    isDisabled?: boolean;
+    isReadOnly?: boolean;
+    isMultiline?: boolean;
+}
+
+/** The control box: 1 px field border, focus (accent 1.5 + ring), invalid, disabled, read-only. */
+const FieldBox = ({
+    size = 'md',
+    shape = 'default',
+    isInvalid = false,
+    isDisabled = false,
+    isReadOnly = false,
+    isMultiline = false,
+    className,
+    ...props
+}: FieldBoxProps) => (
+    <div
+        {...props}
+        className={cx(styles.box, className)}
+        data-size={size}
+        data-shape={shape}
+        data-invalid={isInvalid || undefined}
+        data-disabled={isDisabled || undefined}
+        data-readonly={isReadOnly || undefined}
+        data-multiline={isMultiline || undefined}
+    />
+);
+
+/** The class of a native `input`/`textarea` inside a `FieldBox`. */
+const FIELD_INPUT_CLASS = styles.input;
+
+export {
+    Field,
+    FIELD_INPUT_CLASS,
+    FieldBox,
+    type FieldControlProps,
+    type FieldProps,
+    type FieldSize,
+};

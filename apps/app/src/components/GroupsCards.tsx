@@ -1,13 +1,12 @@
 import { type FocusEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Flex, Separator, Text, TextField } from '@radix-ui/themes';
+import { Box, Flex, Separator, Text } from '@radix-ui/themes';
 import {
     ChevronDownIcon,
     ChevronUpIcon,
     CircleCheckIcon,
     PlusIcon,
     SearchIcon,
-    XIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -24,6 +23,7 @@ import { selectGroupsCardsView } from 'store/groupsSelectors';
 
 import { Button, IconButton } from 'basics/buttons';
 import { NoMatchingGroupsEmptyState } from 'basics/empty-states';
+import { SearchField } from 'basics/field';
 import { OnlineOnly } from 'components/online-only';
 
 import { GroupCard } from './group-card';
@@ -115,11 +115,6 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
         }
     };
 
-    const onClearSearch = () => {
-        searchInputRef.current?.focus();
-        setSearchQuery('');
-    };
-
     // `Show all` of an empty result (DSH-006): the All filter and no query. The action unmounts with
     // the empty state, so focus moves to the All filter instead of falling back to the page.
     const onShowAll = () => {
@@ -139,32 +134,16 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                             minWidth="0"
                             onBlur={onSearchBlur}
                         >
-                            <TextField.Root
+                            <SearchField
                                 ref={searchInputRef}
                                 autoFocus
                                 value={searchQuery}
-                                onChange={event => setSearchQuery(event.target.value)}
+                                onValueChange={setSearchQuery}
                                 onKeyDown={onSearchKeyDown}
                                 placeholder={t('groups.searchPlaceholder')}
-                                aria-label={t('groups.searchLabel')}
-                                size="3"
-                            >
-                                <TextField.Slot side="left">
-                                    <SearchIcon size={16} />
-                                </TextField.Slot>
-                                {hasSearchQuery && (
-                                    <TextField.Slot side="right">
-                                        <IconButton
-                                            className={styles.clearSearch}
-                                            aria-label={t('groups.clearSearch')}
-                                            onMouseDown={event => event.preventDefault()}
-                                            onClick={onClearSearch}
-                                        >
-                                            <XIcon />
-                                        </IconButton>
-                                    </TextField.Slot>
-                                )}
-                            </TextField.Root>
+                                label={t('groups.searchLabel')}
+                                clearLabel={t('groups.clearSearch')}
+                            />
                         </Box>
                     ) : (
                         <Text size="3" weight="bold" truncate>
