@@ -22,6 +22,7 @@ states, accessibility and i18n, example.
 - [EmptyState](components/empty-state.md) (with the `No*EmptyState` variants)
 - [ChipInLoader](components/chipin-loader.md) (with `PageLoader`)
 - [Skeletons](components/skeletons.md) (`components/skeletons`)
+- [FilterChip](components/filter-chip.md) (with `FilterChipGroup`)
 - [SegmentedControl](components/segmented-control.md)
 - [Select](components/select.md)
 - [ListRow](components/list-row.md) (with `List`, `SectionHeader`, `RowCheckbox`, `RowRadio`, `RowSwitch`)
@@ -85,6 +86,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `Fab`                                                                                                                                                 | `basics/buttons`                  | Phone floating action button (56), hidden on scroll down ([card](components/button.md))                                                                                  |
 | `IconButton`                                                                                                                                          | `basics/buttons`                  | 44 x 44 icon action: ghost, neutral-soft, on-media; `aria-label` required (optional with `asChild`) ([card](components/button.md))                                       |
 | `List`, `ListRow`, `ListSection`, `ListSections`, `SectionHeader`, `ListRowSkeleton`, `RowAmount`, `RowValue`, `RowCheckbox`, `RowRadio`, `RowSwitch` | `basics/list`                     | Grouped inset list, its 48 / 64 rows, section header and trailing controls ([card](components/list-row.md))                                                              |
+| `FilterChip`, `FilterChipGroup`                                                                                                                       | `basics/filter-chip`              | Filter toggle: 36 pill in a 44 hit, `aria-pressed`, optional count; a named row of them ([card](components/filter-chip.md))                                              |
 | `LoadErrorEmptyState`                                                                                                                                 | `basics/empty-states`             | `EmptyState` for a failed first load, with one secondary sm Retry ([card](components/empty-state.md))                                                                    |
 | `NoDebtsEmptyState`                                                                                                                                   | `basics/empty-states`             | `EmptyState` for "no debts" ([card](components/empty-state.md))                                                                                                          |
 | `NoDirectFriendEmptyState`                                                                                                                            | `basics/empty-states`             | `EmptyState` for a direct expense with no mutual known user (EXP-067) ([card](components/empty-state.md))                                                                |
@@ -113,7 +115,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `AuthButtons`                 | `components/AuthButtons`      | Sign-in actions: Google, or the in-app-browser way out ([card](components/sign-in-panel.md)) |
 | `CurrencySelect`              | `components/CurrencySelect`   | Searchable currency picker                                                                   |
 | `Footer`                      | `components/Footer`           | Public pages footer with logo and media links                                                |
-| `GroupsCards`                 | `components/GroupsCards`      | Group card list with debt filter, search and settled toggle                                  |
+| `GroupsCards`                 | `components/GroupsCards`      | Group card list with debt FilterChips, search and settled toggle                             |
 | `Header`                      | `components/Header`           | Sticky top header                                                                            |
 | `LanguageSelector`            | `components/LanguageSelector` | Language picker (compact or full)                                                            |
 | `NavButton`, `UnstyledButton` | `components/NavButton`        | Router link (`<a href>`) styled as a button; unstyled base with a focus ring                 |

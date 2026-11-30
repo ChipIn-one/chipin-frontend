@@ -1,0 +1,91 @@
+/*
+ * FilterChip (#1013, Comp-Actions "FilterChip 36 pill (44 hit)"): 36 high pill in a 44 hit area.
+ * Unselected is the secondary fill (T5b, label 11.8:1 or more) with the default border (F25, no
+ * minimum: the label identifies the chip); selected is accent (L9: accent marks selection).
+ */
+.root {
+    appearance: none;
+    box-sizing: border-box;
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: calc(var(--cp-space-1) + var(--cp-space-1) / 2);
+    height: var(--cp-control-height-sm);
+    margin: 0;
+    /* 14px: the board's chip padding, as the sm button */
+    padding: 0 calc(var(--cp-space-3) + var(--cp-space-1) / 2);
+    border: 1px solid var(--cp-border-default);
+    border-radius: var(--cp-radius-pill);
+    background-color: var(--cp-fill-secondary);
+    color: var(--cp-text-primary);
+    font: var(--cp-type-label);
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color var(--cp-duration-fast) var(--cp-easing-standard),
+        border-color var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+/* The 44 hit: 4 above and below the 36 pill. */
+.root::after {
+    content: '';
+    position: absolute;
+    inset: calc((var(--cp-control-height-sm) - var(--cp-touch-target)) / 2) 0;
+}
+
+.count {
+    font: var(--cp-type-caption);
+    font-weight: var(--cp-font-weight-medium);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    color: var(--cp-text-secondary);
+}
+
+.root[aria-pressed='true'] {
+    border-color: var(--cp-accent-border);
+    background-color: var(--cp-accent-surface);
+    color: var(--cp-accent-text);
+}
+
+.root[aria-pressed='true'] .count {
+    color: inherit;
+}
+
+@media (hover: hover) {
+    .root:hover:not(:disabled) {
+        border-color: var(--cp-border-strong);
+        background-color: var(--cp-fill-secondary-hover);
+    }
+
+    .root[aria-pressed='true']:hover:not(:disabled) {
+        border-color: var(--cp-accent-border);
+        background-color: var(--cp-accent-surface-strong);
+    }
+}
+
+.root:active:not(:disabled) {
+    background-color: var(--cp-fill-secondary-pressed);
+}
+
+.root[aria-pressed='true']:active:not(:disabled) {
+    background-color: var(--cp-accent-surface-strong);
+}
+
+/* Focus (T9): 2px ring, 2px offset */
+.root:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.root:disabled {
+    cursor: default;
+    opacity: var(--cp-opacity-disabled);
+}
+
+.group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}

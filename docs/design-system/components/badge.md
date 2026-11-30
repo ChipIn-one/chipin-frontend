@@ -16,7 +16,7 @@ supports it. It replaced the one-off Radix `Badge` role and scope badges in thre
   "Paid", "Solo", a source currency amount on a group card.
 - The group of a ledger entry: [LedgerScopeBadge](ledger-scope-badge.md), built on the neutral
   preset.
-- Not a filter or a toggle (badges are never chips), not a
+- Not a filter or a toggle (that is a [FilterChip](filter-chip.md); badges are never chips), not a
   count dot, not a button. A badge never replaces a sentence: "You owe" stays words.
 
 ## Props

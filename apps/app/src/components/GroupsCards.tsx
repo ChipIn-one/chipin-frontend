@@ -24,6 +24,7 @@ import { selectGroupsCardsView } from 'store/groupsSelectors';
 import { Button, IconButton } from 'basics/buttons';
 import { NoMatchingGroupsEmptyState } from 'basics/empty-states';
 import { SearchField } from 'basics/field';
+import { FilterChip, FilterChipGroup } from 'basics/filter-chip';
 import { OnlineOnly } from 'components/online-only';
 
 import { GroupCard } from './group-card';
@@ -182,20 +183,18 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                 </Flex>
             </Flex>
 
-            <Flex gap="2" wrap="wrap" role="group" aria-label={t('groups.filtersLabel')}>
+            <FilterChipGroup label={t('groups.filtersLabel')}>
                 {filterItems.map(item => (
-                    <Button
+                    <FilterChip
                         key={item.value}
                         ref={item.value === GROUP_DEBT_FILTERS.ALL ? allFilterButtonRef : undefined}
-                        className={activeFilter === item.value ? styles.selectedFilter : undefined}
-                        variant="secondary"
-                        aria-pressed={activeFilter === item.value}
+                        selected={activeFilter === item.value}
                         onClick={() => setActiveFilter(item.value)}
                     >
                         {item.label}
-                    </Button>
+                    </FilterChip>
                 ))}
-            </Flex>
+            </FilterChipGroup>
 
             {showEmptyState && (
                 <NoMatchingGroupsEmptyState

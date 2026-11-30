@@ -4,8 +4,9 @@ import { PlusIcon, SearchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Avatar } from 'basics/avatar';
-import { Button, IconButton } from 'basics/buttons';
+import { IconButton } from 'basics/buttons';
 import { Card } from 'basics/card';
+import { FilterChip } from 'basics/filter-chip';
 
 const SKELETON_COUNT = 3;
 
@@ -45,13 +46,13 @@ export const GroupsCardsSkeleton = ({ label }: Props) => {
 
             <Flex gap="2" wrap="wrap">
                 <Skeleton>
-                    <Button variant="secondary">{tDashboard('groups.filterAll')}</Button>
+                    <FilterChip selected={false}>{tDashboard('groups.filterAll')}</FilterChip>
                 </Skeleton>
                 <Skeleton>
-                    <Button variant="secondary">{tDashboard('summary.owedToYou')}</Button>
+                    <FilterChip selected={false}>{tDashboard('summary.owedToYou')}</FilterChip>
                 </Skeleton>
                 <Skeleton>
-                    <Button variant="secondary">{tDashboard('summary.youOwe')}</Button>
+                    <FilterChip selected={false}>{tDashboard('summary.youOwe')}</FilterChip>
                 </Skeleton>
             </Flex>
 

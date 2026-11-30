@@ -546,7 +546,7 @@ test('DSH-006: Show all resets the debt filter and search', () => {
         });
 });
 
-test('every debt filter is the secondary button and only the active one is marked selected', () => {
+test('every debt filter is a FilterChip and only the active one is pressed (#1013)', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     renderGroups([
         createGroup({
@@ -560,19 +560,18 @@ test('every debt filter is the secondary button and only the active one is marke
         'button',
     );
     const selectedOf = () =>
-        filters.filter(
-            filter =>
-                filter.getAttribute('aria-pressed') === 'true' && /selected/.test(filter.className),
-        );
+        filters.filter(filter => filter.getAttribute('aria-pressed') === 'true');
 
-    expect(filters.every(filter => filter.getAttribute('data-variant') === 'secondary')).toBe(true);
+    expect(filters.map(filter => filter.getAttribute('type'))).toEqual([
+        'button',
+        'button',
+        'button',
+    ]);
+    expect(filters.every(filter => filter.hasAttribute('aria-pressed'))).toBe(true);
     expect(selectedOf().map(filter => filter.textContent)).toEqual(['groups.filterAll']);
 
     return user.click(screen.getByRole('button', { name: 'summary.youOwe' })).then(() => {
         expect(selectedOf().map(filter => filter.textContent)).toEqual(['summary.youOwe']);
-        expect(
-            filters.filter(filter => /selected/.test(filter.className)).map(f => f.textContent),
-        ).toEqual(['summary.youOwe']);
     });
 });
 

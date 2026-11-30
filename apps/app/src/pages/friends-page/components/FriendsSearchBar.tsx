@@ -1,9 +1,9 @@
-import { Box, Flex, Skeleton } from '@radix-ui/themes';
+import { Flex, Skeleton } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { SearchField } from 'basics/field';
 
-import { FriendsFilterDropdown } from './FriendsFilterDropdown';
+import { FriendsCurrencyFilter } from './FriendsCurrencyFilter';
 
 interface Props {
     search: string;
@@ -26,22 +26,18 @@ const FriendsSearchBar = ({
 
     return (
         <Skeleton loading={isLoading}>
-            <Flex gap="2" direction={{ initial: 'row', lg: 'column' }}>
-                <Box flexGrow="1">
-                    <SearchField
-                        label={t('searchPlaceholder')}
-                        placeholder={t('searchPlaceholder')}
-                        value={search}
-                        onValueChange={onSearchChange}
-                    />
-                </Box>
-                <Flex flexBasis={{ sm: '33%', lg: 'auto' }} flexShrink="0" direction="column">
-                    <FriendsFilterDropdown
-                        currencies={currencies}
-                        filterKey={filterKey}
-                        onFilterChange={onFilterChange}
-                    />
-                </Flex>
+            <Flex gap="3" direction="column">
+                <SearchField
+                    label={t('searchPlaceholder')}
+                    placeholder={t('searchPlaceholder')}
+                    value={search}
+                    onValueChange={onSearchChange}
+                />
+                <FriendsCurrencyFilter
+                    currencies={currencies}
+                    filterKey={filterKey}
+                    onFilterChange={onFilterChange}
+                />
             </Flex>
         </Skeleton>
     );

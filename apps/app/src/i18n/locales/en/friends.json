@@ -11,9 +11,8 @@
     "inviteLoadErrorDescription": "Try loading your invite link again.",
     "filter": {
         "all": "All",
-        "allCurrencies": "All currencies",
         "byFriends": "By friends",
-        "byCurrency": "Filter by currency: {{value}}"
+        "byCurrencyLabel": "Filter by currency"
     },
     "actions": {
         "remind": "Remind",
