@@ -355,11 +355,6 @@
       "count": 1
     }
   },
-  "apps/app/src/pages/settings-page/index.ts": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/root.tsx": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
