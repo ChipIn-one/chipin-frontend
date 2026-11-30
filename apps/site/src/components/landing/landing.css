@@ -81,7 +81,7 @@
     text-wrap: balance;
 }
 
-/* The tagline "Chip in, win-win." under the H1 (#1068, decision 7A): the bold title type, well
+/* The tagline "Chip in, win-win" under the H1 (#1068, decision 7A): the bold title type, well
    below the H1 (the board's semibold has no weight token). The board draws it in the accent text
    on white; on the green field the accent text would not read, so it takes the on-field text, as
    the H1 does. */

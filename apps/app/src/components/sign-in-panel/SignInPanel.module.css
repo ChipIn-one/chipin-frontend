@@ -17,7 +17,7 @@
     margin-bottom: var(--cp-space-2);
 }
 
-/* The tagline "Chip in, win-win." (decision 7A): accent text, semibold on the type scale. */
+/* The tagline "Chip in, win-win" (decision 7A): accent text, semibold on the type scale. */
 .tagline {
     margin: 0;
     color: var(--cp-accent-text);

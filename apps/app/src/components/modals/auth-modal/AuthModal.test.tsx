@@ -38,7 +38,7 @@ test('AUTH-079 the sign-in prompt shows the shared sign-in content under the dia
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
     expect(baseElement.querySelector('svg[viewBox="0 0 240 180"]')).toBeTruthy();
     expect(screen.getAllByText('Split costs with friends.').length).toBeGreaterThan(0);
-    expect(screen.getByText('Chip in, win-win.').getAttribute('lang')).toBe('en');
+    expect(screen.getByText('Chip in, win-win').getAttribute('lang')).toBe('en');
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
     expect(screen.getByText('We use only your name and email. No spam.')).toBeTruthy();
     expect(screen.getByText('New to ChipIn? Signing in creates your account.')).toBeTruthy();

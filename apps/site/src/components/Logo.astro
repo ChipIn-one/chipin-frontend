@@ -1,7 +1,8 @@
 ---
 // The ChipIn logo "3 Leaning" (logo canvas v18, #1037; packages/tokens/assets/logo.svg and
-// logo-small.svg): the mark, optionally the two-colour wordmark and Lockup B ("win-win." under the
-// wordmark, only from a 32 px wordmark). Decorative: the link around it carries the name.
+// logo-small.svg): the mark, optionally the two-colour wordmark and Lockup B (brand-Lockup, align B,
+// #1085: "win-win" from the middle of the "p", tucked up beside its descender, not counted in the
+// width; only from a 32 px wordmark). Decorative: the link around it carries the name.
 //
 // Tones: `page` follows the page theme (green and gold marks, primary ink); `field` sits on the green
 // field (white mark and ink, on-dark gold); `tile` is the app-icon tile (green tile, white mark,
@@ -13,7 +14,7 @@ interface Props {
     size: number;
     /** The wordmark size in px; no wordmark without it. */
     wordSize?: 28 | 32 | 34;
-    /** Lockup B: "win-win." under the wordmark (only with a 32 px or larger wordmark). */
+    /** Lockup B: "win-win" under the wordmark (only with a 32 px or larger wordmark). */
     tagline?: boolean;
 }
 
@@ -69,11 +70,18 @@ const lockupOffset = withTagline ? Math.max(0, Math.round((mark - wordSize * 1.1
     {
         wordSize !== undefined && (
             <span class="lg-word" aria-hidden="true">
-                <span class="lg-chip">Chip</span>
+                {withTagline ? (
+                    <>
+                        <span class="lg-chip">Chi</span>
+                        <span class="lg-chip lg-p">p</span>
+                    </>
+                ) : (
+                    <span class="lg-chip">Chip</span>
+                )}
                 <span class="lg-in">In</span>
                 {withTagline && (
                     <span class="lg-tagline" lang="en">
-                        win-win.
+                        win-win
                     </span>
                 )}
             </span>

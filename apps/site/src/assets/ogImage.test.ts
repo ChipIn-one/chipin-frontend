@@ -39,16 +39,19 @@ describe('og-image.png', () => {
         expect(markPaths(SVG)).toEqual([...markPaths(LOGO), ...markPaths(LOGO)]);
     });
 
-    // #1043: lockup B, outlined so every OS renders it the same; the image shows only "win-win.".
+    // #1043, #1085: lockup B, outlined so every OS renders it the same; the image shows only
+    // "win-win" (no trailing dot), never "Chip in".
     test('#1043: the text is outlined paths, without "Chip in"', () => {
         expect(SVG).not.toMatch(/<text|<tspan|font-family/);
         expect(SVG).not.toMatch(/chip in/i);
+        expect(SVG).not.toMatch(/win-win\./);
+        expect(SVG).toMatch(/"win-win" Inter SemiBold/);
         for (const id of ['chip', 'in', 'tagline']) {
             expect(pathData(SVG, id), id).toMatch(/^M/);
         }
     });
 
-    // The colour roles and the flush-right tagline are checked for every banner in tokens.test.ts.
+    // The colour roles and the tagline position (#1085) are checked for every banner in tokens.test.ts.
     test('#1043: the source is the og-light banner of @chipin/tokens, byte for byte', () => {
         expect(SVG).toBe(read(`${BANNERS}og-light.svg`));
         expect(PNG.equals(readFileSync(new URL(`${BANNERS}og-light.png`, import.meta.url)))).toBe(

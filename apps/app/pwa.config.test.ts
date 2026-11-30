@@ -46,7 +46,7 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
         expect(manifest).toMatchObject({
             name: 'ChipIn',
             short_name: 'ChipIn',
-            description: 'Chip in, win-win.',
+            description: 'Chip in, win-win',
             display: 'standalone',
         });
         expect(buildPwaOptions({ appName: 'ChipIn DEV' }).manifest).toMatchObject({

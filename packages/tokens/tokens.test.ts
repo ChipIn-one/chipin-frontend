@@ -633,7 +633,7 @@ describe('3a2. brand banners (#1043)', () => {
             file: `${banner.name}-${theme}`,
         })),
     );
-    // The colour of each role per theme (Banner.dc.html, Lockup.dc.html).
+    // The colour of each role per theme (brand-Banner.dc.html, brand-Lockup.dc.html).
     const ROLES = {
         light: {
             ground: BRAND_BANNER_COLORS.groundLight,
@@ -660,6 +660,20 @@ describe('3a2. brand banners (#1043)', () => {
                 .flatMap(segment => segment.trim().split(/\s+/).filter(Boolean).map(Number))
                 .filter((_, index) => index % 2 === 0),
         );
+    const inkLeft = (d: string): number =>
+        Math.min(
+            ...d
+                .split(/[MLQZ]/)
+                .flatMap(segment => segment.trim().split(/\s+/).filter(Boolean).map(Number))
+                .filter((_, index) => index % 2 === 0),
+        );
+    const inkYs = (d: string): number[] =>
+        d
+            .split(/[MLQZ]/)
+            .flatMap(segment => segment.trim().split(/\s+/).filter(Boolean).map(Number))
+            .filter((_, index) => index % 2 === 1);
+    const inkTop = (d: string): number => Math.min(...inkYs(d));
+    const inkBottom = (d: string): number => Math.max(...inkYs(d));
     const hexes = (source: string): string[] =>
         [...source.matchAll(/#[0-9a-f]{6}\b/gi)].map(match => (match[0] ?? '').toUpperCase());
     // Each mark is a skewed group of the three pill paths; the outlined text paths are outside it.
@@ -738,13 +752,43 @@ describe('3a2. brand banners (#1043)', () => {
         expect(watermarks).toEqual(file.startsWith('store') ? [] : [BRAND_MARK_COLORS.green]);
     });
 
-    test.each(BANNERS)('$file: the tagline ends flush right with "In"', ({ file }) => {
+    // #1085 (brand-Lockup, align B): "win-win" starts under the middle of the "p", is tucked up
+    // beside its descender, and is not counted in the lockup width, so the lockup centres on the
+    // mark and the wordmark.
+    test.each(BANNERS)('$file: "win-win" starts under the "p", tucked up', ({ file }) => {
         const source = read(join(BANNERS_DIR, `${file}.svg`));
-        const inRight = inkRight(pathData(source, 'in'));
-        expect(inRight).toBeGreaterThan(500);
-        // The boxes end at the same x; the inks differ only by the side bearings (< 1 px).
-        expect(Math.abs(inRight - inkRight(pathData(source, 'tagline')))).toBeLessThan(2);
+        const chip = pathData(source, 'chip');
+        const inn = pathData(source, 'in');
+        const tagline = pathData(source, 'tagline');
+        const wordmark = inkLeft(inn) - inkLeft(chip);
+        expect(inkLeft(tagline)).toBeGreaterThan(inkRight(chip) - wordmark / 4);
+        expect(inkLeft(tagline)).toBeLessThan(inkRight(chip));
+        // Above the bottom of the "p" descender, below the baseline of "In".
+        expect(inkTop(tagline)).toBeLessThan(inkBottom(chip));
+        expect(inkTop(tagline)).toBeGreaterThan(inkBottom(inn));
     });
+
+    // #1085: the tagline is "win-win" without a dot. Inter draws it in 9 contours (w, i + dot,
+    // n, -, w, i + dot, n); a trailing dot would make 10.
+    test.each(BANNERS)('$file: the tagline is "win-win" (9 contours, no dot)', ({ file }) => {
+        const tagline = pathData(read(join(BANNERS_DIR, `${file}.svg`)), 'tagline');
+        expect(tagline.match(/[Mm]/g)).toHaveLength(9);
+    });
+
+    test.each(BANNERS)(
+        '$file: the mark and the wordmark centre horizontally',
+        ({ file, width }) => {
+            const source = read(join(BANNERS_DIR, `${file}.svg`));
+            const markLeft = Number(
+                /<svg x="(-?[\d.]+)"[^>]*>\s*<g transform="[^"]*skewX[^"]*">\s*<path/.exec(
+                    source,
+                )?.[1],
+            );
+            expect(
+                Math.abs((markLeft + inkRight(pathData(source, 'in'))) / 2 - width / 2),
+            ).toBeLessThan(3);
+        },
+    );
 
     // Google Play takes a feature graphic only as JPEG or 24-bit PNG without alpha.
     test.each(BANNERS.filter(({ name }) => name === 'store'))(

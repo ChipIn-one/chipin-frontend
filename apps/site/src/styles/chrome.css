@@ -94,6 +94,7 @@ html:has(.g-lsheet[open]) {
 
     display: inline-flex;
     flex: none;
+    /* The short logo (brand-LogoSheet): the mark sits 0.26 x the wordmark size from it. */
     gap: calc(var(--_ws) * 0.26);
     align-items: center;
     line-height: 0;
@@ -107,7 +108,14 @@ html:has(.g-lsheet[open]) {
     --_ws: 34px;
 }
 
+/* Lockup B (brand-Lockup, align B, #1085), only at a 32 or 34 px wordmark: the mark sits
+   0.03 x the wordmark size from the wordmark; tagline round(0.36 x ws) = 12 px, tucked up
+   round(0.08 x ws) = 3 px. */
 .lg-lockup {
+    --_tf: 12px;
+    --_up: -3px;
+
+    gap: calc(var(--_ws) * 0.03);
     align-items: flex-start;
 }
 
@@ -155,6 +163,11 @@ html:has(.g-lsheet[open]) {
     line-height: 1.1;
 }
 
+.lg-lockup .lg-word {
+    grid-template-columns: auto auto auto;
+    row-gap: 0;
+}
+
 .lg-lockup[data-offset='5'] .lg-word {
     padding-top: 5px;
 }
@@ -178,10 +191,23 @@ html:has(.g-lsheet[open]) {
     color: var(--_in);
 }
 
+.lg-lockup .lg-p {
+    grid-column: 2;
+}
+
+.lg-lockup .lg-in {
+    grid-column: 3;
+}
+
+/* From the middle of the "p" (margin-left 50% of its column), width 0 so it is not counted in the
+   lockup width and the wordmark stays centred. */
 .lg-tagline {
-    grid-column: 1 / span 2;
-    justify-self: end;
-    font-size: calc(var(--_ws) * 0.36);
+    grid-column: 2;
+    justify-self: start;
+    width: 0;
+    margin-top: var(--_up);
+    margin-left: 50%;
+    font-size: var(--_tf);
     font-weight: 600;
     line-height: 1.2;
     white-space: nowrap;
