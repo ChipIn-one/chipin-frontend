@@ -11,9 +11,7 @@ import { useAuthStore } from 'store/authStore';
 import { useConnectivityStore } from 'store/connectivityStore';
 
 import { Button } from 'basics/buttons';
-
-import { BaseModal } from '../base-modal';
-import { MODAL_SIZES, OverlayBody, OverlayFooter } from '../components';
+import { Sheet, StickyActionBar } from 'basics/overlays';
 
 const PREMIUM_PROMO_LIMIT = 5000;
 
@@ -73,90 +71,74 @@ const EarlySupporterPromoModal = () => {
     );
 
     const content = (
-        <>
-            <OverlayBody>
-                <Flex
-                    direction="column"
+        <Flex
+            direction="column"
+            align="center"
+            justify="center"
+            gap="4"
+            height="100%"
+            py={{ initial: '2', sm: '0' }}
+        >
+            <Flex align="center" justify="center" gap="3">
+                <Text color={PROP_COLOR.warning}>
+                    <SparklesIcon size={20} />
+                </Text>
+                <Avatar
+                    size="8"
+                    color={PROP_COLOR.warning}
+                    variant="soft"
+                    radius="full"
+                    fallback={<CrownIcon size={36} />}
+                />
+                <Text color={PROP_COLOR.warning}>
+                    <SparklesIcon size={22} />
+                </Text>
+            </Flex>
+
+            <Flex direction="column" align="center" gap="2">
+                <Text
+                    color={PROP_COLOR.warning}
+                    size={{ initial: '2', sm: '3' }}
+                    weight="bold"
                     align="center"
-                    justify="center"
-                    gap="4"
-                    height="100%"
-                    py={{ initial: '2', sm: '0' }}
                 >
-                    <Flex align="center" justify="center" gap="3">
-                        <Text color={PROP_COLOR.warning}>
-                            <SparklesIcon size={20} />
-                        </Text>
-                        <Avatar
-                            size="8"
-                            color={PROP_COLOR.warning}
-                            variant="soft"
-                            radius="full"
-                            fallback={<CrownIcon size={36} />}
-                        />
-                        <Text color={PROP_COLOR.warning}>
-                            <SparklesIcon size={22} />
-                        </Text>
-                    </Flex>
+                    {t('promo.label')}
+                </Text>
+                <Heading as="h2" size={{ initial: '7', sm: '8' }} weight="bold" align="center">
+                    {promoTitle}
+                </Heading>
+            </Flex>
 
-                    <Flex direction="column" align="center" gap="2">
-                        <Text
-                            color={PROP_COLOR.warning}
-                            size={{ initial: '2', sm: '3' }}
-                            weight="bold"
-                            align="center"
-                        >
-                            {t('promo.label')}
-                        </Text>
-                        <Heading
-                            as="h2"
-                            size={{ initial: '7', sm: '8' }}
-                            weight="bold"
-                            align="center"
-                        >
-                            {promoTitle}
-                        </Heading>
-                    </Flex>
+            <Flex direction="column" align="center" gap="1">
+                <Text color={PROP_COLOR.neutral} size={{ initial: '3', sm: '4' }} align="center">
+                    {t('promo.intro')}
+                </Text>
+                <Text color={PROP_COLOR.neutral} size={{ initial: '3', sm: '4' }} align="center">
+                    {t('promo.benefit')}
+                </Text>
+            </Flex>
 
-                    <Flex direction="column" align="center" gap="1">
-                        <Text
-                            color={PROP_COLOR.neutral}
-                            size={{ initial: '3', sm: '4' }}
-                            align="center"
-                        >
-                            {t('promo.intro')}
-                        </Text>
-                        <Text
-                            color={PROP_COLOR.neutral}
-                            size={{ initial: '3', sm: '4' }}
-                            align="center"
-                        >
-                            {t('promo.benefit')}
-                        </Text>
-                    </Flex>
-
-                    <Badge size="3" color={PROP_COLOR.neutral} variant="surface" radius="full">
-                        <Flex align="center" gap="2">
-                            <Clock3Icon size={16} />
-                            {t('promo.expires', { date: expiryDate })}
-                        </Flex>
-                    </Badge>
+            <Badge size="3" color={PROP_COLOR.neutral} variant="surface" radius="full">
+                <Flex align="center" gap="2">
+                    <Clock3Icon size={16} />
+                    {t('promo.expires', { date: expiryDate })}
                 </Flex>
-            </OverlayBody>
-
-            <OverlayFooter cancelAction={null} primaryAction={thankYouAction} />
-        </>
+            </Badge>
+        </Flex>
     );
 
     return (
-        <BaseModal
+        // A one-time note: a Sheet on phone, a 560 Dialog from `sm`, one primary.
+        <Sheet
+            open
+            onOpenChange={onOpenChange}
+            size="form-lg"
             title={t('promo.modalTitle')}
-            accessibleDescription={t('promo.benefit')}
-            maxWidth={MODAL_SIZES.desktop}
-            content={content}
-            isOpened
-            setIsOpened={onOpenChange}
-        />
+            description={t('promo.benefit')}
+            footer={<StickyActionBar primary={thankYouAction} />}
+        >
+            {content}
+        </Sheet>
     );
 };
 

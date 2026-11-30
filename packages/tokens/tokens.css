@@ -124,6 +124,9 @@
     --cp-width-narrow: 360px;
     --cp-width-form: 480px;
     --cp-width-content: 560px;
+    /* Overlays (#1010): the confirm Dialog (ConfirmSheet from sm) and the desktop Menu popover */
+    --cp-width-confirm: 400px;
+    --cp-width-menu: 240px;
     /* Desktop shell: the 280px sidebar + Radix Container size 4 (1136px) + space-6 */
     --cp-width-shell: calc(280px + 1136px + var(--cp-space-6));
     --cp-touch-target: 44px;
@@ -135,6 +138,9 @@
     --cp-bar-height: 56px;
     /* The floating action button (FAB, #1035): 56 x 56 */
     --cp-fab-size: 56px;
+    /* The Sheet grabber (#1010): 36 x 4 */
+    --cp-grabber-width: 36px;
+    --cp-grabber-height: 4px;
 
     /* Icon sizes: ICON_SIZE in theme.ts for the lucide `size` prop */
     --cp-icon-sm: 16px;

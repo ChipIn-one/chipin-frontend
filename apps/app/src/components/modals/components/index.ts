@@ -1,9 +1,3 @@
-import {
-    MODAL_SIZES,
-    type ModalSize,
-    OverlayBody,
-    OverlayFooter,
-    OverlayHeader,
-} from './overlay-layout';
+import { OverlayBody, OverlayFooter } from './overlay-layout';
 
-export { MODAL_SIZES, type ModalSize, OverlayBody, OverlayFooter, OverlayHeader };
+export { OverlayBody, OverlayFooter };

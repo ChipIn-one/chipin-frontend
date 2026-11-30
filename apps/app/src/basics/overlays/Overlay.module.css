@@ -1,0 +1,386 @@
+/*
+ * The overlay family (#1010, Comp-Overlays board): one Radix tree per overlay, laid out by media
+ * queries. Below sm (768) a Sheet is a bottom sheet, a FullScreenTask
+ * covers the screen and a ConfirmSheet is an action sheet; from sm each is a centred Dialog.
+ * Motion: in --cp-duration-slow / --cp-easing-enter, out --cp-duration-base / --cp-easing-exit;
+ * reduced motion = fade only (the durations are 0 there, tokens.css).
+ */
+
+/* Scrim (T8): olive alpha in light, black 60 % in dark. */
+.scrim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--cp-z-raised);
+    background: var(--cp-fill-scrim);
+}
+
+.scrim[data-state='open'] {
+    animation: fade-in var(--cp-duration-slow) var(--cp-easing-enter);
+}
+
+.scrim[data-state='closed'] {
+    animation: fade-out var(--cp-duration-base) var(--cp-easing-exit) forwards;
+}
+
+/*
+ * The panel: a centred dialog by default (the sm layout of every kind). `--_keyboard-inset` (the
+ * on-screen keyboard, set inline below sm only) shrinks it on phone; while the keyboard is open the
+ * bottom safe area (`--_safe-bottom`, read by the body and the StickyActionBar) is 0.
+ */
+.panel {
+    --_width: var(--cp-width-form);
+    --_bar-surface: var(--cp-surface-card);
+    --_keyboard-inset: 0px;
+    --_safe-bottom: env(safe-area-inset-bottom);
+
+    position: fixed;
+    inset: 0;
+    z-index: var(--cp-z-raised);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: min(var(--_width), calc(100vw - 2 * var(--cp-gutter)));
+    height: fit-content;
+    max-height: calc(100dvh - 2 * var(--cp-space-6));
+    margin: auto;
+    overflow: hidden;
+    border-radius: var(--cp-radius-sheet);
+    background: var(--cp-surface-card);
+    box-shadow: var(--cp-elevation-3);
+    color: var(--cp-text-primary);
+    outline: none;
+}
+
+.panel[data-keyboard='open'] {
+    --_safe-bottom: 0px;
+}
+
+.panel[data-size='form-lg'] {
+    --_width: var(--cp-width-content);
+}
+
+.panel[data-size='confirm'] {
+    --_width: var(--cp-width-confirm);
+}
+
+.panel[data-state='open'] {
+    animation: dialog-in var(--cp-duration-slow) var(--cp-easing-enter);
+}
+
+.panel[data-state='closed'] {
+    animation: dialog-out var(--cp-duration-base) var(--cp-easing-exit) forwards;
+}
+
+/* Grabber 36 x 4: only on the phone sheet; the swipe area is the grabber and the header. */
+.grabber {
+    display: none;
+    flex: none;
+    padding-top: var(--cp-space-2);
+    touch-action: none;
+}
+
+.grabber::before {
+    content: '';
+    display: block;
+    width: var(--cp-grabber-width);
+    height: var(--cp-grabber-height);
+    margin: 0 auto;
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-border-strong);
+}
+
+/* Header: dialog = title-2 left, close right (64 tall, .k-dhead). */
+.header {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cp-space-1);
+    min-height: calc(var(--cp-bar-height) + var(--cp-space-2));
+    padding: 0 var(--cp-space-3) 0 var(--cp-space-5);
+}
+
+.title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.headerSpacer {
+    display: none;
+}
+
+/* Back (a step of a multi-step overlay) sits before the title. */
+.back {
+    flex: none;
+}
+
+/* Body: the only scrolling part. */
+.body {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    min-height: 0;
+    padding: 0 var(--cp-space-5) var(--cp-space-5);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* ConfirmSheet: tile 48, title, body, stacked actions; from sm a 400 dialog (.k-confirm). */
+.tile {
+    display: none;
+}
+
+.confirmText {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    padding: var(--cp-space-5) var(--cp-space-5) var(--cp-space-5);
+}
+
+.confirmTitle {
+    margin: 0;
+    font: var(--cp-type-title-2);
+}
+
+.confirmDescription {
+    margin: 0;
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+.confirmContent {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--cp-space-5) var(--cp-space-5);
+}
+
+.confirmActions {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: var(--cp-space-2);
+    padding: var(--cp-space-4) var(--cp-space-5);
+    border-top: 1px solid var(--cp-border-default);
+}
+
+@media (max-width: 767px) {
+    /* The keyboard shrinks the panel: the body stays scrollable, the bar sits on the keyboard. */
+    .panel {
+        bottom: var(--_keyboard-inset);
+        max-height: calc(100dvh - var(--_keyboard-inset) - 2 * var(--cp-space-6));
+    }
+
+    /* Sheet: bottom, top radius 18, content height up to 90 % of the viewport. */
+    .panel[data-kind='sheet'],
+    .panel[data-kind='confirm'] {
+        inset: auto 0 var(--_keyboard-inset);
+        width: 100%;
+        max-height: min(90dvh, calc(100dvh - var(--_keyboard-inset) - var(--cp-space-6)));
+        margin: 0;
+        border-radius: var(--cp-radius-sheet) var(--cp-radius-sheet) 0 0;
+        transform: translateY(var(--_drag-y, 0));
+        transition: transform var(--cp-duration-base) var(--cp-easing-out);
+    }
+
+    .panel[data-kind='sheet'][data-dragging='true'],
+    .panel[data-kind='confirm'][data-dragging='true'] {
+        transition: none;
+    }
+
+    .panel[data-kind='sheet'][data-state='open'],
+    .panel[data-kind='confirm'][data-state='open'] {
+        animation-name: slide-up-in;
+    }
+
+    .panel[data-kind='sheet'][data-state='closed'],
+    .panel[data-kind='confirm'][data-state='closed'] {
+        animation-name: slide-down-out;
+    }
+
+    .panel[data-kind='sheet'] .grabber,
+    .panel[data-kind='confirm'] .grabber {
+        display: block;
+    }
+
+    /* Sheet header 56: centred title-3, close right (.k-shead). */
+    .panel[data-kind='sheet'] .header {
+        display: grid;
+        grid-template-columns: var(--cp-touch-target) 1fr var(--cp-touch-target);
+        min-height: var(--cp-bar-height);
+        padding: 0 var(--cp-space-2);
+        touch-action: none;
+    }
+
+    .panel[data-kind='sheet'] .headerSpacer {
+        display: block;
+    }
+
+    .panel[data-kind='sheet'] .title {
+        font: var(--cp-type-title-3);
+        text-align: center;
+    }
+
+    .panel[data-kind='sheet'] .body {
+        padding: 0 var(--cp-space-4) var(--cp-space-2);
+    }
+
+    .panel[data-kind='sheet'] .body:last-child {
+        padding-bottom: calc(var(--cp-space-2) + var(--_safe-bottom));
+    }
+
+    /* FullScreenTask: full screen on the page surface, close left, title-2 left (.k-topbar). */
+    .panel[data-kind='task'] {
+        --_bar-surface: var(--cp-surface-page);
+
+        inset: 0 0 auto;
+        width: 100%;
+        height: calc(100dvh - var(--_keyboard-inset));
+        max-height: none;
+        margin: 0;
+        border-radius: 0;
+        background: var(--cp-surface-page);
+        box-shadow: none;
+    }
+
+    .panel[data-kind='task'][data-state='open'] {
+        animation-name: push-in;
+    }
+
+    .panel[data-kind='task'][data-state='closed'] {
+        animation-name: push-out;
+    }
+
+    .panel[data-kind='task'] .header {
+        min-height: var(--cp-bar-height);
+        padding: env(safe-area-inset-top) var(--cp-space-1) 0;
+    }
+
+    .panel[data-kind='task'] .close {
+        order: -1;
+    }
+
+    .panel[data-kind='task'] .title {
+        margin-left: var(--cp-space-1);
+    }
+
+    .panel[data-kind='task'] .body {
+        padding: var(--cp-space-4);
+    }
+
+    .panel[data-kind='task'] .body:last-child {
+        padding-bottom: calc(var(--cp-space-4) + var(--_safe-bottom));
+    }
+
+    /* ConfirmSheet on phone: centred, tile 48, stacked full-width actions, destructive first. */
+    .panel[data-kind='confirm'] .tile {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        align-self: center;
+        width: var(--cp-icon-hero);
+        height: var(--cp-icon-hero);
+        margin-bottom: var(--cp-space-2);
+        border-radius: var(--cp-radius-4);
+        background: var(--cp-surface-muted);
+        color: var(--cp-text-primary);
+    }
+
+    .panel[data-kind='confirm'] .tile[data-tone='destructive'] {
+        background: var(--cp-status-danger-surface);
+        color: var(--cp-status-danger-text);
+    }
+
+    .panel[data-kind='confirm'] .tile svg {
+        width: var(--cp-icon-lg);
+        height: var(--cp-icon-lg);
+    }
+
+    .panel[data-kind='confirm'] .confirmText {
+        padding: var(--cp-space-2) var(--cp-space-4) var(--cp-space-4);
+        text-align: center;
+    }
+
+    .panel[data-kind='confirm'] .confirmContent {
+        padding: 0 var(--cp-space-4) var(--cp-space-4);
+    }
+
+    /* Cancel is first in the DOM (the desktop order); on phone the action is drawn above it. */
+    .panel[data-kind='confirm'] .confirmActions {
+        flex-direction: column-reverse;
+        padding: 0 var(--cp-space-4) calc(var(--cp-space-4) + env(safe-area-inset-bottom));
+        border-top: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .panel[data-state='open'],
+    .panel[data-kind][data-state='open'] {
+        animation-name: fade-in;
+    }
+
+    .panel[data-state='closed'],
+    .panel[data-kind][data-state='closed'] {
+        animation-name: fade-out;
+    }
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes fade-out {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes dialog-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+@keyframes dialog-out {
+    to {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+@keyframes slide-up-in {
+    from {
+        transform: translateY(100%);
+    }
+}
+
+@keyframes slide-down-out {
+    to {
+        transform: translateY(100%);
+    }
+}
+
+@keyframes push-in {
+    from {
+        transform: translateX(100%);
+    }
+}
+
+@keyframes push-out {
+    to {
+        transform: translateX(100%);
+    }
+}

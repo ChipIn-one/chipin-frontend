@@ -27,6 +27,8 @@
         "description": "This removes the friend connection from both accounts. Shared history stays visible."
     },
     "settleUp": {
+        "title": "Settle up",
+        "recordAmount": "Record <amount></amount>",
         "you": "You",
         "paid": "paid",
         "paidAmountTo": "paid {{amount}} {{currency}} to",

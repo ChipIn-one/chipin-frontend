@@ -89,48 +89,8 @@
       "count": 1
     }
   },
-  "apps/app/src/components/modals/base-alert-dialog/BaseAlertDialog.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/create-update-group-modal/CreateUpdateGroupModal.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/create-update-group-modal/components/create-group-form/CreateGroupForm.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/create-update-group-modal/components/update-group-form/UpdateGroupForm.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/modals/early-supporter-promo-modal/EarlySupporterPromoModal.tsx": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/kick-group-member-alert-dialog/KickGroupMemberAlertDialog.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/modal-router/ModalRouter.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/remove-group-alert-dialog/RemoveGroupAlertDialog.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/remove-ledger-entry-alert-dialog/RemoveLedgerEntryAlertDialog.tsx": {
-    "import-x/no-default-export": {
       "count": 1
     }
   },
@@ -140,11 +100,6 @@
     }
   },
   "apps/app/src/components/modals/settle-up-modal/components/DebtSelectionStep.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/settle-up-modal/components/SettlementForm.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }
@@ -292,11 +247,6 @@
   },
   "apps/app/src/i18n/index.ts": {
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/404-page/components/HintCard.tsx": {
-    "import-x/no-default-export": {
       "count": 1
     }
   },

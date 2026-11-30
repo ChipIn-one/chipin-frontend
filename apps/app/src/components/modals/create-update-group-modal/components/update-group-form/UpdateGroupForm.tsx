@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Dialog, Flex } from '@radix-ui/themes';
+import { useEffect, useState } from 'react';
+import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import type { Group } from 'entities/groups';
@@ -7,8 +7,8 @@ import { toast } from 'helpers/toast';
 import { toastGroupWriteError, useUpdateGroup, useUploadGroupCover } from 'hooks/useGroupMutations';
 
 import { Button } from 'basics/buttons';
+import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 
-import { OverlayBody, OverlayFooter } from '../../../components';
 import { useGroupCoverDraft } from '../../internal';
 import { GroupCoverField, GroupCoverPickerControl } from '../group-cover-field';
 import { GroupDetailsFields } from '../group-details-fields';
@@ -17,9 +17,11 @@ interface Props {
     /** The group being edited. */
     group: Group;
     onClose: () => void;
+    /** Unsaved input (#1010): a field differs from the opened group or a cover is picked. */
+    onDirtyChange: (isDirty: boolean) => void;
 }
 
-const UpdateGroupForm = ({ group: editedGroup, onClose }: Props) => {
+const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) => {
     const { t } = useTranslation('group');
     const { updateGroup, isPending: isUpdatingGroup } = useUpdateGroup();
     const { uploadGroupCover, isPending: isUploadingCover } = useUploadGroupCover();
@@ -34,6 +36,14 @@ const UpdateGroupForm = ({ group: editedGroup, onClose }: Props) => {
         onCoverChange,
         setUploadProgress,
     } = useGroupCoverDraft(isSaving);
+    const isDirty =
+        inputName !== editedGroup.name ||
+        inputDescription !== (editedGroup.description ?? '') ||
+        selectedCoverFile !== undefined;
+
+    useEffect(() => {
+        onDirtyChange(isDirty);
+    }, [isDirty, onDirtyChange]);
 
     const uploadSelectedCover = (group: Group): Promise<Group> => {
         if (!selectedCoverFile) {
@@ -94,7 +104,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose }: Props) => {
 
     return (
         <>
-            <OverlayBody>
+            <OverlayScroll>
                 <Flex direction="column" gap="4">
                     <GroupCoverField
                         coverUrl={coverUrl}
@@ -113,17 +123,10 @@ const UpdateGroupForm = ({ group: editedGroup, onClose }: Props) => {
                         onNameChange={setInputName}
                     />
                 </Flex>
-            </OverlayBody>
+            </OverlayScroll>
 
-            <OverlayFooter
-                cancelAction={
-                    <Dialog.Close>
-                        <Button variant="secondary" disabled={isSaving}>
-                            {t('common:buttons.cancel')}
-                        </Button>
-                    </Dialog.Close>
-                }
-                primaryAction={
+            <StickyActionBar
+                primary={
                     <Button
                         variant="primary"
                         disabled={!inputName.trim() || coverValidationError !== null || isSaving}
@@ -138,4 +141,4 @@ const UpdateGroupForm = ({ group: editedGroup, onClose }: Props) => {
     );
 };
 
-export default UpdateGroupForm;
+export { UpdateGroupForm };

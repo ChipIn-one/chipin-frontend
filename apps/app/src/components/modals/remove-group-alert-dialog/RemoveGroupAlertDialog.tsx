@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { OctagonAlertIcon } from 'lucide-react';
+import { OctagonAlertIcon, Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -42,6 +42,7 @@ const RemoveGroupAlertDialog = ({ children, group }: Props) => {
 
     return (
         <BaseAlertDialog
+            icon={<Trash2Icon />}
             isOpened={isOpened}
             setIsOpened={setIsOpened}
             triggerElement={children}
@@ -60,4 +61,4 @@ const RemoveGroupAlertDialog = ({ children, group }: Props) => {
     );
 };
 
-export default RemoveGroupAlertDialog;
+export { RemoveGroupAlertDialog };

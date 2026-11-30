@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Dialog, Flex } from '@radix-ui/themes';
+import { useEffect, useState } from 'react';
+import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
@@ -9,17 +9,19 @@ import { useAppNavigate } from 'hooks/useAppNavigate';
 import { toastGroupWriteError, useCreateGroup, useUploadGroupCover } from 'hooks/useGroupMutations';
 
 import { Button } from 'basics/buttons';
+import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 
-import { OverlayBody, OverlayFooter } from '../../../components';
 import { useGroupCoverDraft } from '../../internal';
 import { GroupCoverField, GroupCoverPickerControl } from '../group-cover-field';
 import { GroupDetailsFields } from '../group-details-fields';
 
 interface Props {
     onClose: () => void;
+    /** Unsaved input (#1010): any field filled in or a cover picked; the task asks to discard. */
+    onDirtyChange: (isDirty: boolean) => void;
 }
 
-const CreateGroupForm = ({ onClose }: Props) => {
+const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const { t } = useTranslation('group');
     const navigate = useAppNavigate();
     const { createGroup, isPending: isCreatingGroup } = useCreateGroup();
@@ -37,6 +39,15 @@ const CreateGroupForm = ({ onClose }: Props) => {
         onCoverChange,
         setUploadProgress,
     } = useGroupCoverDraft(isSaving);
+    const isDirty =
+        inputName.trim() !== '' ||
+        inputDescription.trim() !== '' ||
+        selectedCoverFile !== undefined;
+
+    useEffect(() => {
+        onDirtyChange(isDirty);
+    }, [isDirty, onDirtyChange]);
+
     const uploadSelectedCover = (group: Group): Promise<Group> => {
         if (!selectedCoverFile) {
             return Promise.resolve(group);
@@ -101,7 +112,7 @@ const CreateGroupForm = ({ onClose }: Props) => {
 
     return (
         <>
-            <OverlayBody>
+            <OverlayScroll>
                 <Flex direction="column" gap="4">
                     <GroupCoverField
                         coverUrl={coverPreviewUrl}
@@ -121,17 +132,10 @@ const CreateGroupForm = ({ onClose }: Props) => {
                         onNameChange={setInputName}
                     />
                 </Flex>
-            </OverlayBody>
+            </OverlayScroll>
 
-            <OverlayFooter
-                cancelAction={
-                    <Dialog.Close>
-                        <Button variant="secondary" disabled={isSaving}>
-                            {t('common:buttons.cancel')}
-                        </Button>
-                    </Dialog.Close>
-                }
-                primaryAction={
+            <StickyActionBar
+                primary={
                     <Button
                         variant="primary"
                         disabled={!inputName.trim() || coverValidationError !== null || isSaving}
@@ -146,4 +150,4 @@ const CreateGroupForm = ({ onClose }: Props) => {
     );
 };
 
-export default CreateGroupForm;
+export { CreateGroupForm };

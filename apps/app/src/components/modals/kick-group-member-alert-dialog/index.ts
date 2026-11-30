@@ -1,3 +1,3 @@
-import KickGroupMemberAlertDialog from './KickGroupMemberAlertDialog';
+import { KickGroupMemberAlertDialog } from './KickGroupMemberAlertDialog';
 
 export { KickGroupMemberAlertDialog };

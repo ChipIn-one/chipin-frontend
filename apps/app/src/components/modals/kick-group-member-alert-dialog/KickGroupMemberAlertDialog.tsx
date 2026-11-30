@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
+import { UserMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { GroupUser } from 'api/chipin.types';
@@ -38,6 +39,7 @@ const KickGroupMemberAlertDialog = ({ children, groupId, member }: Props) => {
 
     return (
         <BaseAlertDialog
+            icon={<UserMinusIcon />}
             isOpened={isOpened}
             setIsOpened={setIsOpened}
             triggerElement={children}
@@ -56,4 +58,4 @@ const KickGroupMemberAlertDialog = ({ children, groupId, member }: Props) => {
     );
 };
 
-export default KickGroupMemberAlertDialog;
+export { KickGroupMemberAlertDialog };

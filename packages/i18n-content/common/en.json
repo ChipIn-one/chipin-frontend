@@ -24,7 +24,8 @@
         "copyReport": "Copy report",
         "changePhoto": "Change photo",
         "invitePeople": "Invite people",
-        "hide": "Hide"
+        "hide": "Hide",
+        "discard": "Discard"
     },
     "fields": {
         "description": "Description",
@@ -254,6 +255,10 @@
         "openDraft": "Open my changes",
         "discardDraft": "Discard my changes",
         "conflictDraftMarker": "Your unsaved changes are shown. Another member changed this expense meanwhile; saving replaces it with your version."
+    },
+    "overlays": {
+        "discardTitle": "Discard changes?",
+        "discardBody": "What you entered will be lost."
     },
     "field": {
         "clearSearch": "Clear search",

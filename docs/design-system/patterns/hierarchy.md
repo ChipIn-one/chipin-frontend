@@ -30,7 +30,7 @@ Every screen does one job. Its title answers "what am I doing here".
 - Back is always top-left: `BackButton` from `basics` (goes back in history) or
   [`PageBreadcrumb`](../../../apps/app/src/components/page-breadcrumb/PageBreadcrumb.tsx) (a link
   to the parent page).
-- Modals close with the close button in their header (`BaseModal`, `OverlayHeader`), which also
+- Modals close with the close button in their header (`Dialog`, `Sheet`, `FullScreenTask` in `basics/overlays`), which also
   holds the back control of multi-step modals.
 
 ## Button -> outcome map

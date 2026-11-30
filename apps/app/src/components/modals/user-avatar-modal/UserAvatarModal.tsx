@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { isValidElement, useEffect, useId, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Dialog, Flex, Text } from '@radix-ui/themes';
+import { Avatar, Box, Flex, Text } from '@radix-ui/themes';
 import { ImageUpIcon } from 'lucide-react';
 import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,10 +17,8 @@ import { useUploadAvatar } from 'hooks/useUserMutations';
 import { UserAvatar } from 'basics';
 import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
+import { Sheet, StickyActionBar } from 'basics/overlays';
 import { ProgressBar } from 'basics/progress-bar/ProgressBar';
-
-import { BaseModal } from '../base-modal';
-import { OverlayBody, OverlayFooter } from '../components';
 
 import styles from './UserAvatarModal.module.css';
 
@@ -133,119 +131,110 @@ const UserAvatarModal = ({ children }: Props) => {
     const resolvedPreviewUrl = previewUrl ?? user?.picture ?? '';
 
     return (
-        <BaseModal
-            isOpened={isOpened}
-            setIsOpened={onOpenChange}
-            isCloseDisabled={isUploading}
-            triggerElement={children}
+        // A short task (L7): a Sheet on phone, a 480 Dialog from `sm`. The close control is the only
+        // exit (no Cancel); while uploading nothing dismisses it.
+        <Sheet
+            open={isOpened}
+            onOpenChange={onOpenChange}
+            busy={isUploading}
+            trigger={isValidElement(children) ? children : undefined}
             title={t('avatarModal.title')}
-            accessibleDescription={t('avatarModal.description')}
-            content={
-                <>
-                    <OverlayBody>
-                        <Flex direction="column" align="center" gap="5">
-                            <div
-                                className={styles.previewBackdrop}
-                                role="img"
-                                aria-label={t('avatarModal.previewLabel')}
-                            >
-                                <UserAvatar
-                                    user={user ?? undefined}
-                                    src={resolvedPreviewUrl}
-                                    size="8"
-                                    variant="solid"
-                                    decorative
-                                />
-                            </div>
-
-                            <label
-                                className={styles.dropZone}
-                                data-error={validationError !== null}
-                                data-disabled={isUploading}
-                                onDragOver={onDragOver}
-                                onDrop={onDrop}
-                            >
-                                <input
-                                    className={styles.hiddenInput}
-                                    type="file"
-                                    accept={IMAGE_FILE_ACCEPT}
-                                    aria-label={t('avatarModal.pickerLabel')}
-                                    aria-describedby={pickerHintId}
-                                    disabled={isUploading}
-                                    onChange={onFileChange}
-                                />
-
-                                <Flex align="center" gap="3" minWidth="0">
-                                    <Avatar
-                                        size="3"
-                                        radius="full"
-                                        variant="soft"
-                                        color={PROP_COLOR.accent}
-                                        fallback={<ImageUpIcon size={20} />}
-                                    />
-                                    <Flex direction="column" gap="1" minWidth="0">
-                                        <Text weight="medium" truncate>
-                                            {selectedFile?.name ?? t('avatarModal.pickerTitle')}
-                                        </Text>
-                                        <Text id={pickerHintId} size="2" color={PROP_COLOR.neutral}>
-                                            {t('avatarModal.pickerHint')}
-                                        </Text>
-                                    </Flex>
-                                </Flex>
-                            </label>
-
-                            {validationError && (
-                                <Box width="100%">
-                                    <Banner variant="danger">
-                                        {t(`avatarModal.errors.${validationError}`)}
-                                    </Banner>
-                                </Box>
-                            )}
-
-                            {isUploading && (
-                                <Flex direction="column" gap="2" width="100%">
-                                    <Flex justify="between" align="center">
-                                        <Text size="2" weight="medium">
-                                            {t('avatarModal.uploading')}
-                                        </Text>
-                                        <Text size="2" color={PROP_COLOR.neutral}>
-                                            {t('avatarModal.progress', {
-                                                progress: uploadProgress,
-                                            })}
-                                        </Text>
-                                    </Flex>
-                                    <ProgressBar
-                                        value={uploadProgress}
-                                        size="3"
-                                        aria-label={t('avatarModal.progressLabel')}
-                                    />
-                                </Flex>
-                            )}
-                        </Flex>
-                    </OverlayBody>
-
-                    <OverlayFooter
-                        cancelAction={
-                            <Dialog.Close>
-                                <Button variant="secondary" disabled={isUploading}>
-                                    {t('common:buttons.cancel')}
-                                </Button>
-                            </Dialog.Close>
-                        }
-                        primaryAction={
-                            <Button
-                                variant="primary"
-                                disabled={!selectedFile || isUploading}
-                                loading={isUploading}
-                                onClick={onUpload}
-                            >
-                                {t('avatarModal.actions.upload')}
-                            </Button>
-                        }
-                    />
-                </>
+            description={t('avatarModal.description')}
+            footer={
+                <StickyActionBar
+                    primary={
+                        <Button
+                            variant="primary"
+                            disabled={!selectedFile || isUploading}
+                            loading={isUploading}
+                            onClick={onUpload}
+                        >
+                            {t('avatarModal.actions.upload')}
+                        </Button>
+                    }
+                />
             }
-        />
+        >
+            <Flex direction="column" align="center" gap="5">
+                <div
+                    className={styles.previewBackdrop}
+                    role="img"
+                    aria-label={t('avatarModal.previewLabel')}
+                >
+                    <UserAvatar
+                        user={user ?? undefined}
+                        src={resolvedPreviewUrl}
+                        size="8"
+                        variant="solid"
+                        decorative
+                    />
+                </div>
+
+                <label
+                    className={styles.dropZone}
+                    data-error={validationError !== null}
+                    data-disabled={isUploading}
+                    onDragOver={onDragOver}
+                    onDrop={onDrop}
+                >
+                    <input
+                        className={styles.hiddenInput}
+                        type="file"
+                        accept={IMAGE_FILE_ACCEPT}
+                        aria-label={t('avatarModal.pickerLabel')}
+                        aria-describedby={pickerHintId}
+                        disabled={isUploading}
+                        onChange={onFileChange}
+                    />
+
+                    <Flex align="center" gap="3" minWidth="0">
+                        <Avatar
+                            size="3"
+                            radius="full"
+                            variant="soft"
+                            color={PROP_COLOR.accent}
+                            fallback={<ImageUpIcon size={20} />}
+                        />
+                        <Flex direction="column" gap="1" minWidth="0">
+                            <Text weight="medium" truncate>
+                                {selectedFile?.name ?? t('avatarModal.pickerTitle')}
+                            </Text>
+                            <Text id={pickerHintId} size="2" color={PROP_COLOR.neutral}>
+                                {t('avatarModal.pickerHint')}
+                            </Text>
+                        </Flex>
+                    </Flex>
+                </label>
+
+                {validationError && (
+                    <Box width="100%">
+                        <Banner variant="danger">
+                            {t(`avatarModal.errors.${validationError}`)}
+                        </Banner>
+                    </Box>
+                )}
+
+                {isUploading && (
+                    <Flex direction="column" gap="2" width="100%">
+                        <Flex justify="between" align="center">
+                            <Text size="2" weight="medium">
+                                {t('avatarModal.uploading')}
+                            </Text>
+                            <Text size="2" color={PROP_COLOR.neutral}>
+                                {t('avatarModal.progress', {
+                                    progress: uploadProgress,
+                                })}
+                            </Text>
+                        </Flex>
+                        <ProgressBar
+                            value={uploadProgress}
+                            size="3"
+                            aria-label={t('avatarModal.progressLabel')}
+                        />
+                    </Flex>
+                )}
+            </Flex>
+        </Sheet>
     );
 };
 

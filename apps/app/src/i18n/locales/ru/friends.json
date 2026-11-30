@@ -27,6 +27,8 @@
         "description": "Связь будет удалена у обоих пользователей. Общая история останется видимой."
     },
     "settleUp": {
+        "title": "Рассчитаться",
+        "recordAmount": "Записать <amount></amount>",
         "you": "Вы",
         "paid": "заплатил(а)",
         "paidAmountTo": "заплатил(а) {{amount}} {{currency}}",

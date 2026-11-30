@@ -73,7 +73,7 @@ test.describe('SMOKE-SHORT', () => {
             .filter({ visible: true });
         await expect(addExpense).toHaveCount(1);
         await addExpense.click();
-        const dialog = page.getByRole('dialog', { name: 'Add an expense' });
+        const dialog = page.getByRole('dialog', { name: 'New expense' });
         // Neither field has an accessible label (the "Amount" text is not bound to the input), so
         // the placeholders are their only stable handles.
         await dialog.getByPlaceholder('0.00').fill('10');

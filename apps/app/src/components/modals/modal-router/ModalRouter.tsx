@@ -1,7 +1,7 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { isValidElement, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import { BaseModal, type ModalSize } from '../base-modal';
+import { type DialogSize, Sheet } from 'basics/overlays';
 
 import type { ModalNavigation, ModalRoute } from './types';
 
@@ -11,7 +11,8 @@ interface Props<RouteId extends string> {
     isOpened: boolean;
     onOpenChange: (isOpen: boolean) => void;
     triggerElement?: ReactNode;
-    maxWidth?: ModalSize;
+    /** The Dialog width from `sm` (the Sheet of the phone becomes a Dialog there). */
+    size?: DialogSize;
     isCloseDisabled?: boolean;
     isBackDisabled?: boolean;
 }
@@ -21,13 +22,17 @@ interface NavigationState<RouteId extends string> {
     history: RouteId[];
 }
 
+/**
+ * A multi-step Sheet (a Dialog from `sm`): one overlay node whose title, body and Back follow the
+ * current route. Each route lays out its own `OverlayScroll` and `StickyActionBar` (`ownBody`).
+ */
 const ModalRouter = <RouteId extends string>({
     initialRoute,
     routes,
     isOpened,
     onOpenChange,
     triggerElement,
-    maxWidth,
+    size,
     isCloseDisabled = false,
     isBackDisabled = false,
 }: Props<RouteId>) => {
@@ -117,20 +122,22 @@ const ModalRouter = <RouteId extends string>({
     const activeRoute = routes[navigationState.route];
 
     return (
-        <BaseModal
-            isOpened={isOpened}
-            setIsOpened={onDialogOpenChange}
-            triggerElement={triggerElement}
-            maxWidth={maxWidth}
+        <Sheet
+            open={isOpened}
+            onOpenChange={onDialogOpenChange}
+            trigger={isValidElement(triggerElement) ? triggerElement : undefined}
+            size={size}
             title={activeRoute.title}
-            accessibleDescription={activeRoute.accessibleDescription}
-            content={activeRoute.render(navigation)}
+            description={activeRoute.accessibleDescription}
+            busy={isCloseDisabled}
             onBack={navigation.canGoBack ? onBack : undefined}
             isBackDisabled={isBackDisabled}
-            isCloseDisabled={isCloseDisabled}
             titleRef={titleRef}
-        />
+            ownBody
+        >
+            {activeRoute.render(navigation)}
+        </Sheet>
     );
 };
 
-export default ModalRouter;
+export { ModalRouter };
