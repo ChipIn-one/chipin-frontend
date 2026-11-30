@@ -13,18 +13,18 @@ Manual QA checks one exact Vercel Preview built from `master` before the owner *
 | `SLACK_WEBHOOK_FE_RELEASES`                                        | Secret              | Incoming Webhook for `#fe-releases`. Keep it secret. The QA scripts only build the message; a separate step posts it through the shared `ChipIn-one/.github/automation/slack-notify-action` (v1.17.0), and the webhook is only in that step. A missing webhook no longer blocks the QA Issue: the Issue is created and assigned, and the run warns that nothing was posted (before #876 the handoff run failed before any Issue write). |
 | `CHIPIN_CONTRACT_SWAGGER_USER`, `CHIPIN_CONTRACT_SWAGGER_PASSWORD` | Secrets             | Staging Basic credentials for the browser matrix's test provisioning (the same ones as the e2e and contract tests). Only the `e2e` jobs get them.                                                                                                                                                                                                                                                                                       |
 | `VERCEL_AUTOMATION_BYPASS_SECRET`                                  | Secret, optional    | Vercel Protection Bypass for Automation, only if Previews are behind deployment protection. Sent only to the validated Preview URL: by the public-Preview probe of `resolve` and `prepare`, and on the `e2e` jobs' document navigations (never to `/api`). Without it everything runs as before.                                                                                                                                        |
-| `SLACK_USER_MAP`                                                   | Repository variable | JSON map of GitHub login to Slack user ID, for example `{"SoRawSteak":"U0C9X8T4R2Q","syllik":"U0OWNER123"}`. The QA login must be mapped for a handoff (not needed when `qa_login=syllik`, which mentions nobody); `syllik` is mentioned on results when mapped, otherwise the plain login is written.                                                                                                                                  |
+| `SLACK_USER_MAP`                                                   | Repository variable | JSON map of GitHub login to Slack user ID, for example `{"<tester>":"U0C9X8T4R2Q","syllik":"U0OWNER123"}`. A tester login must be mapped for a handoff (not needed with the default `qa_login=syllik`, which mentions nobody); `syllik` is mentioned on results when mapped, otherwise the plain login is written.                                                                                                                      |
 
 ## Owner: start a QA round
 
 1. Wait until the newest `master` commit has its Vercel Preview and a green `frontend-ci`.
-2. Run **Prepare frontend release QA** on `master` (as `syllik`) with no inputs. Optional overrides: `candidate_sha`, `deployment_id`, `priority` (default `P2`), `qa_login` (default `SoRawSteak`), and `reassign_qa=true` to move an existing same-SHA QA Issue to a new tester. `qa_login=syllik` makes the owner the QA (see [Owner as QA](#owner-as-qa)).
+2. Run **Prepare frontend release QA** on `master` (as `syllik`) with no inputs. Optional overrides: `candidate_sha`, `deployment_id`, `priority` (default `P2`), `qa_login` (default `syllik`: the owner is the sole QA, see [Owner as QA](#owner-as-qa); another login adds that tester next to `syllik`), and `reassign_qa=true` to move an existing same-SHA QA Issue to another QA.
 3. With no inputs the workflow walks the last 20 `master` commits from the head and picks the newest one that has a successful `vercel[bot]` Preview with an immutable URL and a green `frontend-ci` push run. The run output lists skipped SHAs. When it fell back, both Slack lines say `(не последний коммит master <short sha>: ждёт CI)` or `(… ждёт Preview)`.
 4. Every trust check still runs on that candidate: the Preview host must be `chipin-frontend-<id>-sylliks-projects.vercel.app` (no `git-` or `master` alias, no `app-dev.chipin.one`) and publicly reachable, the SHA must be in current `master` and contain the previous verified Production SHA, and every required check must be green at that SHA. Any failure stops the run.
 5. The `e2e` jobs run the Playwright suite (smoke + money flows) from the candidate SHA against its immutable Preview on desktop Chromium, Firefox and WebKit, a Pixel 7 and an iPhone 15 profile, in parallel ([release browser matrix](../e2e-tests.md#release-browser-matrix)). Their result never stops the run: a failed matrix, or one that produced no result, is stated in the QA Issue and in Slack.
 6. The workflow compares Production to the candidate:
    - **No UI-affecting and no build-affecting change** → `NO_MANUAL_QA_REQUIRED` with the file list in the run output, no QA Issue, one message in `#fe-releases` (with the matrix line). You can Promote; read the matrix line first.
-   - **UI-affecting or build-affecting changes** → it creates (or reuses) one QA Issue, assigns `syllik` plus the tester (or `syllik` alone when `qa_login=syllik`) and posts the handoff in `#fe-releases`.
+   - **UI-affecting or build-affecting changes** → it creates (or reuses) one QA Issue, assigns `syllik` alone (the default), or `syllik` plus the tester given in `qa_login`, and posts the handoff in `#fe-releases`.
 7. A run is blocked only when a commit without a linked Issue touches UI-affecting files, or when GitHub/Vercel evidence is missing or inconsistent. Build-affecting changes never block. Fix the record and run it again.
 
 ### Large releases
@@ -77,23 +77,23 @@ The human `QA PASS` gate does not change: the owner reads the matrix verdict and
 
 All four messages use Slack links `<url|text>` with a short SHA; there are no bare URLs. The commit link is `https://github.com/ChipIn-one/chipin-frontend/commit/<full sha>`. Every value comes from a validated field (SHA, Issue number, GitHub login, URLs from the GitHub API or constants); `&` is escaped and `<`, `>`, `|` are rejected. Examples for SHA `de85a9a…` and QA Issue #561:
 
-| Case             | Text                                                                                                                                                                                                                                                                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| QA needed        | `<@QA> Релиз-кандидат <commit\|de85a9a> — нужна проверка`, then the matrix line, then `<preview\|QA Build>`, `<issue\|QA Issue #561>`, `<guide\|QA Guide>` on three lines. With `qa_login=syllik` the first line is `Релиз-кандидат <commit\|de85a9a> — проверяет владелец` and nobody is mentioned. |
-| QA not needed    | `Релиз-кандидат <commit\|de85a9a> — QA не нужен, UI не менялся`, then the matrix line, then `<preview\|Build>`.                                                                                                                                                                                      |
-| Valid result     | `<@owner> QA PASS по <commit\|de85a9a> — <issue\|QA Issue #561> (QA: SoRawSteak)`; `QA FAIL` and `QA BLOCKED` alike.                                                                                                                                                                                 |
-| Withdrawn result | `<@owner> Результат QA по <commit\|de85a9a> отозван — <issue\|QA Issue #561>`                                                                                                                                                                                                                        |
+| Case             | Text                                                                                                                                                                                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QA needed        | `<@QA> Релиз-кандидат <commit\|de85a9a> — нужна проверка`, then the matrix line, then `<preview\|QA Build>`, `<issue\|QA Issue #561>`, `<guide\|QA Guide>` on three lines. With the default `qa_login=syllik` the first line is `Релиз-кандидат <commit\|de85a9a> — проверяет владелец` and nobody is mentioned. |
+| QA not needed    | `Релиз-кандидат <commit\|de85a9a> — QA не нужен, UI не менялся`, then the matrix line, then `<preview\|Build>`.                                                                                                                                                                                                  |
+| Valid result     | `<@owner> QA PASS по <commit\|de85a9a> — <issue\|QA Issue #561> (QA: <tester>)`; `QA FAIL` and `QA BLOCKED` alike.                                                                                                                                                                                               |
+| Withdrawn result | `<@owner> Результат QA по <commit\|de85a9a> отозван — <issue\|QA Issue #561>`                                                                                                                                                                                                                                    |
 
 The matrix line is `Автотесты в браузерах прошли на всех 5 профилях — <run|Run>`, or on a failure `Автотесты в браузерах НЕ прошли (упали: Desktop Firefox; без результата: iPhone 15 (WebKit)) — <run|Run>`, built from fixed profile labels only. The fallback note goes at the end of the first line. `<@owner>` is the owner's Slack ID from `SLACK_USER_MAP`, or the plain login `syllik` without a mapping.
 
 ## Owner as QA
 
-When the tester is away, the owner checks the build himself.
+The owner is the default QA (since 2026-11-30; later a bot, see [Release agent](#release-agent-1045)). A tester is optional: pass `qa_login=<tester>`.
 
-1. Run **Prepare frontend release QA** with `qa_login=syllik`. For a SHA that already has a QA Issue with a tester, add `reassign_qa=true`; the tester is removed and `syllik` stays the only assignee. The run fails if the read-back shows anything else.
+1. Run **Prepare frontend release QA** with no `qa_login` (or `qa_login=syllik`). For a SHA that already has a QA Issue with a tester, add `reassign_qa=true`; the tester is removed and `syllik` stays the only assignee. The run fails if the read-back shows anything else.
 2. The handoff says the owner checks and mentions nobody.
 3. Post a new `QA PASS`, `QA FAIL` or `QA BLOCKED` comment in the QA Issue. It counts as the result because `syllik` is the sole assignee, and the result message is posted as usual. The same rules apply as for a tester: new unedited comment, open `Release QA <sha>` Issue with the marker, near-misses fail the run, and editing or deleting the result withdraws it.
-4. To give the round back to the tester, rerun with `qa_login=<tester>` (the tester is added next to `syllik`).
+4. To give the round to a tester, rerun with `qa_login=<tester>` (the tester is added next to `syllik`).
 
 While a tester is assigned, owner comments never count as results.
 
@@ -120,6 +120,20 @@ Only the sole current QA assignee counts; that is `syllik` only when he is the s
 2. Read the current result comment and the latest validation run. Then decide whether to **Promote** that exact deployment in Vercel.
 3. After a fix, run a new round: a new SHA gets its own QA Issue. Never carry a PASS across SHAs.
 4. **If the QA-approved build is not the `master` tip:** if its `.github/workflows/` differs from the `master` tip, the guard of `release-on-production.yml` fails with "its .github/workflows differs from the master tip" and no tag is created: GitHub does not let `GITHUB_TOKEN` create a tag on such a commit (#838). The untagged Production deployment stays live. Promote the `master` tip build instead (run a QA round on it first if it carries UI changes); its Promote creates the tag. A GitHub App token with the `workflows` permission would lift this limit (#838 option B); it is not built. Builds made before #838 have no such check and fail at the engine's tag step with a 403 instead; the action is the same.
+
+## After Promote
+
+After a fresh release (engine outcome `RELEASED`) the `close-qa` job of `release-on-production.yml` runs `scripts/release-qa-close.mjs`. It finds the open `Release QA <sha>` Issue of the promoted SHA (exact title, one marker for that SHA, `syllik` assigned: an Issue without the owner assigned is ignored, since outside users cannot assign anyone in this public repository), comments `Promoted to Production as <tag> (<sha>).` with the run link, and closes it as completed. No such Issue (a `NO_MANUAL_QA_REQUIRED` round, or one already closed) is a notice; duplicate QA Issues or ambiguous markers fail the job, and the Slack release message does not report that: a red `close-qa` run means closing the QA Issue by hand. QA Issues of superseded SHAs (a failed candidate replaced by a fix) are not closed automatically; close them by hand. A rerun is safe: a hidden marker in the comment stops a second comment. A redeploy, a rollback or an already tagged SHA (`ALREADY_RELEASED`) never runs it.
+
+Post-release site checks (`www` → apex 301, `robots.txt`, `sitemap.xml`) are not automated yet: the site's Promote gives no GitHub deployment event to start them. Check them by hand after a site Promote.
+
+## Release agent (#1045)
+
+Owner decisions of 2026-11-29/30 for the release agent ([#1045](https://github.com/ChipIn-one/chipin-frontend/issues/1045)):
+
+1. **QA identity:** the QA will be a GitHub App bot. It is not built yet; until then the owner is the default QA. The external tester was removed from the default on 2026-11-30; tester mode stays through `qa_login`.
+2. **Promote stays with the owner.** The agent never promotes; it prepares the round, reports, and cleans up after the owner's Promote.
+3. **Where the agent runs is open.** Candidates: GitHub Actions only, or Actions plus a Claude cloud routine for the prose QA steps.
 
 ## Two projects
 

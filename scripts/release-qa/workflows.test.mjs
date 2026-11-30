@@ -38,7 +38,8 @@ test('preparation dispatches with zero required inputs and documented defaults',
         default: 'P2',
         options: ['P0', 'P1', 'P2', 'P3'],
     });
-    expect(inputs.qa_login.default).toBe('SoRawSteak');
+    expect(inputs.qa_login.default).toBe('syllik');
+    expect(inputs.qa_login.description).toContain('owner');
     expect(inputs.reassign_qa).toMatchObject({ type: 'boolean', default: false });
     expect(prepare['run-name']).toBe("QA prepare ${{ inputs.candidate_sha || 'auto' }}");
     expect(prepare.concurrency.group).not.toContain('inputs.');

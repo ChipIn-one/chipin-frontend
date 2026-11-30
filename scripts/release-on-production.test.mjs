@@ -15,7 +15,13 @@ const guardStep = guard.steps.find(step => step.id === 'guard');
 describe('release-on-production workflow', () => {
     test('runs only for a successful vercel[bot] status on a vercel[bot] Production deployment', () => {
         expect(Object.keys(workflow.on)).toEqual(['deployment_status']);
-        expect(Object.keys(workflow.jobs)).toEqual(['guard', 'release', 'redeploy', 'notify']);
+        expect(Object.keys(workflow.jobs)).toEqual([
+            'guard',
+            'release',
+            'redeploy',
+            'close-qa',
+            'notify',
+        ]);
         expect(guard.if).toContain("github.repository_owner == 'ChipIn-one'");
         expect(guard.if).toContain(appEnvironmentCondition('Production'));
         expect(guard.if).toContain("github.event.deployment_status.state == 'success'");
@@ -46,6 +52,31 @@ describe('release-on-production workflow', () => {
         });
         for (const step of guard.steps) expect(step.run ?? '').not.toContain('${{');
         expect(guardStep.env).toEqual({ DEPLOYED_SHA: '${{ github.event.deployment.sha }}' });
+    });
+
+    // chipin-frontend#1045: after a fresh tag the QA Issue of the promoted SHA is commented on and closed.
+    test('close-qa runs only after a fresh tag, with Issue-write only, pinned actions and env-only inputs', () => {
+        const closeQa = workflow.jobs['close-qa'];
+        expect(closeQa.needs).toEqual(['guard', 'release']);
+        expect(closeQa.if).toBe("needs.release.outputs.outcome == 'RELEASED'");
+        expect(closeQa['runs-on']).toBe('ubuntu-24.04');
+        expect(closeQa['timeout-minutes']).toBe(3);
+        expect(closeQa.permissions).toEqual({ contents: 'read', issues: 'write' });
+        const [checkout, setupNode, run] = closeQa.steps;
+        expect(closeQa.steps).toHaveLength(3);
+        expect(checkout.uses).toBe(workflow.jobs.redeploy.steps[0].uses);
+        expect(checkout.uses).toMatch(/^actions\/checkout@[0-9a-f]{40}$/u);
+        expect(checkout.with).toEqual({ ref: '${{ github.sha }}', 'persist-credentials': false });
+        expect(setupNode.uses).toMatch(/^actions\/setup-node@[0-9a-f]{40}$/u);
+        expect(setupNode).toEqual(workflow.jobs.redeploy.steps[1]);
+        expect(run.run).toBe('node scripts/release-qa-close.mjs');
+        expect(run.env).toEqual({
+            DEPLOYED_SHA: '${{ needs.guard.outputs.sha }}',
+            RELEASE_TAG: '${{ needs.release.outputs.tag }}',
+            GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
+        });
+        for (const step of closeQa.steps) expect(step.run ?? '').not.toContain('${{');
+        expect(workflow.jobs.notify.needs).toEqual(['guard', 'release', 'redeploy']);
     });
 
     test('serializes guard and release of Production successes in one workflow-level group, never cancelled', () => {

@@ -1019,11 +1019,11 @@ describe('scope and canonical QA identity', () => {
 describe('authorized QA result', () => {
     const issue = {
         body: `<!-- chipin-release-qa:v1 repo=ChipIn-one/chipin-frontend sha=${SHA} deployment=42 -->`,
-        assignees: [{ login: 'syllik' }, { login: 'SoRawSteak' }],
+        assignees: [{ login: 'syllik' }, { login: 'qa-tester' }],
     };
     const comment = {
         body: 'QA PASS',
-        user: { login: 'SoRawSteak', type: 'User' },
+        user: { login: 'qa-tester', type: 'User' },
         created_at: '2026-10-23T11:00:00Z',
         updated_at: '2026-10-23T11:00:00Z',
     };
@@ -1065,7 +1065,7 @@ describe('authorized QA result', () => {
         expect(parseQaResult(comment, issue)).toEqual({
             outcome: 'PASS',
             sha: SHA,
-            qa: 'SoRawSteak',
+            qa: 'qa-tester',
         });
         expect(
             parseQaResult({ ...comment, body: ' qa fail \nSettle up is broken' }, issue),
@@ -1077,7 +1077,7 @@ describe('authorized QA result', () => {
             parseQaResult({ ...comment, user: { login: 'someone', type: 'User' } }, issue),
         ).toThrow(/assigned QA/);
         expect(() =>
-            parseQaResult({ ...comment, user: { login: 'SoRawSteak', type: 'Bot' } }, issue),
+            parseQaResult({ ...comment, user: { login: 'qa-tester', type: 'Bot' } }, issue),
         ).toThrow(/human/);
         expect(() =>
             parseQaResult({ ...comment, updated_at: '2026-10-23T11:01:00Z' }, issue),
@@ -1086,15 +1086,15 @@ describe('authorized QA result', () => {
         expect(() =>
             parseQaResult(comment, {
                 ...issue,
-                assignees: [{ login: 'syllik' }, { login: 'SoRawSteak' }, { login: 'other' }],
+                assignees: [{ login: 'syllik' }, { login: 'qa-tester' }, { login: 'other' }],
             }),
         ).toThrow(/sole/);
     });
 
     test('formats one Slack result line with the owner mention or plain login', () => {
-        const result = { outcome: 'PASS', sha: SHA, qa: 'SoRawSteak' };
+        const result = { outcome: 'PASS', sha: SHA, qa: 'qa-tester' };
         const issueUrl = 'https://github.com/ChipIn-one/chipin-frontend/issues/50';
-        const tail = `QA PASS по <https://github.com/ChipIn-one/chipin-frontend/commit/${SHA}|aaaaaaa> — <${issueUrl}|QA Issue #50> (QA: SoRawSteak)`;
+        const tail = `QA PASS по <https://github.com/ChipIn-one/chipin-frontend/commit/${SHA}|aaaaaaa> — <${issueUrl}|QA Issue #50> (QA: qa-tester)`;
         expect(
             formatResultLine({
                 result,
@@ -1178,10 +1178,10 @@ describe('authorized QA result', () => {
 
     test('the owner is the QA only when he is the sole assignee', () => {
         expect(currentQaLogins([{ login: 'syllik' }])).toEqual(['syllik']);
-        expect(currentQaLogins([{ login: 'syllik' }, { login: 'SoRawSteak' }])).toEqual([
-            'SoRawSteak',
+        expect(currentQaLogins([{ login: 'syllik' }, { login: 'qa-tester' }])).toEqual([
+            'qa-tester',
         ]);
-        expect(currentQaLogins([{ login: 'SoRawSteak' }])).toEqual(['SoRawSteak']);
+        expect(currentQaLogins([{ login: 'qa-tester' }])).toEqual(['qa-tester']);
         expect(currentQaLogins([])).toEqual([]);
         expect(currentQaLogins(undefined)).toEqual([]);
     });
@@ -1212,9 +1212,9 @@ describe('authorized QA result', () => {
             assertConfiguration(
                 {
                     CHIPIN_DEV_READ_TOKEN: 'read',
-                    SLACK_USER_MAP: '{"SoRawSteak":"U0C9X8T4R2Q"}',
+                    SLACK_USER_MAP: '{"qa-tester":"U0C9X8T4R2Q"}',
                 },
-                'SoRawSteak',
+                'qa-tester',
             ),
         ).toThrow(/CHIPIN_ISSUE_WRITE_TOKEN/);
         expect(() =>
@@ -1224,15 +1224,15 @@ describe('authorized QA result', () => {
                     CHIPIN_ISSUE_WRITE_TOKEN: 'write',
                     SLACK_USER_MAP: '{}',
                 },
-                'SoRawSteak',
+                'qa-tester',
             ),
         ).toThrow(/SLACK_USER_MAP/);
         // The webhook is not part of the script configuration (the Slack step posts the handoff).
         const full = { CHIPIN_DEV_READ_TOKEN: 'read', CHIPIN_ISSUE_WRITE_TOKEN: 'write' };
         expect(
             assertConfiguration(
-                { ...full, SLACK_USER_MAP: '{"SoRawSteak":"U0C9X8T4R2Q"}' },
-                'SoRawSteak',
+                { ...full, SLACK_USER_MAP: '{"qa-tester":"U0C9X8T4R2Q"}' },
+                'qa-tester',
             ),
         ).toEqual({ slackId: 'U0C9X8T4R2Q' });
         // The owner as QA gets no mention, so his Slack ID is not required; the map must still be JSON.
