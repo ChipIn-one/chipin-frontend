@@ -1,7 +1,8 @@
 /*
  * The Field family (#1009, Comp-Inputs board "Field: states"): label above (label role), a 48
  * control, the hint, counter or error below (caption). Px literals only where no token exists:
- * the 6 field gap, the 14 control inset, the 1.5 state border and the md (1024) media query.
+ * the 6 field gap, the 14 control inset, the 1.5 invalid border, the -1 focus ring offset (#1072)
+ * and the md (1024) media query.
  */
 .field {
     display: flex;
@@ -68,8 +69,12 @@
 }
 
 /*
- * The control box. The 1 px field border (T10) grows to 1.5 in focus and invalid through an inset
- * shadow, so the content never moves; focus adds the solid T9 ring outside.
+ * The control box. The 1 px field border (T10) grows to 1.5 when invalid through an inset shadow,
+ * so the content never moves. Focus is one indicator (#1072, owner decision): the solid 2 px T9
+ * ring over the border and 1 px outside it (offset -1 px, so it follows the box radius and adds
+ * no gap); the border itself does not change on focus. Invalid and read-only boxes carry their
+ * state in the border (danger 1.5, dashed), so there the ring sits just outside it (offset 0, still
+ * no gap) and the border stays fully visible.
  */
 .box {
     --_state-color: transparent;
@@ -91,11 +96,15 @@
 
 .box:has(.input:focus),
 .box:has(.input:focus-visible) {
-    --_state-color: var(--cp-accent-border);
-
-    border-color: var(--_state-color);
     outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
-    outline-offset: var(--cp-focus-ring-offset);
+    outline-offset: -1px;
+}
+
+.box[data-invalid]:has(.input:focus),
+.box[data-invalid]:has(.input:focus-visible),
+.box[data-readonly]:has(.input:focus),
+.box[data-readonly]:has(.input:focus-visible) {
+    outline-offset: 0;
 }
 
 .box[data-invalid] {
@@ -127,7 +136,7 @@
     }
 }
 
-/* SearchField: the 44 pill on the secondary fill, no border until focus. */
+/* SearchField: the 44 pill on the secondary fill, no visible border; focus draws the ring. */
 .box[data-shape='pill'] {
     height: var(--cp-touch-target);
     padding: 0 var(--cp-space-1) 0 var(--cp-space-3);
