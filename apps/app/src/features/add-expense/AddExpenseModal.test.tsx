@@ -734,3 +734,32 @@ test('#1010 while a create is saving the close control is disabled and Escape do
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(useExpenseModalStore.getState().isOpened).toBe(true);
 });
+
+test('#1010 an edit made invalid by an unbalanced exact split asks to discard', async () => {
+    openEdit();
+    const user = userEvent.setup();
+    renderEdit();
+
+    act(() => {
+        useExpenseModalStore.getState().setSplitMode(EXPENSE_SPLIT_MODES.AMOUNTS);
+        useExpenseModalStore.setState({
+            amountShares: { [selfParticipant.id]: '5', [friendParticipant.id]: '5' },
+        });
+    });
+
+    expect(await closeAsks(user)).toBe(true);
+});
+
+test('#1010 an edit made invalid by unticking the friend asks to discard', async () => {
+    openEdit();
+    const user = userEvent.setup();
+    renderEdit();
+
+    act(() => {
+        useExpenseModalStore.setState({
+            includedParticipantIds: { [selfParticipant.id]: true, [friendParticipant.id]: false },
+        });
+    });
+
+    expect(await closeAsks(user)).toBe(true);
+});

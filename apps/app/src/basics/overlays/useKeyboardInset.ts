@@ -1,11 +1,24 @@
-import { useEffect, useState } from 'react';
+import { type RefObject, useEffect, useState } from 'react';
+
+/** A focused field inside `container` that brings up the on-screen keyboard. */
+const isTypingIn = (container: HTMLElement | null): boolean => {
+    const active = document.activeElement;
+
+    return (
+        active instanceof HTMLElement &&
+        container !== null &&
+        container.contains(active) &&
+        (active.matches('input, textarea') || active.isContentEditable)
+    );
+};
 
 /**
  * How far the on-screen keyboard covers the layout viewport, in px (0 when closed), while
  * `enabled`. Read from `visualViewport`; 0 where the browser lacks it. A pinch zoom (`scale` not 1)
- * also shrinks the visual viewport, so readings while zoomed are ignored.
+ * also shrinks the visual viewport, so a reading while zoomed is not trusted: the last inset is
+ * kept only while a field in `container` still has the focus (the keyboard is up), else it is 0.
  */
-const useKeyboardInset = (enabled: boolean): number => {
+const useKeyboardInset = (enabled: boolean, container: RefObject<HTMLElement | null>): number => {
     const [inset, setInset] = useState(0);
 
     useEffect(() => {
@@ -16,6 +29,10 @@ const useKeyboardInset = (enabled: boolean): number => {
         }
         const update = () => {
             if (viewport.scale !== 1) {
+                // Read at the event: the panel mounts in a portal after this effect ran.
+                if (!isTypingIn(container.current)) {
+                    setInset(0);
+                }
                 return;
             }
             const covered = window.innerHeight - viewport.height - viewport.offsetTop;
@@ -24,11 +41,14 @@ const useKeyboardInset = (enabled: boolean): number => {
         update();
         viewport.addEventListener('resize', update);
         viewport.addEventListener('scroll', update);
+        // Leaving the field while zoomed: no viewport event may follow.
+        document.addEventListener('focusout', update);
         return () => {
             viewport.removeEventListener('resize', update);
             viewport.removeEventListener('scroll', update);
+            document.removeEventListener('focusout', update);
         };
-    }, [enabled]);
+    }, [enabled, container]);
 
     return enabled ? inset : 0;
 };

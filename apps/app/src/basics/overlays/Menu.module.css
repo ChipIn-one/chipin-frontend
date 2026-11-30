@@ -5,7 +5,8 @@
     display: flex;
     flex-direction: column;
     width: var(--cp-width-menu);
-    padding: var(--cp-space-1);
+    /* The board's 6 px (padding, divider margin) has no token: the next step up, 8. */
+    padding: var(--cp-space-2);
     border-radius: var(--cp-radius-card);
     background: var(--cp-surface-card);
     box-shadow: var(--cp-elevation-2);
@@ -40,7 +41,7 @@
 
 .separator {
     height: 1px;
-    margin: var(--cp-space-1) 0;
+    margin: var(--cp-space-2) 0;
     background: var(--cp-border-default);
 }
 

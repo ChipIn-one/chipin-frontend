@@ -170,6 +170,13 @@ follows the finger and snaps back under `--cp-duration-base`.
   `overlays.discardBody` (`common`, every locale). Titles, labels and tooltip text come from the
   caller through i18n.
 
+## Known limits
+
+- iOS Safari pans the visual viewport when a field near the bottom gets the focus, which can push a
+  FullScreenTask's header above the visible area; this needs a check on a device.
+- The board's 6 x 10 tooltip padding, 6 px menu padding and 8 px radius have no tokens: the code
+  takes the next step up (`--cp-space-2` / `--cp-space-3`, `--cp-radius-control`).
+
 ## Platform mapping
 
 From the Platforms board (rows Sheet, FullScreenTask, Confirm, StickyActionBar, Dialog, Menu,

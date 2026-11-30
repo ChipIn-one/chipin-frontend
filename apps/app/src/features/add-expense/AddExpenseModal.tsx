@@ -25,7 +25,7 @@ import { useExpenseModalOpenChange, useExpenseModalSource } from './internal/hoo
 /**
  * #1010: an edit with a valid form is dirty when it would change the saved expense (any field:
  * payer, split, category too; a restored edit draft as well). Null while the form is invalid: the
- * caller then compares the amount and description with what the form opened with.
+ * caller then compares the edit fields with what the form opened with.
  */
 const selectEditChanges = (state: ExpenseModalState): boolean | null => {
     if (state.mode !== 'edit' || !state.editContext) {
@@ -35,6 +35,43 @@ const selectEditChanges = (state: ExpenseModalState): boolean | null => {
 
     return payload ? buildExpenseUpdateParams(state.editContext.original, payload) !== null : null;
 };
+
+/** The fields an edit can change, compared while the form is invalid (no payload to diff). */
+const selectEditFields = (state: ExpenseModalState) => ({
+    amount: state.amount,
+    description: state.description,
+    currency: state.currency,
+    category: state.category,
+    paidById: state.paidById,
+    splitMode: state.splitMode,
+    percentShares: state.percentShares,
+    amountShares: state.amountShares,
+    shareWeights: state.shareWeights,
+    includedParticipantIds: state.includedParticipantIds,
+});
+
+type EditFields = ReturnType<typeof selectEditFields>;
+
+const isSameRecord = (
+    left: Record<string, string | boolean>,
+    right: Record<string, string | boolean>,
+): boolean => {
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+
+    return [...keys].every(key => left[key] === right[key]);
+};
+
+const areEditFieldsEqual = (left: EditFields, right: EditFields): boolean =>
+    left.amount === right.amount &&
+    left.description === right.description &&
+    left.currency === right.currency &&
+    left.category === right.category &&
+    left.paidById === right.paidById &&
+    left.splitMode === right.splitMode &&
+    isSameRecord(left.percentShares, right.percentShares) &&
+    isSameRecord(left.amountShares, right.amountShares) &&
+    isSameRecord(left.shareWeights, right.shareWeights) &&
+    isSameRecord(left.includedParticipantIds, right.includedParticipantIds);
 
 const AddExpenseModal = () => {
     const { t } = useTranslation('group');
@@ -69,14 +106,14 @@ const AddExpenseModal = () => {
             description: state.description,
         })),
     );
-    // #1010: an edit is dirty once its amount or description differs from what it opened with.
-    const [editBaseline, setEditBaseline] = useState(() =>
-        isOpened ? { amount, description } : null,
-    );
+    // #1010: the edit fields as the form opened, for an edit whose input is invalid right now
+    // (an unbalanced split, the friend unticked): it is dirty once any of them differs.
+    const editFields = useExpenseModalStore(useShallow(selectEditFields));
+    const [editBaseline, setEditBaseline] = useState(() => (isOpened ? editFields : null));
     const [wasOpened, setWasOpened] = useState(isOpened);
     if (wasOpened !== isOpened) {
         setWasOpened(isOpened);
-        setEditBaseline(isOpened ? { amount, description } : null);
+        setEditBaseline(isOpened ? editFields : null);
     }
     const editChanges = useExpenseModalStore(selectEditChanges);
     // Saving: the close control is disabled and nothing dismisses the form.
@@ -87,8 +124,7 @@ const AddExpenseModal = () => {
     const isDirty =
         mode === 'edit'
             ? (editChanges ??
-              (editBaseline !== null &&
-                  (editBaseline.amount !== amount || editBaseline.description !== description)))
+              (editBaseline !== null && !areEditFieldsEqual(editBaseline, editFields)))
             : amount.trim() !== '' || description.trim() !== '';
     const source = useExpenseModalSource({
         context: openingContext,

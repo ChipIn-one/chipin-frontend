@@ -119,3 +119,30 @@ test('without visualViewport nothing moves', () => {
 
     expect(panelInset()).toBe('0px');
 });
+
+test('zoomed in, the last inset is kept only while a field in the panel has the focus', () => {
+    emulatePhone();
+    const viewport = installViewport();
+    renderTask();
+    const field = screen.getByRole('textbox', { name: 'Amount' });
+
+    act(() => {
+        field.focus();
+    });
+    openKeyboard(viewport);
+    expect(panelInset()).toBe(`${KEYBOARD_PX}px`);
+
+    // A pinch zoom while typing: the reading is not trusted, the inset stays.
+    act(() => {
+        viewport.scale = 2;
+        viewport.height = window.innerHeight / 2;
+        viewport.dispatchEvent(new Event('resize'));
+    });
+    expect(panelInset()).toBe(`${KEYBOARD_PX}px`);
+
+    // The field is left (the keyboard goes) while still zoomed: back to 0.
+    act(() => {
+        field.blur();
+    });
+    expect(panelInset()).toBe('0px');
+});

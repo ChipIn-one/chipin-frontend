@@ -2,8 +2,9 @@
 .root {
     z-index: var(--cp-z-toast);
     max-width: var(--cp-width-menu);
-    padding: var(--cp-space-1) var(--cp-space-2);
-    border-radius: var(--cp-radius-2);
+    /* The board's 6 x 10 and radius 8 have no token: the next step up (8 x 12, the 9 control radius). */
+    padding: var(--cp-space-2) var(--cp-space-3);
+    border-radius: var(--cp-radius-control);
     background: var(--cp-surface-inverse);
     color: var(--cp-text-inverse);
     font: var(--cp-type-caption);

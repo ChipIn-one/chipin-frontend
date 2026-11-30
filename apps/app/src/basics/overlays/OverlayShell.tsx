@@ -101,7 +101,7 @@ const OverlayShell = ({
     // Below `sm` the on-screen keyboard shrinks the panel (Overlay.module.css), so the body stays
     // scrollable and the StickyActionBar sits on the keyboard; from `sm` nothing moves.
     const isBelowSm = useIsBelowSm();
-    const keyboardInset = useKeyboardInset(isOpen && isBelowSm);
+    const keyboardInset = useKeyboardInset(isOpen && isBelowSm, panelRef);
     const keyboardStyle: KeyboardInsetStyle = { '--_keyboard-inset': `${keyboardInset}px` };
 
     const requestOpenChange = (next: boolean) => {
@@ -138,7 +138,11 @@ const OverlayShell = ({
                         onOpenAutoFocus={focusReturn.onOpenAutoFocus}
                         onCloseAutoFocus={event => {
                             focusReturn.onCloseAutoFocus(event);
-                            onAfterClose?.();
+                            // After every focus move of this close (Radix's own fallback runs after
+                            // this handler), so the action starts from the focused opener.
+                            if (onAfterClose) {
+                                queueMicrotask(onAfterClose);
+                            }
                         }}
                     >
                         {kind === 'sheet' && (
