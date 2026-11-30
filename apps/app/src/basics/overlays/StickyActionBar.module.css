@@ -1,0 +1,64 @@
+/*
+ * StickyActionBar (#1010, Comp-Overlays .k-bar): 16 + 48 + 16 + env(safe-area-inset-bottom),
+ * elevation 1. `--_keyboard-inset` lifts it above the on-screen keyboard (then without the safe
+ * area, which the keyboard covers). From sm it is the desktop dialog footer (.k-bar.desk).
+ */
+.root {
+    --_keyboard-inset: 0px;
+
+    position: sticky;
+    bottom: 0;
+    z-index: var(--cp-z-raised);
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--cp-space-2);
+    padding: var(--cp-space-4) var(--cp-space-4)
+        calc(var(--cp-space-4) + env(safe-area-inset-bottom));
+    background: var(--_bar-surface, var(--cp-surface-card));
+    box-shadow: var(--cp-elevation-1);
+    transform: translateY(calc(-1 * var(--_keyboard-inset)));
+}
+
+.root[data-keyboard='open'] {
+    padding-bottom: var(--cp-space-4);
+}
+
+.primary,
+.tertiary {
+    display: flex;
+    flex-direction: column;
+}
+
+.hint {
+    margin: 0;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+    text-align: center;
+}
+
+@media (min-width: 768px) {
+    .root {
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-end;
+        padding: var(--cp-space-4) var(--cp-space-5);
+        border-top: 1px solid var(--cp-border-default);
+        box-shadow: none;
+    }
+
+    .hint {
+        flex: 1;
+        text-align: left;
+    }
+
+    .primary {
+        order: 2;
+    }
+
+    .tertiary {
+        order: 1;
+    }
+}

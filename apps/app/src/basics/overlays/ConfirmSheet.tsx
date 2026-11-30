@@ -1,0 +1,155 @@
+import { type ReactElement, type ReactNode, useRef, useState } from 'react';
+import { Theme } from '@radix-ui/themes';
+import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
+import { useTranslation } from 'react-i18next';
+
+import { Button } from 'basics/buttons';
+
+import { useFocusReturn, useOverlayOpen, useSwipeToDismiss } from './overlayBehavior';
+
+import styles from './Overlay.module.css';
+
+type ConfirmSheetTone = 'destructive' | 'neutral';
+
+interface ConfirmSheetProps {
+    /** A question: "Delete Lisbon trip?". */
+    title: string;
+    /** One line of consequence. */
+    description: ReactNode;
+    /** The action label: a verb ("Delete group"). Cancel is always there. */
+    actionLabel: string;
+    /**
+     * Runs the action. A promise keeps the sheet pending until it settles: resolved closes it,
+     * rejected keeps it open (the action owns its error message).
+     */
+    onAction: () => void | Promise<void>;
+    /** destructive (default): the destructive Button and a danger tile; neutral: primary. */
+    tone?: ConfirmSheetTone;
+    /** A lucide icon for the 48 tile on phone; no tile without it. */
+    icon?: ReactNode;
+    /** Pending from outside (a mutation in flight): same as a pending `onAction` promise. */
+    pending?: boolean;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
+    /** The visible button that opens the confirm; focus returns to it on close. */
+    trigger?: ReactElement;
+}
+
+/**
+ * A question before an action (Comp-Overlays: ConfirmSheet): an action sheet on phone (tile 48,
+ * title, body, the action first and Cancel tertiary under it), a 400 confirm Dialog from `sm`
+ * (Cancel left of the action). Pending: the action shows `loading`, Cancel is disabled, and the
+ * scrim, Escape and swipe do not dismiss.
+ */
+const ConfirmSheet = ({
+    title,
+    description,
+    actionLabel,
+    onAction,
+    tone = 'destructive',
+    icon,
+    pending = false,
+    open,
+    onOpenChange,
+    trigger,
+}: ConfirmSheetProps) => {
+    const { t } = useTranslation('common');
+    const panelRef = useRef<HTMLDivElement>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const isPending = pending || isSubmitting;
+    const { isOpen, setOpen } = useOverlayOpen(open, onOpenChange);
+    const focusReturn = useFocusReturn();
+
+    const requestOpenChange = (next: boolean) => {
+        if (!next && isPending) {
+            return;
+        }
+        setOpen(next);
+    };
+
+    const swipe = useSwipeToDismiss(panelRef, () => requestOpenChange(false), isPending);
+
+    const runAction = () => {
+        if (isPending) {
+            return;
+        }
+        const result = onAction();
+        if (!(result instanceof Promise)) {
+            setOpen(false);
+            return;
+        }
+        setIsSubmitting(true);
+        result
+            .then(
+                () => setOpen(false),
+                () => {
+                    // The action owns its user-facing error; keep the confirm open.
+                },
+            )
+            .finally(() => setIsSubmitting(false));
+    };
+
+    return (
+        <AlertDialogPrimitive.Root open={isOpen} onOpenChange={requestOpenChange}>
+            {trigger && (
+                <AlertDialogPrimitive.Trigger asChild>{trigger}</AlertDialogPrimitive.Trigger>
+            )}
+            <AlertDialogPrimitive.Portal>
+                <Theme asChild>
+                    {/* An alert dialog ignores outside presses; the scrim dismisses it when idle. */}
+                    <AlertDialogPrimitive.Overlay
+                        className={styles.scrim}
+                        onClick={() => requestOpenChange(false)}
+                    />
+                </Theme>
+                <Theme asChild>
+                    <AlertDialogPrimitive.Content
+                        ref={panelRef}
+                        className={styles.panel}
+                        data-kind="confirm"
+                        data-size="confirm"
+                        aria-busy={isPending || undefined}
+                        onEscapeKeyDown={event => {
+                            if (isPending) {
+                                event.preventDefault();
+                            }
+                        }}
+                        onOpenAutoFocus={focusReturn.onOpenAutoFocus}
+                        onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+                    >
+                        <div className={styles.grabber} aria-hidden {...swipe} />
+                        <div className={styles.confirmText}>
+                            {icon && (
+                                <span className={styles.tile} data-tone={tone} aria-hidden>
+                                    {icon}
+                                </span>
+                            )}
+                            <AlertDialogPrimitive.Title className={styles.confirmTitle}>
+                                {title}
+                            </AlertDialogPrimitive.Title>
+                            <AlertDialogPrimitive.Description className={styles.confirmDescription}>
+                                {description}
+                            </AlertDialogPrimitive.Description>
+                        </div>
+                        <div className={styles.confirmActions}>
+                            <Button
+                                variant={tone === 'destructive' ? 'destructive' : 'primary'}
+                                loading={isPending}
+                                onClick={runAction}
+                            >
+                                {actionLabel}
+                            </Button>
+                            <AlertDialogPrimitive.Cancel asChild>
+                                <Button variant="tertiary" disabled={isPending}>
+                                    {t('buttons.cancel')}
+                                </Button>
+                            </AlertDialogPrimitive.Cancel>
+                        </div>
+                    </AlertDialogPrimitive.Content>
+                </Theme>
+            </AlertDialogPrimitive.Portal>
+        </AlertDialogPrimitive.Root>
+    );
+};
+
+export { ConfirmSheet, type ConfirmSheetProps, type ConfirmSheetTone };

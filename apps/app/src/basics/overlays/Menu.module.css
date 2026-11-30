@@ -1,0 +1,115 @@
+/* Menu (#1010, Comp-Overlays .k-menu): a 240 popover from sm, an action sheet of 48 rows on phone. */
+.popover {
+    z-index: var(--cp-z-raised);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: var(--cp-width-menu);
+    padding: 6px;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+    box-shadow: var(--cp-elevation-2);
+    color: var(--cp-text-primary);
+}
+
+.popover[data-state='open'] {
+    animation: menu-in var(--cp-duration-base) var(--cp-easing-enter);
+}
+
+.popoverItem {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    height: var(--cp-touch-target);
+    padding: 0 var(--cp-space-3);
+    border-radius: 8px;
+    font: var(--cp-type-body);
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+}
+
+.popoverItem[data-highlighted] {
+    background: var(--cp-fill-hover);
+}
+
+.popoverItem[data-disabled] {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.separator {
+    height: 1px;
+    margin: 6px 0;
+    background: var(--cp-border-default);
+}
+
+.sheetList {
+    display: flex;
+    flex-direction: column;
+    margin: 0 calc(-1 * var(--cp-space-4));
+}
+
+.sheetItem {
+    appearance: none;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    width: 100%;
+    min-height: var(--cp-row-height);
+    margin: 0;
+    padding: 0 var(--cp-space-4);
+    border: 0;
+    background: transparent;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-body);
+    text-align: start;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.sheetItem:active:not(:disabled) {
+    background: var(--cp-fill-pressed);
+}
+
+.sheetItem:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
+}
+
+.sheetItem:disabled {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.popoverItem svg,
+.sheetItem svg {
+    flex: none;
+    width: var(--cp-icon-md);
+    height: var(--cp-icon-md);
+}
+
+.popoverItem[data-tone='danger'],
+.sheetItem[data-tone='danger'] {
+    color: var(--cp-status-danger-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .popover[data-state='open'] {
+        animation-name: fade-in;
+    }
+}
+
+@keyframes menu-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+}

@@ -1,0 +1,110 @@
+import { useState } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { emulatePhone, resetViewport } from './overlayTestUtils';
+import { Sheet } from './Sheet';
+
+const ROWS = 'Rows';
+
+afterEach(resetViewport);
+
+const ControlledSheet = ({
+    dirty = false,
+    onOpenChange,
+}: {
+    dirty?: boolean;
+    onOpenChange: (open: boolean) => void;
+}) => {
+    const [isOpen, setIsOpen] = useState(true);
+
+    return (
+        <Sheet
+            title="Paid by"
+            open={isOpen}
+            dirty={dirty}
+            onOpenChange={open => {
+                setIsOpen(open);
+                onOpenChange(open);
+            }}
+        >
+            <p>{ROWS}</p>
+        </Sheet>
+    );
+};
+
+const swipeDown = (element: Element, distance: number) => {
+    fireEvent.pointerDown(element, { button: 0, pointerId: 1, clientY: 100 });
+    fireEvent.pointerMove(element, { pointerId: 1, clientY: 100 + distance });
+    fireEvent.pointerUp(element, { pointerId: 1, clientY: 100 + distance });
+};
+
+const grabberOf = (dialog: HTMLElement): Element => {
+    const grabber = dialog.firstElementChild;
+    if (!grabber) {
+        throw new Error('The sheet has no grabber');
+    }
+    return grabber;
+};
+
+test('a dirty sheet asks to discard on close, and Cancel keeps it open', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ControlledSheet dirty onOpenChange={onOpenChange} />);
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Paid by' })).toBeTruthy();
+    expect(onOpenChange).not.toHaveBeenCalled();
+});
+
+test('Discard closes a dirty sheet', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<ControlledSheet dirty onOpenChange={onOpenChange} />);
+
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('on a phone a swipe down on the grabber dismisses the sheet; a short one does not', () => {
+    emulatePhone();
+    const onOpenChange = vi.fn();
+    render(<ControlledSheet onOpenChange={onOpenChange} />);
+    const grabber = grabberOf(screen.getByRole('dialog'));
+
+    swipeDown(grabber, 20);
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    swipeDown(grabber, 200);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+test('on a phone a swipe down on a dirty sheet asks to discard', () => {
+    emulatePhone();
+    const onOpenChange = vi.fn();
+    render(<ControlledSheet dirty onOpenChange={onOpenChange} />);
+
+    swipeDown(grabberOf(screen.getByRole('dialog')), 200);
+
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    expect(onOpenChange).not.toHaveBeenCalled();
+});
+
+test('from sm the grabber does not swipe (the sheet is a dialog)', () => {
+    const onOpenChange = vi.fn();
+    render(<ControlledSheet onOpenChange={onOpenChange} />);
+
+    swipeDown(grabberOf(screen.getByRole('dialog')), 200);
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+});

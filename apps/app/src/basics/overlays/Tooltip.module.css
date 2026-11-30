@@ -1,0 +1,21 @@
+/* Tooltip (#1010, Comp-Overlays .k-tip): inverse surface, caption, pointer and keyboard only. */
+.root {
+    z-index: var(--cp-z-toast);
+    max-width: var(--cp-width-menu);
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--cp-surface-inverse);
+    color: var(--cp-text-inverse);
+    font: var(--cp-type-caption);
+}
+
+.root[data-state='delayed-open'],
+.root[data-state='instant-open'] {
+    animation: fade-in var(--cp-duration-fast) var(--cp-easing-out);
+}
+
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+}
