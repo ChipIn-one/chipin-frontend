@@ -1,15 +1,15 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge } from '@radix-ui/themes';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { GroupRoleBadge } from 'basics/GroupRoleBadge';
-import { UserAvatar } from 'basics/UserAvatar';
+import { Avatar } from 'basics/avatar';
+import { Badge } from 'basics/badges';
 
 import { OwnDebtAmount } from './OwnDebtAmount';
 import { RecipeRow, type RecipeTargetOrControls } from './RecipeRow';
 
 interface MemberRowUser {
+    /** Seeds the initials colour. */
+    id: string;
     displayName: string;
     picture?: string | null;
 }
@@ -43,19 +43,17 @@ const MemberRow = ({
     const badges =
         isOwner || isCurrentUser ? (
             <>
-                <GroupRoleBadge isOwner={isOwner} />
-                {isCurrentUser ? (
-                    <Badge size="1" color={PROP_COLOR.accent} variant="soft">
-                        {t('page.membersTab.you')}
-                    </Badge>
-                ) : null}
+                {isOwner ? <Badge>{t('common:roles.owner')}</Badge> : null}
+                {isCurrentUser ? <Badge>{t('page.membersTab.you')}</Badge> : null}
             </>
         ) : undefined;
 
     return (
         <RecipeRow
             {...target}
-            leading={<UserAvatar user={user} size="3" decorative />}
+            leading={
+                <Avatar name={user.displayName} src={user.picture} seed={user.id} decorative />
+            }
             title={user.displayName}
             titleAddon={badges}
             description={description}

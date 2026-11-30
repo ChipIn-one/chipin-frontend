@@ -24,7 +24,7 @@ in order: loading -> skeleton, first load failed -> error with Retry, offline wi
 - Use the skeleton of the screen: `ActivityFeedSkeleton`, `FriendsPageSkeleton`,
   `GroupsCardsSkeleton` (`components/skeletons`); a balance summary has its own
   (`BalanceSummaryCard isLoading`). For a single value, Radix `Skeleton` around the real element
-  (as `UserAvatar` does with `isLoading`).
+  (as `Avatar` does with `isLoading`).
 - A new data screen adds its skeleton to `components/skeletons`, built from Radix `Skeleton` in
   the same layout as the loaded screen.
 - A small `Spinner` is fine only for "loading more" under a list that is already on screen

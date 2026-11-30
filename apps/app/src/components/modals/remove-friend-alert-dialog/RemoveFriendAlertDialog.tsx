@@ -7,7 +7,7 @@ import type { FriendUser } from 'api/chipin.types';
 import { toast } from 'helpers/toast';
 import { useRemoveKnownUser } from 'hooks/useUserMutations';
 
-import { UserAvatar } from 'basics';
+import { Avatar as FriendAvatar } from 'basics/avatar';
 
 import { BaseAlertDialog } from '../base-alert-dialog';
 
@@ -47,7 +47,12 @@ const RemoveFriendAlertDialog = ({ friend, isOpened, setIsOpened }: Props) => {
                     <Card size="2" variant="surface">
                         <Flex align="center" justify="between" gap="4">
                             <Flex align="center" gap="3" minWidth="0">
-                                <UserAvatar user={friend} size="4" decorative />
+                                <FriendAvatar
+                                    name={friend.displayName}
+                                    src={friend.picture}
+                                    seed={friend.id}
+                                    decorative
+                                />
 
                                 <Flex direction="column" minWidth="0">
                                     <Text size="1" color={PROP_COLOR.neutral}>

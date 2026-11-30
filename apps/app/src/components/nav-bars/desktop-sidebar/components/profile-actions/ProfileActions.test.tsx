@@ -60,7 +60,7 @@ test('expands and collapses the profile actions', () => {
     expect(profileButton.getAttribute('aria-expanded')).toBe('false');
     expect(profileButton.dataset.variant).toBe('secondary');
     expect(profileButton.querySelector('.lucide-chevron-down')).toBeTruthy();
-    expect(container.querySelector('.rt-AvatarRoot')?.classList.contains('rt-r-size-4')).toBe(true);
+    expect(container.querySelector('[data-kind]')?.getAttribute('data-size')).toBe('40');
     expect(screen.queryByRole('button', { name: 'Sign Out' })).toBeNull();
 
     return interaction

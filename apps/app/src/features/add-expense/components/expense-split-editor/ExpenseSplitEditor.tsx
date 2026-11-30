@@ -16,7 +16,8 @@ import {
 } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
-import { Amount, UserAvatar } from 'basics';
+import { Amount } from 'basics';
+import { Avatar } from 'basics/avatar';
 import { Button } from 'basics/buttons';
 import { SplitEditor, SplitEditorRow, SplitProgress } from 'basics/split-editor';
 
@@ -107,7 +108,14 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
 
     return (
         <SplitEditorRow
-            avatar={<UserAvatar user={member} size="3" decorative />}
+            avatar={
+                <Avatar
+                    name={member.displayName}
+                    src={member.picture}
+                    seed={member.id}
+                    decorative
+                />
+            }
             name={member.displayName}
             description={isCurrentUser ? t('expenses.modal.currentUser') : undefined}
             share={

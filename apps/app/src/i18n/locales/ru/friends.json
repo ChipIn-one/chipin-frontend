@@ -11,9 +11,8 @@
     "inviteLoadErrorDescription": "Попробуйте загрузить ссылку-приглашение ещё раз.",
     "filter": {
         "all": "Все",
-        "allCurrencies": "Все валюты",
         "byFriends": "По друзьям",
-        "byCurrency": "Фильтр по валюте: {{value}}"
+        "byCurrencyLabel": "Фильтр по валюте"
     },
     "actions": {
         "remind": "Напомнить",

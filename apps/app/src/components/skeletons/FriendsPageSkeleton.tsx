@@ -1,5 +1,7 @@
-import { Avatar, Card, Flex, Skeleton, Text } from '@radix-ui/themes';
+import { Card, Flex, Skeleton, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
+
+import { Avatar } from 'basics/avatar';
 
 const SKELETON_COUNT = 3;
 
@@ -22,13 +24,7 @@ export const FriendsPageSkeleton = () => {
                         {Array.from({ length: 2 }, (_, j) => (
                             <Flex key={j} justify="between" align="center">
                                 <Flex align="center" gap="3">
-                                    <Skeleton>
-                                        <Avatar
-                                            size={{ initial: '1', sm: '2' }}
-                                            radius="full"
-                                            fallback="A"
-                                        />
-                                    </Skeleton>
+                                    <Avatar size={32} isLoading />
                                     <Text size={{ initial: '2', sm: '3' }}>
                                         <Skeleton>{t('friendsPage.name')}</Skeleton>
                                     </Text>

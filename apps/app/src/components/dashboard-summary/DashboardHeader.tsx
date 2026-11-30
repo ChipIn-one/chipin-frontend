@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ROUTES } from 'constants/routes';
 import { useIsUserAdmin, useSelfUserState } from 'hooks/useSelfUser';
 
-import { UserAvatar } from 'basics';
+import { Avatar } from 'basics/avatar';
 import { DevMenu } from 'components/DevMenu';
 import { NavButton } from 'components/NavButton';
 
@@ -29,9 +29,10 @@ const DashboardHeader: React.FC = () => {
                         variant="ghost"
                         radius="full"
                     >
-                        <UserAvatar
-                            size="3"
-                            user={user ?? undefined}
+                        <Avatar
+                            name={user?.displayName}
+                            src={user?.picture}
+                            seed={user?.id}
                             isLoading={isUserLoading}
                             decorative
                         />

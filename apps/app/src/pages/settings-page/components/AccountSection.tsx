@@ -8,6 +8,7 @@ import { userSex } from 'entities/users';
 import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
+import { Avatar } from 'basics/avatar';
 import { Button } from 'basics/buttons';
 import { TextField } from 'basics/field';
 import {
@@ -19,7 +20,6 @@ import {
     RowRadio,
     SectionHeader,
 } from 'basics/list';
-import { UserAvatar } from 'basics/UserAvatar';
 import { UserAvatarModal } from 'components/modals/user-avatar-modal';
 import { OnlineOnly } from 'components/online-only';
 
@@ -102,7 +102,14 @@ const AccountSection = ({ isLoading }: Props) => {
                         <ListRowSkeleton />
                     ) : (
                         <ListRow
-                            leading={<UserAvatar user={user ?? undefined} size="3" decorative />}
+                            leading={
+                                <Avatar
+                                    name={user?.displayName}
+                                    src={user?.picture}
+                                    seed={user?.id}
+                                    decorative
+                                />
+                            }
                             title={user?.displayName || t('common:fields.displayName')}
                             description={user?.email}
                             trailing={

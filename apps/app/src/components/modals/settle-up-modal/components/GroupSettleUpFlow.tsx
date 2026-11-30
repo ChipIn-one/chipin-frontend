@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge, Flex, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { ArrowLeftRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +10,7 @@ import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { selectGroupSettlementOptions } from 'store/groupsSelectors';
 
+import { Badge } from 'basics/badges';
 import { Button } from 'basics/buttons';
 import { OverlayScroll } from 'basics/overlays';
 import { OnlineOnly } from 'components/online-only';
@@ -159,9 +160,7 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
         // The wrapper takes the row's stretch on mobile, so the badge keeps its own width.
         return (
             <Flex flexShrink="0">
-                <Badge size="1" color={PROP_COLOR.neutral} variant="soft">
-                    {t('group:page.balances.settledBadge')}
-                </Badge>
+                <Badge>{t('group:page.balances.settledBadge')}</Badge>
             </Flex>
         );
     }

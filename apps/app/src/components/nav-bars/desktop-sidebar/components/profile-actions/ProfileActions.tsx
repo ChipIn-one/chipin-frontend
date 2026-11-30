@@ -34,7 +34,7 @@ const ProfileActions = () => {
                 <UserProfileSummary
                     user={user ?? undefined}
                     isLoading={isUserLoading}
-                    avatarSize="4"
+                    avatarSize={40}
                 />
                 <ChevronDownIcon className={styles.chevron} size={20} aria-hidden />
             </Button>

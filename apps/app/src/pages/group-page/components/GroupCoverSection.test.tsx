@@ -17,10 +17,6 @@ vi.mock('components/modals', importOriginal =>
     })),
 );
 
-vi.mock('components/GroupAvatar', () => ({
-    default: () => <div data-testid="group-avatar" />,
-}));
-
 const creator = {
     id: 'user-1',
     email: 'alice@example.com',

@@ -11,13 +11,11 @@ import {
     NoGroupMembersEmptyState,
     NoGroupsEmptyState,
 } from './empty-states';
-import { GroupRoleBadge } from './GroupRoleBadge';
 import { Image } from './Image';
 import { Amount } from './numbers';
 import { PageLoader } from './PageLoader';
 import { RadioCards, type RadioCardsItem } from './radio-cards';
 import { RelativeTime } from './RelativeTime';
-import { UserAvatar } from './UserAvatar';
 
 export {
     Amount,
@@ -26,7 +24,6 @@ export {
     BackgroundBox,
     ChipInLoader,
     EmptyState,
-    GroupRoleBadge,
     Image,
     LedgerScopeBadge,
     NoActivityEmptyState,
@@ -38,5 +35,4 @@ export {
     RadioCards,
     type RadioCardsItem,
     RelativeTime,
-    UserAvatar,
 };

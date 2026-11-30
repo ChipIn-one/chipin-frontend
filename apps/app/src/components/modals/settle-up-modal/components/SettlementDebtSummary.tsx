@@ -5,7 +5,8 @@ import type { FriendUser } from 'api/chipin.types';
 import { legacyAmountFromMoney } from 'entities/balance';
 import type { Money } from 'shared/money';
 
-import { Amount, UserAvatar } from 'basics';
+import { Amount } from 'basics';
+import { Avatar } from 'basics/avatar';
 import { List, ListRow, RowAmount } from 'basics/list';
 
 import type { SettlementUser } from '../types';
@@ -28,7 +29,14 @@ const SettlementDebtSummary = ({ friend, summaryUser, isFriendPayer, amount, col
             <ListRow
                 height="double"
                 isTitleWrapped
-                leading={<UserAvatar size="3" user={summaryUser} decorative />}
+                leading={
+                    <Avatar
+                        name={summaryUser.displayName}
+                        src={summaryUser.picture}
+                        seed={summaryUser.id}
+                        decorative
+                    />
+                }
                 title={t(isFriendPayer ? 'friends:settleUp.owedToYou' : 'friends:settleUp.youOwe', {
                     name: friend.displayName,
                 })}

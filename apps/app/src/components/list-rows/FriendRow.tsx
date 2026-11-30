@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { UserAvatar } from 'basics/UserAvatar';
+import { Avatar } from 'basics/avatar';
 
 import type { MemberRowUser } from './MemberRow';
 import { OwnDebtAmount } from './OwnDebtAmount';
@@ -21,7 +21,7 @@ type Props = FriendRowOwnProps & RecipeTargetOrControls<'actions'>;
 const FriendRow = ({ user, description, balance, actions, ...target }: Props) => (
     <RecipeRow
         {...target}
-        leading={<UserAvatar user={user} size="3" decorative />}
+        leading={<Avatar name={user.displayName} src={user.picture} seed={user.id} decorative />}
         title={user.displayName}
         description={description}
         trailing={

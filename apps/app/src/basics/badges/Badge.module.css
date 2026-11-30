@@ -1,0 +1,51 @@
+/*
+ * Badge (#1013, Comp-Lists "Badge, one size 20"): 20 high, 8 side padding, pill, caption medium.
+ * Status text is the badge text role (light step 12, dark step 11 on the status surface, F13).
+ */
+.root {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cp-space-1);
+    max-width: 100%;
+    height: var(--cp-space-5);
+    padding: 0 var(--cp-space-2);
+    overflow: hidden;
+    border-radius: var(--cp-radius-pill);
+    font: var(--cp-type-caption);
+    font-weight: var(--cp-font-weight-medium);
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+/* T5b: primary text on the secondary fill (11.8:1 or more), as the SegmentedControl track. */
+.root[data-variant='neutral'] {
+    background-color: var(--cp-fill-secondary);
+    color: var(--cp-text-primary);
+}
+
+.root[data-variant='success'] {
+    background-color: var(--cp-status-success-surface);
+    color: var(--cp-status-success-badge-text);
+}
+
+.root[data-variant='danger'] {
+    background-color: var(--cp-status-danger-surface);
+    color: var(--cp-status-danger-badge-text);
+}
+
+.root[data-variant='warning'] {
+    background-color: var(--cp-status-warning-surface);
+    color: var(--cp-status-warning-badge-text);
+}
+
+.root[data-variant='info'] {
+    background-color: var(--cp-status-info-surface);
+    color: var(--cp-status-info-badge-text);
+}
+
+.root[data-variant='solo'] {
+    background-color: var(--cp-mode-solo-surface);
+    color: var(--cp-mode-solo-text);
+}

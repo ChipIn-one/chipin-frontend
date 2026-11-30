@@ -1,0 +1,111 @@
+/*
+ * Avatar (#1013, Comp-Lists "Avatar 24 / 32 / 40 / 64"): a user is a circle, a group a rounded
+ * square. Initials sit on the seeded `--cp-avatar-<color>-*` pair (step 12 light / 11 dark on
+ * step 4, 4.5:1 or more in both themes); the photo covers the whole shape.
+ */
+.root {
+    --_avatar-size: var(--cp-space-7);
+    --_avatar-radius: var(--cp-radius-4);
+
+    box-sizing: border-box;
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--_avatar-size);
+    height: var(--_avatar-size);
+    overflow: hidden;
+    font-family: var(--cp-font-sans);
+    font-weight: var(--cp-font-weight-bold);
+    font-size: var(--cp-font-size-2);
+    line-height: 1;
+    vertical-align: middle;
+    user-select: none;
+}
+
+.root[data-size='24'] {
+    --_avatar-size: var(--cp-space-5);
+    --_avatar-radius: var(--cp-radius-2);
+
+    font-size: var(--cp-font-size-1);
+}
+
+.root[data-size='32'] {
+    --_avatar-size: var(--cp-space-6);
+    --_avatar-radius: var(--cp-radius-3);
+
+    font-size: var(--cp-font-size-1);
+}
+
+.root[data-size='64'] {
+    --_avatar-size: var(--cp-space-9);
+    --_avatar-radius: var(--cp-radius-5);
+
+    font-size: var(--cp-font-size-5);
+}
+
+.root[data-size='128'] {
+    --_avatar-size: calc(var(--cp-space-9) * 2);
+    --_avatar-radius: var(--cp-radius-6);
+
+    font-size: var(--cp-font-size-8);
+}
+
+/* Attribute selectors outweigh the Radix skeleton radius (app CSS loads before Radix). */
+.root[data-kind='user'] {
+    border-radius: var(--cp-radius-pill);
+}
+
+.root[data-kind='group'] {
+    border-radius: var(--_avatar-radius);
+}
+
+.root[data-color='blue'] {
+    background-color: var(--cp-avatar-blue-surface);
+    color: var(--cp-avatar-blue-text);
+}
+
+.root[data-color='amber'] {
+    background-color: var(--cp-avatar-amber-surface);
+    color: var(--cp-avatar-amber-text);
+}
+
+.root[data-color='violet'] {
+    background-color: var(--cp-avatar-violet-surface);
+    color: var(--cp-avatar-violet-text);
+}
+
+.root[data-color='teal'] {
+    background-color: var(--cp-avatar-teal-surface);
+    color: var(--cp-avatar-teal-text);
+}
+
+.root[data-color='red'] {
+    background-color: var(--cp-avatar-red-surface);
+    color: var(--cp-avatar-red-text);
+}
+
+.root[data-color='olive'] {
+    background-color: var(--cp-avatar-olive-surface);
+    color: var(--cp-avatar-olive-text);
+}
+
+.image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.icon {
+    width: 50%;
+    height: 50%;
+}

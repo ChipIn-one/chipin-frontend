@@ -1,6 +1,7 @@
-// #950: the friends search field and the currency filter have accessible names.
+// #950: the friends search field and the currency filter have accessible names; #1013 chips.
 import { Theme } from '@radix-ui/themes';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import { FriendsSearchBar } from './FriendsSearchBar';
@@ -26,29 +27,91 @@ test('#950: the search field is named "Search friends"', () => {
     expect(screen.getByRole('textbox', { name: 'Search friends' })).toBeTruthy();
 });
 
-// Radix responsive display classes: the short value shows below `sm`, the full value from `sm`.
-const isMobileOnly = (el: HTMLElement) =>
-    el.classList.contains('rt-r-display-contents') && el.classList.contains('sm:rt-r-display-none');
-const isDesktopOnly = (el: HTMLElement) =>
-    el.classList.contains('rt-r-display-none') && el.classList.contains('sm:rt-r-display-contents');
-
-test('#950: the currency filter is named with its current value, shown as text on mobile too', () => {
+test('#1013: the currency filter is one named group of FilterChips, All pressed by default', () => {
     renderBar();
 
-    const trigger = screen.getByRole('button', { name: 'Filter by currency: All currencies' });
-    const short = screen.getByText('All');
-    const full = screen.getByText('All currencies');
-    expect(trigger.contains(short) && trigger.contains(full)).toBe(true);
-    expect(isMobileOnly(short)).toBe(true);
-    expect(isDesktopOnly(full)).toBe(true);
+    const chips = within(screen.getByRole('group', { name: 'Filter by currency' })).getAllByRole(
+        'button',
+    );
+
+    expect(chips.map(chip => chip.textContent)).toEqual(['All', 'USD', 'EUR']);
+    expect(chips.map(chip => chip.getAttribute('aria-pressed'))).toEqual([
+        'true',
+        'false',
+        'false',
+    ]);
 });
 
-test('#950: a selected currency is in the filter name and shown on every screen size', () => {
-    renderBar('EUR');
+test('#1013: a selected currency is the pressed chip and a click picks another', async () => {
+    const onFilterChange = vi.fn();
+    const user = userEvent.setup();
 
-    const trigger = screen.getByRole('button', { name: 'Filter by currency: EUR' });
-    const values = screen.getAllByText('EUR');
-    expect(values).toHaveLength(2);
-    expect(values.every(value => trigger.contains(value))).toBe(true);
-    expect(values.some(isMobileOnly) && values.some(isDesktopOnly)).toBe(true);
+    render(
+        <FriendsSearchBar
+            search=""
+            onSearchChange={vi.fn()}
+            currencies={['USD', 'EUR']}
+            filterKey="EUR"
+            onFilterChange={onFilterChange}
+            isLoading={false}
+        />,
+        { wrapper: Theme },
+    );
+
+    expect(screen.getByRole('button', { name: 'EUR' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: 'USD' }));
+    expect(onFilterChange).toHaveBeenCalledWith('USD');
 });
+
+test('#1013: no currency filter without currencies', () => {
+    render(
+        <FriendsSearchBar
+            search=""
+            onSearchChange={vi.fn()}
+            currencies={[]}
+            filterKey="all"
+            onFilterChange={vi.fn()}
+            isLoading={false}
+        />,
+        { wrapper: Theme },
+    );
+
+    expect(screen.queryByRole('group', { name: 'Filter by currency' })).toBeNull();
+});
+
+test.each([
+    ['another currency', ['USD']],
+    ['no currency', []],
+])(
+    '#1013: a selected currency outside the search result with %s stays a pressed chip and All resets',
+    async (_, currencies) => {
+        const onFilterChange = vi.fn();
+        const user = userEvent.setup();
+
+        render(
+            <FriendsSearchBar
+                search="zz"
+                onSearchChange={vi.fn()}
+                currencies={currencies}
+                filterKey="EUR"
+                onFilterChange={onFilterChange}
+                isLoading={false}
+            />,
+            { wrapper: Theme },
+        );
+
+        const chips = within(
+            screen.getByRole('group', { name: 'Filter by currency' }),
+        ).getAllByRole('button');
+
+        expect(chips.map(chip => chip.textContent)).toEqual(['All', ...currencies, 'EUR']);
+        expect(screen.getByRole('button', { name: 'EUR' }).getAttribute('aria-pressed')).toBe(
+            'true',
+        );
+
+        await user.click(screen.getByRole('button', { name: 'All' }));
+        expect(onFilterChange).toHaveBeenCalledWith('all');
+    },
+);
