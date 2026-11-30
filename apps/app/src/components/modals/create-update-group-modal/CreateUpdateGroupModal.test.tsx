@@ -780,7 +780,7 @@ test('#1009 a failed cover upload on Edit shows in the field; Try again re-runs 
     expect(updateGroup).toHaveBeenCalledOnce();
 });
 
-test('#1009 Edit: Try again after the details changed since the saved update runs the full save', async () => {
+test('#1009 Edit: Try again after the details changed only re-uploads; the primary saves the details', async () => {
     const interaction = userEvent.setup();
 
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -803,6 +803,15 @@ test('#1009 Edit: Try again after the details changed since the saved update run
     await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
     await waitFor(() => {
         expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+    // The upload went to the saved group; the edited name is not saved by Try again.
+    expect(uploadGroupCover).toHaveBeenLastCalledWith(group.id);
+    expect(updateGroup).toHaveBeenCalledOnce();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+    await waitFor(() => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(updateGroup).toHaveBeenCalledTimes(2);
@@ -810,6 +819,37 @@ test('#1009 Edit: Try again after the details changed since the saved update run
         name: `${group.name}!`,
         description: group.description,
     });
+    // The cover the Try again uploaded is not uploaded again.
+    expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+});
+
+test('#1009 Edit: Try again with a blank name still re-uploads the cover to the saved group', async () => {
+    const interaction = userEvent.setup();
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    updateGroup.mockResolvedValue(group);
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...group, coverUrl: 'https://cdn/new.webp' });
+    renderModal('update');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+
+    await interaction.clear(screen.getByPlaceholderText('modal.fields.namePlaceholder'));
+    await interaction.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+    });
+    expect(updateGroup).toHaveBeenCalledOnce();
+    // The blank name is not saved: the modal stays open with the primary disabled.
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(
+        screen.getByRole('button', { name: 'common:buttons.saveGroup' }).hasAttribute('disabled'),
+    ).toBe(true);
 });
 
 test('#1009 Create: Try again in the cover field uploads again without creating the group twice', async () => {

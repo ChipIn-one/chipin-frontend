@@ -15,14 +15,14 @@ import { EXPENSE_AMOUNT_INPUT_ID } from '../../../../internal/hooks';
 
 import styles from './ExpenseAmountFields.module.css';
 
-/** Input types that take typed text: a checkbox or a radio is pressed like a button. */
-const TEXT_INPUT_TYPES = new Set(['text', 'search', 'email', 'tel', 'url', 'number', 'password']);
-
-/** Focus left for another field: a later press of the primary is not the press that blurred it. */
-const isTextEntry = (element: EventTarget | null): boolean =>
-    (element instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(element.type)) ||
-    element instanceof HTMLTextAreaElement ||
-    element instanceof HTMLSelectElement;
+/**
+ * The blur is the one of a press of the primary (`data-expense-submit` on the editor's submit) or
+ * leaves the focus nowhere (a browser that does not focus a pressed button). Any other target
+ * (another field, the currency chip) means a later press is not the press that blurred it.
+ */
+const isSubmitPressBlur = (element: EventTarget | null): boolean =>
+    element === null ||
+    (element instanceof HTMLElement && element.hasAttribute('data-expense-submit'));
 
 const ExpenseAmountFields = () => {
     const { t } = useTranslation('group');
@@ -87,11 +87,12 @@ const ExpenseAmountFields = () => {
                 isSubmitAttempted={isSubmitAttempted}
                 // The alert appears on this blur (it was not shown before): a press of the primary
                 // that caused the blur leaves the focus where it is, so it is read once (EXP-064).
+                // One-shot: any other blur clears it, so a later press still moves the focus.
                 onBlur={event =>
                     setAmountErrorAnnouncedOnBlur(
                         isAmountBlocking &&
                             event.currentTarget.getAttribute('aria-invalid') !== 'true' &&
-                            !isTextEntry(event.relatedTarget),
+                            isSubmitPressBlur(event.relatedTarget),
                     )
                 }
                 onFocus={() => setAmountErrorAnnouncedOnBlur(false)}

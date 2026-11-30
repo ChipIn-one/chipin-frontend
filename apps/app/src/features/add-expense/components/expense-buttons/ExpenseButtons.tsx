@@ -96,6 +96,8 @@ const ExpenseButtons = ({ onClose }: Props) => {
                             <Button
                                 className={styles.save}
                                 variant="primary"
+                                // EXP-064: the amount's blur toward this press reads its error.
+                                data-expense-submit=""
                                 disabled={isSubmitting}
                                 loading={isSubmitting}
                                 aria-describedby={

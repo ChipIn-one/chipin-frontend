@@ -42,6 +42,9 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
     const [inputDescription, setInputDescription] = useState(editedGroup.description ?? '');
     // Kept after the details were saved but the cover upload failed: Try again uploads only.
     const [savedUpdate, setSavedUpdate] = useState<SavedUpdate>();
+    // The picked file a Try again uploaded while the details differed from the saved update: the
+    // primary then saves the details without uploading it again.
+    const [uploadedCoverFile, setUploadedCoverFile] = useState<File>();
     const {
         coverPreviewUrl,
         selectedCoverFile,
@@ -62,7 +65,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
     }, [isDirty, onDirtyChange]);
 
     const uploadSelectedCover = (group: Group): Promise<Group> => {
-        if (!selectedCoverFile) {
+        if (!selectedCoverFile || selectedCoverFile === uploadedCoverFile) {
             return Promise.resolve(group);
         }
 
@@ -124,22 +127,33 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
             });
     };
 
-    // Try again on the cover: with the details as the successful update saved them, only the
-    // upload runs again; details changed since then go through the full save.
+    // Try again on the cover only re-uploads, against the group the successful update saved
+    // (whatever the details hold now, a blank name included). Details edited since then are saved
+    // by the primary, which then does not upload the cover again.
     const onRetryUpload = () => {
-        const isSavedUpdateCurrent =
-            savedUpdate !== undefined &&
-            savedUpdate.name === inputName.trim() &&
-            savedUpdate.description === inputDescription.trim();
-
-        if (!isSavedUpdateCurrent) {
+        if (!savedUpdate) {
             onClickSave();
             return;
         }
 
-        uploadSelectedCover(savedUpdate.group).then(onSaveSuccess, () => {
-            // The upload stage already shows the error and keeps the form open.
-        });
+        const isSavedUpdateCurrent =
+            savedUpdate.name === inputName.trim() &&
+            savedUpdate.description === inputDescription.trim();
+        const retriedCoverFile = selectedCoverFile;
+
+        uploadSelectedCover(savedUpdate.group).then(
+            uploadedGroup => {
+                if (isSavedUpdateCurrent) {
+                    onSaveSuccess(uploadedGroup);
+                    return;
+                }
+                setSavedUpdate({ ...savedUpdate, group: uploadedGroup });
+                setUploadedCoverFile(retriedCoverFile);
+            },
+            () => {
+                // The upload stage already shows the error and keeps the form open.
+            },
+        );
     };
 
     const coverUrl = coverPreviewUrl ?? editedGroup.coverUrl;

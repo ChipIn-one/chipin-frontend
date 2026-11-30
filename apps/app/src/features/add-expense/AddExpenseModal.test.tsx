@@ -177,6 +177,29 @@ test('#1025 EXP-064 a press from the focused amount reads the error once: it app
     expect(screen.getAllByText('Enter an amount greater than zero.')).toHaveLength(1);
 });
 
+test('#1025 EXP-064 tabbing from the empty amount through the chip to Description does not keep the error as announced', async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+    const description = screen.getByRole('textbox', { name: 'Description' });
+
+    expect(document.activeElement).toBe(amountInput);
+    // Leaving the amount for the currency chip is not a press of the primary.
+    await user.tab();
+    expect(document.activeElement).not.toBe(amountInput);
+    expect(document.activeElement).not.toBe(description);
+    await user.tab();
+    expect(document.activeElement).toBe(description);
+
+    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    expect(document.activeElement).toBe(amountInput);
+});
+
 test('#1025 EXP-064 a submit attempt is forgotten when the editor opens again', () => {
     act(() => useExpenseModalStore.getState().attemptSubmit());
     act(() => useExpenseModalStore.getState().close());

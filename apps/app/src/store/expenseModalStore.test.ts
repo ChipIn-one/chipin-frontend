@@ -875,4 +875,54 @@ test('EXP-064 the amount error announced on blur is transient: open, close, rese
     store.setAmountErrorAnnouncedOnBlur(true);
     store.initialize(source);
     expect(isAnnounced()).toBe(false);
+
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.attemptSubmit();
+    store.initializeEdit({
+        mode: 'edit',
+        source: { ...source, context: 'friends', groups: [], defaultGroupId: undefined },
+        targetMode: 'friends',
+        groupId: '',
+        selectedFriendId: friend.id,
+        description: 'Dinner',
+        amount: '120',
+        currency: 'USD',
+        category: 'food',
+        paidById: currentUser.id,
+        splitMode: EXPENSE_SPLIT_MODES.EQUAL,
+        percentShares: {},
+        amountShares: {},
+        shareWeights: {},
+        includedParticipantIds: { [currentUser.id]: true, [friend.id]: true },
+        isPercentManuallyEdited: false,
+        editContext: {
+            entryId: 'entry-1',
+            original: {
+                description: 'Dinner',
+                amount: fromUnits(1_200_000n, currencyCode('USD')),
+                payerId: currentUser.id,
+                participantIds: [currentUser.id, friend.id],
+                currency: 'USD',
+                category: 'food',
+                subcategory: null,
+                sharingMode: { type: 'AUTO' },
+            },
+        },
+    });
+    expect(isAnnounced()).toBe(false);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
+
+    // A restored draft starts with neither flag, whatever the stored object carries.
+    const {
+        isOpened: _isOpened,
+        source: _source,
+        isSubmitAttempted: _isSubmitAttempted,
+        isAmountErrorAnnouncedOnBlur: _isAnnounced,
+        ...fields
+    } = useExpenseModalStore.getState();
+    store.setAmountErrorAnnouncedOnBlur(true);
+    store.attemptSubmit();
+    store.restoreDraft({ ...fields, source: null });
+    expect(isAnnounced()).toBe(false);
+    expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 });
