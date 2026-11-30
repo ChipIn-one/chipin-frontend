@@ -945,8 +945,9 @@ describe('4b. Field focus ring (#1072)', () => {
     const selectorsOf = (selector: string) => selector.split(',').map(part => part.trim());
 
     test('the stylesheet has no nested rules the flat parser would miss', () => {
-        for (const { selector } of focusRules) {
-            expect(selector, selector).not.toContain('&');
+        // A nested block leaves `&` or the parent's declarations (`;`) in the parsed selector.
+        for (const { selector } of rules(FIELD_CSS)) {
+            expect(selector, selector).not.toMatch(/[;&]/);
         }
     });
 
