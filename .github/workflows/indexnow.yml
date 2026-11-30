@@ -1,0 +1,67 @@
+# IndexNow ping for https://chipin.one (chipin-frontend#499 item 7). IndexNow tells Bing, Yandex and the other
+# engines that share it which pages exist, so they discover a site change sooner; it does not change ranking.
+# Trigger: a successful vercel[bot] status of a site Production deployment (`Production – chipin-site`, U+2013 EN DASH;
+# the app's Production never matches), or a manual run (`gh workflow run indexnow.yml`, input dry_run prints the
+# payload and sends nothing). The site's names live in scripts/deployment-environments.mjs and
+# scripts/deployment-environments.test.mjs keeps this condition equal to siteEnvironmentCondition('Production').
+# scripts/indexnow-ping.mjs checks that https://chipin.one/<key>.txt answers the key of apps/site/public/<key>.txt,
+# reads the page URLs from https://chipin.one/sitemap-index.xml and POSTs them to https://api.indexnow.org/indexnow;
+# HTTP 200 or 202 is a green run, any other answer a red one.
+# Dormant today: GitHub has no deployment of the chipin-site project yet (only `… – chipin-frontend`), so run it by hand
+# after a site Promote (`gh workflow run indexnow.yml`). The automatic run starts once Vercel posts GitHub Deployments
+# for chipin-site (the owner checks that project's Git settings; nothing changes in this repository).
+# A deployment_status run uses the workflow file at the deployment's SHA, so the first automatic ping is the first site
+# Promote of a master build that contains this file. Vercel re-posting a success status pings again (harmless).
+# The key file and the sitemap index are retried 3 times, 20 s apart, within timeout-minutes: 5.
+# No secrets: the IndexNow key is public by design. Event fields reach `run:` only through env.
+name: IndexNow
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the IndexNow payload and send nothing
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  ping:
+    if: >-
+      github.repository_owner == 'ChipIn-one' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (contains(fromJSON('["Production – chipin-site"]'), github.event.deployment.environment) &&
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.creator.login == 'vercel[bot]' &&
+      github.event.deployment_status.creator.login == 'vercel[bot]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read            # actions/checkout of this workflow's commit for the script and the key file
+    # Job level: only a run that passes the condition joins the group, so app and preview statuses never cancel a ping.
+    concurrency:
+      group: indexnow
+      cancel-in-progress: true
+    steps:
+      - name: Checkout the workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Send the site URLs to IndexNow
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [[ "$DRY_RUN" == true ]]; then
+            node scripts/indexnow-ping.mjs --dry-run
+          else
+            node scripts/indexnow-ping.mjs
+          fi
