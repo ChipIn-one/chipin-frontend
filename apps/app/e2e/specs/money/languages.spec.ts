@@ -44,7 +44,7 @@ test.describe('interface languages', () => {
         await visibleOne(page.getByRole('link', { name: 'Settings', exact: true })).click();
         await page.getByRole('button', { name: 'Interface language English', exact: true }).click();
         await clickAndSaveSettings(page, () =>
-            page.getByRole('button', { name: 'Russian', exact: true }).click(),
+            page.getByRole('option', { name: 'Russian', exact: true }).click(),
         );
         await expect(page.getByText('Язык интерфейса')).toBeVisible();
         await page.goBack();
