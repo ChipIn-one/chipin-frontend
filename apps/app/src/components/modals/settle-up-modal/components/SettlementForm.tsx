@@ -1,13 +1,14 @@
 import { useTranslation } from 'react-i18next';
 
-import { BaseModal, MODAL_SIZES } from '../../base-modal';
-import { OverlayBody } from '../../components';
+import { OverlayScroll, Sheet } from 'basics/overlays';
+
 import type { SettlementFormProps } from '../internal';
 import { useSettleUpRefusal } from '../internal/useSettleUpRefusal';
 
 import { SettlementFormContent } from './SettlementFormContent';
 import { SettleUpQueuedHint } from './SettleUpQueuedHint';
 
+/** Settle up with a friend (owner Q5, #1010): a Sheet titled "Settle up", a 480 Dialog from `sm`. */
 const SettlementForm = ({
     isOpened,
     onOpenChange,
@@ -20,33 +21,32 @@ const SettlementForm = ({
     const refusal = useSettleUpRefusal(null);
 
     return (
-        <BaseModal
-            isOpened={isOpened}
-            setIsOpened={onOpenChange}
-            title={t('friends:settleUp.recordPayment')}
-            accessibleDescription={t('friends:settleUp.noMoneyMoves')}
-            maxWidth={MODAL_SIZES.default}
-            content={
-                refusal !== null ? (
-                    <OverlayBody>
-                        <SettleUpQueuedHint
-                            isGroup={false}
-                            reason={refusal}
-                            onClose={() => onOpenChange(false)}
-                        />
-                    </OverlayBody>
-                ) : (
-                    <SettlementFormContent
-                        friend={friend}
-                        balances={balances}
-                        initialCurrency={initialCurrency}
-                        onSubmit={onSubmit}
+        <Sheet
+            open={isOpened}
+            onOpenChange={onOpenChange}
+            title={t('friends:settleUp.title')}
+            description={t('friends:settleUp.noMoneyMoves')}
+            ownBody
+        >
+            {refusal !== null ? (
+                <OverlayScroll>
+                    <SettleUpQueuedHint
+                        isGroup={false}
+                        reason={refusal}
                         onClose={() => onOpenChange(false)}
                     />
-                )
-            }
-        />
+                </OverlayScroll>
+            ) : (
+                <SettlementFormContent
+                    friend={friend}
+                    balances={balances}
+                    initialCurrency={initialCurrency}
+                    onSubmit={onSubmit}
+                    onClose={() => onOpenChange(false)}
+                />
+            )}
+        </Sheet>
     );
 };
 
-export default SettlementForm;
+export { SettlementForm };

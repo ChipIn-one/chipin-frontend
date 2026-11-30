@@ -62,14 +62,14 @@ const recordPayment = async (
         .getByRole('button', { name: new RegExp(escapeRegExp(creditor.displayName)) })
         .click();
 
-    const payment = page.getByRole('dialog', { name: 'Record payment' });
+    const payment = page.getByRole('dialog', { name: 'Settle up' });
     const amountInput = payment.getByLabel('Payment amount');
     // The form opens with the full debt.
     await expect(amountInput).toHaveValue('15');
     if (amount !== null) {
         await amountInput.fill(amount);
     }
-    await payment.getByRole('button', { name: 'Record payment' }).click();
+    await payment.getByRole('button', { name: /^Record / }).click();
     await expect(payment).toBeHidden();
 };
 

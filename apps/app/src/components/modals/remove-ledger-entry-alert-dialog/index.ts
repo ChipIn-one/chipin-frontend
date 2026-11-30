@@ -1,3 +1,3 @@
-import RemoveLedgerEntryAlertDialog from './RemoveLedgerEntryAlertDialog';
+import { RemoveLedgerEntryAlertDialog } from './RemoveLedgerEntryAlertDialog';
 
 export { RemoveLedgerEntryAlertDialog };

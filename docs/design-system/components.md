@@ -156,9 +156,10 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 
 ## components/modals
 
-Import from `components/modals`. Shells: `BaseModal` (dialog with header, back and close),
-`BaseAlertDialog` (confirmation of a destructive action), `OverlayBody`, `OverlayFooter`,
-`ModalOverlayGlobalStyles`, `ModalRouter` (multi-step modal navigation). Ready modals:
+Import from `components/modals`. The overlays themselves are `basics/overlays`
+([card](components/overlays.md)). Adapters: `BaseAlertDialog` (a `ConfirmSheet` with the older
+props), `BaseModal` with `OverlayBody` and `OverlayFooter` (a `Dialog`, only for `InviteQRModal`
+until #1036); `ModalRouter` (a multi-step `Sheet`). Ready modals:
 `AuthModal`, `CreateUpdateGroupModal`, `EarlySupporterPromoModal`, `SettleUpModal`,
 `UserAvatarModal`. `SignInEntry` (sign-in button that opens `AuthModal`) is imported from
 `components/modals/auth-modal`. Ready confirmations: `KickGroupMemberAlertDialog`, `LeaveGroupAlertDialog`,

@@ -13,7 +13,23 @@ import { seedSelfUser } from 'test/selfUserSeed';
 
 import SettleUpModal from './SettleUpModal';
 
+// The settle-up primary with a valid amount: "Record <amount>" (owner Q5, #1010).
+const RECORD_AMOUNT = /^friends:settleUp\.recordAmount:/;
+
 vi.mock('react-i18next', () => ({
+    // The settle-up primary (#1010): "Record <amount>", the amount drawn by `Amount`.
+    Trans: ({
+        i18nKey,
+        components,
+    }: {
+        i18nKey: string;
+        components?: { amount?: React.ReactNode };
+    }) => (
+        <>
+            {`${i18nKey}:`}
+            {components?.amount}
+        </>
+    ),
     useTranslation: () => ({
         t: (key: string, options?: { name?: string; amount?: string; currency?: string }) => {
             if (options?.amount) {
@@ -34,6 +50,10 @@ const money = (decimal: string, currency = 'USD'): Money => {
 const balance = (net: string, currency = 'USD'): Balance => ({ net: money(net, currency) });
 
 const FULL_SETTLEMENT_HINT = 'friends:settleUp.fullSettlementHint';
+
+// With no amount that can be sent the primary keeps the plain verb ("Record payment").
+const recordWithoutAmount = () =>
+    screen.getByRole('button', { name: 'friends:settleUp.recordPayment' });
 
 vi.mock('helpers/toast', () => ({
     toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() },
@@ -79,6 +99,27 @@ beforeEach(() => {
     seedSelfUser(currentUser);
 });
 
+test('#1010 Settle up is a Sheet titled "Settle up" with one primary and no Cancel', () => {
+    render(
+        <SettleUpModal
+            source="friend"
+            isOpened
+            onOpenChange={vi.fn()}
+            friend={friend}
+            balances={[balance('-100', 'USD')]}
+            initialCurrency="USD"
+            onSubmit={vi.fn()}
+        />,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'friends:settleUp.title' })).toBeTruthy();
+    expect(
+        screen.getByRole('button', { name: 'friends:settleUp.recordAmount:100 USD' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'buttons.close' })).toBeTruthy();
+});
+
 test('provides an accessible dialog description', () => {
     render(
         <SettleUpModal
@@ -119,13 +160,21 @@ test('renders amounts with two-digit precision and prefills the debt rounded to 
     const amountInput = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
 
     expect(amountInput).toHaveProperty('value', '24.57');
-    expect(screen.getByText('24.57 BZD')).toBeTruthy();
+    expect(screen.getByText('24.57 BZD', { selector: '[data-debt-summary] *' })).toBeTruthy();
+    // #1010: the primary states the amount it records.
+    expect(
+        screen.getByRole('button', { name: 'friends:settleUp.recordAmount:24.57 BZD' }),
+    ).toBeTruthy();
 
     return user
         .clear(amountInput)
         .then(() => user.type(amountInput, '4'))
         .then(() => {
             expect(screen.getByText('20.57 BZD')).toBeTruthy();
+            // The primary follows the amount.
+            expect(
+                screen.getByRole('button', { name: 'friends:settleUp.recordAmount:4 BZD' }),
+            ).toBeTruthy();
         });
 });
 
@@ -177,9 +226,8 @@ test('SET-003 prevents submitting more than the selected backend balance', () =>
         .clear(amountInput)
         .then(() => user.type(amountInput, '100.01'))
         .then(() => {
-            expect(
-                screen.getByRole('button', { name: 'friends:settleUp.recordPayment' }),
-            ).toHaveProperty('disabled', true);
+            // No amount that can be sent: the primary keeps the plain verb, disabled.
+            expect(recordWithoutAmount()).toHaveProperty('disabled', true);
         });
 });
 
@@ -292,9 +340,7 @@ test('submits a partial payment through the provided action and closes after suc
     return user
         .clear(amountInput)
         .then(() => user.type(amountInput, '40'))
-        .then(() =>
-            user.click(screen.getByRole('button', { name: 'friends:settleUp.recordPayment' })),
-        )
+        .then(() => user.click(screen.getByRole('button', { name: RECORD_AMOUNT })))
         .then(() => {
             expect(onSubmit).toHaveBeenCalledWith({
                 fromUserId: currentUser.id,
@@ -324,13 +370,11 @@ test('closes and shows success when the backend mutation succeeds', () => {
         />,
     );
 
-    return user
-        .click(screen.getByRole('button', { name: 'friends:settleUp.recordPayment' }))
-        .then(() => {
-            expect(onOpenChange).toHaveBeenCalledWith(false);
-            expect(toast.success).toHaveBeenCalledWith('toasts:settlement.created');
-            expect(toast.warning).not.toHaveBeenCalled();
-        });
+    return user.click(screen.getByRole('button', { name: RECORD_AMOUNT })).then(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+        expect(toast.success).toHaveBeenCalledWith('toasts:settlement.created');
+        expect(toast.warning).not.toHaveBeenCalled();
+    });
 });
 
 test('keeps the modal open when the provided action rejects', () => {
@@ -352,13 +396,11 @@ test('keeps the modal open when the provided action rejects', () => {
         />,
     );
 
-    return user
-        .click(screen.getByRole('button', { name: 'friends:settleUp.recordPayment' }))
-        .then(() => {
-            expect(onSubmit).toHaveBeenCalledOnce();
-            expect(onOpenChange).not.toHaveBeenCalledWith(false);
-            expect(toast.error).toHaveBeenCalledWith('toasts:common.requestFailed');
-        });
+    return user.click(screen.getByRole('button', { name: RECORD_AMOUNT })).then(() => {
+        expect(onSubmit).toHaveBeenCalledOnce();
+        expect(onOpenChange).not.toHaveBeenCalledWith(false);
+        expect(toast.error).toHaveBeenCalledWith('toasts:common.requestFailed');
+    });
 });
 
 const renderFriendSettleUp = (
@@ -452,7 +494,10 @@ test('keeps the debt summary amount as plain text', () => {
 
     expect(debtSummary?.textContent).toContain('24.57 BZD');
     expect(debtSummary?.querySelector('button')).toBeNull();
-    expect(screen.queryByRole('button', { name: /24.57 BZD/ })).toBeNull();
+    // The only button that names the amount is the primary that records it (#1010).
+    expect(screen.getAllByRole('button', { name: /24.57 BZD/ })).toEqual([
+        screen.getByRole('button', { name: 'friends:settleUp.recordAmount:24.57 BZD' }),
+    ]);
 });
 
 test('restores the full debt with the Full debt quick pick', () => {
@@ -493,9 +538,7 @@ test('submits half of the debt with the Half quick pick and shows the remaining 
             expect(
                 screen.getByText('friends:settleUp.remainingDebt').nextElementSibling?.textContent,
             ).toContain('50 USD');
-            return user.click(
-                screen.getByRole('button', { name: 'friends:settleUp.recordPayment' }),
-            );
+            return user.click(screen.getByRole('button', { name: RECORD_AMOUNT }));
         })
         .then(() => {
             expect(onSubmit).toHaveBeenCalledWith({
@@ -516,9 +559,10 @@ test('Half of a debt below one minor unit is one minor unit, which settles it in
     return user.click(screen.getByRole('button', { name: 'friends:settleUp.half' })).then(() => {
         expect(input).toHaveProperty('value', '0.01');
         expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:0.0003 BZD`)).toBeTruthy();
-        expect(
-            screen.getByRole('button', { name: 'friends:settleUp.recordPayment' }),
-        ).toHaveProperty('disabled', false);
+        expect(screen.getByRole('button', { name: RECORD_AMOUNT })).toHaveProperty(
+            'disabled',
+            false,
+        );
     });
 });
 
@@ -565,7 +609,7 @@ test('submits only once while an earlier settlement request is pending', () => {
         />,
     );
 
-    const submit = screen.getByRole('button', { name: 'friends:settleUp.recordPayment' });
+    const submit = screen.getByRole('button', { name: RECORD_AMOUNT });
 
     return user
         .click(submit)
@@ -608,7 +652,7 @@ test('re-enables payment after rejection so the user can retry', () => {
         />,
     );
 
-    const submit = screen.getByRole('button', { name: 'friends:settleUp.recordPayment' });
+    const submit = screen.getByRole('button', { name: RECORD_AMOUNT });
 
     return user
         .click(submit)
@@ -625,7 +669,7 @@ test('re-enables payment after rejection so the user can retry', () => {
         });
 });
 
-const recordPayment = () => screen.getByRole('button', { name: 'friends:settleUp.recordPayment' });
+const recordPayment = () => screen.getByRole('button', { name: RECORD_AMOUNT });
 
 test('prefills the debt rounded to minor units and sends the exact debt (spec 03 §4.5)', () => {
     const onSubmit = vi
@@ -711,13 +755,13 @@ test('SET-003 an input above the debt by a minor unit or more disables the payme
         .clear(input)
         .then(() => user.type(input, '3.35'))
         .then(() => {
-            expect(recordPayment()).toHaveProperty('disabled', true);
+            expect(recordWithoutAmount()).toHaveProperty('disabled', true);
             expect(screen.queryByText(`${FULL_SETTLEMENT_HINT}:3.3333 USD`)).toBeNull();
             const reason = screen.getByText('friends:settleUp.amountAboveDebt');
 
             expect(input.getAttribute('aria-invalid')).toBe('true');
             expect(input.getAttribute('aria-describedby')).toBe(reason.id);
-            return user.click(recordPayment());
+            return user.click(recordWithoutAmount());
         })
         .then(() => {
             expect(onSubmit).not.toHaveBeenCalled();
@@ -738,8 +782,8 @@ test('the field refuses more fraction digits than the currency has, so 0.0000001
         .then(() => {
             expect(input).toHaveProperty('value', '0.00');
             expect(screen.queryByText('friends:settleUp.amountAboveDebt')).toBeNull();
-            expect(recordPayment()).toHaveProperty('disabled', true);
-            return user.click(recordPayment());
+            expect(recordWithoutAmount()).toHaveProperty('disabled', true);
+            return user.click(recordWithoutAmount());
         })
         .then(() => {
             expect(onSubmit).not.toHaveBeenCalled();
@@ -790,8 +834,8 @@ test('never sends the typed amount in another currency when the selected one dis
         .then(() => {
             view.rerender(<SettleUpModal {...props} balances={[balance('-30', 'EUR')]} />);
 
-            expect(recordPayment()).toHaveProperty('disabled', true);
-            return user.click(recordPayment());
+            expect(recordWithoutAmount()).toHaveProperty('disabled', true);
+            return user.click(recordWithoutAmount());
         })
         .then(() => {
             expect(onSubmit).not.toHaveBeenCalled();

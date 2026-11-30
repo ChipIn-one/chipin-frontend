@@ -108,6 +108,85 @@ test('does not render a single-member notice in the modal', () => {
     expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', true);
 });
 
+const renderCreateModal = () =>
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+test('#1010 opens as "New expense" with one primary and the close control, no Cancel', () => {
+    renderCreateModal();
+
+    expect(screen.getByRole('dialog', { name: 'New expense' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+});
+
+test('#1010 a clean form closes at once', async () => {
+    const user = userEvent.setup();
+    renderCreateModal();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+});
+
+test('#1010 a form with unsaved input asks to discard before it closes', async () => {
+    const user = userEvent.setup();
+    renderCreateModal();
+
+    await user.type(screen.getByRole('textbox', { name: 'Amount' }), '12');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    // Cancel keeps the editor and its input.
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(true);
+    expect(useExpenseModalStore.getState().amount).toBe('12');
+
+    // Escape asks too; Discard closes.
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+});
+
+test('#1010 an edit asks to discard only once its input changed', async () => {
+    useExpenseModalStore.setState({
+        mode: 'edit',
+        isOpened: true,
+        amount: '10',
+        description: 'Taxi',
+    });
+    const user = userEvent.setup();
+    const view = renderWithQueryClient(
+        <MemoryRouter initialEntries={['/activity']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+    act(() => {
+        useExpenseModalStore.setState({ description: 'Taxi home' });
+    });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    act(() => {
+        useExpenseModalStore.setState({ description: 'Taxi' });
+    });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+    view.unmount();
+});
+
 test('uses the edit title and Save action in edit mode', () => {
     useExpenseModalStore.setState({ mode: 'edit', isOpened: true });
 
@@ -312,7 +391,9 @@ test('EXP-067 no friend: the empty state replaces the payer, the split and the s
     expect(screen.queryByText('Paid by')).toBeNull();
     expect(screen.queryByText('How to split')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Cancel' })).not.toBeNull();
+    // #1010: the close control is the exit; no Cancel next to it.
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close' })).not.toBeNull();
     // EXP-064: the empty state is the one explanation.
     expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();

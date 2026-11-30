@@ -89,3 +89,33 @@ test('idle: the scrim and Cancel dismiss it; a rejected action keeps it open', a
     fireEvent.click(scrimOf(screen.getByRole('alertdialog')));
     expect(onOpenChange).toHaveBeenCalledWith(false);
 });
+
+const NEW_OWNER = 'New owner';
+
+test('extra content sits under the consequence; a disabled action never runs, Cancel still works', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+        <ConfirmSheet
+            open
+            onOpenChange={onOpenChange}
+            title="Leave Lisbon trip?"
+            description="Pick the new owner first."
+            actionLabel="Leave group"
+            onAction={onAction}
+            isActionDisabled
+        >
+            <p>{NEW_OWNER}</p>
+        </ConfirmSheet>,
+    );
+
+    expect(screen.getByText(NEW_OWNER)).toBeTruthy();
+    const action = screen.getByRole('button', { name: 'Leave group' });
+    expect(action).toHaveProperty('disabled', true);
+    fireEvent.click(action);
+    expect(onAction).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+});

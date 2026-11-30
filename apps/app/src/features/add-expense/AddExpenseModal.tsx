@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
@@ -6,8 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { selectIsDirectExpenseWithoutFriend } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
-import { BaseModal, MODAL_SIZES } from 'components/modals/base-modal';
-import { OverlayBody } from 'components/modals/components';
+import { FullScreenTask } from 'basics/overlays';
 
 import { ConflictDraftNotice } from './components/conflict-draft-notice/ConflictDraftNotice';
 import { ExpenseButtons } from './components/expense-buttons/ExpenseButtons';
@@ -31,6 +30,8 @@ const AddExpenseModal = () => {
         applyLateKnownFriends,
         reset,
         isDirectWithoutFriend,
+        amount,
+        description,
     } = useExpenseModalStore(
         useShallow(state => ({
             isOpened: state.isOpened,
@@ -44,8 +45,25 @@ const AddExpenseModal = () => {
             applyLateKnownFriends: state.applyLateKnownFriends,
             reset: state.reset,
             isDirectWithoutFriend: selectIsDirectExpenseWithoutFriend(state),
+            amount: state.amount,
+            description: state.description,
         })),
     );
+    // #1010: an edit is dirty once its amount or description differs from what it opened with.
+    const [editBaseline, setEditBaseline] = useState(() =>
+        isOpened ? { amount, description } : null,
+    );
+    const [wasOpened, setWasOpened] = useState(isOpened);
+    if (wasOpened !== isOpened) {
+        setWasOpened(isOpened);
+        setEditBaseline(isOpened ? { amount, description } : null);
+    }
+    // Unsaved input makes close, scrim and Escape ask to discard: a create once anything is typed.
+    const isDirty =
+        mode === 'edit'
+            ? editBaseline !== null &&
+              (editBaseline.amount !== amount || editBaseline.description !== description)
+            : amount.trim() !== '' || description.trim() !== '';
     const source = useExpenseModalSource({
         context: openingContext,
         friendId: openingFriendId,
@@ -71,31 +89,27 @@ const AddExpenseModal = () => {
         applyLateKnownFriends(source);
     }, [applyLateGroups, applyLateKnownFriends, source]);
 
-    const content = (
-        <>
-            <OverlayBody>
-                <Flex direction="column" gap="4">
-                    <ConflictDraftNotice />
-                    <ExpenseDetailsSection />
-                    <ExpenseTargetSection />
-                    {isDirectWithoutFriend ? <ExpenseDirectNoFriendState /> : <ExpenseSplitCard />}
-                </Flex>
-            </OverlayBody>
-            <ExpenseButtons onClose={close} />
-        </>
-    );
-
+    // Owner Q2 (#1010): a FullScreenTask on phone ("New expense", one primary in the
+    // StickyActionBar), a 560 Dialog with a right-aligned footer from `sm`. The close control is
+    // the only exit, so there is no Cancel.
     return (
-        <BaseModal
-            isOpened={isOpened}
-            setIsOpened={setIsOpened}
+        <FullScreenTask
+            open={isOpened}
+            onOpenChange={setIsOpened}
             title={t(mode === 'edit' ? 'expenses.modal.titleEdit' : 'expenses.modal.title')}
-            accessibleDescription={t(
+            description={t(
                 mode === 'edit' ? 'expenses.modal.descriptionEdit' : 'expenses.modal.description',
             )}
-            maxWidth={MODAL_SIZES.desktop}
-            content={content}
-        />
+            dirty={isDirty}
+            footer={<ExpenseButtons onClose={close} />}
+        >
+            <Flex direction="column" gap="4">
+                <ConflictDraftNotice />
+                <ExpenseDetailsSection />
+                <ExpenseTargetSection />
+                {isDirectWithoutFriend ? <ExpenseDirectNoFriendState /> : <ExpenseSplitCard />}
+            </Flex>
+        </FullScreenTask>
     );
 };
 

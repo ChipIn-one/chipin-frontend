@@ -10,7 +10,23 @@ import { seedSelfUser } from 'test/selfUserSeed';
 
 import SettleUpModal from './SettleUpModal';
 
+// The settle-up primary with a valid amount: "Record <amount>" (owner Q5, #1010).
+const RECORD_AMOUNT = /^friends:settleUp\.recordAmount:/;
+
 vi.mock('react-i18next', () => ({
+    // The settle-up primary (#1010): "Record <amount>", the amount drawn by `Amount`.
+    Trans: ({
+        i18nKey,
+        components,
+    }: {
+        i18nKey: string;
+        components?: { amount?: React.ReactNode };
+    }) => (
+        <>
+            {`${i18nKey}:`}
+            {components?.amount}
+        </>
+    ),
     useTranslation: () => ({
         t: (key: string, options?: { name?: string }) =>
             options?.name ? `${key}:${options.name}` : key,
@@ -158,7 +174,7 @@ test('BAL-023: an open member flow stays open when its debt settles, then shows 
             expect(screen.getByRole('dialog')).toBe(dialog);
             expect(screen.queryByText('group:page.balances.settledBadge')).toBeNull();
 
-            return user.click(screen.getByRole('button', { name: 'common:buttons.cancel' }));
+            return user.click(screen.getByRole('button', { name: 'buttons.close' }));
         })
         .then(() => {
             expect(screen.queryByRole('dialog')).toBeNull();
@@ -266,22 +282,15 @@ test('renders the group debt list as an accessible selection region', () => {
     });
 });
 
-test('keeps a single constrained scroll body for group debt selection', () => {
+test('#1010 keeps one scroll body for group debt selection: the Sheet body, no nested scroll area', () => {
     const user = userEvent.setup();
 
     render(<SettleUpModal source="group" group={group} />);
 
     return user.click(screen.getByRole('button', { name: 'common:buttons.settleUp' })).then(() => {
         const dialog = screen.getByRole('dialog');
-        const scrollViewports = dialog.querySelectorAll('[data-radix-scroll-area-viewport]');
-        const scrollRoot = scrollViewports[0]?.closest('.rt-ScrollAreaRoot');
 
-        expect(scrollViewports).toHaveLength(1);
-        expect(scrollRoot).not.toBeNull();
-        // The `max-height` comes from the CSS Module through this custom property (jsdom does not
-        // apply it).
-        expect((scrollRoot as HTMLElement).style.getPropertyValue('--_max-height')).not.toBe('');
-        expect(scrollViewports[0]?.getAttribute('data-max-height')).toBe('true');
+        expect(dialog.querySelectorAll('[data-radix-scroll-area-viewport]')).toHaveLength(0);
     });
 });
 
@@ -301,14 +310,18 @@ test('keeps a hidden accessible description for the group debt selection dialog'
     });
 });
 
-test('closes the group debt selection dialog from its cancel footer action', () => {
+test('#1010 closes the group debt selection from its close control, with no Cancel next to it', () => {
     const user = userEvent.setup();
 
     render(<SettleUpModal source="group" group={group} />);
 
     return user
         .click(screen.getByRole('button', { name: 'common:buttons.settleUp' }))
-        .then(() => user.click(screen.getByRole('button', { name: 'common:buttons.cancel' })))
+        .then(() => {
+            expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
+
+            return user.click(screen.getByRole('button', { name: 'buttons.close' }));
+        })
         .then(() => {
             expect(screen.queryByRole('dialog')).toBeNull();
         });
@@ -331,9 +344,7 @@ test('uses the selected group debt currency as the initial payment currency', ()
         )
         .then(() => {
             expect(screen.getByRole('textbox')).toHaveProperty('value', '30.12');
-            return user.click(
-                screen.getByRole('button', { name: 'friends:settleUp.recordPayment' }),
-            );
+            return user.click(screen.getByRole('button', { name: RECORD_AMOUNT }));
         })
         .then(() => {
             expect(createSettlement).toHaveBeenCalledWith({
@@ -390,7 +401,7 @@ test('prevents submitting a group debt that disappears before payment starts', (
             expect(screen.queryByRole('textbox')).toBeNull();
             expect(
                 screen.queryByRole('button', {
-                    name: 'friends:settleUp.recordPayment',
+                    name: RECORD_AMOUNT,
                 }),
             ).toBeNull();
             expect(screen.getByText('group:page.balances.settled')).toBeTruthy();
@@ -416,7 +427,10 @@ test('sets the selected group debt with the Full debt and Half quick picks', () 
                 name: 'friends:settleUp.paymentAmount',
             });
 
-            expect(screen.queryByRole('button', { name: /30.12 EUR/ })).toBeNull();
+            // The debt list is gone: the only button naming the debt is the primary (#1010).
+            expect(screen.getAllByRole('button', { name: /30.12 EUR/ })).toEqual([
+                screen.getByRole('button', { name: 'friends:settleUp.recordAmount:30.12 EUR' }),
+            ]);
 
             return user
                 .click(screen.getByRole('button', { name: 'friends:settleUp.half' }))
@@ -460,7 +474,7 @@ test('submits half of the selected group debt', () => {
         .then(() =>
             user.click(
                 screen.getByRole('button', {
-                    name: 'friends:settleUp.recordPayment',
+                    name: RECORD_AMOUNT,
                 }),
             ),
         )
@@ -498,7 +512,7 @@ test('keeps payment content while its already-started settlement request refresh
         .then(() =>
             user.click(
                 screen.getByRole('button', {
-                    name: 'friends:settleUp.recordPayment',
+                    name: RECORD_AMOUNT,
                 }),
             ),
         )
@@ -520,7 +534,7 @@ test('keeps payment content while its already-started settlement request refresh
             expect(
                 screen
                     .getByRole('button', {
-                        name: 'friends:settleUp.recordPayment',
+                        name: RECORD_AMOUNT,
                     })
                     .getAttribute('aria-disabled'),
             ).toBe('true');
@@ -557,9 +571,7 @@ test('a group debt below one minor unit is listed as "< 0.01" and settled exactl
         .then(() => user.click(screen.getByRole('button', { name: /Tiny Debtor.*< 0\.01 USD/ })))
         .then(() => {
             expect(screen.getByRole('textbox')).toHaveProperty('value', '0.01');
-            return user.click(
-                screen.getByRole('button', { name: 'friends:settleUp.recordPayment' }),
-            );
+            return user.click(screen.getByRole('button', { name: RECORD_AMOUNT }));
         })
         .then(() => {
             expect(createSettlement).toHaveBeenCalledWith({

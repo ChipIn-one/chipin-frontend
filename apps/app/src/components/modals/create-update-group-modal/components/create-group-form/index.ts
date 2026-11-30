@@ -1,3 +1,3 @@
-import CreateGroupForm from './CreateGroupForm';
+import { CreateGroupForm } from './CreateGroupForm';
 
 export { CreateGroupForm };

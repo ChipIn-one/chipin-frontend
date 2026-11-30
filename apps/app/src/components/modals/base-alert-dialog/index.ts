@@ -1,3 +1,3 @@
-import BaseAlertDialog from './BaseAlertDialog';
+import { BaseAlertDialog } from './BaseAlertDialog';
 
 export { BaseAlertDialog };

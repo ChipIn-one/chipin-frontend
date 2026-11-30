@@ -29,6 +29,10 @@ interface ConfirmSheetProps {
     icon?: ReactNode;
     /** Pending from outside (a mutation in flight): same as a pending `onAction` promise. */
     pending?: boolean;
+    /** The action cannot run yet (a required pick below is missing); Cancel stays available. */
+    isActionDisabled?: boolean;
+    /** Extra content under the consequence line: a warning banner, a pick the action needs. */
+    children?: ReactNode;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
     /** The visible button that opens the confirm; focus returns to it on close. */
@@ -49,6 +53,8 @@ const ConfirmSheet = ({
     tone = 'destructive',
     icon,
     pending = false,
+    isActionDisabled = false,
+    children,
     open,
     onOpenChange,
     trigger,
@@ -70,7 +76,7 @@ const ConfirmSheet = ({
     const swipe = useSwipeToDismiss(panelRef, () => requestOpenChange(false), isPending);
 
     const runAction = () => {
-        if (isPending) {
+        if (isPending || isActionDisabled) {
             return;
         }
         const result = onAction();
@@ -131,10 +137,14 @@ const ConfirmSheet = ({
                                 {description}
                             </AlertDialogPrimitive.Description>
                         </div>
+                        {children !== undefined && (
+                            <div className={styles.confirmContent}>{children}</div>
+                        )}
                         <div className={styles.confirmActions}>
                             <Button
                                 variant={tone === 'destructive' ? 'destructive' : 'primary'}
                                 loading={isPending}
+                                disabled={isActionDisabled}
                                 onClick={runAction}
                             >
                                 {actionLabel}

@@ -12,5 +12,6 @@ export interface ModalNavigation<RouteId extends string> {
 export interface ModalRoute<RouteId extends string> {
     title: string;
     accessibleDescription: string;
+    /** The step's content: an `OverlayScroll` body and, when it has an action, a `StickyActionBar`. */
     render: (navigation: ModalNavigation<RouteId>) => ReactNode;
 }

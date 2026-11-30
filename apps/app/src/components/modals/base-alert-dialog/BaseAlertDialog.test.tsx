@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
-import BaseAlertDialog from './BaseAlertDialog';
+import { BaseAlertDialog } from './BaseAlertDialog';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
@@ -92,19 +92,26 @@ test('leaves a destructive alert open when the request fails', () => {
     });
 });
 
-test('does not dismiss a destructive alert with Escape before or during the request', () => {
+test('#1010 an idle confirm closes with Escape like Cancel', () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn(() => Promise.resolve());
+
+    render(<AlertDialogHarness onAction={onAction} />);
+
+    return user.keyboard('{Escape}').then(() => {
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(onAction).not.toHaveBeenCalled();
+    });
+});
+
+test('does not dismiss a destructive alert with Escape during the request', () => {
     const action = createDeferredAction();
     const user = userEvent.setup();
 
     render(<AlertDialogHarness onAction={() => action.promise} />);
 
     return user
-        .keyboard('{Escape}')
-        .then(() => {
-            expect(screen.getByRole('alertdialog')).toBeTruthy();
-
-            return user.click(screen.getByRole('button', { name: 'Remove' }));
-        })
+        .click(screen.getByRole('button', { name: 'Remove' }))
         .then(() => user.keyboard('{Escape}'))
         .then(() => {
             expect(screen.getByRole('alertdialog')).toBeTruthy();
@@ -115,4 +122,12 @@ test('does not dismiss a destructive alert with Escape before or during the requ
                 expect(screen.queryByRole('alertdialog')).toBeNull();
             });
         });
+});
+
+test('#1010 a destructive confirm keeps Cancel next to the action, the action first', () => {
+    render(<AlertDialogHarness onAction={() => Promise.resolve()} />);
+
+    const buttons = screen.getAllByRole('button').map(button => button.textContent);
+
+    expect(buttons).toEqual(['Remove', 'buttons.cancel']);
 });

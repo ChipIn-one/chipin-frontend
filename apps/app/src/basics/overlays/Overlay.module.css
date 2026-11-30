@@ -1,6 +1,6 @@
 /*
  * The overlay family (#1010, Comp-Overlays board): one Radix tree per overlay, laid out by media
- * queries. Below sm (768, as styles/modal-overlay.css) a Sheet is a bottom sheet, a FullScreenTask
+ * queries. Below sm (768) a Sheet is a bottom sheet, a FullScreenTask
  * covers the screen and a ConfirmSheet is an action sheet; from sm each is a centred Dialog.
  * Motion: in --cp-duration-slow / --cp-easing-enter, out --cp-duration-base / --cp-easing-exit;
  * reduced motion = fade only (the durations are 0 there, tokens.css).
@@ -104,6 +104,11 @@
     display: none;
 }
 
+/* Back (a step of a multi-step overlay) sits before the title. */
+.back {
+    flex: none;
+}
+
 /* Body: the only scrolling part. */
 .body {
     box-sizing: border-box;
@@ -138,6 +143,16 @@
     margin: 0;
     font: var(--cp-type-body-sm);
     color: var(--cp-text-secondary);
+}
+
+.confirmContent {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 var(--cp-space-5) var(--cp-space-5);
 }
 
 .confirmActions {
@@ -204,7 +219,7 @@
         padding: 0 var(--cp-space-4) var(--cp-space-2);
     }
 
-    .panel[data-kind='sheet'][data-has-footer='false'] .body {
+    .panel[data-kind='sheet'] .body:last-child {
         padding-bottom: calc(var(--cp-space-2) + env(safe-area-inset-bottom));
     }
 
@@ -247,7 +262,7 @@
         padding: var(--cp-space-4);
     }
 
-    .panel[data-kind='task'][data-has-footer='false'] .body {
+    .panel[data-kind='task'] .body:last-child {
         padding-bottom: calc(var(--cp-space-4) + env(safe-area-inset-bottom));
     }
 
@@ -278,6 +293,10 @@
     .panel[data-kind='confirm'] .confirmText {
         padding: var(--cp-space-2) var(--cp-space-4) var(--cp-space-4);
         text-align: center;
+    }
+
+    .panel[data-kind='confirm'] .confirmContent {
+        padding: 0 var(--cp-space-4) var(--cp-space-4);
     }
 
     .panel[data-kind='confirm'] .confirmActions {

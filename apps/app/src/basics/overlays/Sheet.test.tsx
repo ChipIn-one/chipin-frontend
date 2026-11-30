@@ -3,10 +3,13 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { OverlayScroll } from './OverlayShell';
 import { emulatePhone, resetViewport } from './overlayTestUtils';
 import { Sheet } from './Sheet';
+import { StickyActionBar } from './StickyActionBar';
 
 const ROWS = 'Rows';
+const RECORD = 'Record';
 
 afterEach(resetViewport);
 
@@ -107,4 +110,28 @@ test('from sm the grabber does not swipe (the sheet is a dialog)', () => {
     swipeDown(grabberOf(screen.getByRole('dialog')), 200);
 
     expect(onOpenChange).not.toHaveBeenCalled();
+});
+
+test('a step shows Back before the title; ownBody children lay out the body and the bar themselves', async () => {
+    const user = userEvent.setup();
+    const onBack = vi.fn();
+    render(
+        <Sheet title="Settle up" open onBack={onBack} ownBody>
+            <OverlayScroll>
+                <p>{ROWS}</p>
+            </OverlayScroll>
+            <StickyActionBar primary={<button type="button">{RECORD}</button>} />
+        </Sheet>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Settle up' });
+    const scroll = screen.getByText(ROWS).parentElement;
+    // The body and the bar are the panel's own children, the body first.
+    expect(scroll?.parentElement).toBe(dialog);
+    expect(scroll?.nextElementSibling?.contains(screen.getByRole('button', { name: RECORD }))).toBe(
+        true,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onBack).toHaveBeenCalledOnce();
 });

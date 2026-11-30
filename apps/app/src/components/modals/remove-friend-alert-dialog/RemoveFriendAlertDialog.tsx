@@ -1,6 +1,6 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Card, Flex, Text } from '@radix-ui/themes';
-import { HeartCrackIcon } from 'lucide-react';
+import { HeartCrackIcon, UserMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { FriendUser } from 'api/chipin.types';
@@ -33,6 +33,7 @@ const RemoveFriendAlertDialog = ({ friend, isOpened, setIsOpened }: Props) => {
 
     return (
         <BaseAlertDialog
+            icon={<UserMinusIcon />}
             isOpened={isOpened}
             setIsOpened={setIsOpened}
             title={t('friends:removeModal.title')}

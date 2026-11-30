@@ -5,7 +5,7 @@ import { MEDIA_QUERIES } from 'constants/breakpoints';
 /** The dialog widths from `sm`: forms 560 (Create group, Add expense), other forms 480, confirm 400. */
 type DialogSize = 'form-lg' | 'form' | 'confirm';
 
-// NET-003 (as in `BaseModal`): the top layer (toasts, the update-required screen) is above the
+// NET-003: the top layer (toasts, the update-required screen) is above the
 // overlay and operable; pressing it is not a click outside the overlay.
 const keepOpenOnTopLayer = (event: Event): void => {
     if (event.target instanceof Element && event.target.closest('[data-top-layer]')) {
@@ -30,7 +30,7 @@ const subscribeBelowSm = (onChange: () => void): (() => void) => {
     return () => query.removeEventListener('change', onChange);
 };
 
-/** Below `sm` (768, the breakpoint of `styles/modal-overlay.css`): only where the tree differs. */
+/** Below `sm` (768, `MEDIA_QUERIES.belowSm`): only where the tree differs. */
 const useIsBelowSm = (): boolean => useSyncExternalStore(subscribeBelowSm, isBelowSm, () => false);
 
 /**

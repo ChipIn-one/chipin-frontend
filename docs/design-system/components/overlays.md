@@ -1,6 +1,6 @@
 # Overlays: Dialog, Sheet, FullScreenTask, ConfirmSheet, StickyActionBar, Menu and Tooltip
 
-`import { Dialog, Sheet, FullScreenTask, ConfirmSheet, StickyActionBar, Menu, Tooltip } from 'basics/overlays';`
+`import { Dialog, Sheet, FullScreenTask, ConfirmSheet, StickyActionBar, Menu, Tooltip, OverlayScroll } from 'basics/overlays';`
 (named exports; types `DialogProps`, `DialogSize`, `SheetProps`, `FullScreenTaskProps`,
 `ConfirmSheetProps`, `ConfirmSheetTone`, `StickyActionBarProps`, `MenuProps`, `MenuItem`,
 `TooltipProps`).
@@ -8,12 +8,14 @@
 The overlay family of the approved design (Comp-Overlays board, ChipIn-one/chipin-frontend#1010),
 built on the unstyled Radix Dialog, AlertDialog, DropdownMenu and Tooltip primitives (`radix-ui`)
 and styled in CSS Modules from the `--cp-*` roles only. Each overlay is one Radix tree laid out by
-media queries: below `sm` (768, the breakpoint of `styles/modal-overlay.css`) the phone layout,
+media queries: below `sm` (768, `MEDIA_QUERIES.belowSm`) the phone layout,
 from `sm` a centred Dialog. Only `Menu` renders a different tree on phone (a Sheet instead of a
 popover); it follows the `sm` media query.
 
-The existing `BaseModal` and `BaseAlertDialog` (`components/modals`) stay until their screens
-move onto these components (phase B of #1010).
+The app's overlays use them (phase B of #1010): Add expense and New / Edit group are
+FullScreenTasks, Settle up (`ModalRouter` for a group), the avatar upload, sign-in, the promo and
+the outbox are Sheets, and `BaseAlertDialog` (`components/modals`) is an adapter over
+`ConfirmSheet`. `BaseModal` is an adapter over `Dialog` kept only for `InviteQRModal` until #1036.
 
 ## Purpose
 
@@ -59,31 +61,37 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 
 ### Dialog, Sheet and FullScreenTask
 
-| Prop           | Type                               | Default                                               | Description                                                          |
-| -------------- | ---------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------- |
-| `title`        | `string`                           | required                                              | The visible title and the dialog's accessible name                   |
-| `description`  | `string`                           | none                                                  | Read by screen readers only (`aria-describedby`)                     |
-| `children`     | `ReactNode`                        | required                                              | The scrolling body                                                   |
-| `footer`       | `ReactNode`                        | none                                                  | Below the body, outside the scroll: a `StickyActionBar`              |
-| `size`         | `'form-lg' \| 'form' \| 'confirm'` | Dialog `form`, Sheet `form`, FullScreenTask `form-lg` | The Dialog width from `sm` (560, 480, 400)                           |
-| `open`         | `boolean`                          | own state                                             | Controlled open state; omit it with a `trigger`                      |
-| `onOpenChange` | `(open: boolean) => void`          | none                                                  | Called on open and on every dismissal that is not guarded            |
-| `trigger`      | `ReactElement`                     | none                                                  | The visible button that opens it (Radix `Trigger asChild`)           |
-| `dirty`        | `boolean`                          | `false`                                               | Unsaved input: close, scrim, Escape and swipe ask to discard instead |
-| `busy`         | `boolean`                          | `false`                                               | While saving: close is disabled and nothing dismisses it             |
+| Prop             | Type                               | Default                                               | Description                                                          |
+| ---------------- | ---------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------- |
+| `title`          | `string`                           | required                                              | The visible title and the dialog's accessible name                   |
+| `description`    | `string`                           | none                                                  | Read by screen readers only (`aria-describedby`)                     |
+| `children`       | `ReactNode`                        | required                                              | The scrolling body                                                   |
+| `footer`         | `ReactNode`                        | none                                                  | Below the body, outside the scroll: a `StickyActionBar`              |
+| `size`           | `'form-lg' \| 'form' \| 'confirm'` | Dialog `form`, Sheet `form`, FullScreenTask `form-lg` | The Dialog width from `sm` (560, 480, 400)                           |
+| `open`           | `boolean`                          | own state                                             | Controlled open state; omit it with a `trigger`                      |
+| `onOpenChange`   | `(open: boolean) => void`          | none                                                  | Called on open and on every dismissal that is not guarded            |
+| `trigger`        | `ReactElement`                     | none                                                  | The visible button that opens it (Radix `Trigger asChild`)           |
+| `dirty`          | `boolean`                          | `false`                                               | Unsaved input: close, scrim, Escape and swipe ask to discard instead |
+| `busy`           | `boolean`                          | `false`                                               | While saving: close is disabled and nothing dismisses it             |
+| `ownBody`        | `boolean`                          | `false`                                               | The children render `OverlayScroll` (+ `StickyActionBar`) themselves |
+| `onBack`         | `() => void`                       | none                                                  | A step of a flow: a Back control (44 x 44) before the title          |
+| `isBackDisabled` | `boolean`                          | `false`                                               | Back is disabled                                                     |
+| `titleRef`       | `Ref<HTMLHeadingElement>`          | none                                                  | The title, focusable (`tabIndex -1`) for a step change               |
 
 ### ConfirmSheet
 
-| Prop                              | Type                          | Default         | Description                                                            |
-| --------------------------------- | ----------------------------- | --------------- | ---------------------------------------------------------------------- |
-| `title`                           | `string`                      | required        | The question ("Delete Lisbon trip?")                                   |
-| `description`                     | `ReactNode`                   | required        | One line of consequence                                                |
-| `actionLabel`                     | `string`                      | required        | A verb ("Delete group")                                                |
-| `onAction`                        | `() => void \| Promise<void>` | required        | A promise keeps it pending; resolved closes it, rejected keeps it open |
-| `tone`                            | `'destructive' \| 'neutral'`  | `'destructive'` | destructive Button and danger tile, or primary Button and neutral tile |
-| `icon`                            | `ReactNode`                   | none            | A lucide icon for the 48 tile (phone only); no tile without it         |
-| `pending`                         | `boolean`                     | `false`         | Pending from outside (a mutation in flight)                            |
-| `open`, `onOpenChange`, `trigger` | as above                      |                 |                                                                        |
+| Prop                              | Type                          | Default         | Description                                                             |
+| --------------------------------- | ----------------------------- | --------------- | ----------------------------------------------------------------------- |
+| `title`                           | `string`                      | required        | The question ("Delete Lisbon trip?")                                    |
+| `description`                     | `ReactNode`                   | required        | One line of consequence                                                 |
+| `actionLabel`                     | `string`                      | required        | A verb ("Delete group")                                                 |
+| `onAction`                        | `() => void \| Promise<void>` | required        | A promise keeps it pending; resolved closes it, rejected keeps it open  |
+| `tone`                            | `'destructive' \| 'neutral'`  | `'destructive'` | destructive Button and danger tile, or primary Button and neutral tile  |
+| `icon`                            | `ReactNode`                   | none            | A lucide icon for the 48 tile (phone only); no tile without it          |
+| `pending`                         | `boolean`                     | `false`         | Pending from outside (a mutation in flight)                             |
+| `isActionDisabled`                | `boolean`                     | `false`         | The action cannot run yet (a required pick is missing); Cancel works    |
+| `children`                        | `ReactNode`                   | none            | Extra content under the consequence: a warning, a pick the action needs |
+| `open`, `onOpenChange`, `trigger` | as above                      |                 |                                                                         |
 
 ### StickyActionBar
 

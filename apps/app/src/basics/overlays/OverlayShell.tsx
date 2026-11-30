@@ -1,6 +1,6 @@
-import { type ReactElement, type ReactNode, useRef } from 'react';
+import { type ReactElement, type ReactNode, type Ref, useRef } from 'react';
 import { Theme } from '@radix-ui/themes';
-import { XIcon } from 'lucide-react';
+import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive, VisuallyHidden } from 'radix-ui';
 import { useTranslation } from 'react-i18next';
 
@@ -37,12 +37,28 @@ interface OverlayBaseProps {
     children: ReactNode;
     /** Below the body, outside the scroll: usually a `StickyActionBar`. */
     footer?: ReactNode;
+    /**
+     * The children lay out the panel themselves: an `OverlayScroll` (the scrolling body) and,
+     * when they have one, a `StickyActionBar` after it. For content that owns the state of both
+     * (a form whose bar reads its fields); `footer` is then not used.
+     */
+    ownBody?: boolean;
+    /** A step of a multi-step overlay: a Back control (44 x 44) before the title. */
+    onBack?: () => void;
+    isBackDisabled?: boolean;
+    /** The title element, focusable (`tabIndex -1`) so a step change can move the focus to it. */
+    titleRef?: Ref<HTMLHeadingElement>;
 }
 
 interface OverlayShellProps extends OverlayBaseProps {
     kind: 'dialog' | 'sheet' | 'task';
     size: DialogSize;
 }
+
+/** The scrolling body of an `ownBody` overlay; a `StickyActionBar` may follow it. */
+const OverlayScroll = ({ children }: { children: ReactNode }) => (
+    <div className={styles.body}>{children}</div>
+);
 
 /**
  * The one Radix Dialog tree of Dialog, Sheet and FullScreenTask; `kind` picks the phone layout
@@ -60,6 +76,10 @@ const OverlayShell = ({
     busy = false,
     children,
     footer,
+    ownBody = false,
+    onBack,
+    isBackDisabled = false,
+    titleRef,
 }: OverlayShellProps) => {
     const { t } = useTranslation('common');
     const panelRef = useRef<HTMLDivElement>(null);
@@ -93,7 +113,6 @@ const OverlayShell = ({
                         className={styles.panel}
                         data-kind={kind}
                         data-size={size}
-                        data-has-footer={footer !== undefined}
                         // Without a description Radix wants `aria-describedby` set to undefined.
                         {...(description === undefined && { 'aria-describedby': undefined })}
                         onInteractOutside={keepOpenOnTopLayer}
@@ -104,8 +123,24 @@ const OverlayShell = ({
                             <div className={styles.grabber} aria-hidden {...swipe} />
                         )}
                         <div className={styles.header} {...(kind === 'sheet' ? swipe : {})}>
-                            <span className={styles.headerSpacer} aria-hidden />
-                            <DialogPrimitive.Title className={styles.title}>
+                            {onBack ? (
+                                <IconButton
+                                    className={styles.back}
+                                    variant="ghost"
+                                    aria-label={t('buttons.back')}
+                                    disabled={isBackDisabled || busy}
+                                    onClick={onBack}
+                                >
+                                    <ArrowLeftIcon />
+                                </IconButton>
+                            ) : (
+                                <span className={styles.headerSpacer} aria-hidden />
+                            )}
+                            <DialogPrimitive.Title
+                                ref={titleRef}
+                                className={styles.title}
+                                tabIndex={titleRef ? -1 : undefined}
+                            >
                                 {title}
                             </DialogPrimitive.Title>
                             <DialogPrimitive.Close asChild>
@@ -126,8 +161,14 @@ const OverlayShell = ({
                                 </DialogPrimitive.Description>
                             </VisuallyHidden.Root>
                         )}
-                        <div className={styles.body}>{children}</div>
-                        {footer}
+                        {ownBody ? (
+                            children
+                        ) : (
+                            <>
+                                <OverlayScroll>{children}</OverlayScroll>
+                                {footer}
+                            </>
+                        )}
                         <ConfirmSheet
                             open={guard.isAsking}
                             onOpenChange={guard.setIsAsking}
@@ -143,4 +184,4 @@ const OverlayShell = ({
     );
 };
 
-export { type OverlayBaseProps, OverlayShell };
+export { type OverlayBaseProps, OverlayScroll, OverlayShell };

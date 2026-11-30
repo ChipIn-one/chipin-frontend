@@ -363,13 +363,13 @@ test.each(['en', 'ru'])('EXP-064 localizes all blocker messages in %s', language
     });
 });
 
-test('keeps cancellation available while input is invalid', () => {
-    const user = userEvent.setup();
-    const onClose = vi.fn();
-    render(<ExpenseButtons onClose={onClose} />);
-    return user.click(screen.getByRole('button', { name: 'Cancel' })).then(() => {
-        expect(onClose).toHaveBeenCalledOnce();
-    });
+test('#1010 holds the one primary and no Cancel: the overlay close control is the exit', () => {
+    render(<ExpenseButtons onClose={vi.fn()} />);
+
+    expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+        'Add expense',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
 });
 
 test('EXP-064 names a split value the backend cannot read', async () => {

@@ -14,7 +14,7 @@ import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
-import CreateUpdateGroupModal from './CreateUpdateGroupModal';
+import { CreateUpdateGroupModal } from './CreateUpdateGroupModal';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -129,6 +129,19 @@ beforeEach(() => {
 afterEach(() => {
     onlineManager.setOnline(true);
     useAuthStore.setState({ status: 'unknown' });
+});
+
+test('#1010 opens New group titled, with the close control and one primary, no Cancel', () => {
+    const user = userEvent.setup();
+    renderModal('create');
+
+    return user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL })).then(() => {
+        expect(screen.getByRole('dialog', { name: 'modal.titleCreate' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'buttons.close' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'common:buttons.createGroup' })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'buttons.cancel' })).toBeNull();
+    });
 });
 
 test('hides the cover preview until a file is selected in create mode', () => {
@@ -429,9 +442,8 @@ test('creates a group before uploading the selected cover and closes after both 
                     'disabled',
                     true,
                 );
-                expect(
-                    screen.getByRole('button', { name: 'common:buttons.cancel' }),
-                ).toHaveProperty('disabled', true);
+                // #1010: the close control is the only exit; there is no Cancel to disable.
+                expect(screen.queryByRole('button', { name: 'common:buttons.cancel' })).toBeNull();
                 expect(screen.getByPlaceholderText('modal.fields.namePlaceholder')).toHaveProperty(
                     'disabled',
                     true,
