@@ -33,6 +33,11 @@
     color: var(--cp-text-secondary);
 }
 
+/* A content-sized child of the column flex: cap it so `truncate` can cut a long name. */
+.title {
+    max-width: 100%;
+}
+
 /* Doubled to beat the `object-fit` of Image.module.css. */
 .image.image {
     object-fit: cover;

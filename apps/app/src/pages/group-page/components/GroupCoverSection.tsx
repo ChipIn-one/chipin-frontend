@@ -64,7 +64,7 @@ const GroupCoverSection = ({ group, isLoading }: Props) => {
                 pb={{ initial: '4', sm: '5' }}
                 position="relative"
             >
-                <Flex gap="1" direction="column" align="start">
+                <Flex gap="1" direction="column" align="start" width="100%">
                     <Skeleton loading={isLoading}>
                         <Badge size="1" color={PROP_COLOR.neutral} variant="solid">
                             {t('dashboard:groupsCard.members', {
@@ -72,7 +72,8 @@ const GroupCoverSection = ({ group, isLoading }: Props) => {
                             })}
                         </Badge>
                     </Skeleton>
-                    <Heading size={{ initial: '5', sm: '7' }}>
+                    {/* One line with an ellipsis, like the dashboard group card; the full name stays in the DOM. */}
+                    <Heading className={styles.title} size={{ initial: '5', sm: '7' }} truncate>
                         <Skeleton loading={isLoading}>
                             {group?.name || t('page.loadingGroup')}
                         </Skeleton>

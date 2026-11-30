@@ -6,6 +6,8 @@ import type { Group } from 'api/chipin.types';
 
 import { GroupCoverSection } from './GroupCoverSection';
 
+import styles from './GroupCoverSection.module.css';
+
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -115,4 +117,23 @@ test('shows a skeleton cover, not the image fallback, while no group is loaded y
     expect(screen.queryByRole('img')).toBeNull();
     expect(document.querySelector('.rt-Skeleton')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
+});
+
+test('truncates a long group name to one line and keeps the full name in the DOM', () => {
+    const longName = `QA${'a'.repeat(98)}`;
+
+    render(
+        <MemoryRouter>
+            <GroupCoverSection group={{ ...group, name: longName }} isLoading={false} />
+        </MemoryRouter>,
+    );
+
+    // jsdom has no layout, so the Radix truncate class stands in for the ellipsis.
+    const heading = screen.getByRole('heading', { name: longName });
+
+    expect(heading.textContent).toBe(longName);
+    expect(heading.classList.contains('rt-truncate')).toBe(true);
+    // The cap and the full-width column are what keep the ellipsis inside the cover.
+    expect(heading.classList).toContain(styles.title);
+    expect(heading.parentElement?.style.getPropertyValue('--width')).toBe('100%');
 });
