@@ -78,7 +78,12 @@ const BaseModal = ({
                             // The growing box keeps the close button on the right.
                             <Flex flexGrow="1">
                                 <VisuallyHidden>
-                                    <Dialog.Title ref={titleRef}>{title}</Dialog.Title>
+                                    <Dialog.Title
+                                        ref={titleRef}
+                                        tabIndex={titleRef ? -1 : undefined}
+                                    >
+                                        {title}
+                                    </Dialog.Title>
                                 </VisuallyHidden>
                             </Flex>
                         ) : (

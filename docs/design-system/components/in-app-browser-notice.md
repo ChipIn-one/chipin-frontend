@@ -13,7 +13,7 @@ Messenger, Telegram, Threads, LINE, TikTok, LinkedIn, other Android WebViews) wi
 
 ## When to use
 
-- Only inside [`SignInPanel`](sign-in-panel.md): `InAppBrowserNotice` under the tagline,
+- Only inside [`SignInPanel`](sign-in-panel.md): `InAppBrowserNotice` under the value line,
   `InAppBrowserActions` through `AuthButtons` in the bottom bar. `readInAppBrowser` (in
   `components/AuthButtons`) does the detection (`detectInAppBrowser` from `helpers/inAppBrowser`
   with `navigator.userAgent` and the `window.TelegramWebviewProxy` hint) and returns `null` in an
