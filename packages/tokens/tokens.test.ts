@@ -927,6 +927,72 @@ describe('4. z-index scale', () => {
     });
 });
 
+describe('4b. Field focus ring (#1072)', () => {
+    // Owner option A: a focused field shows one indicator, the 2 px T9 ring over the border
+    // (offset -1 px). No accent border, no inset shadow, no 2 px gap (a second ring). Invalid and
+    // read-only boxes keep their border visible: there the ring sits just outside it (offset 0).
+    // Read from disk here: the app's vitest turns any `.module.css` import into a class proxy.
+    const FIELD_CSS = read(join(APP_SRC, 'basics/field/Field.module.css'));
+
+    /** Every innermost `selector { body }` rule of the stylesheet, comments removed. */
+    const rules = (css: string): { selector: string; body: string }[] =>
+        [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
+            ([, selector = '', body = '']) => ({ selector: selector.trim(), body }),
+        );
+
+    const focusRules = rules(FIELD_CSS).filter(({ selector }) => selector.includes(':focus'));
+
+    const selectorsOf = (selector: string) => selector.split(',').map(part => part.trim());
+
+    test('the stylesheet has no nested rules the flat parser would miss', () => {
+        for (const { selector } of focusRules) {
+            expect(selector, selector).not.toContain('&');
+        }
+    });
+
+    test('the .box focus rule draws one 2 px ring over the border', () => {
+        const base = focusRules.filter(({ selector }) =>
+            selectorsOf(selector).every(part => part.startsWith('.box:has(')),
+        );
+
+        expect(base.map(({ selector }) => selectorsOf(selector))).toEqual([
+            ['.box:has(.input:focus)', '.box:has(.input:focus-visible)'],
+        ]);
+        const body = base[0]?.body ?? '';
+
+        expect(body).toMatch(
+            /outline:\s*var\(--cp-focus-ring-width\)\s+solid\s+var\(--cp-focus-ring\);/,
+        );
+        expect(body).toMatch(/outline-offset:\s*-1px;/);
+    });
+
+    test('invalid and read-only focus move the ring just outside the border', () => {
+        const states = focusRules.filter(({ selector }) =>
+            selectorsOf(selector).some(part => /^\.box\[data-(invalid|readonly)\]/.test(part)),
+        );
+
+        expect(states.map(({ selector }) => selectorsOf(selector))).toEqual([
+            [
+                '.box[data-invalid]:has(.input:focus)',
+                '.box[data-invalid]:has(.input:focus-visible)',
+                '.box[data-readonly]:has(.input:focus)',
+                '.box[data-readonly]:has(.input:focus-visible)',
+            ],
+        ]);
+        expect(states[0]?.body.trim()).toBe('outline-offset: 0;');
+    });
+
+    test('no focus rule changes the border, adds a shadow or uses the 2 px outside offset', () => {
+        expect(focusRules.length).toBeGreaterThan(0);
+        for (const { selector, body } of focusRules) {
+            expect(body, selector).not.toMatch(/\bborder[\w-]*\s*:/);
+            expect(body, selector).not.toMatch(/box-shadow\s*:/);
+            expect(body, selector).not.toMatch(/--_state-color\s*:/);
+            expect(body, selector).not.toContain('--cp-focus-ring-offset');
+        }
+    });
+});
+
 // #1034 (D37): the measured pairs. Colours come from the scale files that radix-colors.css
 // imports (their sRGB blocks); an alpha step is composited over what lies under it.
 type Theme = 'light' | 'dark';

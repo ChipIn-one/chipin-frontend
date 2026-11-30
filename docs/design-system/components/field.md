@@ -103,9 +103,11 @@ isTouched, markTouched }`; call `markTouched` from `onBlur`.
 
 - Default: the 1 px `--cp-border-field` box (T10) on `--cp-surface-card`, 48
   (`--cp-control-height`, T4), `--cp-radius-control`.
-- Focus: the border turns `--cp-accent-border` at 1.5 (an inset half-pixel shadow, so nothing
-  moves) and the solid T9 ring (`--cp-focus-ring`, `--cp-focus-ring-width`,
-  `--cp-focus-ring-offset`) outside.
+- Focus: one 2 px T9 ring (`--cp-focus-ring`, `--cp-focus-ring-width`) drawn over the border
+  and 1 px outside it (offset -1 px, so nothing moves and there is no gap); the border does not
+  change on focus. Invalid and read-only fields move the ring just outside the border (offset 0,
+  still no gap), so the 1.5 danger border or the dashed border stays fully visible in focus. This departs from the Comp-Inputs board's border-plus-ring (owner decision,
+  ChipIn-one/chipin-frontend#1072).
 - Filled: the text in `--cp-text-primary`; the counter follows the length.
 - Invalid: `--cp-field-invalid-border` at 1.5, the error below in `--cp-status-danger-text` with
   a 16 alert icon; it replaces the hint, the counter stays. A hero amount turns danger too.
