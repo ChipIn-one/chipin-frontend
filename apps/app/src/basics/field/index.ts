@@ -1,4 +1,5 @@
 import { AmountField, type AmountFieldProps } from './AmountField';
+import { DateField, type DateFieldProps } from './DateField';
 import {
     Field,
     FIELD_INPUT_CLASS,
@@ -16,6 +17,8 @@ import { type FieldErrorOptions, useFieldError } from './useFieldError';
 export {
     AmountField,
     type AmountFieldProps,
+    DateField,
+    type DateFieldProps,
     Field,
     FIELD_INPUT_CLASS,
     FieldBox,

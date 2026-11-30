@@ -6,13 +6,18 @@ import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
 import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
-import { toastGroupWriteError, useCreateGroup, useUploadGroupCover } from 'hooks/useGroupMutations';
+import {
+    GroupWriteRefusedError,
+    toastGroupWriteError,
+    useCreateGroup,
+    useUploadGroupCover,
+} from 'hooks/useGroupMutations';
 
 import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 
 import { useGroupCoverDraft } from '../../internal';
-import { GroupCoverField, GroupCoverPickerControl } from '../group-cover-field';
+import { GroupCoverField } from '../group-cover-field';
 import { GroupDetailsFields } from '../group-details-fields';
 
 interface Props {
@@ -33,11 +38,13 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const isGroupCreated = Boolean(createdGroupForRetry);
     const {
         coverPreviewUrl,
-        coverValidationError,
         selectedCoverFile,
         uploadProgress,
-        onCoverChange,
+        uploadError,
+        selectCoverFile,
+        clearCoverFile,
         setUploadProgress,
+        setUploadError,
     } = useGroupCoverDraft(isSaving);
     const isDirty =
         inputName.trim() !== '' ||
@@ -54,6 +61,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         }
 
         setUploadProgress(0);
+        setUploadError(undefined);
 
         return uploadGroupCover({
             groupId: group.id,
@@ -61,7 +69,13 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
             onProgress: setUploadProgress,
         }).catch((error: unknown) => {
             setUploadProgress(0);
-            toastGroupWriteError(error, t('toasts:group.coverUploadError'));
+            // A refusal (offline, signed out) keeps its own message; a failed upload stays in the
+            // cover field with Try again.
+            if (error instanceof GroupWriteRefusedError) {
+                toastGroupWriteError(error, t('toasts:group.coverUploadError'));
+            } else {
+                setUploadError(t('toasts:group.coverUploadError'));
+            }
             console.error('Error uploading group cover:', error);
             return Promise.reject(error);
         });
@@ -102,13 +116,12 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         });
     };
 
-    const coverPicker = (
-        <GroupCoverPickerControl
-            isOverlay={Boolean(coverPreviewUrl)}
-            isSaving={isSaving}
-            onCoverChange={onCoverChange}
-        />
-    );
+    // Once the group exists the primary retries the picked cover; with no file left (a rejected
+    // pick drops it) it only finishes: closes and opens the group.
+    const createdPrimaryLabel = selectedCoverFile
+        ? t('modal.cover.retry')
+        : t('common:buttons.close');
+    const primaryLabel = isGroupCreated ? createdPrimaryLabel : t('common:buttons.createGroup');
 
     return (
         <>
@@ -116,14 +129,17 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                 <Flex direction="column" gap="4">
                     <GroupCoverField
                         coverUrl={coverPreviewUrl}
-                        coverValidationError={coverValidationError}
+                        isSaving={isSaving}
                         isUploadingCover={isUploadingCover}
-                        pickerControl={coverPicker}
                         uploadProgress={uploadProgress}
+                        uploadError={uploadError}
+                        onRetryUpload={onClickSave}
+                        onFileSelect={selectCoverFile}
+                        // Once the group exists its cover is retried or replaced: nothing to remove.
+                        onRemove={isGroupCreated ? undefined : clearCoverFile}
                     />
 
                     <GroupDetailsFields
-                        coverPicker={coverPreviewUrl ? undefined : coverPicker}
                         description={inputDescription}
                         isDescriptionCollapsible
                         isSaving={isSaving || isGroupCreated}
@@ -138,11 +154,11 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                 primary={
                     <Button
                         variant="primary"
-                        disabled={!inputName.trim() || coverValidationError !== null || isSaving}
+                        disabled={!inputName.trim() || isSaving}
                         loading={isSaving}
                         onClick={onClickSave}
                     >
-                        {isGroupCreated ? t('modal.cover.retry') : t('common:buttons.createGroup')}
+                        {primaryLabel}
                     </Button>
                 }
             />

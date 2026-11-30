@@ -30,6 +30,8 @@ vi.mock('react-i18next', () => ({
     useTranslation: () => ({
         t: (key: string, options?: { name?: string }) =>
             options?.name ? `${key}:${options.name}` : key,
+        // The AmountField shows the amount with the locale decimal separator.
+        i18n: { resolvedLanguage: 'en' },
     }),
 }));
 
@@ -408,7 +410,7 @@ test('prevents submitting a group debt that disappears before payment starts', (
         });
 });
 
-test('sets the selected group debt with the Full debt and Half quick picks', () => {
+test('#1009 sets the selected group debt with the Full and Half presets', () => {
     const user = userEvent.setup();
 
     render(<SettleUpModal source="group" group={group} />);
@@ -433,18 +435,20 @@ test('sets the selected group debt with the Full debt and Half quick picks', () 
             ]);
 
             return user
-                .click(screen.getByRole('button', { name: 'friends:settleUp.half' }))
+                .click(screen.getByRole('radio', { name: 'friends:settleUp.half' }))
                 .then(() => {
                     expect(input).toHaveProperty('value', '15.06');
-                    expect(screen.getByText('friends:settleUp.remainingDebt')).toBeTruthy();
+                    expect(
+                        screen.getByText('field.amount.remaining:', { exact: false }),
+                    ).toBeTruthy();
                     return user.click(input);
                 })
                 .then(() => user.keyboard('10'))
                 .then(() => {
                     expect(input).toHaveProperty('value', '10');
                     return user.click(
-                        screen.getByRole('button', {
-                            name: 'friends:settleUp.fullDebt',
+                        screen.getByRole('radio', {
+                            name: 'friends:settleUp.full',
                         }),
                     );
                 })
@@ -470,7 +474,7 @@ test('submits half of the selected group debt', () => {
                 }),
             ),
         )
-        .then(() => user.click(screen.getByRole('button', { name: 'friends:settleUp.half' })))
+        .then(() => user.click(screen.getByRole('radio', { name: 'friends:settleUp.half' })))
         .then(() =>
             user.click(
                 screen.getByRole('button', {

@@ -1,8 +1,12 @@
+import { Theme } from '@radix-ui/themes';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test } from 'vitest';
 
+import { currencyRatesKeys } from 'entities/currency-rates';
 import { i18n } from 'i18n';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 
 import { ExpenseAmountFields } from './ExpenseAmountFields';
 
@@ -114,28 +118,51 @@ test.each([
     },
 );
 
-test('#966 EXP-064 shows the zero-amount blocker below the amount field and links it', () => {
+const amountMessage = () => i18n.t('group:expenses.modal.submitFeedback.amount');
+
+test('#1025 EXP-064 shows no amount error on open', () => {
+    renderFields();
+
+    expect(document.activeElement).toBe(amountInput());
+    expect(screen.queryByText(amountMessage())).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(amountInput().getAttribute('aria-invalid')).toBeNull();
+});
+
+test('#966 #1025 EXP-064 shows the amount error below the field once it is left, as an alert, and follows the input', () => {
     renderFields();
     fireEvent.change(amountInput(), { target: { value: '0' } });
+    // Typing alone shows nothing yet.
+    expect(screen.queryByText(amountMessage())).toBeNull();
 
-    const message = screen
-        .getByText(i18n.t('group:expenses.modal.submitFeedback.amount'))
-        .closest('[id]');
+    fireEvent.blur(amountInput());
+    const alert = screen.getByRole('alert');
+    const message = screen.getByText(amountMessage()).closest('[id]');
     if (!(message instanceof HTMLElement)) {
         throw new Error('amount message not found');
     }
-    const region = message.closest('[aria-live]');
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(region?.getAttribute('aria-live')).toBe('polite');
-    expect(region?.getAttribute('aria-atomic')).toBe('true');
+    expect(alert.contains(message)).toBe(true);
     expect(amountInput().getAttribute('aria-invalid')).toBe('true');
     expect(amountInput().getAttribute('aria-describedby')).toBe(message.id);
     expect(message.compareDocumentPosition(amountInput())).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 
     fireEvent.change(amountInput(), { target: { value: '10' } });
-    expect(screen.queryByText(i18n.t('group:expenses.modal.submitFeedback.amount'))).toBeNull();
+    expect(screen.queryByText(amountMessage())).toBeNull();
     expect(amountInput().getAttribute('aria-invalid')).toBeNull();
     expect(amountInput().getAttribute('aria-describedby')).toBeNull();
+
+    fireEvent.change(amountInput(), { target: { value: '' } });
+    expect(screen.getByRole('alert').textContent).toBe(amountMessage());
+});
+
+test('#1025 EXP-064 shows the amount error after a blocked submit attempt', () => {
+    renderFields();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    act(() => useExpenseModalStore.getState().attemptSubmit());
+
+    expect(screen.getByRole('alert').textContent).toBe(amountMessage());
+    expect(amountInput().getAttribute('aria-invalid')).toBe('true');
 });
 
 test('#966 EXP-064 leaves another first blocker off the amount field', () => {
@@ -144,9 +171,47 @@ test('#966 EXP-064 leaves another first blocker off the amount field', () => {
         const store = useExpenseModalStore.getState();
         store.toggleAllParticipants();
         store.setAmount('10');
+        store.attemptSubmit();
     });
+    fireEvent.blur(amountInput());
 
     expect(screen.queryByText(i18n.t('group:expenses.modal.submitFeedback.amount'))).toBeNull();
     expect(amountInput().getAttribute('aria-invalid')).toBeNull();
     expect(amountInput().getAttribute('aria-describedby')).toBeNull();
+});
+
+test('#1009 the currency chip opens the currency picker and a pick sets the expense currency', async () => {
+    const user = userEvent.setup();
+    const client = createTestQueryClient();
+
+    client.setQueryData(currencyRatesKeys.all, {
+        base: 'USD',
+        timestamp: 1,
+        fetchedAt: 1,
+        stale: false,
+        rates: { USD: '1', EUR: '0.9' },
+    });
+    renderWithQueryClient(
+        <Theme>
+            <ExpenseAmountFields />
+        </Theme>,
+        client,
+    );
+
+    const chip = screen.getByRole('button', {
+        name: i18n.t('common:field.amount.currency', { code: 'USD' }),
+    });
+
+    await user.click(chip);
+    expect(chip.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByPlaceholderText(i18n.t('currencies:searchPlaceholder'))).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: i18n.t('currencies:EUR') }));
+
+    expect(useExpenseModalStore.getState().currency).toBe('EUR');
+    expect(useExpenseModalStore.getState().isCurrencyManuallyEdited).toBe(true);
+    const eurChip = screen.getByRole('button', {
+        name: i18n.t('common:field.amount.currency', { code: 'EUR' }),
+    });
+    expect(document.activeElement).toBe(eurChip);
 });

@@ -128,12 +128,15 @@ test('EXP-064 announces a self-paid direct edit blocker once beside Save', () =>
         store.setSplitValue(currentUser.id, '1');
         store.setSplitValue(friend.id, '0');
     });
+    // KB EXP-064 (#1025): nothing before a press; Save stays enabled and a press explains.
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false);
+    act(() => useExpenseModalStore.getState().attemptSubmit());
 
     expect(screen.getByRole('status').textContent).toBe(
         i18n.t('group:expenses.modal.submitFeedback.noDebt'),
     );
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
 
     act(() => {
         useExpenseModalStore.getState().setPaidById(friend.id);

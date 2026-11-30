@@ -14,7 +14,7 @@ the expense payer, category, currency and group pickers (`ExpenseSearchSelectCon
 - Picking one value from a list, as a row of a `List` ([list-row.md](list-row.md)).
 - The popover of `SearchSelect` / the Radix `Select` content still opens it; the phone Sheet and
   the Combobox are ChipIn-one/chipin-frontend#1010 and #1014.
-- A value that is typed (an amount, a name): a field ([text-input.md](text-input.md)), not a picker.
+- A value that is typed (an amount, a name): a field ([field.md](field.md)), not a picker.
 
 ## Props
 

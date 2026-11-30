@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { matchPath, useLocation } from 'react-router-dom';
 
+import { EXPENSE_SUBMIT_BLOCKERS } from 'constants/chipin';
 import { ROUTES } from 'constants/routes';
 import { discardConflictDraft, reportConflictDraftFailure } from 'entities/ledger';
 import { type SelfUserSettings, userDefaultCategory, userSkipCategory } from 'entities/users';
@@ -15,7 +16,7 @@ import {
 } from 'hooks/useLedgerMutations';
 import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
-import { selectExpensePayload, selectIsSubmitDisabled } from 'store/expenseModalSelectors';
+import { selectExpensePayload, selectExpenseSubmitFeedback } from 'store/expenseModalSelectors';
 import { type ExpenseModalSource, useExpenseModalStore } from 'store/expenseModalStore';
 import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
 import { selectLastGroupId, useUiPrefsStore } from 'store/ui-prefs';
@@ -39,10 +40,12 @@ interface ExpenseModalSourceOptions {
 }
 
 interface ExpenseModalSubmitResult {
-    isSubmitDisabled: boolean;
     isSubmitting: boolean;
     onSubmit: () => void;
 }
+
+/** The id of the editor's amount input: a blocked submit moves the focus there (KB EXP-064). */
+export const EXPENSE_AMOUNT_INPUT_ID = 'expense-modal-amount';
 
 const getExpenseModalContext = (
     context: ExpenseModalSourceOptions['context'],
@@ -130,10 +133,36 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
     const { createExpense, isPending: isCreating } = useCreateExpense();
     const { updateExpense, isPending: isUpdating } = useUpdateExpense();
     const isSubmitting = isCreating || isUpdating;
-    const isSubmitDisabled = useExpenseModalStore(selectIsSubmitDisabled);
 
     const onSubmit = useCallback(() => {
         const state = useExpenseModalStore.getState();
+
+        // KB EXP-064 (#1025): the primary stays enabled; a press while a condition blocks it sends
+        // nothing and shows the one explanation of the first blocker (the amount below its field,
+        // with the focus moved there unless leaving the amount for this press just announced it;
+        // any other in the form-level status).
+        // An unchanged edit opened on a conflict draft is not blocked: it removes the draft below.
+        const feedback = selectExpenseSubmitFeedback(state);
+        // The amount error appeared on the blur this press caused: its alert was just read.
+        const wasAmountErrorJustAnnounced = state.isAmountErrorAnnouncedOnBlur;
+
+        state.setAmountErrorAnnouncedOnBlur(false);
+        const isUnchangedDraft =
+            feedback?.reason === EXPENSE_SUBMIT_BLOCKERS.UNCHANGED &&
+            useConflictDraftStore.getState().openedEntryId === state.editContext?.entryId;
+
+        if (feedback && !isUnchangedDraft) {
+            state.attemptSubmit();
+
+            if (
+                feedback.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT &&
+                !wasAmountErrorJustAnnounced
+            ) {
+                document.getElementById(EXPENSE_AMOUNT_INPUT_ID)?.focus();
+            }
+            return;
+        }
+
         const params = selectExpensePayload(state);
 
         if (!params) {
@@ -202,7 +231,6 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
     }, [createExpense, onClose, t, updateExpense]);
 
     return {
-        isSubmitDisabled,
         isSubmitting,
         onSubmit,
     };

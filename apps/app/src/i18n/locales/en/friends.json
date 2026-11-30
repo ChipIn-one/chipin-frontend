@@ -35,14 +35,14 @@
         "noMoneyMoves": "Records an outside payment. No money moves.",
         "recordPayment": "Record payment",
         "paymentAmount": "Payment amount",
-        "fullDebt": "Full debt",
+        "amountPresets": "Amount presets",
+        "full": "Full",
         "half": "Half",
+        "otherAmount": "Other amount",
         "youOwe": "You owe {{name}}",
         "owedToYou": "{{name}} owes you",
-        "remainingDebt": "Remaining debt:",
         "debtWillBeSettled": "The debt will be settled",
-        "fullSettlementHint": "Will be settled in full: {{amount}} {{currency}}",
-        "amountAboveDebt": "The amount is more than the debt"
+        "fullSettlementHint": "Will be settled in full: {{amount}} {{currency}}"
     },
     "invite": {
         "shareTitle": "Join me on ChipIn",

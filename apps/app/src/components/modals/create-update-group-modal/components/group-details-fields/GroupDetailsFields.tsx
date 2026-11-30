@@ -1,20 +1,18 @@
 import { useState } from 'react';
-import { Box, Flex } from '@radix-ui/themes';
 import { ChevronDownIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { TextArea, TextInput } from 'basics';
 import { Button } from 'basics/buttons';
+import { TextArea, TextField } from 'basics/field';
 
 import { GROUP_NAME_MAX_LENGTH } from '../../internal/constants';
 
 import styles from './GroupDetailsFields.module.css';
 
 const DESCRIPTION_FIELD_ID = 'group-description-field';
+const DESCRIPTION_MAX_LENGTH = 160;
 
 interface Props {
-    coverPicker?: ReactNode;
     description: string;
     isDescriptionCollapsible?: boolean;
     isSaving: boolean;
@@ -23,8 +21,8 @@ interface Props {
     onNameChange: (name: string) => void;
 }
 
+/** The group name and the optional description on the Field family (#1009). */
 const GroupDetailsFields = ({
-    coverPicker,
     description,
     isDescriptionCollapsible = false,
     isSaving,
@@ -38,28 +36,20 @@ const GroupDetailsFields = ({
 
     return (
         <>
-            <Flex align="start" gap="3">
-                {coverPicker && <div className={styles.coverPicker}>{coverPicker}</div>}
-                <Box flexGrow="1" minWidth="0">
-                    <TextInput
-                        label={t('common:fields.groupName')}
-                        initialValue={name}
-                        maxLength={GROUP_NAME_MAX_LENGTH}
-                        isRequired
-                        // The native maxLength stops typing past the limit, so the failing
-                        // check a user can reach is the empty name.
-                        validationMessage={t('modal.fields.nameRequired')}
-                        size="3"
-                        radius="large"
-                        placeholder={t('modal.fields.namePlaceholder')}
-                        type="text"
-                        disabled={isSaving}
-                        onValueChange={({ value }) => onNameChange(value)}
-                    />
-                </Box>
-            </Flex>
+            <TextField
+                label={t('common:fields.groupName')}
+                value={name}
+                maxLength={GROUP_NAME_MAX_LENGTH}
+                required
+                // The native maxLength stops typing past the limit, so the failing check a user
+                // can reach is the empty name; it shows after blur (#1025).
+                error={name.trim() ? undefined : t('modal.fields.nameRequired')}
+                placeholder={t('modal.fields.namePlaceholder')}
+                disabled={isSaving}
+                onChange={event => onNameChange(event.target.value)}
+            />
 
-            <Flex direction="column" gap="2">
+            <div className={styles.description}>
                 {isDescriptionCollapsible && (
                     <Button
                         className={styles.descriptionToggle}
@@ -83,21 +73,19 @@ const GroupDetailsFields = ({
                 )}
 
                 {isDescriptionVisible && (
-                    <Box id={DESCRIPTION_FIELD_ID}>
+                    <div id={DESCRIPTION_FIELD_ID}>
                         <TextArea
                             label={t('common:fields.description')}
-                            description={t('modal.fields.descriptionOptional')}
-                            initialValue={description}
-                            size="3"
-                            radius="large"
-                            maxLength={160}
+                            hint={t('modal.fields.descriptionOptional')}
+                            value={description}
+                            maxLength={DESCRIPTION_MAX_LENGTH}
                             placeholder={t('modal.fields.descriptionPlaceholder')}
                             disabled={isSaving}
-                            onValueChange={({ value }) => onDescriptionChange(value)}
+                            onChange={event => onDescriptionChange(event.target.value)}
                         />
-                    </Box>
+                    </div>
                 )}
-            </Flex>
+            </div>
         </>
     );
 };

@@ -12,7 +12,7 @@ its own.
 
 - Only Settle up (`SettlementAmountField`) until #1010 moves it to
   [AmountField](field.md). Every new money input (expense amount, split rows) is `AmountField`.
-- Not for non-money numbers: use [`TextInput`](../components.md) from `basics`.
+- Not for non-money numbers: use [`TextField`](field.md) from `basics/field`.
 - Not for display: use [Amount](amount.md).
 
 ## Props

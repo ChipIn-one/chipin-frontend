@@ -78,7 +78,7 @@ test('starts with the current display name and saves it on blur', () => {
     });
 
     expect(displayNameInput.value).toBe('Alex');
-    expect(screen.getByText('4 / 64')).toBeTruthy();
+    expect(screen.getByText('4/64')).toBeTruthy();
 
     return interaction
         .clear(displayNameInput)
@@ -138,4 +138,25 @@ test('opens the avatar upload modal from the change photo action', () => {
     return interaction.click(screen.getByRole('button', { name: 'Change photo' })).then(() => {
         expect(screen.getByRole('dialog', { name: 'Update profile photo' })).toBeTruthy();
     });
+});
+
+test('#1025 the display name is a TextField: hint below, no error on open, the error after blur', async () => {
+    const interaction = userEvent.setup();
+
+    render(<AccountSection isLoading={false} />);
+
+    const displayNameInput = screen.getByRole('textbox', { name: 'Display name' });
+
+    expect(screen.getByText('Visible to other users').id).toBe(
+        displayNameInput.getAttribute('aria-describedby'),
+    );
+    expect(displayNameInput.getAttribute('aria-invalid')).toBeNull();
+
+    await interaction.clear(displayNameInput);
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await interaction.tab();
+    expect(screen.getByRole('alert').textContent).toBe('Display name is required.');
+    expect(displayNameInput.getAttribute('aria-invalid')).toBe('true');
+    expect(updates).toEqual([]);
 });

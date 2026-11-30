@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Skeleton, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
@@ -8,8 +8,8 @@ import { userSex } from 'entities/users';
 import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
-import { TextInput } from 'basics';
 import { Button } from 'basics/buttons';
+import { TextField } from 'basics/field';
 import {
     List,
     ListRow,
@@ -29,6 +29,46 @@ interface Props {
 
 const DISPLAY_NAME_MAX_LENGTH = 64;
 const SEX_OPTIONS = ['male', 'female'] as const;
+
+interface DisplayNameFieldProps {
+    initialValue: string;
+    isLoading: boolean;
+    label: ReactNode;
+    hint: ReactNode;
+    onCommit: (displayName: string) => void;
+}
+
+/** The display name, saved on blur when it is not blank (no page-level save). */
+const DisplayNameField = ({
+    initialValue,
+    isLoading,
+    label,
+    hint,
+    onCommit,
+}: DisplayNameFieldProps) => {
+    const { t } = useTranslation('settings');
+    const [value, setValue] = useState(initialValue);
+    const isValid = value.trim().length > 0;
+
+    return (
+        <TextField
+            label={label}
+            hint={hint}
+            value={value}
+            required
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
+            placeholder={t('account.displayNamePlaceholder')}
+            disabled={isLoading}
+            error={isValid ? undefined : t('account.displayNameRequired')}
+            onChange={event => setValue(event.target.value)}
+            onBlur={() => {
+                if (isValid) {
+                    onCommit(value);
+                }
+            }}
+        />
+    );
+};
 
 const AccountSection = ({ isLoading }: Props) => {
     const { t } = useTranslation('settings');
@@ -78,26 +118,22 @@ const AccountSection = ({ isLoading }: Props) => {
                     )}
                 </List>
                 <Box pt="4">
-                    <TextInput
+                    <DisplayNameField
+                        // A new saved name (or the first load) starts a new draft.
                         key={user?.displayName ?? ''}
+                        initialValue={user?.displayName ?? ''}
+                        isLoading={isLoading}
                         label={
                             <Skeleton loading={isLoading}>
                                 {t('common:fields.displayName')}
                             </Skeleton>
                         }
-                        description={
+                        hint={
                             <Skeleton loading={isLoading}>
                                 {t('account.displayNameDescription')}
                             </Skeleton>
                         }
-                        size="3"
-                        initialValue={user?.displayName ?? ''}
-                        isRequired
-                        maxLength={DISPLAY_NAME_MAX_LENGTH}
-                        placeholder={t('account.displayNamePlaceholder')}
-                        disabled={isLoading}
-                        validationMessage={t('account.displayNameRequired')}
-                        onValueCommit={onDisplayNameCommit}
+                        onCommit={onDisplayNameCommit}
                     />
                 </Box>
             </ListSection>

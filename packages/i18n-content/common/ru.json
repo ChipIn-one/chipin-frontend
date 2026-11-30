@@ -292,6 +292,12 @@
                 "unsupportedType": "Выберите JPEG, PNG или WebP до {{size}} МБ.",
                 "tooLarge": "Выберите JPEG, PNG или WebP до {{size}} МБ."
             }
+        },
+        "date": {
+            "today": "Сегодня",
+            "yesterday": "Вчера",
+            "previousMonth": "Предыдущий месяц",
+            "nextMonth": "Следующий месяц"
         }
     }
 }
