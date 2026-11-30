@@ -12,8 +12,8 @@ Comp-Inputs board "SegmentedControl"): 40 high, 2-3 options.
 
 - Switching between two or three views or modes of the same content ("I paid / They paid",
   "Month / Year", a feed filter).
-- Four or more options become a radio list in a Sheet ([ListRow](list-row.md) with `RowRadio`).
-  The split method (four options in Add expense) keeps the control until the Split sheet lands.
+- Four or more options become a radio list ([ListRow](list-row.md) with `RowRadio`), as the split
+  method of [SplitEditor](split-editor.md).
   Group sections (Expenses, Balances, Members) are tabs, never a segmented control.
 - A choice that is a form value with descriptions: `RadioCards` from `basics`. Many options or a
   long list: [Select](select.md). An actions menu: [Dropdown](dropdown.md).

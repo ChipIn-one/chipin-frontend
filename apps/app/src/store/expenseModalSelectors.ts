@@ -1,5 +1,3 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-
 import {
     EXPENSE_SPLIT_MODES,
     EXPENSE_SPLIT_STATUSES,
@@ -32,8 +30,6 @@ import {
 import { resolveExpenseModalCurrency } from './expenseModalCurrency';
 import type { ExpenseModalState, ExpenseParticipant } from './expenseModalTypes';
 import { buildExpenseUpdateParams } from './expenseModalUpdate';
-
-type ShareColor = (typeof PROP_COLOR)['debtSettled' | 'debtOwed' | 'debtOwing'];
 
 export interface ExpenseSubmitFeedback {
     reason: ExpenseSubmitBlocker;
@@ -210,14 +206,9 @@ export const selectInputFractionDigits = (
     current: string | undefined,
 ): number => Math.max(minorUnits(selectCurrencyCode(state)), fractionDigits(current));
 
-/** The EXACT-mode amount entered for `userId` (zero when empty or not a decimal). */
-export const selectAmountShare = (state: ExpenseModalState, userId: string): Money =>
-    fromUnits(scaledOrZero(state.amountShares[userId], LEDGER_SCALE), selectCurrencyCode(state));
-
+/** The expense total as Money (zero when empty or not a decimal). */
 const getTotalMoney = (state: ExpenseModalState): Money =>
     fromUnits(scaledOrZero(state.amount, LEDGER_SCALE), selectCurrencyCode(state));
-
-const getTotalAmount = (state: ExpenseModalState) => legacyAmountFromMoney(getTotalMoney(state));
 
 /** The per-user values of the split mode as integers at one `scale`, and their sum. */
 interface SplitValues {
@@ -428,6 +419,7 @@ const calculateSplit = (state: ExpenseModalState) => {
         yourShare,
         values,
         status: getSplitStatus(assigned, total),
+        isReady: isDirectExpenseReady,
         progressPercent:
             sign(total) > 0 ? (legacyAmountFromMoney(assigned) / totalAmount) * 100 : 0,
         isValid: isSplitValid(state, total, values),
@@ -513,20 +505,6 @@ export const selectIsUserLocked = (state: ExpenseModalState, userId: string) =>
 
 export const selectIsDirectExpense = (state: ExpenseModalState) =>
     state.targetMode === 'friends' && getSplit(state).users.length === 2;
-
-export const selectAmountStep = (state: ExpenseModalState) =>
-    Math.max(1, Math.round(getTotalAmount(state) / 100));
-
-export const selectYourShareColor = (state: ExpenseModalState): ShareColor => {
-    const currentUserId = state.source.currentUser?.id;
-    const payerId = selectPayerId(state);
-
-    if (!currentUserId || !payerId) {
-        return PROP_COLOR.debtSettled;
-    }
-
-    return payerId === currentUserId ? PROP_COLOR.debtOwed : PROP_COLOR.debtOwing;
-};
 
 const isDirectExpenseValid = (
     state: ExpenseModalState,
@@ -723,9 +701,7 @@ export const selectExpenseSubmitFeedback = (
                     compare(assigned, split.total) < 0
                         ? EXPENSE_SUBMIT_BLOCKERS.AMOUNTS_UNDER
                         : EXPENSE_SUBMIT_BLOCKERS.AMOUNTS_OVER,
-                current: legacyAmountFromMoney(assigned),
-                required: split.totalAmount,
-                difference: legacyAmountFromMoney(abs(sub(assigned, split.total))),
+                ...getAmountsProgress(assigned, split.total),
             };
         }
 
@@ -819,15 +795,51 @@ export const selectExpensePayload = (
     };
 };
 
+/**
+ * Assigned, total and their difference as exact legacy numbers (shown with `precision={4}`): the one
+ * source of the Amounts blocker message and the SplitEditor caption, so both show the same value.
+ */
+const getAmountsProgress = (assigned: Money, total: Money) => ({
+    current: legacyAmountFromMoney(assigned),
+    required: legacyAmountFromMoney(total),
+    difference: legacyAmountFromMoney(abs(sub(assigned, total))),
+});
+
+const getValueStatus = (value: bigint, required: bigint): ExpenseSplitStatus => {
+    if (value === required) {
+        return EXPENSE_SPLIT_STATUSES.EXACT;
+    }
+
+    return value < required ? EXPENSE_SPLIT_STATUSES.UNDER : EXPENSE_SPLIT_STATUSES.OVER;
+};
+
+/**
+ * The split totals for display (the SplitEditor progress line, #1012). `assignedExactAmount`,
+ * `totalExactAmount` and `remainderAmount` (|assigned − total|) are the exact values of the Amounts
+ * blocker message (`getAmountsProgress`); `isReady` is false for a direct expense that is not
+ * exactly the viewer and one friend (nothing is assigned then). The percent and share fields are
+ * the entered values of their mode (not money), meaningful only in that mode.
+ */
 export const selectSplitSummary = (state: ExpenseModalState) => {
     const split = getSplit(state);
+    const { scale, total } = split.values;
+    const requiredPercent = percentTotal(scale);
+    const amountsProgress = getAmountsProgress(split.assigned, split.total);
 
     return {
         assignedAmount: toDisplayNumber(split.assigned),
         totalAmount: toDisplayNumber(split.total),
+        assignedExactAmount: amountsProgress.current,
+        totalExactAmount: amountsProgress.required,
+        remainderAmount: amountsProgress.difference,
         status: split.status,
+        isReady: split.isReady,
         progressPercent: split.progressPercent,
         yourShareAmount: toDisplayNumber(split.yourShare),
+        percentStatus: getValueStatus(total, requiredPercent),
+        percentCurrent: splitValueToNumber(total, scale),
+        percentDifference: splitValueToNumber(absValue(total - requiredPercent), scale),
+        shareCount: splitValueToNumber(total, scale),
     };
 };
 

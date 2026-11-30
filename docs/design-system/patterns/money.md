@@ -86,11 +86,13 @@ The two large amount inputs set `font-size` and `font-weight` in their CSS Modul
   field: a currency `Select` or the static code beside it, as in `SettlementAmountField`
   (settle-up). The amount and its currency are one pair and may sit side by side on phones. (In
   the expense modal the currency select is a separate cell, below the amount on phones.)
-- Split rows keep a fixed control width (`120px` today) so the values line up down the list.
+- Split rows keep a fixed field width (112 for an amount, 72 for a percent or a share count) so
+  the values line up down the list ([SplitEditor](../components/split-editor.md)).
 
-Today the expense amount and the settle-up amount use `AmountInput`; the split rows
-(`features/add-expense/.../expense-input-actions`, which also take shares and percents) still use
-a raw `TextField.Root`. They move to `AmountInput` when a task touches them.
+The split rows of [SplitEditor](../components/split-editor.md) take amounts, percents and shares
+in an inline `TextField` with the unit inside (the currency code, "%", the shares unit); the
+expense modal store parses and limits what is typed (#1012 kept its input rules). The amount field
+moves to `AmountField` (`variant="inline"`) in a later task that aligns the two input rules.
 
 ## Forbidden
 

@@ -169,7 +169,6 @@ interface ExpenseModalActions {
     toggleAllParticipants: () => void;
     setParticipantIncluded: (participantId: string, isIncluded: boolean) => void;
     setSplitValue: (participantId: string, value: string) => void;
-    stepSplitValue: (participantId: string, delta: number) => void;
 }
 
 export type ExpenseModalStore = ExpenseModalState & ExpenseModalActions;

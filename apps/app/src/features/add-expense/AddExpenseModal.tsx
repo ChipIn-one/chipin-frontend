@@ -18,7 +18,7 @@ import { ConflictDraftNotice } from './components/conflict-draft-notice/Conflict
 import { ExpenseButtons } from './components/expense-buttons/ExpenseButtons';
 import ExpenseDetailsSection from './components/expense-details-section/ExpenseDetailsSection';
 import { ExpenseDirectNoFriendState } from './components/expense-direct-no-friend-state/ExpenseDirectNoFriendState';
-import ExpenseSplitCard from './components/expense-split-card/ExpenseSplitCard';
+import { ExpenseSplitEditor } from './components/expense-split-editor/ExpenseSplitEditor';
 import { ExpenseTargetSection } from './components/expense-target-section/ExpenseTargetSection';
 import { useExpenseModalOpenChange, useExpenseModalSource } from './internal/hooks';
 
@@ -170,7 +170,7 @@ const AddExpenseModal = () => {
                 <ConflictDraftNotice />
                 <ExpenseDetailsSection />
                 <ExpenseTargetSection />
-                {isDirectWithoutFriend ? <ExpenseDirectNoFriendState /> : <ExpenseSplitCard />}
+                {isDirectWithoutFriend ? <ExpenseDirectNoFriendState /> : <ExpenseSplitEditor />}
             </Flex>
         </FullScreenTask>
     );
