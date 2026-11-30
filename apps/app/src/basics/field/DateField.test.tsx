@@ -105,37 +105,60 @@ test('#1009 DateField: picking a day sets it and closes the Sheet, the focus bac
     expect(document.activeElement).toBe(trigger());
 });
 
+const pickYesterdayThenToday = async (now: Date) => {
+    // Only Date is faked, so userEvent and waitFor keep their real timers.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+    try {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        const today = startOfDay(now);
+        const yesterday = addDays(today, -1);
+        render(<ControlledDate initial={JAN_15} onChange={onChange} />);
+
+        await user.click(trigger());
+        await user.click(screen.getByRole('button', { name: t('field.date.yesterday') }));
+
+        expect(onChange).toHaveBeenLastCalledWith(yesterday);
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog')).toBeNull();
+        });
+        expect(trigger().textContent).toBe(t('field.date.yesterday'));
+
+        await user.click(trigger());
+        // The calendar reopens on the picked day's month, and the Yesterday chip is pressed.
+        expect(screen.getByRole('grid', { name: monthName(yesterday) })).toBeTruthy();
+        expect(screen.getByRole('button', { name: dayName(yesterday) })).toBeTruthy();
+        expect(
+            screen
+                .getByRole('button', { name: t('field.date.yesterday') })
+                .getAttribute('aria-pressed'),
+        ).toBe('true');
+        await user.click(screen.getByRole('button', { name: t('field.date.today') }));
+
+        expect(onChange).toHaveBeenLastCalledWith(today);
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog')).toBeNull();
+        });
+        expect(trigger().textContent).toBe(t('field.date.today'));
+
+        await user.click(trigger());
+        // Today is picked now, so the calendar opens on its month with today marked.
+        expect(screen.getByRole('grid', { name: monthName(today) })).toBeTruthy();
+        expect(
+            screen.getByRole('button', { name: dayName(today) }).getAttribute('aria-current'),
+        ).toBe('date');
+    } finally {
+        vi.useRealTimers();
+    }
+};
+
 test('#1009 DateField: Today and Yesterday pick and close; the field then says Today or Yesterday', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    const today = startOfDay(new Date());
-    render(<ControlledDate initial={JAN_15} onChange={onChange} />);
+    await pickYesterdayThenToday(new Date(2026, 10, 18, 12));
+});
 
-    await user.click(trigger());
-    await user.click(screen.getByRole('button', { name: t('field.date.yesterday') }));
-
-    expect(onChange).toHaveBeenLastCalledWith(addDays(today, -1));
-    await waitFor(() => {
-        expect(screen.queryByRole('dialog')).toBeNull();
-    });
-    expect(trigger().textContent).toBe(t('field.date.yesterday'));
-
-    await user.click(trigger());
-    // Today is marked in the grid and the Yesterday chip is pressed.
-    const todayButton = screen.getByRole('button', { name: dayName(today) });
-    expect(todayButton.getAttribute('aria-current')).toBe('date');
-    expect(
-        screen
-            .getByRole('button', { name: t('field.date.yesterday') })
-            .getAttribute('aria-pressed'),
-    ).toBe('true');
-    await user.click(screen.getByRole('button', { name: t('field.date.today') }));
-
-    expect(onChange).toHaveBeenLastCalledWith(today);
-    await waitFor(() => {
-        expect(screen.queryByRole('dialog')).toBeNull();
-    });
-    expect(trigger().textContent).toBe(t('field.date.today'));
+test('#1078 DateField: on the 1st, Yesterday reopens on the previous month and Today still picks today', async () => {
+    await pickYesterdayThenToday(new Date(2026, 11, 1, 12));
 });
 
 test('#1009 DateField: the grid is keyboard accessible (arrows, Home/End, Page Up/Down, Enter)', async () => {
