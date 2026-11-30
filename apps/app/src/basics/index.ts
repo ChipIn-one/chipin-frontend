@@ -1,8 +1,6 @@
 import { AmountInput } from './AmountInput';
 import BackgroundBox from './BackgroundBox';
 import { LedgerScopeBadge } from './badges';
-import { BalanceBadges } from './BalanceBadges';
-import { BalanceSummaryText } from './BalanceSummaryText';
 import { BackButton } from './buttons';
 import { ChipInLoader } from './ChipInLoader';
 import {
@@ -16,7 +14,6 @@ import {
 import { GroupRoleBadge } from './GroupRoleBadge';
 import { Image } from './Image';
 import { Amount } from './numbers';
-import OwedStatusText from './OwedStatusText';
 import { PageLoader } from './PageLoader';
 import { RadioCards, type RadioCardsItem } from './radio-cards';
 import { RelativeTime } from './RelativeTime';
@@ -27,8 +24,6 @@ export {
     AmountInput,
     BackButton,
     BackgroundBox,
-    BalanceBadges,
-    BalanceSummaryText,
     ChipInLoader,
     EmptyState,
     GroupRoleBadge,
@@ -39,7 +34,6 @@ export {
     NoGroupExpensesEmptyState,
     NoGroupMembersEmptyState,
     NoGroupsEmptyState,
-    OwedStatusText,
     PageLoader,
     RadioCards,
     type RadioCardsItem,

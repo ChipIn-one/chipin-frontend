@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
@@ -20,34 +19,19 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
+// The event cards render the whole card as the link when they get `to` (#1012 Card).
 vi.mock('../event-expense', () => ({
-    EventExpense: () => <article data-testid="expense-event" />,
+    EventExpense: ({ to }: { to?: string }) =>
+        to ? <a href={to} data-testid="expense-event" /> : <article data-testid="expense-event" />,
 }));
 
 vi.mock('../event-settlement', () => ({
-    EventSettlement: () => <article data-testid="settlement-event" />,
-}));
-
-vi.mock('components/interactive-card/InteractiveCard', () => ({
-    InteractiveCard: ({
-        children,
-        to,
-        onClick,
-    }: {
-        children: ReactNode;
-        to: string;
-        onClick?: () => void;
-    }) => (
-        <a
-            href={to}
-            onClick={event => {
-                event.preventDefault();
-                onClick?.();
-            }}
-        >
-            {children}
-        </a>
-    ),
+    EventSettlement: ({ to }: { to?: string }) =>
+        to ? (
+            <a href={to} data-testid="settlement-event" />
+        ) : (
+            <article data-testid="settlement-event" />
+        ),
 }));
 
 const baseEvent = {

@@ -52,7 +52,7 @@ online-only. The rules below describe the target (spec 03 §2) and bind the flag
 
 ## UI Output
 
-- Render money with `basics/numbers/Amount` or a specialized basic such as `DebtAmount`, `BalanceBadges`, or `BalanceSummaryText` that delegates to it.
+- Render money with `basics/numbers/Amount` or a specialized basic such as `BalanceText` or `BalanceSummaryCard` that delegates to it.
 - Feature/page code does not use direct `Intl.NumberFormat`, `toFixed`, or `` `${amount} ${currency}` `` output.
 - Use `AmountInput` for monetary entry when its public contract fits.
 - Central formatting changes belong in the money basic, not its consumers.

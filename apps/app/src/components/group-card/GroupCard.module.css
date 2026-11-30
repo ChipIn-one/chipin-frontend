@@ -1,10 +1,9 @@
 .root {
-    position: relative;
     overflow: hidden;
 }
 
-/* Doubled like the styled `&&` it replaces, to stay above the Radix card rules. */
-.root.root[data-selected='true'] {
+/* The selected group: an accent outline inside the card; the focus ring replaces it on focus. */
+.root.root[data-selected='true']:not(:focus-visible) {
     outline-style: solid;
     outline-width: 2px;
     outline-color: var(--cp-accent-solid);

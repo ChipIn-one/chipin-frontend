@@ -1,0 +1,112 @@
+/* BalanceSummaryCard / BalanceHeader (#1012, Comp-Lists board). */
+.root.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    padding: calc(var(--cp-space-4) + var(--cp-space-1)) var(--cp-space-4) var(--cp-space-4);
+}
+
+/* The phone group header: hero and caption beside the action, one row. */
+.root.header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-4);
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    min-width: 0;
+}
+
+.label {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+}
+
+.hero {
+    font: var(--cp-type-amount-hero);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    overflow-wrap: anywhere;
+}
+
+.caption {
+    font: var(--cp-type-caption);
+}
+
+.owed {
+    color: var(--cp-debt-owed);
+}
+
+.owe {
+    color: var(--cp-debt-owing);
+}
+
+.settled {
+    color: var(--cp-debt-settled);
+}
+
+.split {
+    display: flex;
+    margin-top: var(--cp-space-3);
+    padding-top: var(--cp-space-3);
+    border-top: 1px solid var(--cp-border-default);
+}
+
+.splitPart {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.splitPart + .splitPart {
+    padding-left: var(--cp-space-4);
+    border-left: 1px solid var(--cp-border-default);
+}
+
+.splitCaption {
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+}
+
+.splitAmount {
+    color: var(--cp-text-primary);
+    font: var(--cp-type-label);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+.lines {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--cp-space-2);
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+}
+
+.action {
+    display: flex;
+    margin-top: var(--cp-space-3);
+}
+
+.skeletonLabel {
+    width: 40%;
+    height: 12px;
+}
+
+.skeletonHero {
+    width: 60%;
+    height: 32px;
+    margin-top: var(--cp-space-2);
+}
+
+.skeletonSplit {
+    width: 70%;
+    height: 12px;
+}

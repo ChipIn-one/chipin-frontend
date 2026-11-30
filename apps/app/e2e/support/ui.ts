@@ -9,7 +9,7 @@ export const uniqueSuffix = (): string => crypto.randomUUID().slice(0, 8);
 export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The whole balance line, e.g. "You are owed 7.5 USD" (basics/BalanceSummaryText), and nothing
+ * The whole balance line, e.g. "You are owed 7.5 USD" (basics/balance-text BalanceText), and nothing
  * more: a wrong amount, an extra currency or a missing one fails it.
  */
 export const exactBalance = (label: string, amount: string, currency = 'USD'): RegExp =>

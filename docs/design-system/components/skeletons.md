@@ -1,6 +1,5 @@
 # Skeletons
 
-`import { BalanceBadgesSkeleton } from 'basics/skeletons/BalanceBadgesSkeleton';`
 `import { ActivityFeedSkeleton, ActivityDateDividerSkeleton, FriendsPageSkeleton, GroupsCardsSkeleton } from 'components/skeletons';`
 `import { ActivityEventSkeleton } from 'components/skeletons/activity-event-skeleton';`
 (all named exports).
@@ -13,16 +12,15 @@ around real components and placeholder text.
 ## When to use
 
 - A list or data screen part while its first data loads.
-- `BalanceBadges` and `DebtAmount` have built-in loading (`isLoading`); use that instead of a
-  separate skeleton.
+- `BalanceSummaryCard` has built-in loading (`isLoading`); use that instead of a separate
+  skeleton.
 - Whole route loading with no known layout: [ChipInLoader / PageLoader](chipin-loader.md).
 - A new screen gets its own skeleton here, built the same way (real components inside
   `Skeleton`), not grey boxes.
 
 ## Props
 
-Sources: [`BalanceBadgesSkeleton`](../../../apps/app/src/basics/skeletons/BalanceBadgesSkeleton.tsx),
-[`ActivityFeedSkeleton`](../../../apps/app/src/components/skeletons/ActivityFeedSkeleton.tsx),
+Sources: [`ActivityFeedSkeleton`](../../../apps/app/src/components/skeletons/ActivityFeedSkeleton.tsx),
 [`ActivityDateDividerSkeleton`](../../../apps/app/src/components/skeletons/activity-date-divider-skeleton/ActivityDateDividerSkeleton.tsx),
 [`ActivityEventSkeleton`](../../../apps/app/src/components/skeletons/activity-event-skeleton/ActivityEventSkeleton.tsx),
 [`FriendsPageSkeleton`](../../../apps/app/src/components/skeletons/FriendsPageSkeleton.tsx),
@@ -30,7 +28,6 @@ Sources: [`BalanceBadgesSkeleton`](../../../apps/app/src/basics/skeletons/Balanc
 
 | Component                     | Prop            | Type      | Default  | Description                              |
 | ----------------------------- | --------------- | --------- | -------- | ---------------------------------------- |
-| `BalanceBadgesSkeleton`       | —               | —         | —        | Three soft size-3 badges                 |
 | `ActivityFeedSkeleton`        | `isShowSummary` | `boolean` | `false`  | Show the summary in the date divider     |
 | `ActivityDateDividerSkeleton` | `isShowSummary` | `boolean` | required | Show the summary text on the right       |
 | `ActivityEventSkeleton`       | —               | —         | —        | One activity event card                  |
@@ -53,7 +50,7 @@ Screen-level rules: patterns/states.md (ChipIn-one/chipin-frontend#490).
 - Radix `Skeleton` hides its content from assistive tech while loading; the placeholder text is
   never read.
 - Placeholder text is translated so the shape matches the real content length. Namespace
-  `skeletons`: `balanceBadges.amount`; `activityFeed.dateDivider`, `dateDividerSummary`,
+  `skeletons`: `activityFeed.dateDivider`, `dateDividerSummary`,
   `expenseTitle`, `expenseDescription`, `scope`, `expenseAmount`, `owedStatus`, `relativeTime`;
   `friendsPage.currency`, `total`, `name`, `amount`; `groupsCards.groupName`, `members`,
   `groupBalance`.

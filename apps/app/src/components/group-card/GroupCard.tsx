@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge, Card, Flex, Text, VisuallyHidden } from '@radix-ui/themes';
+import { Badge, Flex, Text, VisuallyHidden } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { GROUP_NET_CONVERSION_STATES } from 'constants/groups';
@@ -7,9 +7,9 @@ import { ROUTES } from 'constants/routes';
 import type { GroupCardViewModel } from 'store/groupsSelectors';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
+import { Card } from 'basics/card';
 import { Amount } from 'basics/numbers';
 import GroupAvatar from 'components/GroupAvatar';
-import { InteractiveCard } from 'components/interactive-card/InteractiveCard';
 
 import styles from './GroupCard.module.css';
 
@@ -70,75 +70,71 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
     }
 
     return (
-        <InteractiveCard
+        <Card
+            as="link"
             to={`${ROUTES.GROUP}/${group.id}`}
             onClick={() => setLastGroupId(group.id)}
             aria-current={isSelected ? 'page' : undefined}
+            className={styles.root}
+            data-selected={isSelected || undefined}
         >
-            <Card
-                size="1"
-                className={styles.root}
-                data-interactive-card
-                data-selected={isSelected || undefined}
-            >
-                <Flex align="center" gap="3" width="100%" minWidth="0">
-                    <GroupAvatar group={group} size="4" />
-                    <Flex direction="column" gap="1" minWidth="0" flexGrow="1" flexShrink="1">
-                        <Text size="3" weight="bold" truncate>
-                            {group.name}
-                        </Text>
-                        <Text size="1" color={PROP_COLOR.neutral} truncate>
-                            {t('groupsCard.members', { count: group.members.length })}
-                        </Text>
-                    </Flex>
-                    <Flex direction="column" align="end" gap="1" flexShrink="0" maxWidth="48%">
-                        {model.isSettled ? (
-                            <Badge color={PROP_COLOR.neutral} size="1" variant="soft">
-                                {t('groupsCard.settled')}
-                            </Badge>
-                        ) : (
-                            <>
-                                <Text
-                                    size="3"
-                                    weight="bold"
-                                    color={amountColor}
-                                    as="span"
-                                    align="right"
-                                >
-                                    {model.netAmount === null ? (
-                                        <>
-                                            {t('groupsCard.unavailable')}
-                                            {directionLabel && (
-                                                <VisuallyHidden>{directionLabel}</VisuallyHidden>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Amount
-                                                value={model.netAmount}
-                                                customPrefix={
-                                                    model.conversionState ===
-                                                    GROUP_NET_CONVERSION_STATES.CONVERTED
-                                                        ? '~'
-                                                        : undefined
-                                                }
-                                                tokenCode={model.netCurrency}
-                                                precision={2}
-                                                type="summary"
-                                            />
-                                            {directionLabel && (
-                                                <VisuallyHidden>{directionLabel}</VisuallyHidden>
-                                            )}
-                                        </>
-                                    )}
-                                </Text>
-                                {secondaryBadge}
-                            </>
-                        )}
-                    </Flex>
+            <Flex align="center" gap="3" width="100%" minWidth="0">
+                <GroupAvatar group={group} size="4" />
+                <Flex direction="column" gap="1" minWidth="0" flexGrow="1" flexShrink="1">
+                    <Text size="3" weight="bold" truncate>
+                        {group.name}
+                    </Text>
+                    <Text size="1" color={PROP_COLOR.neutral} truncate>
+                        {t('groupsCard.members', { count: group.members.length })}
+                    </Text>
                 </Flex>
-            </Card>
-        </InteractiveCard>
+                <Flex direction="column" align="end" gap="1" flexShrink="0" maxWidth="48%">
+                    {model.isSettled ? (
+                        <Badge color={PROP_COLOR.neutral} size="1" variant="soft">
+                            {t('groupsCard.settled')}
+                        </Badge>
+                    ) : (
+                        <>
+                            <Text
+                                size="3"
+                                weight="bold"
+                                color={amountColor}
+                                as="span"
+                                align="right"
+                            >
+                                {model.netAmount === null ? (
+                                    <>
+                                        {t('groupsCard.unavailable')}
+                                        {directionLabel && (
+                                            <VisuallyHidden>{directionLabel}</VisuallyHidden>
+                                        )}
+                                    </>
+                                ) : (
+                                    <>
+                                        <Amount
+                                            value={model.netAmount}
+                                            customPrefix={
+                                                model.conversionState ===
+                                                GROUP_NET_CONVERSION_STATES.CONVERTED
+                                                    ? '~'
+                                                    : undefined
+                                            }
+                                            tokenCode={model.netCurrency}
+                                            precision={2}
+                                            type="summary"
+                                        />
+                                        {directionLabel && (
+                                            <VisuallyHidden>{directionLabel}</VisuallyHidden>
+                                        )}
+                                    </>
+                                )}
+                            </Text>
+                            {secondaryBadge}
+                        </>
+                    )}
+                </Flex>
+            </Flex>
+        </Card>
     );
 };
 

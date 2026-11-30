@@ -48,7 +48,10 @@
     "balances": {
         "youOwe": "You owe",
         "youAreOwed": "You are owed",
-        "settledUp": "Settled up"
+        "settledUp": "Settled up",
+        "owedOverall": "you're owed overall",
+        "oweOverall": "you owe overall",
+        "settledOverall": "settled up"
     },
     "header": {
         "signIn": "Sign in",

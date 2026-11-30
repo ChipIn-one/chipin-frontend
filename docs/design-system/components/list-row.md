@@ -56,7 +56,7 @@ Source: [`basics/list/ListRow.tsx`](../../../apps/app/src/basics/list/ListRow.ts
   `tone` (`'accent'` by default, `'solo'` for a Solo setting: `--cp-mode-solo-solid` when on).
   `RowRadio`: `checked`, `name`, `value`, `onChecked`, `disabled`. Other `input` props pass
   through.
-- The secondary line is a `div`, so it may hold block content (a `BalanceSummaryText`).
+- The secondary line is a `div`, so it may hold block content (a `BalanceText`).
 - `ListRowSkeleton`: `hasLeading`, `hasDescription`.
 
 ## States

@@ -256,7 +256,9 @@
             "title": "Members · {{count}}",
             "you": "You",
             "invitePeople": "Invite people"
-        }
+        },
+        "balanceLabel": "In {{name}}",
+        "balanceRegion": "Your balance in {{name}}"
     },
     "leaveModal": {
         "confirm": "Are you sure you want to leave this group?",
