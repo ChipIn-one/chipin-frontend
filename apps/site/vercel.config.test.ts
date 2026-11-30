@@ -678,3 +678,215 @@ describe('/api/stats, the landing statistics proxy (§4.1)', () => {
         );
     });
 });
+
+// ---- #499 item 8: search and AI crawlers may fetch the public site ----
+// Checks the repository side only: robots.txt and the vercel.json rules. The Vercel Firewall (bot
+// protection, custom rules) is dashboard config, not in the repository; it stays a manual check
+// (DEPLOYMENT.md, "IndexNow (#499)").
+
+interface RobotsGroup {
+    agents: string[];
+    rules: { allow: boolean; pattern: string }[];
+}
+
+/** RFC 9309 groups: consecutive `User-agent` lines open a group, `Allow`/`Disallow` lines fill it. */
+const parseRobots = (text: string): RobotsGroup[] => {
+    const groups: RobotsGroup[] = [];
+    let current: RobotsGroup | undefined;
+    let lastWasAgent = false;
+
+    for (const rawLine of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+        const line = rawLine.replace(/#.*$/, '').trim();
+        const colon = line.indexOf(':');
+
+        if (colon === -1) {
+            continue;
+        }
+        const key = line.slice(0, colon).trim().toLowerCase();
+        const value = line.slice(colon + 1).trim();
+
+        if (key === 'user-agent') {
+            if (current === undefined || !lastWasAgent) {
+                current = { agents: [], rules: [] };
+                groups.push(current);
+            }
+            // The product token only: `GPTBot/1.0` names GPTBot.
+            const token = value.match(/^[A-Za-z_*-]+/)?.[0]?.toLowerCase();
+
+            if (token !== undefined) {
+                current.agents.push(token);
+            }
+            lastWasAgent = true;
+        } else if ((key === 'allow' || key === 'disallow') && current !== undefined) {
+            current.rules.push({ allow: key === 'allow', pattern: value });
+            lastWasAgent = false;
+        } else {
+            lastWasAgent = false;
+        }
+    }
+    return groups;
+};
+
+const patternMatches = (pattern: string, path: string): boolean => {
+    const anchored = pattern.endsWith('$');
+    const body = (anchored ? pattern.slice(0, -1) : pattern)
+        .split('*')
+        .map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+        .join('.*');
+
+    return new RegExp(`^${body}${anchored ? '$' : ''}`).test(path);
+};
+
+/**
+ * RFC 9309: the groups naming the product token (case-insensitive) apply, else the `*` groups;
+ * the longest matching rule wins, `Allow` wins a tie, no matching rule allows.
+ */
+const robotsAllows = (groups: RobotsGroup[], token: string, path: string): boolean => {
+    const named = groups.filter(group => group.agents.includes(token.toLowerCase()));
+    const applicable =
+        named.length > 0 ? named : groups.filter(group => group.agents.includes('*'));
+    let best: { allow: boolean; length: number } | undefined;
+
+    for (const { allow, pattern } of applicable.flatMap(group => group.rules)) {
+        if (pattern === '' || !patternMatches(pattern, path)) {
+            continue;
+        }
+        if (
+            best === undefined ||
+            pattern.length > best.length ||
+            (pattern.length === best.length && allow)
+        ) {
+            best = { allow, length: pattern.length };
+        }
+    }
+    return best?.allow ?? true;
+};
+
+const CRAWLERS = [
+    'OAI-SearchBot',
+    'PerplexityBot',
+    'Claude-SearchBot',
+    'GPTBot',
+    'bingbot',
+    'Googlebot',
+];
+const PUBLIC_PATHS = [
+    '/',
+    '/ru/',
+    '/privacy',
+    '/terms',
+    '/ru/privacy',
+    '/ru/terms',
+    '/sitemap-index.xml',
+    '/llms.txt',
+];
+
+interface ConditionRow {
+    has?: { type?: string; key?: string }[];
+    missing?: { type?: string; key?: string }[];
+}
+
+describe('crawler access (#499)', () => {
+    const robots = readFileSync(join(SITE_DIR, 'public/robots.txt'), 'utf8');
+    const groups = parseRobots(robots);
+
+    test('the robots.txt matcher follows RFC 9309', () => {
+        const fixture = parseRobots(
+            [
+                'User-agent: *',
+                'Disallow: /api/',
+                '',
+                'User-agent: GPTBot',
+                'user-agent: PerplexityBot',
+                'Disallow: /',
+                'Allow: /ru/',
+                '',
+                'User-agent: bingbot',
+                'Disallow: /*.xml$',
+                'Allow: /s',
+            ].join('\n'),
+        );
+
+        expect(robotsAllows(fixture, 'Googlebot', '/')).toBe(true);
+        expect(robotsAllows(fixture, 'Googlebot', '/api/stats')).toBe(false);
+        expect(robotsAllows(fixture, 'gptbot', '/privacy')).toBe(false);
+        expect(robotsAllows(fixture, 'PerplexityBot', '/')).toBe(false);
+        expect(robotsAllows(fixture, 'GPTBot', '/ru/terms')).toBe(true);
+        // A named group replaces `*`: bingbot does not inherit `Disallow: /api/`.
+        expect(robotsAllows(fixture, 'bingbot', '/api/stats')).toBe(true);
+        expect(robotsAllows(fixture, 'bingbot', '/sitemap-index.xml')).toBe(false);
+        expect(robotsAllows(fixture, 'bingbot', '/sitemap-index.xml?x')).toBe(true);
+        expect(
+            robotsAllows(parseRobots('User-agent: GPTBot/1.0\nDisallow: /'), 'GPTBot', '/'),
+        ).toBe(false);
+        expect(
+            robotsAllows(parseRobots('\uFEFFUser-agent: GPTBot\nDisallow: /'), 'GPTBot', '/ru/'),
+        ).toBe(false);
+        expect(robotsAllows(parseRobots('User-agent: *\nDisallow: /x\nAllow: /x'), 'a', '/x')).toBe(
+            true,
+        );
+    });
+
+    test.each(CRAWLERS)('robots.txt lets %s fetch every public page', crawler => {
+        for (const path of PUBLIC_PATHS) {
+            expect([crawler, path, robotsAllows(groups, crawler, path)]).toEqual([
+                crawler,
+                path,
+                true,
+            ]);
+        }
+    });
+
+    test('robots.txt points to the sitemap index', () => {
+        expect(robots).toMatch(/^Sitemap: https:\/\/chipin\.one\/sitemap-index\.xml$/m);
+    });
+
+    // www.chipin.one only redirects (see "www.chipin.one → chipin.one (#499)").
+    test(`on ${PROD} no public page is redirected or sends X-Robots-Tag`, () => {
+        for (const path of PUBLIC_PATHS) {
+            const { status, headers } = request(path, PROD);
+
+            expect([path, status, headers['X-Robots-Tag']]).toEqual([path, 200, undefined]);
+        }
+    });
+
+    test('no vercel.json rule depends on the User-Agent header', () => {
+        const rows = ['redirects', 'rewrites', 'headers'].flatMap(
+            field => (config as Record<string, ConditionRow[] | undefined>)[field] ?? [],
+        );
+        const userAgentConditions = rows
+            .flatMap(row => [...(row.has ?? []), ...(row.missing ?? [])])
+            .filter(
+                condition =>
+                    condition.type === 'header' && condition.key?.toLowerCase() === 'user-agent',
+            );
+
+        expect(userAgentConditions).toEqual([]);
+    });
+
+    // #499 item 7: the IndexNow key file (scripts/indexnow-ping.mjs) is served as it is.
+    test(`on ${PROD} the IndexNow key file is served as is and indexable`, () => {
+        const keyFiles = readdirSync(join(SITE_DIR, 'public')).filter(name =>
+            /^[0-9a-f]{32}\.txt$/.test(name),
+        );
+
+        expect(keyFiles).toHaveLength(1);
+        const path = `/${keyFiles[0] ?? ''}`;
+        // All routes, not only those after the files: guards against a future pre-filesystem rewrite.
+        const rewrites = (routes as (EvaluatedRoute & { dest?: string })[]).filter(
+            route =>
+                route.dest !== undefined &&
+                route.src !== undefined &&
+                new RegExp(route.src).test(path),
+        );
+
+        expect(request(path, PROD)).toEqual({
+            status: 200,
+            headers: expect.not.objectContaining({ 'X-Robots-Tag': expect.anything() }) as Record<
+                string,
+                string
+            >,
+        });
+        expect(rewrites).toEqual([]);
+    });
+});

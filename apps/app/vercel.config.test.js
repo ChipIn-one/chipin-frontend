@@ -824,6 +824,13 @@ describe('Vercel headers by host (04-4a2)', () => {
         expect(resolveHeaders(host, path)['X-Robots-Tag']).toBe('noindex, nofollow');
     });
 
+    // #499: the app stays out of search indexes on every host, also where a header is lost.
+    test('the app shell carries <meta name="robots" content="noindex, nofollow">', () => {
+        expect(readFileSync(resolve(import.meta.dirname, 'index.html'), 'utf8')).toContain(
+            '<meta name="robots" content="noindex, nofollow"',
+        );
+    });
+
     test.each([...APP_HOSTS, ...PREVIEW_HOSTS])(
         'serves /sw.js on %s with Cache-Control: no-cache',
         host => {
