@@ -1,13 +1,7 @@
-/*
- * The picker stays level with the bottom of the name input, also while its error shows below:
- * label line 20px + label gap 8px + (40px size-3 input - 44px DS IconButton) = 24px.
- */
-.coverPicker {
-    flex: none;
-    margin-top: calc(
-        var(--cp-space-5) - var(--cp-space-1) + var(--cp-space-2) + var(--cp-space-7) -
-            var(--cp-touch-target)
-    );
+.description {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
 }
 
 /* Doubled to beat the Radix Button width (app CSS loads before Radix). */

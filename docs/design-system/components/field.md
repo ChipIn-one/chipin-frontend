@@ -1,16 +1,16 @@
-# Field family: Field, TextField, TextArea, SearchField, AmountField, PhotoField
+# Field family: Field, TextField, TextArea, SearchField, AmountField, DateField, PhotoField
 
-`import { AmountField, Field, PhotoField, SearchField, TextArea, TextField } from 'basics/field';`
+`import { AmountField, DateField, Field, PhotoField, SearchField, TextArea, TextField } from 'basics/field';`
 (named exports; also `FieldBox`, `FIELD_INPUT_CLASS`, `useFieldError`; types `AmountFieldProps`,
-`FieldControlProps`, `FieldErrorOptions`, `FieldProps`, `FieldSize`, `PhotoFieldProps`,
+`DateFieldProps`, `FieldControlProps`, `FieldErrorOptions`, `FieldProps`, `FieldSize`, `PhotoFieldProps`,
 `SearchFieldProps`, `TextAreaProps`, `TextFieldProps`).
 
 ## Purpose
 
 One field family for every input (ChipIn-one/chipin-frontend#1009, Comp-Inputs board "Field:
-states", "AmountField", "SearchField"; Comp-Overlays board "PhotoField: states"): the label above
-(never floating), a 48 control, the hint, counter or error below, and a visible invalid state.
-`DateField` comes in phase B of #1009; `SegmentedControl` belongs to the family
+states", "AmountField", "SearchField"; Comp-Overlays board "PhotoField: states"; Platforms board
+"f3. DatePicker sheet"): the label above (never floating), a 48 control, the hint, counter or
+error below, and a visible invalid state. `SegmentedControl` belongs to the family
 ([card](segmented-control.md)).
 
 ## When to use
@@ -20,10 +20,10 @@ states", "AmountField", "SearchField"; Comp-Overlays board "PhotoField: states")
 - `AmountField`: every new money input. `variant="hero"` for the amount of a form (Add expense,
   Settle up), `variant="inline"` for split rows. The legacy [AmountInput](amount-input.md) stays
   only for Settle up until #1010 moves it here.
+- `DateField`: a day (the business date of an expense); never the browser date input.
 - `PhotoField`: the group cover at the top of the create-group and group edit forms.
 - `Field` + `FieldBox`: a custom control that needs the same label, hint and error.
-- Not for picking from a list: [PickerRow](picker-row.md) or [Select](select.md). Not for
-  existing free-text forms on [TextInput](text-input.md) until they move.
+- Not for picking from a list: [PickerRow](picker-row.md) or [Select](select.md).
 
 ## Props
 
@@ -66,6 +66,12 @@ label), `value`, `onValueChange`, `onClear`, `clearLabel` (default "Clear search
 | `renderAmount`                                                      | `(money: Money) => ReactNode` | with `max`                             | Renders the limit and the remaining amount through `Amount`                          |
 | `hint`, `error`, `isSubmitAttempted`, `isErrorVisible`, `errorLive` |                               |                                        | As `TextField`; the over-limit error and the remaining hint come first               |
 
+`DateField`: `label` (string; also the Sheet title), `value` (`Date | null`, the time is
+ignored), `onValueChange(day)` (the picked day at local midnight; the caller keeps its time of
+day), `min` and `max` (inclusive; days outside are `aria-disabled`, the chips disabled),
+`placeholder`, `hint`, `error`, `isSubmitAttempted`, `isErrorVisible`, `isDisabled`,
+`className`.
+
 `PhotoField`: `label`, `previewUrl`, `previewAlt` (translated), `isUploading`, `progress` (0-100),
 `error` (an upload error from outside), `isDisabled`, `ratio` (default `GROUP_COVER_RATIO`, 16:7),
 `onFileSelect(file)` (only a file that passed `validateImageFile`: JPEG, PNG or WebP up to 5 MB,
@@ -91,15 +97,24 @@ isTouched, markTouched }`; call `markTouched` from `onBlur`.
   a 16 alert icon; it replaces the hint, the counter stays. A hero amount turns danger too.
 - Disabled: `--cp-surface-muted` fill and muted text. Read-only: a dashed border, no fill.
 - Timing (#1025): never on open. An error shows after the field was blurred once or the form was
-  submitted (`isSubmitAttempted`). Exceptions: `AmountField` over `max` (the limit is known, so
-  it shows as you type), and a caller that passes `isErrorVisible` (Add expense keeps its
-  EXP-064 blocker visible while save is disabled, in a polite region).
+  submitted (`isSubmitAttempted`). Exception: `AmountField` over `max` (the limit is known, so
+  it shows as you type). Add expense (EXP-064) keeps its primary enabled: a press with a blocker
+  sets `isSubmitAttempted`, and the amount error mounts as an alert under the field.
+- AmountField with `max`: the field holds currency minor units, so an amount less than one minor
+  unit from `max` counts as `max` (a 3.3350 USD debt takes 3.34 with no error and no remaining
+  hint); the remaining hint shows only while at least one minor unit remains. A lone "." or ","
+  is taken only in a currency with fraction digits (not JPY).
 - SearchField: empty, typing, with clear (the 44 clear button shows only with text; clearing
   keeps the focus in the box).
 - AmountField: empty (placeholder `0.00` with the locale separator), filled, invalid, disabled;
   the font steps 40/48 up to 8 characters, 32/40 for 9-12, 24/32 from 13 (`data-font-step`),
   never an ellipsis; at most 10 integer digits. The chip is min 88 x 40 with a 48 hit, 12 from
   the amount; the amount is `flex: 1; min-width: 0`, so it never runs under the chip.
+- DateField: the 48 box with a calendar icon shows "Today", "Yesterday" or the date (`Intl`,
+  day, short month, year); a press opens the Sheet (a Dialog from `sm`): Today and Yesterday
+  chips, the month in title-3 with previous and next, the Monday-first grid of 44 targets. The
+  picked day has an accent fill, today an accent ring. Picking a day or a chip sets the value and
+  closes the Sheet (no Done); the error timing counts a closed Sheet as a blur.
 - PhotoField: empty (dashed box, camera tile, "Add photo", the limits caption; the whole box is
   the file input), uploaded (16:7 preview filled, Change and Remove under it), uploading (the
   preview dimmed, progress with percent, no actions), error (a wrong type or size, or `error`:
@@ -115,12 +130,19 @@ isTouched, markTouched }`; call `markTouched` from `onBlur`.
 - AmountField: `type="text"`, `inputmode="decimal"`, "." and "," both work, the value shows the
   locale separator; the chip is a button named "Currency: USD, change"
   (`common:field.amount.currency`).
+- DateField: the trigger is a button named by the label and the shown value; the calendar is an
+  APG grid (`role="grid"`, labelled by the month): one day in the tab order, the focus starts on
+  the picked day (else today); arrows move by a day or a week, Home and End to the week's ends,
+  Page Up / Page Down by a month (with Shift by a year), Enter or Space picks. The picked day's
+  cell has `aria-selected="true"`, today's button `aria-current="date"`; each day is named by its
+  full date. Month and weekday names come from `Intl` in the interface language.
 - The SearchField clear button and the PhotoField actions are native buttons with translated
   names. The PhotoField file input takes the label and "Add photo" as its name.
 - i18n (`common:field.*`): `clearSearch`, `amount.currency`, `amount.overMax` ("Can't be more
   than {amount}"), `amount.remaining` ("Remaining after this: {amount}"), `photo.add`,
   `photo.hint`, `photo.change`, `photo.remove`, `photo.retry`, `photo.uploading`,
-  `photo.progress`, `photo.progressLabel`, `photo.errors.*`. Labels, hints and errors are passed
+  `photo.progress`, `photo.progressLabel`, `photo.errors.*`, `date.today`, `date.yesterday`,
+  `date.previousMonth`, `date.nextMonth`. Labels, hints and errors are passed
   translated.
 
 ## Platform mapping
@@ -131,6 +153,7 @@ isTouched, markTouched }`; call `markTouched` from `onBlur`.
 | TextArea         | Filled text field, multi-line                       | Text view, label above                 | `TextField(maxLines: null)` + `InputDecoration`      |
 | SearchField      | Search bar                                          | Search field                           | `SearchBar`                                          |
 | AmountField      | custom (outlined text field + trailing assist chip) | custom (amount + currency button)      | `TextField` (decimal keyboard) + suffix `ActionChip` |
+| DateField        | Date picker; custom placement: calendar in a sheet  | custom (calendar in a sheet)           | `CalendarDatePicker` in `showModalBottomSheet`       |
 | PhotoField       | Image picker field                                  | PhotosPicker / camera                  | `image_picker`                                       |
 
 The PWA opens the OS chooser from the file input; ChipIn draws no chooser of its own.

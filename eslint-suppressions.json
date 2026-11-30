@@ -165,11 +165,6 @@
       "count": 1
     }
   },
-  "apps/app/src/features/add-expense/components/expense-details-section/components/expense-date-field/ExpenseDateField.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/features/add-expense/components/expense-split-card/ExpenseSplitCard.tsx": {
     "import-x/no-default-export": {
       "count": 1

@@ -20,8 +20,6 @@ import OwedStatusText from './OwedStatusText';
 import { PageLoader } from './PageLoader';
 import { RadioCards, type RadioCardsItem } from './radio-cards';
 import { RelativeTime } from './RelativeTime';
-import { TextArea, type TextAreaValueState } from './text-area';
-import { TextInput, type TextInputValueState } from './text-input';
 import { UserAvatar } from './UserAvatar';
 
 export {
@@ -46,9 +44,5 @@ export {
     RadioCards,
     type RadioCardsItem,
     RelativeTime,
-    TextArea,
-    type TextAreaValueState,
-    TextInput,
-    type TextInputValueState,
     UserAvatar,
 };

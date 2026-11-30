@@ -10,7 +10,7 @@ import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 
 import { useGroupCoverDraft } from '../../internal';
-import { GroupCoverField, GroupCoverPickerControl } from '../group-cover-field';
+import { GroupCoverField } from '../group-cover-field';
 import { GroupDetailsFields } from '../group-details-fields';
 
 interface Props {
@@ -30,10 +30,10 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
     const [inputDescription, setInputDescription] = useState(editedGroup.description ?? '');
     const {
         coverPreviewUrl,
-        coverValidationError,
         selectedCoverFile,
         uploadProgress,
-        onCoverChange,
+        selectCoverFile,
+        clearCoverFile,
         setUploadProgress,
     } = useGroupCoverDraft(isSaving);
     const isDirty =
@@ -94,13 +94,6 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
     };
 
     const coverUrl = coverPreviewUrl ?? editedGroup.coverUrl;
-    const coverPicker = (
-        <GroupCoverPickerControl
-            isOverlay={Boolean(coverUrl)}
-            isSaving={isSaving}
-            onCoverChange={onCoverChange}
-        />
-    );
 
     return (
         <>
@@ -108,14 +101,15 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                 <Flex direction="column" gap="4">
                     <GroupCoverField
                         coverUrl={coverUrl}
-                        coverValidationError={coverValidationError}
+                        isSaving={isSaving}
                         isUploadingCover={isUploadingCover}
-                        pickerControl={coverPicker}
                         uploadProgress={uploadProgress}
+                        onFileSelect={selectCoverFile}
+                        // A picked file can be dropped; the API has no delete for a saved cover.
+                        onRemove={selectedCoverFile ? clearCoverFile : undefined}
                     />
 
                     <GroupDetailsFields
-                        coverPicker={coverUrl ? undefined : coverPicker}
                         description={inputDescription}
                         isSaving={isSaving}
                         name={inputName}
@@ -129,7 +123,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                 primary={
                     <Button
                         variant="primary"
-                        disabled={!inputName.trim() || coverValidationError !== null || isSaving}
+                        disabled={!inputName.trim() || isSaving}
                         loading={isSaving}
                         onClick={onClickSave}
                     >

@@ -1,80 +1,56 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Flex, Text } from '@radix-ui/themes';
-import type { CSSProperties, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { GROUP_COVER_RATIO } from 'constants/groupCover';
-import type { ImageFileValidationError } from 'helpers/imageFile';
+import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
+import { useRequiresOnline } from 'hooks/useRequiresOnline';
 
-import { Banner } from 'basics/banner';
-import { Image } from 'basics/Image';
-import { ProgressBar } from 'basics/progress-bar/ProgressBar';
+import { PhotoField } from 'basics/field';
 
 import styles from './GroupCoverField.module.css';
 
-// The ratio constant reaches the module as a local custom property (one source with the group page).
-const COVER_RATIO_STYLE: CSSProperties & Record<'--_cover-ratio', string> = {
-    '--_cover-ratio': String(GROUP_COVER_RATIO),
-};
-
 interface Props {
+    /** The picked file's preview, else the saved cover; none: the empty field. */
     coverUrl?: string | null;
-    coverValidationError: ImageFileValidationError | null;
+    isSaving: boolean;
     isUploadingCover: boolean;
-    pickerControl?: ReactNode;
     uploadProgress: number;
+    onFileSelect: (file: File) => void;
+    /** Shown only while a picked file can be dropped (there is no API to delete a saved cover). */
+    onRemove?: () => void;
 }
 
+/**
+ * The group cover at the top of New group and Edit group (#1009, Comp-Overlays "PhotoField"):
+ * empty, uploaded (Change, Remove), uploading (percent) and error. A cover upload is never done
+ * offline (§2.9, NET-006): blocked, the field is disabled and says why.
+ */
 const GroupCoverField = ({
     coverUrl,
-    coverValidationError,
+    isSaving,
     isUploadingCover,
-    pickerControl,
     uploadProgress,
+    onFileSelect,
+    onRemove,
 }: Props) => {
     const { t } = useTranslation('group');
-
-    if (!coverUrl && !coverValidationError && !isUploadingCover) {
-        return null;
-    }
+    const isBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupCover);
 
     return (
-        <Flex direction="column" gap="2">
-            {coverUrl && (
-                <div className={styles.preview} style={COVER_RATIO_STYLE}>
-                    <Image
-                        className={styles.image}
-                        src={coverUrl}
-                        alt={t('modal.cover.previewLabel')}
-                        width="100%"
-                        height="100%"
-                    />
-                    {pickerControl}
-                </div>
-            )}
-
-            {coverValidationError && (
-                <Banner variant="danger">{t(`modal.cover.errors.${coverValidationError}`)}</Banner>
-            )}
-
-            {isUploadingCover && (
-                <Flex direction="column" gap="2">
-                    <Flex justify="between" align="center">
-                        <Text size="2" weight="medium">
-                            {t('modal.cover.uploading')}
-                        </Text>
-                        <Text size="2" color={PROP_COLOR.neutral}>
-                            {t('modal.cover.progress', { progress: uploadProgress })}
-                        </Text>
-                    </Flex>
-                    <ProgressBar
-                        value={uploadProgress}
-                        size="3"
-                        aria-label={t('modal.cover.progressLabel')}
-                    />
-                </Flex>
-            )}
-        </Flex>
+        <div
+            className={styles.root}
+            data-online-only={isBlocked ? ONLINE_ONLY_ACTIONS.groupCover : undefined}
+        >
+            <PhotoField
+                label={t('modal.cover.label')}
+                previewUrl={coverUrl}
+                previewAlt={t('modal.cover.previewLabel')}
+                isUploading={isUploadingCover}
+                progress={uploadProgress}
+                isDisabled={isSaving || isBlocked}
+                onFileSelect={onFileSelect}
+                onRemove={onRemove}
+            />
+            {isBlocked && <p className={styles.offlineNote}>{t('common:outbox.onlineRequired')}</p>}
+        </div>
     );
 };
 

@@ -12,7 +12,7 @@ import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 
 import { useGroupCoverDraft } from '../../internal';
-import { GroupCoverField, GroupCoverPickerControl } from '../group-cover-field';
+import { GroupCoverField } from '../group-cover-field';
 import { GroupDetailsFields } from '../group-details-fields';
 
 interface Props {
@@ -33,10 +33,10 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const isGroupCreated = Boolean(createdGroupForRetry);
     const {
         coverPreviewUrl,
-        coverValidationError,
         selectedCoverFile,
         uploadProgress,
-        onCoverChange,
+        selectCoverFile,
+        clearCoverFile,
         setUploadProgress,
     } = useGroupCoverDraft(isSaving);
     const isDirty =
@@ -102,28 +102,20 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         });
     };
 
-    const coverPicker = (
-        <GroupCoverPickerControl
-            isOverlay={Boolean(coverPreviewUrl)}
-            isSaving={isSaving}
-            onCoverChange={onCoverChange}
-        />
-    );
-
     return (
         <>
             <OverlayScroll>
                 <Flex direction="column" gap="4">
                     <GroupCoverField
                         coverUrl={coverPreviewUrl}
-                        coverValidationError={coverValidationError}
+                        isSaving={isSaving}
                         isUploadingCover={isUploadingCover}
-                        pickerControl={coverPicker}
                         uploadProgress={uploadProgress}
+                        onFileSelect={selectCoverFile}
+                        onRemove={clearCoverFile}
                     />
 
                     <GroupDetailsFields
-                        coverPicker={coverPreviewUrl ? undefined : coverPicker}
                         description={inputDescription}
                         isDescriptionCollapsible
                         isSaving={isSaving || isGroupCreated}
@@ -138,7 +130,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                 primary={
                     <Button
                         variant="primary"
-                        disabled={!inputName.trim() || coverValidationError !== null || isSaving}
+                        disabled={!inputName.trim() || isSaving}
                         loading={isSaving}
                         onClick={onClickSave}
                     >
