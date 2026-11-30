@@ -2,7 +2,7 @@
 // open `Release QA <sha>` Issue of the promoted SHA and closes it as completed (chipin-frontend#1045). No open QA Issue
 // (a NO_MANUAL_QA_REQUIRED round, or one already closed) is a notice; duplicates or ambiguous markers fail the job.
 // The GitHub transport is injected; scripts/release-qa-close.mjs wires the real one.
-import { REPOSITORY, assertFullSha, qaMarkerShas } from './core.mjs';
+import { RELEASE_OWNER, REPOSITORY, assertFullSha, qaMarkerShas } from './core.mjs';
 
 const REPO_PATH = `/repos/${REPOSITORY}`;
 const RELEASE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -37,12 +37,18 @@ export function formatCloseComment({ sha, tag, runUrl }) {
     return `Promoted to Production as ${tag} (${sha}).\nRelease run: ${runUrl}\n${closedMarker(sha, tag)}\n`;
 }
 
-// The open QA Issue of `sha`: titled exactly `Release QA <sha>` with exactly one marker for that SHA.
+// The open QA Issue of `sha`: titled exactly `Release QA <sha>` with exactly one marker for that SHA, and assigned to
+// the owner. The repository is public: an outside user can copy the title and marker but cannot assign anyone, and the
+// prepare run always assigns the owner, so an unassigned decoy is never commented on, closed or counted as a duplicate.
 export function findOpenQaIssue(issues, sha) {
     assertFullSha(sha);
     const matches = [];
     for (const issue of issues) {
         if (issue.pull_request) continue;
+        const ownerAssigned = (issue.assignees ?? []).some(
+            assignee => (assignee?.login ?? '').toLowerCase() === RELEASE_OWNER,
+        );
+        if (!ownerAssigned) continue;
         const shas = qaMarkerShas(issue.body);
         const titled = issue.title === `Release QA ${sha}`;
         if (shas.length > 1 && (titled || shas.includes(sha)))
@@ -90,12 +96,8 @@ export function closeQaIssue({ api, inputs, log = () => {} }) {
                         return true;
                     });
             })
-            .then(commented => {
-                if (issue.state === 'closed') {
-                    log(`QA Issue #${issue.number} is already closed.`);
-                    return { action: 'DONE', issue: issue.number, commented, closed: false };
-                }
-                return api
+            .then(commented =>
+                api
                     .request(`${REPO_PATH}/issues/${issue.number}`, {
                         method: 'PATCH',
                         body: { state: 'closed', state_reason: 'completed' },
@@ -103,7 +105,7 @@ export function closeQaIssue({ api, inputs, log = () => {} }) {
                     .then(() => {
                         log(`Closed QA Issue #${issue.number} as completed.`);
                         return { action: 'DONE', issue: issue.number, commented, closed: true };
-                    });
-            });
+                    }),
+            );
     });
 }

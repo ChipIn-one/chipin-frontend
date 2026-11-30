@@ -30,6 +30,7 @@ const qaIssue = (number, { sha = SHA, title = `Release QA ${sha}`, body, ...rest
     number,
     title,
     state: 'open',
+    assignees: [{ login: 'syllik' }],
     body: body ?? `${marker(sha)}\n## Problem\n`,
     ...rest,
 });
@@ -189,11 +190,15 @@ test('a comment with another tag does not count as this release comment', () => 
     });
 });
 
-test('an already closed Issue is not closed again', () => {
-    const api = fakeApi({ issues: [qaIssue(50, { state: 'closed' })] });
+test('an Issue not assigned to the owner is a decoy: never matched, never a duplicate', () => {
+    const decoy = qaIssue(90, { assignees: [] });
+    const other = qaIssue(91, { assignees: [{ login: 'outsider' }] });
+    expect(findOpenQaIssue([decoy, other], SHA)).toBeNull();
+    expect(findOpenQaIssue([decoy, qaIssue(50), other], SHA)?.number).toBe(50);
+    const api = fakeApi({ issues: [decoy] });
     return closeQaIssue({ api, inputs: readCloseInputs(ENV) }).then(result => {
-        expect(result).toEqual({ action: 'DONE', issue: 50, commented: true, closed: false });
-        expect(writes(api).map(call => call.method)).toEqual(['POST']);
+        expect(result.action).toBe('NONE');
+        expect(writes(api)).toEqual([]);
     });
 });
 
