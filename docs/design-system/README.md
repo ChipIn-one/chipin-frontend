@@ -19,19 +19,20 @@ Each layer uses only the layer below it. Docs never name a value that is not in
 
 ## Files
 
-| File                                           | What it holds                                                         |
-| ---------------------------------------------- | --------------------------------------------------------------------- |
-| [principles.md](principles.md)                 | The seven product principles                                          |
-| [patterns/hierarchy.md](patterns/hierarchy.md) | Visibility scale, one screen = one task, navigation, audit list       |
-| [patterns/money.md](patterns/money.md)         | Amounts, debt colors and direction, one key amount, amount input      |
-| [patterns/groups.md](patterns/groups.md)       | Avatars, `UsersRow`, role badge, group card order, interactive cards  |
-| [patterns/states.md](patterns/states.md)       | Loading, empty, error and offline states; when to toast               |
-| [patterns/forms.md](patterns/forms.md)         | Field set, labels and errors, buttons, modals, destructive confirms   |
-| [tokens.md](tokens.md)                         | How to read and add tokens, what is forbidden and which check bans it |
-| [components.md](components.md)                 | Registry of every basic and ChipIn component                          |
-| [components/](components/)                     | Cards for ChipIn-specific components (props, states, a11y, example)   |
-| [process.md](process.md)                       | Adding or changing a component, UI PR checklist, rule changes         |
-| [screens.md](screens.md)                       | Every screen, modal and state, how to reach it, user flows (manifest) |
+| File                                           | What it holds                                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------------------------ |
+| [principles.md](principles.md)                 | The seven product principles                                                   |
+| [patterns/hierarchy.md](patterns/hierarchy.md) | Visibility scale, one screen = one task, navigation, audit list                |
+| [patterns/money.md](patterns/money.md)         | Amounts, debt colors and direction, one key amount, amount input               |
+| [patterns/groups.md](patterns/groups.md)       | Avatars, `UsersRow`, role badge, group card order, interactive cards           |
+| [patterns/states.md](patterns/states.md)       | Loading, empty, error and offline states; when to toast                        |
+| [patterns/forms.md](patterns/forms.md)         | Field set, labels and errors, buttons, modals, destructive confirms            |
+| [tokens.md](tokens.md)                         | How to read and add tokens, what is forbidden and which check bans it          |
+| [components.md](components.md)                 | Registry of every basic and ChipIn component                                   |
+| [illustrations.md](illustrations.md)           | Mascot cast, where art goes, sizes, backgrounds, color roles, files and export |
+| [components/](components/)                     | Cards for ChipIn-specific components (props, states, a11y, example)            |
+| [process.md](process.md)                       | Adding or changing a component, UI PR checklist, rule changes                  |
+| [screens.md](screens.md)                       | Every screen, modal and state, how to reach it, user flows (manifest)          |
 
 ## Design artifacts
 
@@ -50,6 +51,8 @@ _Design artifacts_ section lists every design artifact and which one is current;
 - A screen or block that loads data, or a toast: [patterns/states.md](patterns/states.md).
 - A form, a modal or a destructive action: [patterns/forms.md](patterns/forms.md).
 - A color, spacing, radius, font, shadow or z-index: [tokens.md](tokens.md).
+- Adding or changing an illustration, mascot art or a default group cover:
+  [illustrations.md](illustrations.md).
 - A new component, or you need one: [components.md](components.md) first; reuse before you create.
 - A new route, page, modal or reachable state: add its rows to [screens.md](screens.md) and
   [screens.manifest.json](screens.manifest.json).
