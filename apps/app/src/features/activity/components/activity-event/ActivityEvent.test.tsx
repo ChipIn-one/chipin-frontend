@@ -10,7 +10,10 @@ import { ActivityEvent } from './ActivityEvent';
 
 vi.mock('basics', () => ({
     RelativeTime: () => <time />,
-    UserAvatar: () => <span />,
+}));
+
+vi.mock('basics/avatar', () => ({
+    Avatar: () => <span />,
 }));
 
 vi.mock('react-i18next', () => ({

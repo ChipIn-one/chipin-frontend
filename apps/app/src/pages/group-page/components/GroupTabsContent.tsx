@@ -11,12 +11,12 @@ import { useGroupInvite } from 'hooks/pwaHooks';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 
+import { AvatarStack } from 'basics/avatar';
 import { Button, IconButton } from 'basics/buttons';
 import { NoGroupExpensesEmptyState } from 'basics/empty-states';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 import { ActivityFeedSkeleton } from 'components/skeletons';
-import { UsersRow } from 'components/UsersRow';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
 import GroupInviteEmptyState from './GroupInviteEmptyState';
@@ -68,7 +68,7 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity }: Props) => {
             <Tabs.Root value={activeTab} onValueChange={setActiveTab}>
                 <Flex align="center" justify="between" gap="3" wrap="wrap" mb="4">
                     <Flex align="center" gap="2">
-                        <UsersRow members={members} max={5} size="2" />
+                        <AvatarStack people={members} max={4} />
                         <IconButton
                             variant="neutral-soft"
                             aria-label={t('common:buttons.invitePeople')}
@@ -163,4 +163,4 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity }: Props) => {
     );
 };
 
-export default GroupTabsContent;
+export { GroupTabsContent };

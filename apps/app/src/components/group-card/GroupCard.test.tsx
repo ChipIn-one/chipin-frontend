@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -82,13 +82,15 @@ const renderCard = (model: GroupCardViewModel = createModel(), isSelected = fals
         </MemoryRouter>,
     );
 
-test('uses the group cover only for the avatar', () => {
+test('uses the group cover only for the avatar, decorative next to the visible name', async () => {
     const { container } = renderCard();
 
-    return screen.findByRole('img', { name: group.name }).then(avatar => {
-        expect(avatar).toHaveProperty('src', group.coverUrl);
-        expect(container.querySelectorAll(`img[src="${group.coverUrl}"]`)).toHaveLength(1);
-    });
+    await waitFor(() =>
+        expect(container.querySelectorAll(`img[src="${group.coverUrl}"]`)).toHaveLength(1),
+    );
+    // #1013: the name is the card text, so the cover adds no second name to the link.
+    expect(screen.queryByRole('img', { name: group.name })).toBeNull();
+    expect(container.querySelector(`img[src="${group.coverUrl}"]`)?.getAttribute('alt')).toBe('');
 });
 
 test('shows the same dense selection outline for the card', () => {

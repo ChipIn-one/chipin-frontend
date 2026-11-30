@@ -13,9 +13,9 @@ colour appears only on the viewer's own debt, always with its words.
 
 | Recipe          | Leading              | Title          | Trailing                                                           | Used by                                                       |
 | --------------- | -------------------- | -------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `GroupRow`      | `GroupAvatar` 40     | group name     | the viewer's balance with words, or `trailing`                     | not yet (dashboard `GroupCard` moves in a later screen Issue) |
-| `MemberRow`     | `UserAvatar` 40      | display name   | the viewer's balance, or `trailing` (a button); neutral Owner, You | group members, balances and settings tabs                     |
-| `FriendRow`     | `UserAvatar` 40      | display name   | the viewer's balance with words, then `actions`                    | friends page (per currency, settled up)                       |
+| `GroupRow`      | group `Avatar` 40    | group name     | the viewer's balance with words, or `trailing`                     | not yet (dashboard `GroupCard` moves in a later screen Issue) |
+| `MemberRow`     | `Avatar` 40          | display name   | the viewer's balance, or `trailing` (a button); neutral Owner, You | group members, balances and settings tabs                     |
+| `FriendRow`     | `Avatar` 40          | display name   | the viewer's balance with words, then `actions`                    | friends page (per currency, settled up)                       |
 | `ExpenseRow`    | category tile 40     | expense title  | the viewer's share ("You lent", "You borrowed"), or the total      | not yet (the group feed moves in a later screen Issue)        |
 | `SettlementRow` | neutral swap tile 40 | "You paid Sam" | the amount in text colours with the word "payment"                 | not yet (activity)                                            |
 

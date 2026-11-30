@@ -44,7 +44,7 @@ Source: [`basics/split-editor/SplitEditor.tsx`](../../../apps/app/src/basics/spl
 
 | Prop          | Type                                                              | Description                                                    |
 | ------------- | ----------------------------------------------------------------- | -------------------------------------------------------------- |
-| `avatar`      | `ReactNode`                                                       | A decorative `UserAvatar size="3"`                             |
+| `avatar`      | `ReactNode`                                                       | A decorative [`Avatar`](avatar.md) 40                          |
 | `name`        | `string`                                                          | The row title                                                  |
 | `description` | `ReactNode`                                                       | "You" under the viewer's name                                  |
 | `share`       | `ReactNode`                                                       | The computed share, an `Amount` with the code (not in Amounts) |
@@ -125,7 +125,7 @@ import { SplitEditor, SplitEditorRow, SplitProgress } from 'basics/split-editor'
     }
 >
     <SplitEditorRow
-        avatar={<UserAvatar user={member} size="3" decorative />}
+        avatar={<Avatar name={member.displayName} src={member.picture} seed={member.id} decorative />}
         name={member.displayName}
         share={<Amount value={share} tokenCode={currency} precision={precision} />}
         include={{ checked, onCheckedChange, label: includeLabel }}

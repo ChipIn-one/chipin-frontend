@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { legacyAmountFromMoney } from 'entities/balance';
 
-import { Amount, UserAvatar } from 'basics';
+import { Amount } from 'basics';
+import { Avatar } from 'basics/avatar';
 import { Button } from 'basics/buttons';
 import { List, ListRow, RowAmount, RowValue } from 'basics/list';
 
@@ -55,7 +56,14 @@ const DebtSection = ({ debts, isExpanded, isUserOwing, onToggle, onSelect }: Pro
                     <ListRow
                         key={`${debt.user.id}-${debt.balance.net.currency}`}
                         as="button"
-                        leading={<UserAvatar user={debt.user} size="3" decorative />}
+                        leading={
+                            <Avatar
+                                name={debt.user.displayName}
+                                src={debt.user.picture}
+                                seed={debt.user.id}
+                                decorative
+                            />
+                        }
                         title={debt.user.displayName}
                         trailing={
                             <>

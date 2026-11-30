@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
@@ -6,7 +6,7 @@ import { useAuthStore } from 'store/authStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { seedGroupsList } from 'test/groupsList';
 
-import ExpenseGroupSearchSelect from './ExpenseGroupSearchSelect';
+import { ExpenseGroupSearchSelect } from './ExpenseGroupSearchSelect';
 
 const group = {
     id: 'group-1',
@@ -56,10 +56,12 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-test('shows the selected group cover as its avatar', () => {
-    render(<ExpenseGroupSearchSelect />);
+test('shows the selected group cover as its avatar, decorative next to the name', async () => {
+    const { container } = render(<ExpenseGroupSearchSelect />);
 
-    return screen.findByRole('img', { name: group.name }).then(avatar => {
-        expect(avatar).toHaveProperty('src', group.coverUrl);
-    });
+    await waitFor(() =>
+        expect(container.querySelector('img')?.getAttribute('src')).toBe(group.coverUrl),
+    );
+    expect(screen.getByText(group.name)).toBeTruthy();
+    expect(screen.queryByRole('img', { name: group.name })).toBeNull();
 });

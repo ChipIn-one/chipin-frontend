@@ -9,30 +9,35 @@ import { EventActorInlineAvatar, EventIcon } from './EventIcon';
 
 import styles from './EventIcon.module.css';
 
-vi.mock('basics', () => ({
-    UserAvatar: ({
+vi.mock('basics/avatar', () => ({
+    Avatar: ({
         className,
-        user,
+        name,
+        src,
+        size,
         decorative,
         alt,
         'data-testid': testId,
     }: {
         className?: string;
-        user?: { displayName: string; picture?: string | null };
+        name?: string;
+        src?: string | null;
+        size?: number;
         decorative?: boolean;
         alt?: string;
         'data-testid'?: string;
     }) => (
-        // The `UserAvatar` contract: a named image by default, hidden when decorative.
+        // The `Avatar` contract: a named image by default, hidden when decorative.
         <span
             className={className}
-            data-picture={user?.picture ?? ''}
+            data-picture={src ?? ''}
+            data-size={size}
             data-testid={testId}
             role={decorative ? undefined : 'img'}
             aria-hidden={decorative || undefined}
-            aria-label={decorative ? undefined : (alt ?? user?.displayName)}
+            aria-label={decorative ? undefined : (alt ?? name)}
         >
-            {user?.displayName.charAt(0)}
+            {name?.slice(0, 2).toUpperCase()}
         </span>
     ),
 }));
@@ -88,7 +93,7 @@ test('uses the standard actor fallback when the actor has no image', () => {
         },
     });
 
-    expect(screen.getByTestId('activity-actor-avatar').textContent).toBe('M');
+    expect(screen.getByTestId('activity-actor-avatar').textContent).toBe('MI');
 });
 
 test('does not render an actor badge for a system or no-actor event', () => {
@@ -113,9 +118,10 @@ test('does not render the actor badge for compact activity consumers', () => {
 test('renders the actor badge at 24px with reduced icon overlap', () => {
     renderIcon(eventWithActor);
 
-    // The 24px size and the -7px offsets live in EventIcon.module.css (jsdom applies no CSS Modules).
+    // The -7px offsets live in EventIcon.module.css (jsdom applies no CSS Modules).
     const actorAvatar = screen.getByTestId('activity-actor-avatar');
 
+    expect(actorAvatar.dataset.size).toBe('24');
     expect(actorAvatar.className).toContain(styles.actorAvatar);
     expect(actorAvatar.parentElement?.className).toContain(styles.root);
 });
@@ -148,7 +154,7 @@ test('hides the existing inline actor avatar in the full activity feed', () => {
 test('keeps the existing inline actor avatar in compact activity consumers', () => {
     render(<EventActorInlineAvatar event={eventWithActor} />);
 
-    expect(screen.getByTestId('activity-inline-actor-avatar').textContent).toBe('M');
+    expect(screen.getByTestId('activity-inline-actor-avatar').textContent).toBe('MI');
 });
 
 test('names the inline actor avatar when the event text does not identify the actor', () => {

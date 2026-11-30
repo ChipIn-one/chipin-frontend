@@ -3,13 +3,15 @@ import { Badge } from '@radix-ui/themes';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Avatar } from 'basics/avatar';
 import { GroupRoleBadge } from 'basics/GroupRoleBadge';
-import { UserAvatar } from 'basics/UserAvatar';
 
 import { OwnDebtAmount } from './OwnDebtAmount';
 import { RecipeRow, type RecipeTargetOrControls } from './RecipeRow';
 
 interface MemberRowUser {
+    /** Seeds the initials colour; the name seeds it without an id. */
+    id?: string;
     displayName: string;
     picture?: string | null;
 }
@@ -55,7 +57,9 @@ const MemberRow = ({
     return (
         <RecipeRow
             {...target}
-            leading={<UserAvatar user={user} size="3" decorative />}
+            leading={
+                <Avatar name={user.displayName} src={user.picture} seed={user.id} decorative />
+            }
             title={user.displayName}
             titleAddon={badges}
             description={description}

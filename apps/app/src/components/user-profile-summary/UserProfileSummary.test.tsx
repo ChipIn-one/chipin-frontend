@@ -23,11 +23,12 @@ test('shows the current user identity', () => {
 
     expect(screen.getByText('Alex')).toBeTruthy();
     expect(screen.getByText('user@example.com')).toBeTruthy();
-    expect(container.querySelector('.rt-AvatarRoot')?.classList.contains('rt-r-size-5')).toBe(true);
+    // Hero 64 by default (#1013).
+    expect(container.querySelector('[data-kind]')?.getAttribute('data-size')).toBe('64');
 });
 
 test('uses the requested avatar size', () => {
-    const { container } = render(<UserProfileSummary user={user} avatarSize="4" />);
+    const { container } = render(<UserProfileSummary user={user} avatarSize={40} />);
 
-    expect(container.querySelector('.rt-AvatarRoot')?.classList.contains('rt-r-size-4')).toBe(true);
+    expect(container.querySelector('[data-kind]')?.getAttribute('data-size')).toBe('40');
 });

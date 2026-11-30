@@ -167,8 +167,10 @@
     },
     "members": {
         "overflow": "+{{count}}",
-        "overflowLabel_one": "{{count}} more member",
-        "overflowLabel_other": "{{count}} more members"
+        "namesSeparator": ", ",
+        "stackLabel": "{{names}}",
+        "stackLabelMore_one": "{{names}} and {{count}} more",
+        "stackLabelMore_other": "{{names}} and {{count}} more"
     },
     "roles": {
         "owner": "Owner"

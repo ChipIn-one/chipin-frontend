@@ -7,9 +7,9 @@ import { ROUTES } from 'constants/routes';
 import type { GroupCardViewModel } from 'store/groupsSelectors';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
+import { Avatar } from 'basics/avatar';
 import { Card } from 'basics/card';
 import { Amount } from 'basics/numbers';
-import GroupAvatar from 'components/GroupAvatar';
 
 import styles from './GroupCard.module.css';
 
@@ -79,7 +79,13 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
             data-selected={isSelected || undefined}
         >
             <Flex align="center" gap="3" width="100%" minWidth="0">
-                <GroupAvatar group={group} size="4" />
+                <Avatar
+                    kind="group"
+                    name={group.name}
+                    src={group.coverUrl}
+                    seed={group.id}
+                    decorative
+                />
                 <Flex direction="column" gap="1" minWidth="0" flexGrow="1" flexShrink="1">
                     <Text size="3" weight="bold" truncate>
                         {group.name}

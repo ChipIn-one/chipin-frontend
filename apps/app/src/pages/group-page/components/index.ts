@@ -4,7 +4,7 @@ import { GroupMembersTab } from './GroupMembersTab';
 import { GroupNotFound } from './GroupNotFound';
 import { GroupSettingsTab } from './GroupSettingsTab';
 import { GroupSummary } from './GroupSummary';
-import GroupTabsContent from './GroupTabsContent';
+import { GroupTabsContent } from './GroupTabsContent';
 
 export {
     GroupBalancesTab,

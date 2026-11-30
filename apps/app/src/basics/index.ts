@@ -17,7 +17,6 @@ import { Amount } from './numbers';
 import { PageLoader } from './PageLoader';
 import { RadioCards, type RadioCardsItem } from './radio-cards';
 import { RelativeTime } from './RelativeTime';
-import { UserAvatar } from './UserAvatar';
 
 export {
     Amount,
@@ -38,5 +37,4 @@ export {
     RadioCards,
     type RadioCardsItem,
     RelativeTime,
-    UserAvatar,
 };

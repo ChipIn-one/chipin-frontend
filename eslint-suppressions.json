@@ -64,11 +64,6 @@
       "count": 1
     }
   },
-  "apps/app/src/components/GroupAvatar.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/invite-onboarding/InviteOnboarding.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -126,11 +121,6 @@
     }
   },
   "apps/app/src/features/add-expense/components/expense-details-section/ExpenseDetailsSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/features/add-expense/components/expense-target-section/components/expense-group-search-select/ExpenseGroupSearchSelect.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }
@@ -226,11 +216,6 @@
     }
   },
   "apps/app/src/pages/group-page/components/GroupInviteEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/group-page/components/GroupTabsContent.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }
