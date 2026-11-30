@@ -15,6 +15,7 @@ export {
     usersMutationKeys,
     UserWriteRefusedError,
 } from './api/mutations';
+export type { PremiumPromo } from './api/queries';
 export {
     fetchSelfUser,
     knownUsersQueryOptions,

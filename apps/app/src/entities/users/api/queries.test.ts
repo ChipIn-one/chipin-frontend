@@ -172,17 +172,19 @@ test('loads the known users with exact Money, persisted; the promo counter is ne
                 { headers: { 'Content-Type': 'application/json' } },
             ),
         ),
-        http.get('*/users/premium-promo', () => HttpResponse.json({ premiumPromoRemaining: 417 })),
+        http.get('*/users/premium-promo', () =>
+            HttpResponse.json({ premiumPromoRemaining: 417, premiumPromoLimit: 500 }),
+        ),
     );
     const client = new QueryClient();
 
     const friends = await client.fetchQuery(knownUsersQueryOptions());
-    const remaining = await client.fetchQuery(premiumPromoQueryOptions());
+    const promo = await client.fetchQuery(premiumPromoQueryOptions());
 
     expect(friends[0]?.balances).toEqual([
         { net: fromUnits(8_999_999_999_999_997n, currencyCode('USD')) },
     ]);
-    expect(remaining).toBe(417);
+    expect(promo).toEqual({ remaining: 417, limit: 500 });
     const dehydrated = dehydrate(client, dehydrateOptions);
 
     expect(dehydrated.queries.map(query => query.queryKey)).toEqual([usersKeys.known()]);
@@ -192,4 +194,48 @@ test('loads the known users with exact Money, persisted; the promo counter is ne
 
 test("#724 the known users' balances restored from before the reload are read again on mount", () => {
     expect(knownUsersQueryOptions().refetchOnMount).toBe(refetchIfRestored);
+});
+
+test.each([
+    {
+        name: 'with the limit',
+        body: { premiumPromoRemaining: 485, premiumPromoLimit: 500 },
+        limit: 500,
+    },
+    {
+        name: 'without the limit (an older backend)',
+        body: { premiumPromoRemaining: 485 },
+        limit: null,
+    },
+    {
+        name: 'with a zero limit',
+        body: { premiumPromoRemaining: 485, premiumPromoLimit: 0 },
+        limit: null,
+    },
+    {
+        name: 'with a negative limit',
+        body: { premiumPromoRemaining: 485, premiumPromoLimit: -500 },
+        limit: null,
+    },
+    {
+        name: 'with a non-integer limit',
+        body: { premiumPromoRemaining: 485, premiumPromoLimit: 500.5 },
+        limit: null,
+    },
+    {
+        name: 'with a text limit',
+        body: { premiumPromoRemaining: 485, premiumPromoLimit: '500' },
+        limit: null,
+    },
+    {
+        name: 'with a null limit',
+        body: { premiumPromoRemaining: 485, premiumPromoLimit: null },
+        limit: null,
+    },
+])('USR-036 maps the premium promo response $name', async ({ body, limit }) => {
+    server.use(http.get('*/users/premium-promo', () => HttpResponse.json(body)));
+
+    const promo = await new QueryClient().fetchQuery(premiumPromoQueryOptions());
+
+    expect(promo).toEqual({ remaining: 485, limit });
 });

@@ -74,6 +74,8 @@ export const useKnownUsers = (): KnownUsersResult => {
 export interface PremiumPromoResult {
     /** Unused promo places; null when unknown (not loaded, failed, signed out, another client). */
     remaining: number | null;
+    /** The promo limit from the server; null when unknown or omitted by an older backend. */
+    limit: number | null;
     /** The load has finished (with or without a value). */
     isResolved: boolean;
 }
@@ -87,7 +89,11 @@ export const usePremiumPromo = (enabled: boolean): PremiumPromoResult => {
     const query = usePremiumPromoQuery({ enabled: isUserQueryEnabled && enabled });
 
     if (!isUserQueryEnabled) {
-        return { remaining: null, isResolved: false };
+        return { remaining: null, limit: null, isResolved: false };
     }
-    return { remaining: query.data ?? null, isResolved: query.isSuccess || query.isError };
+    return {
+        remaining: query.data?.remaining ?? null,
+        limit: query.data?.limit ?? null,
+        isResolved: query.isSuccess || query.isError,
+    };
 };
