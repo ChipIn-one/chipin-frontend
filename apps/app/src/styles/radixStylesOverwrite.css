@@ -21,3 +21,17 @@
 body {
     margin: 0;
 }
+
+/*
+ * #1072: Radix Themes menus, popovers, selects and tooltips portal to the end of body inside a
+ * position fixed wrapper (its own stacking context) whose inline z-index Radix copies from the
+ * content on mount; the content has none, so the wrapper was auto and a picker opened from an
+ * overlay (scrim and panel on raised) was painted under it. On the overlays' layer, DOM order puts
+ * the later portal, the picker, on top (as Menu.module.css .popover). `.rt-SelectContent` also
+ * covers the item-aligned Select, whose wrapper is not a popper wrapper.
+ */
+.rt-PopperContent,
+.rt-SelectContent,
+.rt-TooltipContent {
+    z-index: var(--cp-z-raised);
+}

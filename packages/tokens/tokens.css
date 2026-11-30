@@ -161,7 +161,8 @@
     /* Disabled (T5): a disabled control is its real fill and label at this opacity */
     --cp-opacity-disabled: 0.4;
 
-    /* Layers: only the values in the code; modal layers come from Radix portals */
+    /* Layers: only the values in the code; overlays and the pickers opened from them share raised,
+       stacked by portal (DOM) order */
     --cp-z-content: 0;
     --cp-z-raised: 1;
     --cp-z-floating: 2;
