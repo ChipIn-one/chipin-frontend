@@ -64,7 +64,7 @@ test('EXP-064 keeps a USD total on a switch to JPY and still lets it be erased',
     expect(useExpenseModalStore.getState().amount).toBe('100.');
 });
 
-test('#725 names the amount and description inputs for assistive technology', () => {
+test('#725 #1009 names the amount and description inputs with visible labels', () => {
     renderFields();
 
     const amount = screen.getByRole('textbox', { name: i18n.t('common:fields.amount') });
@@ -77,6 +77,15 @@ test('#725 names the amount and description inputs for assistive technology', ()
     expect(description).toBe(
         screen.getByPlaceholderText(i18n.t('group:expenses.modal.fields.descriptionPlaceholder')),
     );
+    expect(screen.getByText(i18n.t('common:fields.description')).tagName).toBe('LABEL');
+    expect(amount.getAttribute('inputmode')).toBe('decimal');
+});
+
+test('#1009 the amount hero always shows the expense currency code', () => {
+    initialize('EUR');
+    renderFields();
+
+    expect(screen.getByText('EUR')).toBeTruthy();
 });
 
 test.each([
@@ -109,17 +118,23 @@ test('#966 EXP-064 shows the zero-amount blocker below the amount field and link
     renderFields();
     fireEvent.change(amountInput(), { target: { value: '0' } });
 
-    const message = screen.getByText(i18n.t('group:expenses.modal.submitFeedback.amount'));
+    const message = screen
+        .getByText(i18n.t('group:expenses.modal.submitFeedback.amount'))
+        .closest('[id]');
+    if (!(message instanceof HTMLElement)) {
+        throw new Error('amount message not found');
+    }
+    const region = message.closest('[aria-live]');
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(message.parentElement?.getAttribute('aria-live')).toBe('polite');
-    expect(message.parentElement?.getAttribute('aria-atomic')).toBe('true');
+    expect(region?.getAttribute('aria-live')).toBe('polite');
+    expect(region?.getAttribute('aria-atomic')).toBe('true');
     expect(amountInput().getAttribute('aria-invalid')).toBe('true');
     expect(amountInput().getAttribute('aria-describedby')).toBe(message.id);
     expect(message.compareDocumentPosition(amountInput())).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 
     fireEvent.change(amountInput(), { target: { value: '10' } });
     expect(screen.queryByText(i18n.t('group:expenses.modal.submitFeedback.amount'))).toBeNull();
-    expect(amountInput().getAttribute('aria-invalid')).toBe('false');
+    expect(amountInput().getAttribute('aria-invalid')).toBeNull();
     expect(amountInput().getAttribute('aria-describedby')).toBeNull();
 });
 
@@ -132,6 +147,6 @@ test('#966 EXP-064 leaves another first blocker off the amount field', () => {
     });
 
     expect(screen.queryByText(i18n.t('group:expenses.modal.submitFeedback.amount'))).toBeNull();
-    expect(amountInput().getAttribute('aria-invalid')).toBe('false');
+    expect(amountInput().getAttribute('aria-invalid')).toBeNull();
     expect(amountInput().getAttribute('aria-describedby')).toBeNull();
 });

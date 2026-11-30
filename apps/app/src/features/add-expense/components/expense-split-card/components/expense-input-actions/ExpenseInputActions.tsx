@@ -1,8 +1,9 @@
-import { Flex, TextField } from '@radix-ui/themes';
+import { Flex } from '@radix-ui/themes';
 import { MinusIcon, PlusIcon } from 'lucide-react';
 import type { ChangeEvent } from 'react';
 
 import { IconButton } from 'basics/buttons';
+import { TextField } from 'basics/field';
 
 import styles from './ExpenseInputActions.module.css';
 
@@ -45,14 +46,16 @@ const ExpenseInputActions = ({
             >
                 <MinusIcon />
             </IconButton>
-            <TextField.Root
-                className={styles.input}
+            <TextField
+                className={styles.field}
+                inputClassName={styles.input}
+                size="inline"
+                label={inputLabel}
+                isLabelHidden
                 value={value}
                 onChange={onInputChange}
                 inputMode={inputMode}
                 disabled={isDisabled}
-                aria-label={inputLabel}
-                size="3"
             />
             <IconButton
                 variant="neutral-soft"

@@ -1,4 +1,56 @@
 /*
+ * The DS look (#1009, Comp-Inputs board "SegmentedControl"): 40 high on the secondary fill with a
+ * 3 inset, the selected segment a card-surface pill with elevation 1, labels in the label role,
+ * an inset T9 focus ring, the whole control at the disabled opacity. Doubled class (0,2,0) beats
+ * the Radix `:where(.rt-r-size-*)` rules. Px literals: the 3 inset (no token).
+ */
+.root.root {
+    --_segment-inset: 3px;
+    --segmented-control-border-radius: var(--cp-radius-control);
+    --segmented-control-indicator-background-color: var(--cp-surface-card);
+
+    height: var(--cp-space-7);
+    padding: 0;
+    background-color: var(--cp-fill-secondary);
+    background-image: none;
+    color: var(--cp-text-secondary);
+}
+
+.root.root[data-disabled] {
+    opacity: var(--cp-opacity-disabled);
+    background-color: var(--cp-fill-secondary);
+    color: var(--cp-text-secondary);
+}
+
+/* stylelint-disable selector-disallowed-list -- the item, label and indicator parts are Radix internals with no prop or token hook for their look */
+
+.root.root :global(.rt-SegmentedControlItemLabel) {
+    font: var(--cp-type-label);
+}
+
+.root.root :global(.rt-SegmentedControlItem[data-state='on']) {
+    color: var(--cp-text-primary);
+}
+
+.root.root :global(.rt-SegmentedControlItem:focus-visible) {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
+}
+
+.root.root :global(.rt-SegmentedControlIndicator::before) {
+    inset: var(--_segment-inset);
+    border-radius: calc(var(--cp-radius-control) - var(--_segment-inset));
+    box-shadow: var(--cp-elevation-1);
+}
+
+/* Separators would show between unselected segments on the fill; the board has none. */
+.root.root :global(.rt-SegmentedControlItemSeparator) {
+    display: none;
+}
+
+/* stylelint-enable selector-disallowed-list */
+
+/*
  * `fill`: the control takes its container's width and can shrink below its labels (#969).
  * Radix `.rt-SegmentedControlRoot` is `inline-grid` with `min-width: max-content`, so it never
  * shrinks. Columns stay equal (`minmax(0, 1fr)`): the Radix indicator is sized as 100% / count.

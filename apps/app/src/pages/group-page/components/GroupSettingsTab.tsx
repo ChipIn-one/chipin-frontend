@@ -9,6 +9,7 @@ import { toastGroupWriteError, useUpdateGroup } from 'hooks/useGroupMutations';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useSelfUser } from 'hooks/useSelfUser';
 
+import { IconButton } from 'basics/buttons';
 import { List, ListRow, ListSection, ListSections, RowSwitch, SectionHeader } from 'basics/list';
 import { MemberRow } from 'components/list-rows';
 import { KickGroupMemberAlertDialog } from 'components/modals/kick-group-member-alert-dialog';
@@ -91,14 +92,14 @@ const GroupSettingsTab = ({ group }: Props) => {
                                                 member={member.user}
                                             >
                                                 <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupKick}>
-                                                    <Button
-                                                        variant="soft"
-                                                        color={PROP_COLOR.danger}
-                                                        size="1"
+                                                    <IconButton
+                                                        aria-label={t(
+                                                            'group:page.settings.kickMemberLabel',
+                                                            { name: member.user.displayName },
+                                                        )}
                                                     >
-                                                        <UserMinusIcon size={13} />
-                                                        {t('common:buttons.kickMember')}
-                                                    </Button>
+                                                        <UserMinusIcon />
+                                                    </IconButton>
                                                 </OnlineOnly>
                                             </KickGroupMemberAlertDialog>
                                         ) : undefined

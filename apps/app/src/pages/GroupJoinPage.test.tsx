@@ -425,6 +425,30 @@ test('GRP-030 the join button waits for the session, then joins', async () => {
     expect(mocks.joinGroup).toHaveBeenCalledTimes(1);
 });
 
+test('GRP-030 the loading join button cannot be activated by keyboard', async () => {
+    const user = userEvent.setup();
+    mountAsUserClient();
+
+    render(renderOnClient(createTestQueryClient(), 'anonymous'));
+
+    // The DS loading contract: busy and `aria-disabled`, but not natively disabled, so the button
+    // keeps the focus and Enter/Space reach it. Two guards refuse them: the DS Button (its own
+    // keyboard test is in Button.test.tsx) and the `waiting` confirm in useInviteConfirmation.
+    const button = joinButton();
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.hasAttribute('disabled')).toBe(false);
+
+    act(() => {
+        button.focus();
+    });
+    expect(document.activeElement).toBe(button);
+
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(mocks.joinGroup).not.toHaveBeenCalled();
+});
+
 test('GRP-030 a failed first-sign-in account load shows an error whose Retry loads it again', async () => {
     const user = userEvent.setup();
     let selfRequests = 0;

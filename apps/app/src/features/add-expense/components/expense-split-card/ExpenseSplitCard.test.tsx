@@ -156,8 +156,8 @@ test('#970 the split-mode control fills the card, keeps the phone tap target and
     expect(controlStyles.splitControl).toBeTruthy();
     expect(root.classList).toContain(fillStyles.fill);
     expect(root.classList).toContain(controlStyles.splitControl);
-    expect(root.classList).toContain('rt-r-size-2');
-    expect(root.classList).toContain('sm:rt-r-size-3');
+    // #1009: the DS SegmentedControl is 40 (size 3) on every breakpoint.
+    expect(root.classList).toContain('rt-r-size-3');
     for (const [, key] of SPLIT_MODE_LABELS) {
         expect(screen.getByRole('radio', { name: splitModeLabel(key) })).toBeTruthy();
     }

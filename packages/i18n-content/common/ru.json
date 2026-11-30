@@ -271,5 +271,27 @@
     "overlays": {
         "discardTitle": "Не сохранять изменения?",
         "discardBody": "Введённые данные пропадут."
+    },
+    "field": {
+        "clearSearch": "Очистить поиск",
+        "amount": {
+            "currency": "Валюта: {{code}}, изменить",
+            "overMax": "Не больше <amount/>",
+            "remaining": "Останется после этого: <amount/>"
+        },
+        "photo": {
+            "add": "Добавить фото",
+            "hint": "JPEG, PNG или WebP до {{size}} МБ",
+            "change": "Изменить",
+            "remove": "Удалить",
+            "retry": "Попробовать снова",
+            "uploading": "Загрузка",
+            "progress": "{{progress}}%",
+            "progressLabel": "Прогресс загрузки",
+            "errors": {
+                "unsupportedType": "Выберите JPEG, PNG или WebP до {{size}} МБ.",
+                "tooLarge": "Выберите JPEG, PNG или WebP до {{size}} МБ."
+            }
+        }
     }
 }

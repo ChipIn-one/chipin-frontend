@@ -15,15 +15,6 @@
     animation: expandSearch var(--cp-duration-base) var(--cp-easing-out);
 }
 
-/*
- * The 44 clear button in the 40 size-3 field: a negative block margin keeps the hit area without
- * growing the field (the icon stays centred), the inline one sits it on the slot's padding.
- */
-.clearSearch.clearSearch {
-    margin-block: calc((var(--cp-space-7) - var(--cp-touch-target)) / 2);
-    margin-inline-end: calc(var(--cp-space-2) * -1);
-}
-
 .searchIndicator {
     position: absolute;
     top: 1px;

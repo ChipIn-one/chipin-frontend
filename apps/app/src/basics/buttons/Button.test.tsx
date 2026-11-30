@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PlusIcon } from 'lucide-react';
+import type { FormEvent } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { expect, test, vi } from 'vitest';
@@ -95,6 +96,29 @@ test('loading is busy, keeps its label and focus, shows a spinner and ignores cl
     expect(screen.queryByTestId('icon')).toBeNull();
     expect(button.querySelector('svg')).toBeTruthy();
     expect(onClick).not.toHaveBeenCalled();
+});
+
+test('a focused loading button ignores Enter and Space, and does not submit its form', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const onSubmit = vi.fn((event: FormEvent) => event.preventDefault());
+    render(
+        <form onSubmit={onSubmit}>
+            <Button variant="primary" type="submit" loading onClick={onClick}>
+                {SAVING}
+            </Button>
+        </form>,
+    );
+
+    const button = screen.getByRole('button', { name: SAVING });
+    button.focus();
+    expect(document.activeElement).toBe(button);
+
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+
+    expect(onClick).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
 });
 
 test('the link variant has no loading state', async () => {
