@@ -1,4 +1,3 @@
-import type { AppEvent } from 'api/activity.types';
 import { ACTIVITY_ACTIONS, ACTIVITY_CATEGORIES, type ActivityCategory } from 'constants/activity';
 
 // The helpers read only these fields, so they serve the legacy events and the domain events
@@ -11,7 +10,7 @@ interface LedgerEventLike extends ActionLike {
     readonly metadata?: object | null;
 }
 
-export interface ActivitySubeventsView<E = AppEvent> {
+export interface ActivitySubeventsView<E> {
     originalEvent: E;
     currentEvent: E;
 }

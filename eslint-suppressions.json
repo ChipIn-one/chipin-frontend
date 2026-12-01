@@ -64,11 +64,6 @@
       "count": 1
     }
   },
-  "apps/app/src/helpers/activityEvent.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "apps/app/src/helpers/authSession.test.ts": {
     "boundaries/dependencies": {
       "count": 2
