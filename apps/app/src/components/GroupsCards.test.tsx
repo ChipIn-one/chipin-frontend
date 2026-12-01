@@ -480,7 +480,7 @@ test('announces retained search state after collapse', () => {
         });
 });
 
-test('uses search-specific and filter-specific empty-state descriptions', () => {
+test('DSH-006 DSH-022: the one empty line differs for a search and a debt filter', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const owed = createGroup({
         id: 'empty-copy',
@@ -493,12 +493,12 @@ test('uses search-specific and filter-specific empty-state descriptions', () => 
     return user
         .click(screen.getByRole('button', { name: 'summary.youOwe' }))
         .then(() => {
-            const emptyDescription = screen.getByText('groups.filterEmptyDescription');
-            const emptyCard = emptyDescription.closest('[data-empty-state]');
+            const emptyDescription = screen.getByText('dashboard:groups.filterEmptyDescription');
+            const emptyLine = emptyDescription.closest('[data-empty-state]');
 
-            expect(emptyCard).toBeTruthy();
-            expect(emptyCard?.className).toContain('rt-r-size-1');
-            expect(screen.queryByText('groups.searchEmptyDescription')).toBeNull();
+            // DSH-022: one line in the list, no picture.
+            expect(emptyLine?.getAttribute('data-empty-state')).toBe('inline');
+            expect(screen.queryByText('dashboard:groups.searchEmptyDescription')).toBeNull();
 
             return user.click(screen.getByRole('button', { name: 'groups.searchLabel' }));
         })
@@ -506,8 +506,8 @@ test('uses search-specific and filter-specific empty-state descriptions', () => 
             user.type(screen.getByRole('textbox', { name: 'groups.searchLabel' }), 'missing'),
         )
         .then(() => {
-            expect(screen.getByText('groups.searchEmptyDescription')).toBeTruthy();
-            expect(screen.queryByText('groups.filterEmptyDescription')).toBeNull();
+            expect(screen.getByText('dashboard:groups.searchEmptyDescription')).toBeTruthy();
+            expect(screen.queryByText('dashboard:groups.filterEmptyDescription')).toBeNull();
         });
 });
 
@@ -536,7 +536,7 @@ test('DSH-006: Show all resets the debt filter and search', () => {
         .then(() => {
             const allFilter = screen.getByRole('button', { name: 'groups.filterAll' });
 
-            expect(screen.queryByText('groups.filterEmptyTitle')).toBeNull();
+            expect(screen.queryByText('dashboard:groups.filterEmptyDescription')).toBeNull();
             expect(screen.queryByRole('button', { name: 'activity:showAllAction' })).toBeNull();
             expect(allFilter.getAttribute('aria-pressed')).toBe('true');
             expect(document.activeElement).toBe(allFilter);
@@ -578,7 +578,7 @@ test('every debt filter is a FilterChip and only the active one is pressed (#101
 test('DSH-006: offers no Show all when neither a filter nor a search is active', () => {
     renderGroups([]);
 
-    expect(screen.getByText('groups.filterEmptyTitle')).toBeTruthy();
+    expect(screen.getByText('dashboard:groups.filterEmptyDescription')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'activity:showAllAction' })).toBeNull();
 });
 

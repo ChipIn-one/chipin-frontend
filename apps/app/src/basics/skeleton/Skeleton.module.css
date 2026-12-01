@@ -1,0 +1,113 @@
+/*
+ * Skeleton primitives (#1016, DSH-023; board e1016-Skeletons). Roles only, no new values: the
+ * olive-a3 fill (`--cp-fill-pressed`) pulses to olive-a4 (`--cp-fill-secondary`); under
+ * `prefers-reduced-motion: reduce` the blocks are static.
+ */
+.group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+}
+
+.block {
+    display: block;
+    flex: none;
+    width: var(--_width, 100%);
+    height: var(--cp-space-3);
+    border-radius: var(--cp-radius-2);
+    background: var(--cp-fill-pressed);
+    animation: pulse calc(var(--cp-duration-slow) * 4) var(--cp-easing-standard) infinite alternate;
+}
+
+.block[data-shape='title'] {
+    height: calc(var(--cp-space-3) + var(--cp-space-1) / 2);
+}
+
+.block[data-shape='hero'] {
+    height: var(--cp-space-6);
+    border-radius: var(--cp-radius-3);
+}
+
+.block[data-shape='avatar'],
+.block[data-shape='tile'] {
+    width: var(--cp-space-7);
+    height: var(--cp-space-7);
+    border-radius: var(--cp-radius-pill);
+}
+
+.block[data-shape='tile'] {
+    border-radius: var(--cp-radius-card);
+}
+
+.block[data-shape='chip'] {
+    width: calc(var(--cp-space-9) + var(--cp-space-2));
+    height: var(--cp-control-height-sm);
+    border-radius: var(--cp-radius-pill);
+}
+
+.block[data-shape='icon'] {
+    width: calc(var(--cp-space-7) + var(--cp-space-1));
+    height: calc(var(--cp-space-7) + var(--cp-space-1));
+    border-radius: var(--cp-radius-pill);
+}
+
+@keyframes pulse {
+    to {
+        background: var(--cp-fill-secondary);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .block {
+        animation: none;
+    }
+}
+
+.row {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    min-height: var(--cp-row-height-2);
+    padding: var(--cp-space-3) var(--cp-space-4);
+}
+
+.rowMain {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+/* The 56 amount block at the trailing edge. */
+.trailing.trailing {
+    width: calc(var(--cp-space-8) + var(--cp-space-2));
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--cp-surface-card);
+    border-radius: var(--cp-radius-card);
+}
+
+.cardBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-4);
+}
+
+.split {
+    display: flex;
+    gap: var(--cp-space-4);
+    padding-top: var(--cp-space-1);
+}
+
+.splitCell {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Spinner, Text } from '@radix-ui/themes';
-import { ChevronsDownIcon, RefreshCwIcon, WifiOffIcon } from 'lucide-react';
+import { ChevronsDownIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ACTIVITY_ACTIONS } from 'constants/activity';
@@ -9,11 +9,7 @@ import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { useSelfActivityLog } from 'hooks/useSelfActivity';
 
 import { Button } from 'basics/buttons';
-import {
-    EmptyState,
-    NoActivityEmptyState,
-    NoFilteredActivityEmptyState,
-} from 'basics/empty-states';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
@@ -27,7 +23,7 @@ interface Props {
 }
 
 const ActivityList = ({ activeFilter, onShowAll }: Props) => {
-    const { t } = useTranslation(['activity', 'errors']);
+    const { t } = useTranslation('activity');
     const {
         events,
         isLoading,
@@ -80,38 +76,30 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
     // Nothing to show and the first load failed: an error with Retry, never "no activity".
     if (isError) {
         return (
-            <EmptyState
-                icon={<RefreshCwIcon size={20} />}
+            <EmptyStatePreset
+                name="loadError"
                 title={t('loadErrorTitle')}
                 description={t('loadErrorDescription')}
-                action={
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        leadingIcon={<RefreshCwIcon />}
-                        onClick={reload}
-                    >
-                        {t('retryAction')}
-                    </Button>
-                }
+                onRetry={reload}
             />
         );
     }
 
     // Nothing cached and no network: the load resumes by itself on reconnect, so no Retry.
     if (isOffline) {
-        return <EmptyState icon={<WifiOffIcon size={20} />} title={t('errors:network.offline')} />;
+        return <EmptyStatePreset name="offline" />;
     }
 
     // A type filter that leaves nothing offers Show all (EXP-066); the unfiltered feed, Add Expense
     // (EXP-065).
     const emptyState =
         activeFilter === 'all' ? (
-            <NoActivityEmptyState action={addExpenseAction} />
+            <EmptyStatePreset name="noActivity" size="hero" action={addExpenseAction} />
         ) : (
-            <NoFilteredActivityEmptyState
+            <EmptyStatePreset
+                name="noFilteredActivity"
                 action={
-                    <Button variant="secondary" size="sm" onClick={onShowAll}>
+                    <Button variant="tertiary" size="sm" onClick={onShowAll}>
                         {t('showAllAction')}
                     </Button>
                 }

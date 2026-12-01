@@ -1,0 +1,12 @@
+/* The Friends page skeleton (#1016): currency cards 24 apart, as the list sections. */
+.root {
+    gap: var(--cp-space-5);
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-4) var(--cp-space-4) 0;
+}

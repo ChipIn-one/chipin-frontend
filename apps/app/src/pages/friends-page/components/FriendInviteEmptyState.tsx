@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useFriendInvite } from 'hooks/pwaHooks';
 import { useSelfUserState } from 'hooks/useSelfUser';
 
-import { LoadErrorEmptyState } from 'basics/empty-states';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { InviteOnboarding } from 'components/invite-onboarding';
 import { FriendsPageSkeleton } from 'components/skeletons';
 
@@ -21,7 +21,8 @@ const FriendInviteEmptyState = () => {
     // reloads the self user, never an empty area.
     if (!inviteToken) {
         return (
-            <LoadErrorEmptyState
+            <EmptyStatePreset
+                name="loadError"
                 title={t('inviteLoadErrorTitle')}
                 description={t('inviteLoadErrorDescription')}
                 onRetry={() => void refetch()}

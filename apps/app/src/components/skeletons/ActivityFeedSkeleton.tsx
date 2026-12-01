@@ -1,4 +1,6 @@
-import { Flex } from '@radix-ui/themes';
+import { useTranslation } from 'react-i18next';
+
+import { SkeletonGroup } from 'basics/skeleton';
 
 import { ActivityDateDividerSkeleton } from './activity-date-divider-skeleton';
 import { ActivityEventSkeleton } from './activity-event-skeleton';
@@ -9,14 +11,19 @@ interface Props {
     isShowSummary?: boolean;
 }
 
-const ActivityFeedSkeleton = ({ isShowSummary = false }: Props) => (
-    <Flex direction="column" gap="2">
-        <ActivityDateDividerSkeleton isShowSummary={isShowSummary} />
+/** The Activity, Home and group feeds while they load (#1016): a date divider and eight rows. */
+const ActivityFeedSkeleton = ({ isShowSummary = false }: Props) => {
+    const { t } = useTranslation('skeletons');
 
-        {SKELETON_ITEMS.map(item => (
-            <ActivityEventSkeleton key={item} />
-        ))}
-    </Flex>
-);
+    return (
+        <SkeletonGroup label={t('loading.activity')}>
+            <ActivityDateDividerSkeleton isShowSummary={isShowSummary} />
+
+            {SKELETON_ITEMS.map(item => (
+                <ActivityEventSkeleton key={item} />
+            ))}
+        </SkeletonGroup>
+    );
+};
 
 export { ActivityFeedSkeleton };

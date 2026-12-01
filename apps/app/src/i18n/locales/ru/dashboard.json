@@ -15,7 +15,6 @@
         "searchPlaceholder": "Поиск групп",
         "clearSearch": "Очистить поиск групп",
         "filtersLabel": "Фильтры групп",
-        "filterEmptyTitle": "Группы не найдены",
         "filterEmptyDescription": "Нет групп по этому фильтру.",
         "searchActiveLabel": "Поиск групп, активный запрос: {{query}}",
         "searchEmptyDescription": "Нет совпадений по вашему запросу."

@@ -6,7 +6,7 @@ import type { ActivityListItem } from 'helpers/activityEvent';
 import { getActivityDateKey } from 'helpers/time';
 import { useSelfUser } from 'hooks/useSelfUser';
 
-import { NoActivityEmptyState } from 'basics/empty-states';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 
 import { eventRows, legacyActivityRows, previewRows, selectors } from '../../internal';
 import { ActivityEvent, FullActivityFeedContext } from '../activity-event';
@@ -32,7 +32,7 @@ const ActivityEventsList = ({
     previews,
     log,
     events,
-    emptyState = <NoActivityEmptyState />,
+    emptyState = <EmptyStatePreset name="noActivity" size="spot" />,
     children,
     isShowSummary = false,
     isNavigable = false,

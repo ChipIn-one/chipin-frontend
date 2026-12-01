@@ -1,111 +1,113 @@
 # EmptyState
 
-`import { EmptyState, NoGroupsEmptyState } from 'basics';` (default exports of
-`basics/empty-states/*`, re-exported by name). `NoDebtsEmptyState`, `NoDirectFriendEmptyState`,
-`LoadErrorEmptyState` and `OfflineEmptyState` (named exports) are imported from
-`basics/empty-states` only.
+`import { EmptyState } from 'basics/empty-states';` (the base component) and
+`import { EmptyStatePreset } from 'components/empty-state-preset';` (the named presets; screens use
+these). Named exports.
 
 ## Purpose
 
-A card with an icon, a title, an optional description and one action for a screen or section
-without data.
+What a screen, a section or a list shows when it loaded and there is nothing (KB DSH-022,
+ChipIn-one/chipin-frontend#1016; design: page `es1016`, boards e1016-Main and e1016-Presets-Phone).
+Two variants:
+
+- `page`: a full screen or a screen section. An optional decorative #763 scene (a hero on a full
+  screen, a 120 x 90 spot in a section), a title, one line and at most one action.
+- `inline`: a line inside a list or a filter result. A 40 tile with an icon, one line (or a title
+  and a line), at most one tertiary sm action (its hit area is 44).
 
 ## When to use
 
-- A list or data screen or section with no items.
-- Use a ready `No*EmptyState` variant when one fits; a new empty case gets a new variant here, not
-  new markup.
-- First-run onboarding of the whole dashboard: `DashboardOnboarding`; inviting the first friend:
-  `InviteOnboarding` (both in `components/`).
-- Not for errors or offline as "no data": a failed first load uses `LoadErrorEmptyState`, offline
-  with nothing cached uses `OfflineEmptyState` (below).
+- A list or data screen or section with no items: the matching preset.
+- A filter or a search that leaves nothing: the inline preset, one line that says whether the
+  search or the filter left nothing, plus `Show all` (DSH-006, EXP-066).
+- Not for a first run: [OnboardingCard](onboarding-card.md) (`DashboardOnboarding`,
+  `GroupNextStep`, `InviteOnboarding`).
+- Not for errors or offline as "no data": a failed first load is the `loadError` preset, offline
+  with nothing cached is the `offline` preset; a whole page that cannot load is a
+  [ResultScreen](result-screen.md) (`OfflineLoadError`).
+- Never a picture next to money and never more than one picture on a screen: the summary
+  `All settled` and the direct-expense state are inline tiles.
 
 ## Props
 
-Source: [`basics/empty-states/EmptyState.tsx`](../../../apps/app/src/basics/empty-states/EmptyState.tsx).
+Source: [`basics/empty-states/EmptyState.tsx`](../../../apps/app/src/basics/empty-states/EmptyState.tsx)
+and [`EmptyState.module.css`](../../../apps/app/src/basics/empty-states/EmptyState.module.css).
 
-| Prop             | Type                     | Default              | Description                                       |
-| ---------------- | ------------------------ | -------------------- | ------------------------------------------------- |
-| `icon`           | `NonNullable<ReactNode>` | required             | Icon in a soft size-4 `Avatar`                    |
-| `iconColor`      | Radix `Avatar` `color`   | `PROP_COLOR.neutral` | Icon avatar color                                 |
-| `title`          | `string`                 | required             | Bold title (`Text size="3"`)                      |
-| `description`    | `string`                 | —                    | Gray `Text size="1"` under the title              |
-| `action`         | `ReactNode`              | —                    | The one action (a `Button`)                       |
-| `actionPosition` | `'inline' \| 'below'`    | `'inline'`           | Action at the right, or full width below the text |
+| Prop          | Variant | Type                    | Default     | Description                                                                |
+| ------------- | ------- | ----------------------- | ----------- | -------------------------------------------------------------------------- |
+| `variant`     | both    | `'page' \| 'inline'`    | required    | Section or screen, or a line in a list                                     |
+| `title`       | both    | `string`                | required    | Translated; a `p`, not a heading (the screen keeps its title)              |
+| `description` | both    | `string`                | —           | One line of explanation                                                    |
+| `action`      | both    | `ReactElement`          | —           | The one action at most: a single DS `Button`                               |
+| `art`         | page    | `ReactElement`          | —           | A scene from `components/illustrations`; rendered `aria-hidden`            |
+| `artSize`     | page    | `'hero' \| 'spot'`      | `'spot'`    | Hero 280 x 210 (up to 360 x 270 from lg, title-2 / title-1); spot 120 x 90 |
+| `contained`   | page    | `boolean`               | `false`     | On a card surface: a section among other sections (Home, Solo)             |
+| `icon`        | inline  | `ReactElement`          | required    | A lucide icon in the 40 tile (`aria-hidden`)                               |
+| `tone`        | inline  | `'neutral' \| 'accent'` | `'neutral'` | `accent` for a positive line (`All settled`)                               |
 
-### Variants
+A spot scene is plain (no drifting bars under 160 px wide, [illustrations.md](../illustrations.md)).
+The scenes are `EmptyScene` and `ErrorScene` (`components/illustrations`, a `plain` prop drops
+the bars).
 
-Each variant takes `action?: ReactNode`.
+### Presets
 
-| Variant                        | Namespace: title / description keys                                                                         | Icon, `iconColor`                                  |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `NoActivityEmptyState`         | `activity`: `emptyTitle` / `emptyDescription`                                                               | `ClipboardListIcon`, `PROP_COLOR.neutral`          |
-| `NoDebtsEmptyState`            | `common`: `noDebtsTitle` / `noDebtsDescription`                                                             | `BanknoteXIcon`, `PROP_COLOR.neutral`              |
-| `NoDirectFriendEmptyState`     | `group`: `expenses.modal.directNoFriend.title` / `expenses.modal.directNoFriend.description`                | `UserPlusIcon`, `PROP_COLOR.info`                  |
-| `NoFilteredActivityEmptyState` | `activity`: `filteredEmptyTitle` / `filteredEmptyDescription`                                               | `ClipboardListIcon`, `PROP_COLOR.neutral`          |
-| `NoFriendsEmptyState`          | `friends`: `emptyTitle` / `emptyDescription`                                                                | `UserPlusIcon`, `PROP_COLOR.accent`                |
-| `NoGroupExpensesEmptyState`    | `group`: `page.expenses.emptyTitle` / `page.expenses.emptyDescription`                                      | `ReceiptIcon`, `PROP_COLOR.accent`                 |
-| `NoGroupMembersEmptyState`     | `group`: `page.balances.empty` / none                                                                       | `UserPlusIcon`, `PROP_COLOR.accent`                |
-| `NoGroupsEmptyState`           | `dashboard`: `groups.emptyTitle` / `groups.emptyDescription`                                                | `UsersIcon`, `PROP_COLOR.accent`                   |
-| `NoMatchingGroupsEmptyState`   | `dashboard`: `groups.filterEmptyTitle` / `groups.filterEmptyDescription` or `groups.searchEmptyDescription` | `FilterXIcon`, `PROP_COLOR.neutral`                |
-| `SoloInDevelopmentEmptyState`  | `dashboard`: `solo.summaryTitle` or `solo.activityTitle` / `solo.inDevelopment`                             | `WalletCardsIcon` or `ListIcon`, `PROP_COLOR.solo` |
+Source: [`components/empty-state-preset/EmptyStatePreset.tsx`](../../../apps/app/src/components/empty-state-preset/EmptyStatePreset.tsx).
+`<EmptyStatePreset name="…" />`; each fixes the variant, the scene or icon and the keys. Every
+preset takes at most one action.
 
-`NoGroupsEmptyState` and `NoDirectFriendEmptyState` set `actionPosition="below"` when they have an
-action. `NoDirectFriendEmptyState` is the Add Expense editor's direct target with no mutual known
-user (KB EXP-067); its action is the personal invite, or Retry (reloads the self user) when there
-is no invite token. Exception to the one-action rule: the editor may put one `ghost` secondary
-action outside the card, switching to an eligible group (dashboard context only, where the editor
-has a group picker). Two variants take one
-more prop: `NoMatchingGroupsEmptyState` takes `hasSearchQuery` (the description names the search
-rather than the debt filter), and `SoloInDevelopmentEmptyState` takes `section`
-(`'summary' | 'activity'`).
+| `name`               | Where                                                         | Variant, art                         | Keys (title / line)                                                          | Action                                      | KB        |
+| -------------------- | ------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------- | --------- |
+| `noGroups`           | Home › Groups, no group                                       | page, Empty spot, contained          | `dashboard:groups.emptyTitle` / `groups.emptyDescription`                    | secondary Create group                      | DSH-011   |
+| `noMatchingGroups`   | Home › Groups, filter or search finds nothing                 | inline, search icon                  | `dashboard:groups.searchEmptyDescription` or `groups.filterEmptyDescription` | tertiary sm Show all (filter or search on)  | DSH-006   |
+| `noActivity`         | Activity page (`size="hero"`), Home feed (`size="spot"`)      | page, Empty hero / spot (contained)  | `activity:emptyTitle` / `emptyDescription`                                   | primary Add expense (absent with the shell) | EXP-065   |
+| `noFilteredActivity` | Activity with a type filter                                   | inline, search icon                  | `activity:filteredEmptyTitle`                                                | tertiary sm Show all                        | EXP-066   |
+| `noGroupExpenses`    | Group › Expenses, 2+ members                                  | page, Empty spot                     | `group:page.expenses.emptyTitle` / `emptyDescription`                        | primary Add expense (absent with the shell) | EXP-065   |
+| `noGroupMembers`     | Group › Balances of a one-member group with a history         | inline, users icon                   | `group:page.balances.empty`                                                  | tertiary sm Invite people                   | DSH-019   |
+| `noDebts`            | Home summary, nothing owed                                    | inline, accent check tile            | `common:noDebtsTitle`                                                        | none                                        | DSH-012   |
+| `noDirectFriend`     | Add expense › Friends, no mutual friend                       | inline, users icon, no art           | `group:expenses.modal.directNoFriend.title` / `.description`                 | the editor's own, under the tile            | EXP-067   |
+| `noUpdates`          | Activity details, no later event                              | inline, list icon                    | `activity:subeventsEmptyTitle` / `subeventsEmptyDescription`                 | none                                        | —         |
+| `offline`            | A block with nothing cached and no network                    | page, Error spot (or `inline`)       | `errors:network.offline`                                                     | none (the offline banner has Retry)         | states.md |
+| `loadError`          | A failed first load (Activity, Home, group, Friends, details) | page, Error spot                     | the caller's `title` / `description`                                         | secondary Retry (`activity:retryAction`)    | states.md |
+| `soloInDevelopment`  | Solo page: `section="activity"` spot, `"summary"` inline      | page, Empty spot, contained / inline | `dashboard:solo.activityTitle` or `solo.summaryTitle` / `solo.inDevelopment` | Go to dashboard (secondary / tertiary sm)   | DSH-016   |
 
-### Error and offline variants
-
-For a block whose first load failed, or waits for the network, with nothing cached
-([patterns/states.md](../patterns/states.md)). Never a `No*` variant in these cases.
-
-| Variant               | Props                                                         | Texts                                                                             | Icon, action                                                           |
-| --------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `LoadErrorEmptyState` | `title: string`, `description: string`, `onRetry: () => void` | The block's own translated title and description; Retry is `activity:retryAction` | `RefreshCwIcon`, gray; a fixed secondary sm Retry that calls `onRetry` |
-| `OfflineEmptyState`   | none                                                          | `errors:network.offline`                                                          | `WifiOffIcon`, gray; no action (the page's `OfflineBanner` has Retry)  |
+The Add expense action is `useEmptyStateAddExpenseAction()` (`components/EmptyStateAddExpenseButton`):
+the primary `Add expense`, `undefined` where the shell action is absent (EXP-065). The activity
+details header that cannot show its parent uses `EmptyState variant="inline"` directly.
 
 ## States
 
 - Empty: this component is the empty state.
-- Default (with action): one action only; without `action` it is text only.
-- Loading, disabled: n/a. Show a skeleton while loading ([skeletons.md](skeletons.md)), not an
-  empty state.
-- Error and offline: `LoadErrorEmptyState` and `OfflineEmptyState` (above).
+- With or without its one action; a preset never shows two.
+- Loading, disabled: n/a. Show a skeleton while loading ([skeletons.md](skeletons.md)).
+- Error and offline: the `loadError` and `offline` presets.
 
 ## Accessibility and i18n
 
-- A Radix `Card` with `data-empty-state`; the action box has `data-empty-state-action`.
-- The title is `Text as="p"`, not a heading; the screen keeps its own title.
-- The icon sits in an `Avatar` fallback; give it no text.
-- i18n: `EmptyState` itself has none (pass translated `title`/`description`); variant keys are in
-  the table above.
+- `data-empty-state="page" | "inline"`; the action box has `data-empty-state-action`.
+- The art box and the inline tile are `aria-hidden`; the scenes are `focusable="false"`.
+- The title is a `p`, not a heading; the screen keeps its own title. Nothing is focused on mount.
+- i18n: `EmptyState` has none (pass translated texts); the preset keys are in the table above.
 
-One primary action per screen: `action` is a single control. If the screen already has a solid
-primary button (for example the global `AddExpenseButton`), the empty-state action is a DS
-`Button` `secondary` (usually `sm`; [button.md](button.md)). See
-[patterns/hierarchy.md](../patterns/hierarchy.md).
+## Platform mapping
 
-Screen-level rules: patterns/states.md (ChipIn-one/chipin-frontend#490).
+| Variant | Web (Material 3)                                          | iOS HIG                                                       | Flutter                                         |
+| ------- | --------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------- |
+| page    | custom (no M3 component): art, headline, body, one button | `ContentUnavailableView` (image, title, description, actions) | `Column` (`SvgPicture`, `Text`, `FilledButton`) |
+| inline  | `ListItem` with a leading icon and a text button          | list row with a trailing plain button                         | `ListTile` + `TextButton`                       |
 
 ## Example
 
 ```tsx
-import { NoGroupsEmptyState } from 'basics';
 import { Button } from 'basics/buttons';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 
-<NoGroupsEmptyState
+<EmptyStatePreset
+    name="noMatchingGroups"
+    hasSearchQuery={hasSearchQuery}
     action={
-        <Button variant="secondary" size="sm" leadingIcon={<PlusIcon />} onClick={onCreateGroup}>
-            {createGroupLabel}
+        <Button variant="tertiary" size="sm" onClick={onShowAll}>
+            {showAllLabel}
         </Button>
     }
 />;
 ```
-
-No gallery anchor: ds-gallery was removed (D33, ChipIn-one/chipin-frontend#830).

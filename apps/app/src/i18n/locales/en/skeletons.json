@@ -1,27 +1,11 @@
 {
-    "activityFeed": {
-        "dateDivider": "Yesterday",
-        "dateDividerSummary": "you owe 8,000 USD",
-        "expenseTitle": "Weekend dinner",
-        "expenseDescription": "Paid by Alex",
-        "scope": "Travel group",
-        "expenseAmount": "120 USD",
-        "owedStatus": "You are owed",
-        "relativeTime": "2 hours ago"
-    },
     "account": {
         "displayName": "Jordan Lee",
         "email": "jordan@example.com"
     },
-    "friendsPage": {
-        "currency": "USD",
-        "total": "+9999",
-        "name": "Display Name John",
-        "amount": "+999 USD"
-    },
-    "groupsCards": {
-        "groupName": "Travel group",
-        "groupBalance": "You are owed 120 USD",
-        "members": "3 members"
+    "loading": {
+        "activity": "Loading activity",
+        "groups": "Loading groups",
+        "friends": "Loading friends"
     }
 }

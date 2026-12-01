@@ -23,9 +23,9 @@ import { useUserSetting } from 'hooks/useSelfUser';
 import { selectGroupsCardsView } from 'store/groupsSelectors';
 
 import { Button, IconButton } from 'basics/buttons';
-import { NoMatchingGroupsEmptyState } from 'basics/empty-states';
 import { SearchField } from 'basics/field';
 import { FilterChip, FilterChipGroup } from 'basics/filter-chip';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { OnlineOnly } from 'components/online-only';
 
 import { GroupCard } from './group-card';
@@ -88,7 +88,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
     }, [isSearchOpen]);
 
     if (!isReady) {
-        return <GroupsCardsSkeleton label={label} />;
+        return <GroupsCardsSkeleton />;
     }
 
     const filterItems: { value: GroupDebtFilter; label: string }[] = [
@@ -208,11 +208,12 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
             </FilterChipGroup>
 
             {showEmptyState && (
-                <NoMatchingGroupsEmptyState
+                <EmptyStatePreset
+                    name="noMatchingGroups"
                     hasSearchQuery={hasSearchQuery}
                     action={
                         canShowAll ? (
-                            <Button variant="secondary" size="sm" onClick={onShowAll}>
+                            <Button variant="tertiary" size="sm" onClick={onShowAll}>
                                 {t('activity:showAllAction')}
                             </Button>
                         ) : undefined

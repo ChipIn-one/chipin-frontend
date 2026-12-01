@@ -90,7 +90,7 @@ beforeEach(() => {
     seedSelfUser(currentUser);
 });
 
-test('keeps the existing no-members state after the group has expense history', () => {
+test('DSH-019 DSH-022 a one-member group with a history keeps the inline no-members line', () => {
     render(
         <GroupBalancesTab
             group={{
@@ -101,7 +101,7 @@ test('keeps the existing no-members state after the group has expense history', 
         />,
     );
 
-    expect(screen.getByText('page.balances.empty')).toBeTruthy();
+    expect(screen.getByText('group:page.balances.empty')).toBeTruthy();
 });
 
 test('BAL-023: shows member debts by direction and a Settled badge when there are none', () => {

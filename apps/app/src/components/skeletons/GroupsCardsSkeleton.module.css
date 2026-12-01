@@ -1,0 +1,13 @@
+/* The groups section skeleton (#1016, e1016-Skeletons Home). */
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-2);
+}
+
+.icons,
+.chips {
+    display: flex;
+    gap: var(--cp-space-2);
+}

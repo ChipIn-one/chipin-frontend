@@ -162,7 +162,14 @@ test('DSH-012 shows All settled for a zero balance when groups exist', () => {
 
     expect(screen.queryByText('Total balance')).toBeNull();
     expect(screen.getByText('All settled')).toBeTruthy();
-    expect(screen.getByText('Nothing to settle right now.')).toBeTruthy();
+    // DSH-022: next to money it is one inline line without a picture.
+    expect(screen.queryByText('Nothing to settle right now.')).toBeNull();
+    expect(
+        screen
+            .getByText('All settled')
+            .closest('[data-empty-state]')
+            ?.getAttribute('data-empty-state'),
+    ).toBe('inline');
 });
 
 test('DSH-012 preserves debt detail when opposing balances net to zero', () => {

@@ -15,7 +15,6 @@
         "searchPlaceholder": "Search groups",
         "clearSearch": "Clear group search",
         "filtersLabel": "Group filters",
-        "filterEmptyTitle": "No groups found",
         "filterEmptyDescription": "No groups match this filter.",
         "searchActiveLabel": "Search groups, active query: {{query}}",
         "searchEmptyDescription": "No matches for your query."

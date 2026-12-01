@@ -14,7 +14,6 @@ Use these; a new field type is added here first:
 | Money                 | `AmountField` (`basics/field`); Settle up keeps `AmountInput` (`basics`) until #1010                                              |
 | Photo                 | `PhotoField` (`basics/field`), the group cover                                                                                    |
 | One of a short list   | `SegmentedControl` (`basics/SegmentedControl`), 2-3 options; four or more: a radio list in a Sheet                                |
-| One of a few, rich    | `RadioCards` (`basics`), options with a title and a description                                                                   |
 | One of a long list    | `Select` (`basics/Select`); searchable: `Combobox` (`basics/combobox`), `CurrencyCombobox`, `CategoryCombobox` (`components`)     |
 | Search box            | `SearchField` (`basics/field`): the 44 pill with a clear button (`GroupsCards`, `Combobox`, `FriendsSearchBar`)                   |
 | Date                  | `DateField` (`basics/field`): a month grid in a Sheet with Today and Yesterday (`ExpenseDateField`); never the browser date input |

@@ -21,10 +21,10 @@ import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useSelfUserState } from 'hooks/useSelfUser';
 
 import { Button } from 'basics/buttons';
-import { EmptyState, NoActivityEmptyState, NoGroupsEmptyState } from 'basics/empty-states';
 import { PullToRefresh } from 'basics/pull-to-refresh';
 import { DashboardOnboarding } from 'components/dashboard-onboarding';
 import { DashboardSummary } from 'components/dashboard-summary';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { GroupsCards } from 'components/GroupsCards';
 import { HomeTopBar } from 'components/home-top-bar';
@@ -32,8 +32,6 @@ import { InternalPageColumnsFromSm } from 'components/internal-page-layout';
 import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
 import { OnlineOnly } from 'components/online-only';
 import { ActivityFeedSkeleton } from 'components/skeletons';
-
-import styles from './DashboardPage.module.css';
 
 const NO_GROUPS: Group[] = [];
 
@@ -197,7 +195,8 @@ const DashboardPage = () => {
                         {!isDashboardFetched || groupsList.isLoading || hasGroups ? (
                             <GroupsCards groups={groups} label={t('groups.title')} />
                         ) : (
-                            <NoGroupsEmptyState
+                            <EmptyStatePreset
+                                name="noGroups"
                                 action={
                                     dashboardView !== 'dashboard' ? undefined : (
                                         <CreateUpdateGroupModal type="create">
@@ -206,9 +205,7 @@ const DashboardPage = () => {
                                                 isFullWidth
                                             >
                                                 <Button
-                                                    className={styles.createGroupButton}
                                                     variant="secondary"
-                                                    size="sm"
                                                     leadingIcon={<PlusIcon />}
                                                 >
                                                     {t('common:buttons.createGroup')}
@@ -261,25 +258,22 @@ const DashboardPage = () => {
                     ) : dashboardView === 'loading' ? (
                         <ActivityFeedSkeleton isShowSummary />
                     ) : dashboardView === 'error' ? (
-                        <EmptyState
-                            icon={<RefreshCwIcon size={20} />}
+                        <EmptyStatePreset
+                            name="loadError"
                             title={t('errors.loadTitle')}
                             description={t('errors.loadDescription')}
-                            action={
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    leadingIcon={<RefreshCwIcon />}
-                                    onClick={onRetryLoad}
-                                >
-                                    {t('activity:retryAction')}
-                                </Button>
-                            }
+                            onRetry={onRetryLoad}
                         />
                     ) : (
                         <ActivityEventsList
                             previews={activityEvents}
-                            emptyState={<NoActivityEmptyState action={addExpenseAction} />}
+                            emptyState={
+                                <EmptyStatePreset
+                                    name="noActivity"
+                                    size="spot"
+                                    action={addExpenseAction}
+                                />
+                            }
                             isShowSummary
                             isNavigable
                         >

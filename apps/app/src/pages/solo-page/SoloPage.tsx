@@ -6,7 +6,7 @@ import { useSwitchAppMode } from 'hooks/useSwitchAppMode';
 import { APP_MODES } from 'store/ui-prefs';
 
 import { Button } from 'basics/buttons';
-import { SoloInDevelopmentEmptyState } from 'basics/empty-states';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { HomeTopBar } from 'components/home-top-bar';
 import { InternalPageColumnsFromSm } from 'components/internal-page-layout';
 
@@ -14,11 +14,12 @@ const SoloPage = () => {
     const { t } = useTranslation('common');
     const switchAppMode = useSwitchAppMode();
     // While Solo features are unavailable, each placeholder leads back to the group Dashboard
-    // (DSH-016), as the mode switch does.
-    const goToDashboardAction = (
+    // (DSH-016), as the mode switch does: tertiary sm in the inline summary, secondary under the
+    // activity spot (#1016).
+    const goToDashboardAction = (variant: 'secondary' | 'tertiary') => (
         <Button
-            variant="secondary"
-            size="sm"
+            variant={variant}
+            size={variant === 'tertiary' ? 'sm' : 'md'}
             leadingIcon={<LayoutDashboardIcon />}
             onClick={() => switchAppMode(APP_MODES.GROUP)}
         >
@@ -31,10 +32,18 @@ const SoloPage = () => {
             <HomeTopBar />
             <InternalPageColumnsFromSm
                 sidePanel={
-                    <SoloInDevelopmentEmptyState section="summary" action={goToDashboardAction} />
+                    <EmptyStatePreset
+                        name="soloInDevelopment"
+                        section="summary"
+                        action={goToDashboardAction('tertiary')}
+                    />
                 }
             >
-                <SoloInDevelopmentEmptyState section="activity" action={goToDashboardAction} />
+                <EmptyStatePreset
+                    name="soloInDevelopment"
+                    section="activity"
+                    action={goToDashboardAction('secondary')}
+                />
             </InternalPageColumnsFromSm>
         </Container>
     );
