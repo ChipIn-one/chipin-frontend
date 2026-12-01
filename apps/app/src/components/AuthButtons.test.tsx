@@ -4,6 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { copyTextToClipboard } from 'helpers/clipboard';
 import { buildAndroidChromeIntentUrl, type InAppBrowser } from 'helpers/inAppBrowser';
+import { SIGN_IN_ENTRY_LEFT_KEY } from 'helpers/url';
 
 import { AuthButtons } from './AuthButtons';
 
@@ -121,12 +122,26 @@ describe('AUTH-080 the /login entry left for Google loses the intent', () => {
         expect(order).toEqual(['replace', 'assign']);
     });
 
-    test.each([
-        '/login?locale=ru',
-        '/login?returnTo=%2Fgroup%2Fjoin%2Finv-tok',
-        '/groups/1?next=create-group',
-    ])('%s is left as it is', async from => {
-        window.history.replaceState(null, '', from);
+    test.each(['/login?locale=ru', '/login?returnTo=%2Fgroup%2Fjoin%2Finv-tok'])(
+        '%s keeps its URL',
+        async from => {
+            window.history.replaceState(null, '', from);
+            const replaceState = vi.spyOn(window.history, 'replaceState');
+            const assign = vi.fn();
+            vi.stubGlobal('location', { ...window.location, assign });
+            renderAuthButtons();
+
+            await userEvent.setup().click(screen.getByRole('button', { name: GOOGLE }));
+
+            expect(assign).toHaveBeenCalledOnce();
+            // AUTH-081 marks the entry; its URL stays as it is.
+            expect(replaceState).toHaveBeenCalledOnce();
+            expect(replaceState.mock.calls[0]?.[2]).toBe(from);
+        },
+    );
+
+    test('/groups/1?next=create-group is left as it is', async () => {
+        window.history.replaceState(null, '', '/groups/1?next=create-group');
         const replaceState = vi.spyOn(window.history, 'replaceState');
         const assign = vi.fn();
         vi.stubGlobal('location', { ...window.location, assign });
@@ -136,6 +151,74 @@ describe('AUTH-080 the /login entry left for Google loses the intent', () => {
 
         expect(assign).toHaveBeenCalledOnce();
         expect(replaceState).not.toHaveBeenCalled();
+    });
+});
+
+describe('AUTH-081 the /login entry left for Google is marked', () => {
+    const MARKED = { [SIGN_IN_ENTRY_LEFT_KEY]: true };
+
+    test.each([
+        [
+            'an invite',
+            '/login?returnTo=%2Fgroup%2Fjoin%2Finv-tok',
+            '/login?returnTo=%2Fgroup%2Fjoin%2Finv-tok',
+        ],
+        ['a plain', '/login', '/login'],
+        ['a create-group', '/login?locale=ru&next=create-group', '/login?locale=ru'],
+    ])(
+        'AUTH-081 %s entry is marked once before leaving for Google',
+        async (_name, from, expected) => {
+            window.history.replaceState({ idx: 2, key: 'k2', usr: { from: 'site' } }, '', from);
+            const order: string[] = [];
+            const replaceState = vi.spyOn(window.history, 'replaceState');
+            const assign = vi.fn(() => order.push('assign'));
+            replaceState.mockImplementation((...args) => {
+                order.push('replace');
+                History.prototype.replaceState.apply(window.history, args);
+            });
+            vi.stubGlobal('location', { ...window.location, assign });
+            renderAuthButtons();
+
+            await userEvent.setup().click(screen.getByRole('button', { name: GOOGLE }));
+
+            expect(replaceState).toHaveBeenCalledOnce();
+            expect(replaceState.mock.calls[0]?.[2]).toBe(expected);
+            expect(window.history.state).toEqual({
+                idx: 2,
+                key: 'k2',
+                usr: { from: 'site', ...MARKED },
+            });
+            expect(order).toEqual(['replace', 'assign']);
+        },
+    );
+
+    test('AUTH-081 a page under the sign-in prompt is not marked', async () => {
+        const state = { idx: 1, key: 'k1', usr: null };
+        window.history.replaceState(state, '', '/group/join/inv-tok');
+        const replaceState = vi.spyOn(window.history, 'replaceState');
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        renderAuthButtons();
+
+        await userEvent.setup().click(screen.getByRole('button', { name: GOOGLE }));
+
+        expect(assign).toHaveBeenCalledOnce();
+        expect(replaceState).not.toHaveBeenCalled();
+        expect(window.history.state).toEqual(state);
+    });
+
+    test('AUTH-081 a refused replace still leaves for Google', async () => {
+        window.history.replaceState(null, '', '/login?returnTo=%2Fgroup%2Fjoin%2Finv-tok');
+        vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
+            throw new DOMException('Too many calls', 'SecurityError');
+        });
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        renderAuthButtons();
+
+        await userEvent.setup().click(screen.getByRole('button', { name: GOOGLE }));
+
+        expect(assign).toHaveBeenCalledOnce();
     });
 });
 

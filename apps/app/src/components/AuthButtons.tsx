@@ -3,9 +3,15 @@ import { Flex } from '@radix-ui/themes';
 import { MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { ROUTES } from 'constants/routes';
 import { detectInAppBrowser, type InAppBrowser } from 'helpers/inAppBrowser';
 import { checkIsPwaInstalled } from 'helpers/pwa';
-import { getSocialAuthUrl, signInEntryWithoutIntent, type SocialAuthOptions } from 'helpers/url';
+import {
+    getSocialAuthUrl,
+    signInEntryLeftState,
+    signInEntryWithoutIntent,
+    type SocialAuthOptions,
+} from 'helpers/url';
 
 import { Button } from 'basics/buttons';
 
@@ -65,16 +71,20 @@ const AuthButtons = ({ authOptions, inAppBrowser, emailSignInEnabled, onEmailSig
         const authUrl = getSocialAuthUrl('google', authOptions);
 
         // AUTH-080: the intent travels in `authUrl`; the `/login` entry left behind loses it, so
-        // Back to it after the sign-in does not open the step again. The page unloads next, so
-        // the router need not see this replace.
+        // Back to it after the sign-in does not open the step again. AUTH-081: the entry keeps its
+        // `returnTo` (an invite must survive a Back from Google without a sign-in) and is marked
+        // instead, so a signed-in Back to it goes to the dashboard, not to the invite again. The
+        // sign-in prompt over a page is not `/login` and leaves its entry alone. The page unloads
+        // next, so the router need not see this replace. Never log the URL (AGENTS.md item 13).
         const { origin, pathname, search, hash } = window.location;
-        const entry = signInEntryWithoutIntent(`${pathname}${search}${hash}`, origin);
-        if (entry !== null) {
+        if (pathname === ROUTES.LOGIN) {
+            const current = `${pathname}${search}${hash}`;
+            const entry = signInEntryWithoutIntent(current, origin) ?? current;
             try {
-                window.history.replaceState(window.history.state, '', entry);
+                window.history.replaceState(signInEntryLeftState(window.history.state), '', entry);
             } catch {
                 // A refused replace (Safari's history rate limit) must not block the sign-in;
-                // the entry then keeps its intent.
+                // the entry then keeps its intent and stays unmarked.
             }
         }
 

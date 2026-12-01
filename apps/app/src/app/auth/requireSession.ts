@@ -1,4 +1,4 @@
-import { redirect } from 'react-router-dom';
+import { replace } from 'react-router-dom';
 
 import { getTabUserId, hasAuthSessionHint } from 'helpers/localStorage';
 import { loginPathFor } from 'helpers/url';
@@ -108,8 +108,11 @@ export const requireSession = ({ request }: { request: Request }): Promise<Respo
                 : sessionReady;
         })
         .then(() =>
+            // AUTH-081: replaced, not pushed (a loader redirect is a PUSH on the first load): the
+            // protected page is not left behind `/login`, so Back after the sign-in does not
+            // reach it (an invite confirmation) again. Never log the URL (AGENTS.md item 13).
             sessionAccess(readSession(), readSessionEnvironment()) === 'login'
-                ? redirect(loginPathFor(url.pathname + url.search))
+                ? replace(loginPathFor(url.pathname + url.search))
                 : null,
         );
 };

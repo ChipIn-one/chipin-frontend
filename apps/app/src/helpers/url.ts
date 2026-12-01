@@ -176,6 +176,39 @@ export const signInEntryWithoutIntent = (path: string, origin: string): string |
     return withoutNextParam(url);
 };
 
+/**
+ * AUTH-081: the key of the marker on the `/login` history entry a sign-in leaves for Google. It
+ * lives in React Router's location state (`history.state.usr`), so `useLocation().state` shows it
+ * when the browser comes Back to that entry.
+ */
+export const SIGN_IN_ENTRY_LEFT_KEY = 'chipinSignInEntryLeft';
+
+/** A plain object (not null, not an array) whose own properties can be read. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * AUTH-081: the history state of the `/login` entry a sign-in leaves for Google: `historyState`
+ * (React Router's `{ usr, key, idx }`) with the marker added to its location state `usr`. Another
+ * shape is replaced: a non-object state by `{}`, a non-object `usr` by `{}`.
+ */
+export const signInEntryLeftState = (historyState: unknown): Record<string, unknown> => {
+    const state = isRecord(historyState) ? historyState : {};
+    const usr = isRecord(state.usr) ? state.usr : {};
+
+    return { ...state, usr: { ...usr, [SIGN_IN_ENTRY_LEFT_KEY]: true } };
+};
+
+/**
+ * AUTH-081: the location state of a `/login` entry marks it as left for Google, so a signed-in
+ * user who comes Back to it did not just arrive to sign in. Only an own `true` counts; any other
+ * shape (null, a primitive, an array, an inherited key, a truthy non-boolean) is false.
+ */
+export const isSignInEntryLeft = (state: unknown): boolean =>
+    isRecord(state) &&
+    Object.prototype.hasOwnProperty.call(state, SIGN_IN_ENTRY_LEFT_KEY) &&
+    state[SIGN_IN_ENTRY_LEFT_KEY] === true;
+
 /** Options of a sign-in started from `/login`: its validated `returnTo` and `?locale`. */
 export interface SocialAuthOptions {
     returnTo?: string;
