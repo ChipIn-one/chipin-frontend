@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { detectInAppBrowser, type InAppBrowser } from 'helpers/inAppBrowser';
 import { checkIsPwaInstalled } from 'helpers/pwa';
-import { getSocialAuthUrl, type SocialAuthOptions } from 'helpers/url';
+import { getSocialAuthUrl, signInEntryWithoutIntent, type SocialAuthOptions } from 'helpers/url';
 
 import { Button } from 'basics/buttons';
 
@@ -63,6 +63,20 @@ const AuthButtons = ({ authOptions, inAppBrowser, emailSignInEnabled, onEmailSig
 
     const handleGoogleSignIn = () => {
         const authUrl = getSocialAuthUrl('google', authOptions);
+
+        // AUTH-080: the intent travels in `authUrl`; the `/login` entry left behind loses it, so
+        // Back to it after the sign-in does not open the step again. The page unloads next, so
+        // the router need not see this replace.
+        const { origin, pathname, search, hash } = window.location;
+        const entry = signInEntryWithoutIntent(`${pathname}${search}${hash}`, origin);
+        if (entry !== null) {
+            try {
+                window.history.replaceState(window.history.state, '', entry);
+            } catch {
+                // A refused replace (Safari's history rate limit) must not block the sign-in;
+                // the entry then keeps its intent.
+            }
+        }
 
         setIsGoogleLoginLoading(true);
         window.location.assign(authUrl);

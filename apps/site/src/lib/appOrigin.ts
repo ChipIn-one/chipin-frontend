@@ -44,9 +44,8 @@ const appLoginUrl = (appOrigin: string, locale?: string): string =>
 
 /**
  * "Create a group" on the use cases and comparison pages (#147, KB SITE-021, SITE-031): the app
- * sign-in in the page language. `next=create-group` only marks where the visitor came from: the app
- * ignores it today (its sign-in reads `returnTo` and `locale` only); an app follow-up issue will
- * open group creation from it.
+ * sign-in in the page language. With `next=create-group` the app opens Create group on the
+ * dashboard after sign-in, or at once when already signed in (KB AUTH-080).
  */
 const appCreateGroupUrl = (appOrigin: string, locale: string): string =>
     `${appLoginUrl(appOrigin, locale)}&next=create-group`;

@@ -9,6 +9,10 @@ import {
     DEFAULT_RETURN_TO,
     getSocialAuthUrl,
     resolveOAuthReturnTo,
+    resolveSignInIntent,
+    SIGN_IN_NEXT_PARAM,
+    signInEntryWithoutIntent,
+    signInIntentReturnTo,
 } from './url';
 
 const APP_ORIGIN = 'https://chipin.test';
@@ -219,4 +223,63 @@ test('a sign-up without ?locale uses the supported browser language', () => {
 test('unsupported browser language defaults new signup to English', () => {
     vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['ja-JP']);
     expect(new URL(getSocialAuthUrl('google')).searchParams.get('locale')).toBe('en');
+});
+
+describe('the next step of a sign-in', () => {
+    test('AUTH-080 create-group is an allowed intent', () => {
+        expect(SIGN_IN_NEXT_PARAM).toBe('next');
+        expect(resolveSignInIntent('create-group')).toBe('create-group');
+    });
+
+    test.each([
+        ['missing', null],
+        ['empty', ''],
+        ['unknown', 'delete-account'],
+        ['another case', 'Create-Group'],
+        ['upper case', 'CREATE-GROUP'],
+        ['a leading space', ' create-group'],
+        ['a trailing space', 'create-group '],
+        ['a trailing newline', 'create-group\n'],
+        ['percent-encoded', 'create%2Dgroup'],
+        ['an absolute URL', 'https://evil.example'],
+        ['a protocol-relative URL', '//evil.example'],
+        ['an app path', '/dashboard'],
+    ])('AUTH-080 ignores a %s next', (_name, value) => {
+        expect(resolveSignInIntent(value)).toBeNull();
+    });
+
+    test('AUTH-080 create-group returns to the dashboard with the intent', () => {
+        expect(signInIntentReturnTo('create-group')).toBe('/dashboard?next=create-group');
+    });
+
+    test('AUTH-080 the intent return address survives the returnTo validation of the callback', () => {
+        expect(resolveOAuthReturnTo(signInIntentReturnTo('create-group'), APP_ORIGIN)).toBe(
+            '/dashboard?next=create-group',
+        );
+    });
+});
+
+describe('the /login entry left for Google', () => {
+    test.each([
+        ['/login?next=create-group', '/login'],
+        ['/login?locale=ru&next=create-group', '/login?locale=ru'],
+        ['/login?returnTo=%2Fdashboard%3Fnext%3Dcreate-group', '/login?returnTo=%2Fdashboard'],
+        [
+            '/login?returnTo=%2Fdashboard%3Ftab%3Dx%26next%3Dcreate-group&next=create-group',
+            '/login?returnTo=%2Fdashboard%3Ftab%3Dx',
+        ],
+        ['/login?next=unknown', '/login'],
+    ])('AUTH-080 %s loses its intent: %s', (from, expected) => {
+        expect(signInEntryWithoutIntent(from, APP_ORIGIN)).toBe(expected);
+    });
+
+    test.each([
+        '/login',
+        '/login?locale=ru',
+        '/login?returnTo=%2Fgroup%2Fjoin%2Finv-tok',
+        '/dashboard?next=create-group',
+        'https://evil.example/login?next=create-group',
+    ])('AUTH-080 %s is left as it is', from => {
+        expect(signInEntryWithoutIntent(from, APP_ORIGIN)).toBeNull();
+    });
 });
