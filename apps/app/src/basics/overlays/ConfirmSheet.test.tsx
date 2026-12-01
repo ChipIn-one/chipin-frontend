@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Trash2Icon } from 'lucide-react';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { ConfirmSheet } from './ConfirmSheet';
+import { emulatePhone, resetViewport } from './overlayTestUtils';
+
+afterEach(resetViewport);
 
 const renderConfirm = (onAction: () => void | Promise<void>, pending?: boolean) => {
     const onOpenChange = vi.fn();
@@ -174,4 +177,21 @@ test('Cancel returns the focus to what opened the confirm', async () => {
 
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(opener));
+});
+
+test('on a phone a dismissing swipe keeps the drag offset, so the exit starts where the finger let go', () => {
+    emulatePhone();
+    const onOpenChange = renderConfirm(vi.fn());
+    const panel = screen.getByRole('alertdialog');
+    const grabber = panel.querySelector('[aria-hidden="true"]');
+    if (!grabber) {
+        throw new Error('The confirm has no grabber');
+    }
+
+    fireEvent.pointerDown(grabber, { button: 0, pointerId: 1, clientY: 100 });
+    fireEvent.pointerMove(grabber, { pointerId: 1, clientY: 300 });
+    fireEvent.pointerUp(grabber, { pointerId: 1, clientY: 300 });
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(panel.style.getPropertyValue('--_drag-y')).toBe('200px');
 });

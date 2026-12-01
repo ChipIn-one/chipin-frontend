@@ -103,6 +103,70 @@ test('on a phone a swipe down on a dirty sheet asks to discard', () => {
     expect(onOpenChange).not.toHaveBeenCalled();
 });
 
+// jsdom has no exit animation: this checks the offset is still set when the close starts.
+test('a dismissing swipe keeps the drag offset, so the exit starts where the finger let go', () => {
+    emulatePhone();
+    const onOpenChange = vi.fn();
+    render(<ControlledSheet onOpenChange={onOpenChange} />);
+    const dialog = screen.getByRole('dialog');
+
+    swipeDown(grabberOf(dialog), 200);
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(dialog.style.getPropertyValue('--_drag-y')).toBe('200px');
+    expect(dialog.dataset.dragging).toBe('true');
+});
+
+test('a short swipe snaps back to rest', () => {
+    emulatePhone();
+    render(<ControlledSheet onOpenChange={vi.fn()} />);
+    const dialog = screen.getByRole('dialog');
+
+    swipeDown(grabberOf(dialog), 20);
+
+    expect(dialog.style.getPropertyValue('--_drag-y')).toBe('');
+    expect(dialog.dataset.dragging).toBeUndefined();
+});
+
+test('a dismissing swipe on a dirty sheet snaps it back while the discard question is open', async () => {
+    emulatePhone();
+    render(<ControlledSheet dirty onOpenChange={vi.fn()} />);
+    const dialog = screen.getByRole('dialog');
+
+    swipeDown(grabberOf(dialog), 200);
+
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    await waitFor(() => expect(dialog.style.getPropertyValue('--_drag-y')).toBe(''));
+    expect(dialog.dataset.dragging).toBeUndefined();
+});
+
+test('a sheet reopened after a swipe dismiss starts at rest', async () => {
+    emulatePhone();
+    const user = userEvent.setup();
+    const Reopenable = () => {
+        const [isOpen, setIsOpen] = useState(true);
+        return (
+            <>
+                <button type="button" onClick={() => setIsOpen(true)}>
+                    {RECORD}
+                </button>
+                <Sheet title="Paid by" open={isOpen} onOpenChange={setIsOpen}>
+                    <p>{ROWS}</p>
+                </Sheet>
+            </>
+        );
+    };
+    render(<Reopenable />);
+
+    swipeDown(grabberOf(screen.getByRole('dialog')), 200);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await user.click(screen.getByRole('button', { name: RECORD }));
+
+    const reopened = screen.getByRole('dialog');
+    expect(reopened.style.getPropertyValue('--_drag-y')).toBe('');
+    expect(reopened.dataset.dragging).toBeUndefined();
+});
+
 test('from sm the grabber does not swipe (the sheet is a dialog)', () => {
     const onOpenChange = vi.fn();
     render(<ControlledSheet onOpenChange={onOpenChange} />);
