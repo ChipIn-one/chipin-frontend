@@ -23,6 +23,7 @@ import {
     useOverlayOpen,
     useSwipeToDismiss,
 } from './overlayBehavior';
+import { useBackDismiss } from './overlayHistory';
 import { useKeyboardInset } from './useKeyboardInset';
 
 import styles from './Overlay.module.css';
@@ -123,6 +124,16 @@ const OverlayShell = ({
         }
         guard.requestOpenChange(next);
     };
+
+    // System Back (OVL-001..003): an inner step goes one step back (as the Back control), else it
+    // closes as the close control does (busy keeps it open, unsaved input asks to discard).
+    useBackDismiss(isOpen, () => {
+        if (!onBack) {
+            requestOpenChange(false);
+        } else if (!isBackDisabled && !busy) {
+            onBack();
+        }
+    });
 
     const swipe = useSwipeToDismiss(
         panelRef,
