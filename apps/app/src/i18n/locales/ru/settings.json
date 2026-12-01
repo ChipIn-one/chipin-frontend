@@ -13,6 +13,16 @@
             "female": "Женский"
         }
     },
+    "premium": {
+        "title": "Premium",
+        "rowMeta": "Ранний участник · до {{date}}",
+        "status": "Статус",
+        "active": "Активен",
+        "freeUntil": "Бесплатно до",
+        "number": "Ваш номер",
+        "numberValue": "№{{position}} из {{total}}",
+        "done": "Готово"
+    },
     "avatarModal": {
         "title": "Обновить фото профиля",
         "description": "Выберите и проверьте новое фото профиля перед загрузкой.",

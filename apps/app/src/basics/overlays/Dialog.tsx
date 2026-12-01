@@ -1,10 +1,10 @@
 import type { DialogSize } from './overlayBehavior';
 import { type OverlayBaseProps, OverlayShell } from './OverlayShell';
 
-interface DialogProps extends OverlayBaseProps {
+type DialogProps = OverlayBaseProps & {
     /** form-lg 560 (Create group, Add expense), form 480 (default, other forms), confirm 400. */
     size?: DialogSize;
-}
+};
 
 /**
  * A centred dialog (Comp-Overlays: Dialog): title-2 left, close X right (no Cancel beside it),

@@ -1346,7 +1346,7 @@
                     "GET **/users/premium-promo fulfilled with a remaining count"
                 ]
             },
-            "notes": "Shown once for a new user's first sign-in with subscriptionUntil set. The exchange mock must carry A's provisioned token; unconfirmed end to end"
+            "notes": "KB USR-037/038: marked pending at a new user's first sign-in with subscriptionUntil in the future, shown once at the first calm Home visit (no other overlay, no next=create-group, online). The exchange mock must carry A's provisioned token; unconfirmed end to end"
         },
         {
             "id": "modal.create-group",
@@ -1709,6 +1709,25 @@
                 "fixture": "signIn(A)",
                 "steps": ["click Change photo"]
             }
+        },
+        {
+            "id": "modal.premium-detail",
+            "app": "app",
+            "routeId": "settings",
+            "path": "/settings",
+            "kind": "modal",
+            "parent": "settings",
+            "auth": "signed-in",
+            "capture": "manual",
+            "setup": {
+                "scenario": "new-user",
+                "fixture": "signIn(A)",
+                "steps": [
+                    "A's self user with subscriptionUntil in the future (page.route GET **/users/self)",
+                    "click the Premium row in Account"
+                ]
+            },
+            "notes": "KB USR-039: the row shows only while Premium is active; Your number only when the promo stored it on this device"
         },
         {
             "id": "site.home",

@@ -4,7 +4,7 @@ import { FullScreenTask, type FullScreenTaskProps } from './FullScreenTask';
 import { Menu, type MenuItem, type MenuProps } from './Menu';
 import type { DialogSize } from './overlayBehavior';
 import { useBackDismiss } from './overlayHistory';
-import { OverlayScroll } from './OverlayShell';
+import { OverlayScroll, OverlayTitle } from './OverlayShell';
 import { Sheet, type SheetProps } from './Sheet';
 import { StickyActionBar, type StickyActionBarProps } from './StickyActionBar';
 import { Tooltip, type TooltipProps } from './Tooltip';
@@ -22,6 +22,7 @@ export {
     type MenuItem,
     type MenuProps,
     OverlayScroll,
+    OverlayTitle,
     Sheet,
     type SheetProps,
     StickyActionBar,
