@@ -45,26 +45,33 @@ const SPLIT_BLOCKERS: ReadonlySet<ExpenseSubmitBlocker> = new Set([
 const ExpenseSplitSheet = ({ row = 'split' }: { row?: 'split' | 'with' }) => {
     const { t } = useTranslation('group');
     const [isOpen, setIsOpen] = useState(false);
-    const { splitMode, includedCount, isSplitBlocked, friendId, friendName, friendPicture } =
-        useExpenseModalStore(
-            useShallow(state => {
-                const feedback = state.isSubmitAttempted
-                    ? selectExpenseSubmitFeedback(state)
-                    : null;
-                const included = selectIncludedUsers(state);
-                // The direct expense's friend: the included people other than the viewer.
-                const friends = included.filter(user => user.id !== state.source.currentUser?.id);
+    const {
+        splitMode,
+        includedCount,
+        isSplitBlocked,
+        isFriendMissing,
+        friendId,
+        friendName,
+        friendPicture,
+    } = useExpenseModalStore(
+        useShallow(state => {
+            const feedback = state.isSubmitAttempted ? selectExpenseSubmitFeedback(state) : null;
+            const included = selectIncludedUsers(state);
+            // The direct expense's friend: the included people other than the viewer.
+            const friends = included.filter(user => user.id !== state.source.currentUser?.id);
 
-                return {
-                    splitMode: state.splitMode,
-                    includedCount: included.length,
-                    isSplitBlocked: feedback !== null && SPLIT_BLOCKERS.has(feedback.reason),
-                    friendId: friends[0]?.id,
-                    friendName: friends.map(user => user.displayName).join(', '),
-                    friendPicture: friends[0]?.picture,
-                };
-            }),
-        );
+            return {
+                splitMode: state.splitMode,
+                includedCount: included.length,
+                isSplitBlocked: feedback !== null && SPLIT_BLOCKERS.has(feedback.reason),
+                // No friend ticked: the With row is where it is picked, so it shows the error.
+                isFriendMissing: feedback?.reason === EXPENSE_SUBMIT_BLOCKERS.PARTICIPANTS,
+                friendId: friends[0]?.id,
+                friendName: friends.map(user => user.displayName).join(', '),
+                friendPicture: friends[0]?.picture,
+            };
+        }),
+    );
     const title = t('expenses.modal.split.title');
     const usersTile = (
         <Avatar
@@ -93,6 +100,8 @@ const ExpenseSplitSheet = ({ row = 'split' }: { row?: 'split' | 'with' }) => {
                 }
                 title={t('expenses.modal.split.with')}
                 value={friendName}
+                placeholder={t('expenses.modal.split.withPlaceholder')}
+                isInvalid={isFriendMissing}
             />
         ) : (
             <ExpensePickerRow

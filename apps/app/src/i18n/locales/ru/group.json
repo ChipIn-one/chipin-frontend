@@ -179,6 +179,7 @@
                 "title": "Деление",
                 "summary": "{{method}}, {{count}}",
                 "with": "С кем",
+                "withPlaceholder": "Выбрать",
                 "done": "Готово",
                 "method": "Способ деления",
                 "equal": "Поровну",

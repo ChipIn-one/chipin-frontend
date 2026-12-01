@@ -147,3 +147,33 @@ test('#1080 after a submit attempt the row is invalid while a direct expense cre
     });
     expect(splitRow().getAttribute('aria-invalid')).toBeNull();
 });
+
+test('#1080 with no friend ticked the With row says Choose and is invalid after a submit attempt', () => {
+    useExpenseModalStore.getState().reset();
+    const store = useExpenseModalStore.getState();
+    store.initialize({
+        context: 'dashboard',
+        currentUser,
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        skipCategory: false,
+        groups: [],
+        knownFriends: [friend, third],
+    });
+    store.setTargetMode('friends');
+    store.setAmount('10');
+    useExpenseModalStore.getState().setParticipantIncluded(friend.id, false);
+    render(
+        <List>
+            <ExpenseSplitSheet row="with" />
+        </List>,
+    );
+    const withRow = screen.getByRole('button', {
+        name: `${split('with')} ${split('withPlaceholder')}`,
+    });
+
+    expect(withRow.getAttribute('aria-invalid')).toBeNull();
+
+    act(() => useExpenseModalStore.getState().attemptSubmit());
+    expect(withRow.getAttribute('aria-invalid')).toBe('true');
+});
