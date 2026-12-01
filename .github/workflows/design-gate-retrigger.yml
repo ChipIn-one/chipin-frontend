@@ -1,0 +1,49 @@
+# Re-runs design-gate when the owner changes an Issue it reads (chipin-frontend#1090): on a `design-approved` label
+# added or removed, or an Issue body edit, the latest design-gate run of every open PR into master whose
+# `Task identity:` names the Issue is re-run (scripts/design-gate.mjs --retrigger).
+# Trust: an `issues` event runs the workflow file of the default branch; the checkout is the default branch tip, no PR
+# code is checked out or run, no secrets are used and nothing from the event reaches a shell except the Issue number
+# (an integer). The token can only re-run workflow runs (`actions: write`) and read code and PRs.
+# A concurrency group per Issue lets a newer event replace a pending one; a cancelled run here is not a PR check.
+name: Design gate retrigger
+
+on:
+  issues:
+    types: [labeled, unlabeled, edited]
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: design-gate-retrigger-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  retrigger:
+    name: retrigger
+    if: >-
+      !github.event.issue.pull_request && (
+        (github.event.action != 'edited' && github.event.label.name == 'design-approved') ||
+        (github.event.action == 'edited' && github.event.changes.body)
+      )
+    runs-on: ubuntu-24.04
+    # Up to 3 minutes of waiting per PR whose gate run is still in progress, PRs one after another.
+    timeout-minutes: 30
+    steps:
+      - name: Checkout master (trusted code, never a PR head)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Re-run design-gate on the PRs that name this Issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: node scripts/design-gate.mjs --retrigger
