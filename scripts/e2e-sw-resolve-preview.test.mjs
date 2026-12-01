@@ -11,10 +11,13 @@ import {
     createGitHubClient,
     main,
     pickPreview,
+    previewCandidates,
     readPrHeadSha,
+    readPullNumber,
     resolveTargetSha,
     retryTransient,
     TransientGitHubError,
+    waitForCandidatePreview,
     waitForPreview,
 } from './e2e-sw-resolve-preview.mjs';
 
@@ -259,6 +262,148 @@ describe('waitForPreview', () => {
     });
 });
 
+// chipin-frontend#1114: Vercel skips the app Preview of a commit without app inputs.
+const EARLIER = 'c'.repeat(40);
+const EARLIEST = 'd'.repeat(40);
+const OLDEST = 'e'.repeat(40);
+
+describe('previewCandidates', () => {
+    const commits = [OLDEST, EARLIEST, EARLIER, SHA].map(sha => ({ sha }));
+    const compare = filesByBase =>
+        vi.fn(base => Promise.resolve({ complete: true, paths: filesByBase[base] ?? [] }));
+
+    test('adds earlier commits while their diff to the head has no app input', async () => {
+        const compareFiles = compare({
+            [EARLIER]: ['docs/e2e-tests.md'],
+            [EARLIEST]: ['docs/e2e-tests.md', '.github/workflows/ci.yml'],
+            [OLDEST]: ['docs/e2e-tests.md', 'apps/app/src/app/pwa/sw.ts'],
+        });
+        await expect(previewCandidates({ head: SHA, commits, compareFiles })).resolves.toEqual([
+            SHA,
+            EARLIER,
+            EARLIEST,
+        ]);
+        expect(compareFiles).toHaveBeenCalledTimes(3);
+        expect(compareFiles).toHaveBeenCalledWith(EARLIER, SHA);
+    });
+
+    test('stops at the first app input, a truncated file list or the limit', async () => {
+        await expect(
+            previewCandidates({
+                head: SHA,
+                commits,
+                compareFiles: compare({ [EARLIER]: ['apps/app/e2e/sw.spec.ts'] }),
+            }),
+        ).resolves.toEqual([SHA]);
+        await expect(
+            previewCandidates({
+                head: SHA,
+                commits,
+                compareFiles: vi.fn(() => Promise.resolve({ complete: false, paths: [] })),
+            }),
+        ).resolves.toEqual([SHA]);
+        await expect(
+            previewCandidates({ head: SHA, commits, compareFiles: compare({}), max: 2 }),
+        ).resolves.toEqual([SHA, EARLIER]);
+    });
+
+    test('is only the head when the head is not among the commits', async () => {
+        const compareFiles = vi.fn();
+        await expect(
+            previewCandidates({ head: SHA, commits: [{ sha: OLDEST }], compareFiles }),
+        ).resolves.toEqual([SHA]);
+        expect(compareFiles).not.toHaveBeenCalled();
+    });
+});
+
+describe('waitForCandidatePreview', () => {
+    const byCommit = entries => vi.fn(sha => Promise.resolve(entries[sha] ?? []));
+
+    test('takes an earlier commit Preview when the head has none', async () => {
+        const readDeployments = byCommit({
+            [EARLIER]: [entry({ sha: EARLIER, states: ['success'] })],
+        });
+        await expect(
+            waitForCandidatePreview({
+                candidates: [SHA, EARLIER],
+                readDeployments,
+                sleep: vi.fn(),
+                now: () => 0,
+            }),
+        ).resolves.toEqual({ sha: EARLIER, url: PREVIEW });
+    });
+
+    test('prefers the head when both are ready', async () => {
+        const readDeployments = byCommit({
+            [SHA]: [entry({ states: ['success'] })],
+            [EARLIER]: [entry({ sha: EARLIER, states: ['success'] })],
+        });
+        await expect(
+            waitForCandidatePreview({ candidates: [SHA, EARLIER], readDeployments }),
+        ).resolves.toEqual({ sha: SHA, url: PREVIEW });
+        expect(readDeployments).toHaveBeenCalledTimes(1);
+    });
+
+    test('a skipped head (a cancelled or failed deployment) does not fail while another builds', async () => {
+        const readDeployments = vi
+            .fn()
+            .mockResolvedValueOnce([entry({ states: ['failure'] })])
+            .mockResolvedValueOnce([entry({ sha: EARLIER, states: ['in_progress'] })])
+            .mockResolvedValueOnce([entry({ states: ['failure'] })])
+            .mockResolvedValueOnce([entry({ sha: EARLIER, states: ['success'] })]);
+        const sleep = vi.fn(() => Promise.resolve());
+        await expect(
+            waitForCandidatePreview({
+                candidates: [SHA, EARLIER],
+                readDeployments,
+                sleep,
+                now: () => 0,
+            }),
+        ).resolves.toEqual({ sha: EARLIER, url: PREVIEW });
+        expect(sleep).toHaveBeenCalledTimes(1);
+    });
+
+    test('fails when every candidate failed', async () => {
+        const readDeployments = byCommit({
+            [SHA]: [entry({ states: ['error'] })],
+            [EARLIER]: [entry({ sha: EARLIER, states: ['failure'] })],
+        });
+        await expect(
+            waitForCandidatePreview({ candidates: [SHA, EARLIER], readDeployments }),
+        ).rejects.toThrow(/or an earlier commit with the same app inputs .* did not build/);
+    });
+
+    test('rejects an empty or malformed candidate list', async () => {
+        await expect(
+            waitForCandidatePreview({ candidates: [], readDeployments: vi.fn() }),
+        ).rejects.toThrow(/No commit/);
+        await expect(
+            waitForCandidatePreview({ candidates: [SHA, 'abc'], readDeployments: vi.fn() }),
+        ).rejects.toThrow(/full 40-character/);
+    });
+});
+
+describe('readPullNumber', () => {
+    test('reads the event on pull_request and the dispatched number, not a SHA', async () => {
+        const readEvent = vi.fn(() => Promise.resolve({ pull_request: { number: 1114 } }));
+        await expect(
+            readPullNumber({ EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: 'e' }, readEvent),
+        ).resolves.toBe('1114');
+        await expect(
+            readPullNumber(
+                { EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: 'e' },
+                vi.fn(() => Promise.resolve({ pull_request: { number: '1; x' } })),
+            ),
+        ).resolves.toBeUndefined();
+        await expect(
+            readPullNumber({ EVENT_NAME: 'workflow_dispatch', INPUT_TARGET: ' 780 ' }),
+        ).resolves.toBe('780');
+        await expect(
+            readPullNumber({ EVENT_NAME: 'workflow_dispatch', INPUT_TARGET: SHA }),
+        ).resolves.toBeUndefined();
+    });
+});
+
 const REPO = 'ChipIn-one/chipin-frontend';
 const ok = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
 const deploymentsApi = (
@@ -327,6 +472,38 @@ describe('createGitHubClient', () => {
             );
         },
     );
+
+    test('reads the pull request commits and the compared files, renames included', async () => {
+        const fetchImpl = vi.fn(url =>
+            url.includes('/compare/')
+                ? ok({
+                      files: [
+                          { filename: 'docs/a.md' },
+                          { filename: 'docs/b.md', previous_filename: 'apps/app/b.md' },
+                      ],
+                  })
+                : ok([{ sha: SHA }]),
+        );
+        const github = client(fetchImpl);
+        await expect(github.readPullCommits('780')).resolves.toEqual([{ sha: SHA }]);
+        await expect(github.compareFiles(EARLIER, SHA)).resolves.toEqual({
+            complete: true,
+            paths: ['docs/a.md', 'docs/b.md', 'apps/app/b.md'],
+        });
+        expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+            `https://api.github.com/repos/${REPO}/pulls/780/commits?per_page=100`,
+            `https://api.github.com/repos/${REPO}/compare/${EARLIER}...${SHA}`,
+        ]);
+        const many = vi.fn(() =>
+            ok({ files: Array.from({ length: 300 }, (_, i) => ({ filename: `docs/${i}.md` })) }),
+        );
+        await expect(client(many).compareFiles(EARLIER, SHA)).resolves.toMatchObject({
+            complete: false,
+        });
+        await expect(client(vi.fn(() => ok({}))).compareFiles(EARLIER, SHA)).rejects.toThrow(
+            /no file list/,
+        );
+    });
 
     test('requires a repository and a token', () => {
         expect(() => createGitHubClient({ repository: 'x', token: 't' })).toThrow();
@@ -539,6 +716,69 @@ describe('main', () => {
         expect(sleep).toHaveBeenCalledTimes(1);
     });
 
+    test('tests an earlier pull request commit when Vercel skipped the head Preview', async () => {
+        const path = join(mkdtempSync(join(tmpdir(), 'e2e-sw-event-')), 'event.json');
+        writeFileSync(path, JSON.stringify({ pull_request: { number: 1114, head: { sha: SHA } } }));
+        const vars = env({ EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: path });
+        const fetchImpl = vi.fn(url => {
+            if (url.endsWith('/pulls/1114/commits?per_page=100')) {
+                return ok([{ sha: EARLIER }, { sha: SHA }]);
+            }
+            if (url.includes('/compare/')) {
+                return ok({ files: [{ filename: 'docs/e2e-tests.md' }] });
+            }
+            if (url.includes(`/deployments?sha=${EARLIER}`)) {
+                return ok([
+                    {
+                        id: 2,
+                        sha: EARLIER,
+                        environment: 'Preview',
+                        creator: { login: 'vercel[bot]' },
+                    },
+                ]);
+            }
+            if (url.includes('/deployments/2/statuses')) {
+                return ok([
+                    {
+                        state: 'success',
+                        creator: { login: 'vercel[bot]' },
+                        environment_url: PREVIEW,
+                    },
+                ]);
+            }
+            return ok([]);
+        });
+        const log = vi.fn();
+        await expect(main({ env: vars, fetchImpl, log })).resolves.toEqual({
+            sha: EARLIER,
+            url: PREVIEW,
+        });
+        expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(
+            `revision=${EARLIER}\nurl=${PREVIEW}\n`,
+        );
+        expect(log).toHaveBeenCalledWith(
+            expect.stringMatching(/^::notice title=Earlier Preview::/),
+        );
+    });
+
+    test('falls back to the head alone when the pull request commits cannot be read', async () => {
+        const path = join(mkdtempSync(join(tmpdir(), 'e2e-sw-event-')), 'event.json');
+        writeFileSync(path, JSON.stringify({ pull_request: { number: 1114, head: { sha: SHA } } }));
+        const api = deploymentsApi();
+        const fetchImpl = vi.fn((url, init) =>
+            url.includes('/pulls/') ? Promise.resolve({ ok: false, status: 403 }) : api(url, init),
+        );
+        const log = vi.fn();
+        await expect(
+            main({
+                env: env({ EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: path }),
+                fetchImpl,
+                log,
+            }),
+        ).resolves.toEqual({ sha: SHA, url: PREVIEW });
+        expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::warning title=Only the head/));
+    });
+
     test('ignores PREVIEW_URL on pull_request', async () => {
         const vars = env({
             EVENT_NAME: 'pull_request',
@@ -578,6 +818,7 @@ describe('e2e-sw workflow', () => {
             'apps/app/e2e/support/config.ts',
             'scripts/e2e-sw-resolve-preview.mjs',
             'scripts/deployment-environments.mjs',
+            'scripts/vercel-ignore-build.mjs',
             '.github/workflows/e2e-sw.yml',
         ]);
         expect(Object.keys(workflow.on.workflow_dispatch.inputs)).toEqual([
@@ -610,7 +851,10 @@ describe('e2e-sw workflow', () => {
                 /from '\.\/([^']+)'/gu,
             ),
         ].map(([, file]) => `scripts/${file}`);
-        expect(localImports).toEqual(['scripts/deployment-environments.mjs']);
+        expect(localImports).toEqual([
+            'scripts/deployment-environments.mjs',
+            'scripts/vercel-ignore-build.mjs',
+        ]);
         expect(trusted.with['sparse-checkout'].trim().split('\n')).toEqual([
             'scripts/e2e-sw-resolve-preview.mjs',
             ...localImports,
@@ -618,6 +862,10 @@ describe('e2e-sw workflow', () => {
         expect(workflow.on.pull_request.paths).toEqual(expect.arrayContaining(localImports));
         expect(
             readFileSync('scripts/deployment-environments.mjs', 'utf8').match(/^import /mu),
+        ).toBeNull();
+        // vercel-ignore-build.mjs imports only Node built-ins, so nothing else needs checking out.
+        expect(
+            readFileSync('scripts/vercel-ignore-build.mjs', 'utf8').match(/^import .* from '\./mu),
         ).toBeNull();
         expect(resolve.steps.map(step => step.run).filter(Boolean)).toEqual([
             'node scripts/e2e-sw-resolve-preview.mjs',
