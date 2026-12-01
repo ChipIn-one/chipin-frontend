@@ -1,0 +1,25 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { messages } from '../../i18n/ui';
+
+import CompareTable from './CompareTable.astro';
+
+// The short comparison (#1048, KB SITE-010, SITE-013): ChipIn, Splitwise and Tricount on the five
+// compact rows, facts only, with the sources line. The comparison page of #147 adds its link.
+interface Props {
+    locale: SupportedLocale;
+}
+
+const { locale } = Astro.props;
+const { compare } = messages(locale).landing;
+---
+
+<section class="g-sec" id="compare" aria-labelledby="h-compare" data-block="compare">
+    <div class="g-wrap">
+        <div class="g-head">
+            <h2 id="h-compare" class="g-h2">{compare.title}</h2>
+            <p class="g-p">{compare.body}</p>
+        </div>
+        <CompareTable locale={locale} compact />
+    </div>
+</section>

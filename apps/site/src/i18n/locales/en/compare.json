@@ -1,0 +1,55 @@
+{
+    "caption": "ChipIn, Splitwise and Tricount compared",
+    "feature": "Feature",
+    "notStated": "Not stated",
+    "sources": "Sources: chipin.one; splitwise.com, splitwise.com/pro, splitwise.com/pay, the Splitwise App Store listing, the Splitwise help centre; tricount.com, its payment requests page and its help centre. Checked on {{date}}. Names belong to their owners.",
+    "rows": {
+        "price": {
+            "label": "Price",
+            "chipin": "Free",
+            "splitwise": "Free plan; paid Pro, price varies by country",
+            "tricount": "Free"
+        },
+        "limits": {
+            "label": "Free plan limits",
+            "chipin": "Unlimited groups",
+            "splitwise": "Up to 4 new expenses a day",
+            "tricount": "No daily limit on expenses"
+        },
+        "ads": {
+            "label": "Ads",
+            "chipin": "No ads",
+            "splitwise": "Ads on the free plan; Pro is ad-free",
+            "tricount": "No ads"
+        },
+        "platforms": {
+            "label": "Where it runs",
+            "chipin": "Web app in the browser on phone or computer; installs to the home screen",
+            "splitwise": "iOS, Android and web",
+            "tricount": "iOS and Android"
+        },
+        "currencies": {
+            "label": "Currencies",
+            "chipin": "170+ currencies, free; balances per currency",
+            "splitwise": "100+ currencies; conversion in Pro",
+            "tricount": "Currency conversion included"
+        },
+        "offline": {
+            "label": "Offline",
+            "chipin": "Shows saved data; adding a cost needs a connection",
+            "splitwise": "Add expenses offline",
+            "tricount": "Works offline"
+        },
+        "signup": {
+            "label": "Sign-up",
+            "chipin": "Each member signs in with Google",
+            "tricount": "Can start without signing up"
+        },
+        "settling": {
+            "label": "Settling up",
+            "chipin": "Cuts the number of payments; you pay your usual way and mark it paid",
+            "splitwise": "In-app payments for US residents",
+            "tricount": "Payment requests; mark as paid"
+        }
+    }
+}

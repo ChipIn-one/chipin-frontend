@@ -1,0 +1,187 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { interpolate, messages } from '../../i18n/ui';
+import { USE_CASE_PHOTO_SIZES, USE_CASE_PHOTOS } from '../../lib/landingImages';
+import {
+    formatAmount,
+    formatMoney,
+    MEMBER_NAMES,
+    USE_CASES,
+    type UseCase,
+    VIEWER,
+} from '../../lib/useCaseScreens';
+import Icon from '../Icon.astro';
+
+import GroupScreen from './GroupScreen.astro';
+
+// The situations told as a problem and the ChipIn answer (#1048, design "SEO pages" v58,
+// seo-PainRows; KB SITE-011, SITE-012), shared by the home page (`set="landing"`) and the use cases
+// page of #147 (`set="uses"`, which adds its own rows). Each row: who (a heading), the problem in
+// one line, the ChipIn answer in one line, two facts and the group's app screen, a picture with a
+// text alternative in an `inert` frame. On the home page the screen sits small over the corner of a
+// stock photo of the situation. Desktop rows alternate the copy left and right. On the home page a
+// phone gets one swipeable row with buttons, dots and a status (lib/painSlider.ts); without
+// JavaScript the buttons stay hidden and the row still scrolls.
+interface Props {
+    locale: SupportedLocale;
+    set: 'landing' | 'uses';
+}
+
+const { locale, set } = Astro.props;
+const { uses, device } = messages(locale).landing;
+const slider = set === 'landing';
+const listId = slider ? 'pain-list' : 'uses-list';
+const Heading = slider ? 'h3' : 'h2';
+
+const membersLabel = (count: number): string => (count === 2 ? device.members2 : device.members);
+const paymentsLabel = (count: 1 | 2 | 3): string =>
+    ({ 1: device.payments1, 2: device.payments, 3: device.payments3 })[count];
+
+const rows = USE_CASES.map(({ id, icon, screen }: UseCase) => {
+    const text = uses.rows[id];
+    const money = (cents: number) => formatMoney(cents, screen.currency, locale);
+    const titles = [text.screen.expense1, text.screen.expense2, text.screen.expense3];
+
+    return {
+        id,
+        icon,
+        text,
+        screen: {
+            group: text.screen.group,
+            description: text.screen.description,
+            members: screen.members,
+            membersLabel: membersLabel(screen.members.length),
+            net: `+${money(screen.net)}`,
+            payments: paymentsLabel(screen.payments),
+            spent: interpolate(device.spentTotal, { amount: money(screen.spent) }),
+            debtors: screen.debtors.map(debtor => ({
+                member: debtor.member,
+                name: MEMBER_NAMES[debtor.member],
+                meta: interpolate(device.shareMeta, {
+                    share: formatAmount(debtor.share, locale),
+                    paid: formatAmount(debtor.paid, locale),
+                }),
+                amount: money(debtor.owes),
+            })),
+            expenses: screen.expenses.map((expense, index) => ({
+                icon: expense.icon,
+                title: titles[index] ?? '',
+                meta:
+                    expense.paidBy === VIEWER
+                        ? interpolate(device.youPaid, { amount: money(expense.total) })
+                        : interpolate(device.memberPaid, {
+                              name: MEMBER_NAMES[expense.paidBy],
+                              amount: money(expense.total),
+                          }),
+                amount: money(expense.yourPart),
+                lent: expense.paidBy === VIEWER,
+            })),
+        },
+    };
+});
+---
+
+<div class="p-rows-wrap" data-pain-slider={slider ? '' : undefined}>
+    <ol
+        class:list={['p-rows', { slide: slider }]}
+        id={listId}
+        aria-label={uses.label}
+        tabindex={slider ? '0' : undefined}
+        data-slider-list
+    >
+        {
+            rows.map(row => (
+                <li class="p-row" id={row.id}>
+                    <div class="p-copy">
+                        <Heading class="p-who">
+                            <span class="vx-ic">
+                                <Icon name={row.icon} size={20} />
+                            </span>
+                            {row.text.who}
+                        </Heading>
+                        <p class="p-pain">
+                            <span class="g-vh">{uses.problem}</span>
+                            {row.text.problem}
+                        </p>
+                        <p class="p-sol">
+                            <Icon name="check" size={20} />
+                            <span>
+                                <span class="g-vh">{uses.solution}</span>
+                                {row.text.solution}
+                            </span>
+                        </p>
+                        <ul class="p-chips" aria-label={uses.chipsLabel}>
+                            <li>{row.text.chip1}</li>
+                            <li>{row.text.chip2}</li>
+                        </ul>
+                    </div>
+                    <div class:list={['p-media', { ph: slider }]}>
+                        {slider && (
+                            <img
+                            class="p-photo"
+                            src={USE_CASE_PHOTOS[row.id].src}
+                            srcset={USE_CASE_PHOTOS[row.id].srcset}
+                            sizes={USE_CASE_PHOTO_SIZES}
+                            width={USE_CASE_PHOTOS[row.id].width}
+                            height={USE_CASE_PHOTOS[row.id].height}
+                            alt={row.text.photoAlt}
+                            loading="lazy"
+                            decoding="async"
+                        />
+                        )}
+                        <div class="p-shot" role="img" aria-label={row.text.alt}>
+                            <div class="p-shot-in" inert>
+                                <GroupScreen locale={locale} {...row.screen} />
+                            </div>
+                        </div>
+                    </div>
+                </li>
+            ))
+        }
+    </ol>
+    {
+        slider && (
+            <div class="p-ctl" data-slider-controls hidden>
+                <button
+                    class="p-nav"
+                    type="button"
+                    aria-label={uses.prev}
+                    aria-controls={listId}
+                    data-slider-prev
+                >
+                    <Icon name="arrowLeft" size={20} />
+                </button>
+                <span class="p-dots" aria-hidden="true">
+                    {rows.map(row => (
+                        <span class:list={['p-dot', { on: row === rows[0] }]} data-slider-dot />
+                    ))}
+                </span>
+                <span
+                    class="g-vh"
+                    aria-live="polite"
+                    data-slider-status
+                    data-template={uses.position}
+                >
+                    {interpolate(uses.position, { current: 1, total: rows.length })}
+                </span>
+                <button
+                    class="p-nav"
+                    type="button"
+                    aria-label={uses.next}
+                    aria-controls={listId}
+                    data-slider-next
+                >
+                    <Icon name="arrowRight" size={20} />
+                </button>
+            </div>
+        )
+    }
+</div>
+
+<script>
+    import { initPainSlider } from '../../lib/painSlider';
+
+    for (const root of document.querySelectorAll<HTMLElement>('[data-pain-slider]')) {
+        initPainSlider(root);
+    }
+</script>

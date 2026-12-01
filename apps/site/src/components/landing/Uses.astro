@@ -1,0 +1,25 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { messages } from '../../i18n/ui';
+
+import PainRows from './PainRows.astro';
+
+// "Sound familiar?" (#1048, KB SITE-010, SITE-011): the four everyday situations, each a problem
+// and the ChipIn answer with the group's app screen. The use cases page of #147 adds its link.
+interface Props {
+    locale: SupportedLocale;
+}
+
+const { locale } = Astro.props;
+const { uses } = messages(locale).landing;
+---
+
+<section class="g-sec" id="uses" aria-labelledby="h-uses" data-block="uses">
+    <div class="g-wrap">
+        <div class="g-head">
+            <h2 id="h-uses" class="g-h2">{uses.title}</h2>
+            <p class="g-p">{uses.body}</p>
+        </div>
+        <PainRows locale={locale} set="landing" />
+    </div>
+</section>
