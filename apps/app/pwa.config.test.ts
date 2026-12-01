@@ -96,7 +96,7 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
 
     test('precache patterns, the app shell fallback and its private allowlist', () => {
         expect(APP_SHELL).toBe('index.html');
-        expect(workbox?.globPatterns).toEqual(['**/*.{js,css,html,svg,png,webp,ico}']);
+        expect(workbox?.globPatterns).toEqual(['**/*.{js,css,html,svg,png,ico}']);
         expect(workbox?.navigateFallback).toBe(APP_SHELL);
         expect(workbox?.navigateFallbackAllowlist).toBe(PRIVATE_SPA_NAVIGATION_ALLOWLIST);
     });
@@ -140,7 +140,7 @@ describe('every PWA icon URL carries the version suffix (#1040)', () => {
     });
 
     test('the versioned icon files stay precached by the Workbox glob patterns', () => {
-        expect(workbox?.globPatterns).toEqual(['**/*.{js,css,html,svg,png,webp,ico}']);
+        expect(workbox?.globPatterns).toEqual(['**/*.{js,css,html,svg,png,ico}']);
     });
 
     test('a versioned icon request is answered from the precache: `v` is an ignored parameter', () => {

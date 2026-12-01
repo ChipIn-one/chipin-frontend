@@ -43,10 +43,12 @@ three media blocks (DECISIONS D36, D37).
   `.dark, .dark-theme` override block holds only the tokens whose dark value is another step or
   literal (`DARK_OVERRIDES` in `tokens.test.ts`): `--cp-brand-mark-gold` (#1037) and the #1034
   roles (surfaces, fills and their states, coloured text, focus, control border, elevation,
-  scrim).
+  scrim), plus the four `--cp-illus-*` art tokens (#1059: the mascot cast keeps its daylight look
+  in dark).
 - **Component tokens** (second block): one component each (`--cp-nav-surface`, the tab bar and
   sidebar ground; `--cp-nav-highlight*`, reserved for a future nav indicator, no consumer yet;
-  `--cp-invite-glow`, `--cp-subevents-divider`, `--cp-avatar-placeholder-*`). A value equal to a role references the role
+  `--cp-invite-glow`, `--cp-subevents-divider`, `--cp-avatar-placeholder-*`; `--cp-illus-*`, the
+  art-only colours of the #763 mascot SVGs, [illustrations](illustrations.md#color-roles)). A value equal to a role references the role
   (`--cp-subevents-divider: var(--cp-fill-secondary)`; the palette-indexed `--cp-avatar-*` roles
   are not reference targets). New ones are added by the design-phase PR that migrates their file.
 - `@media (min-width: 768px)` (`BREAKPOINTS.sm`) widens `--cp-gutter`; `@media (min-width: 1024px)` (`BREAKPOINTS.md`, the landing's desktop breakpoint) sets the desktop display sizes;

@@ -1,3 +1,4 @@
+import InviteArt from '@chipin/tokens/assets/illustrations/illus-cast-invite.svg?react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Card, Flex, Heading, Text } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
@@ -7,8 +8,6 @@ import type { UseInviteResult } from 'hooks/pwaHooks';
 
 import { Button } from 'basics/buttons';
 import { InviteActionRows } from 'components/invite';
-
-import InviteIllustrationAsset from 'assets/group-invite-empty-state.webp';
 
 import styles from './InviteOnboarding.module.css';
 
@@ -31,12 +30,13 @@ const InviteOnboarding = ({ invite }: Props) => {
         <Flex direction="column" gap="3">
             <Card className={styles.root} size="3">
                 <Flex direction="column" align="center" gap="3">
-                    <img
+                    {/* The #763 "Huddle cast, empty group" art (#1059), inline so its `--cp-*`
+                        roles switch with the theme. Decorative: the title carries the meaning. */}
+                    <InviteArt
                         className={styles.illustration}
-                        src={InviteIllustrationAsset}
-                        alt=""
                         aria-hidden="true"
-                        decoding="async"
+                        focusable="false"
+                        data-testid="invite-onboarding-scene"
                     />
 
                     <Flex direction="column" align="center" gap="1">

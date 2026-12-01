@@ -80,6 +80,9 @@ test('DSH-017 shows the decorative scene, the eyebrow, the title, the reason and
     expect(scene.getAttribute('focusable')).toBe('false');
     expect(scene.getAttribute('width')).toBe('280');
     expect(scene.getAttribute('height')).toBe('210');
+    // #1059: the shipped illus-cast-invite.svg, inline with its art tokens.
+    expect(scene.getAttribute('viewBox')).toBe('0 0 240 180');
+    expect(scene.innerHTML).toContain('var(--cp-illus-line)');
     expect(screen.getByText('solo.eyebrow')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'solo.title' })).toBeTruthy();
     expect(screen.getByText('solo.description')).toBeTruthy();

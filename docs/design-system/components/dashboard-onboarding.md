@@ -19,7 +19,8 @@ None. Source:
 [`components/dashboard-onboarding/DashboardOnboarding.tsx`](../../../apps/app/src/components/dashboard-onboarding/DashboardOnboarding.tsx).
 
 Parts in the folder: `EmptyDashboardScene.tsx` (the #763 "Huddle cast, empty dashboard" 3-cast on
-drifting bars, Chip holding a phone; inline SVG, 280 x 210 on `viewBox` 240 x 180,
+drifting bars, Chip holding a phone; `illus-cast-dashboard.svg` from `@chipin/tokens` rendered inline with
+svgr, 280 x 210 on `viewBox` 240 x 180,
 `aria-hidden`, `focusable="false"`; colours are roles only, see
 [illustrations.md](../illustrations.md#color-roles)) and `DashboardOnboarding.module.css`.
 

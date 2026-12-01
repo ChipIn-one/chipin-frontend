@@ -89,6 +89,11 @@ const DARK_OVERRIDES = [
     '--cp-status-warning-badge-text',
     '--cp-status-info-badge-text',
     ...AVATAR_COLORS.map(color => `--cp-avatar-${color}-text`),
+    // #1059: the mascot art keeps its daylight look in dark.
+    '--cp-illus-line',
+    '--cp-illus-face',
+    '--cp-illus-friend',
+    '--cp-illus-tongue',
 ];
 const HEX_LITERAL = /^#[0-9a-f]{6}$/i;
 const COLOR_LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklch|oklab|color)\(/i;
@@ -99,7 +104,7 @@ const NON_COLOR =
     /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing|opacity)-|gutter$|touch-target$|(?:control|row|bar)-height|fab-size$|grabber-(?:width|height)$|focus-ring-(?:width|offset|offset-inset)$)/;
 // The component block holds only these tokens (one component each); the roles block none.
 const COMPONENT_TOKEN =
-    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|nav-surface$|avatar-placeholder-)/;
+    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|nav-surface$|avatar-placeholder-|illus-)/;
 // A step Radix lacks: a scale step (#1034) or another `--cp-*` token (#1092) darkened with black.
 // Opaque steps only: resolveColor does not mix alpha steps (premultiplied).
 const MIX_STEP = /^color-mix\(in srgb, var\((--(?:cp-[a-z0-9-]+|([a-z]+)-\d+))\), black (\d+)%\)$/;
@@ -1629,5 +1634,53 @@ describe('6. #1034 layout, type and removed tokens', () => {
     test('--cp-brand-primary stays grass-9', () => {
         expect(mainDeclarations(TOKENS_CSS).get('--cp-brand-primary')).toBe('var(--grass-9)');
         expect(darkDeclarations(TOKENS_CSS).has('--cp-brand-primary')).toBe(false);
+    });
+});
+
+describe('7. #763 mascot illustrations (#1059)', () => {
+    const ILLUSTRATIONS_DIR = join(ASSETS_DIR, 'illustrations');
+    const MAX_BYTES = 6144;
+    const files = readdirSync(ILLUSTRATIONS_DIR).filter(file => file.endsWith('.svg'));
+    const declared = mainDeclarations(TOKENS_CSS);
+
+    test('the folder holds the shipped files', () => {
+        expect(files).toEqual(
+            expect.arrayContaining([
+                'illus-cast-dashboard.svg',
+                'illus-cast-invite.svg',
+                'illus-cast-welcome.svg',
+            ]),
+        );
+    });
+
+    test.each(files)('%s: small, decorative, tokens only, no heavy elements', file => {
+        const source = read(join(ILLUSTRATIONS_DIR, file));
+        expect(Buffer.byteLength(source, 'utf8')).toBeLessThanOrEqual(MAX_BYTES);
+        expect(source).toMatch(/<svg\b[^>]*\saria-hidden="true"/);
+        expect(source).toMatch(/<svg\b[^>]*\sviewBox="0 0 240 180"/);
+        expect(source.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
+        expect(source.match(/\b(?:rgba?|hsla?)\(/gi) ?? []).toEqual([]);
+        expect(source.match(/<(?:mask|filter|text|image|use)\b/g) ?? []).toEqual([]);
+        const used = [...new Set([...source.matchAll(/var\((--[a-z0-9-]+)\)/g)].map(m => m[1]))];
+        expect(used.length).toBeGreaterThan(0);
+        expect(used.filter(name => !name?.startsWith('--cp-'))).toEqual([]);
+        expect(used.filter(name => name !== undefined && !declared.has(name))).toEqual([]);
+    });
+
+    test('the --cp-illus-* art tokens keep the daylight cast in dark', () => {
+        const dark = darkDeclarations(TOKENS_CSS);
+        expect(
+            Object.fromEntries(
+                ['line', 'face', 'friend', 'tongue'].map(name => [
+                    name,
+                    [declared.get(`--cp-illus-${name}`), dark.get(`--cp-illus-${name}`)],
+                ]),
+            ),
+        ).toEqual({
+            line: ['var(--cp-accent-text)', 'var(--cp-brand-primary)'],
+            face: ['var(--cp-accent-text)', 'var(--cp-accent-surface-strong)'],
+            friend: ['var(--cp-surface-card)', 'var(--cp-text-primary)'],
+            tongue: ['var(--cp-avatar-red-surface)', 'var(--cp-avatar-red-text)'],
+        });
     });
 });

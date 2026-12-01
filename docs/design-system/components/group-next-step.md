@@ -37,7 +37,8 @@ invite someone. It replaces the tab invitation surface of DSH-014.
 Source:
 [`pages/group-page/components/GroupNextStep.tsx`](../../../apps/app/src/pages/group-page/components/GroupNextStep.tsx).
 Parts: `EmptyGroupScene.tsx` (the #763 "Huddle cast, empty group": Chip waves at the dashed place
-for the first friend; inline SVG, 280 x 210 on `viewBox` 240 x 180, `aria-hidden`,
+for the first friend; `illus-cast-invite.svg` from `@chipin/tokens` rendered inline with svgr,
+280 x 210 on `viewBox` 240 x 180, `aria-hidden`,
 `focusable="false"`, colours are roles only) and `GroupNextStep.module.css`.
 
 ## States

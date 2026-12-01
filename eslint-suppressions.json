@@ -64,11 +64,6 @@
       "count": 1
     }
   },
-  "apps/app/src/components/invite-onboarding/InviteOnboarding.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/invite/InviteQRModal.tsx": {
     "import-x/no-default-export": {
       "count": 1
