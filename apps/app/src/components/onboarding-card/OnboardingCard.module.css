@@ -121,6 +121,7 @@
 .actions.actions button {
     height: auto;
     min-height: var(--cp-control-height);
+    padding-block: var(--cp-space-2);
     white-space: normal;
     text-align: center;
 }
