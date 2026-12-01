@@ -27,6 +27,9 @@ export default defineConfig({
         // Playwright specs run only through `npm run test:e2e` (playwright.config.ts); the pure
         // e2e support modules keep their `*.test.ts` unit tests here.
         exclude: [...configDefaults.exclude, 'e2e/**/*.spec.ts'],
+        // CSS stays stubbed in tests; only an explicit `?raw` import reads a stylesheet's source
+        // (the breakpoint rules jsdom cannot evaluate, DSH-024).
+        css: { include: [/\.css\?raw$/] },
         clearMocks: true,
         restoreMocks: true,
     },

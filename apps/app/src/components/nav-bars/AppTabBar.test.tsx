@@ -13,6 +13,7 @@ import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
 import { seedSelfUser } from 'test/selfUserSeed';
 
 import { AppTabBar } from './AppTabBar';
+import tabBarCss from './AppTabBar.module.css?raw';
 
 import styles from './AppTabBar.module.css';
 
@@ -141,7 +142,7 @@ test('EXP-062 shows the Add Expense FAB beside the tab bar for a valid target (#
     expect(nav.hasAttribute('data-toast-anchor')).toBe(true);
 });
 
-test('#1015 the tab bar is the navigation below lg (phone and tablet): only its lg rule hides it', () => {
+test('DSH-024 #1015 #1145 the tab bar is the navigation below 1024 px: only its CSS rule hides it', () => {
     seedGroupsList([]);
     renderTabBar('/dashboard');
 
@@ -150,4 +151,12 @@ test('#1015 the tab bar is the navigation below lg (phone and tablet): only its 
     // AppTabBar.module.css hides `.root` only from 1024px; no Radix breakpoint class hides it.
     expect(nav.className).toContain(styles.root);
     expect(nav.className).not.toMatch(/rt-r-display-none/);
+});
+
+test('DSH-024 #1145 the tab bar hides from 1024 px (the sidebar breakpoint), shown at 1023 px', () => {
+    const hideRules = [
+        ...tabBarCss.matchAll(/@media \(min-width: (\d+)px\)\s*\{\s*\.root\s*\{\s*display: none;/g),
+    ];
+
+    expect(hideRules.map(rule => rule[1])).toEqual(['1024']);
 });
