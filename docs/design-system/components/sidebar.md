@@ -49,9 +49,9 @@ are not translated.
 | ------- | --------------------------------------------------------------------------------------------------------- |
 | Panel   | `--cp-nav-surface` (the card surface), radius card, padding 20 / 12, sticky in the shell, viewport height |
 | Row     | 44 (`--cp-touch-target`), icon 20 and 12 gap, `--cp-type-body`, `--cp-text-primary`, radius control       |
-| Hover   | `--cp-fill-hover` (active: `--cp-accent-surface-subtle-hover`), only under `(hover: hover)`               |
-| Pressed | `--cp-fill-pressed`                                                                                       |
-| Active  | `--cp-accent-surface-subtle`, `--cp-accent-text`, medium; `aria-current="page"`                           |
+| Hover   | `--cp-fill-hover` (active: `--cp-accent-surface-strong`), only under `(hover: hover)`                     |
+| Pressed | `--cp-fill-pressed` (active: `--cp-accent-surface-strong`)                                                |
+| Active  | `--cp-nav-highlight` pill, `--cp-text-primary`, medium (#1146); class `rowActive`, `aria-current="page"`  |
 | Focus   | `--cp-focus-ring` 2 px inset on `:focus-visible`                                                          |
 | Profile | 56 row: name `--cp-type-label`, "Account" `--cp-type-caption` secondary; inset top hairline               |
 

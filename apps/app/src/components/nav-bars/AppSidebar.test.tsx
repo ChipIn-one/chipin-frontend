@@ -10,6 +10,8 @@ import { APP_MODES, useUiPrefsStore } from 'store/ui-prefs';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
 import { seedSelfUser } from 'test/selfUserSeed';
 
+import sidebarStyles from 'basics/sidebar/Sidebar.module.css';
+
 import { AppSidebar } from './AppSidebar';
 
 import 'i18n/index';
@@ -85,6 +87,13 @@ test('marks the active section with aria-current', () => {
     expect(screen.getByRole('link', { name: 'Home' }).hasAttribute('aria-current')).toBe(false);
     expect(screen.getByRole('link', { name: 'Alex, Account' }).hasAttribute('aria-current')).toBe(
         false,
+    );
+    // #1146: the selected styling hook (the nav pill) is on the active section only.
+    expect(screen.getByRole('link', { name: 'Friends' }).className).toContain(
+        sidebarStyles.rowActive,
+    );
+    expect(screen.getByRole('link', { name: 'Home' }).className).not.toContain(
+        sidebarStyles.rowActive,
     );
 });
 

@@ -12,6 +12,8 @@ import { seedGroupsList } from 'test/groupsList';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
 import { seedSelfUser } from 'test/selfUserSeed';
 
+import tabBarStyles from 'basics/tab-bar/TabBar.module.css';
+
 import { AppTabBar } from './AppTabBar';
 
 import styles from './AppTabBar.module.css';
@@ -80,7 +82,7 @@ test('#1015 four labelled links in the tab bar order: Home, Friends, Activity, S
             .getAllByRole('link')
             .map(link => link.textContent),
     ).toEqual(['Home', 'Friends', 'Activity', 'Settings']);
-    // No solid tile and no cutout: the active tab is only accent icon and label.
+    // No solid tile and no cutout: the active tab is the nav pill behind its icon (#1146).
     expect(document.querySelector('[data-cutout]')).toBeNull();
 });
 
@@ -113,6 +115,13 @@ test('marks the active item with aria-current, not by color alone', () => {
         'page',
     );
     expect(screen.getByRole('link', { name: 'Home' }).hasAttribute('aria-current')).toBe(false);
+    // #1146: the selected styling hook (the nav pill) is on the active tab only.
+    expect(screen.getByRole('link', { name: 'Activity' }).className).toContain(
+        tabBarStyles.itemActive,
+    );
+    expect(screen.getByRole('link', { name: 'Home' }).className).not.toContain(
+        tabBarStyles.itemActive,
+    );
 });
 
 test('EXP-062 no Add expense FAB without a target; still four links', () => {

@@ -11,7 +11,7 @@ interface SidebarItem {
     label: string;
     /** A lucide icon, decorative. */
     icon: ReactNode;
-    /** The current section: accent surface and text, `aria-current="page"`. */
+    /** The current section: the nav pill, dark text, `aria-current="page"`. */
     isActive: boolean;
 }
 
@@ -30,7 +30,8 @@ interface SidebarProps {
 
 /**
  * The DS desktop sidebar (#1015, Comp-Nav "Sidebar, desktop 280"): logo, the sections as 44 rows
- * (active = accent surface and text, hover on pointer devices, focus ring), the profile row at the
+ * (active = the `--cp-nav-highlight` pill with primary text and the `rowActive` class, #1146; hover
+ * on pointer devices, focus ring), the profile row at the
  * bottom. No add-expense button: the page header holds the one primary.
  */
 const Sidebar = ({ logo, items, children, footer, className, ...navProps }: SidebarProps) => (
@@ -40,7 +41,7 @@ const Sidebar = ({ logo, items, children, footer, className, ...navProps }: Side
             <Link
                 key={label}
                 to={to}
-                className={styles.row}
+                className={cx(styles.row, isActive && styles.rowActive)}
                 aria-current={isActive ? 'page' : undefined}
             >
                 <span className={styles.icon} aria-hidden>

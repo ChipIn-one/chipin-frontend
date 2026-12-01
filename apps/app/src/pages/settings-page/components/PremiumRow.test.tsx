@@ -40,7 +40,7 @@ const createUser = (subscriptionUntil: number | null) =>
     }) satisfies SelfUser;
 
 const formatDate = (month: 'long' | 'short') =>
-    new Intl.DateTimeFormat('en', { day: 'numeric', month, year: 'numeric' }).format(
+    new Intl.DateTimeFormat('en-GB', { day: 'numeric', month, year: 'numeric' }).format(
         new Date(ACTIVE_UNTIL * 1000),
     );
 

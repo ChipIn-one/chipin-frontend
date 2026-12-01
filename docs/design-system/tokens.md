@@ -45,7 +45,7 @@ three media blocks (DECISIONS D36, D37).
   roles (surfaces, fills and their states, coloured text, focus, control border, elevation,
   scrim).
 - **Component tokens** (second block): one component each (`--cp-nav-surface`, the tab bar and
-  sidebar ground; `--cp-nav-highlight*`, reserved for a future nav indicator, no consumer yet;
+  sidebar ground; `--cp-nav-highlight`, the selected nav pill of the tab bar and sidebar (#1146); `-solo` reserved;
   `--cp-invite-glow`, `--cp-subevents-divider`, `--cp-avatar-placeholder-*`). A value equal to a role references the role
   (`--cp-subevents-divider: var(--cp-fill-secondary)`; the palette-indexed `--cp-avatar-*` roles
   are not reference targets). New ones are added by the design-phase PR that migrates their file.
@@ -136,7 +136,7 @@ Values by theme (light / dark). The dark value comes from the override block whe
 | `--cp-accent-solid`, `-hover`, `-pressed` (#1092)           | grass-11 80 % + olive-11, +10 % black, +20 % black                                                                              | grass-9 80 % + olive-11, grass-10 80 % + olive-11, +15 % black |
 | `--cp-accent-text` (#1092)                                  | `--cp-accent-solid` + 15 % black (#2d6738)                                                                                      | grass-11 70 % + olive-11 (#84c890)                             |
 | `--cp-debt-owed`, `--cp-debt-owing` (#1092)                 | owed: `--cp-debt-owed-muted` (green-11 65 % + olive-11, #37785a) + 8 % black (#336f53); owing: red-11 65 % + olive-11 (#a84041) | step 11 60 % + olive-11 (#6bc999, #dfa29d)                     |
-| `--cp-nav-surface`, `--cp-nav-highlight` (reserved) (#1092) | `--cp-surface-card`, `--cp-accent-surface` (grass-3)                                                                            | `--cp-surface-card`, `--cp-accent-surface` (grass-3)           |
+| `--cp-nav-surface`, `--cp-nav-highlight` (nav pill) (#1146) | `--cp-surface-card`, `--cp-accent-surface` (grass-3)                                                                            | `--cp-surface-card`, `--cp-accent-surface` (grass-3)           |
 | `--cp-accent-on-solid`, `--cp-status-danger-on-solid`       | `--cp-text-inverse` (olive-1)                                                                                                   | `--cp-text-inverse` (olive-1)                                  |
 | `--cp-status-danger-solid`, `-hover`, `-pressed`            | red-11, +10 % black, +20 % black                                                                                                | red-10, red-11, red-9                                          |
 | `--cp-fill-secondary`, `-hover`, `-pressed`                 | olive-a4, olive-a5, olive-a6                                                                                                    | olive-a4, olive-a5, olive-a6                                   |
@@ -246,9 +246,9 @@ Colour marks what matters most; everything else stays calm.
    amount on Home, `BalanceHeader` on a group or friend) uses `--cp-debt-owed` / `--cp-debt-owing`
    at hero size. Nothing else gets a solid brand fill.
 2. **Muted: meaning, not attention.** Row amounts and their words take the muted debt colour. A
-   selected nav item, chip or row takes a tinted surface, never a solid fill: the sidebar's active
-   row is `--cp-accent-surface-subtle` with `--cp-accent-text`, a selected chip
-   `--cp-accent-surface`; the tab bar has no pill (accent icon and label only). Links and tertiary buttons take
+   selected nav item, chip or row takes a tinted surface, never a solid fill: the selected tab bar
+   item and sidebar row take the `--cp-nav-highlight` pill with a `--cp-text-primary` label (#1146),
+   a selected chip `--cp-accent-surface`. Links and tertiary buttons take
    `--cp-accent-text`; status badges their soft surface.
 3. **Neutral: everything else.** System bars, the top bar, the tab bar (`--cp-nav-surface`), the
    page and cards, icons, section headers. Secondary buttons have the grey fill; avatars and
@@ -258,8 +258,8 @@ Squint test: one green fill per screen. Owe and owed also differ by sign and wor
 alone.
 
 Cross-platform mapping: `--cp-accent-solid` = M3 `primary` / iOS `tint`; `--cp-nav-surface` = M3
-`surfaceContainer` / iOS bar background; `--cp-nav-highlight` is reserved for a future nav
-indicator (M3 `secondaryContainer`) and has no consumer yet; the debt colours are custom semantic roles like success and error.
+`surfaceContainer` / iOS bar background; `--cp-nav-highlight` is the nav
+indicator (M3 `secondaryContainer`); the debt colours are custom semantic roles like success and error.
 
 ### Decisions of the open questions (#1034, D37)
 

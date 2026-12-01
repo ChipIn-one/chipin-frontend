@@ -12,7 +12,7 @@ interface TabBarItem {
     label: string;
     /** A 24 lucide icon, decorative (`aria-hidden`). */
     icon: ReactNode;
-    /** The current section: accent icon and label, `aria-current="page"`. */
+    /** The current section: the nav pill behind the icon, dark label, `aria-current="page"`. */
     isActive: boolean;
 }
 
@@ -27,8 +27,9 @@ interface TabBarProps extends Omit<ComponentPropsWithoutRef<'nav'>, 'children'> 
 
 /**
  * The DS tab bar (#1015, Comp-Nav "TabBar"): fixed to the bottom, 56 plus the bottom safe area,
- * card surface with a top hairline, labelled links. Active = accent icon and label with
- * `aria-current="page"`, no fill and no pill; inactive = secondary text. Items at least 48 high.
+ * card surface with a top hairline, labelled links. Active (#1146, palette #1092 option A) = the
+ * `--cp-nav-highlight` pill behind the icon, primary-text icon and label, `aria-current="page"`
+ * and the `itemActive` class; inactive = secondary text. Items at least 48 high.
  */
 const TabBar = ({ items, fab, className, ...navProps }: TabBarProps) => (
     <nav {...navProps} className={cx(styles.root, className)}>
@@ -37,7 +38,7 @@ const TabBar = ({ items, fab, className, ...navProps }: TabBarProps) => (
                 <Link
                     key={label}
                     to={to}
-                    className={styles.item}
+                    className={cx(styles.item, isActive && styles.itemActive)}
                     aria-current={isActive ? 'page' : undefined}
                 >
                     <span className={styles.icon} aria-hidden>

@@ -739,7 +739,8 @@ test('DSH-020 from lg a first load lays out the columns: the rail placeholder, n
     expect(rail.parentElement?.className).toMatch(/columns/);
     expect(screen.queryByTestId('group-tabs')).toBeNull();
     expect(screen.queryByText('dashboard:groups.otherTitle')).toBeNull();
-    expect(screen.getByRole('link', { name: 'buttons.back' })).toBeTruthy();
+    // #1146: no back link on desktop, the sidebar is the way home.
+    expect(screen.queryByRole('link', { name: 'buttons.back' })).toBeNull();
 });
 
 test('DSH-020 below lg a first load has no rail placeholder', () => {

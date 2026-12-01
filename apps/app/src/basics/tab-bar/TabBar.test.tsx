@@ -6,6 +6,8 @@ import { expect, test } from 'vitest';
 
 import { TabBar } from './TabBar';
 
+import styles from './TabBar.module.css';
+
 const ADD_EXPENSE = 'Add expense';
 
 const items = [
@@ -60,4 +62,17 @@ test('no FAB slot without a FAB', () => {
     );
 
     expect(screen.getByRole('navigation').children).toHaveLength(1);
+});
+
+test('#1146 only the active item carries the nav pill class (grass-3 pill, dark label)', () => {
+    render(
+        <MemoryRouter>
+            <TabBar aria-label="Main" items={items} />
+        </MemoryRouter>,
+    );
+
+    const [home, friends] = screen.getAllByRole('link');
+
+    expect(home?.className).toContain(styles.itemActive);
+    expect(friends?.className).not.toContain(styles.itemActive);
 });

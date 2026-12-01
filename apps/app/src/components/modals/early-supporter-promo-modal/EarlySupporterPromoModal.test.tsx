@@ -39,7 +39,7 @@ vi.mock('react-i18next', () => ({
                 return `Free until ${options?.date ?? ''}`;
             }
             if (key === 'promo.position') {
-                return `You’re #${options?.position ?? ''} of ${options?.total ?? ''}`;
+                return `You’re #${options?.position ?? ''} of ${options?.total ?? ''}.`;
             }
 
             return translations[key] ?? key;
@@ -210,7 +210,7 @@ test('USR-037 shows the promo once for a new user with active Premium on Home', 
     renderAt('/dashboard');
 
     const dialog = await screen.findByRole('dialog', PROMO_DIALOG);
-    const expectedDate = new Intl.DateTimeFormat('en', {
+    const expectedDate = new Intl.DateTimeFormat('en-GB', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -220,7 +220,7 @@ test('USR-037 shows the promo once for a new user with active Premium on Home', 
     expect(screen.getByRole('heading', PROMO_DIALOG)).toBeTruthy();
     expect(screen.getByText('Early supporter')).toBeTruthy();
     expect(screen.getByText('Thank you for being with ChipIn early.')).toBeTruthy();
-    expect(screen.getByText('You’re #312 of 5,000')).toBeTruthy();
+    expect(screen.getByText('You’re #312 of 5,000.')).toBeTruthy();
     expect(screen.getByText(`Free until ${expectedDate}`)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Thank you' })).toBeTruthy();
     // Recorded as seen as it opens, with the place for the Settings detail.
@@ -305,7 +305,7 @@ test('USR-037 keeps the promo pending across a reload and shows it on Home', asy
     renderAt('/dashboard');
 
     expect(await screen.findByRole('dialog', PROMO_DIALOG)).toBeTruthy();
-    expect(screen.getByText('You’re #312 of 5,000')).toBeTruthy();
+    expect(screen.getByText('You’re #312 of 5,000.')).toBeTruthy();
 });
 
 test('USR-037 marks the promo pending at once and keeps it closed while the counter is pending', async () => {
@@ -358,7 +358,7 @@ test('USR-037 requests the counter once for a new user', async () => {
 
     renderAt('/dashboard');
 
-    expect(await screen.findByText('You’re #1 of 5,000')).toBeTruthy();
+    expect(await screen.findByText('You’re #1 of 5,000.')).toBeTruthy();
     await settle();
     expect(requests.count).toBe(1);
 });
