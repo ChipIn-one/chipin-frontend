@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Container, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
 import {
     DEFAULT_RETURN_TO,
+    isSignInEntryLeft,
     resolveOAuthReturnTo,
     resolveSignInIntent,
     SIGN_IN_NEXT_PARAM,
@@ -24,11 +26,15 @@ import { SignInPanel } from 'components/sign-in-panel';
  * `?next` (AUTH-080) is an allowed in-app intent (`create-group`) that replaces the default page
  * with the page that opens it (`/dashboard?next=create-group`); an explicit returnTo wins.
  * `?locale` (from the site) is the registration locale when it is a supported locale code. The
- * content is the shared `SignInPanel` of the sign-in prompt (AUTH-079), with its h1.
+ * content is the shared `SignInPanel` of the sign-in prompt (AUTH-079), with its h1. AUTH-081: the
+ * entry a sign-in left for Google is marked (`isSignInEntryLeft`); a user already signed in when
+ * the page first resolves the session came Back to it and goes to the dashboard, as after a plain
+ * sign-in, not to its `returnTo` (an invite) again.
  */
 const LoginPage = () => {
     const { t } = useTranslation('auth');
     const [searchParams] = useSearchParams();
+    const locationState: unknown = useLocation().state;
     const { isAuthResolved, isLoggedIn } = useAuthStore(
         useShallow(state => ({
             isAuthResolved: selectIsAuthResolved(state),
@@ -46,6 +52,16 @@ const LoginPage = () => {
             ? signInIntentReturnTo(intent)
             : validReturnTo;
 
+    // AUTH-081: the first resolved session this mount saw. Only a user already signed in then came
+    // Back to the entry; a sign-in completed on this page (a later email step) keeps `returnTo`.
+    // Limit: the app remounts on a user change (`UserQueryProvider` key), so an in-page sign-in
+    // (#710 email step, off today) would reach a fresh mount that is already signed in.
+    const [firstResolvedSignedIn, setFirstResolvedSignedIn] = useState<boolean | null>(null);
+    if (isAuthResolved && firstResolvedSignedIn === null) {
+        setFirstResolvedSignedIn(isLoggedIn);
+    }
+    const wasSignedInOnArrival = firstResolvedSignedIn ?? (isAuthResolved && isLoggedIn);
+
     if (!isAuthResolved) {
         return (
             <PageLoader>
@@ -56,7 +72,16 @@ const LoginPage = () => {
         );
     }
     if (isLoggedIn) {
-        return <Navigate to={returnTo} replace />;
+        return (
+            <Navigate
+                to={
+                    wasSignedInOnArrival && isSignInEntryLeft(locationState)
+                        ? DEFAULT_RETURN_TO
+                        : returnTo
+                }
+                replace
+            />
+        );
     }
 
     return (

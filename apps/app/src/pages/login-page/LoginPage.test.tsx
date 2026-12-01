@@ -1,11 +1,17 @@
 // Spec 04 §2.2 `login` (04-2f): the sign-in screen, its validated `?returnTo` and `?locale`.
 import { Theme } from '@radix-ui/themes';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
+import {
+    createBrowserRouter,
+    createMemoryRouter,
+    RouterProvider,
+    useLocation,
+} from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { SIGN_IN_ENTRY_LEFT_KEY, signInEntryLeftState } from 'helpers/url';
 import { i18n } from 'i18n';
 import { useAuthStore } from 'store/authStore';
 
@@ -31,14 +37,16 @@ const CurrentRoute = () => {
     return <main>{location.pathname + location.search}</main>;
 };
 
-const renderLogin = (url: string) => {
-    const router = createMemoryRouter(
-        [
-            { path: '/login', element: <LoginPage /> },
-            { path: '*', element: <CurrentRoute /> },
-        ],
-        { initialEntries: [url] },
-    );
+const ROUTES_UNDER_TEST = [
+    { path: '/login', element: <LoginPage /> },
+    { path: '*', element: <CurrentRoute /> },
+];
+
+const renderLogin = (url: string, state: unknown = null) => {
+    const { pathname, search } = new URL(url, window.location.origin);
+    const router = createMemoryRouter(ROUTES_UNDER_TEST, {
+        initialEntries: [{ pathname, search, state }],
+    });
 
     render(
         <Theme>
@@ -211,5 +219,92 @@ describe('signed in', () => {
         expect(await screen.findByRole('main')).toBeTruthy();
         expect(router.state.location.pathname + router.state.location.search).toBe(expected);
         expect(router.state.historyAction).toBe('REPLACE');
+    });
+});
+
+describe('AUTH-081 Back to the /login entry left for Google', () => {
+    const MARKED = { [SIGN_IN_ENTRY_LEFT_KEY]: true };
+    const INVITE_LOGIN = '/login?returnTo=%2Fgroup%2Fjoin%2Ftok-1';
+
+    afterEach(() => {
+        window.history.replaceState(null, '', '/');
+    });
+
+    test('AUTH-081 signed in: a marked invite entry goes to the dashboard, not the invite', async () => {
+        useAuthStore.setState({ status: 'authenticated', unauthReason: undefined });
+        const router = renderLogin(INVITE_LOGIN, MARKED);
+
+        expect(await screen.findByRole('main')).toBeTruthy();
+        expect(router.state.location.pathname + router.state.location.search).toBe('/dashboard');
+        expect(router.state.historyAction).toBe('REPLACE');
+    });
+
+    test('AUTH-081 signed in: an unmarked invite entry still opens the invite', async () => {
+        useAuthStore.setState({ status: 'authenticated', unauthReason: undefined });
+        const router = renderLogin(INVITE_LOGIN, { other: true });
+
+        expect(await screen.findByRole('main')).toBeTruthy();
+        expect(router.state.location.pathname).toBe('/group/join/tok-1');
+        expect(router.state.historyAction).toBe('REPLACE');
+    });
+
+    test('AUTH-081 signed out: a marked invite entry shows the sign-in, which still returns to the invite', async () => {
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        renderLogin(INVITE_LOGIN, MARKED);
+
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Continue with Google' }));
+
+        expect(signInTarget(assign)).toMatchObject({
+            callback: '/oauth/callback',
+            returnTo: '/group/join/tok-1',
+        });
+    });
+
+    test('AUTH-081 the marker written into the browser history reaches the router', async () => {
+        useAuthStore.setState({ status: 'authenticated', unauthReason: undefined });
+        window.history.replaceState(signInEntryLeftState(window.history.state), '', INVITE_LOGIN);
+        const router = createBrowserRouter(ROUTES_UNDER_TEST);
+
+        render(
+            <Theme>
+                <RouterProvider router={router} />
+            </Theme>,
+        );
+
+        try {
+            expect(await screen.findByRole('main')).toBeTruthy();
+            expect(router.state.location.pathname + router.state.location.search).toBe(
+                '/dashboard',
+            );
+        } finally {
+            router.dispose();
+        }
+    });
+
+    test('AUTH-081 a sign-in completed on a marked entry while it is shown keeps the invite', async () => {
+        const router = renderLogin(INVITE_LOGIN, MARKED);
+        expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+
+        act(() => {
+            useAuthStore.setState({ status: 'authenticated', unauthReason: undefined });
+        });
+
+        expect(await screen.findByRole('main')).toBeTruthy();
+        expect(router.state.location.pathname).toBe('/group/join/tok-1');
+        expect(router.state.historyAction).toBe('REPLACE');
+    });
+
+    test('AUTH-081 a marked entry that resolves the session as signed in goes to the dashboard', async () => {
+        useAuthStore.setState({ status: 'unknown', unauthReason: undefined });
+        const router = renderLogin(INVITE_LOGIN, MARKED);
+        expect(screen.getByTestId('page-loader')).toBeTruthy();
+
+        act(() => {
+            useAuthStore.setState({ status: 'authenticated', unauthReason: undefined });
+        });
+
+        expect(await screen.findByRole('main')).toBeTruthy();
+        expect(router.state.location.pathname + router.state.location.search).toBe('/dashboard');
     });
 });

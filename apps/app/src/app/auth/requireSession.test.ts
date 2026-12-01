@@ -1,5 +1,6 @@
 // Spec 04 §2.3, the `requireSession` table (04-2a2b; 04-2f: `SIGNED_OUT` and `MISSING` → `/login`).
 import { onlineManager } from '@tanstack/react-query';
+import { createMemoryRouter } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { LS_KEY_AUTH_SESSION_HINT, LS_KEY_USER } from 'constants/localstorage';
@@ -133,6 +134,30 @@ describe('requireSession', () => {
         expect(response?.headers.get('Location')).toBe(
             `/login?returnTo=${encodeURIComponent('/group/join/tok-1?ref=x')}`,
         );
+    });
+
+    test('AUTH-081 a signed-out open of a join link replaces it with /login, no Back to it', async () => {
+        useAuthStore.setState({ status: 'unauthenticated', unauthReason: 'missing' });
+        const router = createMemoryRouter(
+            [
+                { path: '/group/join/:inviteToken', loader: requireSession, element: null },
+                { path: '/login', element: null },
+            ],
+            { initialEntries: ['/group/join/tok-1'] },
+        );
+
+        try {
+            await vi.waitFor(() => {
+                expect(router.state.location.pathname).toBe('/login');
+            });
+            expect(router.state.location.search).toBe(
+                `?returnTo=${encodeURIComponent('/group/join/tok-1')}`,
+            );
+            // Replaced, not pushed: Back after the sign-in does not reach the join page again.
+            expect(router.state.historyAction).toBe('REPLACE');
+        } finally {
+            router.dispose();
+        }
     });
 
     test('AUTH-071 loginPathFor encodes the whole returnTo', () => {
