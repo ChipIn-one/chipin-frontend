@@ -9,8 +9,10 @@ import { checkPage } from '../../../integrations/seoGuard';
 import { localizedPath, SUPPORTED_LOCALES, type SupportedLocale } from '../../i18n/locales';
 import { interpolate, messages } from '../../i18n/ui';
 import { resolveAppOrigin } from '../../lib/appOrigin';
+import { COMPARISON_CHECKED, comparisonRows, formatCheckedDate } from '../../lib/comparison';
 import { ICONS } from '../../lib/icons';
 import { STAT_FIELDS } from '../../lib/landingStats';
+import { formatAmount, formatMoney, USE_CASES } from '../../lib/useCaseScreens';
 
 import HomePage from './HomePage.astro';
 
@@ -133,8 +135,26 @@ const lucideMarkup = async (file: string): Promise<string> => {
         .join('');
 };
 
+// SITE-003: no wording that ranks one product above another, no ratings.
+const RANKING =
+    /\b(?:better|best|worse|worst|winner|rating|ratings|stars?|top)\b|#1|★|лучш|хуже|худш|рейтинг|звёзд|победител/iu;
+
+// SITE-001: recurring payments and payment requests are not released, so not claimed.
+const UNRELEASED = /recurring|repeats?\b|\brequests?\b|регулярн|повтор|запрос/iu;
+
 describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
-    const { meta, landing, shared } = messages(locale);
+    const { meta, landing, shared, compare } = messages(locale);
+
+    const section = (id: string): Element => {
+        const found = elements(page(locale).document).find(
+            element => element.tagName === 'section' && attr(element, 'id') === id,
+        );
+
+        if (!found) {
+            throw new Error(`no section #${id}`);
+        }
+        return found;
+    };
 
     test('has the home title and description', () => {
         const { document } = page(locale);
@@ -153,7 +173,7 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         ).toEqual([meta.home.description]);
     });
 
-    test('#217 renders the approved blocks in order, then the footer', () => {
+    test('SITE-010 #217 renders the approved blocks in order, then the footer', () => {
         const blocks = elements(page(locale).document).flatMap(element => {
             if (element.tagName === 'footer') {
                 return ['footer'];
@@ -167,8 +187,9 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
             'hero',
             'toasts',
             'stats',
-            'before-after',
-            'features',
+            'uses',
+            'how',
+            'compare',
             'coins',
             'footer',
         ]);
@@ -190,8 +211,9 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         // Whole text nodes and attribute values: a text must not only be part of another.
         const strings = new Set(visibleStrings(page(locale).document).map(normalize));
         const year = new Date().getFullYear();
+        // Texts with `{{placeholders}}` are filled in on the page; the SITE-011 test checks those.
         const expected = [
-            ...leaves(landing),
+            ...leaves(landing).filter(value => !value.includes('{{')),
             ...leaves(shared).filter(value => value !== shared.footer.copyright),
             interpolate(shared.footer.copyright, { year }),
         ].map(normalize);
@@ -307,9 +329,14 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         const { document, html } = page(locale);
         const ids = new Set(elements(document).map(element => attr(element, 'id')));
 
-        for (const anchor of ['why', 'uses', 'features']) {
+        for (const anchor of ['uses', 'how', 'compare']) {
             expect(ids.has(anchor)).toBe(true);
             expect(html).toContain(`href="#${anchor}"`);
+        }
+        // SITE-010: the "Why ChipIn" and "Features" sections are gone, and every link to them.
+        for (const removed of ['why', 'features']) {
+            expect(ids.has(removed)).toBe(false);
+            expect(html).not.toContain(`#${removed}"`);
         }
     });
 
@@ -362,10 +389,17 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
                 expect(existsSync(new URL(source.slice(1), PUBLIC))).toBe(true);
             }
         }
-        // The hero photo has a text alternative; the avatars are decorative next to the names.
+        // The hero and situation photos have a text alternative; the avatars are decorative next to
+        // the names.
         const alts = new Set(images.map(image => attr(image, 'alt')));
 
-        expect(alts).toEqual(new Set([landing.hero.photoAlt, '']));
+        expect(alts).toEqual(
+            new Set([
+                landing.hero.photoAlt,
+                '',
+                ...USE_CASES.map(({ id }) => landing.uses.rows[id].photoAlt),
+            ]),
+        );
     });
 
     test('#217 the device mock is a picture: inert, with a text alternative, no controls', () => {
@@ -467,6 +501,261 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         });
 
         expect(problems).toEqual([]);
+    });
+
+    test('SITE-011 four situations: who, the problem, the ChipIn answer, two facts, a photo and a screen that adds up', () => {
+        const uses = elements(section('uses'));
+        const rows = uses.filter(element => hasClass(element, 'p-row'));
+
+        expect(uses.filter(element => element.tagName === 'h2')).toHaveLength(1);
+        expect(rows.map(row => attr(row, 'id'))).toEqual([
+            'trips',
+            'flatmates',
+            'couples',
+            'events',
+        ]);
+        for (const [index, row] of rows.entries()) {
+            const useCase = USE_CASES[index];
+
+            expect(useCase).toBeTruthy();
+            if (!useCase) {
+                continue;
+            }
+            const copy = landing.uses.rows[useCase.id];
+            const { screen } = useCase;
+            const money = (cents: number) => formatMoney(cents, screen.currency, locale);
+            const all = elements(row);
+            const textOf = (name: string) =>
+                all
+                    .filter(element => hasClass(element, name))
+                    .map(element => normalize(text(element)));
+
+            expect(
+                all
+                    .filter(element => element.tagName === 'h3')
+                    .map(element => normalize(text(element))),
+            ).toEqual([copy.who]);
+            expect(textOf('p-pain')).toEqual([normalize(`${landing.uses.problem}${copy.problem}`)]);
+            expect(textOf('p-sol')).toEqual([
+                normalize(`${landing.uses.solution}${copy.solution}`),
+            ]);
+            expect(
+                all
+                    .filter(element => element.tagName === 'li' && element !== row)
+                    .map(element => normalize(text(element))),
+            ).toEqual([copy.chip1, copy.chip2]);
+
+            const photos = all.filter(element => hasClass(element, 'p-photo'));
+
+            expect(photos.map(photo => attr(photo, 'alt'))).toEqual([copy.photoAlt]);
+            expect(copy.photoAlt.trim()).not.toBe('');
+            expect(photos.map(photo => [attr(photo, 'loading'), attr(photo, 'decoding')])).toEqual([
+                ['lazy', 'async'],
+            ]);
+
+            const shot = all.find(element => attr(element, 'aria-label') === copy.alt);
+
+            expect(shot && attr(shot, 'role')).toBe('img');
+            const device = elements(shot ?? row);
+
+            expect(device.some(element => hasAttr(element, 'inert'))).toBe(true);
+            expect(device.filter(element => ['a', 'button'].includes(element.tagName))).toEqual([]);
+            // The numbers on the screen and in its text alternative are the data's, which adds up
+            // (lib/useCaseScreens.test.ts).
+            const net = money(screen.net);
+
+            expect(copy.alt).toContain(net);
+            expect(
+                device
+                    .filter(element => hasClass(element, 'dv-hero'))
+                    .map(element => text(element)),
+            ).toEqual([`+${net}`]);
+            const debtors = device.find(element => hasClass(element, 'k-avlist'));
+            const spent = normalize(
+                interpolate(landing.device.spentTotal, { amount: money(screen.spent) }),
+            );
+
+            expect(
+                elements(debtors ?? row)
+                    .filter(element => hasClass(element, 'k-amt'))
+                    .map(element => text(element)),
+            ).toEqual(screen.debtors.map(debtor => money(debtor.owes)));
+            expect(device.some(element => normalize(text(element)) === spent)).toBe(true);
+            // One debtor and one expense line as they read on the screen.
+            const [debtor] = screen.debtors;
+            const [expense] = screen.expenses;
+            const metas = device
+                .filter(element => hasClass(element, 'k-meta'))
+                .map(element => text(element));
+
+            expect(debtor && expense).toBeTruthy();
+            expect(metas).toContain(
+                interpolate(landing.device.shareMeta, {
+                    share: formatAmount(debtor?.share ?? 0, locale),
+                    paid: formatAmount(debtor?.paid ?? 0, locale),
+                }),
+            );
+            expect(metas).toContain(
+                interpolate(landing.device.youPaid, { amount: money(expense?.total ?? 0) }),
+            );
+        }
+    });
+
+    test('SITE-012 on phones the situations are a focusable row; the slider controls wait for the script', () => {
+        const all = elements(section('uses'));
+        const list = all.find(element => hasAttr(element, 'data-slider-list'));
+
+        expect(list?.tagName).toBe('ol');
+        expect(list && [attr(list, 'tabindex'), attr(list, 'aria-label')]).toEqual([
+            '0',
+            landing.uses.label,
+        ]);
+        // Without JavaScript every situation is in the list and the buttons stay hidden.
+        expect(
+            (list?.childNodes ?? []).filter(
+                (child): child is Element => isElement(child) && child.tagName === 'li',
+            ),
+        ).toHaveLength(4);
+        const controls = all.find(element => hasAttr(element, 'data-slider-controls'));
+        const listId = list && attr(list, 'id');
+
+        expect(listId).toBe('pain-list');
+        expect(controls && hasAttr(controls, 'hidden')).toBe(true);
+        expect(
+            all
+                .filter(element => element.tagName === 'button')
+                .map(button => [
+                    attr(button, 'type'),
+                    attr(button, 'aria-label'),
+                    attr(button, 'aria-controls'),
+                ]),
+        ).toEqual([
+            ['button', landing.uses.prev, listId],
+            ['button', landing.uses.next, listId],
+        ]);
+        const status = all.filter(element => attr(element, 'aria-live') === 'polite');
+
+        expect(status.map(element => normalize(text(element)))).toEqual([
+            interpolate(landing.uses.position, { current: 1, total: 4 }),
+        ]);
+        expect(status.map(element => attr(element, 'data-template'))).toEqual([
+            landing.uses.position,
+        ]);
+        expect(all.filter(element => hasAttr(element, 'data-slider-dot'))).toHaveLength(4);
+    });
+
+    test('SITE-013 the short comparison: five rows for ChipIn, Splitwise and Tricount, cards on phones, one sources line with the date', () => {
+        const all = elements(section('compare'));
+        const tables = all.filter(element => element.tagName === 'table');
+
+        expect(tables).toHaveLength(1);
+        const table = elements(tables[0] ?? section('compare'));
+
+        expect(
+            table.filter(element => element.tagName === 'caption').map(element => text(element)),
+        ).toEqual([compare.caption]);
+        expect(
+            table
+                .filter(element => element.tagName === 'th' && attr(element, 'scope') === 'col')
+                .map(element => normalize(text(element))),
+        ).toEqual([compare.feature, 'ChipIn', 'Splitwise', 'Tricount']);
+        const keys = comparisonRows(true);
+
+        expect(keys).toEqual(['price', 'ads', 'platforms', 'currencies', 'settling']);
+        const body = table
+            .filter(element => element.tagName === 'tr' && hasAttr(element, 'data-row'))
+            .map(row =>
+                row.childNodes
+                    .filter(isElement)
+                    .map(cell => [cell.tagName, attr(cell, 'scope'), normalize(text(cell))]),
+            );
+
+        expect(body).toEqual(
+            keys.map(key => {
+                const cells = compare.rows[key];
+
+                return [
+                    ['th', 'row', cells.label],
+                    ['td', undefined, cells.chipin],
+                    ['td', undefined, cells.splitwise],
+                    ['td', undefined, cells.tricount],
+                ];
+            }),
+        );
+        // The ChipIn column is highlighted; its currencies say what the stats block says.
+        expect(
+            table.filter(element => element.tagName === 'td' && hasClass(element, 'c-us')),
+        ).toHaveLength(5);
+        expect(compare.rows.currencies.chipin.startsWith(landing.stats.currenciesValue)).toBe(true);
+        expect(all.filter(element => hasClass(element, 'c-card'))).toHaveLength(5);
+        const sources = all.filter(element => hasClass(element, 'c-src'));
+        const date = formatCheckedDate(locale);
+
+        expect(COMPARISON_CHECKED).toBe('2026-12-01');
+        expect(sources.map(element => normalize(text(element)))).toEqual([
+            normalize(interpolate(compare.sources, { date })),
+        ]);
+        expect(text(sources[0] ?? section('compare'))).toContain(date);
+    });
+
+    test('SITE-003 the comparison shows facts only: no logos or other images, no ratings or ranking words', () => {
+        const compareSection = section('compare');
+
+        expect(
+            elements(compareSection).filter(element =>
+                ['img', 'svg', 'picture', 'image'].includes(element.tagName),
+            ),
+        ).toEqual([]);
+        expect(visibleStrings(compareSection).filter(value => RANKING.test(value))).toEqual([]);
+    });
+
+    test('SITE-001 the home page claims no recurring payments or payment requests', () => {
+        const { document } = page(locale);
+        // The other products' cells state what they offer, and the sources line names their pages;
+        // everything else on the page is about ChipIn.
+        const theirs = elements(section('compare')).filter(
+            element =>
+                ((element.tagName === 'td' || element.tagName === 'dd') &&
+                    !hasClass(element, 'c-us') &&
+                    !(
+                        element.parentNode &&
+                        isElement(element.parentNode) &&
+                        hasClass(element.parentNode, 'us')
+                    )) ||
+                hasClass(element, 'c-src'),
+        );
+        const excluded = theirs.flatMap(visibleStrings);
+        const ours = visibleStrings(document).filter(value => {
+            const index = excluded.indexOf(value);
+
+            if (index === -1) {
+                return true;
+            }
+            excluded.splice(index, 1);
+            return false;
+        });
+
+        expect(theirs.length).toBeGreaterThan(10);
+        expect(ours.filter(value => UNRELEASED.test(value))).toEqual([]);
+        // The hero notes (#1048, owner decision): a recorded payment and a rent split by amounts.
+        expect(normalize(text(document))).toContain(landing.notes.settled.title);
+        expect(normalize(text(document))).toContain(landing.notes.split.title);
+    });
+
+    test('SITE-010 how it works: three numbered steps', () => {
+        const how = elements(section('how'));
+
+        expect(how.filter(element => element.tagName === 'h2')).toHaveLength(1);
+        expect(
+            how
+                .filter(element => element.tagName === 'h3')
+                .map(element => normalize(text(element))),
+        ).toEqual([
+            landing.how.steps.create.title,
+            landing.how.steps.add.title,
+            landing.how.steps.settle.title,
+        ]);
+        expect(how.filter(element => element.tagName === 'ol')).toHaveLength(1);
     });
 });
 

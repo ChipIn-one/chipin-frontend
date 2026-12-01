@@ -1,0 +1,155 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { messages } from '../../i18n/ui';
+import type { IconName } from '../../lib/icons';
+import type { Member } from '../../lib/landingImages';
+import Icon from '../Icon.astro';
+
+import Avatar from './Avatar.astro';
+
+// The app's group page on its Balances tab, as Den sees it: the hero device (DeviceScreen.astro)
+// and the screen of each home page situation (PainRows.astro, #1048). A picture, not a UI: plain
+// elements, no links or buttons; the caller puts it in an `inert` frame with a text alternative.
+// The bottom nav is the app's own (apps/app/src/components/nav-bars/constants.ts: chart-pie,
+// chart-bar, users, settings) with the app's labels (packages/i18n-content common nav.*), both
+// checked by tests. Amounts and words come in already formatted.
+interface Props {
+    locale: SupportedLocale;
+    group: string;
+    description: string;
+    members: readonly Member[];
+    membersLabel: string;
+    /** Den's net with its sign, e.g. `+140.00 EUR`. */
+    net: string;
+    payments: string;
+    spent: string;
+    debtors: readonly { member: Member; name: string; meta: string; amount: string }[];
+    expenses: readonly {
+        icon: IconName;
+        title: string;
+        meta: string;
+        amount: string;
+        /** Den paid it (he lent), or another member did (he borrowed). */
+        lent: boolean;
+    }[];
+}
+
+const {
+    locale,
+    group,
+    description,
+    members,
+    membersLabel,
+    net,
+    payments,
+    spent,
+    debtors,
+    expenses,
+} = Astro.props;
+const { device } = messages(locale).landing;
+const NAV = [
+    { icon: 'chartPie', label: device.nav.dashboard, current: true },
+    { icon: 'chartBar', label: device.nav.activity, current: false },
+    { icon: 'users', label: device.nav.friends, current: false },
+    { icon: 'settings', label: device.nav.settings, current: false },
+] as const;
+---
+
+<div class="dv-phone">
+    <div class="dv-safe"></div>
+    <div class="dv-top">
+        <span class="dv-ib"><Icon name="chevronLeft" size={20} /></span>
+        <span class="g-sp"></span>
+        <span class="dv-ib"><Icon name="share2" size={20} /></span>
+        <span class="dv-ib"><Icon name="ellipsis" size={20} /></span>
+    </div>
+    <div class="dv-head">
+        <span class="k-av grp s64"><Icon name="users" size={28} /></span>
+        <div class="dv-headtext">
+            <p class="dv-title">{group}</p>
+            <p class="dv-desc">{description}</p>
+            <div class="dv-members">
+                <span class="k-stack">
+                    {members.map(member => <Avatar member={member} size="s24" />)}
+                </span>
+                <span>{membersLabel}</span>
+            </div>
+        </div>
+    </div>
+    <div class="dv-bal">
+        <div class="dv-bsc">
+            <div class="dv-net">
+                <span class="dv-hero k-owed">{net}</span>
+                <span class="k-caption k-owed">{device.netWord}</span>
+            </div>
+            <span class="k-btn secondary">{device.settleUp}</span>
+        </div>
+    </div>
+    <div class="dv-tabs">
+        <span>{device.tabs.expenses}</span>
+        <span class="on">{device.tabs.balances}</span>
+        <span>{device.tabs.members}</span>
+    </div>
+    <div class="dv-scroll">
+        <div class="dv-block">
+            <div class="k-sechead">
+                <span>{device.whoOwes}</span><span class="k-caption k-num">{payments}</span>
+            </div>
+            <div class="k-list k-avlist">
+                {
+                    debtors.map(debtor => (
+                        <div class="k-row">
+                            <Avatar member={debtor.member} />
+                            <span class="k-main">
+                                <span class="k-ttl">{debtor.name}</span>
+                                <span class="k-meta">{debtor.meta}</span>
+                            </span>
+                            <span class="k-trail">
+                                <span class="k-amt k-owed">{debtor.amount}</span>
+                                <span class="k-word k-owed">{device.owesYou}</span>
+                            </span>
+                        </div>
+                    ))
+                }
+            </div>
+        </div>
+        <div class="dv-block">
+            <div class="k-sechead">
+                <span>{device.latest}</span><span class="k-caption k-num">{spent}</span>
+            </div>
+            <div class="k-list tile">
+                {
+                    expenses.map(expense => (
+                        <div class="k-row">
+                            <span class="vx-ic">
+                                <Icon name={expense.icon} size={20} />
+                            </span>
+                            <span class="k-main">
+                                <span class="k-ttl">{expense.title}</span>
+                                <span class="k-meta">{expense.meta}</span>
+                            </span>
+                            <span class="k-trail">
+                                <span class:list={['k-amt', expense.lent ? 'k-owed' : 'k-owe']}>
+                                    {expense.amount}
+                                </span>
+                                <span class:list={['k-word', expense.lent ? 'k-owed' : 'k-owe']}>
+                                    {expense.lent ? device.youLent : device.youBorrowed}
+                                </span>
+                            </span>
+                        </div>
+                    ))
+                }
+            </div>
+        </div>
+    </div>
+    <div class="dv-tabbar" data-device-nav>
+        {
+            NAV.map(item => (
+                <span class:list={['dv-tab', { on: item.current }]}>
+                    <Icon name={item.icon} size={24} />
+                    {item.label}
+                </span>
+            ))
+        }
+    </div>
+</div>

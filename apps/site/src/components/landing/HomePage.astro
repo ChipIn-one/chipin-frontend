@@ -4,17 +4,19 @@ import { messages } from '../../i18n/ui';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { appLoginUrl, resolveAppOrigin } from '../../lib/appOrigin';
 
-import Features from './Features.astro';
+import Compare from './Compare.astro';
 import FinalCta from './FinalCta.astro';
 import Hero from './Hero.astro';
+import HowItWorks from './HowItWorks.astro';
 import Stats from './Stats.astro';
-import Why from './Why.astro';
+import Uses from './Uses.astro';
 
 import './landing.css';
 
-// The site home (spec 04 §3.4; #217, design canvas v19 / prototype v2): hero 1A with the 2B notes
-// around the device, stats C, before/after 3A with the use cases, features D and the coins block
-// 5B, then the site footer. Texts from landing.json; no redirect of a signed-in visitor (§3.6), no
+// The site home (spec 04 §3.4; #217, design canvas v19 / prototype v2; #1048, "SEO pages" v58,
+// KB SITE-010): hero 1A with the 2B notes around the device, stats C, the situations ("Sound
+// familiar?"), how it works in three steps, the short comparison and the coins block 5B, then the
+// site footer. Texts from landing.json; no redirect of a signed-in visitor (§3.6), no
 // app localStorage.
 interface Props {
     locale: SupportedLocale;
@@ -32,7 +34,8 @@ const signInUrl = appLoginUrl(appOrigin, locale);
 <BaseLayout locale={locale} slug="" title={home.title} description={home.description} landing>
     <Hero locale={locale} signInUrl={signInUrl} />
     <Stats locale={locale} />
-    <Why locale={locale} />
-    <Features locale={locale} />
+    <Uses locale={locale} />
+    <HowItWorks locale={locale} />
+    <Compare locale={locale} />
     <FinalCta locale={locale} signInUrl={signInUrl} />
 </BaseLayout>

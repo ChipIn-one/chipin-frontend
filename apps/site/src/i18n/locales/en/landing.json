@@ -1,9 +1,9 @@
 {
     "nav": {
         "label": "Sections",
-        "why": "Why ChipIn",
         "uses": "Use cases",
-        "features": "Features"
+        "how": "How it works",
+        "compare": "Compare"
     },
     "hero": {
         "title": "Split costs with friends.",
@@ -18,12 +18,12 @@
     },
     "notes": {
         "label": "ChipIn notifications",
-        "request": {
+        "settled": {
             "when": "now",
-            "title": "Request sent to Aleh",
-            "before": "Lisbon trip ·",
+            "title": "Payment recorded",
+            "before": "Aleh paid you",
             "amount": "40.00 EUR",
-            "after": ", details attached"
+            "after": "· Aleh is settled up"
         },
         "dinner": {
             "when": "2m ago",
@@ -32,12 +32,12 @@
             "amount": "25.00 EUR",
             "after": "of 100.00 EUR"
         },
-        "rent": {
+        "split": {
             "when": "1h ago",
-            "title": "Rent repeats monthly",
-            "before": "Flat 4B ·",
+            "title": "Rent split by amounts",
+            "before": "Flat 12 ·",
             "amount": "1,200.00 EUR",
-            "after": "split 4 ways · next on 1 May"
+            "after": "· 4 people, by room"
         }
     },
     "device": {
@@ -72,6 +72,13 @@
         "train": "Train",
         "trainMeta": "Aleh paid 60.00 EUR",
         "amount15": "15.00 EUR",
+        "members2": "2 members",
+        "payments1": "1 payment",
+        "payments3": "3 payments",
+        "shareMeta": "Share {{share}} · paid {{paid}}",
+        "youPaid": "You paid {{amount}}",
+        "memberPaid": "{{name}} paid {{amount}}",
+        "spentTotal": "Spent {{amount}}",
         "nav": {
             "dashboard": "Dashboard",
             "activity": "Activity",
@@ -91,110 +98,103 @@
         "freeValue": "Free",
         "free": "· unlimited groups"
     },
-    "why": {
-        "title": "Shared money gets messy. ChipIn keeps it clear.",
-        "body": "No more scrolling the group chat to work out who paid for what. Everyone adds what they paid; ChipIn keeps one balance and tells you who pays whom.",
-        "beforeGroupChat": "Before · the group chat",
-        "beforeTitle": "Who paid for what, again?",
-        "chat1": "Who paid for the taxi on Friday?",
-        "chat2": "I paid the apartment, 240. Send me something later?",
-        "chat3": "I think I owe you for the train… or you owe me?",
-        "chat4": "Can someone just do the math?",
-        "chat5": "Next month: rent again, same mess.",
-        "chatAlt": "Group chat: Michał: Who paid for the taxi on Friday? You: I paid the apartment, 240. Send me something later? Aleh: I think I owe you for the train… or you owe me? superkeka: Can someone just do the math? You: Next month: rent again, same mess.",
-        "after": "After · ChipIn",
-        "afterTitle": "One balance. Two payments. Done.",
-        "paymentsHead": "Lisbon trip · who pays whom",
-        "total": "Total 400.00 EUR",
-        "payment1": "superkeka pays Den",
-        "payment2": "Aleh pays Den",
-        "paymentWord": "payment",
-        "amount100": "100.00 EUR",
-        "amount40": "40.00 EUR",
-        "result": "Two payments and everyone is square.",
-        "paymentsAlt": "2 payments settle the trip: superkeka pays Den 100.00 EUR, Aleh pays Den 40.00 EUR. Everyone is square.",
-        "rentTitle": "Rent · repeats monthly",
-        "rentMeta": "Flat 4B · split 4 ways · next on 1 May",
-        "amount1200": "1,200.00 EUR",
-        "rentAlt": "Rent 1,200.00 EUR repeats monthly, split 4 ways, next on 1 May.",
-        "askTitle": "Ask a friend for money in one tap.",
-        "askBody": "No more “where do I send it?”, waiting for a reply and copying bank details. ChipIn sends the request and your payment details together.",
-        "beforePrivateChat": "Before · the private chat",
-        "ask1": "Where do I send it?",
-        "ask2": "Wait, let me find my bank details…",
-        "ask3": "Still need your details.",
-        "askChatAlt": "Private chat: Aleh: Where do I send it? You: Wait, let me find my bank details… Aleh: Still need your details.",
-        "requestHead": "Payment request",
-        "requestTitle": "Request to Aleh",
-        "requestMeta": "Lisbon trip · sent",
-        "requestWord": "you get back",
-        "detailsTitle": "Your payment details",
-        "detailsMeta": "Attached to the request",
-        "requestButton": "Send request",
-        "requestAlt": "Payment request to Aleh: you get back 40.00 EUR; your payment details are attached to the request."
-    },
     "uses": {
-        "label": "Use cases",
-        "trips": {
-            "title": "Trips",
-            "description": "Hotels, rides and dinners, in any currency. Settle in a couple of payments."
-        },
-        "flatmates": {
-            "title": "Flatmates",
-            "description": "Rent, bills and subscriptions repeat monthly and split themselves."
-        },
-        "couples": {
-            "title": "Couples",
-            "description": "Groceries, dates and the streaming plan, without keeping score."
-        },
-        "events": {
-            "title": "Events",
-            "description": "Birthdays, gifts and parties where everyone chips in."
+        "title": "Sound familiar?",
+        "body": "Four everyday situations, and how ChipIn sorts them out.",
+        "label": "Situations",
+        "problem": "Problem: ",
+        "solution": "With ChipIn: ",
+        "chipsLabel": "In short",
+        "prev": "Previous situation",
+        "next": "Next situation",
+        "position": "{{current}} of {{total}}",
+        "rows": {
+            "trips": {
+                "who": "Trips with friends",
+                "problem": "Everyone paid for something. Now nobody knows who owes whom.",
+                "solution": "Add each cost as it happens, in any currency. ChipIn cuts the number of payments to square up.",
+                "chip1": "Any currency",
+                "chip2": "Fewer payments",
+                "alt": "Lisbon trip: you are owed 140.00 EUR",
+                "photoAlt": "Three friends laughing in a van on a road trip",
+                "screen": {
+                    "group": "Lisbon trip",
+                    "description": "Long weekend · flat, dinners, trains",
+                    "expense1": "Apartment",
+                    "expense2": "Dinner",
+                    "expense3": "Train"
+                }
+            },
+            "flatmates": {
+                "who": "Flatmates",
+                "problem": "Rent, bills, groceries. Someone always ends up paying more.",
+                "solution": "One shared balance for the flat. Split rent equally, or by room with amounts or shares.",
+                "chip1": "Amounts, percent, shares",
+                "chip2": "One balance",
+                "alt": "Flat 4B: you are owed 1,304.00 GBP",
+                "photoAlt": "Flatmates cooking together in a shared kitchen",
+                "screen": {
+                    "group": "Flat 4B",
+                    "description": "Rent, bills, groceries · monthly",
+                    "expense1": "Rent",
+                    "expense2": "Electricity",
+                    "expense3": "Groceries"
+                }
+            },
+            "couples": {
+                "who": "Couples",
+                "problem": "Keeping score of who paid feels awkward.",
+                "solution": "Add costs as you go. See who is ahead without asking.",
+                "chip1": "Equal or uneven",
+                "chip2": "Always up to date",
+                "alt": "Home, us two: you are owed 30.20 USD",
+                "photoAlt": "A couple unpacking boxes in their kitchen",
+                "screen": {
+                    "group": "Home, us two",
+                    "description": "Groceries, bills, weekends",
+                    "expense1": "Groceries",
+                    "expense2": "Internet",
+                    "expense3": "Cinema"
+                }
+            },
+            "events": {
+                "who": "Parties and events",
+                "problem": "One paid for the venue, another for the food. Everyone owes a different amount.",
+                "solution": "Pick who shares each cost. ChipIn works out every share.",
+                "chip1": "Choose who shares",
+                "chip2": "Invite by link",
+                "alt": "Summer BBQ: you are owed 470.00 PLN",
+                "photoAlt": "Four friends at a barbecue on the beach",
+                "screen": {
+                    "group": "Summer BBQ",
+                    "description": "Garden, food, drinks · Saturday",
+                    "expense1": "Garden rent",
+                    "expense2": "Food",
+                    "expense3": "Drinks"
+                }
+            }
         }
     },
-    "features": {
-        "title": "Built for money you share.",
-        "currencyTitle": "Any currency, converted",
-        "currencyBody": "Add an expense in euros, dollars or zloty. ChipIn converts it for the group and keeps balances per currency.",
-        "dinner": "Dinner in Lisbon",
-        "dinnerMeta": "Paid in USD · USD → EUR",
-        "usd45": "45.00 USD",
-        "aboutEur": "≈ 41.60 EUR",
-        "euroBalance": "Euro balance",
-        "eur84": "84.00 EUR",
-        "youGetBack": "you get back",
-        "dollarBalance": "Dollar balance",
-        "usd265": "26.50 USD",
-        "youOwe": "you owe",
-        "currencyAlt": "Dinner in Lisbon paid in USD: 45.00 USD, about 41.60 EUR for the group. Balances per currency: you get back 84.00 EUR, you owe 26.50 USD.",
-        "recurringTitle": "Recurring payments",
-        "recurringBody": "Rent, bills and subscriptions repeat on schedule and split themselves.",
-        "rent": "Rent · monthly",
-        "rentMeta": "Split 4 ways · next on 1 May",
-        "rentAmount": "1,200.00 EUR",
-        "streaming": "Streaming · monthly",
-        "streamingMeta": "Split 3 ways · next on 12 May",
-        "streamingAmount": "17.99 EUR",
-        "internet": "Internet · monthly",
-        "internetMeta": "Split 4 ways · next on 20 May",
-        "internetAmount": "30.00 EUR",
-        "recurringAlt": "Rent 1,200.00 EUR monthly, split 4 ways, next on 1 May. Streaming 17.99 EUR monthly, split 3 ways, next on 12 May. Internet 30.00 EUR monthly, split 4 ways, next on 20 May.",
-        "requestsTitle": "Payment requests",
-        "requestsBody": "Ask for money with your bank details attached. No back-and-forth in chat.",
-        "fewestTitle": "Fewest payments",
-        "fewestBody": "ChipIn works out who pays whom, so you settle up in as few transfers as possible.",
-        "whoTitle": "See who owes whom",
-        "owesYou": "owes you",
-        "amount100": "100.00",
-        "amount265": "26.50",
-        "whoAlt": "Balances by person and currency: superkeka owes you 100.00 EUR; you owe Michał 26.50 USD.",
-        "inviteTitle": "Invite link",
-        "inviteBody": "Send a link. Friends join the group in one tap.",
-        "alsoLabel": "Also included",
-        "freeStrong": "Free",
-        "free": ", unlimited groups",
-        "browserStrong": "Works in the browser",
-        "browser": "on phone and desktop"
+    "how": {
+        "title": "How it works",
+        "steps": {
+            "create": {
+                "title": "Create a group",
+                "body": "Share the invite link. Friends join by link."
+            },
+            "add": {
+                "title": "Add costs as they happen",
+                "body": "Any currency. Split equally, or by amounts, percent or shares."
+            },
+            "settle": {
+                "title": "Settle up",
+                "body": "ChipIn cuts the number of payments. Pay your usual way and mark it paid."
+            }
+        }
+    },
+    "compare": {
+        "title": "ChipIn, Splitwise and Tricount",
+        "body": "The basics side by side, facts only."
     },
     "final": {
         "title": "Stop keeping shared expenses in your head.",

@@ -25,9 +25,9 @@ interface Props {
 const { locale, slug, locales, appOrigin, landingNav = false } = Astro.props;
 const { meta, landing, shared } = messages(locale);
 const anchors = [
-    { href: '#why', label: landing.nav.why },
     { href: '#uses', label: landing.nav.uses },
-    { href: '#features', label: landing.nav.features },
+    { href: '#how', label: landing.nav.how },
+    { href: '#compare', label: landing.nav.compare },
 ];
 ---
 
