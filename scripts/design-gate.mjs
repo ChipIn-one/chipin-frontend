@@ -255,11 +255,23 @@ function gitHub({ env, fetch }) {
     return { request, getJson, getPages };
 }
 
+// The decision inputs of a PR and its Issue (null or undefined when not read).
+export const fingerprint = (pr, issue) =>
+    JSON.stringify([
+        pr?.head?.sha ?? null,
+        pr?.body ?? '',
+        labelNames(pr?.labels).sort(),
+        issue == null
+            ? null
+            : [issue.body ?? '', labelNames(issue.labels).includes(APPROVED_LABEL)],
+    ]);
+
 // Keeps one sticky comment in step with the verdict: posts or updates it on failure; on pass it turns an existing one
 // into a "passed" note (kept, so its read time still orders later writes) and posts nothing when there is none.
 // Racing runs: the sticky with the newest read time wins and the others are deleted; a run whose read time is older
-// than that comment's, or whose PR or Issue changed after it read them (`isStale`: a newer run is on its way), writes
-// nothing.
+// than that comment's, or whose decision inputs changed after it read them (`isStale`: a newer run is on its way),
+// writes nothing. Accepted residual: a run that passes the guard ~100 ms before a newer passing run finds no sticky
+// can still post a stale failure; closing that needs a lock.
 export async function syncSticky({ api, repository, prNumber, result, checkedAt, isStale }) {
     const path = `/repos/${repository}/issues/${prNumber}/comments`;
     const stickies = (await api.getPages(path))
@@ -325,12 +337,14 @@ export async function run({
         issue = (await api.getJson(issuePath)) ?? null;
         result = evaluate({ ...facts, issue });
     }
+    // Stale only when an input of the decision changed: each such change (push, PR label or body, Issue body or
+    // `design-approved`) starts a newer run, so skipping this write is safe. Comments, title edits and other labels
+    // change `updated_at` but start no run, so they are not compared.
+    const read = fingerprint(pr, issue);
     const isStale = async () => {
         const freshPr = await api.getJson(`/repos/${repository}/pulls/${prNumber}`);
-        if (freshPr?.updated_at !== pr.updated_at) return true;
-        if (issue == null) return false;
-        const freshIssue = await api.getJson(issuePath);
-        return freshIssue?.updated_at !== issue.updated_at;
+        const freshIssue = issue == null ? issue : await api.getJson(issuePath);
+        return fingerprint(freshPr, freshIssue) !== read;
     };
     log(result.ok ? result.reason : `::error::${escapeCommand(result.reason)}`);
     if (env.GITHUB_STEP_SUMMARY) {

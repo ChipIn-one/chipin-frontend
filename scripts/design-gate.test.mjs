@@ -514,14 +514,17 @@ describe('sticky comment', () => {
         ]);
     });
 
-    test('a run whose Issue changed after it read it writes nothing (a newer run follows)', async () => {
+    test('a run whose Issue got design-approved after it read it writes nothing (a newer run follows)', async () => {
         let issueReads = 0;
         const fetch = vi.fn((url, init) => {
             const path = url.slice(API.length);
             if (init?.method !== 'GET') return Promise.resolve({ ok: false, status: 500 });
             if (path === issueRoute) {
                 issueReads += 1;
-                return ok({ labels: [], body: 'Goal', updated_at: `t${issueReads}` });
+                return ok({
+                    labels: issueReads > 1 ? [{ name: 'design-approved' }] : [],
+                    body: 'Goal',
+                });
             }
             const routes = { ...failing, [commentsRoute(1)]: [] };
             return path in routes ? ok(routes[path]) : Promise.resolve({ ok: false, status: 404 });
@@ -530,6 +533,29 @@ describe('sticky comment', () => {
         await expect(run({ env: env(), fetch, log, now: () => NOW })).resolves.toBe(1);
         expect(log).toHaveBeenCalledWith('Sticky comment: stale.');
     });
+
+    test.each([
+        ['the PR', { [prRoute]: pr({ updated_at: 'later', comments: 3 }) }],
+        ['the Issue', { [issueRoute]: { labels: [], body: 'Goal', updated_at: 'later' } }],
+    ])(
+        'a comment or title edit on %s after the read does not block the write',
+        async (_, fresh) => {
+            const reads = {};
+            const fetch = vi.fn((url, init) => {
+                const path = url.slice(API.length);
+                if (init?.method === 'POST') return ok({ id: 1 }, 201);
+                reads[path] = (reads[path] ?? 0) + 1;
+                const routes = { ...failing, [commentsRoute(1)]: [] };
+                if (reads[path] > 1 && path in fresh) return ok(fresh[path]);
+                return path in routes
+                    ? ok(routes[path])
+                    : Promise.resolve({ ok: false, status: 404 });
+            });
+            const log = vi.fn();
+            await expect(run({ env: env(), fetch, log, now: () => NOW })).resolves.toBe(1);
+            expect(log).toHaveBeenCalledWith('Sticky comment: created.');
+        },
+    );
 
     test('a backtick in a file name cannot break out of the code span', () => {
         const result = evaluate(
