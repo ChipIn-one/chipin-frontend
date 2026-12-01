@@ -10,6 +10,7 @@ import {
     type LS_KEY_SW_WAITING_SINCE,
     type LS_KEY_THEME,
     LS_KEY_USER,
+    lsKeyEarlySupporterPromo,
     type SS_KEY_EXPENSE_DRAFT,
     type SS_KEY_ROUTE_CHUNK_RELOAD,
 } from 'constants/localstorage';
@@ -386,11 +387,69 @@ const setExpenseMoreOptionsOpen = (isOpen: boolean): void => {
     LocalStorage.set(LS_KEY_EXPENSE_MORE_OPTIONS, isOpen);
 };
 
+/**
+ * KB USR-037: the early supporter promo of one user on this device. `pending` until the promo is
+ * shown, then `seen` for good. The place in the promo (`position` of `limit`) is kept when the
+ * server gave it, for the Premium detail in Settings (USR-039).
+ */
+interface EarlySupporterPromoRecord {
+    status: 'pending' | 'seen';
+    position?: number;
+    limit?: number;
+}
+
+const isPositiveInteger = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isInteger(value) && value > 0;
+
+// Validated on read (invariant 6): anything but a known status reads as absent; a place out of
+// range is dropped, the status stays.
+const parseEarlySupporterPromo = (value: unknown): EarlySupporterPromoRecord | null => {
+    if (!isRecord(value) || (value.status !== 'pending' && value.status !== 'seen')) {
+        return null;
+    }
+    const { position, limit } = value;
+    const hasPlace = isPositiveInteger(position) && isPositiveInteger(limit) && position <= limit;
+
+    return hasPlace ? { status: value.status, position, limit } : { status: value.status };
+};
+
+/** The user's promo record; null when absent, undefined when the storage cannot be read. */
+const getEarlySupporterPromo = (userId: string): EarlySupporterPromoRecord | null | undefined => {
+    try {
+        const raw = localStorage.getItem(lsKeyEarlySupporterPromo(userId));
+        return raw === null ? null : parseEarlySupporterPromo(JSON.parse(raw));
+    } catch (error) {
+        // A blocked storage is unknown (no promo); an unreadable value is absent.
+        return error instanceof SyntaxError ? null : undefined;
+    }
+};
+
+/** False when the write failed (storage blocked or full). */
+const setEarlySupporterPromo = (userId: string, record: EarlySupporterPromoRecord): boolean => {
+    try {
+        localStorage.setItem(lsKeyEarlySupporterPromo(userId), JSON.stringify(record));
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+/** Invariant 12: the user's promo record goes with the rest of their data (sign-out, switch). */
+const clearEarlySupporterPromo = (userId: string): void => {
+    try {
+        localStorage.removeItem(lsKeyEarlySupporterPromo(userId));
+    } catch {
+        // ignore
+    }
+};
+
 export {
     addKeptOutboxUser,
+    clearEarlySupporterPromo,
     clearExpenseMoreOptionsOpen,
     clearLocalUserIdentity,
     clearLocalUserRole,
+    getEarlySupporterPromo,
     getExpenseMoreOptionsOpen,
     getKeptOutboxUsers,
     getLocalUser,
@@ -403,8 +462,16 @@ export {
     saveLocalUser,
     SessionStorage,
     setAuthSessionHint,
+    setEarlySupporterPromo,
     setExpenseMoreOptionsOpen,
     subscribeTabUserId,
     toLocalUser,
 };
-export type { DisplaySettings, SessionStorageKey, StorageKey, StorageSchema, StoredLocalUser };
+export type {
+    DisplaySettings,
+    EarlySupporterPromoRecord,
+    SessionStorageKey,
+    StorageKey,
+    StorageSchema,
+    StoredLocalUser,
+};

@@ -4,6 +4,7 @@ import { Outlet, ScrollRestoration } from 'react-router-dom';
 
 import { RestoreGate } from 'app/providers/RestoreGate';
 import { ServiceWorkerSafePoints } from 'app/pwa/ServiceWorkerSafePoints';
+import { useIsUpdateRequired } from 'app/pwa/updateRequired';
 import { AddExpenseModal } from 'features/add-expense';
 import { GlobalHooks } from 'pages/GlobalHooks';
 
@@ -30,6 +31,9 @@ const DocumentTitle = () => {
  * fallback for anything that suspends while a page renders.
  */
 const RootLayout = () => {
+    // The promo never opens under the blocking update screen of the top layer.
+    const isUpdateRequired = useIsUpdateRequired();
+
     return (
         <BackgroundBox>
             <BackendUnavailableGate>
@@ -51,7 +55,7 @@ const RootLayout = () => {
                 <ScrollRestoration />
             </BackendUnavailableGate>
             <TopLayer />
-            <EarlySupporterPromoModal />
+            <EarlySupporterPromoModal isBlocked={isUpdateRequired} />
         </BackgroundBox>
     );
 };

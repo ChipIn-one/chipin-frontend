@@ -23,6 +23,7 @@ import { getSiteOrigin } from 'helpers/env';
 import { isUnauthorizedApiError } from 'helpers/errors';
 import {
     addKeptOutboxUser,
+    clearEarlySupporterPromo,
     clearExpenseMoreOptionsOpen,
     clearLocalUserIdentity,
     clearLocalUserRole,
@@ -139,6 +140,8 @@ const dropUserData = (
         resetUserStores();
         return Promise.resolve();
     }
+    // KB USR-037: the early supporter promo record is the user's data too (invariant 12).
+    clearEarlySupporterPromo(userId);
     return clearUserData(userId, resetUserStores);
 };
 
@@ -588,9 +591,12 @@ export const onAccessTokenRefreshed = (token: string): void => {
     // reload runs in the new version.
     if (switched) {
         markAuthSessionAccountSwitched();
+        // `isNewUser` was the previous user's sign-in answer: the new user is not known as new.
+        useAuthStore.setState({ isNewUser: null });
     }
     if (isOfflineWritesFlagOn() && switched) {
         moveLocalUser(nextUserId);
+        clearEarlySupporterPromo(previousUserId);
         removeKeptOutboxUsers([nextUserId]);
         detachUserData(previousUserId, resetUserStores);
         settleDetachedUser(previousUserId);

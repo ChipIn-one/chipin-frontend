@@ -103,13 +103,11 @@
         }
     },
     "promo": {
-        "modalTitle": "Добро пожаловать в ChipIn",
-        "label": "РАННИЙ УЧАСТНИК",
-        "title": "Вы в числе первых 5 000",
-        "position": "Вы №{{position}} из {{total}}",
+        "label": "Ранний участник",
+        "cardTitle": "Год Premium бесплатно",
         "intro": "Спасибо, что вы с ChipIn с самого начала.",
-        "benefit": "Premium — бесплатно на 1 год.",
-        "expires": "Действует до {{date}}",
+        "position": "Вы №{{position}} из {{total}}",
+        "freeUntil": "Бесплатно до {{date}}",
         "button": "Спасибо"
     }
 }

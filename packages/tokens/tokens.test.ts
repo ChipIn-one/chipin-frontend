@@ -24,8 +24,9 @@ import {
 } from './src/theme';
 
 const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url));
-const APP_SRC = join(PACKAGE_DIR, '../../apps/app/src');
-const SITE_SRC = join(PACKAGE_DIR, '../../apps/site/src');
+const REPO_ROOT = join(PACKAGE_DIR, '../..');
+const APP_SRC = join(REPO_ROOT, 'apps/app/src');
+const SITE_SRC = join(REPO_ROOT, 'apps/site/src');
 const CATEGORY_UI = join(APP_SRC, 'constants/category-ui.ts');
 const SHELL_CONSTANTS = join(APP_SRC, 'components/nav-bars/constants.ts');
 // The scale files are in `@radix-ui/themes/tokens/colors`; gray.css locates the directory.
@@ -287,11 +288,13 @@ const tokenViolations = (css: string): string[] => {
 /**
  * The scale and step of a value: `var(--grass-9)` or its color-mix → `['grass', '--grass-9']`; a
  * muted step is the scale of its first step. A darkened `--cp-*` token resolves through
- * `declarations` (#1092).
+ * `declarations` (#1092); `seen` holds the tokens already followed, and a token reached twice
+ * throws a reference cycle naming them in order (#1129).
  */
 const valueScaleStep = (
     value: string,
     declarations: Map<string, string> = new Map(),
+    seen: readonly string[] = [],
 ): [string, string] => {
     const ref = /^var\((--([a-z]+)-a?\d+)\)$/.exec(value) ?? MIX_TWO.exec(value);
     if (ref !== null) {
@@ -299,14 +302,18 @@ const valueScaleStep = (
     }
     const mix = MIX_STEP.exec(value);
     if (mix?.[2] === undefined && mix?.[1] !== undefined) {
-        return valueScaleStep(declarations.get(mix[1]) ?? '', declarations);
+        const path = [...seen, mix[1]];
+        if (seen.includes(mix[1])) {
+            throw new Error(`token reference cycle: ${path.join(' -> ')}`);
+        }
+        return valueScaleStep(declarations.get(mix[1]) ?? '', declarations, path);
     }
     return [mix?.[2] ?? '', mix?.[1] ?? ''];
 };
 
 /** The scale and step a main-block token references. */
 const scaleStep = (css: string, token: string): [string, string] =>
-    valueScaleStep(mainDeclarations(css).get(token) ?? '', mainDeclarations(css));
+    valueScaleStep(mainDeclarations(css).get(token) ?? '', mainDeclarations(css), [token]);
 
 /** The scales of a token in the main blocks and in the dark block (where it is overridden). */
 const tokenScales = (css: string, token: string): string[] => {
@@ -319,7 +326,7 @@ const tokenScales = (css: string, token: string): string[] => {
                 [darkDeclarations(css).get(token), dark],
             ]
                 .filter((entry): entry is [string, Map<string, string>] => entry[0] !== undefined)
-                .map(([value, declarations]) => valueScaleStep(value, declarations)[0]),
+                .map(([value, declarations]) => valueScaleStep(value, declarations, [token])[0]),
         ),
     ];
 };
@@ -365,6 +372,48 @@ const sourcesIn = (dir: string): string[] =>
         .map(file => read(join(dir, file)));
 
 const appSources = (): string[] => [...sourcesIn(APP_SRC), ...sourcesIn(SITE_SRC)];
+
+type SourceFile = { path: string; text: string };
+
+// Generated and installed folders, not sources (#1129).
+const SKIPPED_PATH =
+    /(?:^|\/)(?:node_modules|dist|dist-ssr|dev-dist|\.astro|\.vercel|test-results|playwright-report|blob-report|screen-captures|coverage)\//;
+const SOURCE_FILE = /\.(?:[cm]?[jt]sx?|css|astro|html|svg|json|md)$/;
+
+/** The source files under `dir` (repository-relative), pruning the skipped folders. */
+const sourceFilesIn = (dir: string): SourceFile[] =>
+    readdirSync(join(REPO_ROOT, dir), { withFileTypes: true }).flatMap(entry => {
+        const path = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) {
+            return SKIPPED_PATH.test(`${path}/`) ? [] : sourceFilesIn(path);
+        }
+        return entry.isFile() && SOURCE_FILE.test(entry.name)
+            ? [{ path, text: read(join(REPO_ROOT, path)) }]
+            : [];
+    });
+
+/**
+ * Every source of every app (`apps/*`) and package (`packages/*`) except packages/tokens
+ * (#1129): code, styles, Astro, HTML, SVG, JSON and Markdown, without the skipped folders.
+ */
+const nonTokenSources = (): SourceFile[] =>
+    ['apps', 'packages']
+        .flatMap(group =>
+            readdirSync(join(REPO_ROOT, group), { withFileTypes: true })
+                .filter(entry => entry.isDirectory())
+                .map(entry => `${group}/${entry.name}`),
+        )
+        .filter(dir => dir !== 'packages/tokens')
+        .flatMap(sourceFilesIn);
+
+/**
+ * Paths of the sources that use `--cp-debt-owed-muted` (#1129): it is only the base that
+ * `--cp-debt-owed` darkens inside tokens.css, not a role for UI code.
+ */
+const mutedDebtUses = (sources: readonly SourceFile[]): string[] =>
+    sources
+        .filter(({ text }) => /(?<![\w-])--cp-debt-owed-muted(?![\w-])/.test(text))
+        .map(({ path }) => path);
 
 /** `title1` → `title-1`, `amountHero` → `amount-hero`. */
 const kebab = (name: string): string =>
@@ -1467,6 +1516,63 @@ describe('5b. #1092 muted palette', () => {
         ]);
         expect(tokenScales(css, '--cp-muted')).toEqual(['grass']);
         expect(tokenScales(css, '--cp-darker')).toEqual(['grass']);
+    });
+
+    // #1129: the muted owed green is the base of --cp-debt-owed, not a role for UI code.
+    test('--cp-debt-owed-muted is not used outside packages/tokens', () => {
+        expect(mutedDebtUses(nonTokenSources())).toEqual([]);
+    });
+
+    test('negative: a source using --cp-debt-owed-muted is reported, --cp-debt-owed is not', () => {
+        expect(
+            mutedDebtUses([
+                { path: 'a.module.css', text: '.a { color: var(--cp-debt-owed-muted); }' },
+                { path: 'b.tsx', text: "const color = 'var(--cp-debt-owed-muted)';" },
+                { path: 'c.module.css', text: '.c { color: var(--cp-debt-owed); }' },
+                { path: 'd.module.css', text: '.d { color: var(--cp-debt-owed-muted-x); }' },
+            ]),
+        ).toEqual(['a.module.css', 'b.tsx']);
+    });
+
+    // #1129: a darkened token that reaches itself again throws instead of recursing forever.
+    test('negative: a reference cycle through darkened tokens throws, naming the tokens in order', () => {
+        const css = `:root {
+    --cp-a: color-mix(in srgb, var(--cp-b), black 8%);
+    --cp-b: color-mix(in srgb, var(--cp-a), black 8%);
+    --cp-self: color-mix(in srgb, var(--cp-self), black 8%);
+    --cp-x: var(--grass-9);
+}
+.dark, .dark-theme {
+    --cp-x: color-mix(in srgb, var(--cp-y), black 8%);
+    --cp-y: color-mix(in srgb, var(--cp-x), black 8%);
+}`;
+        expect(() => scaleStep(css, '--cp-a')).toThrow(
+            'token reference cycle: --cp-a -> --cp-b -> --cp-a',
+        );
+        expect(() => scaleStep(css, '--cp-self')).toThrow(
+            'token reference cycle: --cp-self -> --cp-self',
+        );
+        expect(() => tokenScales(css, '--cp-a')).toThrow(
+            'token reference cycle: --cp-a -> --cp-b -> --cp-a',
+        );
+        expect(() => tokenScales(css, '--cp-x')).toThrow(
+            'token reference cycle: --cp-x -> --cp-y -> --cp-x',
+        );
+        // Without a seed the path starts at the first token followed.
+        const declarations = mainDeclarations(css);
+        expect(() => valueScaleStep(declarations.get('--cp-a') ?? '', declarations)).toThrow(
+            /cycle.*--cp-b.*--cp-a.*--cp-b/,
+        );
+    });
+
+    test('a chain of darkened tokens without a cycle resolves to its scale step', () => {
+        const css = `:root {
+    --cp-a: color-mix(in srgb, var(--cp-b), black 8%);
+    --cp-b: color-mix(in srgb, var(--cp-c), black 8%);
+    --cp-c: color-mix(in srgb, var(--green-11) 65%, var(--olive-11));
+}`;
+        expect(scaleStep(css, '--cp-a')).toEqual(['green', '--green-11']);
+        expect(tokenScales(css, '--cp-a')).toEqual(['green']);
     });
 });
 

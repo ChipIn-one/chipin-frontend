@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Container, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +29,11 @@ import { SignInPanel } from 'components/sign-in-panel';
  * content is the shared `SignInPanel` of the sign-in prompt (AUTH-079), with its h1. AUTH-081: the
  * entry a sign-in left for Google is marked (`isSignInEntryLeft`); a user already signed in when
  * the page first resolves the session came Back to it and goes to the dashboard, as after a plain
- * sign-in, not to its `returnTo` (an invite) again.
+ * sign-in, not to its `returnTo` (an invite) again. A page the browser shows again from its
+ * back-forward cache (`pageshow` with `persisted`) holds the session state and the sign-in screen
+ * of the moment it was left (signed out, or a sign-in in progress), while the session may have
+ * started since (Google sign-in in another document): the page reloads, so the session check and
+ * the AUTH-081 rule above run again on the current session (#1130).
  */
 const LoginPage = () => {
     const { t } = useTranslation('auth');
@@ -61,6 +65,19 @@ const LoginPage = () => {
         setFirstResolvedSignedIn(isLoggedIn);
     }
     const wasSignedInOnArrival = firstResolvedSignedIn ?? (isAuthResolved && isLoggedIn);
+
+    // #1130: a restore from the back-forward cache re-checks the session with a fresh load. A
+    // reload is never itself restored from the cache, so this runs once per restore.
+    useEffect(() => {
+        const onPageShow = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                window.location.reload();
+            }
+        };
+
+        window.addEventListener('pageshow', onPageShow);
+        return () => window.removeEventListener('pageshow', onPageShow);
+    }, []);
 
     if (!isAuthResolved) {
         return (

@@ -23,6 +23,8 @@ import {
 import { UserAvatarModal } from 'components/modals/user-avatar-modal';
 import { OnlineOnly } from 'components/online-only';
 
+import { PremiumRow } from './PremiumRow';
+
 interface Props {
     isLoading: boolean;
 }
@@ -101,27 +103,30 @@ const AccountSection = ({ isLoading }: Props) => {
                     {isLoading ? (
                         <ListRowSkeleton />
                     ) : (
-                        <ListRow
-                            leading={
-                                <Avatar
-                                    name={user?.displayName}
-                                    src={user?.picture}
-                                    seed={user?.id}
-                                    decorative
-                                />
-                            }
-                            title={user?.displayName || t('common:fields.displayName')}
-                            description={user?.email}
-                            trailing={
-                                <UserAvatarModal>
-                                    <OnlineOnly action={ONLINE_ONLY_ACTIONS.avatarUpload}>
-                                        <Button variant="secondary" size="sm">
-                                            {t('common:buttons.changePhoto')}
-                                        </Button>
-                                    </OnlineOnly>
-                                </UserAvatarModal>
-                            }
-                        />
+                        <>
+                            <ListRow
+                                leading={
+                                    <Avatar
+                                        name={user?.displayName}
+                                        src={user?.picture}
+                                        seed={user?.id}
+                                        decorative
+                                    />
+                                }
+                                title={user?.displayName || t('common:fields.displayName')}
+                                description={user?.email}
+                                trailing={
+                                    <UserAvatarModal>
+                                        <OnlineOnly action={ONLINE_ONLY_ACTIONS.avatarUpload}>
+                                            <Button variant="secondary" size="sm">
+                                                {t('common:buttons.changePhoto')}
+                                            </Button>
+                                        </OnlineOnly>
+                                    </UserAvatarModal>
+                                }
+                            />
+                            <PremiumRow />
+                        </>
                     )}
                 </List>
                 <Box pt="4">
