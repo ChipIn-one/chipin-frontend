@@ -15,7 +15,11 @@ import {
 import { messages } from '../i18n/ui';
 import { ANALYTICS_REDACT_SCRIPT } from '../lib/analyticsRedact';
 import { resolveAppOrigin } from '../lib/appOrigin';
-import { homeStructuredData, serializeJsonLd } from '../lib/structuredData';
+import {
+    breadcrumbStructuredData,
+    homeStructuredData,
+    serializeJsonLd,
+} from '../lib/structuredData';
 
 import '@chipin/tokens/radix-colors.css';
 import '@chipin/tokens/tokens.css';
@@ -42,6 +46,13 @@ interface Props {
     /** The home page: full-bleed sections and the header anchors to them. */
     landing?: boolean;
     /**
+     * The use cases and comparison pages (#147): full-bleed sections like the home page, without
+     * the header anchors, which point to home page sections.
+     */
+    wide?: boolean;
+    /** #147 (KB SITE-041): the page's breadcrumb, as its BreadcrumbList JSON-LD. */
+    breadcrumb?: { home: string; name: string };
+    /**
      * `minimal` keeps only the language links (the invite landing): no "Open ChipIn" to `/login`
      * that would lose the invite, no footer in one fixed language (KB USR-081, USR-083).
      */
@@ -58,8 +69,11 @@ const {
     includeAnalytics = true,
     referrer,
     landing = false,
+    wide = false,
+    breadcrumb,
     chrome = 'full',
 } = Astro.props;
+const fullBleed = landing || wide;
 
 const appOrigin = resolveAppOrigin({
     value: import.meta.env.PUBLIC_APP_ORIGIN,
@@ -78,10 +92,15 @@ const alternates =
 // One social preview for every page, absolute on `site` (#940); source: src/assets/og-image.svg.
 const ogImage = new URL('/og-image.png', site).href;
 const ogImageAlt = messages(locale).meta.ogImageAlt;
-// #941: the JSON-LD only on the locale home pages (`/`, `/ru/`). A data block the browser does
-// not execute: the CSP script-src does not apply to it, so it needs no hash (seoGuard).
+// #941: the JSON-LD on the locale home pages (`/`, `/ru/`); #147: a BreadcrumbList on a page with a
+// breadcrumb. A data block the browser does not execute: the CSP script-src does not apply to it,
+// so it needs no hash (seoGuard).
 const structuredData =
-    landing && slug === '' ? serializeJsonLd(homeStructuredData({ locale, site })) : null;
+    landing && slug === ''
+        ? serializeJsonLd(homeStructuredData({ locale, site }))
+        : breadcrumb && slug
+          ? serializeJsonLd(breadcrumbStructuredData({ locale, site, slug, ...breadcrumb }))
+          : null;
 const xDefault =
     slug !== null && translations.includes(DEFAULT_LOCALE) ? absolute(DEFAULT_LOCALE, slug) : null;
 ---
@@ -92,10 +111,10 @@ const xDefault =
         <meta charset="utf-8" />
         <!-- First, before any CSS: sets html.light|dark (spec 04 §3.6, spec 05 PR 05-3). -->
         <script is:inline set:html={THEME_INIT_SCRIPT} />
-        <!-- The home page runs edge to edge (safe-area insets in its layout); other pages keep the default. -->
+        <!-- The home, use cases and comparison pages run edge to edge (safe-area insets in their layout); other pages keep the default. -->
         <meta
             name="viewport"
-            content={`width=device-width, initial-scale=1${landing ? ', viewport-fit=cover' : ''}`}
+            content={`width=device-width, initial-scale=1${fullBleed ? ', viewport-fit=cover' : ''}`}
         />
         <title>{title}</title>
         <meta name="description" content={description} />
@@ -153,7 +172,7 @@ const xDefault =
                 />
             )
         }
-        <main class:list={[landing ? 'landing' : 'page']}>
+        <main class:list={[fullBleed ? 'landing' : 'page']}>
             <slot />
         </main>
         {

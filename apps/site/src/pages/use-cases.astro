@@ -1,0 +1,9 @@
+---
+import UseCasesPage from '../components/landing/UseCasesPage.astro';
+import { DEFAULT_LOCALE } from '../i18n/locales';
+
+// The default-locale use cases page (#147, KB SITE-020); other locales are
+// `[locale]/use-cases.astro`.
+---
+
+<UseCasesPage locale={DEFAULT_LOCALE} />

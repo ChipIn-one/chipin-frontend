@@ -108,6 +108,13 @@
         "prev": "Previous situation",
         "next": "Next situation",
         "position": "{{current}} of {{total}}",
+        "more": {
+            "trips": "More about trips",
+            "flatmates": "More about flatmates",
+            "couples": "More about couples",
+            "events": "More about events"
+        },
+        "all": "All use cases",
         "rows": {
             "trips": {
                 "who": "Trips with friends",
@@ -194,7 +201,8 @@
     },
     "compare": {
         "title": "ChipIn, Splitwise and Tricount",
-        "body": "The basics side by side, facts only."
+        "body": "The basics side by side, facts only.",
+        "more": "Full comparison"
     },
     "final": {
         "title": "Stop keeping shared expenses in your head.",

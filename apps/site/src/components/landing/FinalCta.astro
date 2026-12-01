@@ -5,28 +5,40 @@ import Icon from '../Icon.astro';
 
 import Coins from './Coins.astro';
 
-// Block 5B: the closing call to action on the field with the still coins of the mark. The button
-// is the hero's: the app sign-in in the page language.
+// Block 5B: the closing call to action on the field with the still coins of the mark. On the home
+// page the button is the hero's: the app sign-in in the page language. The use cases and comparison
+// pages (#147) pass their own title, button and line under it ("Create a group").
 interface Props {
     locale: SupportedLocale;
     signInUrl: string;
+    title?: string;
+    /** `null` leaves the line under the title out. */
+    body?: string | null;
+    cta?: string;
+    micro?: string;
 }
 
 const { locale, signInUrl } = Astro.props;
 const { hero, final } = messages(locale).landing;
+const {
+    title = final.title,
+    body = final.body,
+    cta = hero.cta,
+    micro = hero.next,
+} = Astro.props;
 ---
 
 <section class="g-field vx-fin" id="create" aria-labelledby="h-final" data-block="coins">
     <Coins variant="static" />
     <div class="g-wrap vx-fin-in">
-        <h2 id="h-final" class="g-h2">{final.title}</h2>
-        <p class="g-p">{final.body}</p>
+        <h2 id="h-final" class="g-h2">{title}</h2>
+        {body !== null && <p class="g-p">{body}</p>}
         <div class="g-cta">
             <a class="g-btn" href={signInUrl}>
-                {hero.cta}
+                {cta}
                 <Icon name="arrowRight" size={20} />
             </a>
-            <p class="g-micro">{hero.next}</p>
+            <p class="g-micro">{micro}</p>
         </div>
     </div>
 </section>

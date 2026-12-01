@@ -1,4 +1,4 @@
-import { SUPPORTED_LOCALES, type SupportedLocale } from '../i18n/locales';
+import { localizedPath, SUPPORTED_LOCALES, type SupportedLocale } from '../i18n/locales';
 import { messages } from '../i18n/ui';
 
 import { TELEGRAM_URL } from './siteLinks';
@@ -103,6 +103,55 @@ const homeStructuredData = ({
     };
 };
 
+interface ListItem {
+    '@type': 'ListItem';
+    position: number;
+    name: string;
+    item: string;
+}
+
+interface BreadcrumbStructuredData {
+    '@context': 'https://schema.org';
+    '@type': 'BreadcrumbList';
+    itemListElement: ListItem[];
+}
+
+/**
+ * #147 (KB SITE-041): the JSON-LD of the use cases and comparison pages, only their breadcrumb
+ * (home, then the page) as the page shows it. No review, rating or product markup.
+ */
+const breadcrumbStructuredData = ({
+    locale,
+    site,
+    slug,
+    home,
+    name,
+}: {
+    locale: SupportedLocale;
+    site: URL;
+    slug: string;
+    /** The breadcrumb's name of the home page. */
+    home: string;
+    name: string;
+}): BreadcrumbStructuredData => ({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+        {
+            '@type': 'ListItem',
+            position: 1,
+            name: home,
+            item: new URL(localizedPath(locale, ''), site).href,
+        },
+        {
+            '@type': 'ListItem',
+            position: 2,
+            name,
+            item: new URL(localizedPath(locale, slug), site).href,
+        },
+    ],
+});
+
 /**
  * JSON for a `<script type="application/ld+json">` body: `<`, `>` and `&` as `\u` escapes, so no
  * text can close the script or open a comment, and U+2028/U+2029, which older parsers reject.
@@ -115,5 +164,5 @@ const serializeJsonLd = (data: unknown): string =>
         .replace(/\u2028/g, '\\u2028')
         .replace(/\u2029/g, '\\u2029');
 
-export { homeStructuredData, LOGO_PATH, serializeJsonLd };
-export type { HomeStructuredData };
+export { breadcrumbStructuredData, homeStructuredData, LOGO_PATH, serializeJsonLd };
+export type { BreadcrumbStructuredData, HomeStructuredData };

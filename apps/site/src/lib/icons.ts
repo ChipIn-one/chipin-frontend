@@ -25,6 +25,8 @@ const ICONS = {
     chevronDown: '<path d="m6 9 6 6 6-6" />',
     // chevron-left
     chevronLeft: '<path d="m15 18-6-6 6-6" />',
+    // chevron-right
+    chevronRight: '<path d="m9 18 6-6-6-6" />',
     // ellipsis
     ellipsis:
         '<circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" />',

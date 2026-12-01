@@ -12,7 +12,8 @@ import { resolveAppOrigin } from '../../lib/appOrigin';
 import { COMPARISON_CHECKED, comparisonRows, formatCheckedDate } from '../../lib/comparison';
 import { ICONS } from '../../lib/icons';
 import { STAT_FIELDS } from '../../lib/landingStats';
-import { formatAmount, formatMoney, USE_CASES } from '../../lib/useCaseScreens';
+import { COMPARE_SLUG, USE_CASES_SLUG } from '../../lib/sitePages';
+import { formatAmount, formatMoney, isHomeUseCase, USE_CASES } from '../../lib/useCaseScreens';
 
 import HomePage from './HomePage.astro';
 
@@ -90,6 +91,11 @@ const APP_ORIGIN = resolveAppOrigin({
     value: import.meta.env.PUBLIC_APP_ORIGIN,
     onVercel: false,
 });
+
+// The home page shows the first four situations; the team lunches are only on the use cases page.
+const HOME_USE_CASES = USE_CASES.flatMap(({ id, ...useCase }) =>
+    isHomeUseCase(id) ? [{ id, ...useCase }] : [],
+);
 
 const pages = new Map<SupportedLocale, string>();
 
@@ -306,15 +312,22 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         const home = localizedPath(locale, '');
         const sitePages = new Set(
             SUPPORTED_LOCALES.flatMap(target =>
-                ['', 'privacy', 'terms'].map(slug => localizedPath(target, slug)),
+                ['', USE_CASES_SLUG, COMPARE_SLUG, 'privacy', 'terms'].map(slug =>
+                    localizedPath(target, slug),
+                ),
             ),
         );
+        const useCasesPage = localizedPath(locale, USE_CASES_SLUG);
+        const useCaseIds = new Set<string>(USE_CASES.map(({ id }) => id));
         const unexpected = hrefs.filter(href => {
             if (href.startsWith('#')) {
                 return !ids.has(href.slice(1));
             }
             if (href.startsWith(`${home}#`)) {
                 return !ids.has(href.slice(home.length + 1));
+            }
+            if (href.startsWith(`${useCasesPage}#`)) {
+                return !useCaseIds.has(href.slice(useCasesPage.length + 1));
             }
             return (
                 !sitePages.has(href) &&
@@ -398,7 +411,7 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
             new Set([
                 landing.hero.photoAlt,
                 '',
-                ...USE_CASES.map(({ id }) => landing.uses.rows[id].photoAlt),
+                ...HOME_USE_CASES.map(({ id }) => landing.uses.rows[id].photoAlt),
             ]),
         );
     });
@@ -516,7 +529,7 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
             'events',
         ]);
         for (const [index, row] of rows.entries()) {
-            const useCase = USE_CASES[index];
+            const useCase = HOME_USE_CASES[index];
 
             expect(useCase).toBeTruthy();
             if (!useCase) {
@@ -545,6 +558,17 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
                     .filter(element => element.tagName === 'li' && element !== row)
                     .map(element => normalize(text(element))),
             ).toEqual([copy.chip1, copy.chip2]);
+            // SITE-020: "More about …" leads to the situation's anchor on the use cases page.
+            expect(
+                all
+                    .filter(element => hasClass(element, 'p-more'))
+                    .map(link => [normalize(text(link)), attr(link, 'href')]),
+            ).toEqual([
+                [
+                    landing.uses.more[useCase.id],
+                    `${localizedPath(locale, USE_CASES_SLUG)}#${useCase.id}`,
+                ],
+            ]);
 
             const photos = all.filter(element => hasClass(element, 'p-photo'));
 
@@ -700,11 +724,26 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         expect(text(sources[0] ?? section('compare'))).toContain(date);
     });
 
+    test('SITE-020 SITE-031 "All use cases" and "Full comparison" lead to their pages', () => {
+        const links = (id: string) =>
+            elements(section(id))
+                .filter(element => element.tagName === 'a' && !hasClass(element, 'p-more'))
+                .map(link => [normalize(text(link)), attr(link, 'href')]);
+
+        expect(links('uses')).toEqual([[landing.uses.all, localizedPath(locale, USE_CASES_SLUG)]]);
+        expect(links('compare')).toEqual([
+            [landing.compare.more, localizedPath(locale, COMPARE_SLUG)],
+        ]);
+    });
+
     test('SITE-003 the comparison shows facts only: no logos or other images, no ratings or ranking words', () => {
         const compareSection = section('compare');
+        // The table and its sources line; "Full comparison" after it has its arrow icon.
+        const table = elements(compareSection).find(element => hasAttr(element, 'data-compare'));
 
+        expect(table).toBeTruthy();
         expect(
-            elements(compareSection).filter(element =>
+            elements(table ?? compareSection).filter(element =>
                 ['img', 'svg', 'picture', 'image'].includes(element.tagName),
             ),
         ).toEqual([]);

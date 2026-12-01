@@ -2,6 +2,7 @@
 import { localizedPath, type SupportedLocale } from '../i18n/locales';
 import { interpolate, messages } from '../i18n/ui';
 import { SOCIAL_LINKS } from '../lib/siteLinks';
+import { COMPARE_SLUG, USE_CASES_SLUG } from '../lib/sitePages';
 
 import Icon from './Icon.astro';
 import LanguageLinks from './LanguageLinks.astro';
@@ -14,8 +15,10 @@ import '../styles/chrome.css';
 // profiles, the language menu (plain language links without JavaScript), the Product and Legal
 // columns and the build year copyright. On phones and tablets the columns fold into native
 // `<details>` (no JS); each heading is a hidden `<h3>` before its summary, as screen readers drop a
-// heading inside `<summary>`. Only pages that exist are linked: the use-case, pricing and company
-// pages of the mockup are not built yet (#147), so "Pricing: free" is plain text.
+// heading inside `<summary>`. Only pages that exist are linked: the Product column has the use cases
+// and comparison pages in the page language (#147, KB SITE-040) and "How it works" on the home
+// page; the pricing, company and FAQ pages of the mockups are not built, so "Pricing: free" is
+// plain text.
 interface Props {
     locale: SupportedLocale;
     slug: string;
@@ -32,9 +35,9 @@ const columns = [
         id: 'product',
         title: footer.product,
         items: [
-            { label: landing.nav.uses, href: `${home}#uses` },
+            { label: footer.useCases, href: localizedPath(locale, USE_CASES_SLUG) },
             { label: landing.nav.how, href: `${home}#how` },
-            { label: landing.nav.compare, href: `${home}#compare` },
+            { label: footer.compare, href: localizedPath(locale, COMPARE_SLUG) },
             { label: footer.pricing },
         ],
     },

@@ -1,0 +1,82 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { messages } from '../../i18n/ui';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { appCreateGroupUrl, resolveAppOrigin } from '../../lib/appOrigin';
+import { USE_CASES_SLUG } from '../../lib/sitePages';
+import { USE_CASES } from '../../lib/useCaseScreens';
+import Icon from '../Icon.astro';
+
+import FinalCta from './FinalCta.astro';
+import PageHero from './PageHero.astro';
+import PainRows from './PainRows.astro';
+
+import './landing.css';
+
+// The use cases page (#147, design "SEO pages", seo-UseCases; KB SITE-020, SITE-021): the hero
+// with the H1, the lead, jump links to each situation's anchor and "Create a group", then the five
+// situations (trips, flatmates, couples, events, team lunches) as problem, ChipIn answer and the
+// group's app screen, stacked on every width (no slider), then the closing call to action. All of
+// it is static HTML; the PainRows slider script finds no slider here.
+interface Props {
+    locale: SupportedLocale;
+}
+
+const { locale } = Astro.props;
+const { meta, useCases } = messages(locale);
+const appOrigin = resolveAppOrigin({
+    value: import.meta.env.PUBLIC_APP_ORIGIN,
+    onVercel: process.env.VERCEL === '1',
+});
+const createGroupUrl = appCreateGroupUrl(appOrigin, locale);
+const jumps = USE_CASES.map(({ id, icon }) => ({ id, icon, label: useCases.jump[id] }));
+---
+
+<BaseLayout
+    locale={locale}
+    slug={USE_CASES_SLUG}
+    title={meta.useCases.title}
+    description={meta.useCases.description}
+    breadcrumb={{ home: useCases.home, name: useCases.crumb }}
+    wide
+>
+    <PageHero
+        locale={locale}
+        crumbLabel={useCases.crumbLabel}
+        home={useCases.home}
+        crumb={useCases.crumb}
+        title={useCases.title}
+        lead={useCases.lead}
+    >
+        <nav class="s-jump" aria-label={useCases.jumpLabel}>
+            {
+                jumps.map(jump => (
+                    <a href={`#${jump.id}`}>
+                        <Icon name={jump.icon} size={16} />
+                        {jump.label}
+                    </a>
+                ))
+            }
+        </nav>
+        <div class="g-cta">
+            <a class="g-btn" href={createGroupUrl}>
+                {useCases.cta}
+                <Icon name="arrowRight" size={20} />
+            </a>
+            <p class="g-micro">{useCases.micro}</p>
+        </div>
+    </PageHero>
+    <section class="g-sec" aria-label={useCases.crumb} data-block="uses">
+        <div class="g-wrap">
+            <PainRows locale={locale} set="uses" />
+        </div>
+    </section>
+    <FinalCta
+        locale={locale}
+        signInUrl={createGroupUrl}
+        title={useCases.finalTitle}
+        body={null}
+        cta={useCases.cta}
+        micro={useCases.micro}
+    />
+</BaseLayout>

@@ -54,6 +54,16 @@
             "statusCode": 301
         },
         {
+            "source": "/use-cases/",
+            "destination": "/use-cases",
+            "statusCode": 301
+        },
+        {
+            "source": "/compare/",
+            "destination": "/compare",
+            "statusCode": 301
+        },
+        {
             "source": "/ru",
             "destination": "/ru/",
             "statusCode": 301
@@ -66,6 +76,16 @@
         {
             "source": "/ru/terms/",
             "destination": "/ru/terms",
+            "statusCode": 301
+        },
+        {
+            "source": "/ru/use-cases/",
+            "destination": "/ru/use-cases",
+            "statusCode": 301
+        },
+        {
+            "source": "/ru/compare/",
+            "destination": "/ru/compare",
             "statusCode": 301
         }
     ],

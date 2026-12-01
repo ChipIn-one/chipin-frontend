@@ -1,10 +1,12 @@
 ---
-import type { SupportedLocale } from '../../i18n/locales';
+import { localizedPath, type SupportedLocale } from '../../i18n/locales';
 import { interpolate, messages } from '../../i18n/ui';
 import { USE_CASE_PHOTO_SIZES, USE_CASE_PHOTOS } from '../../lib/landingImages';
+import { USE_CASES_SLUG } from '../../lib/sitePages';
 import {
     formatAmount,
     formatMoney,
+    isHomeUseCase,
     MEMBER_NAMES,
     USE_CASES,
     type UseCase,
@@ -15,8 +17,9 @@ import Icon from '../Icon.astro';
 import GroupScreen from './GroupScreen.astro';
 
 // The situations told as a problem and the ChipIn answer (#1048, design "SEO pages" v58,
-// seo-PainRows; KB SITE-011, SITE-012), shared by the home page (`set="landing"`) and the use cases
-// page of #147 (`set="uses"`, which adds its own rows). Each row: who (a heading), the problem in
+// seo-PainRows; KB SITE-011, SITE-012, SITE-020), shared by the home page (`set="landing"`, four
+// rows, each with "More about …" to its anchor on the use cases page) and the use cases page of #147
+// (`set="uses"`, five rows with the team lunches, no photos, stacked on phones). Each row: who (a heading), the problem in
 // one line, the ChipIn answer in one line, two facts and the group's app screen, a picture with a
 // text alternative in an `inert` frame. On the home page the screen sits small over the corner of a
 // stock photo of the situation. Desktop rows alternate the copy left and right. On the home page a
@@ -28,8 +31,10 @@ interface Props {
 }
 
 const { locale, set } = Astro.props;
-const { uses, device } = messages(locale).landing;
+const { landing, useCases } = messages(locale);
+const { uses, device } = landing;
 const slider = set === 'landing';
+const useCasesPage = localizedPath(locale, USE_CASES_SLUG);
 const listId = slider ? 'pain-list' : 'uses-list';
 const Heading = slider ? 'h3' : 'h2';
 
@@ -37,8 +42,11 @@ const membersLabel = (count: number): string => (count === 2 ? device.members2 :
 const paymentsLabel = (count: 1 | 2 | 3): string =>
     ({ 1: device.payments1, 2: device.payments, 3: device.payments3 })[count];
 
-const rows = USE_CASES.map(({ id, icon, screen }: UseCase) => {
-    const text = uses.rows[id];
+// The home page shows its four situations; the use cases page all five.
+const shown = USE_CASES.filter(({ id }) => !slider || isHomeUseCase(id));
+
+const rows = shown.map(({ id, icon, screen }: UseCase) => {
+    const text = isHomeUseCase(id) ? uses.rows[id] : useCases.rows[id];
     const money = (cents: number) => formatMoney(cents, screen.currency, locale);
     const titles = [text.screen.expense1, text.screen.expense2, text.screen.expense3];
 
@@ -46,6 +54,16 @@ const rows = USE_CASES.map(({ id, icon, screen }: UseCase) => {
         id,
         icon,
         text,
+        // The home page rows: the situation photo and the link to the use cases page.
+        home:
+            slider && isHomeUseCase(id)
+                ? {
+                      photo: USE_CASE_PHOTOS[id],
+                      photoAlt: uses.rows[id].photoAlt,
+                      more: uses.more[id],
+                      href: `${useCasesPage}#${id}`,
+                  }
+                : undefined,
         screen: {
             group: text.screen.group,
             description: text.screen.description,
@@ -85,7 +103,7 @@ const rows = USE_CASES.map(({ id, icon, screen }: UseCase) => {
     <ol
         class:list={['p-rows', { slide: slider }]}
         id={listId}
-        aria-label={uses.label}
+        aria-label={slider ? uses.label : useCases.listLabel}
         tabindex={slider ? '0' : undefined}
         data-slider-list
     >
@@ -114,17 +132,23 @@ const rows = USE_CASES.map(({ id, icon, screen }: UseCase) => {
                             <li>{row.text.chip1}</li>
                             <li>{row.text.chip2}</li>
                         </ul>
+                        {row.home && (
+                            <a class="p-more" href={row.home.href}>
+                                {row.home.more}
+                                <Icon name="arrowRight" size={16} />
+                            </a>
+                        )}
                     </div>
                     <div class:list={['p-media', { ph: slider }]}>
-                        {slider && (
+                        {row.home && (
                             <img
                             class="p-photo"
-                            src={USE_CASE_PHOTOS[row.id].src}
-                            srcset={USE_CASE_PHOTOS[row.id].srcset}
+                            src={row.home.photo.src}
+                            srcset={row.home.photo.srcset}
                             sizes={USE_CASE_PHOTO_SIZES}
-                            width={USE_CASE_PHOTOS[row.id].width}
-                            height={USE_CASE_PHOTOS[row.id].height}
-                            alt={row.text.photoAlt}
+                            width={row.home.photo.width}
+                            height={row.home.photo.height}
+                            alt={row.home.photoAlt}
                             loading="lazy"
                             decoding="async"
                         />

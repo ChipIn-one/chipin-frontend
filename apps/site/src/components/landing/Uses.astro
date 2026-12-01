@@ -1,11 +1,14 @@
 ---
-import type { SupportedLocale } from '../../i18n/locales';
+import { localizedPath, type SupportedLocale } from '../../i18n/locales';
 import { messages } from '../../i18n/ui';
+import { USE_CASES_SLUG } from '../../lib/sitePages';
+import Icon from '../Icon.astro';
 
 import PainRows from './PainRows.astro';
 
 // "Sound familiar?" (#1048, KB SITE-010, SITE-011): the four everyday situations, each a problem
-// and the ChipIn answer with the group's app screen. The use cases page of #147 adds its link.
+// and the ChipIn answer with the group's app screen, then "All use cases" to the use cases page
+// (#147, KB SITE-020).
 interface Props {
     locale: SupportedLocale;
 }
@@ -21,5 +24,11 @@ const { uses } = messages(locale).landing;
             <p class="g-p">{uses.body}</p>
         </div>
         <PainRows locale={locale} set="landing" />
+        <p class="v-more">
+            <a href={localizedPath(locale, USE_CASES_SLUG)}>
+                {uses.all}
+                <Icon name="arrowRight" size={16} />
+            </a>
+        </p>
     </div>
 </section>

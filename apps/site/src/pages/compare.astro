@@ -1,0 +1,9 @@
+---
+import ComparePage from '../components/landing/ComparePage.astro';
+import { DEFAULT_LOCALE } from '../i18n/locales';
+
+// The default-locale comparison page (#147, KB SITE-030); other locales are
+// `[locale]/compare.astro`.
+---
+
+<ComparePage locale={DEFAULT_LOCALE} />
