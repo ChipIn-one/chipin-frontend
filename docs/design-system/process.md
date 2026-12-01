@@ -71,7 +71,8 @@ flow:
    no longer the mockup tool.
 2. **Approval.** The design track writes the line `Design: <https link to the mockup>` into the
    Issue body when it asks the owner for approval. The owner reviews the mockup and approves it by
-   adding the label `design-approved` to the Issue. Only then does implementation start.
+   adding the label `design-approved` to the Issue. Only then does implementation start (a small visible change or bugfix may instead be approved by
+   the owner on the PR with `design-approved`, see below).
 3. **Implementation** follows the mockup.
 4. **PR.** The PR body has the `Design:` line copied from the Issue and before/after screenshots
    (desktop and phone, light and dark where relevant; after only for a new screen; none with
