@@ -138,6 +138,30 @@ describe('signed out', () => {
     );
 
     test.each([
+        ['/login?next=create-group', '/dashboard?next=create-group'],
+        ['/login?locale=ru&next=create-group', '/dashboard?next=create-group'],
+        ['/login?returnTo=%2Fdashboard&next=create-group', '/dashboard?next=create-group'],
+        ['/login?next=unknown', '/dashboard'],
+        ['/login?next=Create-Group', '/dashboard'],
+        ['/login?next=https%3A%2F%2Fevil.example', '/dashboard'],
+        ['/login?returnTo=%2F%2Fevil.example&next=create-group', '/dashboard?next=create-group'],
+        ['/login?returnTo=%2Fgroup%2Fjoin%2Ftok-1&next=create-group', '/group/join/tok-1'],
+        ['/login?returnTo=%2Fsettings&next=create-group', '/settings'],
+    ])('AUTH-080 the Google sign-in from %s returns to %s', async (url, expected) => {
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        const interaction = userEvent.setup();
+        renderLogin(url);
+
+        await interaction.click(screen.getByRole('button', { name: 'Continue with Google' }));
+
+        expect(signInTarget(assign)).toMatchObject({
+            callback: '/oauth/callback',
+            returnTo: expected,
+        });
+    });
+
+    test.each([
         ['ru', 'ru'],
         ['en', 'en'],
         ['de', 'en'],
@@ -173,6 +197,19 @@ describe('signed in', () => {
         expect(await screen.findByRole('main')).toBeTruthy();
         expect(router.state.location.pathname + router.state.location.search).toBe(expected);
         // Replaced, not pushed: Back does not return to the sign-in screen (#835).
+        expect(router.state.historyAction).toBe('REPLACE');
+    });
+
+    test.each([
+        ['/login?next=create-group', '/dashboard?next=create-group'],
+        ['/login?next=unknown', '/dashboard'],
+        ['/login?next=', '/dashboard'],
+        ['/login?returnTo=%2Fgroup%2Fjoin%2Ftok-1&next=create-group', '/group/join/tok-1'],
+    ])('AUTH-080 %s sends a signed-in user straight to %s', async (url, expected) => {
+        const router = renderLogin(url);
+
+        expect(await screen.findByRole('main')).toBeTruthy();
+        expect(router.state.location.pathname + router.state.location.search).toBe(expected);
         expect(router.state.historyAction).toBe('REPLACE');
     });
 });

@@ -171,6 +171,60 @@ The Vercel project remains connected to `ChipIn-one/chipin-frontend`.
 
 No paid custom Vercel environment is required.
 
+### Preview builds only for changed projects (#1114)
+
+The Hobby plan allows 100 deployments a day, so each Vercel project builds a
+Preview only when the commit can change what it serves. `apps/app/vercel.json`
+and `apps/site/vercel.json` set `ignoreCommand` to
+`node ../../scripts/vercel-ignore-build.mjs <app|site>` (Vercel's Ignored
+Build Step: it runs in the Root Directory before the install, exit 0 skips,
+exit 1 builds; the build log shows one `vercel-ignore-build` line with the
+decision and its reason).
+
+- Production deployments (Promote, the tagged redeploy) and every `master`
+  commit always build, so release QA, Promote, `release-on-production` and
+  IndexNow see the same builds as before.
+- Other branches compare the commit with `VERCEL_GIT_PREVIOUS_SHA` (the last
+  successful deployment of that project on the branch), or on the branch's
+  first deployment with the merge base with `master`. The app builds when
+  `apps/app/**`, `packages/**`, the root `package.json`, `package-lock.json`,
+  `tsconfig.base.json`, `scripts/version-resolver.mjs`, the script itself or
+  a file named in the `e2e-sw.yml` `pull_request.paths` filter changed; the
+  site on the same rule for `apps/site/**` (its Markdown content included),
+  plus `apps/app/public/favicon.ico` and `apps/app/public/pwa-512x512.png`,
+  which the site build copies. Tests and docs inside them do not count:
+  `*.test.*`, `*.spec.*`, `__tests__/`, `apps/app/e2e/**`,
+  `apps/app/contract-tests/**`, `apps/site/test/**`, `playwright*.config.*`,
+  `vitest*.config.*`, `README.md`, `AGENTS.md`, `CLAUDE.md`, except under
+  `apps/*/public/**` and `apps/site/src/content/**`, which ship as they are.
+  `docs/**`, `.github/**` and other `scripts/**` build nothing.
+- Dependabot branches that change only the package manifests build a project
+  only when the lockfile changed a package in its runtime dependency tree (its
+  workspace's dependencies and build tools, test tools left out, followed
+  through dependencies and peer dependencies, `@chipin/*` packages included).
+- Undecidable cases build: no previous deployment and no merge base, a commit
+  missing from Vercel's shallow clone after a short fetch, a git error, an
+  unreadable lockfile, or a redeploy of the commit that is already deployed.
+- To force a Preview, push a commit whose message contains `[vercel build]`
+  (both projects) or `[vercel build app]` / `[vercel build site]`; an empty
+  commit works: `git commit --allow-empty -m "chore: build preview [vercel build app]"`.
+  The marker is read in the commits after the base above (the last successful
+  deployment of the project on the branch, or the merge base with `master` on
+  its first deployment), without those already on `master` when the clone knows
+  `master`. Vercel's clone is shallow and may not reach far back, so put the
+  marker in the latest commit of the push.
+- A change of a Vercel environment variable no longer rebuilds a branch on the
+  next unrelated push: push a `[vercel build]` commit, or redeploy in Vercel
+  the branch's last built deployment (its commit equals
+  `VERCEL_GIT_PREVIOUS_SHA`, which builds; a redeploy of a skipped commit is
+  decided again and may skip).
+- Vercel lists a skipped deployment as canceled by the Ignored Build Step.
+  `e2e-sw.yml` first decides with the same rule whether the pull request as a
+  whole builds an app Preview and ends without tests when it does not; for a
+  pull request whose head was skipped it tests the Preview of the latest
+  earlier commit of the pull request whose diff to the head has no app input
+  ([e2e tests](docs/e2e-tests.md#service-worker-suite)).
+
 ### Build toolchain (#575)
 
 - Node: `package.json` declares `engines.node: "24.x"`, matching the Vercel
