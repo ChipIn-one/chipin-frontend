@@ -178,6 +178,7 @@
             "split": {
                 "title": "Split",
                 "summary": "{{method}}, {{count}}",
+                "with": "With",
                 "done": "Done",
                 "method": "Split method",
                 "equal": "Equally",

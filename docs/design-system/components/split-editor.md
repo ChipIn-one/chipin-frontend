@@ -17,7 +17,9 @@ remainders always carry the currency code. It replaced `ExpenseSplitModeControl`
 
 - The split of an expense (Add expense and Edit expense,
   `features/add-expense/components/expense-split-editor`): the body of the Split sheet that the
-  form's "Split" `PickerRow` opens (`expense-split-sheet`, #1080), with one primary Done.
+  form's "Split" `PickerRow` opens (`expense-split-sheet`, #1080), with one primary Done. In a
+  direct expense the "With" row (the friend) opens the same sheet: the include checkbox picks the
+  friend.
 - Not for a read-only list of shares (the expense details): those are list rows
   ([list-rows.md](list-rows.md)).
 - The component holds no money logic: the caller passes the computed shares (`Amount`), the

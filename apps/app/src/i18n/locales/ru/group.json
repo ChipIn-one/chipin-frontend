@@ -178,6 +178,7 @@
             "split": {
                 "title": "Деление",
                 "summary": "{{method}}, {{count}}",
+                "with": "С кем",
                 "done": "Готово",
                 "method": "Способ деления",
                 "equal": "Поровну",

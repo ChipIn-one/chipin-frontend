@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -587,6 +587,72 @@ test('EXP-067 a known friend arriving while open makes the direct expense usable
     expect(state.description).toBe('Dinner');
     expect(state.amount).toBe('10');
     expect(submitButton()).toHaveProperty('disabled', false);
+});
+
+// #1080 (owner option B): a direct expense names its friend in a "With" row that opens the Split
+// sheet, where the include checkbox picks the friend.
+const withRow = () => screen.getByRole('button', { name: /^With / });
+
+const openDirectWithFriends = async () => {
+    const interaction = userEvent.setup();
+
+    useUiPrefsStore.setState({ lastGroupId: null });
+    seedSelfUser(selfUser);
+    seedKnownUsers([createKnownUser('user-5'), createKnownUser('user-6')]);
+    seedGroupsList([group]);
+    renderAt('/');
+    await interaction.click(screen.getByRole('radio', { name: 'Friends' }));
+
+    return interaction;
+};
+
+const includedFriendNames = () => {
+    const state = useExpenseModalStore.getState();
+
+    return state.source.knownFriends
+        .filter(friend => state.includedParticipantIds[friend.id] !== false)
+        .map(friend => friend.displayName);
+};
+
+test('#1080 Friends mode shows the picked friend in the With row without opening the sheet', async () => {
+    await openDirectWithFriends();
+
+    const [friendName] = includedFriendNames();
+
+    expect(includedFriendNames()).toHaveLength(1);
+    expect(friendName).toBeDefined();
+    expect(withRow().textContent).toContain(friendName);
+    expect(screen.queryByRole('dialog', { name: 'Split' })).toBeNull();
+});
+
+test('#1080 the With row opens the Split sheet; a friend changed there shows after Done', async () => {
+    const interaction = await openDirectWithFriends();
+    const [picked] = includedFriendNames();
+    const other = picked === 'Friend user-5' ? 'Friend user-6' : 'Friend user-5';
+
+    await interaction.click(withRow());
+    const sheet = screen.getByRole('dialog', { name: 'Split' });
+
+    await interaction.click(
+        within(sheet).getByRole('checkbox', { name: `Include ${String(picked)} in split` }),
+    );
+    await interaction.click(
+        within(sheet).getByRole('checkbox', { name: `Include ${other} in split` }),
+    );
+    await interaction.click(within(sheet).getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Split' })).toBeNull());
+    expect(withRow().textContent).toContain(other);
+    expect(document.activeElement).toBe(withRow());
+});
+
+test('#1080 Group mode has no With row', async () => {
+    await openDirectWithFriends();
+    const interaction = userEvent.setup();
+
+    await interaction.click(screen.getByRole('radio', { name: 'Group' }));
+
+    expect(screen.queryByRole('button', { name: /^With / })).toBeNull();
 });
 
 const selfWithCurrency = (

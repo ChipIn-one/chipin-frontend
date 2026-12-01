@@ -9,6 +9,7 @@ import { EXPENSE_SUBMIT_BLOCKERS, type ExpenseSubmitBlocker } from 'constants/ch
 import { selectExpenseSubmitFeedback, selectIncludedUsers } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
+import { Avatar as UserAvatar } from 'basics/avatar';
 import { Button } from 'basics/buttons';
 import { Sheet, StickyActionBar } from 'basics/overlays';
 
@@ -36,47 +37,81 @@ const SPLIT_BLOCKERS: ReadonlySet<ExpenseSubmitBlocker> = new Set([
  * the sheet is not dirty-guarded: Done, close, scrim, Escape and swipe all keep them. After a
  * submit attempt the row is invalid while the split blocks the save; the message stays beside the
  * form's primary (`ExpenseSubmitFeedbackMessage`). Put it in a `List`.
+ *
+ * `row="with"` is the "With" row of a direct expense instead (owner option B, #1080): the friend's
+ * avatar and name. The friend is picked by the include checkbox of the split, so it opens the same
+ * sheet; each instance owns its open state, so the focus returns to the row that opened it.
  */
-const ExpenseSplitSheet = () => {
+const ExpenseSplitSheet = ({ row = 'split' }: { row?: 'split' | 'with' }) => {
     const { t } = useTranslation('group');
     const [isOpen, setIsOpen] = useState(false);
-    const { splitMode, includedCount, isSplitBlocked } = useExpenseModalStore(
-        useShallow(state => {
-            const feedback = state.isSubmitAttempted ? selectExpenseSubmitFeedback(state) : null;
+    const { splitMode, includedCount, isSplitBlocked, friendId, friendName, friendPicture } =
+        useExpenseModalStore(
+            useShallow(state => {
+                const feedback = state.isSubmitAttempted
+                    ? selectExpenseSubmitFeedback(state)
+                    : null;
+                const included = selectIncludedUsers(state);
+                // The direct expense's friend: the included people other than the viewer.
+                const friends = included.filter(user => user.id !== state.source.currentUser?.id);
 
-            return {
-                splitMode: state.splitMode,
-                includedCount: selectIncludedUsers(state).length,
-                isSplitBlocked: feedback !== null && SPLIT_BLOCKERS.has(feedback.reason),
-            };
-        }),
-    );
+                return {
+                    splitMode: state.splitMode,
+                    includedCount: included.length,
+                    isSplitBlocked: feedback !== null && SPLIT_BLOCKERS.has(feedback.reason),
+                    friendId: friends[0]?.id,
+                    friendName: friends.map(user => user.displayName).join(', '),
+                    friendPicture: friends[0]?.picture,
+                };
+            }),
+        );
     const title = t('expenses.modal.split.title');
+    const usersTile = (
+        <Avatar
+            size="2"
+            radius="medium"
+            variant="soft"
+            color={PROP_COLOR.neutral}
+            fallback={<UsersIcon size={16} />}
+        />
+    );
+    const trigger =
+        row === 'with' ? (
+            <ExpensePickerRow
+                icon={
+                    friendId === undefined ? (
+                        usersTile
+                    ) : (
+                        <UserAvatar
+                            name={friendName}
+                            src={friendPicture}
+                            seed={friendId}
+                            size={32}
+                            decorative
+                        />
+                    )
+                }
+                title={t('expenses.modal.split.with')}
+                value={friendName}
+            />
+        ) : (
+            <ExpensePickerRow
+                icon={usersTile}
+                title={title}
+                value={t('expenses.modal.split.summary', {
+                    method: t(`expenses.modal.split.${splitMode}`),
+                    count: includedCount,
+                })}
+                isInvalid={isSplitBlocked}
+            />
+        );
 
     return (
         <Sheet
             open={isOpen}
             onOpenChange={setIsOpen}
             title={title}
-            trigger={
-                <ExpensePickerRow
-                    icon={
-                        <Avatar
-                            size="2"
-                            radius="medium"
-                            variant="soft"
-                            color={PROP_COLOR.neutral}
-                            fallback={<UsersIcon size={16} />}
-                        />
-                    }
-                    title={title}
-                    value={t('expenses.modal.split.summary', {
-                        method: t(`expenses.modal.split.${splitMode}`),
-                        count: includedCount,
-                    })}
-                    isInvalid={isSplitBlocked}
-                />
-            }
+            trigger={trigger}
             footer={
                 <StickyActionBar
                     primary={
