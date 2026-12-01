@@ -1,6 +1,7 @@
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -27,6 +28,14 @@ const server = setupMswServer();
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+// #1098: the layout from `lg` (the media query is jsdom-less, so the hook is stubbed).
+const viewport = vi.hoisted(() => ({ isDesktop: false }));
+
+vi.mock('hooks/common', () => ({
+    useIsDesktop: () => viewport.isDesktop,
+    useIsMobile: () => false,
 }));
 
 const routeParams = vi.hoisted((): { groupId?: string } => ({ groupId: 'group-1' }));
@@ -61,11 +70,32 @@ vi.mock('./components', async () => ({
             './components/EditGroupAction',
         )
     ).EditGroupAction,
-    GroupDesktopHeader: ({ group, isOneMember }: { group: Group; isOneMember?: boolean }) => (
+    GroupBalanceRail: ({ group, isLoading }: { group?: Group; isLoading: boolean }) => (
+        <aside
+            data-testid="group-balance-rail"
+            data-name={group?.name}
+            data-loading={String(isLoading)}
+        />
+    ),
+    GroupDesktopColumns: (
+        await vi.importActual<typeof import('./components/GroupDesktopColumns')>(
+            './components/GroupDesktopColumns',
+        )
+    ).GroupDesktopColumns,
+    GroupDesktopHeader: ({
+        group,
+        isOneMember,
+        isDesktop,
+    }: {
+        group: Group;
+        isOneMember?: boolean;
+        isDesktop?: boolean;
+    }) => (
         <div
             data-testid="group-desktop-header"
             data-name={group.name}
             data-one-member={String(Boolean(isOneMember))}
+            data-desktop={String(Boolean(isDesktop))}
         />
     ),
     GroupNextStep: ({ group }: { group: Group }) => (
@@ -88,11 +118,15 @@ vi.mock('./components', async () => ({
         isGroupDataLoading,
         activity,
         isOnlyMember,
+        isDesktop,
+        aside,
     }: {
         group: Group;
         isGroupDataLoading: boolean;
         activity: GroupActivityResult;
         isOnlyMember?: boolean;
+        isDesktop?: boolean;
+        aside?: ReactNode;
     }) => (
         <div
             data-testid="group-tabs"
@@ -102,7 +136,10 @@ vi.mock('./components', async () => ({
             data-activity={activity.items.map(item => item.parent.id).join(',')}
             data-has-more={String(activity.hasMore)}
             data-only-member={String(Boolean(isOnlyMember))}
-        />
+            data-desktop={String(Boolean(isDesktop))}
+        >
+            {aside}
+        </div>
     ),
 }));
 
@@ -199,6 +236,7 @@ const expectNotFound = async (): Promise<void> => {
 };
 
 beforeEach(() => {
+    viewport.isDesktop = false;
     routeParams.groupId = 'group-1';
     useAuthStore.setState({ status: 'authenticated' });
     useUiPrefsStore.getState().resetUiPrefs();
@@ -640,4 +678,87 @@ test('DSH-019 neither the notice nor the next step while the group and its activ
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(screen.queryByTestId('group-next-step')).toBeNull();
     expect(screen.getByTestId('group-tabs').dataset.onlyMember).toBe('false');
+});
+
+test('DSH-020 from lg: the rail (balance card and balances) next to the tabs, no side column or other groups', () => {
+    viewport.isDesktop = true;
+    seedDetail(detail);
+
+    renderPage();
+
+    const tabs = screen.getByTestId('group-tabs');
+    const rail = screen.getByTestId('group-balance-rail');
+
+    expect(tabs.dataset.desktop).toBe('true');
+    expect(tabs.contains(rail)).toBe(true);
+    expect(rail.dataset.name).toBe(detail.name);
+    expect(screen.getByTestId('group-desktop-header').dataset.desktop).toBe('true');
+    // The board has no "Other groups" on desktop, and the side card moved into the rail.
+    expect(screen.queryByTestId('groups-cards')).toBeNull();
+    // Only the phone header summary (hidden from `sm` by CSS) is outside the rail stub.
+    expect(screen.getAllByTestId('group-summary')).toHaveLength(1);
+});
+
+test('DSH-020 from lg the next-step state (one member, no history) has no rail', () => {
+    viewport.isDesktop = true;
+    seedGroupsList([soloGroup]);
+    seedDetail(soloGroup);
+
+    renderPage();
+
+    expect(screen.getByTestId('group-next-step')).toBeTruthy();
+    expect(screen.queryByTestId('group-balance-rail')).toBeNull();
+    expect(screen.queryByTestId('group-summary')).toBeNull();
+});
+
+test('DSH-020 below lg: no rail; the side column keeps the balance card and the other groups', () => {
+    seedDetail(detail);
+
+    renderPage();
+
+    expect(screen.queryByTestId('group-balance-rail')).toBeNull();
+    expect(screen.getByTestId('group-tabs').dataset.desktop).toBe('false');
+    expect(screen.getByTestId('group-desktop-header').dataset.desktop).toBe('false');
+    expect(screen.getByTestId('groups-cards').dataset.selected).toBe(group.id);
+    expect(screen.getAllByTestId('group-summary')).toHaveLength(2);
+});
+
+test('DSH-020 from lg a first load lays out the columns: the rail placeholder, no other-groups skeleton', () => {
+    viewport.isDesktop = true;
+    getDefaultTestQueryClient().removeQueries({ queryKey: groupsKeys.list() });
+    server.use(http.get('*/groups/group-1', () => new Promise<never>(() => undefined)));
+
+    renderPage();
+
+    expect(screen.getByTestId('group-cover-hero').dataset.loading).toBe('true');
+    // The rail placeholder (no group yet) next to the main column, as on the loaded page.
+    const rail = screen.getByTestId('group-balance-rail');
+
+    expect(rail.dataset.loading).toBe('true');
+    expect(rail.dataset.name).toBeUndefined();
+    expect(rail.parentElement?.className).toMatch(/columns/);
+    expect(screen.queryByTestId('group-tabs')).toBeNull();
+    expect(screen.queryByText('dashboard:groups.otherTitle')).toBeNull();
+    expect(screen.getByRole('link', { name: 'buttons.back' })).toBeTruthy();
+});
+
+test('DSH-020 below lg a first load has no rail placeholder', () => {
+    getDefaultTestQueryClient().removeQueries({ queryKey: groupsKeys.list() });
+    server.use(http.get('*/groups/group-1', () => new Promise<never>(() => undefined)));
+
+    renderPage();
+
+    expect(screen.queryByTestId('group-balance-rail')).toBeNull();
+});
+
+test('DSH-020 from lg a listed group whose detail is pending shows the rail placeholder', () => {
+    viewport.isDesktop = true;
+    server.use(http.get('*/groups/group-1', () => new Promise<never>(() => undefined)));
+
+    renderPage();
+
+    const rail = screen.getByTestId('group-balance-rail');
+
+    expect(rail.dataset.loading).toBe('true');
+    expect(rail.dataset.name).toBe(group.name);
 });

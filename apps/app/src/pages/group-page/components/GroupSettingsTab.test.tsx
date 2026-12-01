@@ -376,3 +376,18 @@ test('GRP-044 a member who is not the owner sees no kick buttons', () => {
     expect(screen.getByText('Bob')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Kick / })).toBeNull();
 });
+
+test('DSH-021 the desktop Members tab body: invite, members with kick, simplify debts; no Leave or Delete', () => {
+    signInAsOwner();
+    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} hasDangerActions={false} />, {
+        wrapper: Theme,
+    });
+
+    expect(screen.getByText('INVITE')).toBeTruthy();
+    expect(screen.getByText('MEMBERS')).toBeTruthy();
+    expect(kickBob()).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Simplify group debts' })).toBeTruthy();
+    // The header's `More group actions` menu has them from `lg`.
+    expect(screen.queryByRole('button', { name: 'Leave group' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove group' })).toBeNull();
+});

@@ -125,3 +125,37 @@ test('on a phone a danger item opens its confirm; Cancel returns the focus to th
     emulatePhone();
     return cancelConfirmFromMenu('button');
 });
+
+test('a disabled item shows its hint under the label in the popover and the phone sheet', async () => {
+    const user = userEvent.setup();
+    const items: MenuItem[] = [
+        {
+            value: 'edit',
+            label: 'Edit group',
+            onSelect: vi.fn(),
+            isDisabled: true,
+            hint: 'An internet connection is required',
+        },
+    ];
+    const trigger = (
+        <button type="button" aria-label="Group actions">
+            {MORE}
+        </button>
+    );
+    const { unmount } = render(<Menu title="Lisbon trip" items={items} trigger={trigger} />);
+
+    await user.click(screen.getByRole('button', { name: 'Group actions' }));
+    const item = await screen.findByRole('menuitem', { name: /Edit group/ });
+
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.textContent).toBe('Edit groupAn internet connection is required');
+    unmount();
+
+    emulatePhone();
+    render(<Menu title="Lisbon trip" items={items} trigger={trigger} />);
+    await user.click(screen.getByRole('button', { name: 'Group actions' }));
+    const row = await screen.findByRole('button', { name: /Edit group/ });
+
+    expect(row).toHaveProperty('disabled', true);
+    expect(row.textContent).toContain('An internet connection is required');
+});

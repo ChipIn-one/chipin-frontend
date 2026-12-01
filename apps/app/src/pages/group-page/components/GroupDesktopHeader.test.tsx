@@ -1,7 +1,10 @@
-// #1015 Flow-Group-Desktop: the group page header from `sm`.
-import { render, screen, within } from '@testing-library/react';
+// #1015 Flow-Group-Desktop: the group page header from `sm`; #1098: its desktop (`lg`) form.
+import { Theme } from '@radix-ui/themes';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
 import { toTestGroup } from 'test/groupFixtures';
@@ -32,6 +35,29 @@ vi.mock('components/AddExpenseButton', () => ({
             {ADD_EXPENSE}
         </button>
     ),
+}));
+
+// The dialogs the menu opens, controlled: each shows a named dialog while open.
+interface ControlledDialogProps {
+    isOpened?: boolean;
+}
+
+vi.mock('components/modals/create-update-group-modal', () => ({
+    CreateUpdateGroupModal: ({
+        isOpened,
+        children,
+    }: ControlledDialogProps & { children?: unknown }) =>
+        isOpened ? <div role="dialog" aria-label="edit dialog" /> : (children ?? null),
+}));
+
+vi.mock('components/modals/leave-group-alert-dialog', () => ({
+    LeaveGroupAlertDialog: ({ isOpened }: ControlledDialogProps) =>
+        isOpened ? <div role="alertdialog" aria-label="leave dialog" /> : null,
+}));
+
+vi.mock('components/modals/remove-group-alert-dialog', () => ({
+    RemoveGroupAlertDialog: ({ isOpened }: ControlledDialogProps) =>
+        isOpened ? <div role="alertdialog" aria-label="delete dialog" /> : null,
 }));
 
 const SETTLE_UP = vi.hoisted(() => 'Settle up');
@@ -109,4 +135,132 @@ test('DSH-017 a one-member group has no Settle up in the header; invite and edit
     expect(screen.queryByRole('button', { name: SETTLE_UP })).toBeNull();
     expect(screen.getByRole('button', { name: 'common:buttons.invitePeople' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+});
+
+const MORE = 'group:page.moreActions';
+
+const renderDesktop = (target: Group = group) =>
+    render(
+        <MemoryRouter>
+            <GroupDesktopHeader group={toTestGroup(target)} isDesktop />
+        </MemoryRouter>,
+        { wrapper: Theme },
+    );
+
+// Opens the menu from the keyboard: focus the trigger, then Enter.
+const openMenuByKeyboard = async (user: ReturnType<typeof userEvent.setup>) => {
+    act(() => {
+        screen.getByRole('button', { name: MORE }).focus();
+    });
+    await user.keyboard('{Enter}');
+
+    return screen.findByRole('menu');
+};
+
+const menuItemNames = (menu: HTMLElement): string[] =>
+    within(menu)
+        .getAllByRole('menuitem')
+        .map(item => item.textContent ?? '');
+
+beforeEach(() => {
+    invite.onShare.mockClear();
+});
+
+afterEach(() => {
+    act(() => {
+        onlineManager.setOnline(true);
+    });
+});
+
+test('DSH-021 from lg: Settle up, Add expense and one More group actions button; no invite or edit buttons', () => {
+    renderDesktop();
+
+    expect(screen.getByRole('button', { name: SETTLE_UP })).toBeTruthy();
+    expect(screen.getByRole('button', { name: ADD_EXPENSE }).getAttribute('data-type')).toBe(
+        'desktop',
+    );
+    expect(screen.getByRole('button', { name: MORE })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'common:buttons.invitePeople' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
+});
+
+test('DSH-021 the menu opens by keyboard: Invite, Edit, Leave and, for the owner, Delete', async () => {
+    const user = userEvent.setup();
+    renderDesktop();
+
+    const menu = await openMenuByKeyboard(user);
+
+    expect(menuItemNames(menu)).toEqual([
+        'common:buttons.invitePeople',
+        'group:modal.titleEdit',
+        'common:buttons.leaveGroup',
+        'group:removeModal.title',
+    ]);
+});
+
+test('DSH-021 a member who is not the owner has no Delete group', async () => {
+    const user = userEvent.setup();
+    renderDesktop({ ...group, role: 'MEMBER' });
+
+    const menu = await openMenuByKeyboard(user);
+
+    expect(menuItemNames(menu)).toEqual([
+        'common:buttons.invitePeople',
+        'group:modal.titleEdit',
+        'common:buttons.leaveGroup',
+    ]);
+});
+
+test('DSH-021 choosing Leave group opens the leave dialog', async () => {
+    const user = userEvent.setup();
+    renderDesktop();
+
+    const menu = await openMenuByKeyboard(user);
+    await user.click(within(menu).getByRole('menuitem', { name: 'common:buttons.leaveGroup' }));
+
+    expect(await screen.findByRole('alertdialog', { name: 'leave dialog' })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog', { name: 'delete dialog' })).toBeNull();
+});
+
+test('DSH-021 Edit and Delete open their dialogs; Invite people runs the invite flow', async () => {
+    const user = userEvent.setup();
+    renderDesktop();
+
+    await user.click(
+        within(await openMenuByKeyboard(user)).getByRole('menuitem', {
+            name: 'group:modal.titleEdit',
+        }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'edit dialog' })).toBeTruthy();
+
+    await user.click(
+        within(await openMenuByKeyboard(user)).getByRole('menuitem', {
+            name: 'group:removeModal.title',
+        }),
+    );
+    expect(await screen.findByRole('alertdialog', { name: 'delete dialog' })).toBeTruthy();
+
+    await user.click(
+        within(await openMenuByKeyboard(user)).getByRole('menuitem', {
+            name: 'common:buttons.invitePeople',
+        }),
+    );
+    expect(invite.onShare).toHaveBeenCalledOnce();
+});
+
+test('DSH-021 NET-006 offline: Edit, Leave and Delete are disabled and say why; Invite stays', async () => {
+    const user = userEvent.setup();
+    act(() => {
+        onlineManager.setOnline(false);
+    });
+    renderDesktop();
+
+    const menu = await openMenuByKeyboard(user);
+    const item = (name: RegExp) => within(menu).getByRole('menuitem', { name });
+
+    expect(item(/invitePeople/).getAttribute('aria-disabled')).toBeNull();
+    for (const name of [/modal\.titleEdit/, /leaveGroup/, /removeModal\.title/]) {
+        expect(item(name).getAttribute('aria-disabled')).toBe('true');
+        expect(item(name).textContent).toContain('common:outbox.onlineRequired');
+    }
 });

@@ -21,6 +21,8 @@ interface MenuItem {
     /** danger: a destructive entry (last, after a divider); it opens a ConfirmSheet, never acts. */
     tone?: 'danger';
     isDisabled?: boolean;
+    /** A caption under the label: why the item is disabled (KB NET-006 "connection required"). */
+    hint?: string;
     /** A divider above this item (desktop popover only; the phone sheet has none). */
     separatorBefore?: boolean;
 }
@@ -34,6 +36,17 @@ interface MenuProps {
     /** The popover's alignment to its trigger from `sm`. */
     align?: 'start' | 'center' | 'end';
 }
+
+/** The label, with its hint under it when there is one. */
+const itemContent = ({ label, hint }: MenuItem): ReactNode =>
+    hint === undefined ? (
+        label
+    ) : (
+        <span className={styles.itemText}>
+            <span>{label}</span>
+            <span className={styles.hint}>{hint}</span>
+        </span>
+    );
 
 /** The picked item's action, run once the menu has closed and the focus is on its trigger. */
 const usePendingSelect = () => {
@@ -69,13 +82,14 @@ const MenuSheet = ({ trigger, title, items }: MenuProps) => {
                         className={styles.sheetItem}
                         data-tone={item.tone}
                         disabled={item.isDisabled}
+                        data-has-hint={item.hint === undefined ? undefined : true}
                         onClick={() => {
                             select.pending.current = item.onSelect;
                             setIsOpen(false);
                         }}
                     >
                         {item.icon}
-                        {item.label}
+                        {itemContent(item)}
                     </button>
                 ))}
             </div>
@@ -122,12 +136,13 @@ const MenuPopover = ({ trigger, items, align = 'end' }: MenuProps) => {
                                     className={styles.popoverItem}
                                     data-tone={item.tone}
                                     disabled={item.isDisabled}
+                                    data-has-hint={item.hint === undefined ? undefined : true}
                                     onSelect={() => {
                                         select.pending.current = item.onSelect;
                                     }}
                                 >
                                     {item.icon}
-                                    {item.label}
+                                    {itemContent(item)}
                                 </DropdownMenuPrimitive.Item>
                             </Fragment>
                         ))}

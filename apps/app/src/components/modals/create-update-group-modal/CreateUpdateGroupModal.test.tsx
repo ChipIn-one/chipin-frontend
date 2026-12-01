@@ -1082,3 +1082,29 @@ test('#1010 Edit group asks to discard only once a field differs from the opened
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+test('DSH-021 controlled: Edit group opens from isOpened; the close control calls onOpenChange(false)', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const renderControlled = (isOpened: boolean) => (
+        <MemoryRouter>
+            <CreateUpdateGroupModal
+                type="update"
+                group={toTestGroup(group)}
+                isOpened={isOpened}
+                onOpenChange={onOpenChange}
+            />
+        </MemoryRouter>
+    );
+    const { rerender } = render(renderControlled(true));
+
+    expect(screen.getByRole('dialog', { name: 'modal.titleEdit' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    rerender(renderControlled(false));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});

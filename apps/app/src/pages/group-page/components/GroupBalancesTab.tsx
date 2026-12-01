@@ -15,9 +15,14 @@ import { SettleUpModal } from 'components/modals/settle-up-modal';
 
 interface Props {
     group: Group;
+    /**
+     * A Settle up button on each row (default). The desktop rail (#1098) lists the rows without
+     * it: a per-row Settle up there is the undecided #1076 A/B.
+     */
+    hasRowActions?: boolean;
 }
 
-const GroupBalancesTab = ({ group }: Props) => {
+const GroupBalancesTab = ({ group, hasRowActions = true }: Props) => {
     const { t } = useTranslation('group');
     const user = useSelfUser();
 
@@ -47,7 +52,9 @@ const GroupBalancesTab = ({ group }: Props) => {
                     isOwner={member.user.id === group.creator.id}
                     description={<BalanceText {...selectMemberBalancePartition(member)} />}
                     trailing={
-                        <SettleUpModal source="group" group={group} memberId={member.user.id} />
+                        hasRowActions ? (
+                            <SettleUpModal source="group" group={group} memberId={member.user.id} />
+                        ) : undefined
                     }
                 />
             ))}

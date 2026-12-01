@@ -275,12 +275,13 @@
             "showLess": "Show less"
         },
         "membersTab": {
-            "title": "Members · {{count}}",
             "you": "You",
             "invitePeople": "Invite people"
         },
         "balanceLabel": "In {{name}}",
-        "balanceRegion": "Your balance in {{name}}"
+        "balanceRegion": "Your balance in {{name}}",
+        "moreActions": "More group actions",
+        "balanceRail": "Group balances"
     },
     "leaveModal": {
         "confirm": "Are you sure you want to leave this group?",

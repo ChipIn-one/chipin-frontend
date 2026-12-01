@@ -281,12 +281,13 @@
             "showLess": "Скрыть"
         },
         "membersTab": {
-            "title": "Участники · {{count}}",
             "you": "Вы",
             "invitePeople": "Пригласить людей"
         },
         "balanceLabel": "В группе {{name}}",
-        "balanceRegion": "Ваш баланс в группе {{name}}"
+        "balanceRegion": "Ваш баланс в группе {{name}}",
+        "moreActions": "Другие действия с группой",
+        "balanceRail": "Балансы группы"
     },
     "leaveModal": {
         "confirm": "Вы уверены, что хотите покинуть эту группу?",

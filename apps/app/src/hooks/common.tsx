@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { MEDIA_QUERIES } from 'constants/breakpoints';
 
@@ -24,3 +24,27 @@ export const useIsMobile = () => {
 
     return isMobile;
 };
+
+// Without `matchMedia` (jsdom) the layout below `lg`.
+const fromLgQuery = (): MediaQueryList | null =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia(MEDIA_QUERIES.fromLg)
+        : null;
+
+const isFromLg = (): boolean => fromLgQuery()?.matches ?? false;
+
+const subscribeFromLg = (onChange: () => void): (() => void) => {
+    const query = fromLgQuery();
+    if (!query) {
+        return () => undefined;
+    }
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+};
+
+/**
+ * From `lg` (1280, `MEDIA_QUERIES.fromLg`), where the app sidebar shows: the desktop layouts
+ * (#1098 group page). Without `matchMedia` (jsdom) it reads false, the layout below `lg`.
+ */
+export const useIsDesktop = (): boolean =>
+    useSyncExternalStore(subscribeFromLg, isFromLg, () => false);

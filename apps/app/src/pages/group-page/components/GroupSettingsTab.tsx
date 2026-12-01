@@ -21,9 +21,15 @@ import GroupInviteActionRows from './GroupInviteActionRows';
 
 interface Props {
     group: Group;
+    /**
+     * Leave and Delete at the bottom (default). The desktop Members tab (#1098) leaves them out:
+     * the header's group actions menu has them.
+     */
+    hasDangerActions?: boolean;
 }
 
-const GroupSettingsTab = ({ group }: Props) => {
+/** Invite, the members (the owner can kick), Simplify debts, then Leave and Delete. */
+const GroupSettingsTab = ({ group, hasDangerActions = true }: Props) => {
     const { t } = useTranslation(['group', 'common', 'toasts']);
     const user = useSelfUser();
     const { updateGroup, isPending: isGroupUpdatePending } = useUpdateGroup();
@@ -157,37 +163,39 @@ const GroupSettingsTab = ({ group }: Props) => {
             </ListSections>
 
             {/* ── Danger actions ── */}
-            <Flex direction="column" gap="1">
-                <Separator size="4" mb="1" />
+            {hasDangerActions ? (
+                <Flex direction="column" gap="1">
+                    <Separator size="4" mb="1" />
 
-                <LeaveGroupAlertDialog group={group}>
-                    <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupLeave} isFullWidth>
-                        <Box width="100%" asChild>
-                            <Button variant="ghost" color={PROP_COLOR.danger} size="3">
-                                <LogOutIcon size={16} />
-                                {t('common:buttons.leaveGroup')}
-                            </Button>
-                        </Box>
-                    </OnlineOnly>
-                </LeaveGroupAlertDialog>
+                    <LeaveGroupAlertDialog group={group}>
+                        <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupLeave} isFullWidth>
+                            <Box width="100%" asChild>
+                                <Button variant="ghost" color={PROP_COLOR.danger} size="3">
+                                    <LogOutIcon size={16} />
+                                    {t('common:buttons.leaveGroup')}
+                                </Button>
+                            </Box>
+                        </OnlineOnly>
+                    </LeaveGroupAlertDialog>
 
-                {isGroupOwner && (
-                    <>
-                        <Separator size="4" my="1" />
+                    {isGroupOwner && (
+                        <>
+                            <Separator size="4" my="1" />
 
-                        <RemoveGroupAlertDialog group={group}>
-                            <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupDelete} isFullWidth>
-                                <Box width="100%" asChild>
-                                    <Button variant="ghost" color={PROP_COLOR.danger} size="3">
-                                        <Trash2Icon size={16} />
-                                        {t('common:buttons.removeGroup')}
-                                    </Button>
-                                </Box>
-                            </OnlineOnly>
-                        </RemoveGroupAlertDialog>
-                    </>
-                )}
-            </Flex>
+                            <RemoveGroupAlertDialog group={group}>
+                                <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupDelete} isFullWidth>
+                                    <Box width="100%" asChild>
+                                        <Button variant="ghost" color={PROP_COLOR.danger} size="3">
+                                            <Trash2Icon size={16} />
+                                            {t('common:buttons.removeGroup')}
+                                        </Button>
+                                    </Box>
+                                </OnlineOnly>
+                            </RemoveGroupAlertDialog>
+                        </>
+                    )}
+                </Flex>
+            ) : null}
         </Flex>
     );
 };

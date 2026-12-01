@@ -8,20 +8,34 @@ import { FullScreenTask } from 'basics/overlays';
 
 import { CreateGroupForm, UpdateGroupForm } from './components';
 
-type Props = { children: React.ReactNode } & (
-    { type: 'create' } | { type: 'update'; /** The group being edited. */ group: Group }
-);
+type Props = {
+    /** The trigger; omitted when the modal is controlled (opened from a menu item). */
+    children?: React.ReactNode;
+    /** Controlled open state (#1098: the group actions menu opens Edit group). */
+    isOpened?: boolean;
+    onOpenChange?: (isOpen: boolean) => void;
+} & ({ type: 'create' } | { type: 'update'; /** The group being edited. */ group: Group });
 
 /**
  * New group and Edit group (Comp-Overlays, #1010): a FullScreenTask on phone (a form, L7: close
  * left, the StickyActionBar with the one primary), a 560 Dialog from `sm`. The close control is
  * the only exit (no Cancel); while saving nothing dismisses it; unsaved input asks to discard.
  */
-const CreateUpdateGroupModal = ({ children, ...target }: Props) => {
+const CreateUpdateGroupModal = ({
+    children,
+    isOpened,
+    onOpenChange: onOpenChangeProp,
+    ...target
+}: Props) => {
     const { t } = useTranslation('group');
     const isCreateMode = target.type === 'create';
     const isSaving = useIsGroupFormSaving();
-    const [isModalOpened, setIsModalOpened] = useState(false);
+    const [isModalOpenedInternal, setIsModalOpenedInternal] = useState(false);
+    const isModalOpened = isOpened ?? isModalOpenedInternal;
+    const setIsModalOpened = (isOpen: boolean) => {
+        setIsModalOpenedInternal(isOpen);
+        onOpenChangeProp?.(isOpen);
+    };
     // Reported by the open form: unsaved input makes close, scrim and Escape ask to discard.
     const [isDirty, setIsDirty] = useState(false);
 

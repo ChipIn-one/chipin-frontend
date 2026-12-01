@@ -1,10 +1,13 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { Theme } from '@radix-ui/themes';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group, SelfUser } from 'api/chipin.types';
+import { usersKeys } from 'entities/users';
 import { useAuthStore } from 'store/authStore';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
@@ -110,4 +113,66 @@ test('waits for confirmation before leaving a group', () => {
                 }),
             ),
         );
+});
+
+const REOPEN = 'Reopen';
+
+const bob = { ...currentUser, id: 'user-2', email: 'bob@example.com', displayName: 'Bob' };
+
+// #1098: opened from the group actions menu, with no trigger of its own.
+const ControlledLeave = ({ onOpenChange }: { onOpenChange: (isOpen: boolean) => void }) => {
+    const [isOpened, setIsOpened] = useState(true);
+
+    return (
+        <>
+            <button type="button" onClick={() => setIsOpened(true)}>
+                {REOPEN}
+            </button>
+            <LeaveGroupAlertDialog
+                group={{
+                    ...group,
+                    members: [...group.members, { user: bob, balancesByCurrency: {} }],
+                }}
+                isOpened={isOpened}
+                onOpenChange={isOpen => {
+                    setIsOpened(isOpen);
+                    onOpenChange(isOpen);
+                }}
+            />
+        </>
+    );
+};
+
+test('DSH-021 controlled: opens from isOpened, Cancel calls onOpenChange(false) and resets the new-owner pick', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    mountAsUserClient().setQueryData(usersKeys.self(), currentUser);
+
+    render(
+        <Theme>
+            <MemoryRouter>
+                <ControlledLeave onOpenChange={onOpenChange} />
+            </MemoryRouter>
+        </Theme>,
+    );
+
+    const leave = () =>
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+            name: 'common:buttons.leaveGroup',
+        });
+
+    // The owner must pick the new owner before leaving.
+    expect(leave()).toHaveProperty('disabled', true);
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('combobox'));
+    await user.click(await screen.findByRole('option', { name: 'Bob' }));
+    await waitFor(() => expect(leave()).toHaveProperty('disabled', false));
+
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: REOPEN }));
+
+    expect(leave()).toHaveProperty('disabled', true);
 });

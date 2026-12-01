@@ -154,3 +154,35 @@ test('a removal refused after a sign-out keeps the dialog open and shows no toas
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(removals).not.toHaveBeenCalled();
 });
+
+test('DSH-021 controlled: opens from isOpened, Cancel calls onOpenChange(false)', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+        <MemoryRouter>
+            <RemoveGroupAlertDialog
+                group={toTestGroup(wireGroup('group-1'))}
+                isOpened
+                onOpenChange={onOpenChange}
+            />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+
+    rerender(
+        <MemoryRouter>
+            <RemoveGroupAlertDialog
+                group={toTestGroup(wireGroup('group-1'))}
+                isOpened={false}
+                onOpenChange={onOpenChange}
+            />
+        </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+});
