@@ -1,6 +1,12 @@
-import type { BalanceEntry, CurrenciesRates } from 'api/chipin.raw.types';
-
 import { normalizeApiMoneyAmount } from './numbers';
+
+// The fields these helpers read: the API `BalanceEntry` and `CurrenciesRates` fit them.
+interface CurrencyBalance {
+    currency: string;
+    netBalance: number;
+}
+
+type CurrencyRates = Record<string, number>;
 
 export type BalanceDirection = 'owed' | 'owe' | 'settled';
 
@@ -25,7 +31,7 @@ export const convertCurrencyAmount = (
     amount: number,
     sourceCurrency: string,
     targetCurrency: string,
-    rates: CurrenciesRates,
+    rates: CurrencyRates,
     baseCurrency: string,
 ): number | null => {
     const sourceRate = sourceCurrency === baseCurrency ? 1 : rates[sourceCurrency];
@@ -38,12 +44,12 @@ export const convertCurrencyAmount = (
     return (amount / sourceRate) * targetRate;
 };
 
-export const sortBalancesByCurrency = (
-    entries: BalanceEntry[],
-    rates: CurrenciesRates,
+export const sortBalancesByCurrency = <E extends CurrencyBalance>(
+    entries: E[],
+    rates: CurrencyRates,
     baseCurrency: string,
     targetCurrency: string,
-): BalanceEntry[] =>
+): E[] =>
     entries
         .map((entry, index) => ({
             entry,

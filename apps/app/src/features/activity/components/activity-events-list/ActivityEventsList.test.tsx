@@ -37,7 +37,13 @@ vi.mock('../activity-event', () => ({
 }));
 
 vi.mock('../ActivityDateDivider', () => ({
-    default: ({ createdAt, summary }: { createdAt: number; summary: BalanceEntry[] }) => (
+    ActivityDateDivider: ({
+        createdAt,
+        summary,
+    }: {
+        createdAt: number;
+        summary: BalanceEntry[];
+    }) => (
         <div data-testid="activity-divider" data-created-at={createdAt}>
             {JSON.stringify(summary)}
         </div>

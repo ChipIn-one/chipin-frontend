@@ -20,7 +20,7 @@ import { type DebtOption, getDebtOptions } from '../internal';
 import { useSettleUpRefusal } from '../internal/useSettleUpRefusal';
 import type { GroupSettleUpProps } from '../types';
 
-import DebtSelectionStep from './DebtSelectionStep';
+import { DebtSelectionStep } from './DebtSelectionStep';
 import { SettlementFormContent } from './SettlementFormContent';
 import { SettleUpQueuedHint } from './SettleUpQueuedHint';
 

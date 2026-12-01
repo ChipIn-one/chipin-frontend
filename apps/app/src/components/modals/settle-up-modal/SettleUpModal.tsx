@@ -9,4 +9,4 @@ const SettleUpModal = (props: SettleUpModalProps) => {
     return <SettlementForm {...props} />;
 };
 
-export default SettleUpModal;
+export { SettleUpModal };

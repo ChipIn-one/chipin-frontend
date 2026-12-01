@@ -1,6 +1,6 @@
 import { ActivityEvent } from './activity-event';
 import { ActivityEventsList } from './activity-events-list';
-import ActivityDateDivider from './ActivityDateDivider';
+import { ActivityDateDivider } from './ActivityDateDivider';
 import { EventExpense } from './event-expense';
 import { EventExpenseTransferred } from './event-expense-transferred';
 import { EventMemberKicked } from './event-member-kicked';

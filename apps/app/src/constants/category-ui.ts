@@ -77,7 +77,7 @@ import type { ComponentProps } from 'react';
 
 import type { EXPENSE_CATEGORIES, ExpenseCategory } from './category';
 
-type ExpenseCategoryUiColor = NonNullable<ComponentProps<typeof Avatar>['color']>;
+export type ExpenseCategoryUiColor = NonNullable<ComponentProps<typeof Avatar>['color']>;
 
 type ExpenseCategoryUiConfig = {
     [Category in ExpenseCategory]: {
