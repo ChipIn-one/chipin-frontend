@@ -1,0 +1,79 @@
+/*
+ * DS Tabs (#1015, Comp-Nav "Tabs: underline"): label role, 44 high, 24 apart. Inactive is the
+ * secondary text; active is the primary text with a 2 px underline over the row hairline. No
+ * fill, no pill. Focus ring T9 on :focus-visible.
+ */
+.root {
+    min-width: 0;
+}
+
+.list {
+    display: flex;
+    gap: var(--cp-space-5);
+    overflow-x: auto;
+    box-shadow: inset 0 -1px 0 var(--cp-border-default);
+    scrollbar-width: none;
+}
+
+/* Under the compact top bar (56 plus the top safe area), on the page surface. */
+.list[data-sticky] {
+    position: sticky;
+    top: calc(var(--cp-bar-height) + env(safe-area-inset-top));
+    z-index: var(--cp-z-raised);
+    background: var(--cp-surface-page);
+}
+
+.trigger {
+    appearance: none;
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    height: var(--cp-touch-target);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius-1);
+    background: transparent;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-label);
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+@media (hover: hover) {
+    .trigger:hover:not(:disabled) {
+        color: var(--cp-text-primary);
+    }
+}
+
+.trigger[data-state='active'] {
+    color: var(--cp-text-primary);
+}
+
+.trigger[data-state='active']::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    border-radius: var(--cp-radius-1);
+    background: var(--cp-text-primary);
+}
+
+.trigger:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
+}
+
+.trigger:disabled {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.content:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}

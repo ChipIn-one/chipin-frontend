@@ -1,3 +1,3 @@
-import ActivitySubeventsPage from './ActivitySubeventsPage';
+import { ActivitySubeventsPage } from './ActivitySubeventsPage';
 
 export { ActivitySubeventsPage };

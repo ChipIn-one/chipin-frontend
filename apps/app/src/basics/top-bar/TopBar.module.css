@@ -1,0 +1,115 @@
+/*
+ * DS TopBar (#1015, Comp-Nav "TopBar variants"): 56 (`--cp-bar-height`) plus the top safe area,
+ * title left, icons 24 in 44 hit areas. Sticky on the page surface (T3); the root is a fragment,
+ * so the bar sticks inside the page column. Below `sm` the bar bleeds over the page gutter.
+ */
+.bar {
+    position: sticky;
+    top: 0;
+    z-index: var(--cp-z-raised);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+    min-height: calc(var(--cp-bar-height) + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    background: var(--cp-surface-page);
+    color: var(--cp-text-primary);
+    transition:
+        background-color var(--cp-duration-fast) var(--cp-easing-standard),
+        box-shadow var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+/* Icon-only controls (they carry the name): 24 icons in the 44 hit (beats IconButton's 20). */
+.bar.bar a[aria-label] > svg,
+.bar.bar button[aria-label] > svg {
+    width: var(--cp-icon-lg);
+    height: var(--cp-icon-lg);
+}
+
+.title {
+    flex: 1;
+    min-width: 0;
+    margin: 0 0 0 var(--cp-space-1);
+    overflow: hidden;
+    font: var(--cp-type-title-2);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Without a back control the title starts at the content edge. */
+.bar > .title:first-child {
+    margin-left: 0;
+}
+
+.actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--cp-space-2);
+    margin-left: auto;
+}
+
+.bar[data-collapsed='true'] {
+    box-shadow: inset 0 -1px 0 var(--cp-border-default);
+}
+
+.largeTitle {
+    margin: 0;
+    padding: var(--cp-space-1) 0 var(--cp-space-3);
+    font: var(--cp-type-title-1);
+    color: var(--cp-text-primary);
+    overflow-wrap: anywhere;
+}
+
+/*
+ * on-cover: transparent over the cover (it starts at the same top: the negative margin takes the
+ * bar out of the height), on-media controls pinned at safe-area-inset-top + 8 (2 + the 44 button
+ * centred in 56). Scrolled past the cover it is the solid compact bar: card surface, hairline,
+ * title-3, the on-media controls drawn as ghost ones.
+ */
+.bar[data-variant='on-cover'] {
+    margin-bottom: calc(-1 * (var(--cp-bar-height) + env(safe-area-inset-top) + 2px));
+    min-height: calc(var(--cp-bar-height) + env(safe-area-inset-top) + 2px);
+    padding-top: calc(env(safe-area-inset-top) + 2px);
+    background: transparent;
+    color: var(--cp-media-on);
+}
+
+.bar[data-variant='on-cover'] > .title {
+    font: var(--cp-type-title-3);
+}
+
+.bar[data-variant='on-cover'][data-collapsed='true'] {
+    background: var(--cp-surface-card);
+    color: var(--cp-text-primary);
+}
+
+.bar.bar[data-variant='on-cover'][data-collapsed='true'] [data-variant='on-media'] {
+    color: var(--cp-text-primary);
+}
+
+.bar.bar[data-variant='on-cover'][data-collapsed='true'] [data-variant='on-media']::before {
+    background: transparent;
+}
+
+/* constants/breakpoints `belowSm`: the bar spans the phone width; on-cover is pinned to the top. */
+@media (max-width: 767px) {
+    .bar {
+        margin-right: calc(-1 * var(--cp-gutter));
+        margin-left: calc(-1 * var(--cp-gutter));
+        padding-right: var(--cp-space-1);
+        padding-left: var(--cp-space-1);
+    }
+
+    .bar > .title:first-child {
+        margin-left: var(--cp-space-3);
+    }
+
+    .bar[data-variant='on-cover'] {
+        position: fixed;
+        right: 0;
+        left: 0;
+        margin: 0;
+    }
+}

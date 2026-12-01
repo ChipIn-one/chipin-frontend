@@ -13,13 +13,24 @@
 }
 
 /*
- * FAB clearance (#1035): on a phone the pages already reserve the tab bar and a 16px gap below
- * their last row (their `pb` 9 and the page padding 4). Where the FAB shows, the content also
- * reserves the FAB and the 16px above it, so the FAB never covers the last row:
- * tab bar + 16 + FAB 56 + 16, plus the safe-area inset the tab bar grows by.
+ * Tab bar clearance (#1015): below `lg` the content reserves the tab bar (56 plus the home
+ * indicator inset), so no list row hides behind it; the page adds its own bottom padding.
+ */
+@media (max-width: 1023px) {
+    .content {
+        padding-bottom: calc(var(--cp-bar-height) + env(safe-area-inset-bottom));
+    }
+}
+
+/*
+ * FAB clearance (#1035): on a phone, where the FAB shows, the content also reserves the FAB and
+ * the 16 above the bar, so the FAB never covers the last row: tab bar + 16 + FAB 56.
  */
 @media (max-width: 767px) {
     .content[data-fab-clearance='true'] {
-        padding-bottom: calc(var(--cp-fab-size) + var(--cp-space-4) + env(safe-area-inset-bottom));
+        padding-bottom: calc(
+            var(--cp-bar-height) + var(--cp-space-4) + var(--cp-fab-size) +
+                env(safe-area-inset-bottom)
+        );
     }
 }

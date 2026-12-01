@@ -182,23 +182,8 @@
       "count": 1
     }
   },
-  "apps/app/src/pages/ActivityPage.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/pages/GlobalHooks.test.tsx": {
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/activity-subevents-page/ActivitySubeventsPage.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/friends-page/components/FriendsPageHeader.tsx": {
-    "import-x/no-default-export": {
       "count": 1
     }
   },
@@ -208,11 +193,6 @@
     }
   },
   "apps/app/src/pages/group-page/components/GroupInviteEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/settings-page/components/SettingsPageHeader.tsx": {
     "import-x/no-default-export": {
       "count": 1
     }

@@ -1,1 +1,1 @@
-export { default as Component } from 'pages/ActivityPage';
+export { ActivityPage as Component } from 'pages/ActivityPage';

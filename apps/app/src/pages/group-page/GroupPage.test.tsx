@@ -204,6 +204,22 @@ test('renders the seeded group detail and its activity without a request', () =>
     expect(useUiPrefsStore.getState().lastGroupId).toBe(group.id);
 });
 
+test('#1015 the on-cover TopBar: the back link to Home and the edit action, before the cover', () => {
+    seedDetail(detail);
+
+    renderPage();
+
+    const back = screen.getByRole('link', { name: 'buttons.back' });
+
+    expect(back.getAttribute('href')).toBe('/dashboard');
+    expect(back.getAttribute('data-variant')).toBe('on-media');
+    expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+    expect(
+        back.compareDocumentPosition(screen.getByTestId('group-cover-hero')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+});
+
 test('shows the listed group while its detail loads, then the detail and its first activity page', async () => {
     const requests: string[] = [];
     server.use(

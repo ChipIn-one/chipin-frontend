@@ -1,0 +1,61 @@
+/*
+ * Lockup B (brand-Lockup board, track logo-4): wordmark 32, mark 1.42 x 32, gap 0.03 x 32, the
+ * mark centred on the ChipIn row; tagline 0.36 x 32 under the middle of the "p", tucked up by
+ * 0.08 x 32 and left out of the width (width 0), so the wordmark stays centred.
+ */
+.root {
+    --_wordmark-size: 32px;
+
+    display: inline-flex;
+    flex: none;
+    align-items: flex-start;
+    gap: calc(var(--_wordmark-size) * 0.03);
+}
+
+.mark {
+    flex: none;
+    width: calc(var(--_wordmark-size) * 1.42);
+    height: calc(var(--_wordmark-size) * 1.42);
+}
+
+.green {
+    fill: var(--cp-brand-mark-green);
+}
+
+.gold {
+    fill: var(--cp-brand-mark-gold);
+}
+
+.words {
+    display: inline-grid;
+    grid-template-columns: auto auto auto;
+    /* Centres the ChipIn row (1.1 line height) on the mark. */
+    padding-top: calc(var(--_wordmark-size) * (1.42 - 1.1) / 2);
+    font-size: var(--_wordmark-size);
+    font-weight: var(--cp-font-weight-bold);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+}
+
+.ink {
+    color: var(--cp-text-primary);
+}
+
+.accent {
+    justify-self: start;
+    color: var(--cp-brand-mark-green);
+}
+
+.tagline {
+    grid-column: 2;
+    justify-self: start;
+    width: 0;
+    margin-top: calc(var(--_wordmark-size) * -0.08);
+    margin-left: 50%;
+    color: var(--cp-text-secondary);
+    font-size: calc(var(--_wordmark-size) * 0.36);
+    font-weight: var(--cp-font-weight-bold);
+    line-height: 1.2;
+    letter-spacing: 0;
+}

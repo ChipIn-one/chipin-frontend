@@ -184,10 +184,12 @@
         "soloMode": "Сольный режим"
     },
     "nav": {
-        "dashboard": "Главная",
+        "home": "Главная",
         "activity": "Активность",
         "friends": "Друзья",
-        "settings": "Настройки"
+        "settings": "Настройки",
+        "account": "Аккаунт",
+        "main": "Основная навигация"
     },
     "noDebtsTitle": "Всё рассчитано",
     "noDebtsDescription": "Сейчас нечего рассчитывать.",
@@ -307,5 +309,8 @@
     },
     "combobox": {
         "recent": "Недавние"
+    },
+    "pullToRefresh": {
+        "refreshing": "Обновление"
     }
 }

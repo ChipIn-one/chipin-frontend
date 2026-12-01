@@ -4,9 +4,10 @@ import { Container } from '@radix-ui/themes';
 import { getFriendsView } from 'entities/users';
 import { useKnownUsers } from 'hooks/useKnownUsers';
 
+import { PullToRefresh } from 'basics/pull-to-refresh';
 import { InternalPageColumnsFromSm } from 'components/internal-page-layout';
 
-import { FriendsList, FriendsSidebar } from './components';
+import { FriendsList, FriendsSidebar, FriendsTopBar } from './components';
 
 const FriendsPage = () => {
     const { friends, isError, isLoading, isOffline, refetch } = useKnownUsers();
@@ -24,29 +25,32 @@ const FriendsPage = () => {
     );
 
     return (
-        <Container size="4" pb={{ initial: '9', sm: '6' }}>
-            <InternalPageColumnsFromSm
-                sidePanel={
-                    <FriendsSidebar
-                        search={search}
-                        onSearchChange={setSearch}
-                        currencies={currencies}
-                        filterKey={filterKey}
-                        onFilterChange={setFilterKey}
+        <Container size="4" pb="6">
+            <FriendsTopBar />
+            <PullToRefresh onRefresh={refetch}>
+                <InternalPageColumnsFromSm
+                    sidePanel={
+                        <FriendsSidebar
+                            search={search}
+                            onSearchChange={setSearch}
+                            currencies={currencies}
+                            filterKey={filterKey}
+                            onFilterChange={setFilterKey}
+                            isLoading={isLoading}
+                        />
+                    }
+                >
+                    <FriendsList
+                        currencyGroups={currencyGroups}
+                        isEmpty={isEmptyFriends}
+                        isError={isError}
                         isLoading={isLoading}
+                        isOffline={isOffline}
+                        onRetry={() => void refetch()}
+                        settledFriends={settledFriends}
                     />
-                }
-            >
-                <FriendsList
-                    currencyGroups={currencyGroups}
-                    isEmpty={isEmptyFriends}
-                    isError={isError}
-                    isLoading={isLoading}
-                    isOffline={isOffline}
-                    onRetry={() => void refetch()}
-                    settledFriends={settledFriends}
-                />
-            </InternalPageColumnsFromSm>
+                </InternalPageColumnsFromSm>
+            </PullToRefresh>
         </Container>
     );
 };

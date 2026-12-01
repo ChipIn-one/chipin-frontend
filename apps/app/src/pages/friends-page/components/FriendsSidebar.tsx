@@ -1,6 +1,5 @@
 import { Flex } from '@radix-ui/themes';
 
-import FriendsPageHeader from './FriendsPageHeader';
 import { FriendsSearchBar } from './FriendsSearchBar';
 
 interface Props {
@@ -21,7 +20,6 @@ const FriendsSidebar = ({
     search,
 }: Props) => (
     <Flex direction="column" gap="4">
-        <FriendsPageHeader isLoading={isLoading} />
         <FriendsSearchBar
             search={search}
             onSearchChange={onSearchChange}

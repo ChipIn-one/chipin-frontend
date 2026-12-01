@@ -1,18 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Badge, Box, Flex, Heading, Skeleton, Text } from '@radix-ui/themes';
-import { PencilIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { GROUP_COVER_OBJECT_POSITION, GROUP_COVER_RATIO } from 'constants/groupCover';
-import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import type { Group } from 'entities/groups';
 
-import { BackButton } from 'basics';
-import { IconButton } from 'basics/buttons';
 import { Image } from 'basics/Image';
-import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
-import { OnlineOnly } from 'components/online-only';
 
 import styles from './GroupCoverSection.module.css';
 
@@ -27,6 +21,7 @@ interface Props {
     isLoading: boolean;
 }
 
+/** The cover with the group name (the page heading); its back and edit controls are the TopBar's. */
 const GroupCoverSection = ({ group, isLoading }: Props) => {
     const { t } = useTranslation(['group', 'dashboard']);
     const members = group?.members ?? [];
@@ -84,24 +79,6 @@ const GroupCoverSection = ({ group, isLoading }: Props) => {
                         </Text>
                     ) : null}
                 </Flex>
-            </Flex>
-
-            <Flex position="absolute" top="3" right="3" left="3" justify="between">
-                <Box display={{ initial: 'block', sm: 'none' }}>
-                    <BackButton variant="on-media" />
-                </Box>
-
-                {group && (
-                    <Box ml="auto">
-                        <CreateUpdateGroupModal type="update" group={group}>
-                            <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupUpdate}>
-                                <IconButton variant="on-media" aria-label={t('modal.titleEdit')}>
-                                    <PencilIcon />
-                                </IconButton>
-                            </OnlineOnly>
-                        </CreateUpdateGroupModal>
-                    </Box>
-                )}
             </Flex>
         </Flex>
     );

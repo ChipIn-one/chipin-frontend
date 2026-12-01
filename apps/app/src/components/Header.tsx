@@ -1,7 +1,7 @@
 import { Box, Container, Flex } from '@radix-ui/themes';
 import { LogInIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
 import { PROJECT_NAME } from 'constants/chipin';
@@ -15,11 +15,9 @@ import { selectIsSoloMode, useUiPrefsStore } from 'store/ui-prefs';
 
 import { Button } from 'basics/buttons';
 import { ModeLogotype } from 'components/mode-logotype';
-import { NavButton, UnstyledButton } from 'components/NavButton';
 
 import { DevMenu } from './DevMenu';
 import { SignInEntry } from './modals/auth-modal';
-import { HeaderNav } from './nav-bars/HeaderNav';
 
 import styles from './Header.module.css';
 
@@ -41,9 +39,13 @@ const Header = () => {
         return null;
     }
 
-    const hasDesktopSidebar = isLoggedIn && getHasDesktopSidebar(location.pathname);
-    // Signed in, a phone gets its navigation from the bottom bar, so the header hides below `sm`.
-    // The join pages have no bottom bar: there the header is the way back to the app (#971).
+    // Signed in, the app pages carry their own TopBar and the tab bar or sidebar (#1015): no
+    // header. The other signed-in pages (join, not found) keep the logo link; below `sm` only the
+    // join pages, which have no other way back to the app (#971).
+    if (isLoggedIn && getHasDesktopSidebar(location.pathname)) {
+        return null;
+    }
+
     const isHeaderHiddenOnPhone = isLoggedIn && !getIsInviteJoinRoute(location.pathname);
     // Signed out, the logo leads to the site: a plain link, never a router navigation (§2.1).
     const siteHomeHref = SITE_PATHS.home();
@@ -56,35 +58,23 @@ const Header = () => {
     return (
         <Box
             className={styles.root}
-            display={
-                isHeaderHiddenOnPhone
-                    ? {
-                          initial: 'none',
-                          sm: 'block',
-                          ...(hasDesktopSidebar && { lg: 'none' }),
-                      }
-                    : undefined
-            }
+            display={isHeaderHiddenOnPhone ? { initial: 'none', sm: 'block' } : undefined}
         >
             <Container size="4" p="4">
                 <Flex justify="between" align="center">
                     {isLoggedIn ? (
-                        <NavButton
+                        <Link
+                            className={styles.logo}
                             to={getPreferredModeRoute(isSoloMode)}
                             aria-label={PROJECT_NAME}
-                            unsetStyles
                         >
                             {logo}
-                        </NavButton>
+                        </Link>
                     ) : (
-                        <UnstyledButton asChild>
-                            <a href={siteHomeHref} aria-label={PROJECT_NAME}>
-                                {logo}
-                            </a>
-                        </UnstyledButton>
+                        <a className={styles.logo} href={siteHomeHref} aria-label={PROJECT_NAME}>
+                            {logo}
+                        </a>
                     )}
-
-                    {isLoggedIn && <HeaderNav />}
 
                     <Flex gap="4" align="center">
                         {isLoggedIn && canShowDevMenu && <DevMenu />}

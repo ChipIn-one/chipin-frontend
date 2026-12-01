@@ -54,6 +54,8 @@ export interface GroupDetailResult {
     isPaused: boolean;
     /** Reads the detail again (a failed first read's Retry); nothing while no read may be sent. */
     retry: () => void;
+    /** Reads the detail again and settles when the read ends (pull to refresh). */
+    refresh: () => Promise<unknown>;
 }
 
 /** The detail of `groupId` (none: nothing is read). */
@@ -77,6 +79,10 @@ export const useGroupDetail = (groupId: string | undefined): GroupDetailResult =
             void refetch();
         }
     }, [isEnabled, refetch]);
+    const refresh = useCallback(
+        (): Promise<unknown> => (isEnabled && refetch ? refetch() : Promise.resolve()),
+        [isEnabled, refetch],
+    );
 
     return {
         group: isReadable && !isDenied ? (detail ?? listed) : undefined,
@@ -85,6 +91,7 @@ export const useGroupDetail = (groupId: string | undefined): GroupDetailResult =
         isDenied,
         isPaused,
         retry,
+        refresh,
     };
 };
 
@@ -107,6 +114,8 @@ export interface GroupActivityResult {
     isNextPageError: boolean;
     /** Loads the next page; a fetch running (a refetch replaces the pages) holds it. */
     loadMore: () => void;
+    /** Reads the loaded pages again and settles when the read ends (pull to refresh). */
+    refresh: () => Promise<unknown>;
 }
 
 // The previews of the page a group carries (each parent once, invalid items left out).
@@ -138,6 +147,12 @@ export const useGroupActivity = (
             void fetchNextPage();
         }
     }, [client, fetchNextPage, groupId, isEnabled, isFetching]);
+    const { refetch } = query;
+    const refresh = useCallback(
+        (): Promise<unknown> =>
+            isEnabled && !isGroupActivityLeaving(client, groupId) ? refetch() : Promise.resolve(),
+        [client, groupId, isEnabled, refetch],
+    );
     const data = isReadable ? query.data : undefined;
     const items = data?.items;
 
@@ -149,5 +164,6 @@ export const useGroupActivity = (
         isNextPageLoading: query.isFetchingNextPage,
         isNextPageError: query.isFetchNextPageError,
         loadMore,
+        refresh,
     };
 };

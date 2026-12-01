@@ -91,7 +91,7 @@ const readyGroup = {
     ],
 } satisfies Group;
 
-const renderButton = (pathname: string, type: 'mobile' | 'desktop' | 'sidebar' = 'mobile') => {
+const renderButton = (pathname: string, type: 'mobile' | 'desktop' = 'mobile') => {
     return render(
         <MemoryRouter initialEntries={[pathname]}>
             <Theme>
@@ -124,7 +124,7 @@ beforeEach(() => {
     seedSelfUser(selfUser);
 });
 
-test.each(['mobile', 'desktop', 'sidebar'] as const)(
+test.each(['mobile', 'desktop'] as const)(
     'EXP-061 hides the unresolved %s Add Expense action',
     type => {
         renderButton(ROUTES.DASHBOARD, type);
@@ -196,7 +196,7 @@ test('EXP-060 hides the global action when resolved targets are empty', () => {
     expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
 });
 
-test.each(['mobile', 'desktop', 'sidebar'] as const)(
+test.each(['mobile', 'desktop'] as const)(
     'EXP-060 hides the %s Add Expense action on the welcome Dashboard',
     type => {
         // Welcome state: groups and known users both resolved as empty.
@@ -209,11 +209,11 @@ test.each(['mobile', 'desktop', 'sidebar'] as const)(
     },
 );
 
-test('EXP-060 keeps the shown sidebar Add Expense primary on the non-welcome Dashboard', () => {
+test('EXP-060 keeps the shown page-header Add Expense primary on the non-welcome Dashboard', () => {
     resolveGlobalTargets();
     seedGroupsList([readyGroup]);
 
-    renderButton(ROUTES.DASHBOARD, 'sidebar');
+    renderButton(ROUTES.DASHBOARD, 'desktop');
 
     const button = screen.getByRole('button', { name: 'Add expense' });
 
@@ -238,7 +238,7 @@ test.each([APP_MODES.GROUP, APP_MODES.SOLO])(
     },
 );
 
-test.each(['desktop', 'sidebar'] as const)(
+test.each(['desktop'] as const)(
     'renders the %s Add Expense as the DS primary Button with its label (#1035)',
     type => {
         resolveGlobalTargets();

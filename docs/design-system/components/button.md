@@ -6,9 +6,9 @@
 
 The actions of the approved design (Comp-Actions board, ChipIn-one/chipin-frontend#1035): native
 `<button>` elements (or, `asChild`, a router link) styled in CSS Modules from the `--cp-*` roles
-only. They replace the Radix Themes `Button` and `IconButton` in product UI; the one Radix `Button`
-left is the base of `NavButton` (`components/NavButton.tsx`), which the page-header TopBar
-replaces (#1015).
+only. They replace the Radix Themes `Button` and `IconButton` in product UI; `NavButton` is gone:
+navigation is a real link ([TopBar](top-bar.md), [TabBar](tab-bar.md), [Sidebar](sidebar.md),
+#1015).
 
 ## Purpose
 
@@ -84,7 +84,7 @@ The icon slot sizes any `svg` inside it, also one a caller wraps (a rotating che
 | `icon`       | `ReactNode` | required | One lucide icon (sized 24)                                        |
 | `isHidden`   | `boolean`   | `false`  | Fades and slides out, then leaves the tab order and the a11y tree |
 
-`Fab` does not position itself: `MobileNavBar` puts it bottom-right, 16 px above the tab bar (and
+`Fab` does not position itself: the [TabBar](tab-bar.md) puts it bottom-right, 16 px above the tab bar (and
 the safe-area inset), and `AddExpenseButton` passes `isHidden` from `useHideOnScrollDown`
 (`components/useHideOnScrollDown.ts`: one passive window scroll listener; hidden after 8 px of
 scrolling down, shown on scrolling up and at the top). A focused FAB stays shown, so the keyboard

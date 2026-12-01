@@ -54,6 +54,10 @@ vi.mock('components/modals/settle-up-modal', () => ({
     SettleUpModal: ({ group }: { group: Group }) => <button type="button">{group.id}</button>,
 }));
 
+vi.mock('components/AddExpenseButton', () => ({
+    AddExpenseButton: () => null,
+}));
+
 vi.mock('components/skeletons', () => ({
     ActivityFeedSkeleton: () => <div data-testid="activity-skeleton" />,
 }));
@@ -178,6 +182,7 @@ const activityOf = (
     isNextPageLoading: false,
     isNextPageError: false,
     loadMore,
+    refresh: () => Promise.resolve(),
     ...overrides,
 });
 
@@ -195,6 +200,7 @@ const renderTabs = (
             group={toTestGroup(target)}
             isGroupDataLoading={isGroupDataLoading}
             activity={activityOf(target, overrides)}
+            onRefresh={() => Promise.resolve()}
         />,
     );
 
@@ -226,6 +232,21 @@ test('renders member actions on the left and settle up on the right before tabs'
             name: 'common:buttons.invitePeople',
         }),
     ).toBeTruthy();
+});
+
+test('#1015 the sections are DS underline tabs in one named tab list', () => {
+    renderTabs(group);
+
+    const tabList = screen.getByRole('tablist', { name: 'page.tabs.label' });
+
+    expect(
+        within(tabList)
+            .getAllByRole('tab')
+            .map(tab => tab.textContent),
+    ).toEqual(['page.tabs.expenses', 'page.tabs.balances', 'page.tabs.settings']);
+    expect(
+        screen.getByRole('tab', { name: 'page.tabs.expenses' }).getAttribute('aria-selected'),
+    ).toBe('true');
 });
 
 test('starts the existing invite flow from the member action button', () => {

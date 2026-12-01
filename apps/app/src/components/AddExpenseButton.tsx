@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Flex } from '@radix-ui/themes';
+import { Box } from '@radix-ui/themes';
 import { PlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
@@ -13,11 +13,10 @@ import { useHideOnScrollDown } from './useHideOnScrollDown';
 
 interface Props {
     /**
-     * mobile: the FAB (the phone tab bar places it); desktop: the page-header primary from `sm`
-     * to `lg`, right-aligned above the page content (the page-header TopBar is #1015); sidebar:
-     * the primary in the desktop sidebar (from `lg`).
+     * mobile: the FAB (the phone tab bar places it); desktop: the primary in the page header
+     * (TopBar actions) from `sm`, where a phone has the FAB instead (#1015: no FAB on desktop).
      */
-    type?: 'mobile' | 'desktop' | 'sidebar';
+    type?: 'mobile' | 'desktop';
 }
 
 // Its own component, so only the FAB listens to the scroll.
@@ -64,21 +63,13 @@ const AddExpenseButton = ({ type = 'desktop' }: Props) => {
         return <AddExpenseFab label={t('buttons.addExpense')} onClick={onClickAddExpense} />;
     }
 
-    const addExpenseButton = (
-        <Button variant="primary" leadingIcon={<PlusIcon />} onClick={onClickAddExpense}>
-            {t('buttons.addExpense')}
-        </Button>
-    );
-
-    if (type === 'sidebar') {
-        return addExpenseButton;
-    }
-
-    // From `sm` the phone FAB is gone; from `lg` the sidebar has the button. Not floating.
+    // From `sm` the phone FAB is gone: the page header holds the primary. Not floating.
     return (
-        <Flex display={{ initial: 'none', sm: 'flex', lg: 'none' }} justify="end" pb="4">
-            {addExpenseButton}
-        </Flex>
+        <Box display={{ initial: 'none', sm: 'block' }}>
+            <Button variant="primary" leadingIcon={<PlusIcon />} onClick={onClickAddExpense}>
+                {t('buttons.addExpense')}
+            </Button>
+        </Box>
     );
 };
 

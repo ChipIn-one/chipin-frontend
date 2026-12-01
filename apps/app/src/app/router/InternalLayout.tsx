@@ -9,8 +9,9 @@ import { InternalPageLayout } from 'components/internal-page-layout';
 import { OfflineBanner } from 'components/offline-banner';
 
 // The page paddings of the protected routes, formerly baked into `ProtectedRoute` (spec 04 §2.3).
+// A phone page starts with its TopBar at the top edge (#1015), so no top padding below `sm`.
 const ProtectedPagePadding = ({ children }: { children: ReactNode }) => (
-    <Box pt={{ initial: '4', sm: '6' }} pb={{ initial: '4', sm: '6' }}>
+    <Box pt={{ initial: '0', sm: '6' }} pb={{ initial: '4', sm: '6' }}>
         {children}
     </Box>
 );

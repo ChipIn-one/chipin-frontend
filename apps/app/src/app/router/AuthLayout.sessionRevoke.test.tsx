@@ -50,8 +50,8 @@ vi.mock('shared/api/health', async importOriginal => ({
 vi.mock('basics/PageLoader', () => ({ PageLoader: () => null }));
 vi.mock('components/nav-bars', () => ({
     DESKTOP_SHELL_MAX_WIDTH: '1200px',
-    DesktopSidebar: () => null,
-    MobileNavBar: () => null,
+    AppSidebar: () => null,
+    AppTabBar: () => null,
 }));
 // The real modal next to the page portals is covered by `AuthLayout.portals.test.tsx`.
 vi.mock('components/modals/auth-modal', () => ({

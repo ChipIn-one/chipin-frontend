@@ -10,7 +10,7 @@ import { useAuthStore } from 'store/authStore';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
-import ActivitySubeventsPage from './ActivitySubeventsPage';
+import { ActivitySubeventsPage } from './ActivitySubeventsPage';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
@@ -19,12 +19,14 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('components/nav-bars', () => ({
-    MobileNavBar: () => null,
+    AppTabBar: () => null,
 }));
 
-vi.mock('components/page-breadcrumb', () => ({
-    PageBreadcrumb: ({ title }: { title: string }) => (
-        <span data-testid="page-breadcrumb">{title}</span>
+vi.mock('basics/top-bar', () => ({
+    TopBar: ({ title, backTo }: { title: string; backTo: string }) => (
+        <span data-testid="page-breadcrumb" data-back-to={backTo}>
+            {title}
+        </span>
     ),
 }));
 
@@ -155,6 +157,8 @@ test('renders the expense breadcrumb before the details column', async () => {
     const details = screen.getByTestId('subevents-details');
 
     expect(breadcrumb.textContent).toBe('subeventsExpenseHistoryTitle');
+    // #1015: a pushed page: the compact TopBar goes back to Activity.
+    expect(breadcrumb.dataset.backTo).toBe('/activity');
     expect(breadcrumb.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(
         0,
     );

@@ -1,16 +1,22 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Box, Container, Flex, Grid } from '@radix-ui/themes';
-import { RefreshCwIcon, WifiOffIcon } from 'lucide-react';
+import { PencilIcon, RefreshCwIcon, WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
+import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
+import { ROUTES } from 'constants/routes';
+import type { Group } from 'entities/groups';
 import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
-import { Button } from 'basics/buttons';
+import { Button, IconButton } from 'basics/buttons';
 import { EmptyState } from 'basics/empty-states';
+import { TopBar } from 'basics/top-bar';
 import { GroupsCards } from 'components/GroupsCards';
+import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
+import { OnlineOnly } from 'components/online-only';
 import { GroupsCardsSkeleton } from 'components/skeletons';
 
 import { GroupCoverSection, GroupNotFound, GroupSummary, GroupTabsContent } from './components';
@@ -22,46 +28,77 @@ interface GroupPageLayoutProps {
     side?: ReactNode;
     cover: ReactNode;
     isCoverLoading?: boolean;
+    /** The group, once known: the collapsed bar title and the edit action. */
+    group?: Group;
     /** The main column under the cover. */
     children?: ReactNode;
 }
 
-// The page grid: the cover and the main column, and on sm+ a side column.
+/** The edit action of the cover TopBar: an on-media icon button, online only. */
+const EditGroupAction = ({ group }: { group: Group }) => {
+    const { t } = useTranslation('group');
+
+    return (
+        <CreateUpdateGroupModal type="update" group={group}>
+            <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupUpdate}>
+                <IconButton variant="on-media" aria-label={t('modal.titleEdit')}>
+                    <PencilIcon />
+                </IconButton>
+            </OnlineOnly>
+        </CreateUpdateGroupModal>
+    );
+};
+
+// The page grid: the cover under its TopBar and the main column, and on sm+ a side column.
 const GroupPageLayout = ({
     side,
     cover,
     isCoverLoading = false,
+    group,
     children,
-}: GroupPageLayoutProps) => (
-    <Container size="4" pb={{ initial: '9', sm: '4' }}>
-        <Grid columns="3" gap="6">
-            {side ? (
-                <Flex
-                    direction="column"
-                    gap="4"
-                    gridColumn={{ initial: 'span 3', sm: '3' }}
-                    gridRow={{ sm: '1' }}
-                    mb="6"
-                    display={{ initial: 'none', sm: 'flex' }}
-                >
-                    {side}
-                </Flex>
-            ) : null}
+}: GroupPageLayoutProps) => {
+    const coverRef = useRef<HTMLDivElement>(null);
 
-            <Box gridColumn={{ initial: 'span 3', sm: '1 / span 2' }} gridRow={{ sm: '1' }}>
-                <Box
-                    className={styles.cover}
-                    mb={{ initial: '4', sm: '6' }}
-                    aria-busy={isCoverLoading}
-                >
-                    {cover}
+    return (
+        <Container size="4" pb="6">
+            <Grid columns="3" gap="6">
+                {side ? (
+                    <Flex
+                        direction="column"
+                        gap="4"
+                        gridColumn={{ initial: 'span 3', sm: '3' }}
+                        gridRow={{ sm: '1' }}
+                        mb="6"
+                        display={{ initial: 'none', sm: 'flex' }}
+                    >
+                        {side}
+                    </Flex>
+                ) : null}
+
+                <Box gridColumn={{ initial: 'span 3', sm: '1 / span 2' }} gridRow={{ sm: '1' }}>
+                    {/* A pushed page: back is always shown (an installed iOS PWA has no edge swipe). */}
+                    <TopBar
+                        variant="on-cover"
+                        title={group?.name ?? ''}
+                        backTo={ROUTES.DASHBOARD}
+                        actions={group ? <EditGroupAction group={group} /> : null}
+                        collapseTargetRef={coverRef}
+                    />
+                    <Box
+                        ref={coverRef}
+                        className={styles.cover}
+                        mb={{ initial: '4', sm: '6' }}
+                        aria-busy={isCoverLoading}
+                    >
+                        {cover}
+                    </Box>
+
+                    {children}
                 </Box>
-
-                {children}
-            </Box>
-        </Grid>
-    </Container>
-);
+            </Grid>
+        </Container>
+    );
+};
 
 const GroupPage = () => {
     const { t } = useTranslation(['group', 'common', 'dashboard', 'errors', 'activity']);
@@ -152,6 +189,7 @@ const GroupPage = () => {
             }
             cover={<GroupCoverSection group={routeGroup} isLoading={isGroupDataLoading} />}
             isCoverLoading={isGroupDataLoading}
+            group={routeGroup}
         >
             <Box display={{ initial: 'block', sm: 'none' }} mb="4">
                 <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} variant="header" />
@@ -161,6 +199,7 @@ const GroupPage = () => {
                 group={routeGroup}
                 isGroupDataLoading={isGroupDataLoading}
                 activity={activity}
+                onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
             />
         </GroupPageLayout>
     );
