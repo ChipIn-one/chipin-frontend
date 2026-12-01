@@ -183,9 +183,9 @@ const GroupPage = () => {
     }
 
     // DSH-017: once the first detail read is no longer loading, the shown group (its detail, or the
-    // listed group when that read failed or waits offline) with one member shows the next step
-    // instead of the balance and the tabs. While the detail loads the page stays as for any group,
-    // so a group of two or more never shows it, even briefly.
+    // listed group when that read failed or waits offline) with fewer than two members shows the
+    // next step instead of the balance and the tabs. While the detail loads the page stays as for
+    // any group, so a group of two or more never shows it, even briefly.
     const isOneMember = !isGroupDataLoading && !isGroupExpenseTarget(routeGroup);
 
     return (

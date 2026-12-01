@@ -293,6 +293,12 @@ const clearLocalUserRole = () => {
     }
 };
 
+// KB EXP-075: the More options choice belongs to the signed-in person; it goes at sign-out and at
+// an account switch.
+const clearExpenseMoreOptionsOpen = (): void => {
+    LocalStorage.remove(LS_KEY_EXPENSE_MORE_OPTIONS);
+};
+
 // Sign-out (spec 03 §1.5, invariant 12): only `{ settings: { language, theme } }` remains, the
 // landing language/theme; a signed-out reader gets the defaults for the rest. This tab has no user
 // from now on. The person's
@@ -303,7 +309,7 @@ const clearLocalUserIdentity = () => {
     if (localUser) {
         LocalStorage.set(LS_KEY_USER, { settings: pickDisplaySettings(localUser.settings) });
     }
-    LocalStorage.remove(LS_KEY_EXPENSE_MORE_OPTIONS);
+    clearExpenseMoreOptionsOpen();
     setTabUserId(undefined);
 };
 
@@ -382,6 +388,7 @@ const setExpenseMoreOptionsOpen = (isOpen: boolean): void => {
 
 export {
     addKeptOutboxUser,
+    clearExpenseMoreOptionsOpen,
     clearLocalUserIdentity,
     clearLocalUserRole,
     getExpenseMoreOptionsOpen,

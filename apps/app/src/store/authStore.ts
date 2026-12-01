@@ -23,6 +23,7 @@ import { getSiteOrigin } from 'helpers/env';
 import { isUnauthorizedApiError } from 'helpers/errors';
 import {
     addKeptOutboxUser,
+    clearExpenseMoreOptionsOpen,
     clearLocalUserIdentity,
     clearLocalUserRole,
     getKeptOutboxUsers,
@@ -105,6 +106,8 @@ const moveLocalUser = (nextUserId: string | null): void => {
 
     if (nextUserId !== null && settings) {
         saveLocalUser({ id: nextUserId, settings: pickDisplaySettings(settings) });
+        // KB EXP-075: the next user does not inherit the More options choice.
+        clearExpenseMoreOptionsOpen();
     } else {
         clearLocalUserIdentity();
     }
