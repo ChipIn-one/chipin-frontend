@@ -3,7 +3,7 @@
 // plugin serves it at `/favicon.svg` in dev and emits it to the `dist` root in a build (where the
 // Workbox `globPatterns` precache it). `<meta name="theme-color">` is injected from `BRAND_COLORS`
 // into the SPA shell `index.html` (spec 05 §6), so the HTML and the Vite config hold no colour
-// literal.
+// literal: one per colour scheme, the light and the dark page (#1092).
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename } from 'node:path';
@@ -14,7 +14,7 @@ import type { HtmlTagDescriptor, Plugin } from 'vite';
 
 export const FAVICON_FILE = 'favicon.svg';
 
-/** The HTML entry that gets `<meta name="theme-color">`: the SPA shell. */
+/** The HTML entry that gets the `<meta name="theme-color">` tags: the SPA shell. */
 export const THEME_COLOR_ENTRY = 'index.html';
 
 /** The absolute path of the favicon source in the tokens package. */
@@ -22,12 +22,30 @@ export const FAVICON_SOURCE = createRequire(import.meta.url).resolve(
     `@chipin/tokens/assets/${FAVICON_FILE}`,
 );
 
-/** The `<meta name="theme-color">` of the HTML entries: the PWA theme colour of the manifest. */
-export const THEME_COLOR_META: HtmlTagDescriptor = {
-    tag: 'meta',
-    attrs: { name: 'theme-color', content: BRAND_COLORS.pwaThemeColor },
-    injectTo: 'head',
-};
+/**
+ * The `<meta name="theme-color">` tags of the HTML entries (#1092): the light page (the manifest
+ * theme colour) and the dark page, each for its `prefers-color-scheme`.
+ */
+export const THEME_COLOR_METAS: HtmlTagDescriptor[] = [
+    {
+        tag: 'meta',
+        attrs: {
+            name: 'theme-color',
+            media: '(prefers-color-scheme: light)',
+            content: BRAND_COLORS.pwaThemeColor,
+        },
+        injectTo: 'head',
+    },
+    {
+        tag: 'meta',
+        attrs: {
+            name: 'theme-color',
+            media: '(prefers-color-scheme: dark)',
+            content: BRAND_COLORS.pwaThemeColorDark,
+        },
+        injectTo: 'head',
+    },
+];
 
 export const brandPlugin = (): Plugin => ({
     name: 'chipin-brand',
@@ -49,7 +67,7 @@ export const brandPlugin = (): Plugin => ({
         });
     },
     transformIndexHtml: (_html, { filename }) =>
-        basename(filename) === THEME_COLOR_ENTRY ? [THEME_COLOR_META] : [],
+        basename(filename) === THEME_COLOR_ENTRY ? THEME_COLOR_METAS : [],
 });
 
 // Spec 05 §2 (05-3): the anti-FOUC theme script runs as the first element of `<head>` of the SPA

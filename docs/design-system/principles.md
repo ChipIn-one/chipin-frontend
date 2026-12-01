@@ -13,7 +13,8 @@ The seven principles every ChipIn screen follows. The rest of `docs/design-syste
    `variant="solid"` (the Radix default) in the accent color. Everything else is secondary
    (`soft`/`outline`) or tertiary (`ghost`). The floating "add expense" button
    ([`AddExpenseButton`](../../apps/app/src/components/AddExpenseButton.tsx)) is the only global
-   primary. Two solid buttons on one screen is a review blocker.
+   primary. Two solid buttons on one screen is a review blocker. Colour follows the same order:
+   [tokens.md §Colour hierarchy](tokens.md#colour-hierarchy-1092).
 
 4. **Clarity.** Interactive things look interactive: buttons are buttons; cards that open
    something are one link with hover and focus states

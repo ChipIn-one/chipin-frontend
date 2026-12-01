@@ -1,5 +1,5 @@
 /*
- * DS Sidebar (#1015, Comp-Nav "Sidebar, desktop 280"): card surface (T3), padding 20 / 12, rows
+ * DS Sidebar (#1015, Comp-Nav "Sidebar, desktop 280"): the nav surface (card, T3; #1092), padding 20 / 12, rows
  * 44 (`--cp-touch-target`), 12 between icon and label, control radius. Sticky beside the page and
  * as tall as the viewport inside the shell padding.
  */
@@ -15,7 +15,7 @@
     overflow-y: auto;
     padding: var(--cp-space-5) var(--cp-space-3);
     border-radius: var(--cp-radius-card);
-    background: var(--cp-surface-card);
+    background: var(--cp-nav-surface);
 }
 
 .logo {

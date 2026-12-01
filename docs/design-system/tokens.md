@@ -34,15 +34,18 @@ three media blocks (DECISIONS D36, D37).
 - **Roles** (first block): what UI code uses. Every color role references one step of a concrete
   scale (`--cp-text-primary: var(--olive-12)`). A step Radix lacks (a hover or pressed fill, a
   light coloured text that must pass on the page) is a step darkened with black:
-  `color-mix(in srgb, var(--grass-11), black 15%)` (#1034, D37), opaque steps only (an alpha
-  step would need premultiplied mixing). `color-mix()` needs Safari 16.2+, Chrome 111+,
+  `color-mix(in srgb, var(--grass-11), black 15%)` (#1034, D37), or a token darkened the same
+  way (`color-mix(in srgb, var(--cp-accent-solid), black 10%)`). A muted colour is a step mixed
+  with olive-11, the role's step first: `color-mix(in srgb, var(--green-11) 65%, var(--olive-11))`
+  (#1092). Opaque steps only (an alpha step would need premultiplied mixing). `color-mix()` needs Safari 16.2+, Chrome 111+,
   Firefox 113+: the app's floor already, as `GroupCoverSection.module.css` uses it. The Radix
   scales switch themselves on `.dark`/`.dark-theme`, so most roles are right in both modes. The
   `.dark, .dark-theme` override block holds only the tokens whose dark value is another step or
   literal (`DARK_OVERRIDES` in `tokens.test.ts`): `--cp-brand-mark-gold` (#1037) and the #1034
   roles (surfaces, fills and their states, coloured text, focus, control border, elevation,
   scrim).
-- **Component tokens** (second block): one component each (`--cp-nav-highlight*`,
+- **Component tokens** (second block): one component each (`--cp-nav-surface`, the tab bar and
+  sidebar ground; `--cp-nav-highlight*`, reserved for a future nav indicator, no consumer yet;
   `--cp-invite-glow`, `--cp-subevents-divider`, `--cp-avatar-placeholder-*`). A value equal to a role references the role
   (`--cp-subevents-divider: var(--cp-fill-secondary)`; the palette-indexed `--cp-avatar-*` roles
   are not reference targets). New ones are added by the design-phase PR that migrates their file.
@@ -127,24 +130,27 @@ unavailable dialog, takes `--cp-elevation-3`). `BREAKPOINTS` in `theme.ts` are t
 
 Values by theme (light / dark). The dark value comes from the override block where it differs.
 
-| Role                                                                   | Light                                                         | Dark                                                     |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------- |
-| `--cp-surface-page` / `--cp-surface-card`                              | olive-3 / olive-1                                             | olive-1 / olive-2                                        |
-| `--cp-accent-solid`, `-hover`, `-pressed`                              | grass-11, +10 % black, +20 % black                            | grass-9, grass-10, +15 % black                           |
-| `--cp-accent-on-solid`, `--cp-status-danger-on-solid`                  | `--cp-text-inverse` (olive-1)                                 | `--cp-text-inverse` (olive-1)                            |
-| `--cp-status-danger-solid`, `-hover`, `-pressed`                       | red-11, +10 % black, +20 % black                              | red-10, red-11, red-9                                    |
-| `--cp-fill-secondary`, `-hover`, `-pressed`                            | olive-a4, olive-a5, olive-a6                                  | olive-a4, olive-a5, olive-a6                             |
-| `--cp-fill-hover`, `-pressed` (tertiary hover/pressed)                 | olive-a2, olive-a3                                            | olive-a2, olive-a3                                       |
-| `--cp-focus-ring` (2 px, offset 2 px, inset -2 px)                     | grass-11                                                      | grass-a8                                                 |
-| `--cp-border-control`, `--cp-border-field`                             | olive-10                                                      | olive-9                                                  |
-| Coloured text: accent, success, danger, warning, info, debt owed/owing | step 11 + 15 % black                                          | step 11                                                  |
-| Badge text (`--cp-status-*-badge-text`)                                | step 12                                                       | step 11                                                  |
-| `--cp-text-muted`, `--cp-text-placeholder`                             | olive-11                                                      | olive-11                                                 |
-| `--cp-surface-inverse` (toast) with `--cp-text-inverse`                | olive-12, olive-1                                             | olive-12, olive-1                                        |
-| `--cp-fill-scrim`                                                      | olive-a9 (rgba(5, 15, 0, 0.47))                               | rgba(0, 0, 0, 0.6)                                       |
-| `--cp-elevation-1`                                                     | olive-a3/a4 (unchanged)                                       | `0 1px 2px rgba(0,0,0,.5)`                               |
-| `--cp-elevation-2` (menus, FAB)                                        | `0 6px 16px -4px rgba(0,20,0,.18), 0 2px 6px rgba(0,20,0,.1)` | `0 8px 24px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4)`   |
-| `--cp-elevation-3`                                                     | olive-a9/a10 (unchanged)                                      | `0 24px 64px rgba(0,0,0,.6), 0 8px 20px rgba(0,0,0,.45)` |
+| Role                                                        | Light                                                                                                                           | Dark                                                           |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `--cp-surface-page` / `--cp-surface-card`                   | olive-3 / olive-1                                                                                                               | olive-1 / olive-2                                              |
+| `--cp-accent-solid`, `-hover`, `-pressed` (#1092)           | grass-11 80 % + olive-11, +10 % black, +20 % black                                                                              | grass-9 80 % + olive-11, grass-10 80 % + olive-11, +15 % black |
+| `--cp-accent-text` (#1092)                                  | `--cp-accent-solid` + 15 % black (#2d6738)                                                                                      | grass-11 70 % + olive-11 (#84c890)                             |
+| `--cp-debt-owed`, `--cp-debt-owing` (#1092)                 | owed: `--cp-debt-owed-muted` (green-11 65 % + olive-11, #37785a) + 8 % black (#336f53); owing: red-11 65 % + olive-11 (#a84041) | step 11 60 % + olive-11 (#6bc999, #dfa29d)                     |
+| `--cp-nav-surface`, `--cp-nav-highlight` (reserved) (#1092) | `--cp-surface-card`, `--cp-accent-surface` (grass-3)                                                                            | `--cp-surface-card`, `--cp-accent-surface` (grass-3)           |
+| `--cp-accent-on-solid`, `--cp-status-danger-on-solid`       | `--cp-text-inverse` (olive-1)                                                                                                   | `--cp-text-inverse` (olive-1)                                  |
+| `--cp-status-danger-solid`, `-hover`, `-pressed`            | red-11, +10 % black, +20 % black                                                                                                | red-10, red-11, red-9                                          |
+| `--cp-fill-secondary`, `-hover`, `-pressed`                 | olive-a4, olive-a5, olive-a6                                                                                                    | olive-a4, olive-a5, olive-a6                                   |
+| `--cp-fill-hover`, `-pressed` (tertiary hover/pressed)      | olive-a2, olive-a3                                                                                                              | olive-a2, olive-a3                                             |
+| `--cp-focus-ring` (2 px, offset 2 px, inset -2 px)          | grass-11                                                                                                                        | grass-a8                                                       |
+| `--cp-border-control`, `--cp-border-field`                  | olive-10                                                                                                                        | olive-9                                                        |
+| Coloured text: success, danger, warning, info               | step 11 + 15 % black                                                                                                            | step 11                                                        |
+| Badge text (`--cp-status-*-badge-text`)                     | step 12                                                                                                                         | step 11                                                        |
+| `--cp-text-muted`, `--cp-text-placeholder`                  | olive-11                                                                                                                        | olive-11                                                       |
+| `--cp-surface-inverse` (toast) with `--cp-text-inverse`     | olive-12, olive-1                                                                                                               | olive-12, olive-1                                              |
+| `--cp-fill-scrim`                                           | olive-a9 (rgba(5, 15, 0, 0.47))                                                                                                 | rgba(0, 0, 0, 0.6)                                             |
+| `--cp-elevation-1`                                          | olive-a3/a4 (unchanged)                                                                                                         | `0 1px 2px rgba(0,0,0,.5)`                                     |
+| `--cp-elevation-2` (menus, FAB)                             | `0 6px 16px -4px rgba(0,20,0,.18), 0 2px 6px rgba(0,20,0,.1)`                                                                   | `0 8px 24px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4)`         |
+| `--cp-elevation-3`                                          | olive-a9/a10 (unchanged)                                                                                                        | `0 24px 64px rgba(0,0,0,.6), 0 8px 20px rgba(0,0,0,.45)`       |
 
 `--cp-brand-primary` stays grass-9. Measured WCAG ratios (`tokens.test.ts` section 5 asserts each
 pair: text 4.5:1, focus and boundaries 3:1; light page olive-3, card olive-1; dark page olive-1,
@@ -152,9 +158,9 @@ card olive-2; alpha steps composited over the surface):
 
 | Id     | Pair                                                                    | Light page | Light card | Dark page | Dark card |
 | ------ | ----------------------------------------------------------------------- | ---------- | ---------- | --------- | --------- |
-| T1     | `--cp-accent-on-solid` on `--cp-accent-solid`                           | 4.97       | 4.97       | 6.20      | 6.20      |
-| T1     | on `--cp-accent-solid-hover`                                            | 5.86       | 5.86       | 7.16      | 7.16      |
-| T1     | on `--cp-accent-solid-pressed`                                          | 6.95       | 6.95       | 4.61      | 4.61      |
+| T1     | `--cp-accent-on-solid` on `--cp-accent-solid`                           | 5.19       | 5.19       | 6.61      | 6.61      |
+| T1     | on `--cp-accent-solid-hover`                                            | 6.11       | 6.11       | 7.41      | 7.41      |
+| T1     | on `--cp-accent-solid-pressed`                                          | 7.22       | 7.22       | 4.90      | 4.90      |
 | T2     | `--cp-status-danger-on-solid` on `--cp-status-danger-solid`             | 5.11       | 5.11       | 5.63      | 5.63      |
 | T2     | on `-solid-hover`                                                       | 6.04       | 6.04       | 8.92      | 8.92      |
 | T2     | on `-solid-pressed`                                                     | 7.18       | 7.18       | 4.80      | 4.80      |
@@ -164,11 +170,15 @@ card olive-2; alpha steps composited over the surface):
 | T5b    | on `--cp-fill-secondary-pressed` (#1035)                                | 10.27      | 11.38      | 9.85      | 9.01      |
 | T9     | `--cp-focus-ring` (3:1)                                                 | 4.46       | 4.97       | 3.62      | 3.59      |
 | T10    | `--cp-border-control` / `-field` (3:1)                                  | 3.36       | 3.75       | 3.67      | 3.44      |
-| F12    | `--cp-accent-text` (tertiary, link)                                     | 5.73       | 6.38       | 9.89      | 9.29      |
-| F20    | `--cp-accent-text` on `--cp-fill-hover` (tertiary hover)                | 5.47       | 6.08       | 9.28      | 8.63      |
-| F20    | `--cp-accent-text` on `--cp-fill-pressed` (tertiary pressed)            | 5.06       | 5.62       | 8.41      | 7.74      |
-| F12    | `--cp-status-success-text`, `--cp-debt-owed`                            | 5.38       | 5.99       | 10.02     | 9.41      |
-| F12    | `--cp-status-danger-text`, `--cp-debt-owing`                            | 5.91       | 6.58       | 8.92      | 8.37      |
+| F12    | `--cp-accent-text` (tertiary, link)                                     | 5.96       | 6.64       | 9.51      | 8.93      |
+| F20    | `--cp-accent-text` on `--cp-fill-hover` (tertiary hover)                | 5.69       | 6.33       | 8.93      | 8.30      |
+| F20    | `--cp-accent-text` on `--cp-fill-pressed` (tertiary pressed)            | 5.26       | 5.85       | 8.08      | 7.44      |
+| F12    | `--cp-status-success-text`                                              | 5.38       | 5.99       | 10.02     | 9.41      |
+| F12    | `--cp-status-danger-text`                                               | 5.91       | 6.58       | 8.92      | 8.37      |
+| F12    | `--cp-debt-owed` (#1092)                                                | 5.24       | 5.83       | 9.32      | 8.75      |
+| F20    | `--cp-debt-owed` on `--cp-fill-hover` / `-pressed` (#1092, see below)   | 5.00/4.62  | 5.56/5.14  | 8.75/7.92 | 8.13/7.30 |
+| F12    | `--cp-debt-owing` (#1092)                                               | 5.34       | 5.95       | 8.75      | 8.21      |
+| F20    | `--cp-debt-owing` on `--cp-fill-hover` / `-pressed` (#1092)             | 5.10/4.72  | 5.67/5.24  | 8.21/7.44 | 7.63/6.85 |
 | F12    | `--cp-status-warning-text`                                              | 5.27       | 5.87       | 12.27     | 11.52     |
 | F12    | `--cp-status-info-text`                                                 | 5.43       | 6.05       | 8.94      | 8.39      |
 | F12    | `--cp-mode-solo-text`                                                   | 5.44       | 6.05       | 9.00      | 8.45      |
@@ -194,13 +204,54 @@ deltas (rest-hover / hover-pressed / rest-pressed):
 
 | Button                                            | Light              | Dark               |
 | ------------------------------------------------- | ------------------ | ------------------ |
-| Primary (`--cp-accent-solid*`)                    | 1.18 / 1.19 / 1.40 | 1.16 / 1.55 / 1.34 |
+| Primary (`--cp-accent-solid*`)                    | 1.18 / 1.18 / 1.39 | 1.12 / 1.51 / 1.35 |
 | Destructive (`--cp-status-danger-solid*`)         | 1.18 / 1.19 / 1.40 | 1.58 / 1.86 / 1.17 |
 | Tertiary, on page (surface, +olive-a2, +olive-a3) | 1.05 / 1.08 / 1.13 | 1.07 / 1.10 / 1.18 |
 | Tertiary, on card                                 | 1.05 / 1.08 / 1.13 | 1.08 / 1.11 / 1.20 |
 
 Dark elevation and scrim are
 `rgba(0, 0, 0, …)` only (asserted, T8).
+
+The light owed green is the approved #1092 value #37785a (`--cp-debt-owed-muted`, not for
+components) darkened 8 % with black, #336f53: the approved value passed at rest but measured
+4.39:1 / 4.06:1 over the row hover / pressed fills on the light page; darkened, every pair passes
+4.5:1 (5.00 / 4.62). Dark owed keeps the approved value.
+
+### PWA colours (#1092)
+
+`BRAND_COLORS` in `theme.ts` holds the installed app's colours, kept equal to tokens.css by
+`tokens.test.ts`: `pwaThemeColor` `#eff1ef` (the light `--cp-surface-page`, olive-3) is the
+manifest `theme_color` and the `<meta name="theme-color" media="(prefers-color-scheme: light)">`;
+`pwaThemeColorDark` `#111210` (the dark `--cp-surface-page`, olive-1) is the
+`<meta name="theme-color" media="(prefers-color-scheme: dark)">`; `pwaBackgroundColor` `#eff1ef`
+is the splash (the manifest has one value, so the splash is light in dark mode on Android). The
+meta tags are injected by `apps/app/scripts/brand-plugin.ts`. iOS uses
+`apple-mobile-web-app-status-bar-style` `default` (dark status text on the light page).
+`themeColor` and `backgroundColor` (the brand green and the base surface) are unchanged.
+
+## Colour hierarchy (#1092)
+
+Colour marks what matters most; everything else stays calm.
+
+1. **Strong, at most two per screen.** The one primary action (the FAB, or the bottom button of a
+   task: Save, the Settle up confirm) uses `--cp-accent-solid`. The key balance (the overall
+   amount on Home, `BalanceHeader` on a group or friend) uses `--cp-debt-owed` / `--cp-debt-owing`
+   at hero size. Nothing else gets a solid brand fill.
+2. **Muted: meaning, not attention.** Row amounts and their words take the muted debt colour. A
+   selected nav item, chip or row takes a tinted surface, never a solid fill: the sidebar's active
+   row is `--cp-accent-surface-subtle` with `--cp-accent-text`, a selected chip
+   `--cp-accent-surface`; the tab bar has no pill (accent icon and label only). Links and tertiary buttons take
+   `--cp-accent-text`; status badges their soft surface.
+3. **Neutral: everything else.** System bars, the top bar, the tab bar (`--cp-nav-surface`), the
+   page and cards, icons, section headers. Secondary buttons have the grey fill; avatars and
+   category tints keep their soft step 3-4 tints.
+
+Squint test: one green fill per screen. Owe and owed also differ by sign and word, never by colour
+alone.
+
+Cross-platform mapping: `--cp-accent-solid` = M3 `primary` / iOS `tint`; `--cp-nav-surface` = M3
+`surfaceContainer` / iOS bar background; `--cp-nav-highlight` is reserved for a future nav
+indicator (M3 `secondaryContainer`) and has no consumer yet; the debt colours are custom semantic roles like success and error.
 
 ### Decisions of the open questions (#1034, D37)
 
@@ -279,11 +330,12 @@ category color.
 4. Run `tokens.test.ts`. It checks: `RADIX_PALETTES` equals the imports of `radix-colors.css`, is
    the union of the three palette lists and covers every palette name used in `apps/app/src` and
    `apps/site/src`; every color token in both blocks is one step of an imported scale (not
-   `gray`) or a step darkened with black, literals only for the D23 and #1034 exceptions, no
+   `gray`), a step or token darkened with black, or a step muted with olive-11 (1-99 %, #1092), literals only for the D23 and #1034 exceptions, no
    `var(--cp-*)` that tokens.css does not declare, no duplicates; the same selector list on every block and the gutter block after the
    main blocks; component tokens only in their block, none repeating a role value; no
    `--cp-selection-*` and no jade in the roles; `BRAND_COLORS` equals the light values of
-   `--cp-brand-primary` and `--cp-surface-base`; `--cp-accent-*` and `--cp-focus-ring` use the
+   `--cp-brand-primary` and `--cp-surface-base`, its PWA colours the light and dark
+   `--cp-surface-page` (#1092); `--cp-accent-*` and `--cp-focus-ring` use the
    theme accent scale; each `PROP_COLOR` role is the scale of its `--cp-*` tokens (dark overrides
    included; `-on-solid` labels excepted); the dark block overrides only `DARK_OVERRIDES`; the
    #1034 contrast pairs and states (section 5); `TYPE_ROLES`, `CSS_TYPE_ROLES`,

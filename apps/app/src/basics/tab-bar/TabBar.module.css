@@ -1,6 +1,6 @@
 /*
  * DS TabBar (#1015, Comp-Nav "TabBar"): fixed bottom, 56 (`--cp-bar-height`) plus the home
- * indicator inset, card surface (T3), top hairline. Labels caption medium, always shown.
+ * indicator inset, the nav surface (card, T3; #1092), top hairline. Labels caption medium, always shown.
  */
 .root {
     position: fixed;
@@ -13,7 +13,7 @@
     padding-right: env(safe-area-inset-right);
     padding-bottom: env(safe-area-inset-bottom);
     padding-left: env(safe-area-inset-left);
-    background: var(--cp-surface-card);
+    background: var(--cp-nav-surface);
     box-shadow: inset 0 1px 0 var(--cp-border-default);
 }
 

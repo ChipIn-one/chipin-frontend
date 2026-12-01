@@ -6,6 +6,7 @@
 //
 // Importing this module has no side effects: only the SPA calls `initAppearance()`, before its
 // first render.
+import { BRAND_COLORS } from '@chipin/tokens/theme';
 import { create } from 'zustand';
 
 import { LS_KEY_THEME } from 'constants/localstorage';
@@ -37,7 +38,11 @@ const resolveAppearance = (preference: AppearancePreference): ResolvedAppearance
     return darkSchemeQuery()?.matches === true ? 'dark' : 'light';
 };
 
-/** Sets the `light`/`dark` class (removing the other) and `color-scheme` on `<html>`. */
+/**
+ * Sets the `light`/`dark` class (removing the other) and `color-scheme` on `<html>`, and the
+ * `content` of every `<meta name="theme-color">` to the page colour of `resolved` (#1092): the
+ * tags keep their `prefers-color-scheme` media (the first frame), but the in-app choice wins.
+ */
 export const applyAppearance = (resolved: ResolvedAppearance): void => {
     if (typeof document === 'undefined') {
         return;
@@ -47,6 +52,12 @@ export const applyAppearance = (resolved: ResolvedAppearance): void => {
     root.classList.remove(resolved === 'dark' ? 'light' : 'dark');
     root.classList.add(resolved);
     root.style.colorScheme = resolved;
+
+    const themeColor =
+        resolved === 'dark' ? BRAND_COLORS.pwaThemeColorDark : BRAND_COLORS.pwaThemeColor;
+    document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
+        meta.setAttribute('content', themeColor);
+    });
 };
 
 /**

@@ -144,7 +144,7 @@ export default defineConfig(({ command, mode }) => {
         plugins: [
             svgr(),
             react(),
-            // favicon.svg from @chipin/tokens at /favicon.svg, <meta name="theme-color"> (05-2b).
+            // favicon.svg from @chipin/tokens at /favicon.svg, <meta name="theme-color"> light/dark (05-2b, #1092).
             brandPlugin(),
             VitePWA(buildPwaOptions({ appName: pwaAppName })),
             ...(sentryUploadConfig
