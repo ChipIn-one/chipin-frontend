@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from 'basics/buttons';
 
 import { useFocusReturn, useOverlayOpen, useSwipeToDismiss } from './overlayBehavior';
+import { useBackDismiss } from './overlayHistory';
 
 import styles from './Overlay.module.css';
 
@@ -83,6 +84,9 @@ const ConfirmSheet = ({
         }
         setOpen(next);
     };
+
+    // System Back is Cancel; while pending it does nothing (OVL-001, OVL-003).
+    useBackDismiss(isOpen, () => requestOpenChange(false));
 
     const swipe = useSwipeToDismiss(panelRef, () => requestOpenChange(false), isPending);
 

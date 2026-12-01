@@ -3,6 +3,7 @@ import { Theme } from '@radix-ui/themes';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 
 import { useIsBelowSm } from './overlayBehavior';
+import { useBackDismiss } from './overlayHistory';
 import { Sheet } from './Sheet';
 
 import styles from './Menu.module.css';
@@ -86,9 +87,12 @@ const MenuSheet = ({ trigger, title, items }: MenuProps) => {
 const MenuPopover = ({ trigger, items, align = 'end' }: MenuProps) => {
     const triggerRef = useRef<HTMLButtonElement>(null);
     const select = usePendingSelect();
+    const [isOpen, setIsOpen] = useState(false);
+    // System Back closes the popover (OVL-001); the phone Sheet has its own.
+    useBackDismiss(isOpen, () => setIsOpen(false));
 
     return (
-        <DropdownMenuPrimitive.Root>
+        <DropdownMenuPrimitive.Root open={isOpen} onOpenChange={setIsOpen}>
             <DropdownMenuPrimitive.Trigger asChild ref={triggerRef}>
                 {trigger}
             </DropdownMenuPrimitive.Trigger>

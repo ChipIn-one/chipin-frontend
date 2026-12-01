@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
@@ -151,4 +151,35 @@ test('resets navigation when the parent closes the controlled dialog directly', 
             expect(screen.getByRole('heading', { name: 'Choose debt' })).toBeTruthy();
             expect(screen.queryByRole('button', { name: 'buttons.back' })).toBeNull();
         });
+});
+
+/** System Back, then every history traversal it starts (jsdom runs them in queued tasks). */
+const pressBack = () =>
+    act(async () => {
+        window.history.back();
+        for (let tick = 0; tick < 10; tick += 1) {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        }
+    });
+
+test('OVL-002 system Back on an inner step goes one step back; on the first step it closes', async () => {
+    const user = userEvent.setup();
+    render(<ModalRouterHarness />);
+    const pageUrl = window.location.href;
+
+    await user.click(screen.getByRole('button', { name: OPEN_FLOW }));
+    await user.click(screen.getByRole('button', { name: SELECT_DEBT }));
+    await user.click(screen.getByRole('button', { name: REVIEW_PAYMENT }));
+    expect(screen.getByRole('heading', { name: 'Review payment' })).toBeTruthy();
+
+    await pressBack();
+    expect(screen.getByRole('heading', { name: 'Record payment' })).toBeTruthy();
+
+    await pressBack();
+    expect(screen.getByRole('heading', { name: 'Choose debt' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'buttons.back' })).toBeNull();
+
+    await pressBack();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.href).toBe(pageUrl);
 });

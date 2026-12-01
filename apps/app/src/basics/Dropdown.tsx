@@ -2,6 +2,8 @@ import { type ReactNode, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { DropdownMenu, Flex, Text } from '@radix-ui/themes';
 
+import { useBackDismiss } from 'basics/overlays';
+
 import styles from './Dropdown.module.css';
 
 type ContentProps = React.ComponentProps<typeof DropdownMenu.Content>;
@@ -59,6 +61,9 @@ const Dropdown = ({
     align,
 }: Props) => {
     const [internalValue, setInternalValue] = useState(defaultValue ?? '');
+    const [isOpen, setIsOpen] = useState(false);
+    // System Back closes the open menu (OVL-001).
+    useBackDismiss(isOpen, () => setIsOpen(false));
 
     const isSelectable =
         value !== undefined || defaultValue !== undefined || onValueChange !== undefined;
@@ -141,7 +146,7 @@ const Dropdown = ({
     };
 
     return (
-        <DropdownMenu.Root>
+        <DropdownMenu.Root open={isOpen} onOpenChange={setIsOpen}>
             <DropdownMenu.Trigger>{trigger}</DropdownMenu.Trigger>
             <DropdownMenu.Content side={side} align={align}>
                 {renderContent()}
