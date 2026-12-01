@@ -2,11 +2,11 @@ import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
 
-import type { AppEvent } from 'api/activity.types';
 import type { BalanceEntry } from 'api/chipin.raw.types';
-import type { ActivityFeedItem } from 'api/chipin.types';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
+import type { ActivityEvent, ActivityPreview } from 'entities/activity';
 import { getActivityPreviewEvents } from 'helpers/activityEvent';
+import { currencyCode, fromUnits } from 'shared/money';
 import { getOrThrow } from 'test/getOrThrow';
 
 import { ActivityEventsList } from './ActivityEventsList';
@@ -27,7 +27,7 @@ vi.mock('../activity-event', () => ({
         event,
         parentActivityId,
     }: {
-        event: AppEvent;
+        event: ActivityEvent;
         parentActivityId?: string;
     }) => (
         <div data-testid="activity-card" data-parent-id={parentActivityId}>
@@ -37,7 +37,13 @@ vi.mock('../activity-event', () => ({
 }));
 
 vi.mock('../ActivityDateDivider', () => ({
-    default: ({ createdAt, summary }: { createdAt: number; summary: BalanceEntry[] }) => (
+    ActivityDateDivider: ({
+        createdAt,
+        summary,
+    }: {
+        createdAt: number;
+        summary: BalanceEntry[];
+    }) => (
         <div data-testid="activity-divider" data-created-at={createdAt}>
             {JSON.stringify(summary)}
         </div>
@@ -47,6 +53,8 @@ vi.mock('../ActivityDateDivider', () => ({
 const DAY_A = 1785328628;
 const DAY_B = DAY_A + 3 * 86400;
 
+const usd = (whole: number) => fromUnits(BigInt(whole) * 10_000n, currencyCode('USD'));
+
 const expense = (
     id: string,
     amount: number,
@@ -54,7 +62,7 @@ const expense = (
     action:
         | typeof ACTIVITY_ACTIONS.EXPENSE_CREATED
         | typeof ACTIVITY_ACTIONS.EXPENSE_UPDATED = ACTIVITY_ACTIONS.EXPENSE_CREATED,
-): AppEvent => ({
+): ActivityEvent => ({
     id,
     seq: 1,
     domain: 'LEDGER',
@@ -66,11 +74,10 @@ const expense = (
     metadata: {
         type: 'expense',
         entryId: id,
-        amount,
-        currency: 'USD',
+        amount: usd(amount),
         payerId: 'friend',
         payerDisplayName: 'Friend',
-        shares: [{ userId: 'me', shareAmount: amount, currency: 'USD', displayName: 'Me' }],
+        shares: [{ userId: 'me', shareAmount: usd(amount), displayName: 'Me' }],
     },
     createdAt,
     parentActivityId: null,
@@ -80,13 +87,13 @@ test('ACT-021 groups by parent date and displays latest edited expense with orig
     const original = expense('original-parent', 6000);
     const changed = expense('edited-child', 6000, DAY_B, ACTIVITY_ACTIONS.EXPENSE_UPDATED);
     const other = expense('other-parent', 1000);
-    const items: ActivityFeedItem[] = [
+    const items: ActivityPreview[] = [
         { parent: original, lastEvent: changed },
         { parent: other, lastEvent: other },
     ];
 
     render(
-        <ActivityEventsList events={getActivityPreviewEvents(items)} isShowSummary isNavigable />,
+        <ActivityEventsList previews={getActivityPreviewEvents(items)} isShowSummary isNavigable />,
     );
 
     expect(screen.getAllByTestId('activity-divider')).toHaveLength(1);
@@ -105,7 +112,7 @@ test('ACT-023 renders each logical preview once across duplicate page entries', 
         { parent: two, lastEvent: two },
         { parent: two, lastEvent: two },
     ]);
-    render(<ActivityEventsList events={items} isShowSummary />);
+    render(<ActivityEventsList previews={items} isShowSummary />);
 
     expect(screen.getAllByTestId('activity-card')).toHaveLength(2);
     expect(screen.getByTestId('activity-divider').textContent).toContain('"netBalance":-5');
@@ -115,7 +122,7 @@ test('ACT-020 still renders individual flat activity events on their own dates',
     const original = expense('flat-original', 10);
     const edit = expense('flat-edit', 20, DAY_B, ACTIVITY_ACTIONS.EXPENSE_UPDATED);
 
-    render(<ActivityEventsList events={[original, edit]} isFullActivityFeed />);
+    render(<ActivityEventsList log={[original, edit]} isFullActivityFeed />);
 
     expect(screen.getAllByTestId('activity-card')).toHaveLength(2);
     expect(screen.getAllByTestId('activity-divider')).toHaveLength(2);
@@ -135,12 +142,12 @@ test('ACT-022/023 keeps pagination controls mounted after an all-reversed previe
         ...created,
         id: 'reversed-child',
         action: ACTIVITY_ACTIONS.EXPENSE_REVERSED,
-    } satisfies AppEvent;
+    } satisfies ActivityEvent;
     const items = getActivityPreviewEvents([{ parent: created, lastEvent: reversed }]);
 
     expect(items).toHaveLength(0);
     render(
-        <ActivityEventsList events={items} emptyState={<div data-testid="empty-preview-state" />}>
+        <ActivityEventsList previews={items} emptyState={<div data-testid="empty-preview-state" />}>
             <div data-testid="pagination-sentinel" />
         </ActivityEventsList>,
     );

@@ -13,4 +13,4 @@ const GroupInviteActionRows = ({ group }: Props) => {
     return <InviteActionRows invite={invite} />;
 };
 
-export default GroupInviteActionRows;
+export { GroupInviteActionRows };

@@ -3,13 +3,13 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group as LegacyGroup } from 'api/chipin.types';
-import { type Group, groupsKeys, groupsListQueryOptions } from 'entities/groups';
+import { type Group, groupsKeys, groupsListQueryOptions, startGroupRefresh } from 'entities/groups';
 import { testGroup, wireGroup } from 'test/groupFixtures';
 import { cachedGroupsList, groupsListData } from 'test/groupsList';
 import { setupMswServer } from 'test/mswServer';
 import { mountUserDashboardCache, type UserDashboardCache } from 'test/userDashboardCache';
 
-import { getCachedGroups, invalidateGroup, loadGroupsListForSession } from './groupsList';
+import { getCachedGroups, loadGroupsListForSession } from './groupsList';
 
 const server = setupMswServer();
 
@@ -177,7 +177,7 @@ test('a changed group is read again on any page: no group page needed, its list 
     seedActivity(2);
 
     // No observer of the detail (the dashboard, the friends page).
-    await invalidateGroup('a');
+    await startGroupRefresh(userCache.client, 'a');
 
     await vi.waitFor(() => {
         expect(userCache.client.getQueryData(detailKey)).toEqual(group('a', 'New balances'));
@@ -194,7 +194,7 @@ test('a failed read after a change keeps the list and never rejects', async () =
     server.use(http.get('*/groups/a', () => HttpResponse.json({}, { status: 500 })));
     seed([group('a')], Date.now() - 1_000);
 
-    await expect(invalidateGroup('a')).resolves.toBeUndefined();
+    await expect(startGroupRefresh(userCache.client, 'a')).resolves.toBeUndefined();
     expect(listed()).toEqual([group('a')]);
 });
 
@@ -217,7 +217,7 @@ test('offline after a write, the refresh settles without waiting for the detail 
     onlineManager.setOnline(false);
 
     // The write's loading flag waits for this, not for the detail read.
-    await expect(invalidateGroup('a')).resolves.toBeUndefined();
+    await expect(startGroupRefresh(userCache.client, 'a')).resolves.toBeUndefined();
     expect(userCache.client.getQueryState(detailKey)?.fetchStatus).not.toBe('idle');
 
     onlineManager.setOnline(true);

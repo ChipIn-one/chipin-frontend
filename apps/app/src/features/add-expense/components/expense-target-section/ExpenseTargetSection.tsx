@@ -12,7 +12,7 @@ import { ExpensePayerCombobox } from '../expense-payer-combobox/ExpensePayerComb
 import { ExpenseSplitSheet } from '../expense-split-sheet/ExpenseSplitSheet';
 
 import { ExpenseGroupCombobox } from './components/expense-group-combobox/ExpenseGroupCombobox';
-import ExpenseScopeContext from './components/expense-scope-context/ExpenseScopeContext';
+import { ExpenseScopeContext } from './components/expense-scope-context/ExpenseScopeContext';
 
 interface Props {
     /**

@@ -2,23 +2,20 @@ import { Fragment, type ReactNode, useMemo } from 'react';
 import { Flex } from '@radix-ui/themes';
 
 import type { ActivityEvent as DomainActivityEvent, ActivityPreview } from 'entities/activity';
-import type { ActivityListItem } from 'helpers/activityEvent';
 import { getActivityDateKey } from 'helpers/time';
 import { useSelfUser } from 'hooks/useSelfUser';
 
 import { NoActivityEmptyState } from 'basics/empty-states';
 
-import { eventRows, legacyActivityRows, previewRows, selectors } from '../../internal';
+import { eventRows, previewRows, selectors } from '../../internal';
 import { ActivityEvent, FullActivityFeedContext } from '../activity-event';
-import ActivityDateDivider from '../ActivityDateDivider';
+import { ActivityDateDivider } from '../ActivityDateDivider';
 
 // One source: the domain previews of the dashboard and group feeds, or the domain events of a flat
-// log (the Activity page, the expense history). The legacy `events` source has no production
-// caller since 12c (see `legacyActivityRows`).
+// log (the Activity page, the expense history).
 type Source =
-    | { previews: readonly ActivityPreview[]; log?: never; events?: never }
-    | { log: readonly DomainActivityEvent[]; previews?: never; events?: never }
-    | { events: readonly ActivityListItem[]; previews?: never; log?: never };
+    | { previews: readonly ActivityPreview[]; log?: never }
+    | { log: readonly DomainActivityEvent[]; previews?: never };
 
 type Props = Source & {
     emptyState?: ReactNode;
@@ -31,7 +28,6 @@ type Props = Source & {
 const ActivityEventsList = ({
     previews,
     log,
-    events,
     emptyState = <NoActivityEmptyState />,
     children,
     isShowSummary = false,
@@ -43,8 +39,8 @@ const ActivityEventsList = ({
         if (previews) {
             return previewRows(previews);
         }
-        return log ? eventRows(log) : legacyActivityRows(events ?? []);
-    }, [events, log, previews]);
+        return eventRows(log ?? []);
+    }, [log, previews]);
     const dailyExpenseSummaries = useMemo(
         () => (isShowSummary ? selectors.getDailyExpenseSummary(rows, userId) : {}),
         [rows, isShowSummary, userId],

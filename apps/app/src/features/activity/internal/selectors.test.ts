@@ -1,19 +1,37 @@
 import { expect, test } from 'vitest';
 
-import type { AppEvent } from 'api/activity.types';
-import type { ActivityFeedItem } from 'api/chipin.types';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
-import { type ActivityListItem, getActivityPreviewEvents } from 'helpers/activityEvent';
+import type { ActivityEvent, ActivityPreview } from 'entities/activity';
+import { getActivityPreviewEvents } from 'helpers/activityEvent';
 import { getActivityDateKey } from 'helpers/time';
+import { currencyCode, fromUnits, LEDGER_SCALE, type Money } from 'shared/money';
 import { domainPreview } from 'test/activityFixtures';
 
-import { eventRows, legacyActivityRows, previewRows } from './rows';
+import { eventRows, previewRows } from './rows';
 import { getDailyExpenseSummary as summarizeRows } from './selectors';
 
-// The legacy feed (the expense history) reaches the summary through the legacy rows
-// (`ActivityEventsList`).
-const getDailyExpenseSummary = (items: readonly ActivityListItem[], userId?: string) =>
-    summarizeRows(legacyActivityRows(items), userId);
+// A list of previews (the dashboard and group feeds) or of flat events (the expense history), as
+// `ActivityEventsList` turns them into rows.
+const isPreview = (item: ActivityEvent | ActivityPreview): item is ActivityPreview =>
+    'lastEvent' in item;
+const getDailyExpenseSummary = (
+    items: readonly ActivityPreview[] | readonly ActivityEvent[],
+    userId?: string,
+) => {
+    const previews = items.filter(isPreview);
+    if (previews.length > 0 && previews.length < items.length) {
+        throw new Error('A list is previews or flat events, never both.');
+    }
+    const rows =
+        previews.length > 0
+            ? previewRows(previews)
+            : eventRows(items.filter((item): item is ActivityEvent => !isPreview(item)));
+
+    return summarizeRows(rows, userId);
+};
+
+const money = (amount: number, currency: string): Money =>
+    fromUnits(BigInt(Math.round(amount * 10 ** LEDGER_SCALE)), currencyCode(currency));
 
 const CURRENT_USER_ID = 'current-user';
 const CREATED_AT = 1_785_328_628;
@@ -27,6 +45,7 @@ const createExpenseEvent = ({
     currency = 'USD',
     groupId = null,
     createdAt = CREATED_AT,
+    seq = 1,
 }: {
     id: string;
     amount: number;
@@ -39,9 +58,10 @@ const createExpenseEvent = ({
     currency?: string;
     groupId?: string | null;
     createdAt?: number;
-}): AppEvent => ({
+    seq?: number;
+}): ActivityEvent => ({
     id,
-    seq: 1,
+    seq,
     domain: 'LEDGER',
     action,
     actorUserId: payerId,
@@ -58,16 +78,14 @@ const createExpenseEvent = ({
         groupId,
         groupName: groupId ? 'Shared group' : null,
         description: null,
-        amount,
-        currency,
+        amount: money(amount, currency),
         payerId,
         payerDisplayName: 'Misha',
         shares: [
             {
                 userId: CURRENT_USER_ID,
                 displayName: 'Misha',
-                shareAmount,
-                currency,
+                shareAmount: money(shareAmount, currency),
             },
         ],
     },
@@ -137,7 +155,10 @@ test('ignores reversed expenses and returns no summaries without a user', () => 
     expect(getDailyExpenseSummary(events)).toEqual({});
 });
 
-const createPreview = (parent: AppEvent, lastEvent: AppEvent = parent): ActivityFeedItem => ({
+const createPreview = (
+    parent: ActivityEvent,
+    lastEvent: ActivityEvent = parent,
+): ActivityPreview => ({
     parent,
     lastEvent,
 });
@@ -205,16 +226,13 @@ test('ACT-021 uses original activity date rather than later edit or expense busi
         metadata: {
             type: 'expense',
             entryId: 'later-edit',
-            amount: 75,
-            currency: 'USD',
+            amount: money(75, 'USD'),
             payerId: 'friend',
             payerDisplayName: 'Friend',
             date: editDate + 86400,
-            shares: [
-                { userId: CURRENT_USER_ID, displayName: 'Me', shareAmount: 75, currency: 'USD' },
-            ],
+            shares: [{ userId: CURRENT_USER_ID, displayName: 'Me', shareAmount: money(75, 'USD') }],
         },
-    } satisfies AppEvent;
+    } satisfies ActivityEvent;
 
     expect(
         getDailyExpenseSummary([createPreview(parent, withBusinessDate)], CURRENT_USER_ID),
@@ -307,7 +325,7 @@ test('ACT-022 excludes reversed preview chains and keeps settlements out of expe
         id: 'settlement',
         action: ACTIVITY_ACTIONS.SETTLEMENT_CREATED,
         metadata: null,
-    } satisfies AppEvent;
+    } satisfies ActivityEvent;
 
     const previews = getActivityPreviewEvents([
         createPreview(parent, reversal),
@@ -327,7 +345,7 @@ test('ACT-007 handles missing metadata and missing shares without inventing debt
     const missingMetadata = {
         ...expense,
         metadata: null,
-    } satisfies AppEvent;
+    } satisfies ActivityEvent;
     if (expense.action !== ACTIVITY_ACTIONS.EXPENSE_CREATED || !expense.metadata) {
         throw new Error('Test requires a created expense with metadata');
     }
@@ -338,13 +356,12 @@ test('ACT-007 handles missing metadata and missing shares without inventing debt
         metadata: {
             type: 'expense',
             entryId: 'no-shares',
-            amount: 100,
-            currency: 'USD',
+            amount: money(100, 'USD'),
             payerId: 'friend',
             payerDisplayName: 'Friend',
             shares: undefined,
         },
-    } satisfies AppEvent;
+    } satisfies ActivityEvent;
 
     expect(
         getDailyExpenseSummary(
@@ -469,7 +486,7 @@ test('ACT-007 does not count a missing edited payer share snapshot as full money
     const missingShares = {
         ...updated,
         metadata: { ...updated.metadata, shares: undefined },
-    } satisfies AppEvent;
+    } satisfies ActivityEvent;
     const unchangedDebt = createExpenseEvent({
         id: 'unchanged-debt',
         amount: 1000,
@@ -500,8 +517,8 @@ test('ACT-022 removes a previously loaded debt when an overlapping page returns 
         payerId: 'friend',
         shareAmount: 6000,
         action: ACTIVITY_ACTIONS.EXPENSE_REVERSED,
+        seq: parent.seq + 1,
     });
-    reversal.seq = parent.seq + 1;
     const unaffected = createExpenseEvent({
         id: 'unaffected-debt',
         amount: 1000,

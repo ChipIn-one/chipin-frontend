@@ -11,7 +11,7 @@ import { currencyCode, fromUnits, type Money } from 'shared/money';
 import { getOrThrow } from 'test/getOrThrow';
 import { seedSelfUser } from 'test/selfUserSeed';
 
-import SettleUpModal from './SettleUpModal';
+import { SettleUpModal } from './SettleUpModal';
 
 // The settle-up primary with a valid amount: "Record <amount>" (owner Q5, #1010).
 const RECORD_AMOUNT = /^friends:settleUp\.recordAmount:/;

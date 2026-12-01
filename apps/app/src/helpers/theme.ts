@@ -1,5 +1,3 @@
-import type { ThemeName } from 'api/chipin.types';
-
 import { getLocalUser } from './localStorage';
 
 // On public pages the last account's saved theme overrides the device setting.
@@ -16,4 +14,3 @@ const isPreferredPublicThemeDark = (systemIsDark: boolean): boolean => {
 };
 
 export { isPreferredPublicThemeDark };
-export type { ThemeName };

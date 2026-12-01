@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 
-import type { Group } from 'api/chipin.types';
 import { getOrThrow } from 'test/getOrThrow';
 
 import { hasGroupExpenseTarget, isGroupExpenseTarget } from './expenseTargets';
@@ -34,7 +33,7 @@ const group = {
         items: [],
         nextCursor: null,
     },
-} satisfies Group;
+};
 
 test('EXP-060 excludes a one-member group from expense targets', () => {
     expect(isGroupExpenseTarget(group)).toBe(false);

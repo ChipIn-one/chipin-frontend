@@ -19,4 +19,4 @@ const ActivitySidebar = ({ activeFilter, onFilterChange }: Props) => {
     );
 };
 
-export default ActivitySidebar;
+export { ActivitySidebar };

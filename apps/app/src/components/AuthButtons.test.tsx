@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -83,6 +83,30 @@ describe('AUTH-079 normal browser', () => {
 
         await user.click(button);
         expect(assign).toHaveBeenCalledOnce();
+    });
+
+    test.each([
+        ['a bfcache restore (persisted pageshow) frees the button', true, 'false', 2],
+        ['a fresh pageshow keeps the button busy', false, 'true', 1],
+    ])('#1138 %s', async (_name, persisted, busy, assignCalls) => {
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        renderAuthButtons();
+        const button = screen.getByRole<HTMLButtonElement>('button', { name: GOOGLE });
+
+        const user = userEvent.setup();
+        await user.click(button);
+        expect(button.getAttribute('aria-busy')).toBe('true');
+
+        act(() => {
+            window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+        });
+
+        expect(button.getAttribute('aria-busy') ?? 'false').toBe(busy);
+        expect(button.getAttribute('aria-disabled') ?? 'false').toBe(busy);
+        // Tappable again only after a restore: a second tap starts the sign-in once more.
+        await user.click(button);
+        expect(assign).toHaveBeenCalledTimes(assignCalls);
     });
 
     test('#710 flag on: Continue with email sits under Google as a secondary button', async () => {
