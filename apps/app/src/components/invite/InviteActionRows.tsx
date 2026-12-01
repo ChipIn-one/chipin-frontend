@@ -8,7 +8,7 @@ import type { UseInviteResult } from 'hooks/pwaHooks';
 
 import { List, ListRow } from 'basics/list';
 
-import InviteQRModal from './InviteQRModal';
+import { InviteQRModal } from './InviteQRModal';
 
 interface Props {
     invite: UseInviteResult;

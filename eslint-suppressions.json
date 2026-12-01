@@ -1,9 +1,4 @@
 {
-  "apps/app/contract-tests/support/http.ts": {
-    "@typescript-eslint/no-unsafe-return": {
-      "count": 1
-    }
-  },
   "apps/app/pwa.config.test.ts": {
     "no-restricted-syntax": {
       "count": 2
@@ -19,72 +14,14 @@
       "count": 1
     }
   },
-  "apps/app/src/basics/buttons/CopyButton.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/invite-onboarding/InviteOnboarding.tsx": {
     "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/invite/InviteQRModal.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/settle-up-modal/SettleUpModal.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/components/modals/settle-up-modal/components/DebtSelectionStep.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/features/activity/ActivitySidebar.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/features/activity/components/ActivityDateDivider.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/features/activity/components/event-expense/components/expense-icon/ExpenseIcon.tsx": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    }
-  },
-  "apps/app/src/features/activity/components/event-expense/components/expense-icon/helpers.ts": {
-    "@typescript-eslint/no-unsafe-assignment": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unsafe-member-access": {
-      "count": 2
-    }
-  },
-  "apps/app/src/features/add-expense/components/expense-details-section/ExpenseDetailsSection.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/features/add-expense/components/expense-target-section/components/expense-scope-context/ExpenseScopeContext.tsx": {
-    "import-x/no-default-export": {
       "count": 1
     }
   },
   "apps/app/src/helpers/activityEvent.test.ts": {
     "boundaries/dependencies": {
       "count": 1
-    }
-  },
-  "apps/app/src/helpers/activityEvent.ts": {
-    "boundaries/dependencies": {
-      "count": 2
     }
   },
   "apps/app/src/helpers/authSession.test.ts": {
@@ -97,21 +34,6 @@
       "count": 3
     }
   },
-  "apps/app/src/helpers/currencies.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "apps/app/src/helpers/expenseTargets.test.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "apps/app/src/helpers/localStorage.test.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "apps/app/src/helpers/localStorage.ts": {
     "boundaries/dependencies": {
       "count": 1
@@ -122,16 +44,6 @@
       "count": 3
     }
   },
-  "apps/app/src/helpers/theme.test.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "apps/app/src/helpers/theme.ts": {
-    "boundaries/dependencies": {
-      "count": 1
-    }
-  },
   "apps/app/src/i18n/index.ts": {
     "boundaries/dependencies": {
       "count": 1
@@ -139,21 +51,6 @@
   },
   "apps/app/src/pages/GlobalHooks.test.tsx": {
     "boundaries/dependencies": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/group-page/components/GroupInviteActionRows.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/pages/group-page/components/GroupInviteEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/root.tsx": {
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     }
   }

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-import type { UserSettings } from 'api/chipin.types';
 import {
     LS_KEY_AUTH_SESSION_HINT,
     LS_KEY_EXPENSE_MORE_OPTIONS,
@@ -15,6 +14,7 @@ import {
     getTabUserId,
     hasAuthSessionHint,
     LocalStorage,
+    type LocalUser,
     pickDisplaySettings,
     resetTabUserId,
     saveLocalUser,
@@ -110,7 +110,7 @@ describe('clearLocalUserRole', () => {
         soloModeByDefault: false,
         saveGroupExpensesToSolo: false,
         sex: 'male',
-    } satisfies UserSettings;
+    } satisfies LocalUser['settings'];
 
     beforeEach(() => {
         vi.unstubAllGlobals();
@@ -153,7 +153,7 @@ describe('clearLocalUserIdentity (sign-out, invariant 12)', () => {
         soloModeByDefault: true,
         saveGroupExpensesToSolo: true,
         sex: 'female',
-    } satisfies UserSettings;
+    } satisfies LocalUser['settings'];
 
     beforeEach(() => {
         vi.unstubAllGlobals();
@@ -216,7 +216,7 @@ describe('getLocalUser (LocalUserSchema)', () => {
         soloModeByDefault: false,
         saveGroupExpensesToSolo: false,
         sex: 'female',
-    } satisfies UserSettings;
+    } satisfies LocalUser['settings'];
 
     beforeEach(() => {
         vi.unstubAllGlobals();
@@ -279,7 +279,7 @@ describe('getLocalUser (LocalUserSchema)', () => {
     });
 });
 
-const SETTINGS_FOR_MORE_OPTIONS: UserSettings = {
+const SETTINGS_FOR_MORE_OPTIONS: LocalUser['settings'] = {
     defaultCurrency: 'USD',
     defaultCategory: 'food',
     timeFormat: '24h',

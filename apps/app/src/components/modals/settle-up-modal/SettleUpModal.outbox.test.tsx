@@ -14,7 +14,7 @@ import { useOutboxSheetStore } from 'store/outboxSheetStore';
 import { groupBalances } from 'test/groupFixtures';
 import { seedSelfUser } from 'test/selfUserSeed';
 
-import SettleUpModal from './SettleUpModal';
+import { SettleUpModal } from './SettleUpModal';
 
 import 'i18n/index';
 

@@ -61,4 +61,4 @@ const ExpenseScopeContext = () => {
     );
 };
 
-export default ExpenseScopeContext;
+export { ExpenseScopeContext };

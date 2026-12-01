@@ -55,4 +55,4 @@ const DebtSelectionStep = ({
     );
 };
 
-export default DebtSelectionStep;
+export { DebtSelectionStep };

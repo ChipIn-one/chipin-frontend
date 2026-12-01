@@ -1,6 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
 
-import type { ThemeName } from 'api/chipin.types';
 import { LS_KEY_USER } from 'constants/localstorage';
 import { getLocalUser, LocalStorage } from 'helpers/localStorage';
 
@@ -21,7 +20,6 @@ test.each([
     ['system', true, true],
     ['system', false, false],
 ] as const)('cached theme %s and OS dark=%s resolves to %s', (theme, systemDark, expected) => {
-    const cachedTheme: ThemeName = theme;
     LocalStorage.set(LS_KEY_USER, {
         role: 'USER',
         settings: {
@@ -29,7 +27,7 @@ test.each([
             defaultCategory: 'food',
             timeFormat: '24h',
             language: 'ru',
-            theme: cachedTheme,
+            theme,
             simplifyDebts: true,
             skipCategory: false,
             soloModeByDefault: false,

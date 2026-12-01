@@ -151,8 +151,9 @@ const GroupPage = () => {
         }
     }, [detail.isDenied, groupId, routeGroup, setLastGroupId]);
 
-    // TODO(04): the route's errorElement (spec 04 §2.5) once the data router lands; until then
-    // a missing id or a denied (403/404) detail shows this state, and the list drops a denied group.
+    // A missing id or a denied (403/404) detail shows this group state, not the route's
+    // errorElement (spec 04 §2.5): it keeps the group copy and the way out of #926, and the list
+    // drops a denied group.
     if (!groupId || detail.isDenied) {
         return <GroupNotFound />;
     }

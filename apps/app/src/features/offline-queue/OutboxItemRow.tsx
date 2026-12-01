@@ -148,7 +148,7 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
                         {t('outbox.yourShare')} <MoneyText money={item.share} />
                     </Text>
                 )}
-                {/* TODO(03-16a part B, deferred): "Create as a new expense" for a failed
+                {/* TODO(ChipIn-one/chipin-frontend#1140): "Create as a new expense" for a failed
                     `deletedRemotely` edit (§2.5) needs the edit form prefilled from the cached entry
                     and the patch; until then the row offers Retry and Cancel only. */}
                 {(failed?.isRetrying || item.canCancel || failed?.canRetry) && (

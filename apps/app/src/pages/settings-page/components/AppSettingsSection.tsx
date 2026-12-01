@@ -3,11 +3,11 @@ import { Box, Code, Flex, Text } from '@radix-ui/themes';
 import { type LucideIcon, MonitorIcon, MoonIcon, RefreshCwIcon, SunIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import type { ThemeName } from 'api/chipin.types';
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { APP_VERSION } from 'constants/version';
 import { userTheme } from 'entities/users';
 import { updateServiceWorker } from 'helpers/appUpdate';
-import type { ThemeName } from 'helpers/theme';
 import { useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 import { usePwaStore } from 'store/pwaStore';

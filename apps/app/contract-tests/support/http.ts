@@ -104,7 +104,8 @@ const readJsonResponse = (response: Response, requestDescription: string): Promi
     return response.text().then(
         text => {
             try {
-                return JSON.parse(text);
+                const parsed: unknown = JSON.parse(text);
+                return parsed;
             } catch {
                 throw new ContractRequestError(
                     `Contract request ${requestDescription} returned invalid JSON`,

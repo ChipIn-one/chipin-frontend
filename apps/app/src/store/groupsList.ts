@@ -1,14 +1,8 @@
 // The group queries seen from the legacy stores (spec 03 §6 row 4): the session start loads the
-// list on the tab user's QueryClient, the ledger write hooks keep a group's detail and its
-// activity correct after their writes, and the expense editor reads the cached groups. Never the
-// reverse direction. The group writes are `entities/groups` mutations (03-11).
-import {
-    flattenGroupsList,
-    type Group,
-    groupsKeys,
-    type GroupsListData,
-    startGroupRefresh,
-} from 'entities/groups';
+// list on the tab user's QueryClient and the expense editor reads the cached groups. Never the
+// reverse direction. The ledger write hooks refresh a changed group with `startGroupRefresh` on
+// the write's own client. The group writes are `entities/groups` mutations (03-11).
+import { flattenGroupsList, type Group, groupsKeys, type GroupsListData } from 'entities/groups';
 
 import { tabUserClient } from './sessionUser';
 
@@ -33,18 +27,4 @@ export const getCachedGroups = (): Group[] | undefined => {
     const data = tabUserClient()?.getQueryData<GroupsListData>(listKey);
 
     return data ? flattenGroupsList(data) : undefined;
-};
-
-/**
- * After a legacy change of a group (an expense, a settlement), on any page: its detail is read
- * again, its activity loads again and the list reloads (`startGroupRefresh`). Settles once the
- * activity has, not waiting for the detail read or the list: offline they wait for the reconnect,
- * and the write's loading flag waits for this. Never rejects.
- */
-// TODO: the ledger write hooks (`hooks/useLedgerMutations.ts`) call `startGroupRefresh` on the
-// write's own client instead (the activity store that also used it went with 03-12).
-export const invalidateGroup = (groupId: string): Promise<void> => {
-    const client = tabUserClient();
-
-    return client ? startGroupRefresh(client, groupId) : Promise.resolve();
 };

@@ -10,4 +10,4 @@ const ExpenseDetailsSection = () => (
     </Grid>
 );
 
-export default ExpenseDetailsSection;
+export { ExpenseDetailsSection };

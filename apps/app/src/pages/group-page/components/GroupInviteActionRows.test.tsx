@@ -5,7 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
 
-import GroupInviteActionRows from './GroupInviteActionRows';
+import { GroupInviteActionRows } from './GroupInviteActionRows';
 
 const mocks = vi.hoisted(() => ({
     onShare: vi.fn(() => Promise.resolve()),

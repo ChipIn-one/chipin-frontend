@@ -9,9 +9,9 @@
 import { BRAND_COLORS } from '@chipin/tokens/theme';
 import { create } from 'zustand';
 
+import type { ThemeName } from 'api/chipin.types';
 import { LS_KEY_THEME } from 'constants/localstorage';
 import { LocalStorage } from 'helpers/localStorage';
-import type { ThemeName } from 'helpers/theme';
 
 export type AppearancePreference = ThemeName;
 export type ResolvedAppearance = 'light' | 'dark';

@@ -22,9 +22,9 @@ import { useAuthStore } from 'store/authStore';
  * cached `LocalUser`. Without a cached profile it does not wait for one: the Solo guard still
  * checks the access on `/solo`.
  *
- * TODO(03-9): unlike `PublicHomeGuard`, it does not wait for the self user when nothing is cached
- * (a first visit falls back to the dashboard). Revisit with `ensureQueryData` of 03-9 before Solo is
- * released (`IS_SOLO_MODE_RELEASED`).
+ * TODO(ChipIn-one/chipin-frontend#145): unlike `PublicHomeGuard`, it does not wait for the self
+ * user when nothing is cached (a first visit falls back to the dashboard). Revisit with
+ * `ensureQueryData` before Solo is released (`IS_SOLO_MODE_RELEASED`).
  */
 const homeLoader =
     (queryClient: QueryClient) =>
