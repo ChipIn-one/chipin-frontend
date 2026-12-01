@@ -11,8 +11,11 @@ export class ApiError extends Error {
     readonly status: number;
     readonly code: string | undefined;
     readonly details: Record<string, unknown> | undefined;
-    /** Only for a 409 `LEDGER.VERSION_CONFLICT`: the body's `current`. */
-    // TODO(ChipIn-one/chipin-backend#199): parse with the zod `LedgerConflictResponseSchema` (BE-03-1).
+    /**
+     * Only for a 409 `LEDGER.VERSION_CONFLICT`: the body's `current`. It stays `unknown` here
+     * (`shared` cannot import entities) and is parsed by `readLedgerEntry` where it is used
+     * (`writeConflictEntry` in `entities/ledger/api/outbox.ts`).
+     */
     readonly current?: unknown;
     /** The Axios error (the ES2022 `cause`, which the target lib does not type yet). */
     readonly cause: unknown;

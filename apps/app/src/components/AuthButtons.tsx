@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Flex } from '@radix-ui/themes';
 import { MailIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -54,8 +54,21 @@ interface Props {
  */
 const AuthButtons = ({ authOptions, inAppBrowser, emailSignInEnabled, onEmailSignIn }: Props) => {
     const { t } = useTranslation('auth');
-    // Set while the browser leaves for the provider; the page unloads, nothing resets it.
+    // Set while the browser leaves for the provider. #1138: a Back from Google can restore this
+    // page from the bfcache with the state kept, so a persisted `pageshow` resets it (on `/login`
+    // the page also reloads then, #1131; this matters for the sign-in prompt over other pages).
     const [isGoogleLoginLoading, setIsGoogleLoginLoading] = useState(false);
+
+    useEffect(() => {
+        const handlePageShow = (event: PageTransitionEvent) => {
+            if (event.persisted) {
+                setIsGoogleLoginLoading(false);
+            }
+        };
+
+        window.addEventListener('pageshow', handlePageShow);
+        return () => window.removeEventListener('pageshow', handlePageShow);
+    }, []);
 
     if (inAppBrowser) {
         return (

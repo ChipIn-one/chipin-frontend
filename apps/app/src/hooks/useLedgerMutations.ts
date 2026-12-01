@@ -16,6 +16,7 @@ import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-quer
 import i18n from 'i18next';
 
 import { invalidateActivityChildren, invalidateSelfActivity } from 'entities/activity';
+import { startGroupRefresh } from 'entities/groups';
 import {
     createExpenseMutationOptions,
     type CreateExpenseParams,
@@ -45,7 +46,6 @@ import {
     OutboxPersistError,
 } from 'shared/offline/outboxStore';
 import { isUserCacheClient } from 'shared/offline/userCaches';
-import { invalidateGroup } from 'store/groupsList';
 import { invalidateDashboard } from 'store/internal/dashboardQueryBridge';
 import { invalidateKnownUsers, invalidateSelfUser } from 'store/sessionUser';
 
@@ -105,17 +105,18 @@ export const toastLedgerWriteError = (error: unknown, fallbackMessage: string): 
 
 // What reads the written entry again once a sent write settles, on the write's own client
 // (`invalidateAfterLedgerOp`, §2.2). The user's own activity feeds and the open expense history
-// are queries of `entities/activity`; the dashboard, the group and the friends are refreshed by the
-// functions the legacy stores use, until they are queries of their own entities. `ledger.entry(id)`
-// is cached only with offline writes on: otherwise its invalidation matches nothing. A new entry
-// also reloads the self user: its `lastSelectedCurrency` starts the next new expense (EXP-073; the
-// group or the known user carry their own and are reloaded above).
+// are queries of `entities/activity`, and a changed group is refreshed by `startGroupRefresh` of
+// `entities/groups`; the dashboard and the friends are refreshed by the functions the legacy stores
+// use, until they are queries of their own entities. `ledger.entry(id)` is cached only with
+// offline writes on: otherwise its invalidation matches nothing. A new entry also reloads the self
+// user: its `lastSelectedCurrency` starts the next new expense (EXP-073; the group or the known user
+// carry their own and are reloaded above).
 const invalidateViews = (
     { groupId, parentActivityId, entryId, isCreate }: LedgerWriteContext,
     client: QueryClient,
 ): Promise<void>[] => [
     invalidateDashboard(),
-    groupId ? invalidateGroup(groupId) : invalidateKnownUsers(),
+    groupId ? startGroupRefresh(client, groupId) : invalidateKnownUsers(),
     invalidateSelfActivity(client),
     ...(parentActivityId ? [invalidateActivityChildren(client, parentActivityId)] : []),
     ...(entryId ? [client.invalidateQueries({ queryKey: ledgerKeys.entry(entryId) })] : []),
