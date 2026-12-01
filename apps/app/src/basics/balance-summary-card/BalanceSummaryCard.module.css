@@ -99,19 +99,3 @@
     display: flex;
     margin-top: var(--cp-space-3);
 }
-
-.skeletonLabel {
-    width: 40%;
-    height: 12px;
-}
-
-.skeletonHero {
-    width: 60%;
-    height: 32px;
-    margin-top: var(--cp-space-2);
-}
-
-.skeletonSplit {
-    width: 70%;
-    height: 12px;
-}

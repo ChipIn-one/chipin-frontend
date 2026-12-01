@@ -6,6 +6,7 @@
     "loading": {
         "activity": "Loading activity",
         "groups": "Loading groups",
-        "friends": "Loading friends"
+        "friends": "Loading friends",
+        "balance": "Loading balance"
     }
 }

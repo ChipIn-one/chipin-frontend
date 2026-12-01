@@ -575,10 +575,16 @@ test('every debt filter is a FilterChip and only the active one is pressed (#101
     });
 });
 
-test('DSH-006: offers no Show all when neither a filter nor a search is active', () => {
+test('DSH-006 DSH-022: with the All filter and no search the empty line says no groups found, no Show all', () => {
     renderGroups([]);
 
-    expect(screen.getByText('dashboard:groups.filterEmptyDescription')).toBeTruthy();
+    const emptyLine = screen
+        .getByText('dashboard:groups.filterEmptyTitle')
+        .closest('[data-empty-state]');
+
+    expect(emptyLine?.getAttribute('data-empty-state')).toBe('inline');
+    expect(screen.queryByText('dashboard:groups.filterEmptyDescription')).toBeNull();
+    expect(screen.queryByText('dashboard:groups.searchEmptyDescription')).toBeNull();
     expect(screen.queryByRole('button', { name: 'activity:showAllAction' })).toBeNull();
 });
 

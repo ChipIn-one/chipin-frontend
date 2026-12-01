@@ -16,7 +16,7 @@ const ACTION = <Button variant="secondary">{ACTION_LABEL}</Button>;
 const renderPreset = (props: EmptyStatePresetProps) => render(<EmptyStatePreset {...props} />);
 
 describe('DSH-022 EmptyStatePreset', () => {
-    test('DSH-006: the groups line says whether the search or the filter left nothing', () => {
+    test('DSH-006: the groups line says whether the search, the filter or nothing left it empty', () => {
         const action = (
             <Button variant="tertiary" size="sm">
                 {SHOW_ALL}
@@ -24,7 +24,7 @@ describe('DSH-022 EmptyStatePreset', () => {
         );
         const { container, rerender } = renderPreset({
             name: 'noMatchingGroups',
-            hasSearchQuery: true,
+            match: 'search',
             action,
         });
 
@@ -33,12 +33,16 @@ describe('DSH-022 EmptyStatePreset', () => {
         expect(container.querySelector('svg[data-testid$="-scene"]')).toBeNull();
         expect(screen.getByRole('button', { name: SHOW_ALL })).toBeTruthy();
 
-        rerender(
-            <EmptyStatePreset name="noMatchingGroups" hasSearchQuery={false} action={action} />,
-        );
+        rerender(<EmptyStatePreset name="noMatchingGroups" match="filter" action={action} />);
 
         expect(screen.getByText('dashboard:groups.filterEmptyDescription')).toBeTruthy();
         expect(screen.queryByText('dashboard:groups.searchEmptyDescription')).toBeNull();
+
+        rerender(<EmptyStatePreset name="noMatchingGroups" match="none" />);
+
+        expect(screen.getByText('dashboard:groups.filterEmptyTitle')).toBeTruthy();
+        expect(screen.queryByText('dashboard:groups.filterEmptyDescription')).toBeNull();
+        expect(screen.queryByRole('button')).toBeNull();
     });
 
     test('EXP-066: the filtered Activity is one line with Show all', () => {
@@ -109,23 +113,37 @@ describe('DSH-022 EmptyStatePreset', () => {
         expect(container.querySelector('[data-testid="error-scene"]')).toBeTruthy();
     });
 
-    test.each<EmptyStatePresetProps>([
-        { name: 'noGroups', action: ACTION },
-        { name: 'noMatchingGroups', hasSearchQuery: false, action: ACTION },
-        { name: 'noActivity', size: 'hero', action: ACTION },
-        { name: 'noFilteredActivity', action: ACTION },
-        { name: 'noGroupExpenses', action: ACTION },
-        { name: 'noGroupMembers', action: ACTION },
-        { name: 'noDebts' },
-        { name: 'noDirectFriend' },
-        { name: 'noUpdates' },
-        { name: 'offline', inline: true },
-        { name: 'loadError', title: 'Failed', description: 'Again', onRetry: () => undefined },
-        { name: 'soloInDevelopment', section: 'summary', action: ACTION },
-        { name: 'soloInDevelopment', section: 'activity', action: ACTION },
-    ])('DSH-022: the $name preset has at most one action', props => {
+    // Each preset renders exactly the one action it is given (or its own Retry), and the
+    // no-action presets render none: a preset that adds or drops a button fails here.
+    test.each<{ props: EmptyStatePresetProps; buttons: string[] }>([
+        { props: { name: 'noGroups', action: ACTION }, buttons: [ACTION_LABEL] },
+        {
+            props: { name: 'noMatchingGroups', match: 'filter', action: ACTION },
+            buttons: [ACTION_LABEL],
+        },
+        { props: { name: 'noActivity', size: 'hero', action: ACTION }, buttons: [ACTION_LABEL] },
+        { props: { name: 'noFilteredActivity', action: ACTION }, buttons: [ACTION_LABEL] },
+        { props: { name: 'noGroupExpenses', action: ACTION }, buttons: [ACTION_LABEL] },
+        { props: { name: 'noGroupMembers', action: ACTION }, buttons: [ACTION_LABEL] },
+        { props: { name: 'noDebts' }, buttons: [] },
+        { props: { name: 'noDirectFriend' }, buttons: [] },
+        { props: { name: 'noUpdates' }, buttons: [] },
+        { props: { name: 'offline', inline: true }, buttons: [] },
+        {
+            props: { name: 'loadError', title: 'Failed', description: 'Again', onRetry: () => {} },
+            buttons: ['activity:retryAction'],
+        },
+        {
+            props: { name: 'soloInDevelopment', section: 'summary', action: ACTION },
+            buttons: [ACTION_LABEL],
+        },
+        {
+            props: { name: 'soloInDevelopment', section: 'activity', action: ACTION },
+            buttons: [ACTION_LABEL],
+        },
+    ])('DSH-022: the $props.name preset has exactly its one action', ({ props, buttons }) => {
         renderPreset(props);
 
-        expect(screen.queryAllByRole('button').length).toBeLessThanOrEqual(1);
+        expect(screen.queryAllByRole('button').map(button => button.textContent)).toEqual(buttons);
     });
 });

@@ -67,10 +67,10 @@ test('renders a confirmed summary without entering a store snapshot update loop'
 test('shows one busy summary card with skeletons and no amounts while loading', () => {
     renderSummary(true);
 
-    const card = document.querySelector('section[aria-busy="true"]');
+    const card = document.querySelector('[data-skeleton-group][aria-busy="true"]');
 
     expect(card).toBeTruthy();
-    expect(card?.querySelectorAll('.rt-Skeleton').length).toBeGreaterThan(1);
+    expect(card?.querySelector('[data-balance-header-skeleton]')).toBeTruthy();
     expect(card?.textContent).not.toContain('USD');
 });
 

@@ -55,20 +55,20 @@ Source: [`components/empty-state-preset/EmptyStatePreset.tsx`](../../../apps/app
 `<EmptyStatePreset name="…" />`; each fixes the variant, the scene or icon and the keys. Every
 preset takes at most one action.
 
-| `name`               | Where                                                         | Variant, art                         | Keys (title / line)                                                          | Action                                      | KB        |
-| -------------------- | ------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------- | --------- |
-| `noGroups`           | Home › Groups, no group                                       | page, Empty spot, contained          | `dashboard:groups.emptyTitle` / `groups.emptyDescription`                    | secondary Create group                      | DSH-011   |
-| `noMatchingGroups`   | Home › Groups, filter or search finds nothing                 | inline, search icon                  | `dashboard:groups.searchEmptyDescription` or `groups.filterEmptyDescription` | tertiary sm Show all (filter or search on)  | DSH-006   |
-| `noActivity`         | Activity page (`size="hero"`), Home feed (`size="spot"`)      | page, Empty hero / spot (contained)  | `activity:emptyTitle` / `emptyDescription`                                   | primary Add expense (absent with the shell) | EXP-065   |
-| `noFilteredActivity` | Activity with a type filter                                   | inline, search icon                  | `activity:filteredEmptyTitle`                                                | tertiary sm Show all                        | EXP-066   |
-| `noGroupExpenses`    | Group › Expenses, 2+ members                                  | page, Empty spot                     | `group:page.expenses.emptyTitle` / `emptyDescription`                        | primary Add expense (absent with the shell) | EXP-065   |
-| `noGroupMembers`     | Group › Balances of a one-member group with a history         | inline, users icon                   | `group:page.balances.empty`                                                  | tertiary sm Invite people                   | DSH-019   |
-| `noDebts`            | Home summary, nothing owed                                    | inline, accent check tile            | `common:noDebtsTitle`                                                        | none                                        | DSH-012   |
-| `noDirectFriend`     | Add expense › Friends, no mutual friend                       | inline, users icon, no art           | `group:expenses.modal.directNoFriend.title` / `.description`                 | the editor's own, under the tile            | EXP-067   |
-| `noUpdates`          | Activity details, no later event                              | inline, list icon                    | `activity:subeventsEmptyTitle` / `subeventsEmptyDescription`                 | none                                        | —         |
-| `offline`            | A block with nothing cached and no network                    | page, Error spot (or `inline`)       | `errors:network.offline`                                                     | none (the offline banner has Retry)         | states.md |
-| `loadError`          | A failed first load (Activity, Home, group, Friends, details) | page, Error spot                     | the caller's `title` / `description`                                         | secondary Retry (`activity:retryAction`)    | states.md |
-| `soloInDevelopment`  | Solo page: `section="activity"` spot, `"summary"` inline      | page, Empty spot, contained / inline | `dashboard:solo.activityTitle` or `solo.summaryTitle` / `solo.inDevelopment` | Go to dashboard (secondary / tertiary sm)   | DSH-016   |
+| `name`               | Where                                                         | Variant, art                         | Keys (title / line)                                                                                     | Action                                      | KB        |
+| -------------------- | ------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------- | --------- |
+| `noGroups`           | Home › Groups, no group                                       | page, Empty spot, contained          | `dashboard:groups.emptyTitle` / `groups.emptyDescription`                                               | secondary Create group                      | DSH-011   |
+| `noMatchingGroups`   | Home › Groups, filter or search finds nothing                 | inline, search icon                  | `dashboard:groups.searchEmptyDescription`, `groups.filterEmptyDescription` or `groups.filterEmptyTitle` | tertiary sm Show all (filter or search on)  | DSH-006   |
+| `noActivity`         | Activity page (`size="hero"`), Home feed (`size="spot"`)      | page, Empty hero / spot (contained)  | `activity:emptyTitle` / `emptyDescription`                                                              | primary Add expense (absent with the shell) | EXP-065   |
+| `noFilteredActivity` | Activity with a type filter                                   | inline, search icon                  | `activity:filteredEmptyTitle`                                                                           | tertiary sm Show all                        | EXP-066   |
+| `noGroupExpenses`    | Group › Expenses, 2+ members                                  | page, Empty spot                     | `group:page.expenses.emptyTitle` / `emptyDescription`                                                   | primary Add expense (absent with the shell) | EXP-065   |
+| `noGroupMembers`     | Group › Balances of a one-member group with a history         | inline, users icon                   | `group:page.balances.empty`                                                                             | tertiary sm Invite people                   | DSH-019   |
+| `noDebts`            | Home summary, nothing owed                                    | inline, accent check tile            | `common:noDebtsTitle`                                                                                   | none                                        | DSH-012   |
+| `noDirectFriend`     | Add expense › Friends, no mutual friend                       | inline, users icon, no art           | `group:expenses.modal.directNoFriend.title` / `.description`                                            | the editor's own, under the tile            | EXP-067   |
+| `noUpdates`          | Activity details, no later event                              | inline, list icon                    | `activity:subeventsEmptyTitle` / `subeventsEmptyDescription`                                            | none                                        | —         |
+| `offline`            | A block with nothing cached and no network                    | page, Error spot (or `inline`)       | `errors:network.offline`                                                                                | none (the offline banner has Retry)         | states.md |
+| `loadError`          | A failed first load (Activity, Home, group, Friends, details) | page, Error spot                     | the caller's `title` / `description`                                                                    | secondary Retry (`activity:retryAction`)    | states.md |
+| `soloInDevelopment`  | Solo page: `section="activity"` spot, `"summary"` inline      | page, Empty spot, contained / inline | `dashboard:solo.activityTitle` or `solo.summaryTitle` / `solo.inDevelopment`                            | Go to dashboard (secondary / tertiary sm)   | DSH-016   |
 
 The Add expense action is `useEmptyStateAddExpenseAction()` (`components/EmptyStateAddExpenseButton`):
 the primary `Add expense`, `undefined` where the shell action is absent (EXP-065). The activity
@@ -103,7 +103,7 @@ import { EmptyStatePreset } from 'components/empty-state-preset';
 
 <EmptyStatePreset
     name="noMatchingGroups"
-    hasSearchQuery={hasSearchQuery}
+    match={match} // 'search' | 'filter' | 'none'
     action={
         <Button variant="tertiary" size="sm" onClick={onShowAll}>
             {showAllLabel}

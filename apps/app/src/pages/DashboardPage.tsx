@@ -146,6 +146,14 @@ const DashboardPage = () => {
             ? 'dashboard'
             : 'welcome';
     const isDashboardFetched = balances.fetched && activity.fetched;
+    // The side groups section shows the No groups spot (with its picture): the empty feed then
+    // goes without one (one picture per screen, DSH-022).
+    const isNoGroupsSpotShown =
+        dashboardView !== 'welcome' &&
+        dashboardView !== 'error' &&
+        isDashboardFetched &&
+        !groupsList.isLoading &&
+        !hasGroups;
     const isEndOfFeed = !isNextPageLoading && !hasMoreActivity && activityItems.length > 0;
     // Every query of the page reads again; the server data replaces the shown data (no local patch).
     const refetchPage = () =>
@@ -192,7 +200,7 @@ const DashboardPage = () => {
                 {/* The welcome hero already offers Create group: no side groups section (DSH-011). */}
                 {dashboardView !== 'welcome' && (
                     <Flex gap="4" direction="column" data-testid="dashboard-groups-section">
-                        {!isDashboardFetched || groupsList.isLoading || hasGroups ? (
+                        {!isNoGroupsSpotShown ? (
                             <GroupsCards groups={groups} label={t('groups.title')} />
                         ) : (
                             <EmptyStatePreset
@@ -270,7 +278,7 @@ const DashboardPage = () => {
                             emptyState={
                                 <EmptyStatePreset
                                     name="noActivity"
-                                    size="spot"
+                                    size={isNoGroupsSpotShown ? 'textOnly' : 'spot'}
                                     action={addExpenseAction}
                                 />
                             }

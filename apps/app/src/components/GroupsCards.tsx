@@ -210,7 +210,13 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
             {showEmptyState && (
                 <EmptyStatePreset
                     name="noMatchingGroups"
-                    hasSearchQuery={hasSearchQuery}
+                    match={
+                        hasSearchQuery
+                            ? 'search'
+                            : activeFilter === GROUP_DEBT_FILTERS.ALL
+                              ? 'none'
+                              : 'filter'
+                    }
                     action={
                         canShowAll ? (
                             <Button variant="tertiary" size="sm" onClick={onShowAll}>

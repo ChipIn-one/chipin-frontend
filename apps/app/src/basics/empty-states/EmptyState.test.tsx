@@ -30,7 +30,9 @@ describe('DSH-022 EmptyState', () => {
         expect(root?.getAttribute('data-art-size')).toBe('spot');
         expect(art?.getAttribute('aria-hidden')).toBe('true');
         expect(art?.getAttribute('data-size')).toBe('spot');
-        expect(screen.getByText(TITLE).tagName).toBe('P');
+        // The title is text, not a heading: the screen keeps its own title.
+        expect(screen.getByText(TITLE)).toBeTruthy();
+        expect(screen.queryByRole('heading')).toBeNull();
         expect(screen.getByText(DESCRIPTION)).toBeTruthy();
         expect(root?.querySelectorAll('[data-empty-state-action] button')).toHaveLength(1);
     });

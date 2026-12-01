@@ -22,10 +22,17 @@ import { EmptyScene, ErrorScene } from 'components/illustrations';
 type EmptyStatePresetProps =
     /** Home › Groups, no group (DSH-011): spot on a card, the Create group action. */
     | { name: 'noGroups'; action?: ReactElement }
-    /** Home › Groups, a debt filter or search left nothing (DSH-006): one line + Show all. */
-    | { name: 'noMatchingGroups'; hasSearchQuery: boolean; action?: ReactElement }
-    /** An empty feed (EXP-065): hero on the Activity page, spot on Home. */
-    | { name: 'noActivity'; size: 'hero' | 'spot'; action?: ReactElement }
+    /**
+     * Home › Groups, the list shows nothing (DSH-006): one line, + Show all when a search or a
+     * debt filter is on. `match` names what left it empty: the search, a non-All filter, or
+     * neither (the All filter and no search).
+     */
+    | { name: 'noMatchingGroups'; match: 'search' | 'filter' | 'none'; action?: ReactElement }
+    /**
+     * An empty feed (EXP-065): hero on the Activity page, spot on Home; `textOnly` on Home when
+     * the groups section already shows its picture (one picture per screen, DSH-022).
+     */
+    | { name: 'noActivity'; size: 'hero' | 'spot' | 'textOnly'; action?: ReactElement }
     /** An Activity type filter left nothing (EXP-066): one line + Show all. */
     | { name: 'noFilteredActivity'; action?: ReactElement }
     /** Group › Expenses with 2+ members and no expense (EXP-065). */
@@ -69,15 +76,25 @@ const EmptyStatePreset = (props: EmptyStatePresetProps) => {
                     variant="inline"
                     icon={<SearchIcon />}
                     title={
-                        props.hasSearchQuery
+                        props.match === 'search'
                             ? t('dashboard:groups.searchEmptyDescription')
-                            : t('dashboard:groups.filterEmptyDescription')
+                            : props.match === 'filter'
+                              ? t('dashboard:groups.filterEmptyDescription')
+                              : t('dashboard:groups.filterEmptyTitle')
                     }
                     action={props.action}
                 />
             );
         case 'noActivity':
-            return (
+            return props.size === 'textOnly' ? (
+                <EmptyState
+                    variant="page"
+                    contained
+                    title={t('activity:emptyTitle')}
+                    description={t('activity:emptyDescription')}
+                    action={props.action}
+                />
+            ) : (
                 <EmptyState
                     variant="page"
                     art={<EmptyScene plain={props.size === 'spot'} />}

@@ -177,7 +177,7 @@
                 "scenario": "friends-pair",
                 "fixture": "signIn(A)"
             },
-            "notes": "Has a friend, so not the welcome: NoActivityEmptyState and NoGroupsEmptyState. Unconfirmed whether makeFriends writes an activity event"
+            "notes": "Has a friend, so not the welcome: noGroups preset (with its picture) and noActivity preset without a picture (one picture per screen). Unconfirmed whether makeFriends writes an activity event"
         },
         {
             "id": "dashboard.loading",
@@ -307,7 +307,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["click Search groups", "type 'zzz no match'"]
             },
-            "notes": "NoMatchingGroupsEmptyState in the side groups section"
+            "notes": "noMatchingGroups preset (one line + Show all) in the side groups section"
         },
         {
             "id": "group",
@@ -412,7 +412,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupWithGroupsList(page, groupId)"]
             },
-            "notes": "NoGroupExpensesEmptyState with Add expense"
+            "notes": "noGroupExpenses preset with Add expense"
         },
         {
             "id": "group.loading",
@@ -738,7 +738,7 @@
                 "scenario": "new-user",
                 "fixture": "signIn(A)"
             },
-            "notes": "NoActivityEmptyState with Add expense"
+            "notes": "noActivity preset (hero) with Add expense"
         },
         {
             "id": "activity.filtered-empty",
@@ -753,7 +753,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["select the Settlements filter"]
             },
-            "notes": "NoFilteredActivityEmptyState with Show all (EXP-066)"
+            "notes": "noFilteredActivity preset with Show all (EXP-066)"
         },
         {
             "id": "activity.loading",
@@ -1089,7 +1089,7 @@
                     }
                 ]
             },
-            "notes": "LoadErrorEmptyState with Retry"
+            "notes": "loadError preset with Retry"
         },
         {
             "id": "friends.offline",
@@ -1120,7 +1120,7 @@
                 "fixture": "signIn(A)",
                 "offline": true
             },
-            "notes": "OfflineEmptyState (FriendsList): known users never cached. The shell reads them on every page (useAddExpenseAvailability), so only a cold start offline reaches it; needs the service-worker build"
+            "notes": "offline preset (FriendsList): known users never cached. The shell reads them on every page (useAddExpenseAvailability), so only a cold start offline reaches it; needs the service-worker build"
         },
         {
             "id": "friends.long-content",
@@ -1496,7 +1496,7 @@
                     "open Add expense on a restored direct-expense draft whose friend is no longer a known user, or remove the last friend while the editor is in Friends mode"
                 ]
             },
-            "notes": "NoDirectFriendEmptyState (EXP-067) with the switch-to-group action. Without a known user there is no Group / Friends switch (EXP-076), so Friends mode is not reachable by a click. Not on the welcome view: useAddExpenseAvailability hides Add expense without a target. Unconfirmed that the API adds a non-friend to a group and that a group co-member is not a known user",
+            "notes": "noDirectFriend preset (EXP-067) with the switch-to-group action. Without a known user there is no Group / Friends switch (EXP-076), so Friends mode is not reachable by a click. Not on the welcome view: useAddExpenseAvailability hides Add expense without a target. Unconfirmed that the API adds a non-friend to a group and that a group co-member is not a known user",
             "capture": "manual"
         },
         {

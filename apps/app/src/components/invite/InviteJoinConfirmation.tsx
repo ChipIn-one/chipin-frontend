@@ -35,8 +35,7 @@ interface IconTile {
     color: ComponentProps<typeof Avatar>['color'];
 }
 
-// Decorative tiles through `PROP_COLOR`; the friend tile is the accent, matching the DS EmptyState
-// tile of friends (`NoFriendsEmptyState`).
+// Decorative tiles through `PROP_COLOR`; the friend tile is the accent.
 const ICON_TILES: Record<InviteJoinVariant, IconTile> = {
     group: { Icon: UsersIcon, color: PROP_COLOR.success },
     friend: { Icon: UserPlusIcon, color: PROP_COLOR.accent },

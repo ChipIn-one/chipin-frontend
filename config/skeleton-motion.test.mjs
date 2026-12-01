@@ -14,12 +14,13 @@ describe('DSH-023 skeleton motion', () => {
     const css = readFileSync(SKELETON_CSS, 'utf8');
 
     test('a block pulses by default', () => {
-        expect(css).toMatch(/\.block\s*\{[^}]*animation:\s*pulse/);
+        expect(css).toMatch(/\.block\s*\{[^}]*\banimation\s*:\s*pulse\b/);
     });
 
     test('the pulse stops under prefers-reduced-motion: reduce', () => {
+        // Whitespace- and formatting-tolerant: other declarations may sit beside the animation.
         expect(css).toMatch(
-            /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.block\s*\{\s*animation: none;\s*\}/,
+            /@media\s*\(\s*prefers-reduced-motion\s*:\s*reduce\s*\)\s*\{\s*\.block\s*\{[^}]*\banimation\s*:\s*none\b/,
         );
     });
 });

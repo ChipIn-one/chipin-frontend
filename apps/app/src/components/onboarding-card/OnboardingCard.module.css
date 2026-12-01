@@ -117,7 +117,18 @@
     padding-bottom: 0;
 }
 
-/* Phone and tablet, where the tab bar shows: the actions stay 16 above it, over the safe area. */
+/* DSH-011: a long label wraps. Doubled to beat the DS Button height (`.root[data-size]`). */
+.actions.actions button {
+    height: auto;
+    min-height: var(--cp-control-height);
+    white-space: normal;
+    text-align: center;
+}
+
+/*
+ * Phone and tablet, where the tab bar shows: the actions stick to the top of the tab bar, over the
+ * safe area; their 16 bottom padding (`.actions`) keeps the buttons 16 above it.
+ */
 @media (max-width: 1023px) {
     .root:not([data-surface='friends']) .actions {
         position: sticky;

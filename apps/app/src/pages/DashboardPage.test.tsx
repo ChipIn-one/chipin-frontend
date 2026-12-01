@@ -422,6 +422,33 @@ test('DSH-009 renders normal Dashboard for a connected friend with no activity',
     expect(screen.getByTestId('activity-list')).toBeTruthy();
 });
 
+test('DSH-022: no groups and no activity show one picture per screen, in the groups section', () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend()]);
+    renderPage();
+
+    const pictures = document.querySelectorAll('[data-art-size]');
+    const feedState = within(screen.getByTestId('activity-list'))
+        .getByText('activity:emptyTitle')
+        .closest('[data-empty-state]');
+
+    expect(pictures).toHaveLength(1);
+    expect(screen.getByTestId('dashboard-groups-section').contains(pictures[0] ?? null)).toBe(true);
+    expect(feedState?.hasAttribute('data-art-size')).toBe(false);
+});
+
+test('DSH-022: with groups, the empty Home feed keeps its spot picture', () => {
+    resolveDashboardOnboardingData();
+    seedGroups([singleMemberGroup]);
+    renderPage();
+
+    const feedState = within(screen.getByTestId('activity-list'))
+        .getByText('activity:emptyTitle')
+        .closest('[data-empty-state]');
+
+    expect(feedState?.querySelector('[data-size="spot"]')).toBeTruthy();
+});
+
 test('EXP-065: an empty Dashboard feed offers the Add Expense action in its empty state', () => {
     resolveDashboardOnboardingData();
     seedFriends([friend()]);

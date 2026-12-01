@@ -101,20 +101,27 @@ const CardSkeleton = ({ children }: CardSkeletonProps) => (
     </span>
 );
 
+interface BalanceHeaderSkeletonProps {
+    /** The split row; the phone group header (`BalanceSummaryCard` `header`) has none. */
+    hasSplit?: boolean;
+}
+
 /** The balance header: a 35 % label, a 60 % hero and the split row of two 70 % lines. */
-const BalanceHeaderSkeleton = () => (
+const BalanceHeaderSkeleton = ({ hasSplit = true }: BalanceHeaderSkeletonProps) => (
     <span className={styles.card} aria-hidden="true" data-balance-header-skeleton="">
         <span className={styles.cardBody}>
             <SkeletonBlock width="35%" />
             <SkeletonBlock shape="hero" width="60%" />
-            <span className={styles.split}>
-                <span className={styles.splitCell}>
-                    <SkeletonBlock width="70%" />
+            {hasSplit ? (
+                <span className={styles.split}>
+                    <span className={styles.splitCell}>
+                        <SkeletonBlock width="70%" />
+                    </span>
+                    <span className={styles.splitCell}>
+                        <SkeletonBlock width="70%" />
+                    </span>
                 </span>
-                <span className={styles.splitCell}>
-                    <SkeletonBlock width="70%" />
-                </span>
-            </span>
+            ) : null}
         </span>
     </span>
 );
