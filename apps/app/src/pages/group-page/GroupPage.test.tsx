@@ -59,8 +59,15 @@ vi.mock('./components', async () => ({
             './components/EditGroupAction',
         )
     ).EditGroupAction,
-    GroupDesktopHeader: ({ group }: { group: Group }) => (
-        <div data-testid="group-desktop-header" data-name={group.name} />
+    GroupDesktopHeader: ({ group, isOneMember }: { group: Group; isOneMember?: boolean }) => (
+        <div
+            data-testid="group-desktop-header"
+            data-name={group.name}
+            data-one-member={String(Boolean(isOneMember))}
+        />
+    ),
+    GroupNextStep: ({ group }: { group: Group }) => (
+        <div data-testid="group-next-step" data-name={group.name} />
     ),
     GroupNotFound: (
         await vi.importActual<typeof import('./components/GroupNotFound')>(
@@ -105,13 +112,19 @@ const creator = {
     updatedAt: 1,
 };
 
+const member = { ...creator, id: 'user-2', email: 'bob@example.com', displayName: 'Bob' };
+
+// Two members: the ordinary group page (DSH-017 shows the next step for one).
 const group = {
     id: 'group-1',
     name: 'Vietnam',
     inviteToken: 'invite-token',
     description: null,
     creator,
-    members: [{ user: creator, balancesByCurrency: {} }],
+    members: [
+        { user: creator, balancesByCurrency: {} },
+        { user: member, balancesByCurrency: {} },
+    ],
     createdAt: 1,
     updatedAt: 1,
     coverUrl: 'https://cdn.example.com/group.webp',
@@ -460,4 +473,75 @@ test('a group just joined opens without a detail or activity request', async () 
         clearLocalUserIdentity();
         resetTabUserId();
     }
+});
+
+const soloGroup = {
+    ...group,
+    name: 'Lisbon',
+    members: [{ user: creator, balancesByCurrency: {} }],
+} satisfies Group;
+
+test('DSH-017 a resolved one-member group shows the next step, no balance card and no tabs', () => {
+    seedGroupsList([soloGroup]);
+    seedDetail(soloGroup);
+
+    renderPage();
+
+    expect(screen.getByTestId('group-next-step').dataset.name).toBe(soloGroup.name);
+    expect(screen.queryByTestId('group-summary')).toBeNull();
+    expect(screen.queryByTestId('group-tabs')).toBeNull();
+    // The header (cover, name, back and edit) stays; the desktop header drops Settle up.
+    expect(screen.getByTestId('group-cover-hero').dataset.name).toBe(soloGroup.name);
+    expect(screen.getByTestId('group-desktop-header').dataset.oneMember).toBe('true');
+    expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+    // The next step sits under the header.
+    expect(
+        screen
+            .getByTestId('group-cover-hero')
+            .compareDocumentPosition(screen.getByTestId('group-next-step')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+});
+
+test('DSH-017 a two-member group shows the balance card and the tabs, never the next step', () => {
+    seedDetail(group);
+
+    renderPage();
+
+    expect(screen.queryByTestId('group-next-step')).toBeNull();
+    expect(screen.getAllByTestId('group-summary')).toHaveLength(2);
+    expect(screen.getByTestId('group-tabs')).toBeTruthy();
+    expect(screen.getByTestId('group-desktop-header').dataset.oneMember).toBe('false');
+});
+
+test('DSH-017 no next step while the group detail loads: the page keeps its loading state', async () => {
+    seedGroupsList([soloGroup]);
+    server.use(http.get('*/groups/group-1', () => new Promise<never>(() => undefined)));
+
+    renderPage();
+
+    expect(screen.queryByTestId('group-next-step')).toBeNull();
+    expect(screen.getByTestId('group-tabs').dataset.loading).toBe('true');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(screen.queryByTestId('group-next-step')).toBeNull();
+});
+
+test('DSH-017 the next step gives way to the ordinary page once a second member joins', async () => {
+    seedGroupsList([soloGroup]);
+    seedDetail(soloGroup);
+
+    renderPage();
+    expect(screen.getByTestId('group-next-step')).toBeTruthy();
+
+    act(() => {
+        getDefaultTestQueryClient().setQueryData(
+            groupsKeys.detail(soloGroup.id),
+            toTestGroup({ ...soloGroup, members: group.members }),
+        );
+    });
+
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-next-step')).toBeNull();
+    });
+    expect(screen.getByTestId('group-tabs')).toBeTruthy();
 });

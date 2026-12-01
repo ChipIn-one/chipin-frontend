@@ -1,8 +1,12 @@
+import { useId } from 'react';
+import { PROP_COLOR } from '@chipin/tokens/theme';
+import { Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
 import { EXPENSE_SUBMIT_BLOCKERS } from 'constants/chipin';
 import {
+    selectCurrencySourceNote,
     selectExpenseSubmitFeedback,
     selectInputFractionDigits,
 } from 'store/expenseModalSelectors';
@@ -24,11 +28,17 @@ const isSubmitPressBlur = (element: EventTarget | null): boolean =>
     element === null ||
     (element instanceof HTMLElement && element.hasAttribute('data-expense-submit'));
 
+/** The More options row of the short form (KB EXP-075): moving there is not leaving the amount. */
+const isMoreOptionsBlur = (element: EventTarget | null): boolean =>
+    element instanceof HTMLElement && element.hasAttribute('data-expense-more-options');
+
 const ExpenseAmountFields = () => {
     const { t } = useTranslation('group');
+    const currencySourceId = useId();
     const {
         amount,
         currency,
+        currencySource,
         fractionDigits,
         description,
         isAmountBlocking,
@@ -41,6 +51,7 @@ const ExpenseAmountFields = () => {
         useShallow(state => ({
             amount: state.amount,
             currency: state.currency,
+            currencySource: selectCurrencySourceNote(state),
             // The currency minor units; more only while the text already has more (an edit of a
             // scale-4 amount, a currency switch), so the value is kept and can still be erased.
             fractionDigits: selectInputFractionDigits(state, state.amount),
@@ -62,9 +73,9 @@ const ExpenseAmountFields = () => {
             {/* KB EXP-064 (#1025): never on open; the error shows once the field is left or the
                 primary was pressed, and then follows the input. It mounts only at that moment, so
                 it is a `role="alert"` (the default): announced once as it appears, never with the
-                dialog. The chip shows the code and is a second entry to the currency picker of
-                ExpenseCurrencyCategoryFields (#1009): the same Combobox and store setter (#1014);
-                the picker row and its EXP-074 source note stay. */}
+                dialog. The chip shows the code and opens the currency picker (#1009, the same
+                Combobox and store setter as the Currency row of an edit, #1014); the EXP-074
+                source note below describes it. */}
             <AmountField
                 id={EXPENSE_AMOUNT_INPUT_ID}
                 label={t('common:fields.amount')}
@@ -74,6 +85,8 @@ const ExpenseAmountFields = () => {
                 renderCurrencyPicker={chip => (
                     <CurrencyCombobox value={currency} trigger={chip} onChange={setCurrency} />
                 )}
+                currencyDescribedBy={currencySource ? currencySourceId : undefined}
+                isBlurIgnored={isMoreOptionsBlur}
                 maxFractionDigits={fractionDigits}
                 error={isAmountBlocking ? t('expenses.modal.submitFeedback.amount') : undefined}
                 isSubmitAttempted={isSubmitAttempted}
@@ -90,6 +103,22 @@ const ExpenseAmountFields = () => {
                 onFocus={() => setAmountErrorAnnouncedOnBlur(false)}
                 autoFocus
             />
+
+            {/* KB EXP-074: where the automatic currency came from (a new expense only); wraps on
+                narrow screens. */}
+            {currencySource ? (
+                <Text
+                    as="p"
+                    id={currencySourceId}
+                    size="2"
+                    color={PROP_COLOR.neutral}
+                    m="0"
+                    wrap="pretty"
+                    className={styles.currencySource}
+                >
+                    {t(`expenses.modal.currencySource.${currencySource}`)}
+                </Text>
+            ) : null}
 
             <TextField
                 label={t('common:fields.description')}

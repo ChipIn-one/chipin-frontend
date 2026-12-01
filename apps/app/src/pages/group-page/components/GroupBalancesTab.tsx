@@ -13,23 +13,16 @@ import { List } from 'basics/list';
 import { MemberRow } from 'components/list-rows';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 
-import GroupInviteEmptyState from './GroupInviteEmptyState';
-
 interface Props {
     group: Group;
-    showInviteOnboarding: boolean;
 }
 
-const GroupBalancesTab = ({ group, showInviteOnboarding }: Props) => {
+const GroupBalancesTab = ({ group }: Props) => {
     const { t } = useTranslation('group');
     const user = useSelfUser();
 
     const otherMembers = group.members.filter(member => member.user.id !== user?.id);
     const inviteLink = buildGroupInviteLink({ inviteToken: group.inviteToken });
-
-    if (showInviteOnboarding) {
-        return <GroupInviteEmptyState group={group} />;
-    }
 
     if (otherMembers.length === 0) {
         return (

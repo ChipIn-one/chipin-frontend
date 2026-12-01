@@ -210,6 +210,11 @@
                     "sharesValid_other": "{{count}} shares · <assigned/> of <total/> · fully split",
                     "sharesNone": "Give at least one person a share"
                 }
+            },
+            "moreOptions": {
+                "open": "More options",
+                "close": "Fewer options",
+                "meta": "Category, date"
             }
         }
     },
@@ -302,5 +307,12 @@
         "invalidDescription": "Ask the person who shared it for a new link.",
         "goHome": "Go to home",
         "sessionLoadError": "We couldn't load your account. Try again."
+    },
+    "solo": {
+        "eyebrow": "Next step",
+        "title": "Invite someone to start splitting",
+        "description": "Splitting needs at least two people. Joining takes one tap.",
+        "note": "We'll let you know when someone joins.",
+        "invite": "Invite people"
     }
 }

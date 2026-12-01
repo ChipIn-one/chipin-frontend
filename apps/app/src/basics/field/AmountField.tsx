@@ -112,6 +112,13 @@ type AmountFieldProps = Omit<
          * gives the focus back to it on close.
          */
         renderCurrencyPicker?: (chip: ReactElement) => ReactNode;
+        /** The id of a note about the currency (where it came from): the chip's description. */
+        currencyDescribedBy?: string;
+        /**
+         * A blur towards this target does not count as leaving the field for the error timing
+         * (#1025): a control that only shows more of the form (KB EXP-075 More options).
+         */
+        isBlurIgnored?: (relatedTarget: EventTarget | null) => boolean;
         /**
          * Fraction digits allowed while typing; `null`: no limit. Default 2, or with `max` the
          * minor units of its currency.
@@ -139,6 +146,8 @@ const AmountField = ({
     currency,
     onCurrencyClick,
     renderCurrencyPicker,
+    currencyDescribedBy,
+    isBlurIgnored,
     maxFractionDigits: maxFractionDigitsProp,
     variant = 'hero',
     hint,
@@ -249,7 +258,9 @@ const AmountField = ({
     };
 
     const onInputBlur = (event: FocusEvent<HTMLInputElement>) => {
-        markTouched();
+        if (!isBlurIgnored?.(event.relatedTarget)) {
+            markTouched();
+        }
         onBlur?.(event);
     };
 
@@ -261,6 +272,7 @@ const AmountField = ({
                 type="button"
                 className={styles.chip}
                 aria-label={chipLabel}
+                aria-describedby={currencyDescribedBy}
                 disabled={disabled || readOnly}
                 onClick={onCurrencyClick}
             >

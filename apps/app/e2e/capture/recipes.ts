@@ -265,7 +265,7 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     }),
 
     dashboard: showsText('E2E Trip'),
-    'dashboard.welcome': showsText('Create your first group or add friends'),
+    'dashboard.welcome': showsText('Split costs with friends'),
     'dashboard.empty': recipe(visitSignedIn),
     'dashboard.loading': holdsRead(),
     'dashboard.error': showsLoadError(),
@@ -537,6 +537,12 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         await expect(
             editor.getByRole('button', { name: 'Add expense', exact: true }),
         ).toBeDisabled();
+    }),
+    'modal.add-expense.more-options': recipe(async context => {
+        // KB EXP-075: the short form's More options reveal Category and Date in place.
+        const editor = await openGroupExpenseEditor(context, 'E2E B');
+        await editor.getByRole('button', { name: /^More options/ }).click();
+        await expect(editor.getByRole('button', { name: /^Fewer options/ })).toBeVisible();
     }),
     'modal.add-expense.offline': recipe(async context => {
         await openGroupExpenseEditor(context, 'E2E B');

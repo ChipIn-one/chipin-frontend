@@ -1,7 +1,29 @@
+/* The empty dashboard welcome (DSH-018, board 2 a): one centred column, never wider than a phone
+   layout, the actions at full width under the text. */
+.root {
+    max-width: calc(var(--cp-space-9) * 6);
+    margin: 0 auto;
+    padding-top: var(--cp-space-5);
+}
+
+/* The #763 hero: 280 x 210 on a 390 px phone, never wider than the content. */
+.scene {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+/* The tagline "Chip in, win-win" (decision 7A): accent text, semibold on the type scale. */
+.tagline {
+    margin: 0;
+    color: var(--cp-accent-text);
+    font: var(--cp-type-label);
+}
+
 /* Doubled to beat the DS Button height: a long label wraps. */
 .actionButton.actionButton {
     height: auto;
-    min-height: var(--cp-space-7);
+    min-height: var(--cp-control-height);
     white-space: normal;
     text-align: center;
 }

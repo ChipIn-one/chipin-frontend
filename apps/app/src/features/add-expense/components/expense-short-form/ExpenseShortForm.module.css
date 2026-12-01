@@ -1,0 +1,15 @@
+/* KB EXP-075 (board 3 b, c): the More options row; its title in accent text, its chevron turned
+   over while the options are open. */
+.moreTitle {
+    color: var(--cp-accent-text);
+}
+
+.chevron {
+    flex: none;
+    color: var(--cp-text-secondary);
+    transition: transform var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+.chevron[data-open='true'] {
+    transform: rotate(180deg);
+}

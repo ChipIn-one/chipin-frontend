@@ -3,6 +3,7 @@ import { GroupBalancesTab } from './GroupBalancesTab';
 import { GroupCoverSection } from './GroupCoverSection';
 import { GroupDesktopHeader } from './GroupDesktopHeader';
 import { GroupMembersTab } from './GroupMembersTab';
+import { GroupNextStep } from './GroupNextStep';
 import { GroupNotFound } from './GroupNotFound';
 import { GroupSettingsTab } from './GroupSettingsTab';
 import { GroupSummary } from './GroupSummary';
@@ -14,6 +15,7 @@ export {
     GroupCoverSection,
     GroupDesktopHeader,
     GroupMembersTab,
+    GroupNextStep,
     GroupNotFound,
     GroupSettingsTab,
     GroupSummary,

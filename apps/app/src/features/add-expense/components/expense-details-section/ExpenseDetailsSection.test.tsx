@@ -79,23 +79,6 @@ test('shows the category field when category selection is enabled', () => {
     expect(screen.queryByText('Paid by')).toBeNull();
 });
 
-test('replaces the category field with the payer field when category selection is skipped', () => {
-    useExpenseModalStore.getState().initialize({
-        context: 'friends',
-        currentUser,
-        defaultCurrency: 'USD',
-        defaultCategory: 'food',
-        skipCategory: true,
-        groups: [],
-        knownFriends: [],
-    });
-
-    renderSection();
-
-    expect(screen.queryAllByText('Category')).toHaveLength(0);
-    expect(screen.getByText('Paid by')).not.toBeNull();
-});
-
 test('keeps category editing available in edit mode even when create skips category', () => {
     const store = useExpenseModalStore.getState();
     store.initialize({

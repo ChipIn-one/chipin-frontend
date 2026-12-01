@@ -1,92 +1,41 @@
-import { useId } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Flex, Text } from '@radix-ui/themes';
-import { CoinsIcon, ShapesIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { CoinsIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
-import { selectCurrencySourceNote } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { List } from 'basics/list';
-import { CategoryCombobox } from 'components/CategoryCombobox';
 import { CurrencyCombobox } from 'components/CurrencyCombobox';
 
-import { ExpensePayerCombobox } from '../../../expense-payer-combobox/ExpensePayerCombobox';
-import { ExpensePickerRow } from '../../../expense-picker-row/ExpensePickerRow';
+import { ExpenseCategoryPicker } from '../../../expense-category-picker/ExpenseCategoryPicker';
+import { ExpensePickerRow, ExpensePickerTile } from '../../../expense-picker-row/ExpensePickerRow';
 
-/** The 32 neutral icon tile of a picker row. */
-const PickerTile = ({ icon }: { icon: NonNullable<ReactNode> }) => (
-    <Avatar size="2" radius="medium" variant="soft" color={PROP_COLOR.neutral} fallback={icon} />
-);
-
+/**
+ * The Currency and Category rows of an edit, which shows every option (KB EXP-075). A new expense
+ * uses the short form instead: the currency chip of the amount with its EXP-074 note, and the
+ * category behind More options.
+ */
 const ExpenseCurrencyCategoryFields = () => {
     const { t } = useTranslation('group');
-    const currencySourceId = useId();
-    const { currency, currencySource, category, skipCategory, setCurrency, setCategory } =
-        useExpenseModalStore(
-            useShallow(state => ({
-                currency: state.currency,
-                currencySource: selectCurrencySourceNote(state),
-                category: state.category,
-                skipCategory: state.source.skipCategory && state.mode === 'create',
-                setCurrency: state.setCurrency,
-                setCategory: state.setCategory,
-            })),
-        );
+    const { currency, setCurrency } = useExpenseModalStore(
+        useShallow(state => ({ currency: state.currency, setCurrency: state.setCurrency })),
+    );
 
     return (
-        <Flex direction="column" gap="2" minWidth="0">
-            <List dividerInset="leading">
-                <CurrencyCombobox
-                    value={currency}
-                    trigger={
-                        <ExpensePickerRow
-                            icon={<PickerTile icon={<CoinsIcon size={16} />} />}
-                            title={t('common:fields.currency')}
-                            value={currency}
-                            aria-describedby={currencySource ? currencySourceId : undefined}
-                        />
-                    }
-                    onChange={setCurrency}
-                />
-
-                {skipCategory ? (
-                    <ExpensePayerCombobox />
-                ) : (
-                    <CategoryCombobox
-                        value={category}
-                        renderTrigger={selectedCategory => (
-                            <ExpensePickerRow
-                                icon={
-                                    <PickerTile
-                                        icon={selectedCategory?.leading ?? <ShapesIcon size={16} />}
-                                    />
-                                }
-                                title={t('common:fields.category')}
-                                value={selectedCategory?.label ?? t('common:fields.category')}
-                            />
-                        )}
-                        onChange={setCategory}
+        <List dividerInset="leading">
+            <CurrencyCombobox
+                value={currency}
+                trigger={
+                    <ExpensePickerRow
+                        icon={<ExpensePickerTile icon={<CoinsIcon size={16} />} />}
+                        title={t('common:fields.currency')}
+                        value={currency}
                     />
-                )}
-            </List>
-
-            {/* KB EXP-074: where the automatic currency came from; wraps on narrow screens. */}
-            {currencySource ? (
-                <Text
-                    as="p"
-                    id={currencySourceId}
-                    size="2"
-                    color={PROP_COLOR.neutral}
-                    m="0"
-                    wrap="pretty"
-                >
-                    {t(`expenses.modal.currencySource.${currencySource}`)}
-                </Text>
-            ) : null}
-        </Flex>
+                }
+                onChange={setCurrency}
+            />
+            <ExpenseCategoryPicker />
+        </List>
     );
 };
 

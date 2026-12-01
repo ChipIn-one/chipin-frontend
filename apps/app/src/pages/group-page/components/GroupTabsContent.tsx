@@ -23,7 +23,6 @@ import { RefreshErrorRow } from 'components/refresh-error-row';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
-import GroupInviteEmptyState from './GroupInviteEmptyState';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
 interface Props {
@@ -50,8 +49,6 @@ const GroupTabsContent = ({
     const pullToRefresh = usePullToRefresh(onRefresh);
     const activityItems = getActivityPreviewEvents(activity.items);
     const members = group.members.map(member => member.user);
-    const isSingleMemberGroup = group.members.length === 1;
-    const shouldShowInviteOnboarding = isSingleMemberGroup;
     const {
         hasMore: hasMoreActivity,
         isNextPageLoading: isGroupActivityNextPageLoading,
@@ -124,19 +121,10 @@ const GroupTabsContent = ({
                                 <ActivityFeedSkeleton isShowSummary />
                             ) : (
                                 <>
-                                    {shouldShowInviteOnboarding && (
-                                        <Box mb={activityItems.length > 0 ? '4' : undefined}>
-                                            <GroupInviteEmptyState group={group} />
-                                        </Box>
-                                    )}
                                     <ActivityEventsList
                                         previews={activityItems}
                                         emptyState={
-                                            shouldShowInviteOnboarding ? null : (
-                                                <NoGroupExpensesEmptyState
-                                                    action={addExpenseAction}
-                                                />
-                                            )
+                                            <NoGroupExpensesEmptyState action={addExpenseAction} />
                                         }
                                         isShowSummary
                                         isNavigable
@@ -186,10 +174,7 @@ const GroupTabsContent = ({
                     </TabsContent>
 
                     <TabsContent value="balances">
-                        <GroupBalancesTab
-                            group={group}
-                            showInviteOnboarding={shouldShowInviteOnboarding}
-                        />
+                        <GroupBalancesTab group={group} />
                     </TabsContent>
 
                     <TabsContent value="settings">

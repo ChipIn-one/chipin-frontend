@@ -3,9 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import type { AppEvent } from 'api/activity.types';
 import type { Group } from 'api/chipin.types';
-import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { ActivityPreview } from 'entities/activity';
 import { legacyActivityPreview } from 'entities/balance';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
@@ -132,35 +130,6 @@ const groupWithActivity = {
     recentActivities: {
         items: [activityItem],
         nextCursor: 20,
-    },
-} satisfies Group;
-
-const groupCreatedEvent = {
-    id: 'group-created',
-    seq: 1,
-    domain: 'GROUP',
-    action: ACTIVITY_ACTIONS.GROUP_CREATED,
-    actorUserId: creator.id,
-    actorSnapshot: {
-        displayName: creator.displayName,
-        picture: creator.picture,
-    },
-    subjectType: 'group',
-    subjectId: group.id,
-    groupId: group.id,
-    metadata: {
-        type: 'group',
-        groupId: group.id,
-        groupName: group.name,
-    },
-    createdAt: 1,
-} satisfies AppEvent;
-
-const groupWithLifecycleActivity = {
-    ...group,
-    recentActivities: {
-        items: [{ parent: groupCreatedEvent, lastEvent: groupCreatedEvent }],
-        nextCursor: null,
     },
 } satisfies Group;
 
@@ -318,35 +287,10 @@ test('renders the group activity exhausted marker after the last page', () => {
     expect(screen.getByText('activity:endOfFeed')).not.toBeNull();
 });
 
-test('renders shared illustrated invite onboarding instead of No expenses for a single-member group', () => {
-    renderTabs(group);
-
-    expect(screen.getByText('page.expenses.inviteTitle')).not.toBeNull();
-    expect(screen.getByText('page.expenses.inviteDescription')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'page.expenses.inviteAction' })).not.toBeNull();
-    expect(screen.getByText('page.expenses.shareVia')).not.toBeNull();
-    expect(
-        screen.getByRole('button', {
-            name: /group:page\.settings\.showQRTitle/,
-        }),
-    ).not.toBeNull();
-    expect(screen.queryByText('page.expenses.emptyTitle')).toBeNull();
-});
-
-test('keeps shared invite onboarding when the feed only contains group lifecycle activity', () => {
-    renderTabs(groupWithLifecycleActivity);
-
-    expect(screen.getByText('page.expenses.inviteTitle')).not.toBeNull();
-    expect(screen.getByText('page.expenses.inviteDescription')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'page.expenses.inviteAction' })).not.toBeNull();
-    expect(screen.queryByText('page.expenses.emptyTitle')).toBeNull();
-});
-
 test('renders the group expenses empty state once the group has another member', () => {
     renderTabs(groupWithTwoMembers);
 
     expect(screen.getByText('page.expenses.emptyTitle')).not.toBeNull();
-    expect(screen.queryByText('page.expenses.inviteTitle')).toBeNull();
 });
 
 test('EXP-065: the empty group Expenses tab offers the Add Expense action', () => {
@@ -367,19 +311,6 @@ test('EXP-065: without the shell Add Expense action the empty Expenses tab has n
 
     expect(card).not.toBeNull();
     expect(card?.querySelector('[data-empty-state-action]')).toBeNull();
-});
-
-test('EXP-065: invite onboarding of a single-member group shows no empty-state Add Expense', () => {
-    renderTabs(group);
-
-    expect(screen.queryByRole('button', { name: 'common:buttons.addExpense' })).toBeNull();
-});
-
-test('keeps the invite hint in a single-member group with existing activity', () => {
-    renderTabs(groupWithActivity);
-
-    expect(screen.getByText('page.expenses.inviteTitle')).not.toBeNull();
-    expect(screen.queryByText('page.expenses.emptyTitle')).toBeNull();
 });
 
 test('keeps the full skeleton for initial group loading', () => {

@@ -7,6 +7,7 @@ import { useParams } from 'react-router-dom';
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
 import { cx } from 'helpers/cx';
+import { isGroupExpenseTarget } from 'helpers/expenseTargets';
 import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
 import { useUiPrefsStore } from 'store/ui-prefs';
@@ -21,6 +22,7 @@ import {
     EditGroupAction,
     GroupCoverSection,
     GroupDesktopHeader,
+    GroupNextStep,
     GroupNotFound,
     GroupSummary,
     GroupTabsContent,
@@ -35,6 +37,8 @@ interface GroupPageLayoutProps {
     isCoverLoading?: boolean;
     /** The group, once known: the collapsed bar title and the edit action. */
     group?: Group;
+    /** DSH-017: the resolved group has one member (no Settle up or Add expense in the header). */
+    isOneMember?: boolean;
     /** The main column under the cover. */
     children?: ReactNode;
 }
@@ -45,6 +49,7 @@ const GroupPageLayout = ({
     cover,
     isCoverLoading = false,
     group,
+    isOneMember = false,
     children,
 }: GroupPageLayoutProps) => {
     const coverRef = useRef<HTMLDivElement>(null);
@@ -83,7 +88,7 @@ const GroupPageLayout = ({
                     />
                     {group ? (
                         <Box display={{ initial: 'none', sm: 'block' }}>
-                            <GroupDesktopHeader group={group} />
+                            <GroupDesktopHeader group={group} isOneMember={isOneMember} />
                         </Box>
                     ) : null}
                     <Box
@@ -177,11 +182,19 @@ const GroupPage = () => {
         );
     }
 
+    // DSH-017: once the first detail read is no longer loading, the shown group (its detail, or the
+    // listed group when that read failed or waits offline) with one member shows the next step
+    // instead of the balance and the tabs. While the detail loads the page stays as for any group,
+    // so a group of two or more never shows it, even briefly.
+    const isOneMember = !isGroupDataLoading && !isGroupExpenseTarget(routeGroup);
+
     return (
         <GroupPageLayout
             side={
                 <>
-                    <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} />
+                    {isOneMember ? null : (
+                        <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} />
+                    )}
                     <GroupsCards
                         groups={groups}
                         label={t('dashboard:groups.otherTitle')}
@@ -192,18 +205,33 @@ const GroupPage = () => {
             cover={<GroupCoverSection group={routeGroup} isLoading={isGroupDataLoading} />}
             isCoverLoading={isGroupDataLoading}
             group={routeGroup}
+            isOneMember={isOneMember}
         >
-            <Box display={{ initial: 'block', sm: 'none' }} mb="4">
-                <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} variant="header" />
-            </Box>
+            {isOneMember ? (
+                <GroupNextStep
+                    group={routeGroup}
+                    onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
+                    hasRefreshError={detail.hasRefreshError}
+                />
+            ) : (
+                <>
+                    <Box display={{ initial: 'block', sm: 'none' }} mb="4">
+                        <GroupSummary
+                            group={routeGroup}
+                            isLoading={isGroupDataLoading}
+                            variant="header"
+                        />
+                    </Box>
 
-            <GroupTabsContent
-                group={routeGroup}
-                isGroupDataLoading={isGroupDataLoading}
-                activity={activity}
-                onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
-                hasRefreshError={detail.hasRefreshError || activity.hasRefreshError}
-            />
+                    <GroupTabsContent
+                        group={routeGroup}
+                        isGroupDataLoading={isGroupDataLoading}
+                        activity={activity}
+                        onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
+                        hasRefreshError={detail.hasRefreshError || activity.hasRefreshError}
+                    />
+                </>
+            )}
         </GroupPageLayout>
     );
 };

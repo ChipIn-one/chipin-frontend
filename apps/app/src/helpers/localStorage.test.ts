@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { UserSettings } from 'api/chipin.types';
-import { LS_KEY_AUTH_SESSION_HINT, LS_KEY_USER } from 'constants/localstorage';
+import {
+    LS_KEY_AUTH_SESSION_HINT,
+    LS_KEY_EXPENSE_MORE_OPTIONS,
+    LS_KEY_USER,
+} from 'constants/localstorage';
 
 import {
     clearLocalUserIdentity,
     clearLocalUserRole,
+    getExpenseMoreOptionsOpen,
     getLocalUser,
     getTabUserId,
     hasAuthSessionHint,
@@ -14,6 +19,7 @@ import {
     resetTabUserId,
     saveLocalUser,
     setAuthSessionHint,
+    setExpenseMoreOptionsOpen,
 } from './localStorage';
 
 describe('auth session hint storage', () => {
@@ -270,5 +276,47 @@ describe('getLocalUser (LocalUserSchema)', () => {
         );
 
         expect(getLocalUser()).toEqual({ settings: { ...settings, theme: 'system' } });
+    });
+});
+
+const SETTINGS_FOR_MORE_OPTIONS: UserSettings = {
+    defaultCurrency: 'USD',
+    defaultCategory: 'food',
+    timeFormat: '24h',
+    language: 'en',
+    theme: 'system',
+    simplifyDebts: true,
+    skipCategory: false,
+    soloModeByDefault: false,
+    saveGroupExpensesToSolo: false,
+    sex: 'male',
+};
+
+describe('EXP-075 More options choice', () => {
+    test('reads open only for a stored true and writes the choice', () => {
+        window.localStorage.removeItem(LS_KEY_EXPENSE_MORE_OPTIONS);
+        expect(getExpenseMoreOptionsOpen()).toBe(false);
+
+        setExpenseMoreOptionsOpen(true);
+        expect(getExpenseMoreOptionsOpen()).toBe(true);
+
+        setExpenseMoreOptionsOpen(false);
+        expect(getExpenseMoreOptionsOpen()).toBe(false);
+
+        window.localStorage.setItem(LS_KEY_EXPENSE_MORE_OPTIONS, '"yes"');
+        expect(getExpenseMoreOptionsOpen()).toBe(false);
+        window.localStorage.setItem(LS_KEY_EXPENSE_MORE_OPTIONS, '{broken');
+        expect(getExpenseMoreOptionsOpen()).toBe(false);
+    });
+
+    test('rule 12: a sign-out clears the choice with the other user data', () => {
+        setExpenseMoreOptionsOpen(true);
+        saveLocalUser({ id: 'user-1', settings: SETTINGS_FOR_MORE_OPTIONS });
+
+        clearLocalUserIdentity();
+
+        expect(window.localStorage.getItem(LS_KEY_EXPENSE_MORE_OPTIONS)).toBeNull();
+        expect(getExpenseMoreOptionsOpen()).toBe(false);
+        resetTabUserId();
     });
 });

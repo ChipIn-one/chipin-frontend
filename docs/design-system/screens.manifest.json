@@ -381,7 +381,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupWithGroupsList(page, groupId)"]
             },
-            "notes": "Only member: GroupInviteEmptyState (invite onboarding) instead of the expenses empty state"
+            "notes": "Only member: GroupNextStep (DSH-017) under the header, no balance, Settle up or tabs"
         },
         {
             "id": "group.empty",
@@ -1447,6 +1447,25 @@
             }
         },
         {
+            "id": "modal.add-expense.more-options",
+            "app": "app",
+            "routeId": "group",
+            "path": "/group/:groupId",
+            "kind": "modal",
+            "parent": "modal.add-expense.group",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "group-pair",
+                "fixture": "signIn(A)",
+                "steps": [
+                    "openGroupWithGroupsList(page, groupId)",
+                    "click Add expense",
+                    "click More options"
+                ]
+            },
+            "notes": "KB EXP-075 short form with More options open: Category and Date in place, the row reads Fewer options"
+        },
+        {
             "id": "modal.add-expense.no-friend",
             "app": "app",
             "routeId": "dashboard",
@@ -1457,9 +1476,11 @@
             "setup": {
                 "scenario": "group-no-friend",
                 "fixture": "signIn(A)",
-                "steps": ["click Add expense", "switch the target to Friends"]
+                "steps": [
+                    "open Add expense on a restored direct-expense draft whose friend is no longer a known user, or remove the last friend while the editor is in Friends mode"
+                ]
             },
-            "notes": "NoDirectFriendEmptyState (EXP-067) with the switch-to-group action. Not on the welcome view: useAddExpenseAvailability hides Add expense without a target. Unconfirmed that the API adds a non-friend to a group and that a group co-member is not a known user",
+            "notes": "NoDirectFriendEmptyState (EXP-067) with the switch-to-group action. Without a known user there is no Group / Friends switch (EXP-076), so Friends mode is not reachable by a click. Not on the welcome view: useAddExpenseAvailability hides Add expense without a target. Unconfirmed that the API adds a non-friend to a group and that a group co-member is not a known user",
             "capture": "manual"
         },
         {

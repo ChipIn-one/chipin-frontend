@@ -42,11 +42,11 @@
     },
     "onboarding": {
         "welcome": {
-            "title": "Create your first group or add friends",
-            "description": "Track expenses directly with a friend or inside a group. Add a friend, or create a group and invite someone, to start splitting expenses."
+            "title": "Split costs with friends",
+            "description": "Make a group for a trip or a shared flat, then add what you spend."
         },
         "actions": {
-            "inviteFriend": "Invite friend"
+            "inviteFriend": "Invite a friend"
         }
     },
     "errors": {

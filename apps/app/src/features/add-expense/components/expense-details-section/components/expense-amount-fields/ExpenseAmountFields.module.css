@@ -5,3 +5,8 @@
     gap: var(--cp-space-4);
     min-width: 0;
 }
+
+/* The EXP-074 note sits right under the amount it describes. */
+.currencySource {
+    margin-top: calc(-1 * var(--cp-space-2));
+}

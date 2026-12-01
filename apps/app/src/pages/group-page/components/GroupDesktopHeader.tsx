@@ -19,6 +19,8 @@ import styles from './GroupDesktopHeader.module.css';
 
 interface Props {
     group: Group;
+    /** DSH-017: a group with one member has no Settle up (and no Add expense target). */
+    isOneMember?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * page primary: no FAB on desktop), invite and edit icon buttons. The phone has the cover with its
  * on-cover TopBar instead.
  */
-const GroupDesktopHeader = ({ group }: Props) => {
+const GroupDesktopHeader = ({ group, isOneMember = false }: Props) => {
     const { t } = useTranslation(['group', 'common', 'dashboard']);
     const invite = useGroupInvite(group);
     const members = group.members.map(member => member.user);
@@ -56,7 +58,7 @@ const GroupDesktopHeader = ({ group }: Props) => {
                 </Flex>
             </Flex>
             <Flex align="center" gap="2" flexShrink="0" wrap="wrap" justify="end">
-                <SettleUpModal source="group" group={group} />
+                {isOneMember ? null : <SettleUpModal source="group" group={group} />}
                 <AddExpenseButton type="desktop" />
                 <IconButton
                     aria-label={t('common:buttons.invitePeople')}
