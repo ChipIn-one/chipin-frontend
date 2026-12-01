@@ -1660,7 +1660,19 @@ describe('7. #763 mascot illustrations (#1059)', () => {
         expect(source).toMatch(/<svg\b[^>]*\sviewBox="0 0 240 180"/);
         expect(source.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
         expect(source.match(/\b(?:rgba?|hsla?)\(/gi) ?? []).toEqual([]);
-        expect(source.match(/<(?:mask|filter|text|image|use)\b/g) ?? []).toEqual([]);
+        expect(source).toMatch(/<svg\b[^>]*\sfocusable="false"/);
+        expect(
+            source.match(/<(?:mask|filter|text|image|use|style|script|foreignObject)\b/g) ?? [],
+        ).toEqual([]);
+        // svgr inlines the file into the page: no inline CSS or event handlers.
+        expect(source.match(/\s(?:style|on[a-z]+)=/g) ?? []).toEqual([]);
+        // Every paint is a --cp-* role or none: no named colours or currentColor.
+        const paints = [
+            ...source.matchAll(/\s(?:fill|stroke|stop-color|flood-color|color)="([^"]*)"/g),
+        ].map(m => m[1]);
+        expect(
+            paints.filter(value => !/^(?:none|var\(--cp-[a-z0-9-]+\))$/.test(value ?? '')),
+        ).toEqual([]);
         const used = [...new Set([...source.matchAll(/var\((--[a-z0-9-]+)\)/g)].map(m => m[1]))];
         expect(used.length).toBeGreaterThan(0);
         expect(used.filter(name => !name?.startsWith('--cp-'))).toEqual([]);

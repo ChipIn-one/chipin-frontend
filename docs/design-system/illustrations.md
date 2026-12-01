@@ -98,7 +98,7 @@ Sizes are for a 390 px phone unless noted.
   - Friends: `--cp-illus-friend`; their faces `--cp-illus-face`.
   - Chip's face: `--cp-media-scrim` at 72 % fill opacity.
   - Shine and catchlights: `--cp-media-on` (white in both modes); a small white dot in each eye
-    keeps the eyes alive on the dark friends' faces.
+    keeps the eyes alive on the friends' dark eyes.
   - Gold props: `--cp-brand-mark-gold`.
   - Tongue: `--cp-illus-tongue`.
   - Empty place (Bo's dashed spot): `--cp-border-control`.

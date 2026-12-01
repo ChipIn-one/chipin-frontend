@@ -142,7 +142,7 @@ export const projectImports = ({ appDir = '.' } = {}) => [
         // scope left for an ignore glob.
         id: 'svgr-react',
         pattern: {
-            regex: '^(?!(?:@chipin/tokens/assets/logo(?:-small)?|@chipin/tokens/assets/illustrations/illus-[a-z-]+|assets/google-icon)\\.svg\\?react$).*\\.svg\\?react$',
+            regex: '^(?!(?:@chipin/tokens/assets/logo(?:-small)?|@chipin/tokens/assets/illustrations/illus-[a-z0-9-]+|assets/google-icon)\\.svg\\?react$).*\\.svg\\?react$',
         },
         message:
             'Use a lucide-react icon (`<Name>Icon`); svgr is only for the brand marks and the mascot illustrations.',
