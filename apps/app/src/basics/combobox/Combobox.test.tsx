@@ -59,13 +59,36 @@ const renderPicker = (props: PickerProps = {}) => {
     return { onChange };
 };
 
+const isTextField = (element: Element | null) =>
+    element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
+
+// Opens the picker; the search takes no focus by itself (#1123), so the user taps it to type.
 const open = async (user: ReturnType<typeof userEvent.setup>) => {
     const trigger = screen.getByRole('button', { name: 'Currency USD' });
     await user.click(trigger);
     const search = await screen.findByRole('combobox', { name: SEARCH });
-    await waitFor(() => expect(document.activeElement).toBe(search));
-    return { trigger, search, sheet: screen.getByRole('dialog', { name: TITLE }) };
+    const sheet = screen.getByRole('dialog', { name: TITLE });
+    await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true));
+    expect(isTextField(document.activeElement)).toBe(false);
+    await user.click(search);
+    return { trigger, search, sheet };
 };
+
+test('#1123 opening the picker focuses no text field: the keyboard opens on a tap', async () => {
+    const user = userEvent.setup();
+    renderPicker();
+
+    await user.click(screen.getByRole('button', { name: 'Currency USD' }));
+    const sheet = await screen.findByRole('dialog', { name: TITLE });
+    const search = screen.getByRole('combobox', { name: SEARCH });
+
+    await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true));
+    expect(isTextField(document.activeElement)).toBe(false);
+    expect(document.activeElement).not.toBe(search);
+
+    await user.click(search);
+    expect(document.activeElement).toBe(search);
+});
 
 const optionNames = () => screen.getAllByRole('option').map(option => option.textContent);
 

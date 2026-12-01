@@ -57,7 +57,7 @@ icon; the invalid box has a 1.5 `--cp-field-invalid-border`.
   blocker out of its form-level status, which keeps every other blocker. Because it is visible
   from open, it sits in an always-mounted `aria-live="polite"` `aria-atomic` region
   (`errorLive="polite"`), not `role="alert"`: an alert would be announced assertively as the
-  dialog mounts and again with the autofocused input.
+  dialog mounts and again when the user focuses the input.
 - `SettlementAmountField` has no `role="alert"`; fix when touched.
 
 - Required fields set `required` and pass the "empty" message as `error` while the value is

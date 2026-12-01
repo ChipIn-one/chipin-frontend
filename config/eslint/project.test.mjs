@@ -868,3 +868,48 @@ describe('styled-components, @radix-ui/colors and svgr imports (spec 05 §3, §6
         expect(entry.ignores).toBeUndefined();
     });
 });
+
+describe('no-autofocus (#1123): the keyboard opens only on the user tap', () => {
+    const config = [
+        {
+            files: ['**/*.{ts,tsx}'],
+            languageOptions: {
+                parser: tseslint.parser,
+                parserOptions: { ecmaFeatures: { jsx: true } },
+            },
+        },
+        ...restrictedSyntax(reactSyntax()),
+    ];
+    const reported = async (source, file = 'apps/app/src/components/A.tsx') => {
+        const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: config });
+        const [result] = await eslint.lintText(source, { filePath: file });
+
+        return result.messages.map(message => message.message.match(/\[([a-z0-9-]+)\]/)?.[1]);
+    };
+
+    test.each([
+        ['an input', 'export const C = () => <input autoFocus />;'],
+        ['a component', 'export const C = () => <SearchField autoFocus value="" />;'],
+        ['an expression', 'export const C = (f: boolean) => <TextField.Root autoFocus={f} />;'],
+        ['autoFocus={true}', 'export const C = () => <textarea autoFocus={true} />;'],
+    ])('fails on %s', async (_name, source) => {
+        expect(await reported(source)).toEqual(['no-autofocus']);
+        expect(await reported(source, 'packages/tokens/src/A.tsx')).toEqual(['no-autofocus']);
+    });
+
+    test.each([
+        ['no autoFocus', 'export const C = () => <input onFocus={() => undefined} />;'],
+        ['an explicit autoFocus={false}', 'export const C = () => <input autoFocus={false} />;'],
+        [
+            'a non-input control with a written reason',
+            [
+                'export const C = () => (',
+                '    // eslint-disable-next-line no-restricted-syntax -- a non-input control: reason',
+                '    <button autoFocus type="button" />',
+                ');',
+            ].join('\n'),
+        ],
+    ])('passes on %s', async (_name, source) => {
+        expect(await reported(source)).toEqual([]);
+    });
+});

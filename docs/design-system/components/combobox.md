@@ -82,7 +82,8 @@ code with the currency name as the trailing value, the default row shows "USD - 
 ## Accessibility and i18n
 
 - The search box is a `combobox` (`aria-expanded`, `aria-autocomplete="list"`, `aria-controls` the
-  listbox, `aria-activedescendant` the active row) and takes the focus as the sheet opens. The rows
+  listbox, `aria-activedescendant` the active row). It never takes the focus as the sheet opens
+  (#1123): the keyboard opens on a tap on the box, and Tab reaches it from the close control. The rows
   are the `option`s of one `listbox` named by the title; Recent and All are its `group`s, named by
   their section headers. The rows are native buttons out of the tab order: the focus stays in the
   box.

@@ -63,24 +63,23 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 
 ### Dialog, Sheet and FullScreenTask
 
-| Prop              | Type                               | Default                                               | Description                                                               |
-| ----------------- | ---------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| `title`           | `string`                           | required                                              | The visible title and the dialog's accessible name                        |
-| `description`     | `string`                           | none                                                  | Read by screen readers only (`aria-describedby`)                          |
-| `children`        | `ReactNode`                        | required                                              | The scrolling body                                                        |
-| `footer`          | `ReactNode`                        | none                                                  | Below the body, outside the scroll: a `StickyActionBar`                   |
-| `size`            | `'form-lg' \| 'form' \| 'confirm'` | Dialog `form`, Sheet `form`, FullScreenTask `form-lg` | The Dialog width from `sm` (560, 480, 400)                                |
-| `open`            | `boolean`                          | own state                                             | Controlled open state; omit it with a `trigger`                           |
-| `onOpenChange`    | `(open: boolean) => void`          | none                                                  | Called on open and on every dismissal that is not guarded                 |
-| `trigger`         | `ReactElement`                     | none                                                  | The visible button that opens it (Radix `Trigger asChild`)                |
-| `dirty`           | `boolean`                          | `false`                                               | Unsaved input: close, scrim, Escape and swipe ask to discard instead      |
-| `busy`            | `boolean`                          | `false`                                               | While saving: close is disabled and nothing dismisses it                  |
-| `ownBody`         | `boolean`                          | `false`                                               | The children render `OverlayScroll` (+ `StickyActionBar`) themselves      |
-| `onBack`          | `() => void`                       | none                                                  | A step of a flow: a Back control (44 x 44) before the title               |
-| `isBackDisabled`  | `boolean`                          | `false`                                               | Back is disabled                                                          |
-| `titleRef`        | `Ref<HTMLHeadingElement>`          | none                                                  | The title, focusable (`tabIndex -1`) for a step change                    |
-| `onAfterClose`    | `() => void`                       | none                                                  | Runs after it closed and the focus is back on its opener                  |
-| `initialFocusRef` | `RefObject<HTMLElement \| null>`   | first focusable                                       | Takes the focus as it opens (the search box of a [Combobox](combobox.md)) |
+| Prop             | Type                               | Default                                               | Description                                                          |
+| ---------------- | ---------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------- |
+| `title`          | `string`                           | required                                              | The visible title and the dialog's accessible name                   |
+| `description`    | `string`                           | none                                                  | Read by screen readers only (`aria-describedby`)                     |
+| `children`       | `ReactNode`                        | required                                              | The scrolling body                                                   |
+| `footer`         | `ReactNode`                        | none                                                  | Below the body, outside the scroll: a `StickyActionBar`              |
+| `size`           | `'form-lg' \| 'form' \| 'confirm'` | Dialog `form`, Sheet `form`, FullScreenTask `form-lg` | The Dialog width from `sm` (560, 480, 400)                           |
+| `open`           | `boolean`                          | own state                                             | Controlled open state; omit it with a `trigger`                      |
+| `onOpenChange`   | `(open: boolean) => void`          | none                                                  | Called on open and on every dismissal that is not guarded            |
+| `trigger`        | `ReactElement`                     | none                                                  | The visible button that opens it (Radix `Trigger asChild`)           |
+| `dirty`          | `boolean`                          | `false`                                               | Unsaved input: close, scrim, Escape and swipe ask to discard instead |
+| `busy`           | `boolean`                          | `false`                                               | While saving: close is disabled and nothing dismisses it             |
+| `ownBody`        | `boolean`                          | `false`                                               | The children render `OverlayScroll` (+ `StickyActionBar`) themselves |
+| `onBack`         | `() => void`                       | none                                                  | A step of a flow: a Back control (44 x 44) before the title          |
+| `isBackDisabled` | `boolean`                          | `false`                                               | Back is disabled                                                     |
+| `titleRef`       | `Ref<HTMLHeadingElement>`          | none                                                  | The title, focusable (`tabIndex -1`) for a step change               |
+| `onAfterClose`   | `() => void`                       | none                                                  | Runs after it closed and the focus is back on its opener             |
 
 ### ConfirmSheet
 
@@ -155,6 +154,9 @@ follows the finger and snaps back under `--cp-duration-base`.
   title as the name, focus trapped inside and returned on close to what opened it (the `trigger`,
   or the element focused when a controlled overlay opened). When that element is gone or nothing
   was focused (the discard confirm opened by a scrim press), the focus goes to the parent panel.
+- No text field takes the focus as an overlay opens (#1123): the keyboard opens only on the user's
+  tap. Radix focuses the first header control (Back or Close); while `busy` disables them, the
+  panel. There is no initial-focus prop.
 - Menu: an item's action runs after the menu closed and the focus is back on its trigger, so a
   ConfirmSheet it opens returns the focus to the trigger.
 - NET-003: a press inside `[data-top-layer]` (toasts, the update-required screen) is not an

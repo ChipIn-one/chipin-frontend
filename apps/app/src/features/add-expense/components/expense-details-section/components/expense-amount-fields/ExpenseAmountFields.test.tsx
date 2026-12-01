@@ -123,7 +123,8 @@ const amountMessage = () => i18n.t('group:expenses.modal.submitFeedback.amount')
 test('#1025 EXP-064 shows no amount error on open', () => {
     renderFields();
 
-    expect(document.activeElement).toBe(amountInput());
+    // #1123: the amount field is never focused by itself on open.
+    expect(document.activeElement).not.toBe(amountInput());
     expect(screen.queryByText(amountMessage())).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(amountInput().getAttribute('aria-invalid')).toBeNull();

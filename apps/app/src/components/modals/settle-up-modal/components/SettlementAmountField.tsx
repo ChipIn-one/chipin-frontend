@@ -101,7 +101,8 @@ const SettlementAmountField = ({
 
         // Only a pick changes the value (an arrow key moves the focus, not the selection), so
         // Other amount always focuses the field. Focusing selects the amount (onAmountFocus), so
-        // typing replaces it.
+        // typing replaces it. A user-action focus (a tap on Other amount), allowed by the
+        // no-auto-focus rule (#1123): the field is never focused when Settle up opens.
         if (value === SETTLEMENT_PRESETS.OTHER) {
             inputRef.current?.focus();
         }
@@ -137,7 +138,6 @@ const SettlementAmountField = ({
                 onClick={onAmountClick}
                 onKeyDown={onAmountKeyDown}
                 onBlur={onAmountBlur}
-                autoFocus
             />
 
             <SegmentedControl

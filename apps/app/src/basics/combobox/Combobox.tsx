@@ -5,7 +5,6 @@ import {
     type ReactNode,
     useEffect,
     useId,
-    useRef,
     useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -121,7 +120,6 @@ const Combobox = ({
     const { t } = useTranslation('common');
     const baseId = useId();
     const listboxId = `${baseId}-listbox`;
-    const searchRef = useRef<HTMLInputElement>(null);
     const [isOpen, setIsOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [activeIndex, setActiveIndex] = useState(-1);
@@ -297,13 +295,11 @@ const Combobox = ({
             trigger={trigger}
             open={isOpen}
             onOpenChange={onOpenChange}
-            // The search is the task of this sheet: the box takes the focus as it opens.
-            initialFocusRef={searchRef}
+            // No focus in the search as it opens (#1123): the keyboard opens on a tap on the box.
             ownBody
         >
             <div className={styles.search}>
                 <SearchField
-                    ref={searchRef}
                     label={searchLabel}
                     placeholder={searchLabel}
                     value={query}

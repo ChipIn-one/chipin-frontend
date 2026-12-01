@@ -44,10 +44,11 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
     const [isSettledVisible, setIsSettledVisible] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const searchInputRef = useRef<HTMLInputElement>(null);
+    const searchContainerRef = useRef<HTMLDivElement>(null);
     const searchButtonRef = useRef<HTMLButtonElement>(null);
     const allFilterButtonRef = useRef<HTMLButtonElement>(null);
     const shouldRestoreSearchButtonFocusRef = useRef(false);
+    const shouldFocusSearchContainerRef = useRef(false);
     const { t } = useTranslation(['dashboard', 'activity']);
     const [nowTimestamp] = useState(() => getUnixTimestampInSec());
     // The list has data, or its first load has settled (a failed one included).
@@ -84,6 +85,13 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
             shouldRestoreSearchButtonFocusRef.current = false;
             searchButtonRef.current?.focus();
         }
+        // The tapped search button unmounts: the focus moves to the search container, not into
+        // its input, so the keyboard opens only when the user taps the field (#1123), and the
+        // focus stays inside the container that closes the search on blur.
+        if (isSearchOpen && shouldFocusSearchContainerRef.current) {
+            shouldFocusSearchContainerRef.current = false;
+            searchContainerRef.current?.focus();
+        }
     }, [isSearchOpen]);
 
     if (!isReady) {
@@ -109,7 +117,8 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
         setIsSearchOpen(false);
     };
 
-    const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // On the container: Escape closes the search from the input and from the container itself.
+    const onSearchKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === 'Escape') {
             shouldRestoreSearchButtonFocusRef.current = true;
             setIsSearchOpen(false);
@@ -130,17 +139,19 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                 <Flex align="center" flexGrow="1" minWidth="0">
                     {isSearchOpen ? (
                         <Box
+                            ref={searchContainerRef}
+                            role="search"
+                            aria-label={t('groups.searchLabel')}
+                            tabIndex={-1}
                             className={styles.searchField}
                             width="100%"
                             minWidth="0"
                             onBlur={onSearchBlur}
+                            onKeyDown={onSearchKeyDown}
                         >
                             <SearchField
-                                ref={searchInputRef}
-                                autoFocus
                                 value={searchQuery}
                                 onValueChange={setSearchQuery}
-                                onKeyDown={onSearchKeyDown}
                                 placeholder={t('groups.searchPlaceholder')}
                                 label={t('groups.searchLabel')}
                                 clearLabel={t('groups.clearSearch')}
@@ -161,7 +172,10 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                                 variant="neutral-soft"
                                 aria-label={searchButtonLabel}
                                 data-query-active={hasSearchQuery || undefined}
-                                onClick={() => setIsSearchOpen(true)}
+                                onClick={() => {
+                                    shouldFocusSearchContainerRef.current = true;
+                                    setIsSearchOpen(true);
+                                }}
                             >
                                 <SearchIcon />
                             </IconButton>

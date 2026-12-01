@@ -13,6 +13,8 @@
 .searchField {
     transform-origin: left center;
     animation: expandSearch var(--cp-duration-base) var(--cp-easing-out);
+    /* A programmatic focus target (tabindex -1) only, never tabbed to: no ring (#1123). */
+    outline: none;
 }
 
 .searchIndicator {

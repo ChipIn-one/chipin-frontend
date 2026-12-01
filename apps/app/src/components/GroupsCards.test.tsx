@@ -582,11 +582,13 @@ test('DSH-006: offers no Show all when neither a filter nor a search is active',
     expect(screen.queryByRole('button', { name: 'activity:showAllAction' })).toBeNull();
 });
 
-test('returns focus to the search trigger on Escape', () => {
+// #1123: the search opened by a tap on its button focuses its container, never its input, so the
+// on-screen keyboard opens only on a tap on the field.
+test('#1123 opening the search focuses its container, not the input', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const group = createGroup({
-        id: 'escape-search',
-        name: 'Escape search',
+        id: 'tap-search',
+        name: 'Tap search',
         balances: [{ USD: balance('USD', 1) }],
     });
 
@@ -595,20 +597,62 @@ test('returns focus to the search trigger on Escape', () => {
     return user
         .click(screen.getByRole('button', { name: 'groups.searchLabel' }))
         .then(() => {
-            const input = screen.getByRole('textbox', {
-                name: 'groups.searchLabel',
-            });
+            const container = screen.getByRole('search', { name: 'groups.searchLabel' });
+            const input = screen.getByRole('textbox', { name: 'groups.searchLabel' });
+
+            expect(document.activeElement).toBe(container);
+            expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement);
+            expect(container.contains(input)).toBe(true);
+
+            // The user's tap on the field moves the focus into it; the search stays open.
+            return user.click(input);
+        })
+        .then(() => {
+            const input = screen.getByRole('textbox', { name: 'groups.searchLabel' });
 
             expect(document.activeElement).toBe(input);
+            // A tap outside the search closes it.
+            return user.click(document.body);
+        })
+        .then(() => {
+            expect(screen.queryByRole('textbox', { name: 'groups.searchLabel' })).toBeNull();
+        });
+});
+
+test('returns focus to the search trigger on Escape from the container and the input', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const group = createGroup({
+        id: 'escape-search',
+        name: 'Escape search',
+        balances: [{ USD: balance('USD', 1) }],
+    });
+    const searchButton = () => screen.getByRole('button', { name: 'groups.searchLabel' });
+
+    renderGroups([group]);
+
+    return user
+        .click(searchButton())
+        .then(() => {
+            expect(document.activeElement).toBe(
+                screen.getByRole('search', { name: 'groups.searchLabel' }),
+            );
             return user.keyboard('{Escape}');
         })
         .then(() => {
-            const searchButton = screen.getByRole('button', {
-                name: 'groups.searchLabel',
-            });
-
             expect(screen.queryByRole('textbox', { name: 'groups.searchLabel' })).toBeNull();
-            expect(document.activeElement).toBe(searchButton);
+            expect(document.activeElement).toBe(searchButton());
+            return user.click(searchButton());
+        })
+        .then(() => user.click(screen.getByRole('textbox', { name: 'groups.searchLabel' })))
+        .then(() => {
+            expect(document.activeElement).toBe(
+                screen.getByRole('textbox', { name: 'groups.searchLabel' }),
+            );
+            return user.keyboard('{Escape}');
+        })
+        .then(() => {
+            expect(screen.queryByRole('textbox', { name: 'groups.searchLabel' })).toBeNull();
+            expect(document.activeElement).toBe(searchButton());
         });
 });
 

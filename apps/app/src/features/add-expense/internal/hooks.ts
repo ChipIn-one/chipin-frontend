@@ -158,6 +158,8 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                 feedback.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT &&
                 !wasAmountErrorJustAnnounced
             ) {
+                // A user-action focus (the Save press failed on the amount), allowed by the
+                // no-auto-focus rule (#1123): nothing focuses the amount when the form opens.
                 document.getElementById(EXPENSE_AMOUNT_INPUT_ID)?.focus();
             }
             return;

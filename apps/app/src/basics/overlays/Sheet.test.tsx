@@ -10,6 +10,7 @@ import { StickyActionBar } from './StickyActionBar';
 
 const ROWS = 'Rows';
 const RECORD = 'Record';
+const OPEN = 'Open';
 
 afterEach(resetViewport);
 
@@ -242,3 +243,39 @@ test('discard asked from a scrim press (nothing focused): Cancel returns the foc
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(sheet));
 });
+
+// #1123: an overlay never focuses a text field as it opens, so the on-screen keyboard opens only on
+// the user's tap; the focus lands on its header control or, while busy disables it, the panel.
+test.each([
+    ['idle', false, true],
+    ['idle on a phone', false, false],
+    ['busy', true, true],
+])(
+    '#1123 a sheet with fields opens (%s) with no text field focused',
+    async (_name, busy, isWide) => {
+        if (!isWide) {
+            emulatePhone();
+        }
+        const user = userEvent.setup();
+        render(
+            <Sheet title="Rename" busy={busy} trigger={<button type="button">{OPEN}</button>}>
+                <input aria-label="Name" />
+                <textarea aria-label="Note" />
+            </Sheet>,
+        );
+
+        await user.click(screen.getByRole('button', { name: OPEN }));
+        const sheet = await screen.findByRole('dialog', { name: 'Rename' });
+
+        await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true));
+        expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement);
+        expect(document.activeElement).not.toBeInstanceOf(HTMLTextAreaElement);
+        if (busy) {
+            expect(document.activeElement).toBe(sheet);
+        }
+
+        // The user's tap focuses the field.
+        await user.click(screen.getByRole('textbox', { name: 'Name' }));
+        expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
+    },
+);
