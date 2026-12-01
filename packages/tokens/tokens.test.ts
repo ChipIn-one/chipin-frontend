@@ -98,14 +98,16 @@ const NON_COLOR =
     /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing|opacity)-|gutter$|touch-target$|(?:control|row|bar)-height|fab-size$|grabber-(?:width|height)$|focus-ring-(?:width|offset|offset-inset)$)/;
 // The component block holds only these tokens (one component each); the roles block none.
 const COMPONENT_TOKEN =
-    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|avatar-placeholder-)/;
-// A step Radix lacks: a scale step darkened with black (#1034).
+    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|nav-surface$|avatar-placeholder-)/;
+// A step Radix lacks: a scale step (#1034) or another `--cp-*` token (#1092) darkened with black.
 // Opaque steps only: resolveColor does not mix alpha steps (premultiplied).
-const MIX_STEP = /^color-mix\(in srgb, var\((--([a-z]+)-\d+)\), black (\d+)%\)$/;
-// A color role is exactly one scale step, a darkened step, or another `--cp-*` token.
+const MIX_STEP = /^color-mix\(in srgb, var\((--(?:cp-[a-z0-9-]+|([a-z]+)-\d+))\), black (\d+)%\)$/;
+// A muted step (#1092): an opaque step at P% (1-99) mixed with olive-11 (its scale is the role's).
+const MIX_TWO = /^color-mix\(in srgb, var\((--([a-z]+)-\d+)\) ([1-9]\d?)%, var\(--olive-11\)\)$/;
+// A color role is exactly one scale step, a darkened or muted step, or another `--cp-*` token.
 const COLOR_ROLE_VALUE = /^var\(--(?:cp-[a-z0-9-]+|[a-z]+-a?\d+)\)$/;
 const isColorRoleValue = (value: string): boolean =>
-    COLOR_ROLE_VALUE.test(value) || MIX_STEP.test(value);
+    COLOR_ROLE_VALUE.test(value) || MIX_STEP.test(value) || MIX_TWO.test(value);
 // The labels on a solid fill are neutral text, not the scale of their role group.
 const ON_SOLID = /-on-solid$/;
 
@@ -282,24 +284,45 @@ const tokenViolations = (css: string): string[] => {
     return violations;
 };
 
-/** The scale and step of a value: `var(--grass-9)` or its color-mix → `['grass', '--grass-9']`. */
-const valueScaleStep = (value: string): [string, string] => {
-    const ref = /^var\((--([a-z]+)-a?\d+)\)$/.exec(value) ?? MIX_STEP.exec(value);
-    return [ref?.[2] ?? '', ref?.[1] ?? ''];
+/**
+ * The scale and step of a value: `var(--grass-9)` or its color-mix → `['grass', '--grass-9']`; a
+ * muted step is the scale of its first step. A darkened `--cp-*` token resolves through
+ * `declarations` (#1092).
+ */
+const valueScaleStep = (
+    value: string,
+    declarations: Map<string, string> = new Map(),
+): [string, string] => {
+    const ref = /^var\((--([a-z]+)-a?\d+)\)$/.exec(value) ?? MIX_TWO.exec(value);
+    if (ref !== null) {
+        return [ref[2] ?? '', ref[1] ?? ''];
+    }
+    const mix = MIX_STEP.exec(value);
+    if (mix?.[2] === undefined && mix?.[1] !== undefined) {
+        return valueScaleStep(declarations.get(mix[1]) ?? '', declarations);
+    }
+    return [mix?.[2] ?? '', mix?.[1] ?? ''];
 };
 
 /** The scale and step a main-block token references. */
 const scaleStep = (css: string, token: string): [string, string] =>
-    valueScaleStep(mainDeclarations(css).get(token) ?? '');
+    valueScaleStep(mainDeclarations(css).get(token) ?? '', mainDeclarations(css));
 
 /** The scales of a token in the main blocks and in the dark block (where it is overridden). */
-const tokenScales = (css: string, token: string): string[] => [
-    ...new Set(
-        [mainDeclarations(css).get(token), darkDeclarations(css).get(token)]
-            .filter((value): value is string => value !== undefined)
-            .map(value => valueScaleStep(value)[0]),
-    ),
-];
+const tokenScales = (css: string, token: string): string[] => {
+    const light = mainDeclarations(css);
+    const dark = new Map([...light, ...darkDeclarations(css)]);
+    return [
+        ...new Set(
+            [
+                [light.get(token), light],
+                [darkDeclarations(css).get(token), dark],
+            ]
+                .filter((entry): entry is [string, Map<string, string>] => entry[0] !== undefined)
+                .map(([value, declarations]) => valueScaleStep(value, declarations)[0]),
+        ),
+    ];
+};
 
 /** The light hex of a step, from the first `:root, .light, .light-theme` block of its scale file. */
 const lightHex = (scale: string, step: string): string => {
@@ -1079,8 +1102,21 @@ const resolveColor = (css: string, theme: Theme, value: string): Rgba => {
     const mix = MIX_STEP.exec(value);
     if (mix !== null) {
         const [red, green, blue, alpha] = resolveColor(css, theme, `var(${mix[1] ?? ''})`);
+        if (alpha !== 1) {
+            throw new Error(`a darkened alpha colour: ${value}`);
+        }
         const keep = 1 - Number(mix[3]) / 100;
         return [red * keep, green * keep, blue * keep, alpha];
+    }
+    // `color-mix(in srgb, A P%, B)`: per channel P% of A and the rest of B, in gamma-encoded sRGB.
+    const two = MIX_TWO.exec(value);
+    if (two !== null) {
+        const first = resolveColor(css, theme, `var(${two[1] ?? ''})`);
+        const second = resolveColor(css, theme, 'var(--olive-11)');
+        const share = Number(two[3]) / 100;
+        const blend = (index: 0 | 1 | 2 | 3): number =>
+            first[index] * share + second[index] * (1 - share);
+        return [blend(0), blend(1), blend(2), blend(3)];
     }
     const ref = /^var\((--[a-z0-9-]+)\)$/.exec(value)?.[1] ?? '';
     if (ref.startsWith('--cp-')) {
@@ -1344,6 +1380,93 @@ describe('5. contrast of the #1034 roles (light and dark, on page and card)', ()
             'light --cp-surface-card: --cp-ring on surface = 2.35',
         ]);
         expect(contrast(css, 'light', '--cp-text', ['--cp-surface-page'])).toBeCloseTo(5.73, 2);
+    });
+});
+
+describe('5b. #1092 muted palette', () => {
+    const hexOf = (theme: Theme, token: string): string =>
+        `#${resolveColor(TOKENS_CSS, theme, `var(${token})`)
+            .slice(0, 3)
+            .map(channel => Math.round(channel).toString(16).padStart(2, '0'))
+            .join('')}`;
+    /** The largest channel difference between two `#rrggbb` colours. */
+    const distance = (a: string, b: string): number =>
+        Math.max(
+            ...([0, 1, 2] as const).map(index => Math.abs(parseHex(a)[index] - parseHex(b)[index])),
+        );
+
+    test('debt and accent roles resolve to the approved sRGB values (within 1 per channel)', () => {
+        const EXPECTED: Record<Theme, Record<string, string>> = {
+            light: {
+                '--cp-debt-owed-muted': '#37785a',
+                '--cp-debt-owed': '#336f53',
+                '--cp-debt-owing': '#a84041',
+                '--cp-accent-solid': '#357942',
+                '--cp-accent-solid-hover': '#306d3b',
+                '--cp-accent-solid-pressed': '#2a6135',
+                '--cp-accent-text': '#2d6738',
+            },
+            dark: {
+                '--cp-debt-owed': '#6bc999',
+                '--cp-debt-owing': '#dfa29d',
+                '--cp-accent-solid': '#5baa69',
+                '--cp-accent-solid-hover': '#65b373',
+                '--cp-accent-solid-pressed': '#4d9059',
+                '--cp-accent-text': '#84c890',
+            },
+        };
+        for (const theme of THEMES) {
+            for (const [token, hex] of Object.entries(EXPECTED[theme])) {
+                expect(distance(hexOf(theme, token), hex), `${theme} ${token}`).toBeLessThanOrEqual(
+                    1,
+                );
+            }
+        }
+    });
+
+    test('the nav ground is the card surface; the selected nav pill is the accent surface (grass-3)', () => {
+        const declarations = componentDeclarations(TOKENS_CSS);
+        expect(declarations.get('--cp-nav-surface')).toBe('var(--cp-surface-card)');
+        expect(declarations.get('--cp-nav-highlight')).toBe('var(--cp-accent-surface)');
+        expect(roleDeclarations(TOKENS_CSS).get('--cp-accent-surface')).toBe('var(--grass-3)');
+        for (const theme of THEMES) {
+            expect(hexOf(theme, '--cp-nav-surface')).toBe(hexOf(theme, '--cp-surface-card'));
+            expect(hexOf(theme, '--cp-nav-highlight')).toBe(RADIX_HEX[theme].get('--grass-3'));
+        }
+    });
+
+    test('BRAND_COLORS PWA colours are the page surface: light olive-3, dark olive-1', () => {
+        expect(BRAND_COLORS.pwaThemeColor).toBe(hexOf('light', '--cp-surface-page'));
+        expect(BRAND_COLORS.pwaThemeColorDark).toBe(hexOf('dark', '--cp-surface-page'));
+        expect(BRAND_COLORS.pwaBackgroundColor).toBe(BRAND_COLORS.pwaThemeColor);
+        expect([BRAND_COLORS.pwaThemeColor, BRAND_COLORS.pwaThemeColorDark]).toEqual([
+            '#eff1ef',
+            '#111210',
+        ]);
+    });
+
+    test('negative: a muted mix of an alpha step, not with olive-11 or at 0/100 %, and a darkened undeclared token are reported', () => {
+        const css = `:root {
+            --cp-a: var(--grass-11);
+            --cp-muted: color-mix(in srgb, var(--grass-11) 80%, var(--olive-11));
+            --cp-darker: color-mix(in srgb, var(--cp-a), black 10%);
+            --cp-muted-alpha: color-mix(in srgb, var(--grass-a11) 80%, var(--olive-11));
+            --cp-darker-missing: color-mix(in srgb, var(--cp-missing), black 10%);
+            --cp-muted-white: color-mix(in srgb, var(--grass-11) 80%, white);
+            --cp-muted-grass: color-mix(in srgb, var(--green-11) 80%, var(--grass-11));
+            --cp-muted-full: color-mix(in srgb, var(--green-11) 100%, var(--olive-11));
+            --cp-muted-zero: color-mix(in srgb, var(--green-11) 0%, var(--olive-11));
+        }`;
+        expect(tokenViolations(css)).toEqual([
+            '--cp-muted-alpha: not a scale step color-mix(in srgb, var(--grass-a11) 80%, var(--olive-11))',
+            '--cp-darker-missing: --cp-missing (not declared)',
+            '--cp-muted-white: not a scale step color-mix(in srgb, var(--grass-11) 80%, white)',
+            '--cp-muted-grass: not a scale step color-mix(in srgb, var(--green-11) 80%, var(--grass-11))',
+            '--cp-muted-full: not a scale step color-mix(in srgb, var(--green-11) 100%, var(--olive-11))',
+            '--cp-muted-zero: not a scale step color-mix(in srgb, var(--green-11) 0%, var(--olive-11))',
+        ]);
+        expect(tokenScales(css, '--cp-muted')).toEqual(['grass']);
+        expect(tokenScales(css, '--cp-darker')).toEqual(['grass']);
     });
 });
 

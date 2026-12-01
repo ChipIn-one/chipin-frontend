@@ -1,6 +1,7 @@
 // Spec 05 §2 (05-3): the appearance store is the single theme mechanism: the html class always
 // equals `resolved`, `system` follows the OS scheme while it is the preference, and only
 // LS_KEY_THEME is read (the cached user's theme is not).
+import { BRAND_COLORS } from '@chipin/tokens/theme';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import type { UserSettings } from 'api/chipin.types';
@@ -209,6 +210,63 @@ describe('system preference', () => {
             resolved: 'dark',
         });
         expect(LocalStorage.getRaw(LS_KEY_THEME)).toBeNull();
+    });
+});
+
+describe('<meta name="theme-color"> (#1092)', () => {
+    /** The two tags brand-plugin injects, each with its `prefers-color-scheme` media. */
+    const installThemeColorMetas = (): HTMLMetaElement[] =>
+        (['light', 'dark'] as const).map(scheme => {
+            const meta = document.createElement('meta');
+            meta.name = 'theme-color';
+            meta.media = `(prefers-color-scheme: ${scheme})`;
+            meta.content =
+                scheme === 'dark' ? BRAND_COLORS.pwaThemeColorDark : BRAND_COLORS.pwaThemeColor;
+            document.head.append(meta);
+            return meta;
+        });
+
+    let metas: HTMLMetaElement[] = [];
+
+    beforeEach(() => {
+        metas = installThemeColorMetas();
+    });
+
+    afterEach(() => {
+        metas.forEach(meta => {
+            meta.remove();
+        });
+    });
+
+    const contents = (): string[] => metas.map(meta => meta.content);
+
+    test('OS light, app dark: every tag is the dark page, the media stay', () => {
+        installMatchMedia(false);
+        saveRawTheme('dark');
+        startAppearance();
+
+        expect(contents()).toEqual([
+            BRAND_COLORS.pwaThemeColorDark,
+            BRAND_COLORS.pwaThemeColorDark,
+        ]);
+        expect(metas.map(meta => meta.media)).toEqual([
+            '(prefers-color-scheme: light)',
+            '(prefers-color-scheme: dark)',
+        ]);
+    });
+
+    test('OS dark, app light: every tag is the light page; back to system follows the OS', () => {
+        installMatchMedia(true);
+        saveRawTheme('light');
+        startAppearance();
+
+        expect(contents()).toEqual([BRAND_COLORS.pwaThemeColor, BRAND_COLORS.pwaThemeColor]);
+
+        useAppearanceStore.getState().setPreference('system');
+        expect(contents()).toEqual([
+            BRAND_COLORS.pwaThemeColorDark,
+            BRAND_COLORS.pwaThemeColorDark,
+        ]);
     });
 });
 

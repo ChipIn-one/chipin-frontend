@@ -44,7 +44,7 @@ export const buildPwaOptions = ({ appName }: PwaOptionsInput): Partial<VitePWAOp
         name: appName,
         short_name: appName,
         description: 'Chip in, win-win',
-        // `BRAND_COLORS` of @chipin/tokens (D23/D31); the interim PWA values (owner, 2026-11-20).
+        // `BRAND_COLORS` of @chipin/tokens (D23/D31): the light page, olive-3 (#1092).
         theme_color: BRAND_COLORS.pwaThemeColor,
         background_color: BRAND_COLORS.pwaBackgroundColor,
         display: 'standalone',

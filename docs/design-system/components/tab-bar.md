@@ -33,12 +33,12 @@ above the bar, #1011).
 
 ## States
 
-| State    | Look                                                                                                                              |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| Bar      | Fixed bottom, 56 (`--cp-bar-height`) plus `safe-area-inset-bottom`, `--cp-surface-card`, inset top hairline `--cp-border-default` |
-| Inactive | Icon 24 and label `--cp-type-caption` medium in `--cp-text-secondary`                                                             |
-| Active   | Icon and label `--cp-accent-text`; no fill, no pill; `aria-current="page"`                                                        |
-| Focus    | `--cp-focus-ring` 2 px inset on `:focus-visible`                                                                                  |
+| State    | Look                                                                                                                                                |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bar      | Fixed bottom, 56 (`--cp-bar-height`) plus `safe-area-inset-bottom`, `--cp-nav-surface` (the card surface), inset top hairline `--cp-border-default` |
+| Inactive | Icon 24 and label `--cp-type-caption` medium in `--cp-text-secondary`                                                                               |
+| Active   | Icon and label `--cp-accent-text`; no fill, no pill; `aria-current="page"`                                                                          |
+| Focus    | `--cp-focus-ring` 2 px inset on `:focus-visible`                                                                                                    |
 
 Items fill the 56 bar (each at least 48, `--cp-row-height`). `InternalPageLayout` reserves the bar
 under the content below `lg`, and on a phone also the FAB (bar + 16 + 56) while it shows, so no

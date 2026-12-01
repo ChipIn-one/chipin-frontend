@@ -36,10 +36,10 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
         });
     });
 
-    test('the manifest colors keep the values shipped before 05-2b (owner decision 2026-11-20)', () => {
-        // A token edit must be deliberate: the design system sets the PWA colours later.
-        expect(BRAND_COLORS.pwaThemeColor).toBe('#3e9b4f');
-        expect(BRAND_COLORS.pwaBackgroundColor).toBe('#ffffff');
+    test('the manifest colors are the light page, olive-3 (#1092, owner 2026-12-01)', () => {
+        // A token edit must be deliberate; tokens.test.ts ties them to --cp-surface-page.
+        expect(BRAND_COLORS.pwaThemeColor).toBe('#eff1ef');
+        expect(BRAND_COLORS.pwaBackgroundColor).toBe('#eff1ef');
     });
 
     test('the manifest keeps its name and icons', () => {

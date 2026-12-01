@@ -150,16 +150,20 @@ export const COMPONENT_SCALES = ['jade'] as const;
  * and the site read it. `themeColor` is the light value of `--cp-brand-primary` (grass-9),
  * `backgroundColor` the light value of `--cp-surface-base` (olive-1).
  *
- * `pwaThemeColor`/`pwaBackgroundColor` are interim: by the owner decision of 2026-11-20 the PWA
- * manifest `theme_color`/`background_color` and `<meta name="theme-color">` keep the values the
- * app shipped before 05-2b (grass-10 `#3e9b4f`; `#ffffff`, the vite-plugin-pwa default) until the
- * design system sets the PWA colours; then they are replaced by `themeColor`/`backgroundColor`.
+ * The PWA colours are the page (#1092, owner 2026-12-01; they replace the interim values of
+ * 2026-11-20, grass-10 `#3e9b4f` and `#ffffff`): `pwaThemeColor` is the light
+ * `--cp-surface-page` (olive-3), for the manifest `theme_color` and the light
+ * `<meta name="theme-color">`; `pwaThemeColorDark` the dark `--cp-surface-page` (olive-1 dark),
+ * for the `<meta name="theme-color" media="(prefers-color-scheme: dark)">`. The manifest has one
+ * `background_color` (the splash), `pwaBackgroundColor`, the light page too (the owner accepted a
+ * light splash in dark mode on Android). `tokens.test.ts` keeps them equal to tokens.css.
  */
 export const BRAND_COLORS = {
     themeColor: '#46a758',
     backgroundColor: '#fcfdfc',
-    pwaThemeColor: '#3e9b4f',
-    pwaBackgroundColor: '#ffffff',
+    pwaThemeColor: '#eff1ef',
+    pwaThemeColorDark: '#111210',
+    pwaBackgroundColor: '#eff1ef',
 } as const;
 
 /**

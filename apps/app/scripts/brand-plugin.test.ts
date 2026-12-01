@@ -12,7 +12,7 @@ import {
     FAVICON_FILE,
     FAVICON_SOURCE,
     THEME_COLOR_ENTRY,
-    THEME_COLOR_META,
+    THEME_COLOR_METAS,
     THEME_INIT_ENTRY,
     THEME_INIT_TAG,
     themeInitPlugin,
@@ -39,17 +39,33 @@ const transformHtml = (filename: string): unknown =>
         path: `/${filename}`,
     });
 
-test('<meta name="theme-color"> equals the manifest theme colour token', () => {
-    expect(THEME_COLOR_META).toEqual({
-        tag: 'meta',
-        attrs: { name: 'theme-color', content: BRAND_COLORS.pwaThemeColor },
-        injectTo: 'head',
-    });
+test('<meta name="theme-color"> is the light page (the manifest theme colour) and the dark page (#1092)', () => {
+    expect(THEME_COLOR_METAS).toEqual([
+        {
+            tag: 'meta',
+            attrs: {
+                name: 'theme-color',
+                media: '(prefers-color-scheme: light)',
+                content: BRAND_COLORS.pwaThemeColor,
+            },
+            injectTo: 'head',
+        },
+        {
+            tag: 'meta',
+            attrs: {
+                name: 'theme-color',
+                media: '(prefers-color-scheme: dark)',
+                content: BRAND_COLORS.pwaThemeColorDark,
+            },
+            injectTo: 'head',
+        },
+    ]);
+    expect(BRAND_COLORS.pwaThemeColorDark).not.toBe(BRAND_COLORS.pwaThemeColor);
 });
 
-test('only the SPA shell index.html gets <meta name="theme-color">, exactly once', () => {
+test('only the SPA shell index.html gets the <meta name="theme-color"> tags, exactly once', () => {
     expect(THEME_COLOR_ENTRY).toBe('index.html');
-    expect(transformHtml('index.html')).toEqual([THEME_COLOR_META]);
+    expect(transformHtml('index.html')).toEqual(THEME_COLOR_METAS);
     expect(transformHtml('other.html')).toEqual([]);
 });
 
@@ -57,6 +73,14 @@ test('the source index.html has no colour literal and no hand-written theme-colo
     const html = readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
     expect(html).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     expect(html).not.toMatch(/name=["']theme-color["']/);
+});
+
+test('the iOS status bar is the default style, readable on the light page (#1092)', () => {
+    const html = readFileSync(path.join(APP_DIR, 'index.html'), 'utf8');
+    expect(html).toContain(
+        '<meta name="apple-mobile-web-app-status-bar-style" content="default" />',
+    );
+    expect(html).not.toContain('black-translucent');
 });
 
 test('a build emits favicon.svg at the dist root', () => {

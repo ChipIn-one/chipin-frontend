@@ -6,7 +6,9 @@
  *   never `--accent-*` or `--gray-*`: those exist only inside `.radix-themes`, and a custom
  *   property on `:root` that references a missing variable is invalid. A hover, pressed or
  *   light coloured-text step that Radix lacks is that step darkened with black:
- *   `color-mix(in srgb, var(--grass-11), black 15%)` (#1034).
+ *   `color-mix(in srgb, var(--grass-11), black 15%)` (#1034), or a token darkened the same way
+ *   (`color-mix(in srgb, var(--cp-accent-solid), black 10%)`). A muted colour is a step mixed
+ *   with olive-11: `color-mix(in srgb, var(--green-11) 65%, var(--olive-11))` (#1092).
  * - Raw color literals live only here and only for the D23 exceptions:
  *   `--cp-brand-loader`, `--cp-brand-mark-green`, `--cp-brand-mark-gold`, `--cp-media-on`,
  *   `--cp-media-scrim` (hex), and the `rgba()` shadows and scrim of #1034: the light
@@ -222,13 +224,13 @@
     --cp-fill-scrim: var(--olive-a9);
 
     /* Accent (also selected items: jade selection merged into grass) */
-    /* The primary fill and its label (T1); light coloured text is step 11 + 15% black, which
-       passes on the page (#1034) */
-    --cp-accent-solid: var(--grass-11);
-    --cp-accent-solid-hover: color-mix(in srgb, var(--grass-11), black 10%);
-    --cp-accent-solid-pressed: color-mix(in srgb, var(--grass-11), black 20%);
+    /* The primary fill and its label (T1): grass-11 muted with 20% olive-11 (#1092); hover,
+       pressed and the accent text are the fill + 10/20/15% black, which passes on the page */
+    --cp-accent-solid: color-mix(in srgb, var(--grass-11) 80%, var(--olive-11));
+    --cp-accent-solid-hover: color-mix(in srgb, var(--cp-accent-solid), black 10%);
+    --cp-accent-solid-pressed: color-mix(in srgb, var(--cp-accent-solid), black 20%);
     --cp-accent-on-solid: var(--cp-text-inverse);
-    --cp-accent-text: color-mix(in srgb, var(--grass-11), black 15%);
+    --cp-accent-text: color-mix(in srgb, var(--cp-accent-solid), black 15%);
     --cp-accent-surface: var(--grass-3);
     --cp-accent-surface-strong: var(--grass-4);
     --cp-accent-surface-subtle: var(--grass-a2);
@@ -267,9 +269,12 @@
     --cp-status-info-border: var(--blue-6);
     --cp-status-info-badge-text: var(--blue-12);
 
-    /* Debts */
-    --cp-debt-owed: color-mix(in srgb, var(--green-11), black 15%);
-    --cp-debt-owing: color-mix(in srgb, var(--red-11), black 15%);
+    /* Debts: step 11 muted with 35% olive-11 (#1092). The light owed text is the approved mix
+       (`-muted`, #37785a; not for components) + 8% black, so it passes AA over the row hover
+       and pressed fills too */
+    --cp-debt-owed-muted: color-mix(in srgb, var(--green-11) 65%, var(--olive-11));
+    --cp-debt-owed: color-mix(in srgb, var(--cp-debt-owed-muted), black 8%);
+    --cp-debt-owing: color-mix(in srgb, var(--red-11) 65%, var(--olive-11));
     --cp-debt-settled: var(--olive-11);
 
     /* Mode: solo (violet; PROP_COLOR.solo) */
@@ -307,8 +312,9 @@
     /* Activity sub-events details row divider */
     --cp-subevents-divider: var(--cp-fill-secondary);
 
-    /* Shell (#894) */
-    --cp-nav-highlight: var(--green-4);
+    /* Shell (#894): the tab bar and sidebar ground, the selected nav pill (#1092) */
+    --cp-nav-surface: var(--cp-surface-card);
+    --cp-nav-highlight: var(--cp-accent-surface);
     --cp-nav-highlight-solo: var(--violet-4);
 
     /* Modals (#897) */
@@ -337,22 +343,23 @@
     --cp-border-control: var(--olive-9);
     --cp-focus-ring: var(--grass-a8);
 
-    /* Primary and destructive fills with dark text (T1, T2): pressed darker, hover lighter */
-    --cp-accent-solid: var(--grass-9);
-    --cp-accent-solid-hover: var(--grass-10);
-    --cp-accent-solid-pressed: color-mix(in srgb, var(--grass-9), black 15%);
+    /* Primary and destructive fills with dark text (T1, T2): pressed darker, hover lighter;
+       the accent muted with 20% olive-11 (#1092) */
+    --cp-accent-solid: color-mix(in srgb, var(--grass-9) 80%, var(--olive-11));
+    --cp-accent-solid-hover: color-mix(in srgb, var(--grass-10) 80%, var(--olive-11));
+    --cp-accent-solid-pressed: color-mix(in srgb, var(--cp-accent-solid), black 15%);
     --cp-status-danger-solid: var(--red-10);
     --cp-status-danger-solid-hover: var(--red-11);
     --cp-status-danger-solid-pressed: var(--red-9);
 
-    /* Coloured text: step 11 passes on dark grounds */
-    --cp-accent-text: var(--grass-11);
+    /* Coloured text: step 11 passes on dark grounds; accent and debts muted with olive-11 (#1092) */
+    --cp-accent-text: color-mix(in srgb, var(--grass-11) 70%, var(--olive-11));
     --cp-status-success-text: var(--green-11);
     --cp-status-warning-text: var(--amber-11);
     --cp-status-info-text: var(--blue-11);
     --cp-status-danger-text: var(--red-11);
-    --cp-debt-owed: var(--green-11);
-    --cp-debt-owing: var(--red-11);
+    --cp-debt-owed: color-mix(in srgb, var(--green-11) 60%, var(--olive-11));
+    --cp-debt-owing: color-mix(in srgb, var(--red-11) 60%, var(--olive-11));
     --cp-status-success-badge-text: var(--green-11);
     --cp-status-danger-badge-text: var(--red-11);
     --cp-status-warning-badge-text: var(--amber-11);
