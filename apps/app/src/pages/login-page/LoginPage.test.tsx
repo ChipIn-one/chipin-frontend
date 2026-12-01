@@ -309,6 +309,9 @@ describe('AUTH-081 Back to the /login entry left for Google', () => {
     });
     // #1130: the browser shows the entry again from its back-forward cache with the state it had
     // when it was left. The page reloads; the reloaded page is a fresh mount that checks again.
+    // The "reloaded page" halves below document that cold load (the marker coming back from the
+    // browser history is covered by "the marker written into the browser history reaches the
+    // router"); the reload itself is what the fix adds.
     const showFromBackForwardCache = (persisted: boolean) => {
         act(() => {
             window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
@@ -332,6 +335,16 @@ describe('AUTH-081 Back to the /login entry left for Google', () => {
 
         showFromBackForwardCache(true);
         expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    test('AUTH-081 a page restored after leaving /login does not reload', async () => {
+        const { reload } = stubReload();
+        const router = renderLogin(INVITE_LOGIN, MARKED);
+
+        await act(() => router.navigate('/dashboard'));
+        expect(await screen.findByRole('main')).toBeTruthy();
+        showFromBackForwardCache(true);
+        expect(reload).not.toHaveBeenCalled();
     });
 
     test('AUTH-081 a sign-in in progress restored from the back-forward cache reloads', () => {
