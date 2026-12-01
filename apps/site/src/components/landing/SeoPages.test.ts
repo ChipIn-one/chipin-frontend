@@ -428,6 +428,11 @@ describe.each(SUPPORTED_LOCALES)('%s links and indexing', locale => {
             // The visible breadcrumb says the same; the current page is not a link.
             const breadcrumb = find(document, element => hasClass(element, 'u-crumb'));
 
+            // Two items, home and this page: the chevron between them is not an item of its own.
+            expect(elements(breadcrumb).filter(element => element.tagName === 'li')).toHaveLength(
+                2,
+            );
+
             expect(
                 elements(breadcrumb)
                     .filter(element => element.tagName === 'a')

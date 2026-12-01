@@ -4,12 +4,12 @@ import type { IconName } from './icons';
 import type { Member } from './landingImages';
 
 // The app screens of the situations (#1048, #147, design "SEO pages" v58, usecase-UcScreen): each
-// group's Balances tab as Den sees it. The home page shows the first four (`onHome`); the use cases
-// page shows all five. Amounts are whole cents of the group currency, shown by
-// `formatMoney` as the hero device shows them; the words are in landing.json (`uses.rows.*`) and, for the
-// team lunches, useCases.json (`rows.teams`). Every
-// group adds up (useCaseScreens.test.ts): Den's net = the sum of what the others owe him = what he
-// lent minus what he borrowed in the expenses shown, and the expenses shown are all that was spent.
+// group's Balances tab as Den sees it. The home page shows the first four (`isHomeUseCase`); the
+// use cases page shows all five. Amounts are whole cents of the group currency, shown by
+// `formatMoney` as the hero device shows them; the words are in landing.json (`uses.rows.*`) and,
+// for the team lunches, useCases.json (`rows.teams`). Every group adds up (useCaseScreens.test.ts):
+// Den's net = the sum of what the others owe him = what he lent minus what he borrowed in the
+// expenses shown, and the expenses shown are all that was spent.
 
 type UseCaseId = 'trips' | 'flatmates' | 'couples' | 'events' | 'teams';
 

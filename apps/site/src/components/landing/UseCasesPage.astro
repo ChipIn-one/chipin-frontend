@@ -66,14 +66,14 @@ const jumps = USE_CASES.map(({ id, icon }) => ({ id, icon, label: useCases.jump[
             <p class="g-micro">{useCases.micro}</p>
         </div>
     </PageHero>
-    <section class="g-sec" aria-label={useCases.crumb} data-block="uses">
+    <section class="g-sec" data-block="uses">
         <div class="g-wrap">
             <PainRows locale={locale} set="uses" />
         </div>
     </section>
     <FinalCta
         locale={locale}
-        signInUrl={createGroupUrl}
+        ctaUrl={createGroupUrl}
         title={useCases.finalTitle}
         body={null}
         cta={useCases.cta}

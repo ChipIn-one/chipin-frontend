@@ -18,13 +18,13 @@ import GroupScreen from './GroupScreen.astro';
 
 // The situations told as a problem and the ChipIn answer (#1048, design "SEO pages" v58,
 // seo-PainRows; KB SITE-011, SITE-012, SITE-020), shared by the home page (`set="landing"`, four
-// rows, each with "More about …" to its anchor on the use cases page) and the use cases page of #147
-// (`set="uses"`, five rows with the team lunches, no photos, stacked on phones). Each row: who (a heading), the problem in
-// one line, the ChipIn answer in one line, two facts and the group's app screen, a picture with a
-// text alternative in an `inert` frame. On the home page the screen sits small over the corner of a
-// stock photo of the situation. Desktop rows alternate the copy left and right. On the home page a
-// phone gets one swipeable row with buttons, dots and a status (lib/painSlider.ts); without
-// JavaScript the buttons stay hidden and the row still scrolls.
+// rows, each with "More about …" to its anchor on the use cases page) and the use cases page of
+// #147 (`set="uses"`, five rows with the team lunches, no photos, stacked on phones). Each row: who
+// (a heading), the problem in one line, the ChipIn answer in one line, two facts and the group's
+// app screen, a picture with a text alternative in an `inert` frame. On the home page the screen
+// sits small over the corner of a stock photo of the situation. Desktop rows alternate the copy
+// left and right. On the home page a phone gets one swipeable row with buttons, dots and a status
+// (lib/painSlider.ts); without JavaScript the buttons stay hidden and the row still scrolls.
 interface Props {
     locale: SupportedLocale;
     set: 'landing' | 'uses';

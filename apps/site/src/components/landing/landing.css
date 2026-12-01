@@ -1213,6 +1213,7 @@
 
 .u-crumb li {
     display: inline-flex;
+    gap: var(--cp-space-1);
     align-items: center;
 }
 

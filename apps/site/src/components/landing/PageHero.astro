@@ -23,8 +23,10 @@ const { locale, crumbLabel, home, crumb, title, lead } = Astro.props;
             <nav class="u-crumb" aria-label={crumbLabel}>
                 <ol>
                     <li><a href={localizedPath(locale, '')}>{home}</a></li>
-                    <li><Icon name="chevronRight" size={16} /></li>
-                    <li><span aria-current="page">{crumb}</span></li>
+                    <li>
+                        <Icon name="chevronRight" size={16} />
+                        <span aria-current="page">{crumb}</span>
+                    </li>
                 </ol>
             </nav>
             <h1 id="h1" class="g-h1">{title}</h1>

@@ -10,7 +10,4 @@ const USE_CASES_SLUG = 'use-cases';
 /** The comparison page: `/compare`, `/ru/compare`. */
 const COMPARE_SLUG = 'compare';
 
-/** Every content page slug, the legal pages too (`''`, the home page, is not one). */
-const CONTENT_PAGE_SLUGS = [USE_CASES_SLUG, COMPARE_SLUG, 'privacy', 'terms'] as const;
-
-export { COMPARE_SLUG, CONTENT_PAGE_SLUGS, USE_CASES_SLUG };
+export { COMPARE_SLUG, USE_CASES_SLUG };

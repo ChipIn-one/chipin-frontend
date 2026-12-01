@@ -10,7 +10,7 @@ import Coins from './Coins.astro';
 // pages (#147) pass their own title, button and line under it ("Create a group").
 interface Props {
     locale: SupportedLocale;
-    signInUrl: string;
+    ctaUrl: string;
     title?: string;
     /** `null` leaves the line under the title out. */
     body?: string | null;
@@ -18,7 +18,7 @@ interface Props {
     micro?: string;
 }
 
-const { locale, signInUrl } = Astro.props;
+const { locale, ctaUrl } = Astro.props;
 const { hero, final } = messages(locale).landing;
 const {
     title = final.title,
@@ -34,7 +34,7 @@ const {
         <h2 id="h-final" class="g-h2">{title}</h2>
         {body !== null && <p class="g-p">{body}</p>}
         <div class="g-cta">
-            <a class="g-btn" href={signInUrl}>
+            <a class="g-btn" href={ctaUrl}>
                 {cta}
                 <Icon name="arrowRight" size={20} />
             </a>
