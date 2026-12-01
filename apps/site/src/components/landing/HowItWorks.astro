@@ -1,0 +1,34 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { messages } from '../../i18n/ui';
+
+// "How it works" (#1048, KB SITE-010): three numbered steps, from creating a group to settling up.
+interface Props {
+    locale: SupportedLocale;
+}
+
+const { locale } = Astro.props;
+const { how } = messages(locale).landing;
+const steps = [how.steps.create, how.steps.add, how.steps.settle];
+---
+
+<section class="g-band g-sec" id="how" aria-labelledby="h-how" data-block="how">
+    <div class="g-wrap">
+        <div class="g-head"><h2 id="h-how" class="g-h2">{how.title}</h2></div>
+        <ol class="h-steps">
+            {
+                steps.map((step, index) => (
+                    <li class="h-step">
+                        <span class="h-stepn" aria-hidden="true">
+                            {index + 1}
+                        </span>
+                        <div>
+                            <h3>{step.title}</h3>
+                            <p>{step.body}</p>
+                        </div>
+                    </li>
+                ))
+            }
+        </ol>
+    </div>
+</section>

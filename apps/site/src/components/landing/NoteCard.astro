@@ -3,10 +3,11 @@ import type { SupportedLocale } from '../../i18n/locales';
 import { messages } from '../../i18n/ui';
 import Logo from '../Logo.astro';
 
-// One push-style ChipIn notification of block 2B. Its numbers are the device screen's (viewer Den):
-// the request to Aleh is money coming back (green), Den's dinner share is money owed (red, and the
-// text says "Your share"), the rent is neutral.
-type NoteKey = 'request' | 'dinner' | 'rent';
+// One push-style ChipIn notification of block 2B. Its numbers fit the device screen (viewer Den), except the rent note of another flat:
+// a payment between two other members and the rent split by amounts are neutral, Den's dinner
+// share is money owed (red, and the text says "Your share"). #1048: no payment request or
+// recurring payment (KB SITE-001).
+type NoteKey = 'settled' | 'dinner' | 'split';
 
 interface Props {
     locale: SupportedLocale;
@@ -17,9 +18,9 @@ interface Props {
 }
 
 const AMOUNT_CLASS: Record<NoteKey, string> = {
-    request: 'k-owed',
+    settled: 'k-amt',
     dinner: 'k-owe',
-    rent: 'k-amt',
+    split: 'k-amt',
 };
 
 const { locale, note, pop, hidden = false } = Astro.props;

@@ -1,146 +1,59 @@
 ---
 import type { SupportedLocale } from '../../i18n/locales';
 import { messages } from '../../i18n/ui';
-import Icon from '../Icon.astro';
 
-import Avatar from './Avatar.astro';
+import GroupScreen from './GroupScreen.astro';
 
 // The app's group page in the hero device (viewer Den; a 4-way split of 400.00 EUR: Den +140,
-// Michał 0, Aleh -40, superkeka -100). A picture, not a UI: plain elements, no links or buttons,
-// and its frame is `inert` with a text alternative (Hero.astro). The bottom nav is the app's own
-// (apps/app/src/components/nav-bars/constants.ts, the tab bar order: chart-pie, users, chart-bar,
-// settings) with the app's labels (packages/i18n-content common nav.*), both checked by tests.
+// Michał 0, Aleh -40, superkeka -100), drawn by GroupScreen.astro. Its frame is `inert` with a text
+// alternative (Hero.astro).
 interface Props {
     locale: SupportedLocale;
 }
 
 const { locale } = Astro.props;
 const { device } = messages(locale).landing;
-const NAV = [
-    { icon: 'chartPie', label: device.nav.home, current: true },
-    { icon: 'users', label: device.nav.friends, current: false },
-    { icon: 'chartBar', label: device.nav.activity, current: false },
-    { icon: 'settings', label: device.nav.settings, current: false },
-] as const;
 ---
 
-<div class="dv-phone">
-    <div class="dv-safe"></div>
-    <div class="dv-top">
-        <span class="dv-ib"><Icon name="chevronLeft" size={20} /></span>
-        <span class="g-sp"></span>
-        <span class="dv-ib"><Icon name="share2" size={20} /></span>
-        <span class="dv-ib"><Icon name="ellipsis" size={20} /></span>
-    </div>
-    <div class="dv-head">
-        <span class="k-av grp s64"><Icon name="users" size={28} /></span>
-        <div class="dv-headtext">
-            <p class="dv-title">{device.group}</p>
-            <p class="dv-desc">{device.description}</p>
-            <div class="dv-members">
-                <span class="k-stack">
-                    <Avatar member="den" size="s24" />
-                    <Avatar member="michal" size="s24" />
-                    <Avatar member="aleh" size="s24" />
-                    <Avatar member="superkeka" size="s24" />
-                </span>
-                <span>{device.members}</span>
-            </div>
-        </div>
-    </div>
-    <div class="dv-bal">
-        <div class="dv-bsc">
-            <div class="dv-net">
-                <span class="dv-hero k-owed">{device.net}</span>
-                <span class="k-caption k-owed">{device.netWord}</span>
-            </div>
-            <span class="k-btn secondary">{device.settleUp}</span>
-        </div>
-    </div>
-    <div class="dv-tabs">
-        <span>{device.tabs.expenses}</span>
-        <span class="on">{device.tabs.balances}</span>
-        <span>{device.tabs.members}</span>
-    </div>
-    <div class="dv-scroll">
-        <div class="dv-block">
-            <div class="k-sechead">
-                <span>{device.whoOwes}</span><span class="k-caption k-num">{device.payments}</span>
-            </div>
-            <div class="k-list k-avlist">
-                <div class="k-row">
-                    <Avatar member="superkeka" />
-                    <span class="k-main">
-                        <span class="k-ttl">superkeka</span>
-                        <span class="k-meta">{device.superkekaMeta}</span>
-                    </span>
-                    <span class="k-trail">
-                        <span class="k-amt k-owed">{device.amount100}</span>
-                        <span class="k-word k-owed">{device.owesYou}</span>
-                    </span>
-                </div>
-                <div class="k-row">
-                    <Avatar member="aleh" />
-                    <span class="k-main">
-                        <span class="k-ttl">Aleh</span>
-                        <span class="k-meta">{device.alehMeta}</span>
-                    </span>
-                    <span class="k-trail">
-                        <span class="k-amt k-owed">{device.amount40}</span>
-                        <span class="k-word k-owed">{device.owesYou}</span>
-                    </span>
-                </div>
-            </div>
-        </div>
-        <div class="dv-block">
-            <div class="k-sechead">
-                <span>{device.latest}</span><span class="k-caption k-num">{device.spent}</span>
-            </div>
-            <div class="k-list tile">
-                <div class="k-row">
-                    <span class="vx-ic"><Icon name="bed" size={20} /></span>
-                    <span class="k-main">
-                        <span class="k-ttl">{device.apartment}</span>
-                        <span class="k-meta">{device.apartmentMeta}</span>
-                    </span>
-                    <span class="k-trail">
-                        <span class="k-amt k-owed">{device.amount180}</span>
-                        <span class="k-word k-owed">{device.youLent}</span>
-                    </span>
-                </div>
-                <div class="k-row">
-                    <span class="vx-ic"><Icon name="utensils" size={20} /></span>
-                    <span class="k-main">
-                        <span class="k-ttl">{device.dinner}</span>
-                        <span class="k-meta">{device.dinnerMeta}</span>
-                    </span>
-                    <span class="k-trail">
-                        <span class="k-amt k-owe">{device.amount25}</span>
-                        <span class="k-word k-owe">{device.youBorrowed}</span>
-                    </span>
-                </div>
-                <div class="k-row">
-                    <span class="vx-ic"><Icon name="bus" size={20} /></span>
-                    <span class="k-main">
-                        <span class="k-ttl">{device.train}</span>
-                        <span class="k-meta">{device.trainMeta}</span>
-                    </span>
-                    <span class="k-trail">
-                        <span class="k-amt k-owe">{device.amount15}</span>
-                        <span class="k-word k-owe">{device.youBorrowed}</span>
-                    </span>
-                </div>
-            </div>
-        </div>
-    </div>
-    <div class="dv-tabbar" data-device-nav>
+<GroupScreen
+    locale={locale}
+    group={device.group}
+    description={device.description}
+    members={['den', 'michal', 'aleh', 'superkeka']}
+    membersLabel={device.members}
+    net={device.net}
+    payments={device.payments}
+    spent={device.spent}
+    debtors={[
         {
-            NAV.map(item => (
-                <span class:list={['dv-tab', { on: item.current }]}>
-                    <Icon name={item.icon} size={24} />
-                    {item.label}
-                </span>
-            ))
-        }
-    </div>
-</div>
+            member: 'superkeka',
+            name: 'superkeka',
+            meta: device.superkekaMeta,
+            amount: device.amount100,
+        },
+        { member: 'aleh', name: 'Aleh', meta: device.alehMeta, amount: device.amount40 },
+    ]}
+    expenses={[
+        {
+            icon: 'bed',
+            title: device.apartment,
+            meta: device.apartmentMeta,
+            amount: device.amount180,
+            lent: true,
+        },
+        {
+            icon: 'utensils',
+            title: device.dinner,
+            meta: device.dinnerMeta,
+            amount: device.amount25,
+            lent: false,
+        },
+        {
+            icon: 'bus',
+            title: device.train,
+            meta: device.trainMeta,
+            amount: device.amount15,
+            lent: false,
+        },
+    ]}
+/>

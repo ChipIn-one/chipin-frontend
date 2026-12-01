@@ -1,0 +1,93 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { interpolate, messages } from '../../i18n/ui';
+import { comparisonRows, formatCheckedDate, PRODUCT_NAMES, PRODUCTS } from '../../lib/comparison';
+
+// ChipIn, Splitwise and Tricount compared (#1048, design "SEO pages" v58, seo-CmpTable; KB
+// SITE-002, SITE-003), shared by the home page (`compact`: price, ads, where it runs, currencies,
+// settling up) and the comparison page of #147 (every row). From 640 px a real table with a hidden
+// caption, below one card per row. Facts only: no logos, ratings or ranking words; the ChipIn
+// column is highlighted. A cell without an official source is a dash read as "Not stated". Under
+// it one line names the sources and the check date (lib/comparison.ts).
+interface Props {
+    locale: SupportedLocale;
+    compact: boolean;
+}
+
+const { locale, compact } = Astro.props;
+const { compare } = messages(locale);
+const rows = comparisonRows(compact).map(key => {
+    const cells: Record<string, string> = { ...compare.rows[key] };
+
+    return {
+        key,
+        label: compare.rows[key].label,
+        cells: PRODUCTS.map(product => ({ product, text: cells[product] })),
+    };
+});
+const sources = interpolate(compare.sources, { date: formatCheckedDate(locale) });
+---
+
+<div class="c-cmp" data-compare>
+    <div class="c-tblw">
+        <table class="c-tbl">
+            <caption class="g-vh">{compare.caption}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{compare.feature}</th>
+                    {
+                        PRODUCTS.map(product => (
+                            <th scope="col" class:list={{ 'c-us': product === 'chipin' }}>
+                                {PRODUCT_NAMES[product]}
+                            </th>
+                        ))
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                {
+                    rows.map(row => (
+                        <tr data-row={row.key}>
+                            <th scope="row">{row.label}</th>
+                            {row.cells.map(cell => (
+                                <td class:list={{ 'c-us': cell.product === 'chipin' }}>
+                                    {cell.text ?? (
+                                        <>
+                                            <span aria-hidden="true">—</span>
+                                            <span class="g-vh">{compare.notStated}</span>
+                                        </>
+                                    )}
+                                </td>
+                            ))}
+                        </tr>
+                    ))
+                }
+            </tbody>
+        </table>
+    </div>
+    <ul class="c-cards" aria-label={compare.caption}>
+        {
+            rows.map(row => (
+                <li class="c-card">
+                    <h3>{row.label}</h3>
+                    <dl>
+                        {row.cells.map(cell => (
+                            <div class:list={['c-l', { us: cell.product === 'chipin' }]}>
+                                <dt>{PRODUCT_NAMES[cell.product]}</dt>
+                                <dd>
+                                    {cell.text ?? (
+                                        <>
+                                            <span aria-hidden="true">—</span>
+                                            <span class="g-vh">{compare.notStated}</span>
+                                        </>
+                                    )}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </li>
+            ))
+        }
+    </ul>
+    <p class="c-src">{sources}</p>
+</div>

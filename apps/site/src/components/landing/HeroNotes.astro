@@ -16,13 +16,13 @@ const { notes } = messages(locale).landing;
 ---
 
 <div class="vx-notes" data-block="toasts">
-    <div class="vx-torbit l"><NoteCard locale={locale} note="request" pop="d1" /></div>
-    <div class="vx-torbit l2"><NoteCard locale={locale} note="rent" pop="d3" /></div>
+    <div class="vx-torbit l"><NoteCard locale={locale} note="settled" pop="d1" /></div>
+    <div class="vx-torbit l2"><NoteCard locale={locale} note="split" pop="d3" /></div>
     <div class="vx-torbit r"><NoteCard locale={locale} note="dinner" pop="d2" /></div>
     <div class="vx-trot" role="group" aria-label={notes.label} data-note-rotator>
-        <NoteCard locale={locale} note="request" />
+        <NoteCard locale={locale} note="settled" />
         <NoteCard locale={locale} note="dinner" hidden />
-        <NoteCard locale={locale} note="rent" hidden />
+        <NoteCard locale={locale} note="split" hidden />
     </div>
 </div>
 

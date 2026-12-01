@@ -15,7 +15,7 @@ const SOURCES = [
     '../../public/llms.txt',
     '../lib/structuredData.ts',
     ...SUPPORTED_LOCALES.flatMap(locale =>
-        ['landing', 'meta', 'shared'].map(file => `./locales/${locale}/${file}.json`),
+        ['landing', 'meta', 'shared', 'compare'].map(file => `./locales/${locale}/${file}.json`),
     ),
     ...SUPPORTED_LOCALES.map(locale => `../../../app/src/i18n/locales/${locale}/landing.json`),
 ];
