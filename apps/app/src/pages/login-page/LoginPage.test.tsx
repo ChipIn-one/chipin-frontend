@@ -1,6 +1,6 @@
 // Spec 04 §2.2 `login` (04-2f): the sign-in screen, its validated `?returnTo` and `?locale`.
 import { Theme } from '@radix-ui/themes';
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import {
@@ -306,5 +306,81 @@ describe('AUTH-081 Back to the /login entry left for Google', () => {
 
         expect(await screen.findByRole('main')).toBeTruthy();
         expect(router.state.location.pathname + router.state.location.search).toBe('/dashboard');
+    });
+    // #1130: the browser shows the entry again from its back-forward cache with the state it had
+    // when it was left. The page reloads; the reloaded page is a fresh mount that checks again.
+    const showFromBackForwardCache = (persisted: boolean) => {
+        act(() => {
+            window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+        });
+    };
+
+    const stubReload = () => {
+        const reload = vi.fn();
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, reload, assign });
+        return { reload, assign };
+    };
+
+    test('AUTH-081 a marked entry restored from the back-forward cache reloads only once restored', () => {
+        const { reload } = stubReload();
+        renderLogin(INVITE_LOGIN, MARKED);
+        expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+
+        showFromBackForwardCache(false);
+        expect(reload).not.toHaveBeenCalled();
+
+        showFromBackForwardCache(true);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    test('AUTH-081 a sign-in in progress restored from the back-forward cache reloads', () => {
+        const { reload } = stubReload();
+        useAuthStore.setState({ status: 'unknown', unauthReason: undefined });
+        renderLogin(INVITE_LOGIN, MARKED);
+        expect(screen.getByTestId('page-loader')).toBeTruthy();
+
+        showFromBackForwardCache(true);
+        expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    test('AUTH-081 restored from the back-forward cache, signed in since: the reload lands on the dashboard', async () => {
+        const { reload } = stubReload();
+        renderLogin(INVITE_LOGIN, MARKED);
+        showFromBackForwardCache(true);
+        expect(reload).toHaveBeenCalledTimes(1);
+
+        // The reloaded page: the session check finds the session Google started meanwhile.
+        cleanup();
+        useAuthStore.setState({ status: 'unknown', unauthReason: undefined });
+        const router = renderLogin(INVITE_LOGIN, MARKED);
+        act(() => {
+            useAuthStore.setState({ status: 'authenticated', unauthReason: undefined });
+        });
+
+        expect(await screen.findByRole('main')).toBeTruthy();
+        expect(router.state.location.pathname + router.state.location.search).toBe('/dashboard');
+        expect(router.state.historyAction).toBe('REPLACE');
+    });
+
+    test('AUTH-081 restored from the back-forward cache, still signed out: the reload shows a fresh sign-in to the invite', async () => {
+        const { reload, assign } = stubReload();
+        renderLogin(INVITE_LOGIN, MARKED);
+        showFromBackForwardCache(true);
+        expect(reload).toHaveBeenCalledTimes(1);
+
+        // The reloaded page: the session check finds no session.
+        cleanup();
+        useAuthStore.setState({ status: 'unknown', unauthReason: undefined });
+        renderLogin(INVITE_LOGIN, MARKED);
+        act(() => {
+            useAuthStore.setState({ status: 'unauthenticated', unauthReason: 'missing' });
+        });
+
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Continue with Google' }));
+        expect(signInTarget(assign)).toMatchObject({
+            callback: '/oauth/callback',
+            returnTo: '/group/join/tok-1',
+        });
     });
 });
