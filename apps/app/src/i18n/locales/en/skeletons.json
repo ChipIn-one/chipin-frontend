@@ -13,10 +13,6 @@
         "displayName": "Jordan Lee",
         "email": "jordan@example.com"
     },
-    "dashboardHeader": {
-        "greeting": "Hi, Jordan",
-        "overview": "Here's your summary"
-    },
     "friendsPage": {
         "currency": "USD",
         "total": "+9999",

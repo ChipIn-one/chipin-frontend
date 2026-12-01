@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, expect, test } from 'vitest';
 
@@ -46,3 +46,31 @@ test.each([
         expect(requests).toBe(0);
     },
 );
+
+test('#1015 refresh reads the feed again; a failed one keeps the feed and is a refresh error', async () => {
+    let requests = 0;
+    server.use(
+        http.get('*/users/self/*', () => {
+            requests += 1;
+            return HttpResponse.json({}, { status: 500 });
+        }),
+    );
+    const client = mountAsUserClient();
+    const { lastEvent } = domainPreview('activity-1');
+    client.setQueryData(activityKeys.self({ view: 'events' }), {
+        pages: [{ items: [lastEvent], nextCursor: null }],
+        pageParams: [null],
+    });
+    useAuthStore.setState({ status: 'authenticated' });
+
+    const { result } = renderHook(() => useSelfActivityLog());
+    const before = requests;
+
+    await act(() => result.current.refresh());
+
+    expect(requests).toBeGreaterThan(before);
+    await waitFor(() => {
+        expect(result.current.hasRefreshError).toBe(true);
+    });
+    expect(result.current.events.map(event => event.id)).toEqual([lastEvent.id]);
+});

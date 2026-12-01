@@ -185,11 +185,13 @@
     },
     "nav": {
         "home": "Главная",
-        "activity": "Активность",
         "friends": "Друзья",
-        "settings": "Настройки",
-        "account": "Аккаунт",
-        "main": "Основная навигация"
+        "activity": "Активность",
+        "settings": "Настройки"
+    },
+    "navigation": {
+        "main": "Основная навигация",
+        "account": "Аккаунт"
     },
     "noDebtsTitle": "Всё рассчитано",
     "noDebtsDescription": "Сейчас нечего рассчитывать.",
@@ -312,5 +314,9 @@
     },
     "pullToRefresh": {
         "refreshing": "Обновление"
+    },
+    "refreshError": {
+        "message": "Не удалось обновить страницу. Попробуйте ещё раз.",
+        "retry": "Повторить"
     }
 }

@@ -1,25 +1,30 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Box, Container, Flex, Grid } from '@radix-ui/themes';
-import { PencilIcon, RefreshCwIcon, WifiOffIcon } from 'lucide-react';
+import { RefreshCwIcon, WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
-import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
+import { cx } from 'helpers/cx';
 import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
-import { Button, IconButton } from 'basics/buttons';
+import { Button } from 'basics/buttons';
 import { EmptyState } from 'basics/empty-states';
 import { TopBar } from 'basics/top-bar';
 import { GroupsCards } from 'components/GroupsCards';
-import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
-import { OnlineOnly } from 'components/online-only';
 import { GroupsCardsSkeleton } from 'components/skeletons';
 
-import { GroupCoverSection, GroupNotFound, GroupSummary, GroupTabsContent } from './components';
+import {
+    EditGroupAction,
+    GroupCoverSection,
+    GroupDesktopHeader,
+    GroupNotFound,
+    GroupSummary,
+    GroupTabsContent,
+} from './components';
 
 import styles from './GroupPage.module.css';
 
@@ -33,21 +38,6 @@ interface GroupPageLayoutProps {
     /** The main column under the cover. */
     children?: ReactNode;
 }
-
-/** The edit action of the cover TopBar: an on-media icon button, online only. */
-const EditGroupAction = ({ group }: { group: Group }) => {
-    const { t } = useTranslation('group');
-
-    return (
-        <CreateUpdateGroupModal type="update" group={group}>
-            <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupUpdate}>
-                <IconButton variant="on-media" aria-label={t('modal.titleEdit')}>
-                    <PencilIcon />
-                </IconButton>
-            </OnlineOnly>
-        </CreateUpdateGroupModal>
-    );
-};
 
 // The page grid: the cover under its TopBar and the main column, and on sm+ a side column.
 const GroupPageLayout = ({
@@ -76,17 +66,27 @@ const GroupPageLayout = ({
                 ) : null}
 
                 <Box gridColumn={{ initial: 'span 3', sm: '1 / span 2' }} gridRow={{ sm: '1' }}>
-                    {/* A pushed page: back is always shown (an installed iOS PWA has no edge swipe). */}
+                    {/* Phone: the cover under its on-cover TopBar; a pushed page, so back is always
+                        shown (an installed iOS PWA has no edge swipe). From `sm`: the desktop
+                        header (Flow-Group-Desktop) with its own back. */}
                     <TopBar
+                        className={styles.phoneOnly}
                         variant="on-cover"
                         title={group?.name ?? ''}
                         backTo={ROUTES.DASHBOARD}
-                        actions={group ? <EditGroupAction group={group} /> : null}
+                        actions={
+                            group ? <EditGroupAction group={group} variant="on-media" /> : null
+                        }
                         collapseTargetRef={coverRef}
                     />
+                    {group ? (
+                        <Box display={{ initial: 'none', sm: 'block' }}>
+                            <GroupDesktopHeader group={group} />
+                        </Box>
+                    ) : null}
                     <Box
                         ref={coverRef}
-                        className={styles.cover}
+                        className={group ? cx(styles.cover, styles.phoneOnly) : styles.cover}
                         mb={{ initial: '4', sm: '6' }}
                         aria-busy={isCoverLoading}
                     >
@@ -200,6 +200,7 @@ const GroupPage = () => {
                 isGroupDataLoading={isGroupDataLoading}
                 activity={activity}
                 onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
+                hasRefreshError={detail.hasRefreshError || activity.hasRefreshError}
             />
         </GroupPageLayout>
     );

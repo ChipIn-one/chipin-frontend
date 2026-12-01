@@ -116,3 +116,12 @@ test('shows the developer menu for an admin', () => {
         'Developer menu',
     );
 });
+
+test('#1015 the sidebar shows only from lg (below it the tab bar is the navigation)', () => {
+    renderSidebar();
+
+    const wrapper = screen.getByRole('navigation', { name: 'Main' }).parentElement;
+
+    expect(wrapper?.className).toContain('rt-r-display-none');
+    expect(wrapper?.className).toContain('lg:rt-r-display-block');
+});

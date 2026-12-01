@@ -9,8 +9,8 @@ import { TopBar } from 'basics/top-bar';
 import { AddExpenseButton } from 'components/AddExpenseButton';
 
 /**
- * The Friends TopBar (#1015): the large title, Add friend (shares or copies the personal invite;
- * icon-only below `sm`, its name stays) and, from `sm`, the Add expense primary.
+ * The Friends TopBar (#1015): the large title, Add friend (a labelled secondary sm button that
+ * shares or copies the personal invite) and, from `sm`, the Add expense primary.
  */
 const FriendsTopBar = () => {
     const { t } = useTranslation(['friends', 'common']);

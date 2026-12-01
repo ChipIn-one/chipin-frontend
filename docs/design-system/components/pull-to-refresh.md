@@ -14,8 +14,13 @@ the top bar.
 - Home (the dashboard queries), group Expenses (the group detail and its activity), Friends (the
   known users) and Activity (the feed). Not on forms, settings or sheets.
 - The page passes `onRefresh`: the queries' `refetch` (`Promise.all`), never a local patch of
-  balances (the server is the source of truth). A failure shows in the page's own error state with
-  its visible Retry; this component shows no error.
+  balances (the server is the source of truth), through `usePullToRefresh` (`hooks/`), which also
+  gives `disabled`: no refresh while the network is not usable (the queries are `offlineFirst`, a
+  refetch would pause and never settle), and the spinner ends when the refetch settles, the
+  network goes away or after 15 s (`PULL_TO_REFRESH_CAP_MS`).
+- A failed refresh while the page shows data is a visible `RefreshErrorRow`
+  (`components/refresh-error-row`: one line, secondary sm Retry, `role="alert"`) on Friends,
+  Activity and group Expenses; the Dashboard keeps its own row. This component shows no error.
 
 ## Props
 
@@ -24,6 +29,7 @@ Source: [`basics/pull-to-refresh/PullToRefresh.tsx`](../../../apps/app/src/basic
 | Prop        | Type                     | Default  | Description                                            |
 | ----------- | ------------------------ | -------- | ------------------------------------------------------ |
 | `onRefresh` | `() => Promise<unknown>` | required | Refetches; the spinner stays until the promise settles |
+| `disabled`  | `boolean`                | `false`  | No pull starts (offline)                               |
 | `children`  | `ReactNode`              | required | The page content under the top bar                     |
 
 ## Behaviour and states
@@ -34,6 +40,8 @@ Source: [`basics/pull-to-refresh/PullToRefresh.tsx`](../../../apps/app/src/basic
   passive and it never calls `preventDefault`, so it never fights the native scroll; once the page
   scrolls the gesture is the scroll's.
 - One refresh at a time: a pull while refreshing starts nothing.
+- The signed-in shell sets `overscroll-behavior-y: contain` on the root, so the browser's own
+  pull to refresh (Chrome Android reloads the page) does not run with it.
 
 | State      | Look                                                                                                                                                                                     |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -52,8 +60,9 @@ Source: [`basics/pull-to-refresh/PullToRefresh.tsx`](../../../apps/app/src/basic
 
 ```tsx
 const refetchPage = () => Promise.all([balancesQuery.refetch(), groupsList.refetch()]);
+const pullToRefresh = usePullToRefresh(refetchPage);
 
-<PullToRefresh onRefresh={refetchPage}>
+<PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
     <InternalPageColumnsFromSm sidePanel={sidePanel}>{content}</InternalPageColumnsFromSm>
 </PullToRefresh>;
 ```

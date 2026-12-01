@@ -14,6 +14,8 @@ import { seedSelfUser } from 'test/selfUserSeed';
 
 import { AppTabBar } from './AppTabBar';
 
+import styles from './AppTabBar.module.css';
+
 import 'i18n/index';
 
 const LocationPath = () => {
@@ -137,4 +139,15 @@ test('EXP-062 shows the Add Expense FAB beside the tab bar for a valid target (#
         fabSlot.previousElementSibling?.contains(screen.getByRole('link', { name: 'Home' })),
     ).toBe(true);
     expect(nav.hasAttribute('data-toast-anchor')).toBe(true);
+});
+
+test('#1015 the tab bar is the navigation below lg (phone and tablet): only its lg rule hides it', () => {
+    seedGroupsList([]);
+    renderTabBar('/dashboard');
+
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+
+    // AppTabBar.module.css hides `.root` only from 1024px; no Radix breakpoint class hides it.
+    expect(nav.className).toContain(styles.root);
+    expect(nav.className).not.toMatch(/rt-r-display-none/);
 });

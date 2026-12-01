@@ -41,7 +41,7 @@ const AppSidebar = () => {
             flexShrink="0"
         >
             <Sidebar
-                aria-label={t('nav.main')}
+                aria-label={t('navigation.main')}
                 logo={
                     <Link to={homeRoute}>
                         <BrandLockup />
@@ -62,7 +62,7 @@ const AppSidebar = () => {
                             />
                         }
                         name={user?.displayName ?? ''}
-                        meta={t('nav.account')}
+                        meta={t('navigation.account')}
                     />
                 }
             >

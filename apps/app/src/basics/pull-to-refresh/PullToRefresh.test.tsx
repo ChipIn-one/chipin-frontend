@@ -105,3 +105,17 @@ test('a mouse drag never refetches (touch only)', () => {
 
     expect(onRefresh).not.toHaveBeenCalled();
 });
+
+test('disabled (offline): a pull starts nothing', () => {
+    const onRefresh = vi.fn(() => Promise.resolve());
+    const { container } = render(
+        <PullToRefresh onRefresh={onRefresh} disabled>
+            <p>{CONTENT}</p>
+        </PullToRefresh>,
+    );
+
+    pull(screen.getByText(CONTENT), PAST_THRESHOLD);
+
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-state]')?.getAttribute('data-state')).toBe('idle');
+});

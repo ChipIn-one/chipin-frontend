@@ -945,3 +945,37 @@ test('DSH-007 a loaded groups list shows the real group cards, not their skeleto
     expect(within(sidePanel).getByText('Weekend Trip')).toBeTruthy();
     expect(within(sidePanel).getByRole('group', { name: 'groups.filtersLabel' })).toBeTruthy();
 });
+
+test('#1015 pull to refresh refetches every Dashboard query from the server', async () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend('USD')]);
+    const balanceRequests = countRequests(BALANCES_URL, badRequest);
+    const activityRequests = countRequests(ACTIVITY_URL, badRequest);
+    const rateRequests = countRequests(RATES_URL, badRequest);
+    const friendRequests = countRequests(KNOWN_USERS_URL, badRequest);
+    const selfRequests = countRequests(SELF_URL, badRequest);
+    const groupRequests = countRequests(GROUPS_URL, badRequest);
+
+    renderPage();
+    const counts = () =>
+        [
+            balanceRequests,
+            activityRequests,
+            rateRequests,
+            friendRequests,
+            selfRequests,
+            groupRequests,
+        ].map(requests => requests.length);
+    const before = counts();
+    const content = screen.getByTestId('dashboard-side-panel');
+
+    fireEvent.touchStart(content, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(content, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(content, { touches: [] });
+
+    await waitFor(() => {
+        counts().forEach((count, index) => {
+            expect(count).toBeGreaterThan(before[index] ?? 0);
+        });
+    });
+});

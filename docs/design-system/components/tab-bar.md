@@ -24,7 +24,7 @@ Source: [`basics/tab-bar/TabBar.tsx`](../../../apps/app/src/basics/tab-bar/TabBa
 
 | Prop         | Type                    | Default  | Description                                                           |
 | ------------ | ----------------------- | -------- | --------------------------------------------------------------------- |
-| `aria-label` | `string`                | required | The navigation name (`common:nav.main`, "Main")                       |
+| `aria-label` | `string`                | required | The navigation name (`common:navigation.main`, "Main")                |
 | `items`      | `readonly TabBarItem[]` | required | `{ to, label, icon, isActive }`; labels from i18n                     |
 | `fab`        | `ReactNode`             | —        | The [Fab](button.md) slot: bottom-right, 16 above the bar, phone only |
 

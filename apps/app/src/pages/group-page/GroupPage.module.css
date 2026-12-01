@@ -6,3 +6,11 @@
         margin-left: calc(-1 * var(--cp-space-4));
     }
 }
+
+/* From `sm` the desktop header replaces the cover and its on-cover TopBar (Flow-Group-Desktop);
+   doubled to beat the TopBar's `display: flex`. */
+@media (min-width: 768px) {
+    .phoneOnly.phoneOnly {
+        display: none;
+    }
+}

@@ -35,11 +35,6 @@
         "showBalanceDetails": "Show balance details",
         "hideBalanceDetails": "Hide balance details"
     },
-    "header": {
-        "greeting": "Hi, {{name}}",
-        "overview": "Here's your summary",
-        "openSettings": "Open settings"
-    },
     "solo": {
         "summaryTitle": "Solo summary",
         "activityTitle": "Solo activity",

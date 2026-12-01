@@ -13,6 +13,15 @@
 }
 
 /*
+ * The app's own pull to refresh (#1015): the root scroller does not chain the overscroll, so
+ * Chrome Android's native pull-to-refresh (a full reload) and the iOS bounce of the whole shell do
+ * not run with it. Only while the signed-in shell is mounted.
+ */
+html:has(.shell) {
+    overscroll-behavior-y: contain;
+}
+
+/*
  * Tab bar clearance (#1015): below `lg` the content reserves the tab bar (56 plus the home
  * indicator inset), so no list row hides behind it; the page adds its own bottom padding.
  */

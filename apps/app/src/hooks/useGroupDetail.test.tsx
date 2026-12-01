@@ -593,3 +593,49 @@ test('AUTH-077: an expiry after a 401 refetch keeps the cached detail (only a 40
     expect(result.current.isDenied).toBe(false);
     expect(result.current.group).toEqual(cachedGroup);
 });
+
+test('#1015 refresh reads the detail again and settles; a failed one is a refresh error with data', async () => {
+    getDefaultTestQueryClient().setQueryData(detailKey, cachedGroup);
+    let reads = 0;
+    server.use(
+        http.get('*/groups/group-1', () => {
+            reads += 1;
+            return HttpResponse.json({}, { status: 500 });
+        }),
+    );
+    const { result } = renderHook(() => useGroupDetail(group.id));
+
+    expect(result.current.hasRefreshError).toBe(false);
+    await act(() => result.current.refresh());
+
+    expect(reads).toBeGreaterThan(0);
+    await waitFor(() => {
+        expect(result.current.hasRefreshError).toBe(true);
+    });
+    // The shown detail stays.
+    expect(result.current.group?.name).toBe(group.name);
+});
+
+test('#1015 the activity refresh reads the first page again; none for a group just left', async () => {
+    const cursors: (string | null)[] = [];
+    server.use(
+        http.get('*/groups/group-1/activity-previews', ({ request }) => {
+            cursors.push(new URL(request.url).searchParams.get('cursor'));
+            return HttpResponse.json({ items: [wirePreview('p1')], nextCursor: null });
+        }),
+    );
+    getDefaultTestQueryClient().setQueryData<GroupActivityData>(activityKey, {
+        pages: [{ items: [domainPreview('p1')], nextCursor: null }],
+        pageParams: [null],
+    });
+    const { result } = renderHook(() => useGroupActivity(group.id, true));
+
+    await act(() => result.current.refresh());
+    expect(cursors).toEqual([null]);
+    expect(result.current.hasRefreshError).toBe(false);
+
+    forgetGroup(getDefaultTestQueryClient(), group.id);
+    await act(() => result.current.refresh());
+
+    expect(cursors).toEqual([null]);
+});

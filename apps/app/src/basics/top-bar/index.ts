@@ -1,3 +1,9 @@
-import { TopBar, type TopBarProps, type TopBarVariant } from './TopBar';
+import {
+    BackLink,
+    type BackLinkProps,
+    TopBar,
+    type TopBarProps,
+    type TopBarVariant,
+} from './TopBar';
 
-export { TopBar, type TopBarProps, type TopBarVariant };
+export { BackLink, type BackLinkProps, TopBar, type TopBarProps, type TopBarVariant };

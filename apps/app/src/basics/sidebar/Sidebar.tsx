@@ -68,7 +68,12 @@ interface SidebarProfileRowProps {
 
 /** The profile row: avatar 32, name and "Account"; a link to the account settings. */
 const SidebarProfileRow = ({ to, avatar, name, meta }: SidebarProfileRowProps) => (
-    <Link to={to} className={cx(styles.row, styles.profile)} aria-label={`${name}, ${meta}`}>
+    // While the name is not known (loading) the row is named by its destination alone.
+    <Link
+        to={to}
+        className={cx(styles.row, styles.profile)}
+        aria-label={name === '' ? meta : `${name}, ${meta}`}
+    >
         {avatar}
         <span className={styles.profileText}>
             <span className={styles.profileName}>{name}</span>

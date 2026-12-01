@@ -236,7 +236,16 @@ afterEach(() => {
 /** Renders the app at the group page and opens the settle-up dialog ("Choose a debt"). */
 const openSettleUp = async () => {
     const view = render(<Main />);
-    const heading = await screen.findByRole('heading', { name: GROUP_NAME }, { timeout: 3000 });
+    // The phone cover heading and the `sm`+ desktop header heading (#1015): CSS shows one of them;
+    // jsdom applies no CSS, so both are in the tree here.
+    const [heading] = await screen.findAllByRole(
+        'heading',
+        { name: GROUP_NAME },
+        { timeout: 3000 },
+    );
+    if (!heading) {
+        throw new Error('No group heading');
+    }
     const [trigger] = await screen.findAllByRole('button', { name: /settle up/i });
     if (!trigger) {
         throw new Error('No settle-up trigger');
@@ -319,7 +328,8 @@ describe('AUTH-077 a remote session revoke keeps the shown page under the sign-i
         try {
             render(<Main />);
 
-            const heading = await screen.findByRole(
+            // Two responsive group headings in jsdom (#1015): the cover and the desktop header.
+            const [heading] = await screen.findAllByRole(
                 'heading',
                 { name: GROUP_NAME },
                 { timeout: 3000 },
@@ -328,7 +338,7 @@ describe('AUTH-077 a remote session revoke keeps the shown page under the sign-i
             expect(useAuthStore.getState().status).toBe('authenticated');
             expect(screen.queryByRole('dialog')).toBeNull();
             expect(screen.queryByTestId('auth-modal')).toBeNull();
-            expect(heading.closest('[inert]')).toBeNull();
+            expect(heading?.closest('[inert]')).toBeNull();
         } finally {
             warn.mockRestore();
         }

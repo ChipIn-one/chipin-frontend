@@ -183,11 +183,13 @@
     },
     "nav": {
         "home": "Home",
-        "activity": "Activity",
         "friends": "Friends",
-        "settings": "Settings",
-        "account": "Account",
-        "main": "Main"
+        "activity": "Activity",
+        "settings": "Settings"
+    },
+    "navigation": {
+        "main": "Main",
+        "account": "Account"
     },
     "noDebtsTitle": "All settled",
     "noDebtsDescription": "Nothing to settle right now.",
@@ -300,5 +302,9 @@
     },
     "pullToRefresh": {
         "refreshing": "Refreshing"
+    },
+    "refreshError": {
+        "message": "We couldn't refresh this page. Try again.",
+        "retry": "Retry"
     }
 }

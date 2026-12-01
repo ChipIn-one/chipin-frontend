@@ -15,6 +15,8 @@ interface PullToRefreshProps {
      * page patches nothing itself: failures show in the page's own error state with its Retry.
      */
     onRefresh: () => Promise<unknown>;
+    /** No pull starts (offline: a refetch would pause and never settle). */
+    disabled?: boolean;
     children: ReactNode;
 }
 
@@ -25,7 +27,7 @@ const isAtTop = () => window.scrollY <= 0;
  * Touch only (a mouse or a keyboard never triggers it), it starts only with the page scrolled to
  * the top and a downward pull, and its listeners are passive: it never blocks the native scroll.
  */
-const PullToRefresh = ({ onRefresh, children }: PullToRefreshProps) => {
+const PullToRefresh = ({ onRefresh, disabled = false, children }: PullToRefreshProps) => {
     const { t } = useTranslation('common');
     const startYRef = useRef<number | null>(null);
     const [pull, setPull] = useState(0);
@@ -39,7 +41,7 @@ const PullToRefresh = ({ onRefresh, children }: PullToRefreshProps) => {
     const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
         const touch = event.touches[0];
 
-        startYRef.current = !isRefreshing && touch && isAtTop() ? touch.clientY : null;
+        startYRef.current = !disabled && !isRefreshing && touch && isAtTop() ? touch.clientY : null;
     };
 
     const onTouchMove = (event: TouchEvent<HTMLDivElement>) => {

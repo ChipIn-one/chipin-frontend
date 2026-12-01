@@ -10,15 +10,16 @@ import { getActivityPreviewEvents } from 'helpers/activityEvent';
 import { useGroupInvite } from 'hooks/pwaHooks';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
+import { usePullToRefresh } from 'hooks/usePullToRefresh';
 
 import { AvatarStack } from 'basics/avatar';
 import { Button, IconButton } from 'basics/buttons';
 import { NoGroupExpensesEmptyState } from 'basics/empty-states';
 import { PullToRefresh } from 'basics/pull-to-refresh';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from 'basics/tabs';
-import { AddExpenseButton } from 'components/AddExpenseButton';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
+import { RefreshErrorRow } from 'components/refresh-error-row';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
@@ -31,13 +32,22 @@ interface Props {
     activity: GroupActivityResult;
     /** Reads the group and its expenses again (pull to refresh on Expenses). */
     onRefresh: () => Promise<unknown>;
+    /** A refetch failed while the group is shown: a Retry line above the expenses. */
+    hasRefreshError?: boolean;
 }
 
-const GroupTabsContent = ({ group, isGroupDataLoading, activity, onRefresh }: Props) => {
+const GroupTabsContent = ({
+    group,
+    isGroupDataLoading,
+    activity,
+    onRefresh,
+    hasRefreshError = false,
+}: Props) => {
     const { t } = useTranslation(['group', 'common', 'activity']);
     const invite = useGroupInvite(group);
     const addExpenseAction = useEmptyStateAddExpenseAction();
     const [activeTab, setActiveTab] = useState('expenses');
+    const pullToRefresh = usePullToRefresh(onRefresh);
     const activityItems = getActivityPreviewEvents(activity.items);
     const members = group.members.map(member => member.user);
     const isSingleMemberGroup = group.members.length === 1;
@@ -71,7 +81,15 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity, onRefresh }: Pr
     return (
         <Box mt="4">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <Flex align="center" justify="between" gap="3" wrap="wrap" mb="4">
+                {/* Phone: the members, invite and Settle up row; from `sm` the desktop header has them. */}
+                <Flex
+                    display={{ initial: 'flex', sm: 'none' }}
+                    align="center"
+                    justify="between"
+                    gap="3"
+                    wrap="wrap"
+                    mb="4"
+                >
                     <Flex align="center" gap="2">
                         <AvatarStack people={members} max={4} />
                         <IconButton
@@ -82,10 +100,8 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity, onRefresh }: Pr
                             <PlusIcon />
                         </IconButton>
                     </Flex>
-                    {/* Settle up secondary; from `sm` the page primary Add expense (no FAB there). */}
                     <Flex ml="auto" align="center" gap="2">
                         <SettleUpModal source="group" group={group} />
-                        <AddExpenseButton type="desktop" />
                     </Flex>
                 </Flex>
 
@@ -97,7 +113,13 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity, onRefresh }: Pr
 
                 <Box mt="4">
                     <TabsContent value="expenses">
-                        <PullToRefresh onRefresh={onRefresh}>
+                        <PullToRefresh
+                            onRefresh={pullToRefresh.onRefresh}
+                            disabled={pullToRefresh.isDisabled}
+                        >
+                            {hasRefreshError && (
+                                <RefreshErrorRow onRetry={() => void onRefresh()} />
+                            )}
                             {isGroupDataLoading ? (
                                 <ActivityFeedSkeleton isShowSummary />
                             ) : (

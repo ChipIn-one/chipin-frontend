@@ -28,14 +28,14 @@ Source: [`basics/sidebar/Sidebar.tsx`](../../../apps/app/src/basics/sidebar/Side
 
 | Prop         | Type                     | Default  | Description                                           |
 | ------------ | ------------------------ | -------- | ----------------------------------------------------- |
-| `aria-label` | `string`                 | required | The navigation name (`common:nav.main`)               |
+| `aria-label` | `string`                 | required | The navigation name (`common:navigation.main`)        |
 | `logo`       | `ReactNode`              | required | The logo link to Home (a `Link` around `BrandLockup`) |
 | `items`      | `readonly SidebarItem[]` | required | `{ to, label, icon, isActive }`                       |
 | `children`   | `ReactNode`              | —        | Extra rows under the sections (`DevMenu`)             |
 | `footer`     | `ReactNode`              | —        | The bottom block over a hairline (the profile row)    |
 
 `SidebarProfileRow`: `to`, `avatar` (a decorative 32 [Avatar](avatar.md)), `name`, `meta` (i18n,
-`common:nav.account`). Its name is "Alex, Account".
+`common:navigation.account`). Its name is "Alex, Account".
 
 `BrandLockup` (no props but `className`): the wide lockup B of the brand-Lockup board at wordmark 32:
 the 3 Leaning mark (1.42 x 32, the `logo.svg` paths inline in `--cp-brand-mark-green` /

@@ -1,8 +1,8 @@
 # Button, IconButton and Fab
 
 `import { Button, IconButton, Fab } from 'basics/buttons';` (named exports; types `ButtonProps`,
-`ButtonVariant`, `ButtonSize`, `IconButtonProps`, `IconButtonVariant`, `FabProps`). `BackButton`
-(`basics`, `basics/buttons`) is an `IconButton`.
+`ButtonVariant`, `ButtonSize`, `IconButtonProps`, `IconButtonVariant`, `FabProps`). The back
+control is `BackLink` (`basics/top-bar`), an `IconButton` link ([TopBar](top-bar.md), #1015).
 
 The actions of the approved design (Comp-Actions board, ChipIn-one/chipin-frontend#1035): native
 `<button>` elements (or, `asChild`, a router link) styled in CSS Modules from the `--cp-*` roles

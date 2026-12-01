@@ -1,6 +1,8 @@
 # TopBar
 
-`import { TopBar } from 'basics/top-bar';` (named export; types `TopBarProps`, `TopBarVariant`).
+`import { TopBar, BackLink } from 'basics/top-bar';` (named exports; types `TopBarProps`,
+`TopBarVariant`, `BackLinkProps`). `BackLink` is the back control alone, for a page header
+without a TopBar (the desktop group header).
 
 ## Purpose
 
@@ -18,7 +20,8 @@ always left, back = chevron-left 24 in a 44 hit with a translated name and no te
 - **on-cover:** a page with a cover photo (the group page). The cover holds the page heading; the
   bar pins the on-media back and actions at safe-area-inset-top + 8 over it and turns into the
   solid compact bar (card surface, hairline, title-3, ghost controls) once the cover has scrolled
-  away. Below `sm` it is fixed to the top of the screen; from `sm` it sticks in the page column.
+  away. It sticks in the page flow (never fixed), so an offline banner above pushes it down. From
+  `sm` the group page shows the desktop header instead (`GroupDesktopHeader`).
 - One TopBar per page, first in the page. Not for sheets and dialogs (their header is in
   [Overlays](overlays.md)).
 
@@ -37,7 +40,8 @@ Source: [`basics/top-bar/TopBar.tsx`](../../../apps/app/src/basics/top-bar/TopBa
 | `className`         | `string`                             | —           | Caller layout                                                                                   |
 
 The root is a fragment (the bar, then the large title), so the sticky bar sticks inside the page
-column. Collapse uses an `IntersectionObserver` on the large title or the cover; without one the
+column. Collapse uses an `IntersectionObserver` on the large title or the cover, below the bar's measured
+height (56 plus the top safe area, plus 2 on a cover; measured again on resize); without one the
 bar stays expanded.
 
 Compositions: `HomeTopBar` (`components/home-top-bar`, the Home and Solo pages: the mode switch for
@@ -62,7 +66,9 @@ Below `sm` the bar bleeds over the page gutter (`--cp-gutter`), with 4 side padd
   collapsed is `aria-hidden`, so a page has one heading with that name. On the group page the cover
   heading is the page heading.
 - Back is a real link (`<a href>` to `backTo`) named `common:buttons.back`; a plain click goes back
-  in history when the app has an entry before (the browser and Android back stay in step), a
+  in history when the app has an entry before (React Router's history index `idx` > 0, so a
+  replace from the first entry, as after the invite join or the OAuth callback, opens the parent
+  instead of leaving the app; the browser and Android back stay in step), a
   modifier click opens the parent in a new tab. It is always shown on a pushed page: an installed
   iOS PWA has no edge-swipe back.
 - Icon-only actions need a translated `aria-label` (`IconButton` requires it).

@@ -160,6 +160,14 @@ test('USR-013 cached friends with a failed refetch keep the list', async () => {
     });
     expect(requests.count).toBeGreaterThan(0);
     expect(screen.getByRole('status').textContent).toBe('USD:5');
+    // #1015: the failed refresh is visible: a Retry line above the kept list.
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const count = requests.count;
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+        expect(requests.count).toBeGreaterThan(count);
+    });
 });
 
 test('#1015 pull to refresh at the top refetches the friends from the server', async () => {

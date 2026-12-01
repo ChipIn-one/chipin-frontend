@@ -54,6 +54,14 @@ vi.mock('./components', async () => ({
             data-loading={String(isLoading)}
         />
     ),
+    EditGroupAction: (
+        await vi.importActual<typeof import('./components/EditGroupAction')>(
+            './components/EditGroupAction',
+        )
+    ).EditGroupAction,
+    GroupDesktopHeader: ({ group }: { group: Group }) => (
+        <div data-testid="group-desktop-header" data-name={group.name} />
+    ),
     GroupNotFound: (
         await vi.importActual<typeof import('./components/GroupNotFound')>(
             './components/GroupNotFound',
@@ -218,6 +226,15 @@ test('#1015 the on-cover TopBar: the back link to Home and the edit action, befo
         back.compareDocumentPosition(screen.getByTestId('group-cover-hero')) &
             Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    // In the page flow right before the cover (sticky, never fixed): an offline banner above the
+    // page pushes bar and cover down together instead of hiding under the bar on a phone.
+    const bar = back.closest('[data-variant="on-cover"]');
+
+    expect(bar?.parentElement).toBe(coverWrapper()?.parentElement);
+    // From `sm` the desktop header (Flow-Group-Desktop) sits between them, the cover hidden.
+    expect(bar?.nextElementSibling?.contains(screen.getByTestId('group-desktop-header'))).toBe(
+        true,
+    );
 });
 
 test('shows the listed group while its detail loads, then the detail and its first activity page', async () => {

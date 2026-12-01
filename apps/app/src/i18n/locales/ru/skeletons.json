@@ -13,10 +13,6 @@
         "displayName": "Александр Иванов",
         "email": "alex@example.com"
     },
-    "dashboardHeader": {
-        "greeting": "Привет, Алекс",
-        "overview": "Вот ваша сводка"
-    },
     "friendsPage": {
         "currency": "USD",
         "total": "+9999",

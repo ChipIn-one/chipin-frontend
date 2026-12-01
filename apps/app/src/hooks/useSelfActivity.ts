@@ -46,6 +46,8 @@ export interface SelfActivityLogResult {
     reload: () => void;
     /** Reads the feed again and settles when the read ends (pull to refresh). */
     refresh: () => Promise<unknown>;
+    /** A refetch failed while the feed is shown (not a next page; offline the banner says so). */
+    hasRefreshError: boolean;
 }
 
 export const useSelfActivityLog = (): SelfActivityLogResult => {
@@ -95,5 +97,6 @@ export const useSelfActivityLog = (): SelfActivityLogResult => {
         loadMore,
         reload,
         refresh,
+        hasRefreshError: data !== undefined && query.isError && !query.isFetchNextPageError,
     };
 };

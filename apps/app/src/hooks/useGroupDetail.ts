@@ -56,6 +56,8 @@ export interface GroupDetailResult {
     retry: () => void;
     /** Reads the detail again and settles when the read ends (pull to refresh). */
     refresh: () => Promise<unknown>;
+    /** A refetch failed while the detail is shown (a denial is `isDenied`). */
+    hasRefreshError: boolean;
 }
 
 /** The detail of `groupId` (none: nothing is read). */
@@ -92,6 +94,7 @@ export const useGroupDetail = (groupId: string | undefined): GroupDetailResult =
         isPaused,
         retry,
         refresh,
+        hasRefreshError: hasDetail && query?.isError === true,
     };
 };
 
@@ -116,6 +119,8 @@ export interface GroupActivityResult {
     loadMore: () => void;
     /** Reads the loaded pages again and settles when the read ends (pull to refresh). */
     refresh: () => Promise<unknown>;
+    /** A refetch failed while the activity is shown (not a next page). */
+    hasRefreshError: boolean;
 }
 
 // The previews of the page a group carries (each parent once, invalid items left out).
@@ -165,5 +170,6 @@ export const useGroupActivity = (
         isNextPageError: query.isFetchNextPageError,
         loadMore,
         refresh,
+        hasRefreshError: data !== undefined && query.isError && !query.isFetchNextPageError,
     };
 };

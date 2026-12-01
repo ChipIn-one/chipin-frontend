@@ -54,10 +54,6 @@ vi.mock('components/modals/settle-up-modal', () => ({
     SettleUpModal: ({ group }: { group: Group }) => <button type="button">{group.id}</button>,
 }));
 
-vi.mock('components/AddExpenseButton', () => ({
-    AddExpenseButton: () => null,
-}));
-
 vi.mock('components/skeletons', () => ({
     ActivityFeedSkeleton: () => <div data-testid="activity-skeleton" />,
 }));
@@ -183,6 +179,7 @@ const activityOf = (
     isNextPageError: false,
     loadMore,
     refresh: () => Promise.resolve(),
+    hasRefreshError: false,
     ...overrides,
 });
 
@@ -389,4 +386,30 @@ test('keeps the full skeleton for initial group loading', () => {
     renderTabs(group, { isGroupDataLoading: true });
 
     expect(screen.getByTestId('activity-skeleton')).not.toBeNull();
+});
+
+test('#1015 a failed refresh with the expenses shown: a Retry line that reads the group again', async () => {
+    const user = userEvent.setup();
+    const onRefresh = vi.fn(() => Promise.resolve());
+
+    render(
+        <GroupTabsContent
+            group={toTestGroup(group)}
+            isGroupDataLoading={false}
+            activity={activityOf(group)}
+            onRefresh={onRefresh}
+            hasRefreshError
+        />,
+    );
+
+    const alert = screen.getByRole('alert');
+
+    await user.click(within(alert).getByRole('button', { name: 'refreshError.retry' }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+});
+
+test('#1015 no Retry line while the refresh is fine', () => {
+    renderTabs(group);
+
+    expect(screen.queryByRole('alert')).toBeNull();
 });

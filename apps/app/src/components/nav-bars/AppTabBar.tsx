@@ -32,7 +32,7 @@ const AppTabBar = () => {
     return (
         <TabBar
             className={styles.root}
-            aria-label={t('nav.main')}
+            aria-label={t('navigation.main')}
             items={items}
             // Toasts sit 16 above the tab bar (#1011, `useToastBottomOffset`).
             data-toast-anchor=""

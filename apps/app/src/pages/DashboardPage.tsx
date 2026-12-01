@@ -14,6 +14,7 @@ import { getActivityPreviewEvents } from 'helpers/activityEvent';
 import { useGroupsList } from 'hooks/useGroupsList';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { useKnownUsers } from 'hooks/useKnownUsers';
+import { usePullToRefresh } from 'hooks/usePullToRefresh';
 import { useSelfUserState } from 'hooks/useSelfUser';
 
 import { Button } from 'basics/buttons';
@@ -128,6 +129,7 @@ const DashboardPage = () => {
     const onRetryLoad = () => {
         void refetchPage();
     };
+    const pullToRefresh = usePullToRefresh(refetchPage);
     const { fetchNextPage } = activityQuery;
 
     const onLoadMore = useCallback(() => {
@@ -192,7 +194,7 @@ const DashboardPage = () => {
     return (
         <Container size="4" pb="6">
             <HomeTopBar />
-            <PullToRefresh onRefresh={refetchPage}>
+            <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
                 <InternalPageColumnsFromSm sidePanel={sidePanel}>
                     {hasNonBlockingRefreshError &&
                         dashboardView !== 'loading' &&

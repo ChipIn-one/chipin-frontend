@@ -1,11 +1,18 @@
 import { type RefObject, useEffect, useState } from 'react';
 
+/** The bar height before it is measured (`--cp-bar-height`). */
+const FALLBACK_BAR_HEIGHT_PX = 56;
+
 /**
- * True once `target` has scrolled up under the top `offsetPx` of the viewport (the bar): the
- * large title or the cover is gone, so the bar turns compact. Without IntersectionObserver (old
- * browsers, jsdom) the bar stays expanded.
+ * True once `target` has scrolled up under the bar: the large title or the cover is gone, so the
+ * bar turns compact. The bar's real height is measured (56 plus the top safe area, plus 2 on a
+ * cover) and measured again on resize (rotation changes the safe area). Without
+ * IntersectionObserver (old browsers, jsdom) the bar stays expanded.
  */
-const useIsScrolledPast = (target: RefObject<Element | null>, offsetPx: number): boolean => {
+const useIsScrolledPast = (
+    target: RefObject<Element | null>,
+    bar: RefObject<Element | null>,
+): boolean => {
     const [isScrolledPast, setIsScrolledPast] = useState(false);
 
     useEffect(() => {
@@ -15,26 +22,37 @@ const useIsScrolledPast = (target: RefObject<Element | null>, offsetPx: number):
             return undefined;
         }
 
-        const observer = new IntersectionObserver(
-            entries => {
-                const entry = entries[entries.length - 1];
+        let observer: IntersectionObserver | undefined;
 
-                if (entry) {
-                    // Out of view below the fold is not "scrolled past": only above the bar.
-                    setIsScrolledPast(
-                        !entry.isIntersecting && entry.boundingClientRect.top < offsetPx,
-                    );
-                }
-            },
-            { rootMargin: `-${offsetPx}px 0px 0px 0px`, threshold: 0 },
-        );
+        const observe = () => {
+            observer?.disconnect();
+            const measured = bar.current?.getBoundingClientRect().height ?? 0;
+            const offset = Math.ceil(measured > 0 ? measured : FALLBACK_BAR_HEIGHT_PX);
 
-        observer.observe(element);
+            observer = new IntersectionObserver(
+                entries => {
+                    const entry = entries[entries.length - 1];
+
+                    if (entry) {
+                        // Out of view below the fold is not "scrolled past": only above the bar.
+                        setIsScrolledPast(
+                            !entry.isIntersecting && entry.boundingClientRect.top < offset,
+                        );
+                    }
+                },
+                { rootMargin: `-${offset}px 0px 0px 0px`, threshold: 0 },
+            );
+            observer.observe(element);
+        };
+
+        observe();
+        window.addEventListener('resize', observe);
 
         return () => {
-            observer.disconnect();
+            observer?.disconnect();
+            window.removeEventListener('resize', observe);
         };
-    }, [offsetPx, target]);
+    }, [bar, target]);
 
     return isScrolledPast;
 };

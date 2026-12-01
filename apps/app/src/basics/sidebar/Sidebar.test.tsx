@@ -63,3 +63,13 @@ test('the logo on top, extra rows after the sections, the profile row at the bot
     expect(profile.hasAttribute('aria-current')).toBe(false);
     expect(nav.lastElementChild?.contains(profile)).toBe(true);
 });
+
+test('the profile row without a name (loading) is named by its destination alone', () => {
+    render(
+        <MemoryRouter>
+            <SidebarProfileRow to="/settings" avatar={null} name="" meta="Account" />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Account' })).toBeTruthy();
+});
