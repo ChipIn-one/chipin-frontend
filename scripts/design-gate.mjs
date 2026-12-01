@@ -83,13 +83,20 @@ export function parseTaskIdentity(prBody) {
 }
 
 const DESIGN_LINE =
-    /^[ \t]*Design:[ \t]*(?:<?https:\/\/[^\s<>]+>?|\[[^\]\n]*\]\(https:\/\/[^\s)]+\))(?:[ \t][^\n]*)?$/mu;
+    /^[ \t]*Design:[ \t]*(?:<?(https:\/\/[^\s<>]+)>?|\[[^\]\n]*\]\((https:\/\/[^\s)]+)\))(?:[ \t][^\n]*)?$/mu;
 
-// True when a body (Issue or PR) has a line `Design: https://...` (also `<https://...>` or `[text](https://...)`);
-// text after the link, separated by a space, is allowed (`Design: https://... (panel 3)`). A line inside a code block
-// also counts (accepted: only the owner approves, through the label).
+// The https link of the first `Design: https://...` line of a body (Issue or PR), or null: `Design: <https://...>` and
+// `Design: [text](https://...)` give the bare URL. Text after the link, separated by a space, is allowed
+// (`Design: https://... (panel 3)`). A line inside a code block also counts (accepted: only the owner approves,
+// through the label). The design board (scripts/design-board.mjs) uses this same Design-line parser.
+export function designLink(body) {
+    const match = DESIGN_LINE.exec(String(body ?? ''));
+    return match ? (match[1] ?? match[2]) : null;
+}
+
+// True when a body (Issue or PR) has a `Design:` line with an https link (see designLink).
 export function hasDesignLink(issueBody) {
-    return DESIGN_LINE.test(String(issueBody ?? ''));
+    return designLink(issueBody) !== null;
 }
 
 const labelNames = labels =>

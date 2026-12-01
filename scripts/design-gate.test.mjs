@@ -5,6 +5,7 @@ import { parse } from 'yaml';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
+    designLink,
     escapeCommand,
     evaluate,
     hasDesignLink,
@@ -139,6 +140,28 @@ describe('hasDesignLink', () => {
         'Design: pending https://claude.ai/artifact/abc123',
         null,
     ])('%s has no link', body => expect(hasDesignLink(body)).toBe(false));
+});
+
+describe('designLink', () => {
+    const URL = 'https://claude.ai/artifact/abc123';
+    test.each([
+        [DESIGN, URL],
+        [`Design: <${URL}>`, URL],
+        [`Design: [ChipIn home](${URL})`, URL],
+        [`Goal\r\n${DESIGN}\r\nMore`, URL],
+        [`Design: ${URL} (panel 3, approved 2026-11-30)`, URL],
+        [`Design: [ChipIn home](${URL}) — dark panel`, URL],
+        [`  Design: ${URL}?p=2#x`, `${URL}?p=2#x`],
+        [`${DESIGN}\nDesign: https://claude.ai/artifact/second`, URL],
+    ])('%s gives its link', (body, link) => expect(designLink(body)).toBe(link));
+
+    test.each([
+        `- Design: ${URL}`,
+        'Design: http://claude.ai/artifact/abc123',
+        'Design: pending',
+        'design: https://claude.ai/artifact/abc123',
+        undefined,
+    ])('%s gives null', body => expect(designLink(body)).toBeNull());
 });
 
 describe('evaluate', () => {
