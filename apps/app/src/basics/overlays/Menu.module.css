@@ -91,6 +91,24 @@
     height: var(--cp-icon-md);
 }
 
+/* An item with a hint (why it is disabled) grows past the item height to two lines. */
+.popoverItem[data-has-hint] {
+    height: auto;
+    min-height: var(--cp-touch-target);
+    padding-block: var(--cp-space-2);
+}
+
+.itemText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.hint {
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+}
+
 .popoverItem[data-tone='danger'],
 .sheetItem[data-tone='danger'] {
     color: var(--cp-status-danger-text);

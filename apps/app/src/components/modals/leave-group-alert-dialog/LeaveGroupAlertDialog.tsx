@@ -18,16 +18,26 @@ import { Select, type SelectItem } from 'basics/Select';
 import { BaseAlertDialog } from '../base-alert-dialog';
 
 interface Props {
-    children: ReactNode;
+    /** The trigger; omitted when the dialog is controlled (opened from a menu item). */
+    children?: ReactNode;
     group: Group;
+    /** Controlled open state (#1098: the group actions menu opens it). */
+    isOpened?: boolean;
+    onOpenChange?: (isOpen: boolean) => void;
 }
 
-const LeaveGroupAlertDialog = ({ children, group }: Props) => {
+const LeaveGroupAlertDialog = ({
+    children,
+    group,
+    isOpened: isOpenedProp,
+    onOpenChange: onOpenChangeProp,
+}: Props) => {
     const { t } = useTranslation(['common', 'group', 'toasts']);
     const navigate = useNavigate();
     const { leaveGroup, isPending: isLeavingGroup } = useLeaveGroup();
     const user = useSelfUser();
-    const [isOpened, setIsOpened] = useState(false);
+    const [isOpenedInternal, setIsOpenedInternal] = useState(false);
+    const isOpened = isOpenedProp ?? isOpenedInternal;
     const [newOwnerId, setNewOwnerId] = useState('');
     const isOwner = Boolean(user && group.creator.id === user.id);
     const ownerItems: SelectItem[] = [];
@@ -68,7 +78,8 @@ const LeaveGroupAlertDialog = ({ children, group }: Props) => {
     };
 
     const onOpenChange = (isOpen: boolean) => {
-        setIsOpened(isOpen);
+        setIsOpenedInternal(isOpen);
+        onOpenChangeProp?.(isOpen);
 
         if (!isOpen) {
             setNewOwnerId('');

@@ -108,12 +108,12 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 
 ### Menu
 
-| Prop      | Type                           | Default  | Description                                                                                                                                                |
-| --------- | ------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trigger` | `ReactElement`                 | required | The visible, named button (an `IconButton`)                                                                                                                |
-| `title`   | `string`                       | required | The phone sheet's title; the popover is named by its trigger                                                                                               |
-| `items`   | `MenuItem[]`                   | required | `{ value, label, icon?, onSelect, tone?: 'danger', isDisabled?, separatorBefore? }`; `onSelect` runs after the menu closed and the focus is on its trigger |
-| `align`   | `'start' \| 'center' \| 'end'` | `'end'`  | The popover's alignment to its trigger from `sm`                                                                                                           |
+| Prop      | Type                           | Default  | Description                                                                                                                                                                                                                         |
+| --------- | ------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trigger` | `ReactElement`                 | required | The visible, named button (an `IconButton`)                                                                                                                                                                                         |
+| `title`   | `string`                       | required | The phone sheet's title; the popover is named by its trigger                                                                                                                                                                        |
+| `items`   | `MenuItem[]`                   | required | `{ value, label, icon?, onSelect, tone?: 'danger', isDisabled?, hint?, separatorBefore? }`; `hint` is a caption under the label (why a disabled item is off); `onSelect` runs after the menu closed and the focus is on its trigger |
+| `align`   | `'start' \| 'center' \| 'end'` | `'end'`  | The popover's alignment to its trigger from `sm`                                                                                                                                                                                    |
 
 ### Tooltip
 

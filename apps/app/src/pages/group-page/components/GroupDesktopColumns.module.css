@@ -1,0 +1,15 @@
+/* Flow-Group-Desktop (#1098, from `lg`): the main column and the right rail 320, 32 apart; at the
+   full 912 column (GroupPage.module.css `.desktopColumn`, which repeats the 320) the main column
+   is 560. */
+.columns {
+    --_rail-width: 320px;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--_rail-width);
+    gap: var(--cp-space-6);
+    align-items: start;
+}
+
+.main {
+    min-width: 0;
+}

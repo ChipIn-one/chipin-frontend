@@ -79,7 +79,11 @@ vi.mock('components/EmptyStateAddExpenseButton', () => ({
 }));
 
 vi.mock('./GroupBalancesTab', () => ({ GroupBalancesTab: () => null }));
-vi.mock('./GroupSettingsTab', () => ({ GroupSettingsTab: () => null }));
+vi.mock('./GroupSettingsTab', () => ({
+    GroupSettingsTab: ({ hasDangerActions = true }: { hasDangerActions?: boolean }) => (
+        <div data-testid="group-settings" data-danger={String(hasDangerActions)} />
+    ),
+}));
 
 const creator = {
     id: 'user-1',
@@ -157,10 +161,14 @@ const renderTabs = (
     {
         isGroupDataLoading = false,
         isOnlyMember = false,
+        isDesktop = false,
+        aside,
         ...overrides
     }: Partial<GroupActivityResult> & {
         isGroupDataLoading?: boolean;
         isOnlyMember?: boolean;
+        isDesktop?: boolean;
+        aside?: ReactNode;
     } = {},
 ) =>
     render(
@@ -170,6 +178,8 @@ const renderTabs = (
             activity={activityOf(target, overrides)}
             onRefresh={() => Promise.resolve()}
             isOnlyMember={isOnlyMember}
+            isDesktop={isDesktop}
+            aside={aside}
         />,
     );
 
@@ -365,4 +375,72 @@ test('DSH-019 no only-member notice otherwise', () => {
     renderTabs(groupWithTwoMembers);
 
     expect(screen.queryByText('solo.onlyMember')).toBeNull();
+});
+
+const tabNames = (): (string | null)[] =>
+    within(screen.getByRole('tablist', { name: 'page.tabs.label' }))
+        .getAllByRole('tab')
+        .map(tab => tab.textContent);
+
+test('DSH-021 from lg the tabs read Expenses, Balances, Members; Members is Settings without Leave and Delete', async () => {
+    const user = userEvent.setup();
+    renderTabs(groupWithTwoMembers, { isDesktop: true });
+
+    expect(tabNames()).toEqual(['page.tabs.expenses', 'page.tabs.balances', 'page.tabs.members']);
+
+    await user.click(screen.getByRole('tab', { name: 'page.tabs.members' }));
+
+    expect(screen.getByTestId('group-settings').dataset.danger).toBe('false');
+});
+
+test('DSH-021 below lg the tabs read Expenses, Balances, Settings with Leave and Delete', async () => {
+    const user = userEvent.setup();
+    renderTabs(groupWithTwoMembers);
+
+    expect(tabNames()).toEqual(['page.tabs.expenses', 'page.tabs.balances', 'page.tabs.settings']);
+
+    await user.click(screen.getByRole('tab', { name: 'page.tabs.settings' }));
+
+    expect(screen.getByTestId('group-settings').dataset.danger).toBe('true');
+});
+
+test('DSH-021 crossing lg keeps the Settings/Members tab open, never an empty panel', async () => {
+    const user = userEvent.setup();
+    const props = {
+        group: toTestGroup(groupWithTwoMembers),
+        isGroupDataLoading: false,
+        activity: activityOf(groupWithTwoMembers),
+        onRefresh: () => Promise.resolve(),
+    };
+    const { rerender } = render(<GroupTabsContent {...props} />);
+
+    await user.click(screen.getByRole('tab', { name: 'page.tabs.settings' }));
+    rerender(<GroupTabsContent {...props} isDesktop />);
+
+    expect(
+        screen.getByRole('tab', { name: 'page.tabs.members' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByTestId('group-settings').dataset.danger).toBe('false');
+
+    rerender(<GroupTabsContent {...props} />);
+
+    expect(
+        screen.getByRole('tab', { name: 'page.tabs.settings' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByTestId('group-settings').dataset.danger).toBe('true');
+});
+
+test('DSH-020 the desktop rail sits next to the tab panels, under the tab list', () => {
+    renderTabs(groupWithTwoMembers, {
+        isDesktop: true,
+        aside: <aside aria-label="rail" />,
+    });
+
+    const rail = screen.getByRole('complementary', { name: 'rail' });
+
+    expect(
+        screen.getByRole('tablist').compareDocumentPosition(rail) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(rail.parentElement?.className).toMatch(/columns/);
 });

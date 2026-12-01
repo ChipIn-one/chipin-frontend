@@ -9,6 +9,7 @@ import type { Group } from 'entities/groups';
 import { hasLedgerActivity } from 'helpers/activityEvent';
 import { cx } from 'helpers/cx';
 import { isGroupExpenseTarget } from 'helpers/expenseTargets';
+import { useIsDesktop } from 'hooks/common';
 import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
 import { useUiPrefsStore } from 'store/ui-prefs';
@@ -17,11 +18,13 @@ import { Button } from 'basics/buttons';
 import { EmptyState } from 'basics/empty-states';
 import { TopBar } from 'basics/top-bar';
 import { GroupsCards } from 'components/GroupsCards';
-import { GroupsCardsSkeleton } from 'components/skeletons';
+import { ActivityFeedSkeleton, GroupsCardsSkeleton } from 'components/skeletons';
 
 import {
     EditGroupAction,
+    GroupBalanceRail,
     GroupCoverSection,
+    GroupDesktopColumns,
     GroupDesktopHeader,
     GroupNextStep,
     GroupNotFound,
@@ -32,7 +35,7 @@ import {
 import styles from './GroupPage.module.css';
 
 interface GroupPageLayoutProps {
-    /** Column 3 on sm+ (hidden below sm). */
+    /** Column 3 from sm to lg (hidden below sm; from lg the page has no side column). */
     side?: ReactNode;
     cover: ReactNode;
     isCoverLoading?: boolean;
@@ -42,6 +45,11 @@ interface GroupPageLayoutProps {
     isOneMember?: boolean;
     /** The main column under the cover. */
     children?: ReactNode;
+    /**
+     * From `lg` (#1098, Flow-Group-Desktop): one centred 912 column (header, tabs, then the main
+     * column and the right rail, which the tabs place), no side column.
+     */
+    isDesktop?: boolean;
 }
 
 // The page grid: the cover under its TopBar and the main column, and on sm+ a side column.
@@ -52,13 +60,14 @@ const GroupPageLayout = ({
     group,
     isOneMember = false,
     children,
+    isDesktop = false,
 }: GroupPageLayoutProps) => {
     const coverRef = useRef<HTMLDivElement>(null);
 
     return (
         <Container size="4" pb="6">
             <Grid columns="3" gap="6">
-                {side ? (
+                {side && !isDesktop ? (
                     <Flex
                         direction="column"
                         gap="4"
@@ -71,7 +80,11 @@ const GroupPageLayout = ({
                     </Flex>
                 ) : null}
 
-                <Box gridColumn={{ initial: 'span 3', sm: '1 / span 2' }} gridRow={{ sm: '1' }}>
+                <Box
+                    gridColumn={isDesktop ? '1 / -1' : { initial: 'span 3', sm: '1 / span 2' }}
+                    gridRow={{ sm: '1' }}
+                    className={isDesktop ? styles.desktopColumn : undefined}
+                >
                     {/* Phone: the cover under its on-cover TopBar; a pushed page, so back is always
                         shown (an installed iOS PWA has no edge swipe). From `sm`: the desktop
                         header (Flow-Group-Desktop) with its own back. */}
@@ -89,7 +102,11 @@ const GroupPageLayout = ({
                     />
                     {group ? (
                         <Box display={{ initial: 'none', sm: 'block' }}>
-                            <GroupDesktopHeader group={group} isOneMember={isOneMember} />
+                            <GroupDesktopHeader
+                                group={group}
+                                isOneMember={isOneMember}
+                                isDesktop={isDesktop}
+                            />
                         </Box>
                     ) : null}
                     <Box
@@ -121,6 +138,7 @@ const GroupPage = () => {
     );
     const setLastGroupId = useUiPrefsStore(state => state.setLastGroupId);
     const isGroupDataLoading = detail.isLoading;
+    const isDesktop = useIsDesktop();
 
     // The opened group is the expense editor's default; a group the user may not read is not.
     useEffect(() => {
@@ -149,13 +167,26 @@ const GroupPage = () => {
                     side={<GroupsCardsSkeleton label={t('dashboard:groups.otherTitle')} />}
                     cover={<GroupCoverSection group={null} isLoading />}
                     isCoverLoading
-                />
+                    isDesktop={isDesktop}
+                >
+                    {/* From `lg` the loaded page's columns: the expenses and the rail placeholders. */}
+                    {isDesktop ? (
+                        <Box mt="4">
+                            <GroupDesktopColumns aside={<GroupBalanceRail isLoading />}>
+                                <ActivityFeedSkeleton isShowSummary />
+                            </GroupDesktopColumns>
+                        </Box>
+                    ) : null}
+                </GroupPageLayout>
             );
         }
 
         // Nothing to show and the first read did not end: never "not found" (states.md).
         return (
-            <GroupPageLayout cover={<GroupCoverSection group={null} isLoading />}>
+            <GroupPageLayout
+                cover={<GroupCoverSection group={null} isLoading />}
+                isDesktop={isDesktop}
+            >
                 {detail.isPaused ? (
                     // The read resumes by itself on reconnect, so no Retry.
                     <EmptyState
@@ -213,6 +244,7 @@ const GroupPage = () => {
             isCoverLoading={isGroupDataLoading}
             group={routeGroup}
             isOneMember={isNextStep}
+            isDesktop={isDesktop}
         >
             {isNextStep ? (
                 <GroupNextStep
@@ -237,6 +269,15 @@ const GroupPage = () => {
                         onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
                         hasRefreshError={detail.hasRefreshError || activity.hasRefreshError}
                         isOnlyMember={isOnlyMemberWithHistory}
+                        isDesktop={isDesktop}
+                        aside={
+                            isDesktop ? (
+                                <GroupBalanceRail
+                                    group={routeGroup}
+                                    isLoading={isGroupDataLoading}
+                                />
+                            ) : undefined
+                        }
                     />
                 </>
             )}

@@ -14,15 +14,29 @@ import { Banner } from 'basics/banner';
 import { BaseAlertDialog } from '../base-alert-dialog';
 
 interface Props {
-    children: ReactNode;
+    /** The trigger; omitted when the dialog is controlled (opened from a menu item). */
+    children?: ReactNode;
     group: Group;
+    /** Controlled open state (#1098: the group actions menu opens it). */
+    isOpened?: boolean;
+    onOpenChange?: (isOpen: boolean) => void;
 }
 
-const RemoveGroupAlertDialog = ({ children, group }: Props) => {
+const RemoveGroupAlertDialog = ({
+    children,
+    group,
+    isOpened: isOpenedProp,
+    onOpenChange,
+}: Props) => {
     const { t } = useTranslation(['common', 'group', 'toasts']);
     const navigate = useNavigate();
     const { removeGroup, isPending: isRemovingGroup } = useRemoveGroup();
-    const [isOpened, setIsOpened] = useState(false);
+    const [isOpenedInternal, setIsOpenedInternal] = useState(false);
+    const isOpened = isOpenedProp ?? isOpenedInternal;
+    const setIsOpened = (isOpen: boolean) => {
+        setIsOpenedInternal(isOpen);
+        onOpenChange?.(isOpen);
+    };
 
     const onRemoveGroup = () => {
         return removeGroup(group.id)

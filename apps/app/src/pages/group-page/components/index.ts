@@ -1,8 +1,9 @@
 import { EditGroupAction } from './EditGroupAction';
+import { GroupBalanceRail } from './GroupBalanceRail';
 import { GroupBalancesTab } from './GroupBalancesTab';
 import { GroupCoverSection } from './GroupCoverSection';
+import { GroupDesktopColumns } from './GroupDesktopColumns';
 import { GroupDesktopHeader } from './GroupDesktopHeader';
-import { GroupMembersTab } from './GroupMembersTab';
 import { GroupNextStep } from './GroupNextStep';
 import { GroupNotFound } from './GroupNotFound';
 import { GroupSettingsTab } from './GroupSettingsTab';
@@ -11,10 +12,11 @@ import { GroupTabsContent } from './GroupTabsContent';
 
 export {
     EditGroupAction,
+    GroupBalanceRail,
     GroupBalancesTab,
     GroupCoverSection,
+    GroupDesktopColumns,
     GroupDesktopHeader,
-    GroupMembersTab,
     GroupNextStep,
     GroupNotFound,
     GroupSettingsTab,

@@ -14,6 +14,7 @@ import { AddExpenseButton } from 'components/AddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 
 import { EditGroupAction } from './EditGroupAction';
+import { GroupActionsMenu } from './GroupActionsMenu';
 
 import styles from './GroupDesktopHeader.module.css';
 
@@ -21,15 +22,17 @@ interface Props {
     group: Group;
     /** DSH-017: the next step is shown (one member, no history), so there is no Settle up. */
     isOneMember?: boolean;
+    /** From `lg` (#1098): one `More group actions` menu in place of the invite and edit buttons. */
+    isDesktop?: boolean;
 }
 
 /**
  * The group page header from `sm` (#1015, Flow-Group-Desktop board): back, the group avatar 64,
  * the title-1 heading with the member stack and count, Settle up (secondary), Add expense (the
- * page primary: no FAB on desktop), invite and edit icon buttons. The phone has the cover with its
- * on-cover TopBar instead.
+ * page primary: no FAB on desktop), invite and edit icon buttons; from `lg` (#1098) the one
+ * `More group actions` menu instead of them. The phone has the cover with its on-cover TopBar.
  */
-const GroupDesktopHeader = ({ group, isOneMember = false }: Props) => {
+const GroupDesktopHeader = ({ group, isOneMember = false, isDesktop = false }: Props) => {
     const { t } = useTranslation(['group', 'common', 'dashboard']);
     const invite = useGroupInvite(group);
     const members = group.members.map(member => member.user);
@@ -60,13 +63,19 @@ const GroupDesktopHeader = ({ group, isOneMember = false }: Props) => {
             <Flex align="center" gap="2" flexShrink="0" wrap="wrap" justify="end">
                 {isOneMember ? null : <SettleUpModal source="group" group={group} />}
                 <AddExpenseButton type="desktop" />
-                <IconButton
-                    aria-label={t('common:buttons.invitePeople')}
-                    onClick={() => void onInvitePeople()}
-                >
-                    <UserPlusIcon />
-                </IconButton>
-                <EditGroupAction group={group} variant="ghost" />
+                {isDesktop ? (
+                    <GroupActionsMenu group={group} />
+                ) : (
+                    <>
+                        <IconButton
+                            aria-label={t('common:buttons.invitePeople')}
+                            onClick={() => void onInvitePeople()}
+                        >
+                            <UserPlusIcon />
+                        </IconButton>
+                        <EditGroupAction group={group} variant="ghost" />
+                    </>
+                )}
             </Flex>
         </div>
     );
