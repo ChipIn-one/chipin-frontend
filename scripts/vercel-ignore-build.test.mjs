@@ -1,10 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { posix, sep } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
     changedPackageNames,
     decide,
+    decideChanges,
+    fetchRemotes,
     hasForceMarker,
     isProjectInput,
     isTestOnly,
@@ -16,6 +19,9 @@ import {
 const HEAD = 'a'.repeat(40);
 const PREVIOUS = 'b'.repeat(40);
 const MERGE_BASE = 'c'.repeat(40);
+
+const FETCH = ['-c', 'http.lowSpeedLimit=1000', '-c', 'http.lowSpeedTime=10', 'fetch'];
+const REPO_URL = 'https://github.com/ChipIn-one/chipin-frontend.git';
 
 const PREVIEW_ENV = {
     VERCEL_ENV: 'preview',
@@ -37,16 +43,26 @@ const fakeGit = ({
     messages = 'feat: a change\n',
     files = {},
     failDiff = false,
+    masterKnown = false,
+    fetchWorksFrom = undefined,
 } = {}) => {
     const commits = new Set(known);
     let didFetch = false;
-    return vi.fn(args => {
+    return vi.fn(raw => {
+        // Fetches carry `-c <option>` pairs before the command.
+        let args = raw;
+        while (args[0] === '-c') args = args.slice(2);
         const [command] = args;
         if (command === 'cat-file') {
             if (commits.has(args[2].replace('^{commit}', ''))) return '';
             throw new Error('missing');
         }
+        if (command === 'rev-parse') {
+            if (masterKnown) return '';
+            throw new Error('unknown ref');
+        }
         if (command === 'fetch') {
+            if (fetchWorksFrom && !fetchWorksFrom.includes(args[3])) throw new Error('fetch');
             didFetch = true;
             for (const sha of fetched) commits.add(sha);
             return '';
@@ -58,7 +74,7 @@ const fakeGit = ({
         }
         if (command === 'diff') {
             if (failDiff) throw new Error('bad object');
-            return changed.map(path => `${path}\n`).join('');
+            return changed.map(path => `${path}\0`).join('');
         }
         if (command === 'log') return messages;
         if (command === 'show') {
@@ -106,6 +122,12 @@ describe('isProjectInput', () => {
         ['apps/app/README.md', false, false],
         ['packages/tokens/tokens.test.ts', false, false],
         ['packages/tokens/AGENTS.md', false, false],
+        ['apps/app/public/favicon.ico', true, true],
+        ['apps/app/public/pwa-512x512.png', true, true],
+        ['apps/app/public/README.md', true, false],
+        ['apps/site/public/spec.test.txt', false, true],
+        ['apps/site/src/content/legal/en/README.md', false, true],
+        ['apps/site/src/content/blog/a.spec.md', false, true],
     ])('%s: app %s, site %s', (path, app, site) => {
         expect(isProjectInput('app', path)).toBe(app);
         expect(isProjectInput('site', path)).toBe(site);
@@ -122,8 +144,9 @@ describe('isProjectInput', () => {
         expect(() => isProjectInput('api', 'apps/app/src/main.tsx')).toThrow(/Unknown project/);
     });
 
-    // e2e-sw.yml tests the app Preview of the pull request head: every change that starts it must
-    // build the app, or the run waits for a Preview that never comes.
+    // e2e-sw.yml tests the app Preview of the pull request head: every file its filter names builds
+    // the app. Test files under its globbed directories and Dependabot manifest-only changes may not;
+    // the resolver's pull request check ends those runs (scripts/e2e-sw-resolve-preview.test.mjs).
     test('every e2e-sw.yml pull_request path is an app input', () => {
         const workflow = parse(readFileSync('.github/workflows/e2e-sw.yml', 'utf8'));
         const paths = workflow.on.pull_request.paths;
@@ -133,6 +156,59 @@ describe('isProjectInput', () => {
             expect(sample).not.toContain('*');
             expect({ pattern, input: isProjectInput('app', sample) }).toEqual({
                 pattern,
+                input: true,
+            });
+        }
+    });
+
+    // A build that reads a file outside its project directory through a relative path (an import or
+    // `new URL('../…', import.meta.url)`) must list that file as an input.
+    test.each([
+        ['site', ['apps/site/astro.config.ts', 'apps/site/integrations', 'apps/site/src']],
+        [
+            'app',
+            [
+                'apps/app/vite.config.ts',
+                'apps/app/pwa.config.ts',
+                'apps/app/index.html',
+                'apps/app/scripts',
+                'apps/app/src',
+            ],
+        ],
+    ])('every file the %s build reads outside its directory is an input', (project, roots) => {
+        const files = roots.flatMap(root =>
+            statSync(root).isDirectory()
+                ? readdirSync(root, { recursive: true, encoding: 'utf8' }).map(name =>
+                      posix.join(root, name.split(sep).join('/')),
+                  )
+                : [root],
+        );
+        const sources = files.filter(
+            file =>
+                /\.(?:[cm]?[jt]sx?|astro|html)$/u.test(file) &&
+                !isTestOnly(file) &&
+                !file.startsWith('apps/app/src/test/') &&
+                statSync(file).isFile(),
+        );
+        expect(sources.length).toBeGreaterThan(10);
+        const outside = new Set();
+        for (const file of sources) {
+            for (const [, relative] of readFileSync(file, 'utf8').matchAll(
+                /['"`]((?:\.\.\/)+[^'"`\s*]+)['"`]/gu,
+            )) {
+                const target = posix.normalize(posix.join(posix.dirname(file), relative));
+                if (
+                    !`${target}/`.startsWith(`apps/${project}/`) &&
+                    !target.includes('node_modules/')
+                ) {
+                    outside.add(target);
+                }
+            }
+        }
+        expect(outside.size).toBeGreaterThan(0);
+        for (const target of outside) {
+            expect({ target, input: isProjectInput(project, target) }).toEqual({
+                target,
                 input: true,
             });
         }
@@ -164,7 +240,14 @@ describe('decide', () => {
         const result = both(PREVIEW_ENV, git);
         expect(result.app.build).toBe(true);
         expect(result.site.build).toBe(false);
-        expect(git).toHaveBeenCalledWith(['diff', '--name-only', '--no-renames', PREVIOUS, 'HEAD']);
+        expect(git).toHaveBeenCalledWith([
+            'diff',
+            '--name-only',
+            '-z',
+            '--no-renames',
+            PREVIOUS,
+            'HEAD',
+        ]);
     });
 
     test('a site-only change builds the site and skips the app', () => {
@@ -232,6 +315,7 @@ describe('decide', () => {
         expect(git).toHaveBeenCalledWith([
             'diff',
             '--name-only',
+            '-z',
             '--no-renames',
             MERGE_BASE,
             'HEAD',
@@ -243,7 +327,7 @@ describe('decide', () => {
         const git = fakeGit({ mergeBaseAfterFetch: MERGE_BASE, changed: ['docs/x.md'] });
         expect(decide({ project: 'site', env, git }).build).toBe(false);
         expect(git).toHaveBeenCalledWith([
-            'fetch',
+            ...FETCH,
             '--no-tags',
             '--depth=200',
             'origin',
@@ -267,10 +351,83 @@ describe('decide', () => {
             build: true,
             reason: expect.stringMatching(/not in the clone/),
         });
-        expect(git).toHaveBeenCalledWith(['fetch', '--no-tags', '--depth=1', 'origin', PREVIOUS]);
+        expect(git).toHaveBeenCalledWith([...FETCH, '--no-tags', '--depth=1', 'origin', PREVIOUS]);
 
         const fetched = fakeGit({ known: [], fetched: [PREVIOUS], changed: ['docs/x.md'] });
         expect(decide({ project: 'app', env: PREVIEW_ENV, git: fetched }).build).toBe(false);
+    });
+
+    test('falls back to the public GitHub URL when origin cannot fetch', () => {
+        const env = {
+            ...PREVIEW_ENV,
+            VERCEL_GIT_REPO_OWNER: 'ChipIn-one',
+            VERCEL_GIT_REPO_SLUG: 'chipin-frontend',
+        };
+        const git = fakeGit({
+            known: [],
+            fetched: [PREVIOUS],
+            fetchWorksFrom: [REPO_URL],
+            changed: ['docs/x.md'],
+        });
+        expect(decide({ project: 'app', env, git }).build).toBe(false);
+        expect(git).toHaveBeenCalledWith([...FETCH, '--no-tags', '--depth=1', REPO_URL, PREVIOUS]);
+
+        const mergeBase = fakeGit({
+            mergeBaseAfterFetch: MERGE_BASE,
+            fetchWorksFrom: [REPO_URL],
+            changed: ['docs/x.md'],
+        });
+        expect(
+            decide({
+                project: 'site',
+                env: { ...env, VERCEL_GIT_PREVIOUS_SHA: '' },
+                git: mergeBase,
+            }).build,
+        ).toBe(false);
+        expect(mergeBase).toHaveBeenCalledWith(expect.arrayContaining([REPO_URL]));
+    });
+
+    test.each([
+        [{ VERCEL_GIT_REPO_OWNER: 'ChipIn-one', VERCEL_GIT_REPO_SLUG: 'x y' }],
+        [{ VERCEL_GIT_REPO_OWNER: '../evil', VERCEL_GIT_REPO_SLUG: 'chipin-frontend' }],
+        [{ VERCEL_GIT_REPO_OWNER: '', VERCEL_GIT_REPO_SLUG: 'chipin-frontend' }],
+    ])('uses only origin when the repository variables are not plain names: %j', vars => {
+        expect(fetchRemotes(vars)).toEqual(['origin']);
+    });
+
+    test('reads NUL-separated names, so a non-ASCII path is not quoted', () => {
+        const git = fakeGit({ changed: ['apps/site/src/content/legal/ru/политика.md'] });
+        expect(both(PREVIEW_ENV, git)).toMatchObject({
+            app: { build: false },
+            site: { build: true },
+        });
+    });
+
+    test('skips commits already on master when looking for the marker', () => {
+        const git = fakeGit({ changed: ['docs/x.md'], masterKnown: true });
+        decide({ project: 'app', env: PREVIEW_ENV, git });
+        expect(git).toHaveBeenCalledWith([
+            'log',
+            '--format=%B',
+            `${PREVIOUS}..HEAD`,
+            '--not',
+            'origin/master',
+        ]);
+    });
+
+    test('decideChanges compares any two commits', () => {
+        const git = fakeGit({ changed: ['apps/app/src/app/pwa/sw.test.ts'] });
+        expect(
+            decideChanges({ project: 'app', ref: 'feat/x', base: MERGE_BASE, head: HEAD, git }),
+        ).toMatchObject({ build: false });
+        expect(git).toHaveBeenCalledWith([
+            'diff',
+            '--name-only',
+            '-z',
+            '--no-renames',
+            MERGE_BASE,
+            HEAD,
+        ]);
     });
 
     test('builds on a malformed previous SHA or a failing diff', () => {

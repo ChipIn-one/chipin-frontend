@@ -10,14 +10,15 @@ import { pathToFileURL } from 'node:url';
 // - Otherwise the commit is compared with `VERCEL_GIT_PREVIOUS_SHA` (the last successful deployment of
 //   the project on this branch), or on a branch's first deployment with its merge base with `master`.
 //   The project builds when a changed file is one of its inputs (`isProjectInput`).
-// - A commit message in the compared range with `[vercel build]` or `[vercel build <project>]` forces
-//   the build (an empty commit works).
+// - A commit message after the base (and not on master, when the clone knows it) with `[vercel build]`
+//   or `[vercel build <project>]` forces the build (an empty commit works).
 // - A Dependabot branch that changes only the package manifests builds only when a package in the
 //   project's runtime dependency tree changed in the lockfile.
 // - Anything undecidable (no base, a commit missing from the shallow clone, a git error, an unreadable
 //   lockfile) builds.
-// scripts/e2e-sw-resolve-preview.mjs uses `isProjectInput('app', …)` to find an equivalent Preview
-// when the pull request head was skipped.
+// scripts/e2e-sw-resolve-preview.mjs uses `decideChanges` to decide whether a pull request builds an
+// app Preview at all and `isProjectInput('app', …)` to find an equivalent Preview when the pull
+// request head was skipped.
 
 export const PROJECTS = Object.freeze(['app', 'site']);
 
@@ -33,9 +34,12 @@ const SHARED_ROOT_INPUTS = Object.freeze([
 
 /**
  * Inputs outside the project directory, or test files that still build the app. `vite.config.ts`
- * imports `scripts/version-resolver.mjs`. The e2e-sw.yml `pull_request.paths` filter tests the app
- * Preview of the pull request, so every path it lists builds the app
- * (scripts/vercel-ignore-build.test.mjs fails when the two lists drift).
+ * imports `scripts/version-resolver.mjs`; the site's `integrations/rootFavicons.ts` copies two files
+ * of the app's `public/` (scripts/vercel-ignore-build.test.mjs scans both projects for such reads).
+ * The e2e-sw.yml `pull_request.paths` filter tests the app Preview of the pull request, so the files
+ * it names build the app; test files under its globbed directories and Dependabot manifest-only
+ * changes may not, and the resolver's pull request check (scripts/e2e-sw-resolve-preview.mjs) ends
+ * the run then.
  */
 const PROJECT_EXTRA_INPUTS = Object.freeze({
     app: Object.freeze([
@@ -47,8 +51,15 @@ const PROJECT_EXTRA_INPUTS = Object.freeze({
         'scripts/deployment-environments.mjs',
         '.github/workflows/e2e-sw.yml',
     ]),
-    site: Object.freeze([]),
+    site: Object.freeze(['apps/app/public/favicon.ico', 'apps/app/public/pwa-512x512.png']),
 });
+
+/** Served or loaded as content: a file there named like a test or a README still ships. */
+const CONTENT_DIRS = Object.freeze([
+    'apps/app/public/',
+    'apps/site/public/',
+    'apps/site/src/content/',
+]);
 
 /** Directories that no build reads: e2e, contract tests and test fixtures. */
 const TEST_ONLY_DIRS = Object.freeze([
@@ -63,10 +74,11 @@ const basename = path => path.slice(path.lastIndexOf('/') + 1);
 
 /** True for a file that only tests or documents code and is never read by a build. */
 export const isTestOnly = path =>
-    TEST_ONLY_DIRS.some(dir => path.startsWith(dir)) ||
-    path.split('/').includes('__tests__') ||
-    TEST_ONLY_BASENAME.test(basename(path)) ||
-    DOC_BASENAMES.has(basename(path));
+    !CONTENT_DIRS.some(dir => path.startsWith(dir)) &&
+    (TEST_ONLY_DIRS.some(dir => path.startsWith(dir)) ||
+        path.split('/').includes('__tests__') ||
+        TEST_ONLY_BASENAME.test(basename(path)) ||
+        DOC_BASENAMES.has(basename(path)));
 
 const assertProject = project => {
     if (!PROJECTS.includes(project)) {
@@ -251,20 +263,20 @@ const manifestWithoutDependencies = text => {
  * @param {(rev: string, path: string) => string} options.show the file at a revision
  * @param {string} options.base
  */
-export const dependabotDecision = ({ project, inputs, show, base }) => {
+export const dependabotDecision = ({ project, inputs, show, base, head = 'HEAD' }) => {
     if (!inputs.includes('package-lock.json')) {
         throw new Error('a manifest changed without the lockfile');
     }
     for (const path of inputs.filter(path => path !== 'package-lock.json')) {
         if (
             manifestWithoutDependencies(show(base, path)) !==
-            manifestWithoutDependencies(show('HEAD', path))
+            manifestWithoutDependencies(show(head, path))
         ) {
             return { build: true, reason: `${path} changed beyond its dependencies` };
         }
     }
     const baseLockfile = JSON.parse(show(base, 'package-lock.json'));
-    const headLockfile = JSON.parse(show('HEAD', 'package-lock.json'));
+    const headLockfile = JSON.parse(show(head, 'package-lock.json'));
     const relevant = new Set([
         ...relevantPackageNames(project, baseLockfile),
         ...relevantPackageNames(project, headLockfile),
@@ -303,6 +315,39 @@ const tryGit = (git, args) => {
     }
 };
 
+/** A fetch that gives up on a stalled transfer instead of waiting for the git timeout. */
+const FETCH = Object.freeze([
+    '-c',
+    'http.lowSpeedLimit=1000',
+    '-c',
+    'http.lowSpeedTime=10',
+    'fetch',
+]);
+const REPO_NAME_PART = /^[A-Za-z0-9._-]+$/u;
+
+/**
+ * Where to fetch from: `origin`, then the public GitHub URL from Vercel's `VERCEL_GIT_REPO_OWNER`
+ * and `VERCEL_GIT_REPO_SLUG` (only when both are plain names), for a clone whose `origin` is unusable.
+ */
+export const fetchRemotes = env => {
+    const owner = env.VERCEL_GIT_REPO_OWNER?.trim() ?? '';
+    const slug = env.VERCEL_GIT_REPO_SLUG?.trim() ?? '';
+    return REPO_NAME_PART.test(owner) && REPO_NAME_PART.test(slug)
+        ? ['origin', `https://github.com/${owner}/${slug}.git`]
+        : ['origin'];
+};
+
+/** Fetches from each remote in turn until `done()` holds; true when it does. */
+const fetchUntil = (git, env, refspecs, done) => {
+    for (const remote of fetchRemotes(env)) {
+        tryGit(git, [...FETCH, '--no-tags', ...refspecs.depth, remote, ...refspecs.refs]);
+        if (done()) {
+            return true;
+        }
+    }
+    return false;
+};
+
 const hasCommit = (git, sha) => tryGit(git, ['cat-file', '-e', `${sha}^{commit}`]).ok;
 
 /** The base commit to compare with, or a reason why there is none. */
@@ -315,11 +360,13 @@ const resolveBase = ({ env, git }) => {
         if (previous === env.VERCEL_GIT_COMMIT_SHA) {
             return { reason: 'the commit is already deployed on this branch (a redeploy)' };
         }
-        if (!hasCommit(git, previous)) {
-            // A tree is enough for the diff, so one commit without history will do.
-            tryGit(git, ['fetch', '--no-tags', '--depth=1', 'origin', previous]);
-        }
-        if (!hasCommit(git, previous)) {
+        // A tree is enough for the diff, so one commit without history will do.
+        if (
+            !hasCommit(git, previous) &&
+            !fetchUntil(git, env, { depth: ['--depth=1'], refs: [previous] }, () =>
+                hasCommit(git, previous),
+            )
+        ) {
             return { reason: `the previous deployment ${previous} is not in the clone` };
         }
         return { base: previous, label: `the previous deployment ${previous.slice(0, 7)}` };
@@ -328,21 +375,99 @@ const resolveBase = ({ env, git }) => {
     let found = mergeBase();
     if (!found.ok) {
         const ref = env.VERCEL_GIT_COMMIT_REF;
-        tryGit(git, [
-            'fetch',
-            '--no-tags',
-            `--depth=${FETCH_DEPTH}`,
-            'origin',
-            '+refs/heads/master:refs/remotes/origin/master',
-            ...(ref ? [`+refs/heads/${ref}:refs/remotes/origin/${ref}`] : []),
-        ]);
-        found = mergeBase();
+        fetchUntil(
+            git,
+            env,
+            {
+                depth: [`--depth=${FETCH_DEPTH}`],
+                refs: [
+                    '+refs/heads/master:refs/remotes/origin/master',
+                    ...(ref ? [`+refs/heads/${ref}:refs/remotes/origin/${ref}`] : []),
+                ],
+            },
+            () => {
+                found = mergeBase();
+                return found.ok;
+            },
+        );
     }
     const base = found.stdout.trim();
     if (!found.ok || !FULL_SHA.test(base)) {
         return { reason: 'no previous deployment and no merge base with master' };
     }
     return { base, label: `the merge base with master ${base.slice(0, 7)}` };
+};
+
+/** The NUL-separated output of `git … -z` as paths, unquoted whatever their characters. */
+const splitNul = stdout => stdout.split('\0').filter(Boolean);
+
+/**
+ * Decides whether the changes from `base` to `head` build `project`, on the branch `ref`: the force
+ * marker in their commit messages, the changed inputs, and the Dependabot lockfile rule. Shared by
+ * `decide` and the pull request check of scripts/e2e-sw-resolve-preview.mjs.
+ * @param {object} options
+ * @param {string} options.project
+ * @param {string} options.ref the branch
+ * @param {string} options.base
+ * @param {string} [options.head]
+ * @param {string} [options.label] how the reason names `base`
+ * @param {(args: string[]) => string} options.git
+ * @returns {{ build: boolean, reason: string }}
+ */
+export const decideChanges = ({
+    project,
+    ref,
+    base,
+    head = 'HEAD',
+    label = base.slice(0, 7),
+    git,
+}) => {
+    const diff = tryGit(git, ['diff', '--name-only', '-z', '--no-renames', base, head]);
+    if (!diff.ok) {
+        return { build: true, reason: `cannot decide: git diff against ${label} failed` };
+    }
+    // Commits already on master carry no marker for this branch, when master is known.
+    const masterKnown = tryGit(git, ['rev-parse', '--verify', '--quiet', 'origin/master']).ok;
+    const log = tryGit(git, [
+        'log',
+        '--format=%B',
+        `${base}..${head}`,
+        ...(masterKnown ? ['--not', 'origin/master'] : []),
+    ]);
+    if (!log.ok) {
+        return { build: true, reason: `cannot decide: git log since ${label} failed` };
+    }
+    if (hasForceMarker(project, log.stdout)) {
+        return { build: true, reason: 'a commit message asks for it ([vercel build])' };
+    }
+    const changed = splitNul(diff.stdout);
+    const inputs = projectInputs(project, changed);
+    if (inputs.length === 0) {
+        return {
+            build: false,
+            reason: `none of the ${changed.length} files changed since ${label} is a ${project} input`,
+        };
+    }
+    if (ref.startsWith('dependabot/') && inputs.every(isManifest)) {
+        try {
+            return dependabotDecision({
+                project,
+                inputs,
+                base,
+                head,
+                show: (rev, path) => git(['show', `${rev}:${path}`]),
+            });
+        } catch (error) {
+            return {
+                build: true,
+                reason: `cannot decide the Dependabot change: ${error instanceof Error ? error.message : 'error'}`,
+            };
+        }
+    }
+    return {
+        build: true,
+        reason: `${inputs.length} ${project} input(s) changed since ${label}, e.g. ${inputs[0]}`,
+    };
 };
 
 /**
@@ -371,56 +496,27 @@ export const decide = ({ project, env, git }) => {
     if (!base) {
         return { build: true, reason: `cannot decide: ${reason}` };
     }
-    const diff = tryGit(git, ['diff', '--name-only', '--no-renames', base, 'HEAD']);
-    if (!diff.ok) {
-        return { build: true, reason: `cannot decide: git diff against ${label} failed` };
-    }
-    const log = tryGit(git, ['log', '--format=%B', `${base}..HEAD`]);
-    if (!log.ok) {
-        return { build: true, reason: `cannot decide: git log since ${label} failed` };
-    }
-    if (hasForceMarker(project, log.stdout)) {
-        return { build: true, reason: 'a commit message asks for it ([vercel build])' };
-    }
-    const changed = diff.stdout.split('\n').filter(Boolean);
-    const inputs = projectInputs(project, changed);
-    if (inputs.length === 0) {
-        return {
-            build: false,
-            reason: `none of the ${changed.length} files changed since ${label} is a ${project} input`,
-        };
-    }
-    if (ref.startsWith('dependabot/') && inputs.every(isManifest)) {
-        try {
-            return dependabotDecision({
-                project,
-                inputs,
-                base,
-                show: (rev, path) => git(['show', `${rev}:${path}`]),
-            });
-        } catch (error) {
-            return {
-                build: true,
-                reason: `cannot decide the Dependabot change: ${error instanceof Error ? error.message : 'error'}`,
-            };
-        }
-    }
-    return {
-        build: true,
-        reason: `${inputs.length} ${project} input(s) changed since ${label}, e.g. ${inputs[0]}`,
-    };
+    return decideChanges({ project, ref, base, label, git });
 };
 
 const GIT_TIMEOUT_MS = 20_000;
 
-const runGit = args =>
+/** Runs git; output that is not parsed (fetch, cat-file, rev-parse) is not kept. */
+export const runGit = args =>
     execFileSync('git', args, {
         encoding: 'utf8',
         timeout: GIT_TIMEOUT_MS,
+        killSignal: 'SIGKILL',
         maxBuffer: 256 * 1024 * 1024,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: [
+            'ignore',
+            args.includes('fetch') || args[0] === 'cat-file' || args[0] === 'rev-parse'
+                ? 'ignore'
+                : 'pipe',
+            'ignore',
+        ],
         env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
-    });
+    }) ?? '';
 
 /** Prints the decision and returns the exit code: 0 skips the build, 1 builds. */
 export const main = ({ argv = process.argv, env = process.env, git = runGit, log } = {}) => {

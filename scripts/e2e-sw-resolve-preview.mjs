@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
 import { isAppEnvironment } from './deployment-environments.mjs';
-import { isProjectInput } from './vercel-ignore-build.mjs';
+import { decideChanges, isProjectInput, runGit as runGitSync } from './vercel-ignore-build.mjs';
 
 // The `resolve` job of e2e-sw.yml (docs/e2e-tests.md "Service worker suite"). It runs from the
 // workflow's own ref (`github.sha`; on a pull request that is its merge commit), never from a
@@ -16,17 +16,23 @@ import { isProjectInput } from './vercel-ignore-build.mjs';
 //   passed in through a workflow expression.
 // - `workflow_dispatch`: a pull request number (its head must be in this repository) or a full SHA
 //   (it must be reachable from a branch of this repository, so a fork's commit is refused, and have
-//   an app Preview: every `master` commit and every pull request commit that changes an app input
-//   gets one).
+//   an app Preview: every `master` commit has one; on any other branch Vercel builds a commit only
+//   when it changes an app input since the last successful app deployment of that branch, or since
+//   the merge base with master on the branch's first deployment, scripts/vercel-ignore-build.mjs).
 // Vercel's Git integration creates a GitHub Deployment for the commit (environment `Preview` or
 // `Preview – chipin-frontend`, scripts/deployment-environments.mjs; creator `vercel[bot]`) whose `success` status, also posted by `vercel[bot]`, carries the
 // immutable Preview URL. The step waits while the build runs or GitHub answers with a transient
 // error, and fails on a failed, errored or cancelled build, on any other GitHub error, or when the
 // wait runs out.
 // Vercel skips the app Preview of a commit that changes no app input (scripts/vercel-ignore-build.mjs,
-// chipin-frontend#1114), so for a pull request the step also accepts the Preview of an earlier commit
-// of the pull request whose diff to the head has no app input (`previewCandidates`): the same app
-// build, and the tests of that commit equal the head's (the suite's files are app inputs).
+// chipin-frontend#1114). For a pull request the step therefore first decides with the same rule
+// whether the pull request as a whole (merge base to head) builds the app at all
+// (`pullBuildsApp`); when it does not (only test files under the filter's globs, or a Dependabot bump
+// of packages the app build does not load) it writes `skip=true` and the suite does not run. When it
+// does, the step also accepts the Preview of an earlier commit of the pull request whose diff to the
+// head has no app input (`previewCandidates`): the same app build, and the tests of that commit
+// equal the head's (the suite's files are app inputs). Any error in that check falls through to the
+// wait.
 
 const API = 'https://api.github.com';
 const API_HEADERS = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
@@ -209,6 +215,9 @@ export const createGitHubClient = ({ repository, token, fetchImpl = fetch }) => 
                     throw new Error(`GitHub compare ${base}...${head} returned no file list.`);
                 }
                 return {
+                    // `base...head` compares from their merge base: only `ahead` or `identical`
+                    // means `base` is an ancestor of `head` (no force-push in between).
+                    status: comparison.status,
                     // GitHub returns at most 300 files; a longer list may hide an app input.
                     complete: files.length < COMPARE_FILE_LIMIT,
                     paths: files.flatMap(file =>
@@ -278,6 +287,8 @@ export const resolveTargetSha = async ({
 };
 
 const COMPARE_FILE_LIMIT = 300;
+const ANCESTOR_STATUSES = new Set(['ahead', 'identical']);
+const PULL_COMMITS_PAGE = 100;
 /** The head and at most this many earlier commits are read on every poll. */
 export const MAX_PREVIEW_CANDIDATES = 6;
 
@@ -288,7 +299,7 @@ export const MAX_PREVIEW_CANDIDATES = 6;
  * @param {object} options
  * @param {string} options.head
  * @param {Array<{ sha: string }>} options.commits the pull request's commits, oldest first
- * @param {(base: string, head: string) => Promise<{ complete: boolean, paths: string[] }>} options.compareFiles
+ * @param {(base: string, head: string) => Promise<{ status: string, complete: boolean, paths: string[] }>} options.compareFiles
  */
 export const previewCandidates = async ({
     head,
@@ -308,8 +319,12 @@ export const previewCandidates = async ({
         if (typeof sha !== 'string' || !FULL_SHA.test(sha)) {
             break;
         }
-        const { complete, paths } = await compareFiles(sha, head);
-        if (!complete || paths.some(path => isProjectInput('app', path))) {
+        const { status, complete, paths } = await compareFiles(sha, head);
+        if (
+            !ANCESTOR_STATUSES.has(status) ||
+            !complete ||
+            paths.some(path => isProjectInput('app', path))
+        ) {
             break;
         }
         candidates.push(sha);
@@ -416,12 +431,19 @@ const findCandidates = async ({ sha, pullNumber, github, sleep, log }) => {
     }
     try {
         return await retryTransient(
-            async () =>
-                previewCandidates({
+            async () => {
+                const commits = await github.readPullCommits(pullNumber);
+                if (commits.length >= PULL_COMMITS_PAGE) {
+                    log(
+                        `::warning title=Long pull request::#${pullNumber} has ${PULL_COMMITS_PAGE} or more commits; only the first ${PULL_COMMITS_PAGE} are read, so an earlier Preview may not be found.`,
+                    );
+                }
+                return previewCandidates({
                     head: sha,
-                    commits: await github.readPullCommits(pullNumber),
+                    commits,
                     compareFiles: github.compareFiles,
-                }),
+                });
+            },
             { sleep, log },
         );
     } catch (error) {
@@ -430,6 +452,47 @@ const findCandidates = async ({ sha, pullNumber, github, sleep, log }) => {
         );
         return [sha];
     }
+};
+
+/**
+ * The pull request's base SHA and head branch, for `pullBuildsApp`: from the event on
+ * `pull_request`, from the API for a dispatched number, else undefined.
+ */
+export const readPullBase = async ({ env, readEvent = readEventFile, readPull }) => {
+    let pull;
+    if (env.EVENT_NAME === 'pull_request') {
+        pull = (await readEvent(env.GITHUB_EVENT_PATH))?.pull_request;
+    } else {
+        const number = await readPullNumber(env, readEvent);
+        pull = number ? await readPull(number) : undefined;
+    }
+    const baseSha = pull?.base?.sha;
+    const headRef = pull?.head?.ref;
+    return typeof baseSha === 'string' && FULL_SHA.test(baseSha) && typeof headRef === 'string'
+        ? { baseSha, headRef }
+        : undefined;
+};
+
+/**
+ * Whether the pull request as a whole builds an app Preview, by the rule Vercel runs
+ * (`decideChanges` of scripts/vercel-ignore-build.mjs) from the merge base of `baseSha` and `head`
+ * to `head` on the branch `headRef`. The checkout has every branch's history (`fetch-depth: 0`);
+ * the Dependabot rule reads the lockfile blobs, which the partial clone fetches on demand from the
+ * public repository. Throws when git fails (the caller then waits for the Preview as before).
+ */
+export const pullBuildsApp = ({ baseSha, head, headRef, git = runGitSync }) => {
+    const mergeBase = assertFullSha(
+        String(git(['merge-base', assertFullSha(baseSha), assertFullSha(head)])).trim(),
+        'The merge base',
+    );
+    return decideChanges({
+        project: 'app',
+        ref: headRef,
+        base: mergeBase,
+        head,
+        label: `the merge base ${mergeBase.slice(0, 7)}`,
+        git,
+    });
 };
 
 /** The pull request head SHA from the event payload of a `pull_request` run, else undefined. */
@@ -451,6 +514,7 @@ export const main = async ({
     fetchImpl = fetch,
     sleep = delay,
     git = runGit,
+    gitSync = runGitSync,
     log = () => undefined,
 } = {}) => {
     if (!env.GITHUB_OUTPUT) {
@@ -461,12 +525,23 @@ export const main = async ({
         token: env.GITHUB_TOKEN,
         fetchImpl,
     });
+    // One read per pull request: the target and the pull request check share it.
+    const pulls = new Map();
+    const readPull = number => {
+        if (!pulls.has(number)) {
+            pulls.set(
+                number,
+                retryTransient(() => github.readPull(number), { sleep, log }),
+            );
+        }
+        return pulls.get(number);
+    };
     const sha = await resolveTargetSha({
         eventName: env.EVENT_NAME,
         prHeadSha: await readPrHeadSha(env, readEvent),
         target: env.INPUT_TARGET,
         repository: github.repository,
-        readPull: number => retryTransient(() => github.readPull(number), { sleep, log }),
+        readPull,
         isOnBranch: createBranchCheck(git),
     });
     log(`Commit: ${sha}`);
@@ -481,6 +556,22 @@ export const main = async ({
             `::warning title=Preview not verified::${url} was given by hand and is not checked against ${sha}; the tests of ${sha} run against it.`,
         );
     } else {
+        let decision;
+        try {
+            const pull = await readPullBase({ env, readEvent, readPull });
+            decision = pull && pullBuildsApp({ ...pull, head: sha, git: gitSync });
+        } catch (error) {
+            log(
+                `Could not decide whether the pull request builds the app, waiting for its Preview: ${error instanceof Error ? error.message : 'error'}`,
+            );
+        }
+        if (decision && !decision.build) {
+            log(
+                `::notice title=No app Preview::No app input changed in this pull request (${decision.reason}); Vercel builds no app Preview, so e2e-sw has nothing to test.`,
+            );
+            await appendFile(env.GITHUB_OUTPUT, `skip=true\nrevision=${sha}\nurl=\n`);
+            return { sha, url: undefined, skipped: true };
+        }
         const candidates = await findCandidates({
             sha,
             pullNumber: await readPullNumber(env, readEvent),
@@ -500,14 +591,14 @@ export const main = async ({
             );
         }
     }
-    await appendFile(env.GITHUB_OUTPUT, `revision=${revision}\nurl=${url}\n`);
+    await appendFile(env.GITHUB_OUTPUT, `skip=false\nrevision=${revision}\nurl=${url}\n`);
     return { sha: revision, url };
 };
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
     main({ log: message => process.stdout.write(`${message}\n`) })
-        .then(({ url }) => {
-            process.stdout.write(`Preview: ${url}\n`);
+        .then(({ url, skipped }) => {
+            process.stdout.write(skipped ? 'No app Preview to test.\n' : `Preview: ${url}\n`);
         })
         .catch(error => {
             process.stderr.write(

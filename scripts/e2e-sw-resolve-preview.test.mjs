@@ -12,6 +12,7 @@ import {
     main,
     pickPreview,
     previewCandidates,
+    pullBuildsApp,
     readPrHeadSha,
     readPullNumber,
     resolveTargetSha,
@@ -270,7 +271,9 @@ const OLDEST = 'e'.repeat(40);
 describe('previewCandidates', () => {
     const commits = [OLDEST, EARLIEST, EARLIER, SHA].map(sha => ({ sha }));
     const compare = filesByBase =>
-        vi.fn(base => Promise.resolve({ complete: true, paths: filesByBase[base] ?? [] }));
+        vi.fn(base =>
+            Promise.resolve({ status: 'ahead', complete: true, paths: filesByBase[base] ?? [] }),
+        );
 
     test('adds earlier commits while their diff to the head has no app input', async () => {
         const compareFiles = compare({
@@ -299,7 +302,19 @@ describe('previewCandidates', () => {
             previewCandidates({
                 head: SHA,
                 commits,
-                compareFiles: vi.fn(() => Promise.resolve({ complete: false, paths: [] })),
+                compareFiles: vi.fn(() =>
+                    Promise.resolve({ status: 'ahead', complete: false, paths: [] }),
+                ),
+            }),
+        ).resolves.toEqual([SHA]);
+        // A force-push: the earlier commit is no longer an ancestor of the head.
+        await expect(
+            previewCandidates({
+                head: SHA,
+                commits,
+                compareFiles: vi.fn(() =>
+                    Promise.resolve({ status: 'diverged', complete: true, paths: [] }),
+                ),
             }),
         ).resolves.toEqual([SHA]);
         await expect(
@@ -477,6 +492,7 @@ describe('createGitHubClient', () => {
         const fetchImpl = vi.fn(url =>
             url.includes('/compare/')
                 ? ok({
+                      status: 'ahead',
                       files: [
                           { filename: 'docs/a.md' },
                           { filename: 'docs/b.md', previous_filename: 'apps/app/b.md' },
@@ -487,6 +503,7 @@ describe('createGitHubClient', () => {
         const github = client(fetchImpl);
         await expect(github.readPullCommits('780')).resolves.toEqual([{ sha: SHA }]);
         await expect(github.compareFiles(EARLIER, SHA)).resolves.toEqual({
+            status: 'ahead',
             complete: true,
             paths: ['docs/a.md', 'docs/b.md', 'apps/app/b.md'],
         });
@@ -664,7 +681,9 @@ describe('main', () => {
             sha: SHA,
             url: PREVIEW,
         });
-        expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(`revision=${SHA}\nurl=${PREVIEW}\n`);
+        expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(
+            `skip=false\nrevision=${SHA}\nurl=${PREVIEW}\n`,
+        );
     });
 
     test('a dispatch override is allowlisted, warned about and skips the deployment lookup', async () => {
@@ -676,7 +695,9 @@ describe('main', () => {
         const fetchImpl = vi.fn();
         const log = vi.fn();
         await main({ env: vars, fetchImpl, git: () => Promise.resolve('origin/master'), log });
-        expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(`revision=${SHA}\nurl=${PREVIEW}\n`);
+        expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(
+            `skip=false\nrevision=${SHA}\nurl=${PREVIEW}\n`,
+        );
         expect(fetchImpl).not.toHaveBeenCalled();
         expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::warning .*not checked against/));
     });
@@ -725,7 +746,7 @@ describe('main', () => {
                 return ok([{ sha: EARLIER }, { sha: SHA }]);
             }
             if (url.includes('/compare/')) {
-                return ok({ files: [{ filename: 'docs/e2e-tests.md' }] });
+                return ok({ status: 'ahead', files: [{ filename: 'docs/e2e-tests.md' }] });
             }
             if (url.includes(`/deployments?sha=${EARLIER}`)) {
                 return ok([
@@ -754,7 +775,7 @@ describe('main', () => {
             url: PREVIEW,
         });
         expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(
-            `revision=${EARLIER}\nurl=${PREVIEW}\n`,
+            `skip=false\nrevision=${EARLIER}\nurl=${PREVIEW}\n`,
         );
         expect(log).toHaveBeenCalledWith(
             expect.stringMatching(/^::notice title=Earlier Preview::/),
@@ -789,6 +810,173 @@ describe('main', () => {
             sha: SHA,
             url: PREVIEW,
         });
+    });
+});
+
+// The pull request check (chipin-frontend#1114): the run ends when the pull request as a whole
+// builds no app Preview, by the same rule Vercel runs.
+const BASE_SHA = 'f'.repeat(40);
+const MERGE_BASE = '1'.repeat(40);
+const realLockfile = readFileSync('package-lock.json', 'utf8');
+const realManifest = readFileSync('package.json', 'utf8');
+
+/** The lockfile with the installed version of `name` bumped. */
+const bumped = name => {
+    const lockfile = JSON.parse(realLockfile);
+    const entry = lockfile.packages[`node_modules/${name}`];
+    lockfile.packages[`node_modules/${name}`] = {
+        ...entry,
+        version: `${entry.version}-next`,
+        integrity: 'sha512-next',
+    };
+    return JSON.stringify(lockfile);
+};
+
+const pullGit = ({ changed, headLockfile = realLockfile, failMergeBase = false }) =>
+    vi.fn(args => {
+        const [command] = args;
+        if (command === 'merge-base') {
+            if (failMergeBase) throw new Error('unknown revision');
+            return `${MERGE_BASE}\n`;
+        }
+        if (command === 'diff') return changed.map(path => `${path}\0`).join('');
+        if (command === 'rev-parse') return '';
+        if (command === 'log') return 'chore(deps): bump\n';
+        if (command === 'show') {
+            const [rev, path] = args[1].split(':');
+            if (path === 'package.json') return realManifest;
+            if (path === 'package-lock.json') return rev === SHA ? headLockfile : realLockfile;
+        }
+        throw new Error(`unexpected git ${args.join(' ')}`);
+    });
+
+describe('pullBuildsApp', () => {
+    const decide = (git, headRef = 'feat/issue-1-x') =>
+        pullBuildsApp({ baseSha: BASE_SHA, head: SHA, headRef, git });
+
+    test('a test file under a globbed filter directory builds no app Preview', () => {
+        const git = pullGit({ changed: ['apps/app/src/app/pwa/registerSW.test.ts'] });
+        expect(decide(git)).toMatchObject({ build: false });
+        expect(git).toHaveBeenCalledWith(['merge-base', BASE_SHA, SHA]);
+        expect(git).toHaveBeenCalledWith([
+            'diff',
+            '--name-only',
+            '-z',
+            '--no-renames',
+            MERGE_BASE,
+            SHA,
+        ]);
+    });
+
+    test('a Dependabot bump of a tool the app build does not load builds no app Preview', () => {
+        const git = pullGit({
+            changed: ['package.json', 'package-lock.json'],
+            headLockfile: bumped('prettier'),
+        });
+        expect(decide(git, 'dependabot/npm_and_yarn/prettier-3.10.2')).toMatchObject({
+            build: false,
+        });
+    });
+
+    test('a Dependabot bump of a package the app build loads builds it', () => {
+        const git = pullGit({
+            changed: ['package-lock.json'],
+            headLockfile: bumped('react'),
+        });
+        expect(decide(git, 'dependabot/npm_and_yarn/react-19.4.0')).toMatchObject({
+            build: true,
+            reason: expect.stringMatching(/react/),
+        });
+    });
+
+    test('an app source change builds it, and git errors throw', () => {
+        expect(decide(pullGit({ changed: ['apps/app/src/app/pwa/sw.ts'] })).build).toBe(true);
+        expect(() => decide(pullGit({ changed: [], failMergeBase: true }))).toThrow();
+    });
+});
+
+describe('main with the pull request check', () => {
+    const outputFile = () => join(mkdtempSync(join(tmpdir(), 'e2e-sw-')), 'output');
+    const prEnv = () => {
+        const path = join(mkdtempSync(join(tmpdir(), 'e2e-sw-event-')), 'event.json');
+        writeFileSync(
+            path,
+            JSON.stringify({
+                pull_request: {
+                    number: 1114,
+                    base: { sha: BASE_SHA },
+                    head: { sha: SHA, ref: 'dependabot/npm_and_yarn/prettier-3.10.2' },
+                },
+            }),
+        );
+        return {
+            GITHUB_OUTPUT: outputFile(),
+            GITHUB_REPOSITORY: REPO,
+            GITHUB_TOKEN: 'test-token',
+            EVENT_NAME: 'pull_request',
+            GITHUB_EVENT_PATH: path,
+        };
+    };
+
+    test('ends without a Preview when the pull request builds no app Preview', async () => {
+        const vars = prEnv();
+        const fetchImpl = vi.fn();
+        const log = vi.fn();
+        const gitSync = pullGit({
+            changed: ['package.json', 'package-lock.json'],
+            headLockfile: bumped('prettier'),
+        });
+        await expect(main({ env: vars, fetchImpl, gitSync, log })).resolves.toEqual({
+            sha: SHA,
+            url: undefined,
+            skipped: true,
+        });
+        expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(`skip=true\nrevision=${SHA}\nurl=\n`);
+        expect(fetchImpl).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::notice title=No app Preview::/));
+    });
+
+    test('waits for the Preview when the pull request builds the app', async () => {
+        const vars = prEnv();
+        const gitSync = pullGit({ changed: ['package-lock.json'], headLockfile: bumped('react') });
+        await expect(main({ env: vars, fetchImpl: deploymentsApi(), gitSync })).resolves.toEqual({
+            sha: SHA,
+            url: PREVIEW,
+        });
+        expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(
+            `skip=false\nrevision=${SHA}\nurl=${PREVIEW}\n`,
+        );
+    });
+
+    test('an error in the check falls through to the wait, never to a skip', async () => {
+        const vars = prEnv();
+        const log = vi.fn();
+        const gitSync = pullGit({ changed: [], failMergeBase: true });
+        await expect(
+            main({ env: vars, fetchImpl: deploymentsApi(), gitSync, log }),
+        ).resolves.toEqual({ sha: SHA, url: PREVIEW });
+        expect(log).toHaveBeenCalledWith(
+            expect.stringMatching(/^Could not decide whether the pull request builds the app/),
+        );
+    });
+
+    test('warns when the pull request has more commits than one page', async () => {
+        const vars = prEnv();
+        const log = vi.fn();
+        const gitSync = pullGit({ changed: ['apps/app/src/app/pwa/sw.ts'] });
+        const api = deploymentsApi();
+        const fetchImpl = vi.fn((url, init) =>
+            url.includes('/pulls/1114/commits')
+                ? ok(Array.from({ length: 100 }, () => ({ sha: OLDEST })))
+                : api(url, init),
+        );
+        await expect(main({ env: vars, fetchImpl, gitSync, log })).resolves.toEqual({
+            sha: SHA,
+            url: PREVIEW,
+        });
+        expect(log).toHaveBeenCalledWith(
+            expect.stringMatching(/^::warning title=Long pull request::/),
+        );
     });
 });
 
@@ -871,6 +1059,9 @@ describe('e2e-sw workflow', () => {
             'node scripts/e2e-sw-resolve-preview.mjs',
         ]);
         expect(e2e.needs).toBe('resolve');
+        // The pull request check ends the run when no app Preview is built.
+        expect(resolve.outputs.skip).toBe('${{ steps.preview.outputs.skip }}');
+        expect(e2e.if).toBe("needs.resolve.outputs.skip != 'true'");
         expect(e2e.steps[0].with.ref).toBe('${{ needs.resolve.outputs.revision }}');
         const verify = e2e.steps[1];
         expect(verify.name).toBe('Verify the checked-out commit');
