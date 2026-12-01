@@ -37,6 +37,25 @@ test('#1012 the method radio list reports the picked method', async () => {
     expect(onMethodChange).toHaveBeenCalledWith('amounts');
 });
 
+test('#1080 without a title the method list has no section heading', () => {
+    render(
+        <SplitEditor
+            methodLabel="Split method"
+            methods={METHODS}
+            method="equal"
+            onMethodChange={vi.fn()}
+            participantsTitle="Who is in this split"
+        >
+            <SplitEditorRow avatar={null} name="Alex" share="30.00 USD" />
+        </SplitEditor>,
+    );
+
+    expect(screen.getAllByRole('heading').map(heading => heading.textContent)).toEqual([
+        'Who is in this split',
+    ]);
+    expect(screen.getByRole('radiogroup', { name: 'Split method' })).toBeTruthy();
+});
+
 test('#1012 a row without a field is the label of its include checkbox', async () => {
     const user = userEvent.setup();
     const onCheckedChange = vi.fn();

@@ -12,13 +12,14 @@ import { useExpenseModalStore } from 'store/expenseModalStore';
 import type { ExpenseModalState } from 'store/expenseModalTypes';
 import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
 
+import { List } from 'basics/list';
 import { FullScreenTask } from 'basics/overlays';
 
 import { ConflictDraftNotice } from './components/conflict-draft-notice/ConflictDraftNotice';
 import { ExpenseButtons } from './components/expense-buttons/ExpenseButtons';
 import ExpenseDetailsSection from './components/expense-details-section/ExpenseDetailsSection';
 import { ExpenseDirectNoFriendState } from './components/expense-direct-no-friend-state/ExpenseDirectNoFriendState';
-import { ExpenseSplitEditor } from './components/expense-split-editor/ExpenseSplitEditor';
+import { ExpenseSplitSheet } from './components/expense-split-sheet/ExpenseSplitSheet';
 import { ExpenseTargetSection } from './components/expense-target-section/ExpenseTargetSection';
 import { useExpenseModalOpenChange, useExpenseModalSource } from './internal/hooks';
 
@@ -170,7 +171,14 @@ const AddExpenseModal = () => {
                 <ConflictDraftNotice />
                 <ExpenseDetailsSection />
                 <ExpenseTargetSection />
-                {isDirectWithoutFriend ? <ExpenseDirectNoFriendState /> : <ExpenseSplitEditor />}
+                {/* #1080: the split is edited in the Split sheet its row opens. */}
+                {isDirectWithoutFriend ? (
+                    <ExpenseDirectNoFriendState />
+                ) : (
+                    <List>
+                        <ExpenseSplitSheet />
+                    </List>
+                )}
             </Flex>
         </FullScreenTask>
     );

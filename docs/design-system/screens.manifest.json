@@ -1422,7 +1422,8 @@
                 "steps": [
                     "openGroupWithGroupsList(page, groupId)",
                     "click Add expense",
-                    "choose the Amounts split (specs/money/split.spec.ts)"
+                    "open Split",
+                    "pick Amounts in the sheet (specs/money/split.spec.ts)"
                 ]
             },
             "notes": "Many participants: the split control and participant list at 390 (#494 items 9)"
