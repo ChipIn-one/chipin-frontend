@@ -17,7 +17,7 @@ import { LeaveGroupAlertDialog } from 'components/modals/leave-group-alert-dialo
 import { RemoveGroupAlertDialog } from 'components/modals/remove-group-alert-dialog';
 import { OnlineOnly } from 'components/online-only';
 
-import GroupInviteActionRows from './GroupInviteActionRows';
+import { GroupInviteActionRows } from './GroupInviteActionRows';
 
 interface Props {
     group: Group;

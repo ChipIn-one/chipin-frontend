@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
-import CopyButton from './CopyButton';
+import { CopyButton } from './CopyButton';
 
 const clipboardMocks = vi.hoisted(() => ({
     copyTextToClipboard: vi.fn((): Promise<'copied' | 'unsupported'> => Promise.resolve('copied')),

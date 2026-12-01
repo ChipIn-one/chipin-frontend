@@ -5,7 +5,7 @@ import { currencyRatesKeys, EMPTY_CURRENCY_RATES } from 'entities/currency-rates
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 
-import ExpenseDetailsSection from './ExpenseDetailsSection';
+import { ExpenseDetailsSection } from './ExpenseDetailsSection';
 
 import 'i18n/index';
 

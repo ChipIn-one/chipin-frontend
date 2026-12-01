@@ -64,4 +64,4 @@ const InviteQRModal = ({ children, content, qrLink }: Props) => {
     );
 };
 
-export default InviteQRModal;
+export { InviteQRModal };

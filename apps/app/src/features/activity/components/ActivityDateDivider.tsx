@@ -38,4 +38,4 @@ const ActivityDateDivider = ({ createdAt, summary }: Props) => {
     );
 };
 
-export default ActivityDateDivider;
+export { ActivityDateDivider };

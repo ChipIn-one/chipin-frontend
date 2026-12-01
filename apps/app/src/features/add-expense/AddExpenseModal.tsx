@@ -17,7 +17,7 @@ import { FullScreenTask } from 'basics/overlays';
 
 import { ConflictDraftNotice } from './components/conflict-draft-notice/ConflictDraftNotice';
 import { ExpenseButtons } from './components/expense-buttons/ExpenseButtons';
-import ExpenseDetailsSection from './components/expense-details-section/ExpenseDetailsSection';
+import { ExpenseDetailsSection } from './components/expense-details-section/ExpenseDetailsSection';
 import { ExpenseDirectNoFriendState } from './components/expense-direct-no-friend-state/ExpenseDirectNoFriendState';
 import { ExpenseShortForm } from './components/expense-short-form/ExpenseShortForm';
 import { ExpenseSplitSheet } from './components/expense-split-sheet/ExpenseSplitSheet';

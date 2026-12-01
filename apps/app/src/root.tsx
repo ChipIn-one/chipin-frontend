@@ -41,8 +41,6 @@ const IsolatedServiceWorkerManager = () => (
     </Sentry.ErrorBoundary>
 );
 
-const rootElement = document.getElementById('root')!;
-
 // The user's query cache is restored from IndexedDB before the app (and its router) renders. The
 // first render waits for the initial language's lazy chunks (spec 04 §2.10), so it never shows raw
 // keys. Importing `main` runs `initAppearance()`, which applies the theme class to `<html>` before
@@ -59,6 +57,10 @@ Promise.all([
         return i18nSettled.then(() => Main);
     })
     .then(Main => {
+        const rootElement = document.getElementById('root');
+        if (!rootElement) {
+            throw new Error('The #root element is missing from index.html');
+        }
         createRoot(rootElement).render(
             <>
                 <GlobalErrorBoundary>

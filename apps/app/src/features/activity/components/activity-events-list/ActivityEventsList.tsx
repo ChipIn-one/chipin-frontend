@@ -10,7 +10,7 @@ import { NoActivityEmptyState } from 'basics/empty-states';
 
 import { eventRows, legacyActivityRows, previewRows, selectors } from '../../internal';
 import { ActivityEvent, FullActivityFeedContext } from '../activity-event';
-import ActivityDateDivider from '../ActivityDateDivider';
+import { ActivityDateDivider } from '../ActivityDateDivider';
 
 // One source: the domain previews of the dashboard and group feeds, or the domain events of a flat
 // log (the Activity page, the expense history). The legacy `events` source has no production
