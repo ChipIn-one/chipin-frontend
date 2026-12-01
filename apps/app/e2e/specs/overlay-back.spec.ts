@@ -49,12 +49,14 @@ test.describe('OVL system Back on overlays', () => {
         const page = await signIn(payer);
         await openGroupWithGroupsList(page, groupId);
         const pageUrl = page.url();
-        // A spacer makes the page scroll on every profile; Back must keep the scrolled position.
+        // A spacer above the app makes the page scroll on every profile; scrolled to the app's top,
+        // the opener stays in view (a click would scroll it into view otherwise). Back must keep
+        // the scrolled position.
         const scrollBefore = await page.evaluate(() => {
             const spacer = document.createElement('div');
-            spacer.style.height = '3000px';
-            document.body.append(spacer);
-            window.scrollTo(0, 400);
+            spacer.style.height = '1500px';
+            document.body.prepend(spacer);
+            window.scrollTo(0, 1500);
             return window.scrollY;
         });
         expect(scrollBefore).toBeGreaterThan(0);
