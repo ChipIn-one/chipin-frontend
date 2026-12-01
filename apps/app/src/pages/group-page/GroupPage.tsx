@@ -69,8 +69,10 @@ const GroupPageLayout = ({
                     {/* Phone: the cover under its on-cover TopBar; a pushed page, so back is always
                         shown (an installed iOS PWA has no edge swipe). From `sm`: the desktop
                         header (Flow-Group-Desktop) with its own back. */}
+                    {/* Until the group is known there is no desktop header, so the bar (with its
+                        back) stays on every width. */}
                     <TopBar
-                        className={styles.phoneOnly}
+                        className={group ? styles.phoneOnly : undefined}
                         variant="on-cover"
                         title={group?.name ?? ''}
                         backTo={ROUTES.DASHBOARD}

@@ -69,13 +69,15 @@ const group = {
 } satisfies Group;
 
 test('back, the title-1 heading with members, Settle up, Add expense primary, invite and edit', async () => {
-    render(
+    const { container } = render(
         <MemoryRouter>
             <GroupDesktopHeader group={toTestGroup(group)} />
         </MemoryRouter>,
     );
 
-    const header = screen.getByRole('banner');
+    // A plain block, not a `<header>`: outside `<main>` that would become a page banner landmark.
+    expect(screen.queryByRole('banner')).toBeNull();
+    const header = container;
     const back = within(header).getByRole('link', { name: 'buttons.back' });
 
     expect(back.getAttribute('href')).toBe('/dashboard');

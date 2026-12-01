@@ -23,6 +23,13 @@
     background: var(--cp-surface-page);
 }
 
+/* From `sm` no sticky bar sits above the tabs (the desktop header scrolls away). */
+@media (min-width: 768px) {
+    .list[data-sticky] {
+        top: 0;
+    }
+}
+
 .trigger {
     appearance: none;
     position: relative;

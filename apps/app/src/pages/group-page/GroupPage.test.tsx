@@ -230,6 +230,7 @@ test('#1015 the on-cover TopBar: the back link to Home and the edit action, befo
     // page pushes bar and cover down together instead of hiding under the bar on a phone.
     const bar = back.closest('[data-variant="on-cover"]');
 
+    expect(bar?.className).toMatch(/phoneOnly/);
     expect(bar?.parentElement).toBe(coverWrapper()?.parentElement);
     // From `sm` the desktop header (Flow-Group-Desktop) sits between them, the cover hidden.
     expect(bar?.nextElementSibling?.contains(screen.getByTestId('group-desktop-header'))).toBe(
@@ -274,6 +275,13 @@ test('GRP-017 shows the cover skeleton while an unlisted group loads for the fir
     expect(coverWrapper()?.getAttribute('aria-busy')).toBe('true');
     expect(screen.queryByTestId('group-tabs')).toBeNull();
     expect(screen.queryByText('group:page.notFoundTitle')).toBeNull();
+    // #1015 no desktop header yet, so the bar and its back stay on every width (not phone-only).
+    const bar = screen
+        .getByRole('link', { name: 'buttons.back' })
+        .closest('[data-variant="on-cover"]');
+
+    expect(bar).not.toBeNull();
+    expect(bar?.className ?? '').not.toMatch(/phoneOnly/);
 });
 
 test('GRP-017 a failed first read of an unlisted group shows Retry, not the not-found state', async () => {

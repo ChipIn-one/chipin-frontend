@@ -36,7 +36,7 @@ const GroupDesktopHeader = ({ group }: Props) => {
         invite.isNativeShareSupported ? invite.onShare() : invite.onCopyLink();
 
     return (
-        <header className={styles.root}>
+        <div className={styles.root}>
             <BackLink to={ROUTES.DASHBOARD} />
             <Avatar
                 kind="group"
@@ -66,7 +66,7 @@ const GroupDesktopHeader = ({ group }: Props) => {
                 </IconButton>
                 <EditGroupAction group={group} variant="ghost" />
             </Flex>
-        </header>
+        </div>
     );
 };
 
