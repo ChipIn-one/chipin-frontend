@@ -74,11 +74,6 @@
       "count": 1
     }
   },
-  "apps/app/src/components/modals/early-supporter-promo-modal/EarlySupporterPromoModal.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "apps/app/src/components/modals/settle-up-modal/SettleUpModal.tsx": {
     "import-x/no-default-export": {
       "count": 1

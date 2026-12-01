@@ -1,10 +1,10 @@
 import type { DialogSize } from './overlayBehavior';
 import { type OverlayBaseProps, OverlayShell } from './OverlayShell';
 
-interface FullScreenTaskProps extends OverlayBaseProps {
+type FullScreenTaskProps = OverlayBaseProps & {
     /** The Dialog width from `sm`: form-lg 560 (default), form 480. */
     size?: DialogSize;
-}
+};
 
 /**
  * A form task (Comp-Overlays: FullScreenTask): full screen below `sm` on the page surface, close X

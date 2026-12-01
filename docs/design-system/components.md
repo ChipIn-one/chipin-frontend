@@ -37,6 +37,7 @@ states, accessibility and i18n, example.
 - [DashboardOnboarding](components/dashboard-onboarding.md) (with `EmptyDashboardScene`)
 - [GroupNextStep](components/group-next-step.md) (page-local, with `EmptyGroupScene`)
 - [InAppBrowserNotice](components/in-app-browser-notice.md) (with `InAppBrowserActions`)
+- [EarlySupporterHero](components/early-supporter.md) (with `EarlySupporterTile`)
 - [Button, IconButton and Fab](components/button.md)
 - [Banner](components/banner.md) (with `BannerAction`)
 - [Toast](components/toast.md) (`toast` from `helpers/toast`, `AppToaster`)
@@ -144,6 +145,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `DashboardOnboarding`                                                                               | `components/dashboard-onboarding`                                                | Dashboard welcome: #763 scene, what ChipIn is, Create group ([card](components/dashboard-onboarding.md))                     |
 | `DashboardSummary`                                                                                  | `components/dashboard-summary`                                                   | The total balance as a `BalanceSummaryCard` with per-currency details ([card](components/balance-summary-card.md))           |
 | `HomeTopBar`                                                                                        | `components/home-top-bar`                                                        | The Home large TopBar: mode switch (admin), developer menu below `lg`, Add expense from `sm` ([card](components/top-bar.md)) |
+| `EarlySupporterHero`, `EarlySupporterTile`                                                          | `components/modals/early-supporter-promo-modal`                                  | The early supporter crown tile and hero of the promo and the Premium detail ([card](components/early-supporter.md))          |
 | `GlobalErrorBoundary`                                                                               | `components/global-error-boundary`                                               | Top-level crash fallback (renders without the app CSS)                                                                       |
 | `GroupCard`                                                                                         | `components/group-card`                                                          | One group as an interactive `Card` (a link) with its balance ([card](components/card.md))                                    |
 | `InAppBrowserNotice`, `InAppBrowserActions`                                                         | `components/in-app-browser-notice/InAppBrowserNotice`, `.../InAppBrowserActions` | One-line in-app-browser notice and its way-out actions instead of Google ([card](components/in-app-browser-notice.md))       |

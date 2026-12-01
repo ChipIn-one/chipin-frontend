@@ -16,6 +16,7 @@ import {
     setAccessTokenRefreshListener,
 } from 'helpers/authSession';
 import {
+    getEarlySupporterPromo,
     getExpenseMoreOptionsOpen,
     getLocalUser,
     getTabUserId,
@@ -23,6 +24,7 @@ import {
     pickDisplaySettings,
     saveLocalUser,
     SessionStorage,
+    setEarlySupporterPromo,
     setExpenseMoreOptionsOpen,
 } from 'helpers/localStorage';
 import { outboxKeys, queryCacheKey } from 'shared/offline/constants';
@@ -302,6 +304,36 @@ describe('reason → what is deleted (spec 03 §1.5)', () => {
     });
 });
 
+describe('USR-037 the early supporter promo record is user data (invariant 12)', () => {
+    test('signOut() removes it', async () => {
+        await signInX();
+        setEarlySupporterPromo(USER_X, { status: 'pending' });
+
+        await useAuthStore.getState().signOut();
+
+        expect(getEarlySupporterPromo(USER_X)).toBeNull();
+    });
+
+    test('a remote logout removes it', async () => {
+        await signInX();
+        setEarlySupporterPromo(USER_X, { status: 'seen', position: 3, limit: 5000 });
+
+        useAuthStore.getState().setUnauthenticated('signed_out');
+        await settleIdb();
+
+        expect(getEarlySupporterPromo(USER_X)).toBeNull();
+    });
+
+    test('a sign-in of Y over X removes X’s record', async () => {
+        await signInX();
+        setEarlySupporterPromo(USER_X, { status: 'pending' });
+
+        await signInWith(USER_Y, 'code-y');
+
+        expect(getEarlySupporterPromo(USER_X)).toBeNull();
+    });
+});
+
 describe('invariant 12: only the language and theme outlive the user', () => {
     // Every setting of X differs from its default, so a value carried over is visible.
     const xSettings = {
@@ -458,6 +490,27 @@ describe('another tab switched the account (a refreshed token of Y)', () => {
         await settleIdb();
 
         expect(getExpenseMoreOptionsOpen()).toBe(false);
+    });
+
+    test('USR-037 the promo record and the new-user answer of X do not reach Y', async () => {
+        await signInX();
+        setEarlySupporterPromo(USER_X, { status: 'pending' });
+        useAuthStore.setState({ isNewUser: true });
+
+        await refreshTo(USER_Y);
+        await settleIdb();
+
+        expect(getEarlySupporterPromo(USER_X)).toBeNull();
+        expect(useAuthStore.getState().isNewUser).toBeNull();
+    });
+
+    test('USR-037 a refresh of the same user keeps the new-user answer', async () => {
+        await signInX();
+        useAuthStore.setState({ isNewUser: true });
+
+        await refreshTo(USER_X);
+
+        expect(useAuthStore.getState().isNewUser).toBe(true);
     });
 
     test('a refresh of the same user keeps everything', async () => {

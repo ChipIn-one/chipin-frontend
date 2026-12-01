@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
-import { OverlayScroll } from './OverlayShell';
+import { OverlayScroll, OverlayTitle } from './OverlayShell';
 import { emulatePhone, nextTick, resetViewport } from './overlayTestUtils';
 import { Sheet } from './Sheet';
 import { StickyActionBar } from './StickyActionBar';
@@ -11,6 +11,7 @@ import { StickyActionBar } from './StickyActionBar';
 const ROWS = 'Rows';
 const RECORD = 'Record';
 const OPEN = 'Open';
+const HERO_TITLE = 'A year of Premium, free';
 
 afterEach(resetViewport);
 
@@ -279,3 +280,16 @@ test.each([
         expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
     },
 );
+
+test('titleInBody: the body heading names the sheet and the header shows only close', () => {
+    render(
+        <Sheet open titleInBody onOpenChange={() => undefined}>
+            <OverlayTitle>{HERO_TITLE}</OverlayTitle>
+            <p>{ROWS}</p>
+        </Sheet>,
+    );
+
+    expect(screen.getByRole('dialog', { name: HERO_TITLE })).toBeTruthy();
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+});
