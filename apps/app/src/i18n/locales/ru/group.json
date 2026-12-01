@@ -176,7 +176,9 @@
                 "friends": "Друзья"
             },
             "split": {
-                "title": "Как делить",
+                "title": "Деление",
+                "summary": "{{method}}, {{count}}",
+                "done": "Готово",
                 "method": "Способ деления",
                 "equal": "Поровну",
                 "percent": "Процент",

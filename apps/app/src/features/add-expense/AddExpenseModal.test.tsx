@@ -490,7 +490,7 @@ test('EXP-067 no friend: the empty state replaces the payer, the split and the s
         screen.getByText(/once a person you invite accepts the invite and you are both friends/),
     ).not.toBeNull();
     expect(screen.queryByText('Paid by')).toBeNull();
-    expect(screen.queryByText('How to split')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Split / })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
     // #1010: the close control is the exit; no Cancel next to it.
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
@@ -536,7 +536,7 @@ test('EXP-067 the group fallback switches the editor to an eligible group', asyn
     expect(state.targetMode).toBe('group');
     expect(state.groupId).toBe(newerGroup.id);
     expect(screen.queryByText(noFriendTitle)).toBeNull();
-    expect(screen.getByText('How to split')).not.toBeNull();
+    expect(screen.getByRole('button', { name: /^Split / })).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Add expense' })).not.toBeNull();
 });
 

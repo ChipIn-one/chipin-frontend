@@ -176,7 +176,9 @@
                 "friends": "Friends"
             },
             "split": {
-                "title": "How to split",
+                "title": "Split",
+                "summary": "{{method}}, {{count}}",
+                "done": "Done",
                 "method": "Split method",
                 "equal": "Equally",
                 "percent": "Percent",

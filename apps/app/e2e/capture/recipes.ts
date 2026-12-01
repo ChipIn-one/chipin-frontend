@@ -7,7 +7,13 @@
 import { expect, type Locator, type Page, type Response } from '@playwright/test';
 
 import type { ScreenEntry } from '../../src/test/screenManifest';
-import { escapeRegExp, expectExpenseDialogMembers, openGroupTab, visibleOne } from '../support/ui';
+import {
+    escapeRegExp,
+    expectExpenseDialogMembers,
+    openExpenseSplitSheet,
+    openGroupTab,
+    visibleOne,
+} from '../support/ui';
 
 import type { ScenarioData } from './scenarios';
 
@@ -518,8 +524,10 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         await openGroupExpenseEditor(context, 'E2E B');
     }),
     'modal.add-expense.split-amounts': recipe(async context => {
+        // #1080: the split is edited in the Split sheet; it stays open for the screenshot.
         const editor = await openGroupExpenseEditor(context, LONG_MEMBER);
-        await editor.getByRole('radio', { name: 'Amounts' }).click();
+        const sheet = await openExpenseSplitSheet(editor);
+        await sheet.getByRole('radio', { name: 'Amounts' }).click();
     }),
     'modal.add-expense.validation': recipe(async context => {
         // Without an amount the save stays disabled and the amount blocker shows from the start
