@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
-import { isAppEnvironment } from './deployment-environments.mjs';
+import { APP_VERCEL_PROJECT, isAppEnvironment } from './deployment-environments.mjs';
 import { decideChanges, isProjectInput, runGit as runGitSync } from './vercel-ignore-build.mjs';
 
 // The `resolve` job of e2e-sw.yml (docs/e2e-tests.md "Service worker suite"). It runs from the
@@ -33,10 +33,19 @@ import { decideChanges, isProjectInput, runGit as runGitSync } from './vercel-ig
 // head has no app input (`previewCandidates`): the same app build, and the tests of that commit
 // equal the head's (the suite's files are app inputs). Any error in that check falls through to the
 // wait.
+// When Vercel refuses to build (a rate limit, chipin-frontend#1121) it creates no GitHub Deployment,
+// only the commit status `Vercel – chipin-frontend` (creator `vercel[bot]`) as `failure` or `error`.
+// A candidate without a deployment whose status says so is refused; when every candidate is refused
+// the wait stops at once: a pull request run writes `skip=true` with a warning quoting Vercel's
+// description, a manual run fails.
 
 const API = 'https://api.github.com';
 const API_HEADERS = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
 const VERCEL_BOT = 'vercel[bot]';
+/** The commit status of the app's Vercel project (U+2013 EN DASH, as in deployment-environments.mjs). */
+export const VERCEL_STATUS_CONTEXT = `Vercel – ${APP_VERCEL_PROJECT}`;
+const NO_DEPLOYMENT = 'no vercel[bot] Preview deployment yet';
+const REFUSED_STATES = new Set(['failure', 'error']);
 
 /** Vercel finishes a Preview in about 2 to 5 minutes; the wait stops well before the job limit. */
 export const DEFAULT_TIMEOUT_MS = 15 * 60_000;
@@ -55,6 +64,16 @@ const WAITING_STATES = new Set(['pending', 'queued', 'in_progress']);
 
 /** A GitHub answer worth retrying at the next interval: a network error, a timeout, 429 or 5xx. */
 export class TransientGitHubError extends Error {}
+
+/** Vercel refused to build every candidate (no deployment, its commit status `failure` or `error`). */
+export class VercelRefusedError extends Error {}
+
+/** Text safe inside a workflow command annotation: one line, no `%` escape, no `::`. */
+export const annotationText = value =>
+    String(value)
+        .replace(/[\r\n]+/g, ' ')
+        .replaceAll('%', '%25')
+        .replaceAll('::', ': :');
 
 /** How long a single read (the dispatched pull request) is retried after transient errors. */
 export const READ_RETRY_TIMEOUT_MS = 2 * 60_000;
@@ -140,7 +159,7 @@ export const pickPreview = (entries, sha) => {
         .sort((left, right) => right.deployment.id - left.deployment.id);
 
     if (trusted.length === 0) {
-        return { status: 'waiting', reason: 'no vercel[bot] Preview deployment yet' };
+        return { status: 'waiting', reason: NO_DEPLOYMENT, noDeployment: true };
     }
 
     for (const { statuses } of trusted) {
@@ -240,6 +259,16 @@ export const createGitHubClient = ({ repository, token, fetchImpl = fetch }) => 
                     ),
                 ),
             ),
+        // The newest `Vercel – chipin-frontend` status by `vercel[bot]` (GitHub lists them newest
+        // first), or undefined. Vercel posts it even when it creates no deployment (chipin-frontend#1121).
+        readVercelStatus: sha =>
+            list(`/commits/${assertFullSha(sha)}/statuses?per_page=100`).then(statuses =>
+                statuses.find(
+                    status =>
+                        status?.context === VERCEL_STATUS_CONTEXT &&
+                        status?.creator?.login === VERCEL_BOT,
+                ),
+            ),
     };
 };
 
@@ -334,11 +363,13 @@ export const previewCandidates = async ({
 
 /**
  * Polls until a candidate's Preview is ready (the first candidate in order wins), every candidate
- * failed, or `timeoutMs` has passed. Returns the commit and its Preview.
+ * failed or was refused, or `timeoutMs` has passed. Returns the commit and its Preview.
+ * `readVercelStatus` is read only for a candidate without a trusted Preview deployment.
  */
 export const waitForCandidatePreview = async ({
     candidates,
     readDeployments,
+    readVercelStatus,
     timeoutMs = DEFAULT_TIMEOUT_MS,
     intervalMs = DEFAULT_INTERVAL_MS,
     now = Date.now,
@@ -360,9 +391,28 @@ export const waitForCandidatePreview = async ({
         const results = [];
         try {
             for (const sha of candidates) {
-                const result = pickPreview(await readDeployments(sha), sha);
+                let result = pickPreview(await readDeployments(sha), sha);
                 if (result.status === 'ready') {
                     return { sha, url: result.url };
+                }
+                if (result.noDeployment && readVercelStatus) {
+                    const status = await readVercelStatus(sha).catch(error => {
+                        // The status is only an extra signal: a non-transient error reading it
+                        // keeps today's wait instead of failing the normal path.
+                        if (error instanceof TransientGitHubError) {
+                            throw error;
+                        }
+                        log(
+                            `Could not read the ${VERCEL_STATUS_CONTEXT} status of ${sha}: ${error instanceof Error ? error.message : 'error'}`,
+                        );
+                        return undefined;
+                    });
+                    if (REFUSED_STATES.has(status?.state)) {
+                        result = {
+                            status: 'refused',
+                            reason: `${VERCEL_STATUS_CONTEXT} ${status.state}: ${String(status.description ?? 'no description').replace(/[\r\n]+/g, ' ')}`,
+                        };
+                    }
                 }
                 results.push(result);
             }
@@ -373,7 +423,14 @@ export const waitForCandidatePreview = async ({
             results.push({ status: 'waiting', reason: error.message });
         }
         const reason = results.map(result => result.reason).join('; ');
-        if (results.every(result => result.status === 'failed')) {
+        if (results.every(result => result.status === 'refused')) {
+            throw new VercelRefusedError(
+                `Vercel refused to build the Preview of ${label}: ${reason}.`,
+            );
+        }
+        // A mix of refused and failed candidates is a failure, not a refusal: a real failed build
+        // must fail the check, never turn into a skip.
+        if (results.every(result => result.status === 'failed' || result.status === 'refused')) {
             throw new Error(`The Vercel Preview of ${label} did not build: ${reason}.`);
         }
         if (now() + intervalMs > deadline) {
@@ -579,12 +636,25 @@ export const main = async ({
             sleep,
             log,
         });
-        ({ sha: revision, url } = await waitForCandidatePreview({
-            candidates,
-            readDeployments: github.readDeployments,
-            sleep,
-            log,
-        }));
+        try {
+            ({ sha: revision, url } = await waitForCandidatePreview({
+                candidates,
+                readDeployments: github.readDeployments,
+                readVercelStatus: github.readVercelStatus,
+                sleep,
+                log,
+            }));
+        } catch (error) {
+            // A refusal (a rate limit) is not the pull request's fault; a manual run still fails.
+            if (!(error instanceof VercelRefusedError) || env.EVENT_NAME !== 'pull_request') {
+                throw error;
+            }
+            log(
+                `::warning title=No app Preview::${annotationText(error.message)} e2e-sw has nothing to test.`,
+            );
+            await appendFile(env.GITHUB_OUTPUT, `skip=true\nrevision=${sha}\nurl=\n`);
+            return { sha, url: undefined, skipped: true };
+        }
         if (revision !== sha) {
             log(
                 `::notice title=Earlier Preview::${sha} changes no app input after ${revision}, so its app Preview was skipped; testing ${revision} against ${url}.`,
@@ -602,7 +672,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
         })
         .catch(error => {
             process.stderr.write(
-                `::error title=Preview not resolved::${error instanceof Error ? error.message : 'Preview resolution failed.'}\n`,
+                `::error title=Preview not resolved::${annotationText(error instanceof Error ? error.message : 'Preview resolution failed.')}\n`,
             );
             process.exitCode = 1;
         });
