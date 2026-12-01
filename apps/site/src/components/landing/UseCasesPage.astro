@@ -75,8 +75,9 @@ const jumps = USE_CASES.map(({ id, icon }) => ({ id, icon, label: useCases.jump[
         locale={locale}
         ctaUrl={createGroupUrl}
         title={useCases.finalTitle}
-        body={null}
+        body={useCases.finalBody}
         cta={useCases.cta}
         micro={useCases.micro}
+        stacked
     />
 </BaseLayout>

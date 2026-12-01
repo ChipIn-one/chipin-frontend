@@ -336,6 +336,56 @@ describe.each(SUPPORTED_LOCALES)('%s comparison page', locale => {
     });
 });
 
+describe.each(SUPPORTED_LOCALES)('%s final call to action', locale => {
+    const { compare, useCases } = messages(locale);
+
+    // Design v74: the landing final CTA block on one axis: the h2, one body line, then the button
+    // with its line under it (the `s-fin` column).
+    test.each([
+        ['useCases', useCases.finalTitle, useCases.finalBody, useCases.cta, useCases.micro],
+        [
+            'compare',
+            compare.page.finalTitle,
+            compare.page.finalBody,
+            compare.page.cta,
+            compare.page.micro,
+        ],
+    ] as const)('%s: h2, body, button, the line under it', (name, title, body, cta, micro) => {
+        const section = block(locale, name, 'coins');
+        const inner = find(section, element => hasClass(element, 'vx-fin-in'));
+        const actions = find(inner, element => hasClass(element, 'g-cta'));
+
+        expect(section.tagName).toBe('section');
+        expect(['g-field', 'vx-fin', 's-fin'].filter(cls => !hasClass(section, cls))).toEqual([]);
+        expect(body).not.toBe('');
+        expect(
+            elements(inner)
+                .filter(
+                    element =>
+                        element.tagName === 'h2' ||
+                        hasClass(element, 'g-p') ||
+                        hasClass(element, 'g-btn') ||
+                        hasClass(element, 'g-micro'),
+                )
+                .map(element => [element.tagName, normalize(text(element))]),
+        ).toEqual([
+            ['h2', title],
+            ['p', body],
+            ['a', cta],
+            ['p', micro],
+        ]);
+        expect(
+            elements(actions)
+                .filter(element => hasClass(element, 'g-btn') || hasClass(element, 'g-micro'))
+                .map(element => element.tagName),
+        ).toEqual(['a', 'p']);
+    });
+
+    test('the home page final call to action stays without the s-fin column', () => {
+        expect(hasClass(block(locale, 'home', 'coins'), 's-fin')).toBe(false);
+    });
+});
+
 describe.each(SUPPORTED_LOCALES)('%s links and indexing', locale => {
     const { meta, shared } = messages(locale);
 
