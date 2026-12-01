@@ -1,0 +1,136 @@
+// System Back closes the topmost overlay (#1100, OVL-001..004). `page.goBack()` is the browser's
+// Back, which is what the Android Back button or gesture and the iOS edge swipe do in the PWA; it
+// runs on every profile of playwright.config.ts, the phone layouts (pixel, iphone) included.
+import type { Page } from '@playwright/test';
+
+import { expect, test } from '../support/fixtures';
+import type { ProvisioningClient } from '../support/provisioning';
+import {
+    escapeRegExp,
+    openExpenseSplitSheet,
+    openGroupTab,
+    openGroupWithGroupsList,
+    uniqueSuffix,
+    visibleOne,
+} from '../support/ui';
+
+/** A group of two friends where the friend paid 30 USD split equally: the payer owes 15. */
+const arrangeGroup = async (provisioning: ProvisioningClient) => {
+    const payer = await provisioning.register('E2E Payer');
+    const friend = await provisioning.register('E2E Friend');
+    await provisioning.makeFriends(payer, friend);
+    const groupId = await provisioning.createGroup(payer, `E2E Group ${uniqueSuffix()}`, [friend]);
+    await provisioning.addEqualGroupExpense({
+        groupId,
+        payer: friend,
+        participants: [friend, payer],
+        amount: 30,
+        description: `E2E dinner ${uniqueSuffix()}`,
+    });
+
+    return { payer, friend, groupId };
+};
+
+/** Opens the expense editor with the button of the layout shown at this viewport. */
+const openNewExpense = async (page: Page) => {
+    await visibleOne(page.getByRole('button', { name: 'Add expense', exact: true })).click();
+    const dialog = page.getByRole('dialog', { name: 'New expense' });
+    await expect(dialog).toBeVisible();
+
+    return dialog;
+};
+
+test.describe('OVL system Back on overlays', () => {
+    test('OVL-001 OVL-004 Back closes only the topmost overlay and keeps the page and URL', async ({
+        provisioning,
+        signIn,
+    }) => {
+        const { payer, groupId } = await arrangeGroup(provisioning);
+        const page = await signIn(payer);
+        await openGroupWithGroupsList(page, groupId);
+        const pageUrl = page.url();
+        // A spacer makes the page scroll on every profile; Back must keep the scrolled position.
+        const scrollBefore = await page.evaluate(() => {
+            const spacer = document.createElement('div');
+            spacer.style.height = '3000px';
+            document.body.append(spacer);
+            window.scrollTo(0, 400);
+            return window.scrollY;
+        });
+        expect(scrollBefore).toBeGreaterThan(0);
+
+        const dialog = await openNewExpense(page);
+        const sheet = await openExpenseSplitSheet(dialog);
+
+        // Stacked: the Split sheet over the expense editor closes first.
+        await page.goBack();
+        await expect(sheet).toBeHidden();
+        await expect(dialog).toBeVisible();
+        expect(page.url()).toBe(pageUrl);
+
+        await page.goBack();
+        await expect(dialog).toBeHidden();
+        expect(page.url()).toBe(pageUrl);
+        expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+
+        // Closing with X leaves no Back step: the next Back leaves the group page as before.
+        const reopened = await openNewExpense(page);
+        await reopened.getByRole('button', { name: 'Close' }).click();
+        await expect(reopened).toBeHidden();
+        await page.goBack();
+        await expect(page).not.toHaveURL(new RegExp(`/group/${groupId}$`));
+    });
+
+    test('OVL-003 Back on a form with unsaved input asks to discard, as the close control does', async ({
+        provisioning,
+        signIn,
+    }) => {
+        const { payer, groupId } = await arrangeGroup(provisioning);
+        const page = await signIn(payer);
+        await openGroupWithGroupsList(page, groupId);
+        const pageUrl = page.url();
+
+        const dialog = await openNewExpense(page);
+        await dialog.getByPlaceholder('0.00').fill('10');
+
+        await page.goBack();
+        const discard = page.getByRole('alertdialog', { name: 'Discard changes?' });
+        await expect(discard).toBeVisible();
+
+        // Back again is Cancel: the question goes, the input stays.
+        await page.goBack();
+        await expect(discard).toBeHidden();
+        await expect(dialog.getByPlaceholder('0.00')).toHaveValue('10');
+
+        await page.goBack();
+        await discard.getByRole('button', { name: 'Discard' }).click();
+        await expect(dialog).toBeHidden();
+        expect(page.url()).toBe(pageUrl);
+    });
+
+    test('OVL-002 Back on an inner step of settle up goes one step back, then closes', async ({
+        provisioning,
+        signIn,
+    }) => {
+        const { payer, friend, groupId } = await arrangeGroup(provisioning);
+        const page = await signIn(payer);
+        const balances = await openGroupTab(page, groupId, 'Balances');
+        const pageUrl = page.url();
+
+        await balances.getByRole('button', { name: 'Settle up' }).click();
+        const chooseDebt = page.getByRole('dialog', { name: 'Choose a debt' });
+        await chooseDebt
+            .getByRole('button', { name: new RegExp(escapeRegExp(friend.displayName)) })
+            .click();
+        const payment = page.getByRole('dialog', { name: 'Settle up' });
+        await expect(payment).toBeVisible();
+
+        await page.goBack();
+        await expect(chooseDebt).toBeVisible();
+
+        await page.goBack();
+        await expect(chooseDebt).toBeHidden();
+        await expect(payment).toBeHidden();
+        expect(page.url()).toBe(pageUrl);
+    });
+});

@@ -3,6 +3,7 @@ import { Dialog, type DialogProps } from './Dialog';
 import { FullScreenTask, type FullScreenTaskProps } from './FullScreenTask';
 import { Menu, type MenuItem, type MenuProps } from './Menu';
 import type { DialogSize } from './overlayBehavior';
+import { useBackDismiss } from './overlayHistory';
 import { OverlayScroll } from './OverlayShell';
 import { Sheet, type SheetProps } from './Sheet';
 import { StickyActionBar, type StickyActionBarProps } from './StickyActionBar';
@@ -27,4 +28,5 @@ export {
     type StickyActionBarProps,
     Tooltip,
     type TooltipProps,
+    useBackDismiss,
 };
