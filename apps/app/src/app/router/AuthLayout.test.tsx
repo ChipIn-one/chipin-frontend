@@ -89,8 +89,8 @@ vi.mock('./routeModules', async () => {
 
 vi.mock('components/nav-bars', () => ({
     DESKTOP_SHELL_MAX_WIDTH: '1200px',
-    DesktopSidebar: () => null,
-    MobileNavBar: () => null,
+    AppSidebar: () => null,
+    AppTabBar: () => null,
 }));
 
 const CurrentRoute = () => {

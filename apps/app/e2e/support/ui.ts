@@ -67,15 +67,36 @@ export const openGroupWithGroupsList = (page: Page, groupId: string): Promise<vo
     gotoAfterGroupsList(page, `/group/${groupId}`);
 
 /**
- * Add mode on a group page: asserts the open expense editor lists `member` as a split row. The rows
- * come from the selected group's members; opened before the groups list, the editor has no group
- * and no rows (#718), so this fails before any field is filled.
+ * Opens the Split sheet from the "Split" row of the open expense editor (#1080) and returns it. The
+ * sheet is portaled outside the editor's dialog, so it is found on the page.
+ */
+export const openExpenseSplitSheet = async (dialog: Locator): Promise<Locator> => {
+    await dialog.getByRole('button', { name: /^Split .+, \d+$/ }).click();
+    const sheet = dialog.page().getByRole('dialog', { name: 'Split', exact: true });
+    await expect(sheet).toBeVisible();
+
+    return sheet;
+};
+
+/** Presses Done in the Split sheet: the edits stay and the expense editor is in front again. */
+export const closeExpenseSplitSheet = async (sheet: Locator): Promise<void> => {
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(sheet).toBeHidden();
+};
+
+/**
+ * Add mode on a group page: asserts the open expense editor lists `member` as a split row, in the
+ * Split sheet (#1080), then presses Done so the caller goes on in the form. The rows come from the
+ * selected group's members; opened before the groups list, the editor has no group and no rows
+ * (#718), so this fails before any field is filled.
  */
 export const expectExpenseDialogMembers = async (
     dialog: Locator,
     member: string,
 ): Promise<void> => {
-    await expect(dialog.locator('label').filter({ hasText: member })).toBeVisible();
+    const sheet = await openExpenseSplitSheet(dialog);
+    await expect(sheet.locator('label').filter({ hasText: member })).toBeVisible();
+    await closeExpenseSplitSheet(sheet);
 };
 
 /**

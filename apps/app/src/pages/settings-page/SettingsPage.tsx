@@ -7,6 +7,7 @@ import { useCanAccessSolo, useSelfUserState } from 'hooks/useSelfUser';
 
 import { Banner } from 'basics/banner';
 import { ListSections } from 'basics/list';
+import { TopBar } from 'basics/top-bar';
 import { OnlineOnlyGroup } from 'components/online-only';
 
 import {
@@ -15,7 +16,6 @@ import {
     ExpensePreferencesSection,
     PrivacySecuritySection,
     RegionalSection,
-    SettingsPageHeader,
     SoloPreferencesSection,
 } from './components';
 
@@ -23,16 +23,16 @@ import {
 const SettingsPage = () => {
     const isLoading = !useSelfUserState().isFetched;
     const canAccessSolo = useCanAccessSolo();
-    const { t } = useTranslation('common');
+    const { t } = useTranslation(['common', 'settings']);
     // §2.9: the user settings (`PATCH /users/self`) are changed only online.
     const isSettingsBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.userSettings);
 
     return (
-        <Container size="4" pb={{ initial: '9', sm: '4' }}>
-            <SettingsPageHeader isLoading={isLoading} />
+        <Container size="4" pb="6">
+            <TopBar variant="large" title={t('settings:title')} />
             <ListSections>
                 {isSettingsBlocked && (
-                    <Banner variant="info">{t('outbox.settingsOnlineRequired')}</Banner>
+                    <Banner variant="info">{t('common:outbox.settingsOnlineRequired')}</Banner>
                 )}
                 <OnlineOnlyGroup action={ONLINE_ONLY_ACTIONS.userSettings}>
                     <AccountSection isLoading={isLoading} />

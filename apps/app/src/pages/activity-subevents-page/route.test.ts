@@ -5,7 +5,7 @@ import { loaderArgs } from 'test/loaderArgs';
 
 import { loader } from './route';
 
-vi.mock('./ActivitySubeventsPage', () => ({ default: () => null }));
+vi.mock('./ActivitySubeventsPage', () => ({ ActivitySubeventsPage: () => null }));
 
 const call = (parentActivityId: string) => loader(loaderArgs({ parentActivityId }));
 

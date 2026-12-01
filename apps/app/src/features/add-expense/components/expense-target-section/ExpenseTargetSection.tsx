@@ -9,6 +9,7 @@ import { List } from 'basics/list';
 import { SegmentedControl } from 'basics/SegmentedControl';
 
 import { ExpensePayerCombobox } from '../expense-payer-combobox/ExpensePayerCombobox';
+import { ExpenseSplitSheet } from '../expense-split-sheet/ExpenseSplitSheet';
 
 import { ExpenseGroupCombobox } from './components/expense-group-combobox/ExpenseGroupCombobox';
 import ExpenseScopeContext from './components/expense-scope-context/ExpenseScopeContext';
@@ -21,6 +22,7 @@ const ExpenseTargetSection = () => {
         isTabsVisible,
         isGroupSelectVisible,
         isPayerSelectVisible,
+        isWithRowVisible,
         setTargetMode,
     } = useExpenseModalStore(
         useShallow(state => ({
@@ -32,6 +34,9 @@ const ExpenseTargetSection = () => {
             // KB EXP-067: with no friend to pick, the no-friend empty state replaces the payer.
             isPayerSelectVisible:
                 !state.source.skipCategory && !selectIsDirectExpenseWithoutFriend(state),
+            // #1080 (option B): a direct expense names its friend where the group picker sits.
+            isWithRowVisible:
+                state.targetMode === 'friends' && !selectIsDirectExpenseWithoutFriend(state),
             setTargetMode: state.setTargetMode,
         })),
     );
@@ -68,8 +73,15 @@ const ExpenseTargetSection = () => {
                         />
 
                         {isGroupSelectVisible && <ExpenseGroupCombobox />}
+                        {isWithRowVisible && <ExpenseSplitSheet row="with" />}
                     </Flex>
                 </Card>
+            )}
+
+            {!isTabsVisible && isWithRowVisible && (
+                <List>
+                    <ExpenseSplitSheet row="with" />
+                </List>
             )}
 
             {isPayerSelectVisible && (

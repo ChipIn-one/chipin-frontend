@@ -16,7 +16,10 @@ remainders always carry the currency code. It replaced `ExpenseSplitModeControl`
 ## When to use
 
 - The split of an expense (Add expense and Edit expense,
-  `features/add-expense/components/expense-split-editor`).
+  `features/add-expense/components/expense-split-editor`): the body of the Split sheet that the
+  form's "Split" `PickerRow` opens (`expense-split-sheet`, #1080), with one primary Done. In a
+  direct expense the "With" row (the friend) opens the same sheet: the include checkbox picks the
+  friend.
 - Not for a read-only list of shares (the expense details): those are list rows
   ([list-rows.md](list-rows.md)).
 - The component holds no money logic: the caller passes the computed shares (`Amount`), the
@@ -30,7 +33,7 @@ Source: [`basics/split-editor/SplitEditor.tsx`](../../../apps/app/src/basics/spl
 
 | Prop                 | Type                             | Default  | Description                                             |
 | -------------------- | -------------------------------- | -------- | ------------------------------------------------------- |
-| `title`              | `ReactNode`                      | required | Section title above the method list ("How to split")    |
+| `title`              | `ReactNode`                      | —        | Section title above the method list; none in a sheet    |
 | `methodLabel`        | `string`                         | required | Name of the method radio group ("Split method")         |
 | `methods`            | `readonly { value: M; label }[]` | required | The methods in order: Equally, Amounts, Percent, Shares |
 | `method`             | `M`                              | required | The picked method                                       |
@@ -112,7 +115,6 @@ hover.
 import { SplitEditor, SplitEditorRow, SplitProgress } from 'basics/split-editor';
 
 <SplitEditor
-    title={t('expenses.modal.split.title')}
     methodLabel={t('expenses.modal.split.method')}
     methods={methods}
     method={splitMode}

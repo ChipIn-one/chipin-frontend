@@ -23,13 +23,19 @@ Every screen does one job. Its title answers "what am I doing here".
 
 ## Navigation
 
-- Mobile: a bottom bar for 3-5 sections. Today it is
-  [`MobileNavBar`](../../../apps/app/src/components/nav-bars/MobileNavBar.tsx) (four sections from
-  `getNavElements` in `nav-bars/constants.ts`, with the add-expense button in the middle). Desktop:
-  `DesktopSidebar` and `HeaderNav` from the same folder.
-- Back is always top-left: `BackButton` from `basics` (goes back in history) or
-  [`PageBreadcrumb`](../../../apps/app/src/components/page-breadcrumb/PageBreadcrumb.tsx) (a link
-  to the parent page).
+- Phone and tablet (below `lg`): the [TabBar](../components/tab-bar.md) with four labelled
+  sections, Home, Friends, Activity, Settings (`AppTabBar`, `nav-bars/constants.ts`), and the
+  Add expense FAB beside it on a phone. Desktop (from `lg`): the
+  [Sidebar](../components/sidebar.md) (`AppSidebar`): Home, Activity, Friends, Settings and the
+  profile row. Every item is a link with `aria-current="page"`; no solo look.
+- Every app page starts with one [TopBar](../components/top-bar.md), the page heading: a large
+  title on the top-level sections, compact with back on a pushed page, on-cover over a group
+  cover. Desktop has no FAB: "Add expense" is the primary in the page header.
+- Back is always top-left on a pushed page: the TopBar back link (chevron, no label) to the parent
+  page that goes back in history when the app has one, so the browser and Android back match.
+- Sections of one page are underline [Tabs](../components/tabs.md), at most 3 on a phone.
+- Home, group Expenses, Friends and Activity refresh with
+  [pull to refresh](../components/pull-to-refresh.md).
 - Modals close with the close button in their header (`Dialog`, `Sheet`, `FullScreenTask` in `basics/overlays`), which also
   holds the back control of multi-step modals.
 

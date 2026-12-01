@@ -176,7 +176,11 @@
                 "friends": "Friends"
             },
             "split": {
-                "title": "How to split",
+                "title": "Split",
+                "summary": "{{method}}, {{count}}",
+                "with": "With",
+                "withPlaceholder": "Choose",
+                "done": "Done",
                 "method": "Split method",
                 "equal": "Equally",
                 "percent": "Percent",
@@ -229,6 +233,7 @@
             "shareVia": "or share via"
         },
         "tabs": {
+            "label": "Group sections",
             "expenses": "Expenses",
             "balances": "Balances",
             "members": "Members",

@@ -44,6 +44,10 @@ export interface SelfActivityLogResult {
     loadMore: () => void;
     /** Loads the feed again after a failed first load. */
     reload: () => void;
+    /** Reads the feed again and settles when the read ends (pull to refresh). */
+    refresh: () => Promise<unknown>;
+    /** A refetch failed while the feed is shown (not a next page; offline the banner says so). */
+    hasRefreshError: boolean;
 }
 
 export const useSelfActivityLog = (): SelfActivityLogResult => {
@@ -73,6 +77,10 @@ export const useSelfActivityLog = (): SelfActivityLogResult => {
             void refetch();
         }
     }, [isEnabled, refetch]);
+    const refresh = useCallback(
+        (): Promise<unknown> => (isEnabled ? refetch() : Promise.resolve()),
+        [isEnabled, refetch],
+    );
 
     return {
         events,
@@ -88,5 +96,7 @@ export const useSelfActivityLog = (): SelfActivityLogResult => {
         isNextPageError: data !== undefined && query.isFetchNextPageError,
         loadMore,
         reload,
+        refresh,
+        hasRefreshError: data !== undefined && query.isError && !query.isFetchNextPageError,
     };
 };

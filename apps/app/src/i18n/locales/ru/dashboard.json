@@ -39,11 +39,6 @@
         "showBalanceDetails": "Показать детали баланса",
         "hideBalanceDetails": "Скрыть детали баланса"
     },
-    "header": {
-        "greeting": "Привет, {{name}}",
-        "overview": "Вот твоя сводка",
-        "openSettings": "Открыть настройки"
-    },
     "solo": {
         "summaryTitle": "Сводка Solo",
         "activityTitle": "Активность Solo",

@@ -21,8 +21,8 @@ square. `AvatarStack` overlaps several people with a "+N" counter. They replaced
 
 Sizes: **40** in list rows (the [ListRow](list-row.md) `leading`), **32** in compact rows and
 select items, **24** in stacks and inline next to text, **64** hero (the profile summary). The photo upload
-preview in `UserAvatarModal` stays **128**, off this scale (no design covers that modal). An avatar that opens something sits inside a 44 target (a `NavButton`, a
-row).
+preview in `UserAvatarModal` stays **128**, off this scale (no design covers that modal). An avatar that opens something sits inside a 44 target (a link row such as the
+[Sidebar](sidebar.md) profile row, a list row).
 
 ## Props
 

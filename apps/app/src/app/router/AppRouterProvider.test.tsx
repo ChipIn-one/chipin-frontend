@@ -45,8 +45,8 @@ vi.mock('entities/users', async importOriginal => ({
 vi.mock('basics/PageLoader', () => ({ PageLoader: () => null }));
 vi.mock('components/nav-bars', () => ({
     DESKTOP_SHELL_MAX_WIDTH: '1200px',
-    DesktopSidebar: () => null,
-    MobileNavBar: () => null,
+    AppSidebar: () => null,
+    AppTabBar: () => null,
 }));
 
 // Every router `AppRouterProvider` creates, with `dispose` spied on.

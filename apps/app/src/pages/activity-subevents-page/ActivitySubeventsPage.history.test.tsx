@@ -15,7 +15,7 @@ import { useAuthStore } from 'store/authStore';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
-import ActivitySubeventsPage from './ActivitySubeventsPage';
+import { ActivitySubeventsPage } from './ActivitySubeventsPage';
 
 import 'i18n/index';
 
@@ -24,7 +24,7 @@ vi.mock('helpers/toast', () => ({
 }));
 
 vi.mock('components/nav-bars', () => ({
-    MobileNavBar: () => null,
+    AppTabBar: () => null,
 }));
 
 const server = setupMswServer();

@@ -27,7 +27,8 @@ type Element = DefaultTreeAdapterTypes.Element;
 const REPO = new URL('../../../../../', import.meta.url);
 const PUBLIC = new URL('apps/site/public/', REPO);
 
-const isElement = (node: Node): node is Element => 'tagName' in node;
+const isElement = (node: Node | DefaultTreeAdapterTypes.ParentNode): node is Element =>
+    'tagName' in node;
 
 const elements = (node: Node): Element[] => {
     const children = 'childNodes' in node ? node.childNodes : [];
@@ -672,7 +673,8 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
 
         expect(body).toEqual(
             keys.map(key => {
-                const cells = compare.rows[key];
+                // Some rows have no Splitwise statement: read the cells as CompareTable does.
+                const cells: Record<string, string> = { ...compare.rows[key] };
 
                 return [
                     ['th', 'row', cells.label],

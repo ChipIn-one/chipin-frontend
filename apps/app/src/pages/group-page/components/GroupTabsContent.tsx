@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Flex, Spinner, Tabs, Text } from '@radix-ui/themes';
+import { Box, Flex, Spinner, Text } from '@radix-ui/themes';
 import { ChevronsDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,12 +10,16 @@ import { getActivityPreviewEvents } from 'helpers/activityEvent';
 import { useGroupInvite } from 'hooks/pwaHooks';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
+import { usePullToRefresh } from 'hooks/usePullToRefresh';
 
 import { AvatarStack } from 'basics/avatar';
 import { Button, IconButton } from 'basics/buttons';
 import { NoGroupExpensesEmptyState } from 'basics/empty-states';
+import { PullToRefresh } from 'basics/pull-to-refresh';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from 'basics/tabs';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
+import { RefreshErrorRow } from 'components/refresh-error-row';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
@@ -26,13 +30,24 @@ interface Props {
     group: Group;
     isGroupDataLoading: boolean;
     activity: GroupActivityResult;
+    /** Reads the group and its expenses again (pull to refresh on Expenses). */
+    onRefresh: () => Promise<unknown>;
+    /** A refetch failed while the group is shown: a Retry line above the expenses. */
+    hasRefreshError?: boolean;
 }
 
-const GroupTabsContent = ({ group, isGroupDataLoading, activity }: Props) => {
+const GroupTabsContent = ({
+    group,
+    isGroupDataLoading,
+    activity,
+    onRefresh,
+    hasRefreshError = false,
+}: Props) => {
     const { t } = useTranslation(['group', 'common', 'activity']);
     const invite = useGroupInvite(group);
     const addExpenseAction = useEmptyStateAddExpenseAction();
     const [activeTab, setActiveTab] = useState('expenses');
+    const pullToRefresh = usePullToRefresh(onRefresh);
     const activityItems = getActivityPreviewEvents(activity.items);
     const members = group.members.map(member => member.user);
     const isSingleMemberGroup = group.members.length === 1;
@@ -65,8 +80,16 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity }: Props) => {
 
     return (
         <Box mt="4">
-            <Tabs.Root value={activeTab} onValueChange={setActiveTab}>
-                <Flex align="center" justify="between" gap="3" wrap="wrap" mb="4">
+            <Tabs value={activeTab} onValueChange={setActiveTab}>
+                {/* Phone: the members, invite and Settle up row; from `sm` the desktop header has them. */}
+                <Flex
+                    display={{ initial: 'flex', sm: 'none' }}
+                    align="center"
+                    justify="between"
+                    gap="3"
+                    wrap="wrap"
+                    mb="4"
+                >
                     <Flex align="center" gap="2">
                         <AvatarStack people={members} max={4} />
                         <IconButton
@@ -77,88 +100,103 @@ const GroupTabsContent = ({ group, isGroupDataLoading, activity }: Props) => {
                             <PlusIcon />
                         </IconButton>
                     </Flex>
-                    <Box ml="auto">
+                    <Flex ml="auto" align="center" gap="2">
                         <SettleUpModal source="group" group={group} />
-                    </Box>
+                    </Flex>
                 </Flex>
 
-                <Tabs.List size="2" mb="4">
-                    <Tabs.Trigger value="expenses">{t('page.tabs.expenses')}</Tabs.Trigger>
-                    <Tabs.Trigger value="balances">{t('page.tabs.balances')}</Tabs.Trigger>
-                    <Tabs.Trigger value="settings">{t('page.tabs.settings')}</Tabs.Trigger>
-                </Tabs.List>
+                <TabsList aria-label={t('page.tabs.label')} sticky>
+                    <TabsTrigger value="expenses">{t('page.tabs.expenses')}</TabsTrigger>
+                    <TabsTrigger value="balances">{t('page.tabs.balances')}</TabsTrigger>
+                    <TabsTrigger value="settings">{t('page.tabs.settings')}</TabsTrigger>
+                </TabsList>
 
-                <Box>
-                    <Tabs.Content value="expenses">
-                        {isGroupDataLoading ? (
-                            <ActivityFeedSkeleton isShowSummary />
-                        ) : (
-                            <>
-                                {shouldShowInviteOnboarding && (
-                                    <Box mb={activityItems.length > 0 ? '4' : undefined}>
-                                        <GroupInviteEmptyState group={group} />
-                                    </Box>
-                                )}
-                                <ActivityEventsList
-                                    previews={activityItems}
-                                    emptyState={
-                                        shouldShowInviteOnboarding ? null : (
-                                            <NoGroupExpensesEmptyState action={addExpenseAction} />
-                                        )
-                                    }
-                                    isShowSummary
-                                    isNavigable
-                                >
-                                    <>
-                                        {isGroupActivityNextPageLoading && (
-                                            <Flex justify="center" py="4">
-                                                <Spinner size="3" />
-                                            </Flex>
-                                        )}
+                <Box mt="4">
+                    <TabsContent value="expenses">
+                        <PullToRefresh
+                            onRefresh={pullToRefresh.onRefresh}
+                            disabled={pullToRefresh.isDisabled}
+                        >
+                            {hasRefreshError && (
+                                <RefreshErrorRow onRetry={() => void onRefresh()} />
+                            )}
+                            {isGroupDataLoading ? (
+                                <ActivityFeedSkeleton isShowSummary />
+                            ) : (
+                                <>
+                                    {shouldShowInviteOnboarding && (
+                                        <Box mb={activityItems.length > 0 ? '4' : undefined}>
+                                            <GroupInviteEmptyState group={group} />
+                                        </Box>
+                                    )}
+                                    <ActivityEventsList
+                                        previews={activityItems}
+                                        emptyState={
+                                            shouldShowInviteOnboarding ? null : (
+                                                <NoGroupExpensesEmptyState
+                                                    action={addExpenseAction}
+                                                />
+                                            )
+                                        }
+                                        isShowSummary
+                                        isNavigable
+                                    >
+                                        <>
+                                            {isGroupActivityNextPageLoading && (
+                                                <Flex justify="center" py="4">
+                                                    <Spinner size="3" />
+                                                </Flex>
+                                            )}
 
-                                        {isGroupActivityNextPageError && (
-                                            <Flex justify="center" py="4">
-                                                <Button
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    leadingIcon={<RefreshCwIcon />}
-                                                    onClick={onRetryNextPage}
+                                            {isGroupActivityNextPageError && (
+                                                <Flex justify="center" py="4">
+                                                    <Button
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        leadingIcon={<RefreshCwIcon />}
+                                                        onClick={onRetryNextPage}
+                                                    >
+                                                        {t('activity:retryAction')}
+                                                    </Button>
+                                                </Flex>
+                                            )}
+
+                                            {isEndOfFeed && (
+                                                <Flex
+                                                    justify="center"
+                                                    align="center"
+                                                    gap="2"
+                                                    py="4"
                                                 >
-                                                    {t('activity:retryAction')}
-                                                </Button>
-                                            </Flex>
-                                        )}
+                                                    <Text as="span" color={PROP_COLOR.neutral}>
+                                                        <ChevronsDownIcon size={14} />
+                                                    </Text>
+                                                    <Text size="1" color={PROP_COLOR.neutral}>
+                                                        {t('activity:endOfFeed')}
+                                                    </Text>
+                                                </Flex>
+                                            )}
 
-                                        {isEndOfFeed && (
-                                            <Flex justify="center" align="center" gap="2" py="4">
-                                                <Text as="span" color={PROP_COLOR.neutral}>
-                                                    <ChevronsDownIcon size={14} />
-                                                </Text>
-                                                <Text size="1" color={PROP_COLOR.neutral}>
-                                                    {t('activity:endOfFeed')}
-                                                </Text>
-                                            </Flex>
-                                        )}
+                                            <div ref={sentinelRef} />
+                                        </>
+                                    </ActivityEventsList>
+                                </>
+                            )}
+                        </PullToRefresh>
+                    </TabsContent>
 
-                                        <div ref={sentinelRef} />
-                                    </>
-                                </ActivityEventsList>
-                            </>
-                        )}
-                    </Tabs.Content>
-
-                    <Tabs.Content value="balances">
+                    <TabsContent value="balances">
                         <GroupBalancesTab
                             group={group}
                             showInviteOnboarding={shouldShowInviteOnboarding}
                         />
-                    </Tabs.Content>
+                    </TabsContent>
 
-                    <Tabs.Content value="settings">
+                    <TabsContent value="settings">
                         <GroupSettingsTab group={group} />
-                    </Tabs.Content>
+                    </TabsContent>
                 </Box>
-            </Tabs.Root>
+            </Tabs>
         </Box>
     );
 };

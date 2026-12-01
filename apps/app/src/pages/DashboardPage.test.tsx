@@ -44,8 +44,13 @@ vi.mock('components/dashboard-onboarding', () => ({
     DashboardOnboarding: () => <div data-testid="dashboard-onboarding" />,
 }));
 
+const HOME_TITLE = vi.hoisted(() => 'Home');
+
+vi.mock('components/home-top-bar', () => ({
+    HomeTopBar: () => <h1>{HOME_TITLE}</h1>,
+}));
+
 vi.mock('components/dashboard-summary', () => ({
-    DashboardHeader: () => <div data-testid="dashboard-header" />,
     DashboardSummary: ({ hasExpenseHistory }: { hasExpenseHistory: boolean }) =>
         hasExpenseHistory ? <div data-testid="dashboard-summary" /> : null,
 }));
@@ -339,7 +344,8 @@ test('DSH-012 does not reserve vertical space when the Dashboard summary is empt
     const groups = within(side).getByTestId('groups-cards');
     const panelLayout = side.firstElementChild;
 
-    expect(panelLayout?.children).toHaveLength(2);
+    // The greeting moved into the Home TopBar (#1015): the empty summary leaves the groups alone.
+    expect(panelLayout?.children).toHaveLength(1);
     expect(panelLayout?.lastElementChild?.contains(groups)).toBe(true);
 });
 
@@ -897,14 +903,14 @@ test('ACT-023 a remount after 30 s refetches a feed of five loaded pages with on
     }
 });
 
-test('renders the shared profile greeting directly in the dashboard side panel at all breakpoints', () => {
+test('#1015 the page title is the Home TopBar heading above the columns, not in the side panel', () => {
     resolveDashboardOnboardingData();
     renderPage();
 
+    const heading = screen.getByRole('heading', { level: 1, name: 'Home' });
     const sidePanel = screen.getByTestId('dashboard-side-panel');
-    const greeting = within(sidePanel).getByTestId('dashboard-header');
 
-    expect(greeting.parentElement).toBe(sidePanel.firstElementChild);
+    expect(sidePanel.contains(heading)).toBe(false);
 });
 
 test('DSH-007 a loaded groups list shows the real group cards, not their skeleton', () => {
@@ -938,4 +944,38 @@ test('DSH-007 a loaded groups list shows the real group cards, not their skeleto
 
     expect(within(sidePanel).getByText('Weekend Trip')).toBeTruthy();
     expect(within(sidePanel).getByRole('group', { name: 'groups.filtersLabel' })).toBeTruthy();
+});
+
+test('#1015 pull to refresh refetches every Dashboard query from the server', async () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend('USD')]);
+    const balanceRequests = countRequests(BALANCES_URL, badRequest);
+    const activityRequests = countRequests(ACTIVITY_URL, badRequest);
+    const rateRequests = countRequests(RATES_URL, badRequest);
+    const friendRequests = countRequests(KNOWN_USERS_URL, badRequest);
+    const selfRequests = countRequests(SELF_URL, badRequest);
+    const groupRequests = countRequests(GROUPS_URL, badRequest);
+
+    renderPage();
+    const counts = () =>
+        [
+            balanceRequests,
+            activityRequests,
+            rateRequests,
+            friendRequests,
+            selfRequests,
+            groupRequests,
+        ].map(requests => requests.length);
+    const before = counts();
+    const content = screen.getByTestId('dashboard-side-panel');
+
+    fireEvent.touchStart(content, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(content, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(content, { touches: [] });
+
+    await waitFor(() => {
+        counts().forEach((count, index) => {
+            expect(count).toBeGreaterThan(before[index] ?? 0);
+        });
+    });
 });

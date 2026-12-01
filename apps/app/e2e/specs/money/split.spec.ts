@@ -3,8 +3,10 @@
 // payer reloads right after the write: the server's balance shows, not a restored one (#724).
 import { expect, test } from '../../support/fixtures';
 import {
+    closeExpenseSplitSheet,
     expectBalance,
     expectExpenseDialogMembers,
+    openExpenseSplitSheet,
     openGroupTab,
     openGroupWithGroupsList,
     reloadAndReadGroup,
@@ -35,13 +37,16 @@ test.describe('EXP-011 unequal split', () => {
         await expectExpenseDialogMembers(dialog, friend.displayName);
         await dialog.getByRole('textbox', { name: 'Amount', exact: true }).fill('30');
         await dialog.getByRole('textbox', { name: 'Description', exact: true }).fill(description);
-        await dialog.getByRole('radio', { name: 'Amounts' }).click();
+        // The split is edited in the Split sheet (#1080), portaled outside the editor's dialog.
+        const sheet = await openExpenseSplitSheet(dialog);
+        await sheet.getByRole('radio', { name: 'Amounts' }).click();
 
         // Each split input is named after its participant (#725).
         const shareInput = (name: string) =>
-            dialog.getByRole('textbox', { name: `${name} amount`, exact: true });
+            sheet.getByRole('textbox', { name: `${name} amount`, exact: true });
         await shareInput(payer.displayName).fill('10');
         await shareInput(friend.displayName).fill('20');
+        await closeExpenseSplitSheet(sheet);
 
         const submit = dialog.getByRole('button', { name: 'Add expense', exact: true });
         await expect(submit).toBeEnabled();

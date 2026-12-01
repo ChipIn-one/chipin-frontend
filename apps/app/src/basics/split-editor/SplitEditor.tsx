@@ -17,8 +17,11 @@ interface SplitEditorMethod<M extends string> {
 }
 
 interface SplitEditorProps<M extends string> {
-    /** The section title above the method list. */
-    title: ReactNode;
+    /**
+     * The section title above the method list; omit it where the overlay title already names the
+     * editor (the Split sheet, #1080).
+     */
+    title?: ReactNode;
     /** The translated name of the method radio group. */
     methodLabel: string;
     methods: readonly SplitEditorMethod<M>[];
@@ -65,7 +68,7 @@ const SplitEditor = <M extends string>({
     return (
         <div className={cx(styles.root, className)}>
             <ListSection>
-                <SectionHeader title={title} />
+                {title !== undefined ? <SectionHeader title={title} /> : null}
                 <List role="radiogroup" aria-label={methodLabel}>
                     {methods.map(item => (
                         <ListRow

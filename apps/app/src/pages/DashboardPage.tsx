@@ -14,14 +14,17 @@ import { getActivityPreviewEvents } from 'helpers/activityEvent';
 import { useGroupsList } from 'hooks/useGroupsList';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { useKnownUsers } from 'hooks/useKnownUsers';
+import { usePullToRefresh } from 'hooks/usePullToRefresh';
 import { useSelfUserState } from 'hooks/useSelfUser';
 
 import { Button } from 'basics/buttons';
 import { EmptyState, NoActivityEmptyState, NoGroupsEmptyState } from 'basics/empty-states';
+import { PullToRefresh } from 'basics/pull-to-refresh';
 import { DashboardOnboarding } from 'components/dashboard-onboarding';
-import { DashboardHeader, DashboardSummary } from 'components/dashboard-summary';
+import { DashboardSummary } from 'components/dashboard-summary';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { GroupsCards } from 'components/GroupsCards';
+import { HomeTopBar } from 'components/home-top-bar';
 import { InternalPageColumnsFromSm } from 'components/internal-page-layout';
 import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
 import { OnlineOnly } from 'components/online-only';
@@ -113,14 +116,20 @@ const DashboardPage = () => {
             : 'welcome';
     const isDashboardFetched = balances.fetched && activity.fetched;
     const isEndOfFeed = !isNextPageLoading && !hasMoreActivity && activityItems.length > 0;
+    // Every query of the page reads again; the server data replaces the shown data (no local patch).
+    const refetchPage = () =>
+        Promise.all([
+            balancesQuery.refetch(),
+            activityQuery.refetch(),
+            ratesQuery.refetch(),
+            knownUsers.refetch(),
+            selfUser.refetch(),
+            groupsList.refetch(),
+        ]);
     const onRetryLoad = () => {
-        void balancesQuery.refetch();
-        void activityQuery.refetch();
-        void ratesQuery.refetch();
-        void knownUsers.refetch();
-        void selfUser.refetch();
-        void groupsList.refetch();
+        void refetchPage();
     };
+    const pullToRefresh = usePullToRefresh(refetchPage);
     const { fetchNextPage } = activityQuery;
 
     const onLoadMore = useCallback(() => {
@@ -144,8 +153,6 @@ const DashboardPage = () => {
     const sidePanel =
         dashboardView === 'error' ? null : (
             <Flex direction="column" gap="4">
-                <DashboardHeader />
-
                 <DashboardSummary
                     isLoading={balancesQuery.isLoading}
                     hasExpenseHistory={hasExpenseHistory}
@@ -185,95 +192,98 @@ const DashboardPage = () => {
         );
 
     return (
-        <Container size="4" pb={{ initial: '9', sm: '6' }}>
-            <InternalPageColumnsFromSm sidePanel={sidePanel}>
-                {hasNonBlockingRefreshError &&
-                    dashboardView !== 'loading' &&
-                    dashboardView !== 'error' && (
-                        <Flex
-                            align="center"
-                            justify="between"
-                            gap="3"
-                            wrap="wrap"
-                            py="2"
-                            role="alert"
+        <Container size="4" pb="6">
+            <HomeTopBar />
+            <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
+                <InternalPageColumnsFromSm sidePanel={sidePanel}>
+                    {hasNonBlockingRefreshError &&
+                        dashboardView !== 'loading' &&
+                        dashboardView !== 'error' && (
+                            <Flex
+                                align="center"
+                                justify="between"
+                                gap="3"
+                                wrap="wrap"
+                                py="2"
+                                role="alert"
+                            >
+                                <Text size="2" color={PROP_COLOR.neutral}>
+                                    {t('errors.loadDescription')}
+                                </Text>
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    leadingIcon={<RefreshCwIcon />}
+                                    onClick={onRetryLoad}
+                                >
+                                    {t('activity:retryAction')}
+                                </Button>
+                            </Flex>
+                        )}
+                    {dashboardView === 'welcome' ? (
+                        <DashboardOnboarding />
+                    ) : dashboardView === 'loading' ? (
+                        <ActivityFeedSkeleton isShowSummary />
+                    ) : dashboardView === 'error' ? (
+                        <EmptyState
+                            icon={<RefreshCwIcon size={20} />}
+                            title={t('errors.loadTitle')}
+                            description={t('errors.loadDescription')}
+                            action={
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    leadingIcon={<RefreshCwIcon />}
+                                    onClick={onRetryLoad}
+                                >
+                                    {t('activity:retryAction')}
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <ActivityEventsList
+                            previews={activityEvents}
+                            emptyState={<NoActivityEmptyState action={addExpenseAction} />}
+                            isShowSummary
+                            isNavigable
                         >
-                            <Text size="2" color={PROP_COLOR.neutral}>
-                                {t('errors.loadDescription')}
-                            </Text>
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                leadingIcon={<RefreshCwIcon />}
-                                onClick={onRetryLoad}
-                            >
-                                {t('activity:retryAction')}
-                            </Button>
-                        </Flex>
+                            <>
+                                {isNextPageLoading && (
+                                    <Flex justify="center" py="4">
+                                        <Spinner size="3" />
+                                    </Flex>
+                                )}
+
+                                {isNextPageError && (
+                                    <Flex justify="center" py="4">
+                                        <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            leadingIcon={<RefreshCwIcon />}
+                                            onClick={onRetryNextPage}
+                                        >
+                                            {t('activity:retryAction')}
+                                        </Button>
+                                    </Flex>
+                                )}
+
+                                {isEndOfFeed && (
+                                    <Flex justify="center" align="center" gap="2" py="4">
+                                        <Text as="span" color={PROP_COLOR.neutral}>
+                                            <ChevronsDownIcon size={14} />
+                                        </Text>
+                                        <Text size="1" color={PROP_COLOR.neutral}>
+                                            {t('activity:endOfFeed')}
+                                        </Text>
+                                    </Flex>
+                                )}
+
+                                <div ref={sentinelRef} />
+                            </>
+                        </ActivityEventsList>
                     )}
-                {dashboardView === 'welcome' ? (
-                    <DashboardOnboarding />
-                ) : dashboardView === 'loading' ? (
-                    <ActivityFeedSkeleton isShowSummary />
-                ) : dashboardView === 'error' ? (
-                    <EmptyState
-                        icon={<RefreshCwIcon size={20} />}
-                        title={t('errors.loadTitle')}
-                        description={t('errors.loadDescription')}
-                        action={
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                leadingIcon={<RefreshCwIcon />}
-                                onClick={onRetryLoad}
-                            >
-                                {t('activity:retryAction')}
-                            </Button>
-                        }
-                    />
-                ) : (
-                    <ActivityEventsList
-                        previews={activityEvents}
-                        emptyState={<NoActivityEmptyState action={addExpenseAction} />}
-                        isShowSummary
-                        isNavigable
-                    >
-                        <>
-                            {isNextPageLoading && (
-                                <Flex justify="center" py="4">
-                                    <Spinner size="3" />
-                                </Flex>
-                            )}
-
-                            {isNextPageError && (
-                                <Flex justify="center" py="4">
-                                    <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        leadingIcon={<RefreshCwIcon />}
-                                        onClick={onRetryNextPage}
-                                    >
-                                        {t('activity:retryAction')}
-                                    </Button>
-                                </Flex>
-                            )}
-
-                            {isEndOfFeed && (
-                                <Flex justify="center" align="center" gap="2" py="4">
-                                    <Text as="span" color={PROP_COLOR.neutral}>
-                                        <ChevronsDownIcon size={14} />
-                                    </Text>
-                                    <Text size="1" color={PROP_COLOR.neutral}>
-                                        {t('activity:endOfFeed')}
-                                    </Text>
-                                </Flex>
-                            )}
-
-                            <div ref={sentinelRef} />
-                        </>
-                    </ActivityEventsList>
-                )}
-            </InternalPageColumnsFromSm>
+                </InternalPageColumnsFromSm>
+            </PullToRefresh>
         </Container>
     );
 };

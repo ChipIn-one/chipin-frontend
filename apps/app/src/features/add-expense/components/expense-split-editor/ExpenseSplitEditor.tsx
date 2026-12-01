@@ -254,7 +254,10 @@ const ExpenseSplitSelectAll = () => {
     );
 };
 
-/** The Add expense split: the SplitEditor on the expense modal store (#1012). */
+/**
+ * The Add expense split: the SplitEditor on the expense modal store (#1012), the body of the Split
+ * sheet (#1080), whose title names it, so the editor has no section title of its own.
+ */
 const ExpenseSplitEditor = () => {
     const { t } = useTranslation('group');
     const { participantIds, splitMode, setSplitMode } = useExpenseModalStore(
@@ -275,7 +278,6 @@ const ExpenseSplitEditor = () => {
 
     return (
         <SplitEditor
-            title={t('expenses.modal.split.title')}
             methodLabel={t('expenses.modal.split.method')}
             methods={methods}
             method={splitMode}

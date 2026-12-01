@@ -12,13 +12,6 @@ vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock('components/modals', importOriginal =>
-    importOriginal<typeof import('components/modals')>().then(modals => ({
-        ...modals,
-        CreateUpdateGroupModal: ({ children }: { children: React.ReactNode }) => children,
-    })),
-);
-
 const creator = {
     id: 'user-1',
     email: 'alice@example.com',
@@ -47,16 +40,17 @@ const group = {
     recentActivities: { items: [], nextCursor: null },
 } satisfies Group;
 
-test('opens group editing from a pencil action', () => {
+test('#1015 the cover holds the group heading; back and edit are the TopBar controls', () => {
     const { container } = render(
         <MemoryRouter>
             <GroupCoverSection group={group} isLoading={false} />
         </MemoryRouter>,
     );
 
-    expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
-    expect(container.querySelector('svg.lucide-pencil')).toBeTruthy();
-    expect(container.querySelector('svg.lucide-settings')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Vietnam' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'buttons.back' })).toBeNull();
+    expect(container.querySelector('svg.lucide-pencil')).toBeNull();
 });
 
 test('keeps the group title readable over a cover in the light theme', () => {
@@ -85,7 +79,8 @@ test('keeps group details without member actions inside the hero', () => {
     expect(screen.queryByTestId('group-avatar')).toBeNull();
     expect(screen.queryByRole('button', { name: 'common:buttons.settleUp' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'common:buttons.addExpense' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'buttons.back' })).toBeTruthy();
+    // #1015: back is the on-cover TopBar link, not part of the hero.
+    expect(screen.queryByRole('button', { name: 'buttons.back' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'common:buttons.invitePeople' })).toBeNull();
 });
 

@@ -27,7 +27,7 @@ const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url));
 const APP_SRC = join(PACKAGE_DIR, '../../apps/app/src');
 const SITE_SRC = join(PACKAGE_DIR, '../../apps/site/src');
 const CATEGORY_UI = join(APP_SRC, 'constants/category-ui.ts');
-const SHELL_CONSTANTS = join(APP_SRC, 'components/nav-bars/desktop-sidebar/constants.ts');
+const SHELL_CONSTANTS = join(APP_SRC, 'components/nav-bars/constants.ts');
 // The scale files are in `@radix-ui/themes/tokens/colors`; gray.css locates the directory.
 const RADIX_COLORS_DIR = dirname(
     createRequire(import.meta.url).resolve('@radix-ui/themes/tokens/colors/gray.css'),
@@ -879,7 +879,7 @@ describe('3b. theme.ts constants', () => {
 });
 
 describe('3c. layout and blocks', () => {
-    test('--cp-width-shell equals DESKTOP_SHELL_MAX_WIDTH of the desktop sidebar', () => {
+    test('--cp-width-shell equals DESKTOP_SHELL_MAX_WIDTH of the nav-bars constants', () => {
         const source = read(SHELL_CONSTANTS);
         const sidebar = /DESKTOP_SIDEBAR_WIDTH = '([^']+)'/.exec(source)?.[1];
         const shell = /DESKTOP_SHELL_MAX_WIDTH = `([^`]+)`/.exec(source)?.[1];

@@ -54,6 +54,14 @@ vi.mock('./components', async () => ({
             data-loading={String(isLoading)}
         />
     ),
+    EditGroupAction: (
+        await vi.importActual<typeof import('./components/EditGroupAction')>(
+            './components/EditGroupAction',
+        )
+    ).EditGroupAction,
+    GroupDesktopHeader: ({ group }: { group: Group }) => (
+        <div data-testid="group-desktop-header" data-name={group.name} />
+    ),
     GroupNotFound: (
         await vi.importActual<typeof import('./components/GroupNotFound')>(
             './components/GroupNotFound',
@@ -204,6 +212,32 @@ test('renders the seeded group detail and its activity without a request', () =>
     expect(useUiPrefsStore.getState().lastGroupId).toBe(group.id);
 });
 
+test('#1015 the on-cover TopBar: the back link to Home and the edit action, before the cover', () => {
+    seedDetail(detail);
+
+    renderPage();
+
+    const back = screen.getByRole('link', { name: 'buttons.back' });
+
+    expect(back.getAttribute('href')).toBe('/dashboard');
+    expect(back.getAttribute('data-variant')).toBe('on-media');
+    expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+    expect(
+        back.compareDocumentPosition(screen.getByTestId('group-cover-hero')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // In the page flow right before the cover (sticky, never fixed): an offline banner above the
+    // page pushes bar and cover down together instead of hiding under the bar on a phone.
+    const bar = back.closest('[data-variant="on-cover"]');
+
+    expect(bar?.className).toMatch(/phoneOnly/);
+    expect(bar?.parentElement).toBe(coverWrapper()?.parentElement);
+    // From `sm` the desktop header (Flow-Group-Desktop) sits between them, the cover hidden.
+    expect(bar?.nextElementSibling?.contains(screen.getByTestId('group-desktop-header'))).toBe(
+        true,
+    );
+});
+
 test('shows the listed group while its detail loads, then the detail and its first activity page', async () => {
     const requests: string[] = [];
     server.use(
@@ -241,6 +275,13 @@ test('GRP-017 shows the cover skeleton while an unlisted group loads for the fir
     expect(coverWrapper()?.getAttribute('aria-busy')).toBe('true');
     expect(screen.queryByTestId('group-tabs')).toBeNull();
     expect(screen.queryByText('group:page.notFoundTitle')).toBeNull();
+    // #1015 no desktop header yet, so the bar and its back stay on every width (not phone-only).
+    const bar = screen
+        .getByRole('link', { name: 'buttons.back' })
+        .closest('[data-variant="on-cover"]');
+
+    expect(bar).not.toBeNull();
+    expect(bar?.className ?? '').not.toMatch(/phoneOnly/);
 });
 
 test('GRP-017 a failed first read of an unlisted group shows Retry, not the not-found state', async () => {

@@ -184,10 +184,14 @@
         "soloMode": "Сольный режим"
     },
     "nav": {
-        "dashboard": "Главная",
-        "activity": "Активность",
+        "home": "Главная",
         "friends": "Друзья",
+        "activity": "Активность",
         "settings": "Настройки"
+    },
+    "navigation": {
+        "main": "Основная навигация",
+        "account": "Аккаунт"
     },
     "noDebtsTitle": "Всё рассчитано",
     "noDebtsDescription": "Сейчас нечего рассчитывать.",
@@ -307,5 +311,12 @@
     },
     "combobox": {
         "recent": "Недавние"
+    },
+    "pullToRefresh": {
+        "refreshing": "Обновление"
+    },
+    "refreshError": {
+        "message": "Не удалось обновить страницу. Попробуйте ещё раз.",
+        "retry": "Повторить"
     }
 }

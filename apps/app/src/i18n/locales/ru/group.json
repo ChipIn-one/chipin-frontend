@@ -176,7 +176,11 @@
                 "friends": "Друзья"
             },
             "split": {
-                "title": "Как делить",
+                "title": "Деление",
+                "summary": "{{method}}, {{count}}",
+                "with": "С кем",
+                "withPlaceholder": "Выбрать",
+                "done": "Готово",
                 "method": "Способ деления",
                 "equal": "Поровну",
                 "percent": "Процент",
@@ -233,6 +237,7 @@
             "shareVia": "или поделитесь через"
         },
         "tabs": {
+            "label": "Разделы группы",
             "expenses": "Расходы",
             "balances": "Балансы",
             "members": "Участники",

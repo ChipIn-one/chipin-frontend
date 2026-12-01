@@ -10,9 +10,9 @@ import Avatar from './Avatar.astro';
 // The app's group page on its Balances tab, as Den sees it: the hero device (DeviceScreen.astro)
 // and the screen of each home page situation (PainRows.astro, #1048). A picture, not a UI: plain
 // elements, no links or buttons; the caller puts it in an `inert` frame with a text alternative.
-// The bottom nav is the app's own (apps/app/src/components/nav-bars/constants.ts: chart-pie,
-// chart-bar, users, settings) with the app's labels (packages/i18n-content common nav.*), both
-// checked by tests. Amounts and words come in already formatted.
+// The bottom nav is the app's own (apps/app/src/components/nav-bars/constants.ts, the tab bar
+// order: chart-pie, users, chart-bar, settings) with the app's labels (packages/i18n-content common
+// nav.*), both checked by tests. Amounts and words come in already formatted.
 interface Props {
     locale: SupportedLocale;
     group: string;
@@ -48,9 +48,9 @@ const {
 } = Astro.props;
 const { device } = messages(locale).landing;
 const NAV = [
-    { icon: 'chartPie', label: device.nav.dashboard, current: true },
-    { icon: 'chartBar', label: device.nav.activity, current: false },
+    { icon: 'chartPie', label: device.nav.home, current: true },
     { icon: 'users', label: device.nav.friends, current: false },
+    { icon: 'chartBar', label: device.nav.activity, current: false },
     { icon: 'settings', label: device.nav.settings, current: false },
 ] as const;
 ---

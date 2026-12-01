@@ -1,4 +1,4 @@
-import { Container, Flex } from '@radix-ui/themes';
+import { Container } from '@radix-ui/themes';
 import { LayoutDashboardIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,7 +7,7 @@ import { APP_MODES } from 'store/ui-prefs';
 
 import { Button } from 'basics/buttons';
 import { SoloInDevelopmentEmptyState } from 'basics/empty-states';
-import { DashboardHeader } from 'components/dashboard-summary';
+import { HomeTopBar } from 'components/home-top-bar';
 import { InternalPageColumnsFromSm } from 'components/internal-page-layout';
 
 const SoloPage = () => {
@@ -27,17 +27,11 @@ const SoloPage = () => {
     );
 
     return (
-        <Container size="4" pb={{ initial: '9', sm: '6' }}>
+        <Container size="4" pb="6">
+            <HomeTopBar />
             <InternalPageColumnsFromSm
                 sidePanel={
-                    <Flex direction="column" gap="4">
-                        <DashboardHeader />
-
-                        <SoloInDevelopmentEmptyState
-                            section="summary"
-                            action={goToDashboardAction}
-                        />
-                    </Flex>
+                    <SoloInDevelopmentEmptyState section="summary" action={goToDashboardAction} />
                 }
             >
                 <SoloInDevelopmentEmptyState section="activity" action={goToDashboardAction} />

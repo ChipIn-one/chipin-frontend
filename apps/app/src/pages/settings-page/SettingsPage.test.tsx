@@ -60,7 +60,6 @@ test('does not render unfinished notifications settings', () => {
 
     const sectionTitles = SECTION_TITLES.map(title => screen.getByText(title));
 
-    expect(screen.getByText('Your preferences.')).toBeTruthy();
     expect(screen.queryByText('Notifications')).toBeNull();
     expect(screen.queryByText('Solo Preferences')).toBeNull();
 

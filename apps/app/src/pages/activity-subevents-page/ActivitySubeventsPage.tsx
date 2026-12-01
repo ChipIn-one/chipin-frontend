@@ -1,13 +1,14 @@
-import { Box, Container } from '@radix-ui/themes';
+import { Container } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
 import { ACTIVITY_CATEGORIES } from 'constants/activity';
+import { ROUTES } from 'constants/routes';
 import { getActivityCategory, getActivitySubeventsView } from 'helpers/activityEvent';
 import { useActivityHistory } from 'hooks/useActivityHistory';
 
+import { TopBar } from 'basics/top-bar';
 import { InternalPageColumnsFromSm } from 'components/internal-page-layout';
-import { PageBreadcrumb } from 'components/page-breadcrumb';
 
 import {
     ActivitySubeventsDetails,
@@ -22,7 +23,7 @@ const ActivitySubeventsPage = () => {
     const activityView = getActivitySubeventsView(history.parent, history.events);
     const activityCategory = getActivityCategory(activityView?.originalEvent);
     // Before the chain is known (loading, offline or failed with nothing cached) the title is generic.
-    const getBreadcrumbTitle = () => {
+    const getTitle = () => {
         if (!activityView) {
             return t('subeventsTitle');
         }
@@ -32,10 +33,9 @@ const ActivitySubeventsPage = () => {
     };
 
     return (
-        <Container size="4" pb={{ initial: '9', sm: '6' }}>
-            <Box mb="2">
-                <PageBreadcrumb title={getBreadcrumbTitle()} />
-            </Box>
+        <Container size="4" pb="6">
+            {/* A pushed page: back to Activity, always shown (#1015). */}
+            <TopBar variant="compact" title={getTitle()} backTo={ROUTES.ACTIVITY} />
 
             <InternalPageColumnsFromSm
                 sidePanel={
@@ -62,4 +62,4 @@ const ActivitySubeventsPage = () => {
     );
 };
 
-export default ActivitySubeventsPage;
+export { ActivitySubeventsPage };

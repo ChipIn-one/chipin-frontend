@@ -80,9 +80,9 @@
         "memberPaid": "{{name}} заплатил {{amount}}",
         "spentTotal": "Потрачено {{amount}}",
         "nav": {
-            "dashboard": "Главная",
-            "activity": "Активность",
+            "home": "Главная",
             "friends": "Друзья",
+            "activity": "Активность",
             "settings": "Настройки"
         }
     },

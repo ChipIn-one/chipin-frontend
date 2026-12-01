@@ -80,9 +80,9 @@
         "memberPaid": "{{name}} paid {{amount}}",
         "spentTotal": "Spent {{amount}}",
         "nav": {
-            "dashboard": "Dashboard",
-            "activity": "Activity",
+            "home": "Home",
             "friends": "Friends",
+            "activity": "Activity",
             "settings": "Settings"
         }
     },
