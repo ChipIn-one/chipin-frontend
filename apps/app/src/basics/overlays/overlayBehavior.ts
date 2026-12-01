@@ -110,7 +110,8 @@ const SWIPE_MIN_PX = 80;
 
 /**
  * Swipe down on the grabber or header dismisses a phone sheet. The drag offset reaches the CSS as
- * the local `--_drag-y`; a short drag snaps back. Off from `sm` (a dialog) and while `disabled`.
+ * the local `--_drag-y`; a short drag snaps back, a long one closes the sheet from its drag offset.
+ * Off from `sm` (a dialog) and while `disabled`.
  */
 const useSwipeToDismiss = (
     panelRef: RefObject<HTMLElement | null>,
@@ -156,11 +157,23 @@ const useSwipeToDismiss = (
             return;
         }
         const offset = dragOffset(event);
-        const height = panelRef.current?.getBoundingClientRect().height ?? 0;
-        reset();
-        if (offset > Math.max(SWIPE_MIN_PX, height * SWIPE_DISMISS_SHARE)) {
-            onDismiss();
+        const panel = panelRef.current;
+        const height = panel?.getBoundingClientRect().height ?? 0;
+        if (offset <= Math.max(SWIPE_MIN_PX, height * SWIPE_DISMISS_SHARE)) {
+            reset();
+            return;
         }
+        // The offset stays: `slide-down-out` has no `from`, so the exit starts where the finger
+        // let go, with no snap back first (#1103). The panel unmounts after the exit, so a reopen
+        // starts at rest. When the sheet stays open (the discard question, busy), it snaps back on
+        // the next frame.
+        startY.current = null;
+        onDismiss();
+        requestAnimationFrame(() => {
+            if (panel?.isConnected && panel.dataset.state !== 'closed') {
+                reset();
+            }
+        });
     };
 
     return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel: reset };
