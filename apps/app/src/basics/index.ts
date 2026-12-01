@@ -1,7 +1,6 @@
 import { AmountInput } from './AmountInput';
 import BackgroundBox from './BackgroundBox';
 import { LedgerScopeBadge } from './badges';
-import { BackButton } from './buttons';
 import { ChipInLoader } from './ChipInLoader';
 import {
     EmptyState,
@@ -20,7 +19,6 @@ import { RelativeTime } from './RelativeTime';
 export {
     Amount,
     AmountInput,
-    BackButton,
     BackgroundBox,
     ChipInLoader,
     EmptyState,

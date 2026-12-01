@@ -178,6 +178,8 @@ const activityOf = (
     isNextPageLoading: false,
     isNextPageError: false,
     loadMore,
+    refresh: () => Promise.resolve(),
+    hasRefreshError: false,
     ...overrides,
 });
 
@@ -195,6 +197,7 @@ const renderTabs = (
             group={toTestGroup(target)}
             isGroupDataLoading={isGroupDataLoading}
             activity={activityOf(target, overrides)}
+            onRefresh={() => Promise.resolve()}
         />,
     );
 
@@ -226,6 +229,21 @@ test('renders member actions on the left and settle up on the right before tabs'
             name: 'common:buttons.invitePeople',
         }),
     ).toBeTruthy();
+});
+
+test('#1015 the sections are DS underline tabs in one named tab list', () => {
+    renderTabs(group);
+
+    const tabList = screen.getByRole('tablist', { name: 'page.tabs.label' });
+
+    expect(
+        within(tabList)
+            .getAllByRole('tab')
+            .map(tab => tab.textContent),
+    ).toEqual(['page.tabs.expenses', 'page.tabs.balances', 'page.tabs.settings']);
+    expect(
+        screen.getByRole('tab', { name: 'page.tabs.expenses' }).getAttribute('aria-selected'),
+    ).toBe('true');
 });
 
 test('starts the existing invite flow from the member action button', () => {
@@ -368,4 +386,30 @@ test('keeps the full skeleton for initial group loading', () => {
     renderTabs(group, { isGroupDataLoading: true });
 
     expect(screen.getByTestId('activity-skeleton')).not.toBeNull();
+});
+
+test('#1015 a failed refresh with the expenses shown: a Retry line that reads the group again', async () => {
+    const user = userEvent.setup();
+    const onRefresh = vi.fn(() => Promise.resolve());
+
+    render(
+        <GroupTabsContent
+            group={toTestGroup(group)}
+            isGroupDataLoading={false}
+            activity={activityOf(group)}
+            onRefresh={onRefresh}
+            hasRefreshError
+        />,
+    );
+
+    const alert = screen.getByRole('alert');
+
+    await user.click(within(alert).getByRole('button', { name: 'refreshError.retry' }));
+    expect(onRefresh).toHaveBeenCalledOnce();
+});
+
+test('#1015 no Retry line while the refresh is fine', () => {
+    renderTabs(group);
+
+    expect(screen.queryByRole('alert')).toBeNull();
 });

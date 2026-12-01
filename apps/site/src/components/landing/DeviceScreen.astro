@@ -8,8 +8,8 @@ import Avatar from './Avatar.astro';
 // The app's group page in the hero device (viewer Den; a 4-way split of 400.00 EUR: Den +140,
 // Michał 0, Aleh -40, superkeka -100). A picture, not a UI: plain elements, no links or buttons,
 // and its frame is `inert` with a text alternative (Hero.astro). The bottom nav is the app's own
-// (apps/app/src/components/nav-bars/constants.ts: chart-pie, chart-bar, users, settings) with the
-// app's labels (packages/i18n-content common nav.*), both checked by tests.
+// (apps/app/src/components/nav-bars/constants.ts, the tab bar order: chart-pie, users, chart-bar,
+// settings) with the app's labels (packages/i18n-content common nav.*), both checked by tests.
 interface Props {
     locale: SupportedLocale;
 }
@@ -17,9 +17,9 @@ interface Props {
 const { locale } = Astro.props;
 const { device } = messages(locale).landing;
 const NAV = [
-    { icon: 'chartPie', label: device.nav.dashboard, current: true },
-    { icon: 'chartBar', label: device.nav.activity, current: false },
+    { icon: 'chartPie', label: device.nav.home, current: true },
     { icon: 'users', label: device.nav.friends, current: false },
+    { icon: 'chartBar', label: device.nav.activity, current: false },
     { icon: 'settings', label: device.nav.settings, current: false },
 ] as const;
 ---

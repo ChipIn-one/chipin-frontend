@@ -233,6 +233,7 @@
             "shareVia": "or share via"
         },
         "tabs": {
+            "label": "Group sections",
             "expenses": "Expenses",
             "balances": "Balances",
             "members": "Members",

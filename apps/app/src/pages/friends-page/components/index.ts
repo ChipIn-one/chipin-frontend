@@ -4,9 +4,9 @@ import { FriendInviteEmptyState } from './FriendInviteEmptyState';
 import { FriendListItem } from './FriendListItem';
 import { FriendsCurrencyFilter } from './FriendsCurrencyFilter';
 import { FriendsList } from './FriendsList';
-import FriendsPageHeader from './FriendsPageHeader';
 import { FriendsSearchBar } from './FriendsSearchBar';
 import { FriendsSidebar } from './FriendsSidebar';
+import { FriendsTopBar } from './FriendsTopBar';
 import { SettledUpCard } from './SettledUpCard';
 
 export {
@@ -16,8 +16,8 @@ export {
     FriendListItem,
     FriendsCurrencyFilter,
     FriendsList,
-    FriendsPageHeader,
     FriendsSearchBar,
     FriendsSidebar,
+    FriendsTopBar,
     SettledUpCard,
 };

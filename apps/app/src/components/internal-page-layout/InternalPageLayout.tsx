@@ -4,8 +4,7 @@ import { useLocation } from 'react-router-dom';
 
 import { useAddExpenseAvailability } from 'hooks/useAddExpenseAvailability';
 
-import { AddExpenseButton } from 'components/AddExpenseButton';
-import { DESKTOP_SHELL_MAX_WIDTH, DesktopSidebar, MobileNavBar } from 'components/nav-bars';
+import { AppSidebar, AppTabBar, DESKTOP_SHELL_MAX_WIDTH } from 'components/nav-bars';
 import { OfflineBanner } from 'components/offline-banner';
 
 import styles from './InternalPageLayout.module.css';
@@ -30,7 +29,7 @@ const InternalPageLayout = ({ children, outbox }: Props) => {
                 py={{ lg: '4' }}
             >
                 <Flex gap={{ lg: '6' }}>
-                    <DesktopSidebar />
+                    <AppSidebar />
 
                     <Box
                         className={styles.content}
@@ -40,13 +39,12 @@ const InternalPageLayout = ({ children, outbox }: Props) => {
                     >
                         <OfflineBanner />
                         {outbox}
-                        <AddExpenseButton type="desktop" />
                         {children}
                     </Box>
                 </Flex>
             </Box>
 
-            <MobileNavBar />
+            <AppTabBar />
         </>
     );
 };

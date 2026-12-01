@@ -2,11 +2,6 @@ import { matchPath } from 'react-router-dom';
 
 import { ROUTES } from 'constants/routes';
 
-// The pages with a breadcrumb back to their parent page.
-const BREADCRUMB_PARENTS = [
-    { path: `${ROUTES.ACTIVITY}/:parentActivityId`, parentPath: ROUTES.ACTIVITY },
-] as const;
-
 const getPreferredModeRoute = (isSoloModeByDefault: boolean): string =>
     isSoloModeByDefault ? ROUTES.SOLO : ROUTES.DASHBOARD;
 
@@ -41,14 +36,7 @@ const getHasDesktopSidebar = (pathname: string): boolean => {
     );
 };
 
-const getBreadcrumbParentPath = (pathname: string): string | null => {
-    const match = BREADCRUMB_PARENTS.find(({ path }) => matchPath({ path, end: true }, pathname));
-
-    return match?.parentPath ?? null;
-};
-
 export {
-    getBreadcrumbParentPath,
     getHasDesktopSidebar,
     getIsInviteJoinRoute,
     getPreferredModeRoute,

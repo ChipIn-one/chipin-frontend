@@ -1,8 +1,16 @@
-/* Below `sm` the cover bleeds to the screen edges (constants/breakpoints `belowSm`). */
+/* Below `sm` the cover bleeds to the screen edges and starts at the top (constants/breakpoints
+   `belowSm`); its TopBar is pinned over it. */
 @media (max-width: 767px) {
     .cover {
-        margin-top: calc(-1 * var(--cp-space-4));
         margin-right: calc(-1 * var(--cp-space-4));
         margin-left: calc(-1 * var(--cp-space-4));
+    }
+}
+
+/* From `sm` the desktop header replaces the cover and its on-cover TopBar (Flow-Group-Desktop);
+   doubled to beat the TopBar's `display: flex`. */
+@media (min-width: 768px) {
+    .phoneOnly.phoneOnly {
+        display: none;
     }
 }

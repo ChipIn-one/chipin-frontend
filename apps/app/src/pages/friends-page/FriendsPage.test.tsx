@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -22,6 +22,7 @@ const RETRY_LABEL = 'retry';
 // The list as its props: the page's job is the view and the loading / empty state.
 vi.mock('./components', () => ({
     FriendsSidebar: () => null,
+    FriendsTopBar: () => null,
     FriendsList: (props: {
         currencyGroups: readonly FriendCurrencyGroup[];
         isEmpty: boolean;
@@ -159,4 +160,39 @@ test('USR-013 cached friends with a failed refetch keep the list', async () => {
     });
     expect(requests.count).toBeGreaterThan(0);
     expect(screen.getByRole('status').textContent).toBe('USD:5');
+    // #1015: the failed refresh is visible: a Retry line above the kept list.
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const count = requests.count;
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => {
+        expect(requests.count).toBeGreaterThan(count);
+    });
+});
+
+test('#1015 pull to refresh at the top refetches the friends from the server', async () => {
+    const requests = { count: 0 };
+
+    seedKnownUsers([createKnownUser('friend-1', [['USD', 5n]])]);
+    server.use(
+        http.get('*/users/known-users', () => {
+            requests.count += 1;
+            return HttpResponse.json({ friends: [] });
+        }),
+    );
+
+    render(<FriendsPage />);
+    const list = screen.getByRole('status');
+
+    fireEvent.touchStart(list, { touches: [{ clientY: 100 }] });
+    fireEvent.touchMove(list, { touches: [{ clientY: 300 }] });
+    fireEvent.touchEnd(list, { touches: [] });
+
+    await waitFor(() => {
+        expect(requests.count).toBe(1);
+    });
+    // The server's answer replaces the shown list; nothing is patched locally.
+    await waitFor(() => {
+        expect(screen.getByRole('status').textContent).toBe('empty');
+    });
 });

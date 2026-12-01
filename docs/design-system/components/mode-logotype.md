@@ -137,7 +137,9 @@ dark; regenerate a PNG with the sharp one-liner in the SVG's first comment):
 
 ## When to use
 
-- The app header and the desktop sidebar (today: `Header`, `DesktopSidebar`).
+- The app header of the pages without the app shell (`Header`: signed out, the join pages, not
+  found). The desktop sidebar shows the wide brand lockup B instead (`BrandLockup`, see
+  [Sidebar](sidebar.md), #1015).
 - **App bar rule:** the top-left of the app bar always shows the lockup (mark + wordmark), at
   every width; never the bare mark. This replaces the #971 rule "below `sm` only the name hides".
 - The site (`apps/site`) does not need the mode: it uses `@chipin/tokens/assets/logo.svg` (header,

@@ -1,0 +1,17 @@
+/* Flow-Group-Desktop "k-dhdr": one row, 16 apart, at least 56 high. */
+.root {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-4);
+    min-height: var(--cp-bar-height);
+    margin-bottom: var(--cp-space-5);
+}
+
+.title {
+    margin: 0;
+    overflow: hidden;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-title-1);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

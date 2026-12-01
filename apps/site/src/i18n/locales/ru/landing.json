@@ -73,9 +73,9 @@
         "trainMeta": "Aleh заплатил 60,00 EUR",
         "amount15": "15,00 EUR",
         "nav": {
-            "dashboard": "Главная",
-            "activity": "Активность",
+            "home": "Главная",
             "friends": "Друзья",
+            "activity": "Активность",
             "settings": "Настройки"
         }
     },

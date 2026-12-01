@@ -56,7 +56,7 @@ test('opens the Group route when an authenticated user clicks the logo', () => {
     const interaction = userEvent.setup();
 
     render(
-        <MemoryRouter initialEntries={['/settings']}>
+        <MemoryRouter initialEntries={['/not-found']}>
             <Theme>
                 <Header />
                 <LocationPath />
@@ -75,7 +75,7 @@ test('opens the Group route for a user with stale Solo state', () => {
     saveLocalUser({ role: 'USER', settings });
 
     render(
-        <MemoryRouter initialEntries={['/settings']}>
+        <MemoryRouter initialEntries={['/not-found']}>
             <Theme>
                 <Header />
                 <LocationPath />
@@ -83,10 +83,11 @@ test('opens the Group route for a user with stale Solo state', () => {
         </MemoryRouter>,
     );
 
+    expect(screen.getByText('Group')).toBeTruthy();
+    expect(screen.queryByText('Solo')).toBeNull();
+
     return interaction.click(screen.getByRole('link', { name: PROJECT_NAME })).then(() => {
         expect(screen.getByLabelText('Current route').textContent).toBe('/dashboard');
-        expect(screen.getByText('Group')).toBeTruthy();
-        expect(screen.queryByText('Solo')).toBeNull();
     });
 });
 
@@ -100,7 +101,7 @@ test('opens the Group route when the logo is clicked from another page with stal
     });
 
     render(
-        <MemoryRouter initialEntries={['/settings']}>
+        <MemoryRouter initialEntries={['/not-found']}>
             <Theme>
                 <Header />
                 <LocationPath />
@@ -144,18 +145,22 @@ test('hides the dev menu after authentication ends even with a cached admin role
     expect(screen.queryByRole('button', { name: i18n.t('header.devMenu') })).toBeNull();
 });
 
-test('does not show a separate authenticated avatar shortcut in the global header', () => {
-    render(
-        <MemoryRouter initialEntries={['/dashboard']}>
-            <Theme>
-                <Header />
-            </Theme>
-        </MemoryRouter>,
-    );
+// #1015: signed in, the app pages have their own TopBar, tab bar and sidebar: no global header.
+test.each(['/dashboard', '/settings', '/group/group-1', '/activity/activity-1'])(
+    'renders no header signed in on the app page %s',
+    path => {
+        render(
+            <MemoryRouter initialEntries={[path]}>
+                <Theme>
+                    <Header />
+                </Theme>
+            </MemoryRouter>,
+        );
 
-    // Brand link and the four normal navigation items, without an extra avatar link.
-    expect(screen.getAllByRole('link')).toHaveLength(5);
-});
+        expect(screen.queryByRole('link', { name: PROJECT_NAME })).toBeNull();
+        expect(screen.queryAllByRole('link')).toHaveLength(0);
+    },
+);
 
 // 04-2g: signed out the logo leads to the site origin (tests run on localhost, the development
 // environment); 04-5b: the app serves no public page of its own.
@@ -217,7 +222,7 @@ test('signed out off the sign-in page the header sign-in opens the auth modal', 
 test.each([
     ['/group/join/AbCdEfGhIjKlMnOpQrStUvWxYz012345', false],
     ['/friends/join/AbCdEfGhIjKlMnOpQrStUvWxYz012345', false],
-    ['/settings', true],
+    ['/not-found', true],
 ])('#971 signed in on %s the header hides below sm: %s', (path, isHiddenOnPhone) => {
     saveLocalUser({ role: 'USER', settings });
 

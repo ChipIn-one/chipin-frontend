@@ -46,29 +46,19 @@ test('renders the preserved Solo dashboard layout without release mode controls'
     expect(screen.queryByRole('button', { name: 'Create' })).toBeNull();
 });
 
-test('uses the shared profile shortcut to open Settings from Solo', () => {
-    const interaction = userEvent.setup();
+test('#1015 the Solo home page has the Home TopBar heading', () => {
     useUiPrefsStore.setState({ appMode: APP_MODES.SOLO });
     saveLocalUser({ role: 'ADMIN', settings });
-
-    const CurrentRoute = () => {
-        const location = useLocation();
-
-        return <output aria-label="Current route">{location.pathname}</output>;
-    };
 
     render(
         <MemoryRouter initialEntries={['/solo']}>
             <Theme>
                 <SoloPage />
-                <CurrentRoute />
             </Theme>
         </MemoryRouter>,
     );
 
-    return interaction.click(screen.getByRole('link', { name: 'Open settings' })).then(() => {
-        expect(screen.getByLabelText('Current route').textContent).toBe('/settings');
-    });
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeTruthy();
 });
 
 test('DSH-016: each Solo placeholder offers Go to dashboard, which switches to group mode', () => {

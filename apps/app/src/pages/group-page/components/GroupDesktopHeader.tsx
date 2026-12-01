@@ -1,0 +1,73 @@
+import { PROP_COLOR } from '@chipin/tokens/theme';
+import { Flex, Text } from '@radix-ui/themes';
+import { UserPlusIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
+import { ROUTES } from 'constants/routes';
+import type { Group } from 'entities/groups';
+import { useGroupInvite } from 'hooks/pwaHooks';
+
+import { Avatar, AvatarStack } from 'basics/avatar';
+import { IconButton } from 'basics/buttons';
+import { BackLink } from 'basics/top-bar';
+import { AddExpenseButton } from 'components/AddExpenseButton';
+import { SettleUpModal } from 'components/modals/settle-up-modal';
+
+import { EditGroupAction } from './EditGroupAction';
+
+import styles from './GroupDesktopHeader.module.css';
+
+interface Props {
+    group: Group;
+}
+
+/**
+ * The group page header from `sm` (#1015, Flow-Group-Desktop board): back, the group avatar 64,
+ * the title-1 heading with the member stack and count, Settle up (secondary), Add expense (the
+ * page primary: no FAB on desktop), invite and edit icon buttons. The phone has the cover with its
+ * on-cover TopBar instead.
+ */
+const GroupDesktopHeader = ({ group }: Props) => {
+    const { t } = useTranslation(['group', 'common', 'dashboard']);
+    const invite = useGroupInvite(group);
+    const members = group.members.map(member => member.user);
+
+    const onInvitePeople = (): Promise<void> =>
+        invite.isNativeShareSupported ? invite.onShare() : invite.onCopyLink();
+
+    return (
+        <div className={styles.root}>
+            <BackLink to={ROUTES.DASHBOARD} />
+            <Avatar
+                kind="group"
+                size={64}
+                name={group.name}
+                src={group.coverUrl}
+                seed={group.id}
+                decorative
+            />
+            <Flex direction="column" gap="1" minWidth="0" flexGrow="1">
+                <h1 className={styles.title}>{group.name}</h1>
+                <Flex align="center" gap="2">
+                    <AvatarStack people={members} max={4} />
+                    <Text size="1" color={PROP_COLOR.neutral}>
+                        {t('dashboard:groupsCard.members', { count: members.length })}
+                    </Text>
+                </Flex>
+            </Flex>
+            <Flex align="center" gap="2" flexShrink="0" wrap="wrap" justify="end">
+                <SettleUpModal source="group" group={group} />
+                <AddExpenseButton type="desktop" />
+                <IconButton
+                    aria-label={t('common:buttons.invitePeople')}
+                    onClick={() => void onInvitePeople()}
+                >
+                    <UserPlusIcon />
+                </IconButton>
+                <EditGroupAction group={group} variant="ghost" />
+            </Flex>
+        </div>
+    );
+};
+
+export { GroupDesktopHeader };

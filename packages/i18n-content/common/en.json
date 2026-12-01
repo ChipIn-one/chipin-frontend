@@ -182,10 +182,14 @@
         "soloMode": "Solo mode"
     },
     "nav": {
-        "dashboard": "Dashboard",
-        "activity": "Activity",
+        "home": "Home",
         "friends": "Friends",
+        "activity": "Activity",
         "settings": "Settings"
+    },
+    "navigation": {
+        "main": "Main",
+        "account": "Account"
     },
     "noDebtsTitle": "All settled",
     "noDebtsDescription": "Nothing to settle right now.",
@@ -295,5 +299,12 @@
     },
     "combobox": {
         "recent": "Recent"
+    },
+    "pullToRefresh": {
+        "refreshing": "Refreshing"
+    },
+    "refreshError": {
+        "message": "We couldn't refresh this page. Try again.",
+        "retry": "Retry"
     }
 }

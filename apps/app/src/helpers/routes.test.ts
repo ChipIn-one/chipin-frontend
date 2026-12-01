@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest';
 
 import {
-    getBreadcrumbParentPath,
     getHasDesktopSidebar,
     getIsInviteJoinRoute,
     getPreferredModeRoute,
@@ -52,14 +51,4 @@ test.each([
     ['/dashboard', false],
 ] as const)('#971 recognises the invite join route for %s', (pathname, expected) => {
     expect(getIsInviteJoinRoute(pathname)).toBe(expected);
-});
-
-test.each([
-    ['/activity/activity-1', '/activity'],
-    ['/activity/activity-1/details', null],
-    ['/activity', null],
-    ['/group/group-1', null],
-    ['/settings', null],
-] as const)('resolves the configured breadcrumb parent for %s', (pathname, expected) => {
-    expect(getBreadcrumbParentPath(pathname)).toBe(expected);
 });

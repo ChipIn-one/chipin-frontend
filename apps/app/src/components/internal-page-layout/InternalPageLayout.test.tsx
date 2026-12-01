@@ -8,11 +8,8 @@ const availability = vi.hoisted(() => ({ isVisible: false }));
 
 vi.mock('components/nav-bars', () => ({
     DESKTOP_SHELL_MAX_WIDTH: '1200px',
-    DesktopSidebar: () => <aside aria-label="Desktop navigation" />,
-    MobileNavBar: () => <nav aria-label="Mobile navigation" />,
-}));
-vi.mock('components/AddExpenseButton', () => ({
-    AddExpenseButton: () => null,
+    AppSidebar: () => <aside aria-label="Desktop navigation" />,
+    AppTabBar: () => <nav aria-label="Mobile navigation" />,
 }));
 vi.mock('hooks/useAddExpenseAvailability', () => ({
     useAddExpenseAvailability: () => ({ isSoloMode: false, isVisible: availability.isVisible }),

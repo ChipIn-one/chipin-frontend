@@ -73,9 +73,9 @@
         "trainMeta": "Aleh paid 60.00 EUR",
         "amount15": "15.00 EUR",
         "nav": {
-            "dashboard": "Dashboard",
-            "activity": "Activity",
+            "home": "Home",
             "friends": "Friends",
+            "activity": "Activity",
             "settings": "Settings"
         }
     },

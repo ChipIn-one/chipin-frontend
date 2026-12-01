@@ -1,6 +1,4 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Flex, Skeleton, Text } from '@radix-ui/themes';
-import { ChartBarIcon } from 'lucide-react';
+import { Skeleton } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { FilterChip, FilterChipGroup } from 'basics/filter-chip';
@@ -13,6 +11,7 @@ interface Props {
     onFilterChange: (filter: ActivityFilter) => void;
 }
 
+/** The activity type filter; the page title is the Activity TopBar (#1015). */
 const ActivityHeader = ({ isLoading, activeFilter, onFilterChange }: Props) => {
     const { t } = useTranslation('activity');
 
@@ -23,43 +22,19 @@ const ActivityHeader = ({ isLoading, activeFilter, onFilterChange }: Props) => {
     ];
 
     return (
-        <Box>
-            <Flex align="center" gap="4">
-                <Skeleton loading={isLoading}>
-                    <Avatar
-                        size={{ initial: '4', sm: '5' }}
-                        color={PROP_COLOR.neutral}
-                        fallback={<ChartBarIcon size={32} />}
-                    />
-                </Skeleton>
-
-                <Flex direction="column">
-                    <Text size="4" weight="medium" mb="1">
-                        <Skeleton loading={isLoading}>{t('title')}</Skeleton>
-                    </Text>
-
-                    <Text size="2" color={PROP_COLOR.neutral}>
-                        <Skeleton loading={isLoading}>{t('subtitle')}</Skeleton>
-                    </Text>
-                </Flex>
-            </Flex>
-
-            <Box mt="3">
-                <Skeleton loading={isLoading}>
-                    <FilterChipGroup label={t('filtersLabel')}>
-                        {filterItems.map(item => (
-                            <FilterChip
-                                key={item.value}
-                                selected={activeFilter === item.value}
-                                onClick={() => onFilterChange(item.value)}
-                            >
-                                {item.label}
-                            </FilterChip>
-                        ))}
-                    </FilterChipGroup>
-                </Skeleton>
-            </Box>
-        </Box>
+        <Skeleton loading={isLoading}>
+            <FilterChipGroup label={t('filtersLabel')}>
+                {filterItems.map(item => (
+                    <FilterChip
+                        key={item.value}
+                        selected={activeFilter === item.value}
+                        onClick={() => onFilterChange(item.value)}
+                    >
+                        {item.label}
+                    </FilterChip>
+                ))}
+            </FilterChipGroup>
+        </Skeleton>
     );
 };
 
