@@ -9,8 +9,11 @@ import { FullScreenTask } from 'basics/overlays';
 import { CreateGroupForm, UpdateGroupForm } from './components';
 
 type Props = {
-    /** The trigger; omitted when the modal is controlled (opened from a menu item). */
+    /** The trigger; omitted when the modal is controlled (opened from a menu item) or opens only
+     * by `defaultOpen`. */
     children?: React.ReactNode;
+    /** Open on mount (AUTH-080: Create group from the sign-in intent), then as usual. */
+    defaultOpen?: boolean;
     /** Controlled open state (#1098: the group actions menu opens Edit group). */
     isOpened?: boolean;
     onOpenChange?: (isOpen: boolean) => void;
@@ -23,6 +26,7 @@ type Props = {
  */
 const CreateUpdateGroupModal = ({
     children,
+    defaultOpen = false,
     isOpened,
     onOpenChange: onOpenChangeProp,
     ...target
@@ -30,7 +34,7 @@ const CreateUpdateGroupModal = ({
     const { t } = useTranslation('group');
     const isCreateMode = target.type === 'create';
     const isSaving = useIsGroupFormSaving();
-    const [isModalOpenedInternal, setIsModalOpenedInternal] = useState(false);
+    const [isModalOpenedInternal, setIsModalOpenedInternal] = useState(defaultOpen);
     const isModalOpened = isOpened ?? isModalOpenedInternal;
     const setIsModalOpened = (isOpen: boolean) => {
         setIsModalOpenedInternal(isOpen);

@@ -1,8 +1,9 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Container, Flex, Spinner, Text } from '@radix-ui/themes';
 import { ChevronsDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { loadedActivityPreviews, useSelfActivityPreviewsQuery } from 'entities/activity';
@@ -11,10 +12,12 @@ import { useDashboardBalancesQuery } from 'entities/dashboard';
 import type { Group } from 'entities/groups';
 import { ActivityEventsList } from 'features/activity';
 import { getActivityPreviewEvents } from 'helpers/activityEvent';
+import { resolveSignInIntent, SIGN_IN_NEXT_PARAM } from 'helpers/url';
 import { useGroupsList } from 'hooks/useGroupsList';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { useKnownUsers } from 'hooks/useKnownUsers';
 import { usePullToRefresh } from 'hooks/usePullToRefresh';
+import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useSelfUserState } from 'hooks/useSelfUser';
 
 import { Button } from 'basics/buttons';
@@ -62,6 +65,36 @@ const DashboardPage = () => {
     const selfUser = useSelfUserState();
     const addExpenseAction = useEmptyStateAddExpenseAction();
     const currentUser = selfUser.user;
+    const [searchParams, setSearchParams] = useSearchParams();
+    const isCreateGroupIntent =
+        resolveSignInIntent(searchParams.get(SIGN_IN_NEXT_PARAM)) === 'create-group';
+    const isCreateGroupBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupCreate);
+    const { key: locationKey } = useLocation();
+    // The history entry that last opened Create group from the intent (a new arrival reopens it).
+    const [createGroupIntentKey, setCreateGroupIntentKey] = useState<string | null>(null);
+
+    // AUTH-080: `?next=create-group` (the sign-in intent) opens Create group once per arrival.
+    // Opened while rendering (idempotent, StrictMode-safe); offline (online-only action) it opens
+    // nothing.
+    if (isCreateGroupIntent && createGroupIntentKey !== locationKey && !isCreateGroupBlocked) {
+        setCreateGroupIntentKey(locationKey);
+    }
+
+    // The intent is used once: removed from the address (replace), so Back and reload do not
+    // reopen it; other parameters stay. An unknown `next` is left alone.
+    useEffect(() => {
+        if (!isCreateGroupIntent) {
+            return;
+        }
+        setSearchParams(
+            current => {
+                const params = new URLSearchParams(current);
+                params.delete(SIGN_IN_NEXT_PARAM);
+                return params;
+            },
+            { replace: true },
+        );
+    }, [isCreateGroupIntent, setSearchParams]);
 
     const activityItems = useMemo(
         () => loadedActivityPreviews(activityQuery.data),
@@ -194,6 +227,9 @@ const DashboardPage = () => {
     return (
         <Container size="4" pb="6">
             <HomeTopBar />
+            {createGroupIntentKey !== null && (
+                <CreateUpdateGroupModal key={createGroupIntentKey} type="create" defaultOpen />
+            )}
             <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
                 <InternalPageColumnsFromSm sidePanel={sidePanel}>
                     {hasNonBlockingRefreshError &&

@@ -1108,3 +1108,21 @@ test('DSH-021 controlled: Edit group opens from isOpened; the close control call
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });
+
+test('AUTH-080 defaultOpen opens New group without a trigger; the close control closes it', async () => {
+    const interaction = userEvent.setup();
+
+    render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+            <CreateUpdateGroupModal type="create" defaultOpen />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'modal.titleCreate' })).toBeTruthy();
+
+    await interaction.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+});

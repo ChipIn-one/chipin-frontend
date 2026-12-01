@@ -24,11 +24,12 @@ on:
       - apps/app/e2e/support/config.ts
       - scripts/e2e-sw-resolve-preview.mjs
       - scripts/deployment-environments.mjs
+      - scripts/vercel-ignore-build.mjs
       - .github/workflows/e2e-sw.yml
   workflow_dispatch:
     inputs:
       target:
-        description: Pull request number (its head must be in this repository) or full SHA of a commit on a branch of this repository that has a Vercel Preview (every pull request and master commit gets one); tested with that commit's tests
+        description: Pull request number (its head must be in this repository) or full SHA of a commit on a branch of this repository that has an app Vercel Preview (every master commit has one; on other branches Vercel builds a commit only when it changes an app input since the branch's last successful app deployment or, first, since the merge base with master); tested with that commit's tests
         required: true
         type: string
       preview_url:
@@ -58,6 +59,7 @@ jobs:
       deployments: read
       pull-requests: read
     outputs:
+      skip: ${{ steps.preview.outputs.skip }}
       revision: ${{ steps.preview.outputs.revision }}
       url: ${{ steps.preview.outputs.url }}
     steps:
@@ -73,6 +75,7 @@ jobs:
           sparse-checkout: |
             scripts/e2e-sw-resolve-preview.mjs
             scripts/deployment-environments.mjs
+            scripts/vercel-ignore-build.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       # No npm cache: every workflow of this repository sets package-manager-cache: false.
@@ -84,7 +87,11 @@ jobs:
           package-manager-cache: false
       # Plain Node, no install. Picks the commit (a dispatched pull request must come from this
       # repository, a dispatched SHA must be on one of its branches), waits while Vercel builds and
-      # validates the URL against the e2e allowlist.
+      # validates the URL against the e2e allowlist. For a pull request it first decides with
+      # scripts/vercel-ignore-build.mjs whether the pull request builds an app Preview at all (from
+      # the merge base; the lockfile blobs of a Dependabot change are fetched on demand) and sets
+      # `skip` when it does not. When Vercel skipped the head's app Preview it takes the Preview of
+      # the latest earlier pull request commit with the same app inputs and tests that commit.
       - name: Resolve the commit and its Preview
         id: preview
         timeout-minutes: 17
@@ -100,6 +107,8 @@ jobs:
   e2e-sw:
     name: e2e-sw
     needs: resolve
+    # No app input changed in the pull request, so Vercel built no app Preview to test.
+    if: needs.resolve.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:

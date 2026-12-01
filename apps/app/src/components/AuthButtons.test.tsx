@@ -97,6 +97,48 @@ describe('AUTH-079 normal browser', () => {
     });
 });
 
+describe('AUTH-080 the /login entry left for Google loses the intent', () => {
+    test.each([
+        ['/login?locale=ru&next=create-group', '/login?locale=ru'],
+        [
+            '/login?returnTo=%2Fdashboard%3Fnext%3Dcreate-group&locale=en',
+            '/login?returnTo=%2Fdashboard&locale=en',
+        ],
+    ])('%s is replaced by %s before leaving for Google', async (from, expected) => {
+        window.history.replaceState(null, '', from);
+        const order: string[] = [];
+        const replaceState = vi
+            .spyOn(window.history, 'replaceState')
+            .mockImplementation(() => order.push('replace'));
+        const assign = vi.fn(() => order.push('assign'));
+        vi.stubGlobal('location', { ...window.location, assign });
+        renderAuthButtons();
+
+        await userEvent.setup().click(screen.getByRole('button', { name: GOOGLE }));
+
+        expect(replaceState).toHaveBeenCalledOnce();
+        expect(replaceState.mock.calls[0]?.[2]).toBe(expected);
+        expect(order).toEqual(['replace', 'assign']);
+    });
+
+    test.each([
+        '/login?locale=ru',
+        '/login?returnTo=%2Fgroup%2Fjoin%2Finv-tok',
+        '/groups/1?next=create-group',
+    ])('%s is left as it is', async from => {
+        window.history.replaceState(null, '', from);
+        const replaceState = vi.spyOn(window.history, 'replaceState');
+        const assign = vi.fn();
+        vi.stubGlobal('location', { ...window.location, assign });
+        renderAuthButtons();
+
+        await userEvent.setup().click(screen.getByRole('button', { name: GOOGLE }));
+
+        expect(assign).toHaveBeenCalledOnce();
+        expect(replaceState).not.toHaveBeenCalled();
+    });
+});
+
 describe('AUTH-078 in-app browser actions', () => {
     test('Android app with an intent: primary Open in browser of the current page, secondary Copy link, no Google', () => {
         window.history.replaceState(null, '', INVITE_PATH);

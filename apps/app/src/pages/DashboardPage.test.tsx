@@ -1,9 +1,10 @@
+import { StrictMode } from 'react';
 import { Theme } from '@radix-ui/themes';
 import type { QueryClient } from '@tanstack/react-query';
 import { onlineManager } from '@tanstack/react-query';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { SelfUser } from 'api/chipin.types';
@@ -105,8 +106,16 @@ vi.mock('components/internal-page-layout', () => ({
     ),
 }));
 
+// The trigger as it is; the trigger-less instance opened by `defaultOpen` (AUTH-080) as a dialog.
 vi.mock('components/modals/create-update-group-modal', () => ({
-    CreateUpdateGroupModal: ({ children }: { children: React.ReactNode }) => children,
+    CreateUpdateGroupModal: ({
+        children,
+        defaultOpen,
+    }: {
+        children?: React.ReactNode;
+        defaultOpen?: boolean;
+    }) =>
+        defaultOpen === true ? <div role="dialog" aria-label="Create group" /> : (children ?? null),
 }));
 
 vi.mock('components/skeletons', () => ({
@@ -275,7 +284,30 @@ const resolveDashboardOnboardingData = () => {
     seedGroups();
 };
 
-const renderPage = () => renderWithQueryClient(<DashboardPage />, client);
+const renderPage = () =>
+    renderWithQueryClient(
+        <MemoryRouter>
+            <DashboardPage />
+        </MemoryRouter>,
+        client,
+    );
+
+/** The page at `url` in StrictMode, with its router to read the address. */
+const renderPageAt = (url: string) => {
+    const router = createMemoryRouter([{ path: '/dashboard', element: <DashboardPage /> }], {
+        initialEntries: [url],
+    });
+
+    renderWithQueryClient(
+        <StrictMode>
+            <Theme>
+                <RouterProvider router={router} />
+            </Theme>
+        </StrictMode>,
+        client,
+    );
+    return router;
+};
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -978,4 +1010,94 @@ test('#1015 pull to refresh refetches every Dashboard query from the server', as
             expect(count).toBeGreaterThan(before[index] ?? 0);
         });
     });
+});
+
+test('AUTH-080 /dashboard?next=create-group opens Create group once and removes the intent', async () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend()]);
+
+    const router = renderPageAt('/dashboard?tab=x&next=create-group');
+
+    await waitFor(() => {
+        expect(router.state.location.search).toBe('?tab=x');
+    });
+    expect(screen.getAllByRole('dialog', { name: 'Create group' })).toHaveLength(1);
+    // Replaced, not pushed: Back and reload do not bring the intent back.
+    expect(router.state.historyAction).toBe('REPLACE');
+    // The existing Create group action is unchanged.
+    expect(screen.getByRole('button', { name: 'common:buttons.createGroup' })).toBeTruthy();
+});
+
+test('AUTH-080 a new arrival with the intent on the mounted dashboard opens Create group again', async () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend()]);
+
+    const router = renderPageAt('/dashboard?next=create-group');
+
+    await waitFor(() => {
+        expect(router.state.location.search).toBe('');
+    });
+    const first = screen.getByRole('dialog', { name: 'Create group' });
+
+    await act(() => router.navigate('/dashboard?next=create-group'));
+
+    await waitFor(() => {
+        expect(router.state.location.search).toBe('');
+    });
+    const dialogs = screen.getAllByRole('dialog', { name: 'Create group' });
+    expect(dialogs).toHaveLength(1);
+    // A fresh instance (remounted for the new arrival), not the one opened before.
+    expect(dialogs[0]).not.toBe(first);
+});
+
+test('AUTH-080 the intent opens Create group on the welcome view too', async () => {
+    resolveDashboardOnboardingData();
+
+    const router = renderPageAt('/dashboard?next=create-group');
+
+    await waitFor(() => {
+        expect(router.state.location.search).toBe('');
+    });
+    expect(screen.getAllByRole('dialog', { name: 'Create group' })).toHaveLength(1);
+    expect(screen.getByTestId('dashboard-onboarding')).toBeTruthy();
+});
+
+test.each(['unknown', 'Create-Group', ''])(
+    'AUTH-080 an unknown next %j opens nothing and stays in the address',
+    async value => {
+        resolveDashboardOnboardingData();
+        seedFriends([friend()]);
+
+        const router = renderPageAt(`/dashboard?next=${value}`);
+
+        expect(await screen.findByText('groups.emptyTitle')).toBeTruthy();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(router.state.location.search).toBe(`?next=${value}`);
+    },
+);
+
+test('AUTH-080 offline the intent opens nothing and is removed (Create group is online-only)', async () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend()]);
+    onlineManager.setOnline(false);
+
+    try {
+        const router = renderPageAt('/dashboard?next=create-group');
+
+        await waitFor(() => {
+            expect(router.state.location.search).toBe('');
+        });
+        expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+        onlineManager.setOnline(true);
+    }
+});
+
+test('AUTH-080 without the intent the dashboard opens no Create group', () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend()]);
+
+    renderPage();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
 });
