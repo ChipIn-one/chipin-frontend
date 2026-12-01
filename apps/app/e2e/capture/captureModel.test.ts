@@ -15,11 +15,13 @@ import {
     parseCaptureAttachment,
     parseCaptureDeadline,
     parseCaptureFixture,
+    parseCaptureSelection,
     recipeCoverageProblems,
     resolveCapturePath,
     type RowCaptureResult,
     rowTimeoutMs,
     sanitizeReason,
+    selectedVariants,
     siteJoinRewrite,
     TIME_TEXT_SKIP_SELECTOR,
 } from './captureModel';
@@ -394,6 +396,130 @@ describe('buildCaptureIndex', () => {
             },
         ]);
         expect(index.missing).toHaveLength(10);
+    });
+});
+
+describe('parseCaptureSelection', () => {
+    it('selects everything when the variables are absent or empty', () => {
+        expect(parseCaptureSelection()).toEqual({ screens: null, variants: null });
+        expect(parseCaptureSelection('', ' ')).toEqual({ screens: null, variants: null });
+    });
+
+    it('keeps valid ids and variants once, in order, and ignores invalid tokens', () => {
+        expect(
+            parseCaptureSelection(
+                ' group , modal.add-expense.group,Group,../x,group',
+                'light:390, dark:1440,light:391,sepia:390,light:390',
+            ),
+        ).toEqual({
+            screens: ['group', 'modal.add-expense.group'],
+            variants: [
+                { theme: 'light', width: 390 },
+                { theme: 'dark', width: 1440 },
+            ],
+        });
+    });
+
+    it('selects no row when no screen token is valid', () => {
+        expect(parseCaptureSelection('Bad Id,', 'x')).toEqual({ screens: [], variants: [] });
+    });
+});
+
+describe('selectedVariants', () => {
+    const row = (id: string) => {
+        const screen = manifest.screens.find(candidate => candidate.id === id);
+        if (!screen) {
+            throw new Error(`no row ${id}`);
+        }
+
+        return screen;
+    };
+
+    it('returns every variant of the row without a filter', () => {
+        expect(selectedVariants(manifest, row('login'), null)).toHaveLength(4);
+    });
+
+    it('keeps the filtered variants in the row order', () => {
+        expect(
+            selectedVariants(manifest, row('login'), [
+                { theme: 'dark', width: 1440 },
+                { theme: 'light', width: 390 },
+            ]),
+        ).toEqual([
+            { theme: 'light', width: 390 },
+            { theme: 'dark', width: 1440 },
+        ]);
+    });
+
+    it('returns no variant when the filter names none of the row variants', () => {
+        expect(
+            selectedVariants(manifest, row('login.narrow'), [{ theme: 'light', width: 1440 }]),
+        ).toEqual([]);
+        expect(selectedVariants(manifest, row('login'), [])).toEqual([]);
+    });
+});
+
+describe('buildCaptureIndex with a selection', () => {
+    const indexWith = (
+        results: Map<string, RowCaptureResult>,
+        selection: Parameters<typeof buildCaptureIndex>[0]['selection'],
+    ) =>
+        buildCaptureIndex({
+            manifest,
+            selection,
+            results,
+            recipeIds: ['login', 'login.narrow', 'dashboard', 'ghost'],
+            commit: 'a'.repeat(40),
+            ref: 'master',
+            runId: '123',
+            generatedAt: '2026-11-28T00:00:00.000Z',
+            playwrightVersion: '1.65.1',
+        });
+
+    it('expects only the selected rows and variants', () => {
+        const results = new Map<string, RowCaptureResult>([
+            ['login', { captures: allVariants('login'), error: null }],
+        ]);
+        const index = indexWith(results, {
+            screens: ['login', 'dashboard'],
+            variants: [{ theme: 'light', width: 390 }],
+        });
+
+        expect(index.flows[0]?.screens[0]?.captures).toEqual([
+            { theme: 'light', width: 390, file: 'png/login__light__390.png' },
+        ]);
+        // login.narrow is not selected: no captures, no missing entry. The coverage entry stays.
+        expect(index.ungrouped[0]).toMatchObject({ id: 'login.narrow', captures: [] });
+        expect(index.missing).toEqual([
+            {
+                id: 'dashboard',
+                variant: { theme: 'light', width: 390 },
+                reason: 'the row was not run: the run ended first (global timeout, a cancel or a crash)',
+            },
+            {
+                id: 'ghost',
+                variant: null,
+                reason: 'a recipe for an id that is not a manifest row',
+            },
+        ]);
+    });
+
+    it('expects nothing of a selected row without a selected variant', () => {
+        const index = indexWith(new Map(), {
+            screens: ['login.narrow'],
+            variants: [{ theme: 'light', width: 1440 }],
+        });
+
+        expect(index.missing.filter(entry => entry.id === 'login.narrow')).toEqual([]);
+        expect(index.ungrouped[0]).toMatchObject({ id: 'login.narrow', captures: [] });
+    });
+
+    it('is the full index when the selection is all-null', () => {
+        const results = new Map<string, RowCaptureResult>();
+
+        expect(indexWith(results, { screens: null, variants: null })).toEqual(
+            indexWith(results, undefined),
+        );
     });
 });
 
