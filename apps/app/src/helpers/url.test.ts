@@ -11,6 +11,7 @@ import {
     resolveOAuthReturnTo,
     resolveSignInIntent,
     SIGN_IN_NEXT_PARAM,
+    signInEntryWithoutIntent,
     signInIntentReturnTo,
 } from './url';
 
@@ -255,5 +256,30 @@ describe('the next step of a sign-in', () => {
         expect(resolveOAuthReturnTo(signInIntentReturnTo('create-group'), APP_ORIGIN)).toBe(
             '/dashboard?next=create-group',
         );
+    });
+});
+
+describe('the /login entry left for Google', () => {
+    test.each([
+        ['/login?next=create-group', '/login'],
+        ['/login?locale=ru&next=create-group', '/login?locale=ru'],
+        ['/login?returnTo=%2Fdashboard%3Fnext%3Dcreate-group', '/login?returnTo=%2Fdashboard'],
+        [
+            '/login?returnTo=%2Fdashboard%3Ftab%3Dx%26next%3Dcreate-group&next=create-group',
+            '/login?returnTo=%2Fdashboard%3Ftab%3Dx',
+        ],
+        ['/login?next=unknown', '/login'],
+    ])('AUTH-080 %s loses its intent: %s', (from, expected) => {
+        expect(signInEntryWithoutIntent(from, APP_ORIGIN)).toBe(expected);
+    });
+
+    test.each([
+        '/login',
+        '/login?locale=ru',
+        '/login?returnTo=%2Fgroup%2Fjoin%2Finv-tok',
+        '/dashboard?next=create-group',
+        'https://evil.example/login?next=create-group',
+    ])('AUTH-080 %s is left as it is', from => {
+        expect(signInEntryWithoutIntent(from, APP_ORIGIN)).toBeNull();
     });
 });
