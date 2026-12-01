@@ -1,4 +1,5 @@
 import { type FocusEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Flex, Separator, Text } from '@radix-ui/themes';
 import {
@@ -44,11 +45,10 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
     const [isSettledVisible, setIsSettledVisible] = useState(false);
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
-    const searchContainerRef = useRef<HTMLDivElement>(null);
+    const searchInputRef = useRef<HTMLInputElement>(null);
     const searchButtonRef = useRef<HTMLButtonElement>(null);
     const allFilterButtonRef = useRef<HTMLButtonElement>(null);
     const shouldRestoreSearchButtonFocusRef = useRef(false);
-    const shouldFocusSearchContainerRef = useRef(false);
     const { t } = useTranslation(['dashboard', 'activity']);
     const [nowTimestamp] = useState(() => getUnixTimestampInSec());
     // The list has data, or its first load has settled (a failed one included).
@@ -84,13 +84,6 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
         if (!isSearchOpen && shouldRestoreSearchButtonFocusRef.current) {
             shouldRestoreSearchButtonFocusRef.current = false;
             searchButtonRef.current?.focus();
-        }
-        // The tapped search button unmounts: the focus moves to the search container, not into
-        // its input, so the keyboard opens only when the user taps the field (#1123), and the
-        // focus stays inside the container that closes the search on blur.
-        if (isSearchOpen && shouldFocusSearchContainerRef.current) {
-            shouldFocusSearchContainerRef.current = false;
-            searchContainerRef.current?.focus();
         }
     }, [isSearchOpen]);
 
@@ -139,7 +132,6 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                 <Flex align="center" flexGrow="1" minWidth="0">
                     {isSearchOpen ? (
                         <Box
-                            ref={searchContainerRef}
                             role="search"
                             aria-label={t('groups.searchLabel')}
                             tabIndex={-1}
@@ -150,6 +142,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                             onKeyDown={onSearchKeyDown}
                         >
                             <SearchField
+                                ref={searchInputRef}
                                 value={searchQuery}
                                 onValueChange={setSearchQuery}
                                 placeholder={t('groups.searchPlaceholder')}
@@ -173,8 +166,12 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                                 aria-label={searchButtonLabel}
                                 data-query-active={hasSearchQuery || undefined}
                                 onClick={() => {
-                                    shouldFocusSearchContainerRef.current = true;
-                                    setIsSearchOpen(true);
+                                    // The user's tap opens the search and focuses its input in the
+                                    // same gesture, so the on-screen keyboard opens at once (#1123):
+                                    // iOS Safari opens it only for a focus inside the tap handler,
+                                    // hence flushSync to mount the field before focusing it.
+                                    flushSync(() => setIsSearchOpen(true));
+                                    searchInputRef.current?.focus();
                                 }}
                             >
                                 <SearchIcon />

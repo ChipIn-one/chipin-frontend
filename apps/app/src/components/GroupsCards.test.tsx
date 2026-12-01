@@ -582,9 +582,9 @@ test('DSH-006: offers no Show all when neither a filter nor a search is active',
     expect(screen.queryByRole('button', { name: 'activity:showAllAction' })).toBeNull();
 });
 
-// #1123: the search opened by a tap on its button focuses its container, never its input, so the
-// on-screen keyboard opens only on a tap on the field.
-test('#1123 opening the search focuses its container, not the input', () => {
+// #1123: one tap on the search button opens the search and focuses its input in the same gesture,
+// so the on-screen keyboard opens at once.
+test('#1123 one tap on the search button opens the search and focuses its input', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const group = createGroup({
         id: 'tap-search',
@@ -592,25 +592,32 @@ test('#1123 opening the search focuses its container, not the input', () => {
         balances: [{ USD: balance('USD', 1) }],
     });
 
+    // iOS opens the keyboard only for a focus inside the tap handler: a native listener on the
+    // document runs after React's root listener in the same dispatch and records the focus there,
+    // so a focus deferred to an effect or a microtask fails this test.
+    let focusedInTap: Element | null = null;
+    const recordFocus = () => {
+        focusedInTap = document.activeElement;
+    };
+
     renderGroups([group]);
+    document.addEventListener('click', recordFocus);
 
     return user
         .click(screen.getByRole('button', { name: 'groups.searchLabel' }))
         .then(() => {
+            document.removeEventListener('click', recordFocus);
             const container = screen.getByRole('search', { name: 'groups.searchLabel' });
             const input = screen.getByRole('textbox', { name: 'groups.searchLabel' });
 
-            expect(document.activeElement).toBe(container);
-            expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement);
             expect(container.contains(input)).toBe(true);
-
-            // The user's tap on the field moves the focus into it; the search stays open.
-            return user.click(input);
+            expect(focusedInTap).toBe(input);
+            expect(document.activeElement).toBe(input);
+            // A tap inside the search area, off the input, keeps it open.
+            return user.click(container);
         })
         .then(() => {
-            const input = screen.getByRole('textbox', { name: 'groups.searchLabel' });
-
-            expect(document.activeElement).toBe(input);
+            expect(screen.getByRole('textbox', { name: 'groups.searchLabel' })).toBeTruthy();
             // A tap outside the search closes it.
             return user.click(document.body);
         })
@@ -619,7 +626,36 @@ test('#1123 opening the search focuses its container, not the input', () => {
         });
 });
 
-test('returns focus to the search trigger on Escape from the container and the input', () => {
+test('#1123 one tap on the collapsed active search re-expands it and focuses its input', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const group = createGroup({
+        id: 'tap-active-search',
+        name: 'Vietnam',
+        balances: [{ USD: balance('USD', 1) }],
+    });
+
+    renderGroups([group]);
+
+    return user
+        .click(screen.getByRole('button', { name: 'groups.searchLabel' }))
+        .then(() =>
+            user.type(screen.getByRole('textbox', { name: 'groups.searchLabel' }), 'Vietnam'),
+        )
+        .then(() => user.click(document.body))
+        .then(() =>
+            user.click(screen.getByRole('button', { name: 'groups.searchActiveLabel:Vietnam' })),
+        )
+        .then(() => {
+            const input = screen.getByRole<HTMLInputElement>('textbox', {
+                name: 'groups.searchLabel',
+            });
+
+            expect(input.value).toBe('Vietnam');
+            expect(document.activeElement).toBe(input);
+        });
+});
+
+test('returns focus to the search trigger on Escape from the input and the container', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const group = createGroup({
         id: 'escape-search',
@@ -634,7 +670,7 @@ test('returns focus to the search trigger on Escape from the container and the i
         .click(searchButton())
         .then(() => {
             expect(document.activeElement).toBe(
-                screen.getByRole('search', { name: 'groups.searchLabel' }),
+                screen.getByRole('textbox', { name: 'groups.searchLabel' }),
             );
             return user.keyboard('{Escape}');
         })
@@ -643,11 +679,12 @@ test('returns focus to the search trigger on Escape from the container and the i
             expect(document.activeElement).toBe(searchButton());
             return user.click(searchButton());
         })
-        .then(() => user.click(screen.getByRole('textbox', { name: 'groups.searchLabel' })))
         .then(() => {
-            expect(document.activeElement).toBe(
-                screen.getByRole('textbox', { name: 'groups.searchLabel' }),
-            );
+            // The container itself (tabindex -1) can hold the focus too: Escape closes from there.
+            const container = screen.getByRole('search', { name: 'groups.searchLabel' });
+
+            container.focus();
+            expect(document.activeElement).toBe(container);
             return user.keyboard('{Escape}');
         })
         .then(() => {

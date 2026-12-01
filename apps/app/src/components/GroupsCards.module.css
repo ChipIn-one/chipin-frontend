@@ -13,8 +13,18 @@
 .searchField {
     transform-origin: left center;
     animation: expandSearch var(--cp-duration-base) var(--cp-easing-out);
-    /* A programmatic focus target (tabindex -1) only, never tabbed to: no ring (#1123). */
+    border-radius: var(--cp-radius-pill);
+}
+
+/* The container (tabindex -1) is a fallback focus target, never tabbed to: a pointer tap inside it,
+   off the input, shows no ring; any keyboard-style focus shows the DS ring, never a hidden one. */
+.searchField:focus:not(:focus-visible) {
     outline: none;
+}
+
+.searchField:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
 }
 
 .searchIndicator {
