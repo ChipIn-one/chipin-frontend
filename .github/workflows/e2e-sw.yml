@@ -58,6 +58,7 @@ jobs:
       contents: read
       deployments: read
       pull-requests: read
+      statuses: read
     outputs:
       skip: ${{ steps.preview.outputs.skip }}
       revision: ${{ steps.preview.outputs.revision }}
@@ -91,7 +92,9 @@ jobs:
       # scripts/vercel-ignore-build.mjs whether the pull request builds an app Preview at all (from
       # the merge base; the lockfile blobs of a Dependabot change are fetched on demand) and sets
       # `skip` when it does not. When Vercel skipped the head's app Preview it takes the Preview of
-      # the latest earlier pull request commit with the same app inputs and tests that commit.
+      # the latest earlier pull request commit with the same app inputs and tests that commit. When
+      # Vercel refused to build (a rate limit: no deployment, only a failed `Vercel – chipin-frontend`
+      # commit status) it stops at once: `skip` with a warning on a pull request, a failure by hand.
       - name: Resolve the commit and its Preview
         id: preview
         timeout-minutes: 17

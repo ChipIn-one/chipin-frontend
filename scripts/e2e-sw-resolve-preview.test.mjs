@@ -18,6 +18,7 @@ import {
     resolveTargetSha,
     retryTransient,
     TransientGitHubError,
+    VercelRefusedError,
     waitForCandidatePreview,
     waitForPreview,
 } from './e2e-sw-resolve-preview.mjs';
@@ -388,6 +389,168 @@ describe('waitForCandidatePreview', () => {
         ).rejects.toThrow(/or an earlier commit with the same app inputs .* did not build/);
     });
 
+    // chipin-frontend#1121: Vercel refused to build (a rate limit), so no deployment exists.
+    const RATE_LIMITED = 'Deployment rate limited — retry in 24 hours';
+    const vercelStatus = (state, description = RATE_LIMITED) => ({ state, description });
+
+    test.each(['failure', 'error'])(
+        'stops at once when Vercel refused every candidate (%s)',
+        async state => {
+            const readVercelStatus = vi.fn(() => Promise.resolve(vercelStatus(state)));
+            const sleep = vi.fn();
+            const error = await waitForCandidatePreview({
+                candidates: [SHA, EARLIER],
+                readDeployments: byCommit({}),
+                readVercelStatus,
+                sleep,
+                now: () => 0,
+            }).catch(caught => caught);
+            expect(error).toBeInstanceOf(VercelRefusedError);
+            expect(error.message).toContain(`Vercel – chipin-frontend ${state}: ${RATE_LIMITED}`);
+            expect(readVercelStatus.mock.calls).toEqual([[SHA], [EARLIER]]);
+            expect(sleep).not.toHaveBeenCalled();
+        },
+    );
+
+    test.each([
+        ['pending', vercelStatus('pending', 'Building')],
+        ['success without a deployment yet', vercelStatus('success', 'Ready')],
+        ['missing', undefined],
+    ])('a %s status keeps the wait until the deployment appears', async (_, status) => {
+        const readDeployments = vi
+            .fn()
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([entry({ states: ['success'] })]);
+        const readVercelStatus = vi.fn(() => Promise.resolve(status));
+        const sleep = vi.fn(() => Promise.resolve());
+        await expect(
+            waitForCandidatePreview({
+                candidates: [SHA],
+                readDeployments,
+                readVercelStatus,
+                sleep,
+                now: () => 0,
+            }),
+        ).resolves.toEqual({ sha: SHA, url: PREVIEW });
+        expect(sleep).toHaveBeenCalledTimes(1);
+        expect(readVercelStatus).toHaveBeenCalledTimes(1);
+    });
+
+    test('a pending status waits until the wait runs out', async () => {
+        let time = 0;
+        const sleep = vi.fn(ms => {
+            time += ms;
+            return Promise.resolve();
+        });
+        await expect(
+            waitForCandidatePreview({
+                candidates: [SHA],
+                readDeployments: byCommit({}),
+                readVercelStatus: () => Promise.resolve(vercelStatus('pending', 'Building')),
+                sleep,
+                now: () => time,
+                timeoutMs: 60_000,
+                intervalMs: 20_000,
+            }),
+        ).rejects.toThrow(/No successful Vercel Preview .* after 1 min/);
+    });
+
+    test('reads the status only for a candidate without a deployment', async () => {
+        const readVercelStatus = vi.fn(() => Promise.resolve(vercelStatus('failure')));
+        await expect(
+            waitForCandidatePreview({
+                candidates: [SHA],
+                readDeployments: byCommit({ [SHA]: [entry({ states: ['success'] })] }),
+                readVercelStatus,
+            }),
+        ).resolves.toEqual({ sha: SHA, url: PREVIEW });
+        expect(readVercelStatus).not.toHaveBeenCalled();
+    });
+
+    test('a non-transient error reading the status keeps the wait', async () => {
+        const readDeployments = vi
+            .fn()
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([entry({ states: ['success'] })]);
+        const log = vi.fn();
+        await expect(
+            waitForCandidatePreview({
+                candidates: [SHA],
+                readDeployments,
+                readVercelStatus: () => Promise.reject(new Error('HTTP 403')),
+                sleep: () => Promise.resolve(),
+                now: () => 0,
+                log,
+            }),
+        ).resolves.toEqual({ sha: SHA, url: PREVIEW });
+        expect(log).toHaveBeenCalledWith(
+            expect.stringContaining('Could not read the Vercel – chipin-frontend status'),
+        );
+    });
+
+    test('a refusal without a description says so, unescaped in the plain message', async () => {
+        const error = await waitForCandidatePreview({
+            candidates: [SHA],
+            readDeployments: byCommit({}),
+            readVercelStatus: () => Promise.resolve({ state: 'failure', description: null }),
+            sleep: vi.fn(),
+            now: () => 0,
+        }).catch(caught => caught);
+        expect(error).toBeInstanceOf(VercelRefusedError);
+        expect(error.message).toContain('Vercel – chipin-frontend failure: no description');
+    });
+
+    test("an earlier candidate's ready Preview wins over a refused head", async () => {
+        const readVercelStatus = vi.fn(sha =>
+            Promise.resolve(sha === SHA ? vercelStatus('failure') : undefined),
+        );
+        await expect(
+            waitForCandidatePreview({
+                candidates: [SHA, EARLIER],
+                readDeployments: byCommit({
+                    [EARLIER]: [entry({ sha: EARLIER, states: ['success'] })],
+                }),
+                readVercelStatus,
+                sleep: vi.fn(),
+                now: () => 0,
+            }),
+        ).resolves.toEqual({ sha: EARLIER, url: PREVIEW });
+    });
+
+    test('a refused head keeps waiting while an earlier candidate builds', async () => {
+        const readDeployments = vi
+            .fn()
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([entry({ sha: EARLIER, states: ['in_progress'] })])
+            .mockResolvedValueOnce([])
+            .mockResolvedValueOnce([entry({ sha: EARLIER, states: ['success'] })]);
+        const sleep = vi.fn(() => Promise.resolve());
+        await expect(
+            waitForCandidatePreview({
+                candidates: [SHA, EARLIER],
+                readDeployments,
+                readVercelStatus: () => Promise.resolve(vercelStatus('failure')),
+                sleep,
+                now: () => 0,
+            }),
+        ).resolves.toEqual({ sha: EARLIER, url: PREVIEW });
+        expect(sleep).toHaveBeenCalledTimes(1);
+    });
+
+    test('a refused head next to a failed build fails as a failed build', async () => {
+        const error = await waitForCandidatePreview({
+            candidates: [SHA, EARLIER],
+            readDeployments: byCommit({
+                [EARLIER]: [entry({ sha: EARLIER, states: ['failure'] })],
+            }),
+            readVercelStatus: () => Promise.resolve(vercelStatus('failure')),
+            sleep: vi.fn(),
+            now: () => 0,
+        }).catch(caught => caught);
+        expect(error).not.toBeInstanceOf(VercelRefusedError);
+        expect(error.message).toMatch(/did not build: .*rate limited.*; Preview build failure/);
+    });
+
     test('rejects an empty or malformed candidate list', async () => {
         await expect(
             waitForCandidatePreview({ candidates: [], readDeployments: vi.fn() }),
@@ -520,6 +683,50 @@ describe('createGitHubClient', () => {
         await expect(client(vi.fn(() => ok({}))).compareFiles(EARLIER, SHA)).rejects.toThrow(
             /no file list/,
         );
+    });
+
+    test('reads the newest Vercel status of the app project by vercel[bot]', async () => {
+        const fetchImpl = vi.fn(() =>
+            ok([
+                {
+                    context: 'Vercel – chipin-site',
+                    state: 'failure',
+                    creator: { login: 'vercel[bot]' },
+                },
+                {
+                    context: 'Vercel – chipin-frontend',
+                    state: 'failure',
+                    creator: { login: 'someone' },
+                },
+                {
+                    context: 'Vercel – chipin-frontend',
+                    state: 'failure',
+                    description: 'Deployment rate limited',
+                    creator: { login: 'vercel[bot]' },
+                },
+                {
+                    context: 'Vercel – chipin-frontend',
+                    state: 'pending',
+                    creator: { login: 'vercel[bot]' },
+                },
+            ]),
+        );
+        await expect(client(fetchImpl).readVercelStatus(SHA)).resolves.toMatchObject({
+            state: 'failure',
+            description: 'Deployment rate limited',
+        });
+        expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+            `https://api.github.com/repos/${REPO}/commits/${SHA}/statuses?per_page=100`,
+        ]);
+        await expect(
+            client(vi.fn(() => ok([{ context: 'Vercel', state: 'failure' }]))).readVercelStatus(
+                SHA,
+            ),
+        ).resolves.toBeUndefined();
+        await expect(
+            client(vi.fn(() => Promise.resolve({ ok: false, status: 502 }))).readVercelStatus(SHA),
+        ).rejects.toBeInstanceOf(TransientGitHubError);
+        expect(() => client(vi.fn()).readVercelStatus('abc')).toThrow(/full 40-character/);
     });
 
     test('requires a repository and a token', () => {
@@ -800,6 +1007,67 @@ describe('main', () => {
         expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::warning title=Only the head/));
     });
 
+    // chipin-frontend#1121: Vercel refused to build, so there is no deployment, only the status.
+    const refusedApi = (description = 'Deployment rate limited — retry in 24 hours') =>
+        vi.fn(url =>
+            url.includes(`/commits/${SHA}/statuses`)
+                ? ok([
+                      {
+                          context: 'Vercel – chipin-frontend',
+                          state: 'failure',
+                          description,
+                          creator: { login: 'vercel[bot]' },
+                      },
+                  ])
+                : ok([]),
+        );
+
+    test('a pull request whose Preview Vercel refused ends with skip and a warning', async () => {
+        const vars = env({ EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: prEvent() });
+        const log = vi.fn();
+        const sleep = vi.fn();
+        await expect(main({ env: vars, fetchImpl: refusedApi(), sleep, log })).resolves.toEqual({
+            sha: SHA,
+            url: undefined,
+            skipped: true,
+        });
+        expect(readFileSync(vars.GITHUB_OUTPUT, 'utf8')).toBe(`skip=true\nrevision=${SHA}\nurl=\n`);
+        expect(log).toHaveBeenCalledWith(
+            expect.stringMatching(
+                /^::warning title=No app Preview::.*Vercel – chipin-frontend failure: Deployment rate limited — retry in 24 hours/,
+            ),
+        );
+        expect(sleep).not.toHaveBeenCalled();
+    });
+
+    test("the warning keeps Vercel's description on one line and escapes it", async () => {
+        const vars = env({ EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: prEvent() });
+        const log = vi.fn();
+        await main({ env: vars, fetchImpl: refusedApi('100% used\r\n::error::x'), log });
+        const warning = log.mock.calls
+            .map(([line]) => line)
+            .find(line => line.startsWith('::warning'));
+        expect(warning).toContain('100%25 used : :error: :x');
+        expect(warning).not.toMatch(/[\r\n]/);
+    });
+
+    test('a dispatched run whose Preview Vercel refused fails at once', async () => {
+        const vars = env({ EVENT_NAME: 'workflow_dispatch', INPUT_TARGET: SHA });
+        const sleep = vi.fn();
+        await expect(
+            main({
+                env: vars,
+                fetchImpl: refusedApi(),
+                git: () => Promise.resolve('origin/master'),
+                sleep,
+            }),
+        ).rejects.toThrow(
+            /Vercel refused to build .*Vercel – chipin-frontend failure: Deployment rate limited/,
+        );
+        expect(readFileSync(vars.GITHUB_OUTPUT, { encoding: 'utf8', flag: 'a+' })).toBe('');
+        expect(sleep).not.toHaveBeenCalled();
+    });
+
     test('ignores PREVIEW_URL on pull_request', async () => {
         const vars = env({
             EVENT_NAME: 'pull_request',
@@ -1021,6 +1289,7 @@ describe('e2e-sw workflow', () => {
             contents: 'read',
             deployments: 'read',
             'pull-requests': 'read',
+            statuses: 'read',
         });
         expect(e2e.permissions).toEqual({ contents: 'read' });
         expect(text).not.toContain('secrets.');
