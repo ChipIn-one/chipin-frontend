@@ -39,8 +39,9 @@ The author checks this before review; the reviewer checks the same list (`AGENTS
       ([money](patterns/money.md), [states](patterns/states.md), [forms](patterns/forms.md)).
 - [ ] User-facing text and `aria-*` go through i18n in every locale.
 - [ ] The PR body has the `Design:` line copied from the Issue (the Issue has `design-approved`; CI
-      checks the Issue, the reviewer checks the PR line), or the PR has the owner's
-      `no-design-needed` label.
+      checks the Issue, the reviewer checks the PR line); or the PR has the `no-design-needed` label
+      (owner or orchestrator, with the one-line PR comment); or the owner put `design-approved` on
+      the PR for a small visible change or bugfix and the screenshots show it.
 - [ ] Before/after screenshots match the approved mockup (after only for a new screen; none with
       `no-design-needed`).
 
@@ -68,14 +69,26 @@ flow:
    [ChipIn design system v5](https://claude.ai/artifact/JqkfMT6zk9RvEBKVMGG6qw), with its `--cp-*`
    tokens (tokens v2) and its L0 foundation, L1 base component and L2 domain widget cards. Pencil is
    no longer the mockup tool.
-2. **Approval.** The owner reviews the mockup and approves it by adding the label `design-approved`
-   to the Issue and a line `Design: <https link to the approved artifact>` to the Issue body. Only
-   then does implementation start.
+2. **Approval.** The design track writes the line `Design: <https link to the mockup>` into the
+   Issue body when it asks the owner for approval. The owner reviews the mockup and approves it by
+   adding the label `design-approved` to the Issue. Only then does implementation start (a small visible change or bugfix may instead be approved by
+   the owner on the PR with `design-approved`, see below).
 3. **Implementation** follows the mockup.
 4. **PR.** The PR body has the `Design:` line copied from the Issue and before/after screenshots
    (desktop and phone, light and dark where relevant; after only for a new screen; none with
    `no-design-needed`); the reviewer checks that they match the mockup.
 5. **After merge** the ChipIn screens artifact is refreshed.
+
+Who sets what:
+
+- `design-approved` is owner-only: no session (agent, orchestrator, design track) ever adds or
+  removes it. On a PR it counts only for a small visible change or bugfix that the PR's
+  screenshots show; the screenshots then stand in for the mockup and the Issue's `Design:` line.
+- The `Design:` line is written by the design track, not by the orchestrator after approval.
+- `no-design-needed` is added by the owner, or by the orchestrator session when the review states
+  that nothing visible changes or the owner approved the change in chat; the orchestrator leaves a
+  one-line PR comment saying which. No other session adds or removes it.
+- What the CI check `design-gate` accepts is in the gate paragraph below.
 
 For an approved design the mockup is the spec for screen layout, content and states. For token
 values, and for already-built screens without a newer approved design, code wins and the artifacts
