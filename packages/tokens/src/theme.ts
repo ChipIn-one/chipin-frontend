@@ -152,11 +152,13 @@ export const COMPONENT_SCALES = ['jade'] as const;
  *
  * The PWA colours are the page (#1092, owner 2026-12-01; they replace the interim values of
  * 2026-11-20, grass-10 `#3e9b4f` and `#ffffff`): `pwaThemeColor` is the light
- * `--cp-surface-page` (olive-3), for the manifest `theme_color` and the light
- * `<meta name="theme-color">`; `pwaThemeColorDark` the dark `--cp-surface-page` (olive-1 dark),
- * for the `<meta name="theme-color" media="(prefers-color-scheme: dark)">`. The manifest has one
- * `background_color` (the splash), `pwaBackgroundColor`, the light page too (the owner accepted a
- * light splash in dark mode on Android). `tokens.test.ts` keeps them equal to tokens.css.
+ * `--cp-surface-page` (olive-3), only for the light `<meta name="theme-color">` (status bar and
+ * browser UI); the manifest has no `theme_color` since #1132, so the Android nav bar of the
+ * installed app follows the system theme. `pwaThemeColorDark` the dark `--cp-surface-page`
+ * (olive-1 dark), for the `<meta name="theme-color" media="(prefers-color-scheme: dark)">`.
+ * The manifest has one `background_color` (the splash), `pwaBackgroundColor`, the light page too
+ * (the owner accepted a light splash in dark mode on Android). `tokens.test.ts` keeps them equal
+ * to tokens.css.
  */
 export const BRAND_COLORS = {
     themeColor: '#46a758',

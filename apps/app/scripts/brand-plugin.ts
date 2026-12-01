@@ -23,8 +23,8 @@ export const FAVICON_SOURCE = createRequire(import.meta.url).resolve(
 );
 
 /**
- * The `<meta name="theme-color">` tags of the HTML entries (#1092): the light page (the manifest
- * theme colour) and the dark page, each for its `prefers-color-scheme`.
+ * The `<meta name="theme-color">` tags of the HTML entries (#1092): the light page and the dark
+ * page, each for its `prefers-color-scheme`. The manifest has no `theme_color` (#1132).
  */
 export const THEME_COLOR_METAS: HtmlTagDescriptor[] = [
     {

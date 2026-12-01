@@ -29,17 +29,33 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
         expect(manifest).toMatchObject({ start_url: '/', scope: '/', id: '/' });
     });
 
-    test('the manifest colors are BRAND_COLORS of @chipin/tokens (D23/D31)', () => {
-        expect(manifest).toMatchObject({
-            theme_color: BRAND_COLORS.pwaThemeColor,
-            background_color: BRAND_COLORS.pwaBackgroundColor,
-        });
+    test('the manifest has no theme_color, so the Android nav bar follows the system theme (#1132)', () => {
+        // An own `undefined`: it overrides the `#42b883` default of vite-plugin-pwa.
+        expect(manifest && Object.hasOwn(manifest, 'theme_color')).toBe(true);
+        expect(manifest && manifest.theme_color).toBeUndefined();
     });
 
-    test('the manifest colors are the light page, olive-3 (#1092, owner 2026-12-01)', () => {
+    test('the served manifest JSON has no theme_color under the vite-plugin-pwa 1.3.0 merge (#1132)', () => {
+        // vite-plugin-pwa: `Object.assign({}, defaultManifest, options.manifest)`, then
+        // `JSON.stringify` into manifest.webmanifest.
+        // eslint-disable-next-line no-restricted-syntax -- the vite-plugin-pwa default it must override
+        const pluginDefault = { theme_color: '#42b883' };
+        const served = JSON.parse(JSON.stringify(Object.assign(pluginDefault, manifest))) as Record<
+            string,
+            unknown
+        >;
+        expect(Object.hasOwn(served, 'theme_color')).toBe(false);
+        expect(served.background_color).toBe(BRAND_COLORS.pwaBackgroundColor);
+    });
+
+    test('the manifest background_color (the splash) is BRAND_COLORS of @chipin/tokens (D23/D31)', () => {
+        expect(manifest).toMatchObject({ background_color: BRAND_COLORS.pwaBackgroundColor });
+    });
+
+    test('the splash and the light theme-color meta are the light page, olive-3 (#1092, owner 2026-12-01)', () => {
         // A token edit must be deliberate; tokens.test.ts ties them to --cp-surface-page.
-        expect(BRAND_COLORS.pwaThemeColor).toBe('#eff1ef');
         expect(BRAND_COLORS.pwaBackgroundColor).toBe('#eff1ef');
+        expect(BRAND_COLORS.pwaThemeColor).toBe('#eff1ef');
     });
 
     test('the manifest keeps its name and icons', () => {
