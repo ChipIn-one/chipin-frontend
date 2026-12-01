@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -255,6 +255,30 @@ test('#1010 a form with unsaved input asks to discard before it closes', async (
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     expect(useExpenseModalStore.getState().isOpened).toBe(false);
 });
+
+test.each(['Escape', 'Done'] as const)(
+    '#1080 %s closes only the Split sheet of a dirty form: no discard confirm, focus back on the row',
+    async closeBy => {
+        const user = userEvent.setup();
+        renderCreateModal();
+
+        await user.type(screen.getByRole('textbox', { name: 'Amount' }), '12');
+        await user.click(screen.getByRole('button', { name: /^Split / }));
+        expect(screen.getByRole('dialog', { name: 'Split' })).toBeTruthy();
+
+        if (closeBy === 'Escape') {
+            await user.keyboard('{Escape}');
+        } else {
+            await user.click(screen.getByRole('button', { name: 'Done' }));
+        }
+
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Split' })).toBeNull());
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(screen.getByRole('dialog', { name: 'New expense' })).toBeTruthy();
+        expect(useExpenseModalStore.getState().isOpened).toBe(true);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Split / }));
+    },
+);
 
 test('#1010 an edit asks to discard only once its input changed', async () => {
     useExpenseModalStore.setState({

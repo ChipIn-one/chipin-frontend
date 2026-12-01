@@ -115,3 +115,35 @@ test('#1080 after a submit attempt the row is invalid while the split is unbalan
     act(() => useExpenseModalStore.getState().setSplitValue(third.id, '20'));
     expect(splitRow().getAttribute('aria-invalid')).toBeNull();
 });
+
+test('#1080 after a submit attempt the row is invalid while a direct expense creates no debt', () => {
+    useExpenseModalStore.getState().reset();
+    const store = useExpenseModalStore.getState();
+    store.initialize({
+        context: 'friends',
+        currentUser,
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        skipCategory: false,
+        groups: [],
+        knownFriends: [friend],
+        preferredFriendId: friend.id,
+    });
+    store.setAmount('10');
+    store.setSplitMode(EXPENSE_SPLIT_MODES.AMOUNTS);
+    store.setSplitValue(currentUser.id, '10');
+    store.setSplitValue(friend.id, '0');
+    renderSplitSheet();
+
+    expect(splitRow().getAttribute('aria-invalid')).toBeNull();
+
+    act(() => useExpenseModalStore.getState().attemptSubmit());
+    expect(splitRow().getAttribute('aria-invalid')).toBe('true');
+
+    act(() => {
+        const next = useExpenseModalStore.getState();
+        next.setSplitValue(currentUser.id, '5');
+        next.setSplitValue(friend.id, '5');
+    });
+    expect(splitRow().getAttribute('aria-invalid')).toBeNull();
+});

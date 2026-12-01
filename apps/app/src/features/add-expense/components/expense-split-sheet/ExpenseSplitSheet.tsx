@@ -17,6 +17,7 @@ import { ExpenseSplitEditor } from '../expense-split-editor/ExpenseSplitEditor';
 
 /** The submit blockers the split itself causes: the Split row shows them after a press. */
 const SPLIT_BLOCKERS: ReadonlySet<ExpenseSubmitBlocker> = new Set([
+    // Also fires for a group with fewer than 2 members, whose fix is not in the sheet.
     EXPENSE_SUBMIT_BLOCKERS.PARTICIPANTS,
     EXPENSE_SUBMIT_BLOCKERS.PERCENT_UNDER,
     EXPENSE_SUBMIT_BLOCKERS.PERCENT_OVER,
@@ -24,6 +25,8 @@ const SPLIT_BLOCKERS: ReadonlySet<ExpenseSubmitBlocker> = new Set([
     EXPENSE_SUBMIT_BLOCKERS.AMOUNTS_OVER,
     EXPENSE_SUBMIT_BLOCKERS.SHARES,
     EXPENSE_SUBMIT_BLOCKERS.INVALID_VALUE,
+    // "Assign a positive amount to the person who did not pay": fixed in the sheet.
+    EXPENSE_SUBMIT_BLOCKERS.NO_DEBT,
 ]);
 
 /**
