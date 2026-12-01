@@ -9,6 +9,9 @@ import {
     DEFAULT_RETURN_TO,
     getSocialAuthUrl,
     resolveOAuthReturnTo,
+    resolveSignInIntent,
+    SIGN_IN_NEXT_PARAM,
+    signInIntentReturnTo,
 } from './url';
 
 const APP_ORIGIN = 'https://chipin.test';
@@ -219,4 +222,38 @@ test('a sign-up without ?locale uses the supported browser language', () => {
 test('unsupported browser language defaults new signup to English', () => {
     vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['ja-JP']);
     expect(new URL(getSocialAuthUrl('google')).searchParams.get('locale')).toBe('en');
+});
+
+describe('the next step of a sign-in', () => {
+    test('AUTH-080 create-group is an allowed intent', () => {
+        expect(SIGN_IN_NEXT_PARAM).toBe('next');
+        expect(resolveSignInIntent('create-group')).toBe('create-group');
+    });
+
+    test.each([
+        ['missing', null],
+        ['empty', ''],
+        ['unknown', 'delete-account'],
+        ['another case', 'Create-Group'],
+        ['upper case', 'CREATE-GROUP'],
+        ['a leading space', ' create-group'],
+        ['a trailing space', 'create-group '],
+        ['a trailing newline', 'create-group\n'],
+        ['percent-encoded', 'create%2Dgroup'],
+        ['an absolute URL', 'https://evil.example'],
+        ['a protocol-relative URL', '//evil.example'],
+        ['an app path', '/dashboard'],
+    ])('AUTH-080 ignores a %s next', (_name, value) => {
+        expect(resolveSignInIntent(value)).toBeNull();
+    });
+
+    test('AUTH-080 create-group returns to the dashboard with the intent', () => {
+        expect(signInIntentReturnTo('create-group')).toBe('/dashboard?next=create-group');
+    });
+
+    test('AUTH-080 the intent return address survives the returnTo validation of the callback', () => {
+        expect(resolveOAuthReturnTo(signInIntentReturnTo('create-group'), APP_ORIGIN)).toBe(
+            '/dashboard?next=create-group',
+        );
+    });
 });

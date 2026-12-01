@@ -4,7 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 
-import { resolveOAuthReturnTo } from 'helpers/url';
+import {
+    DEFAULT_RETURN_TO,
+    resolveOAuthReturnTo,
+    resolveSignInIntent,
+    SIGN_IN_NEXT_PARAM,
+    signInIntentReturnTo,
+} from 'helpers/url';
 import { selectIsAuthResolved, selectIsLoggedIn } from 'store/authSelectors';
 import { useAuthStore } from 'store/authStore';
 
@@ -15,6 +21,8 @@ import { SignInPanel } from 'components/sign-in-panel';
  * The sign-in screen (spec 04 §2.2 `login`, 04-2f): the guard (`requireSession`) and the site lead
  * here. `?returnTo` is validated as a same-origin app path (`resolveOAuthReturnTo`, default
  * `/dashboard`); a signed-in user goes there at once, the others after the OAuth callback.
+ * `?next` (AUTH-080) is an allowed in-app intent (`create-group`) that replaces the default page
+ * with the page that opens it (`/dashboard?next=create-group`); an explicit returnTo wins.
  * `?locale` (from the site) is the registration locale when it is a supported locale code. The
  * content is the shared `SignInPanel` of the sign-in prompt (AUTH-079), with its h1.
  */
@@ -27,7 +35,16 @@ const LoginPage = () => {
             isLoggedIn: selectIsLoggedIn(state),
         })),
     );
-    const returnTo = resolveOAuthReturnTo(searchParams.get('returnTo'), window.location.origin);
+    const validReturnTo = resolveOAuthReturnTo(
+        searchParams.get('returnTo'),
+        window.location.origin,
+    );
+    // AUTH-080: an allowed `?next` replaces only the default page; an explicit returnTo wins.
+    const intent = resolveSignInIntent(searchParams.get(SIGN_IN_NEXT_PARAM));
+    const returnTo =
+        intent !== null && validReturnTo === DEFAULT_RETURN_TO
+            ? signInIntentReturnTo(intent)
+            : validReturnTo;
 
     if (!isAuthResolved) {
         return (

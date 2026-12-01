@@ -102,6 +102,30 @@ export const resolveOAuthReturnTo = (returnTo: string | null, origin: string): s
 export const loginPathFor = (returnTo: string): string =>
     `${ROUTES.LOGIN}?returnTo=${encodeURIComponent(returnTo)}`;
 
+/** The query parameter of `/login` (and of the page it leads to) that names a next step. */
+export const SIGN_IN_NEXT_PARAM = 'next';
+
+/** The allow-list of next steps of a sign-in (AUTH-080): in-app intents, never a URL. */
+export const SIGN_IN_INTENTS = ['create-group'] as const;
+
+export type SignInIntent = (typeof SIGN_IN_INTENTS)[number];
+
+/** The page each intent opens on. */
+const SIGN_IN_INTENT_PATHS: Record<SignInIntent, string> = {
+    'create-group': ROUTES.DASHBOARD,
+};
+
+/**
+ * AUTH-080: `?next` as an allowed intent, by exact match only; a missing, unknown or malformed
+ * value (another case, whitespace, a URL or a path) is null and ignored.
+ */
+export const resolveSignInIntent = (value: string | null): SignInIntent | null =>
+    SIGN_IN_INTENTS.find(intent => intent === value) ?? null;
+
+/** AUTH-080: the return address that opens `intent`, e.g. `/dashboard?next=create-group`. */
+export const signInIntentReturnTo = (intent: SignInIntent): string =>
+    `${SIGN_IN_INTENT_PATHS[intent]}?${new URLSearchParams({ [SIGN_IN_NEXT_PARAM]: intent }).toString()}`;
+
 /** Options of a sign-in started from `/login`: its validated `returnTo` and `?locale`. */
 export interface SocialAuthOptions {
     returnTo?: string;

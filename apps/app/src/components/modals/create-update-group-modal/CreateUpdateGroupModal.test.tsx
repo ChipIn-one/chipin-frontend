@@ -1082,3 +1082,21 @@ test('#1010 Edit group asks to discard only once a field differs from the opened
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
 });
+
+test('AUTH-080 defaultOpen opens New group without a trigger; the close control closes it', async () => {
+    const interaction = userEvent.setup();
+
+    render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+            <CreateUpdateGroupModal type="create" defaultOpen />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('dialog', { name: 'modal.titleCreate' })).toBeTruthy();
+
+    await interaction.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+});
