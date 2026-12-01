@@ -254,6 +254,13 @@ describe('evaluate', () => {
         expect(evaluate(input({ issue: undefined, gateSince: null })).needsIssue).toBeUndefined();
     });
 
+    test('without a Task identity, a PR that already has half the PR route is told the other half', () => {
+        const labelled = evaluate(input({ prLabels: ['design-approved'], identity: null }));
+        expect(labelled.action).toContain('add a `Design: <https link');
+        const linked = evaluate(input({ prBody: DESIGN, identity: null }));
+        expect(linked.action).toContain('the owner adds `design-approved` to this PR');
+    });
+
     test('a UI change without a Task identity fails', () => {
         const result = evaluate(input({ identity: null, issue: null }));
         expect(result.ok).toBe(false);
@@ -263,7 +270,12 @@ describe('evaluate', () => {
 
 const API = 'https://api.github.com';
 const REPO = 'ChipIn-one/chipin-frontend';
-const ok = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+const ok = (body, status = 200) =>
+    Promise.resolve({
+        ok: true,
+        status,
+        text: () => Promise.resolve(body === null ? '' : JSON.stringify(body)),
+    });
 const commentsRoute = page => `/repos/${REPO}/issues/7/comments?per_page=100&page=${page}`;
 // Routes are keyed by path (GET) or `METHOD path`; PR comments default to none.
 const fakeFetch = routes =>
@@ -273,7 +285,7 @@ const fakeFetch = routes =>
         const all = { [commentsRoute(1)]: [], ...routes };
         const key = method === 'GET' ? path : `${method} ${path}`;
         if (!(key in all)) return Promise.resolve({ ok: false, status: 404 });
-        return all[key] === null ? Promise.resolve({ ok: true, status: 204 }) : ok(all[key]);
+        return all[key] === null ? ok(null, 204) : ok(all[key]);
     });
 const calls = fetch =>
     fetch.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url.slice(API.length)}`);
@@ -438,21 +450,21 @@ describe('sticky comment', () => {
                 { id: 6, user: BOT, body: old },
                 { id: 9, user: { login: 'syllik' }, body: old },
             ],
-            [`PATCH /repos/${REPO}/issues/comments/5`]: { id: 5 },
-            [`DELETE /repos/${REPO}/issues/comments/6`]: null,
+            [`PATCH /repos/${REPO}/issues/comments/6`]: { id: 6 },
+            [`DELETE /repos/${REPO}/issues/comments/5`]: null,
         });
         await expect(run({ env: env(), fetch, log: vi.fn(), now: () => NOW })).resolves.toBe(1);
         expect(calls(fetch)).toEqual(
             expect.arrayContaining([
-                `PATCH /repos/${REPO}/issues/comments/5`,
-                `DELETE /repos/${REPO}/issues/comments/6`,
+                `PATCH /repos/${REPO}/issues/comments/6`,
+                `DELETE /repos/${REPO}/issues/comments/5`,
             ]),
         );
         expect(calls(fetch).some(call => call.includes('comments/9'))).toBe(false);
         expect(calls(fetch).some(call => call.startsWith('POST'))).toBe(false);
     });
 
-    test('a pass deletes the comment', async () => {
+    test('a pass turns the comment into a passed note', async () => {
         const fetch = fakeFetch({
             [prRoute]: pr(),
             [filesRoute(1)]: [UI_FILE],
@@ -461,10 +473,72 @@ describe('sticky comment', () => {
             [commentsRoute(1)]: [
                 { id: 5, user: BOT, body: stickyBody({ reason: 'x' }, '2026-11-30T10:00:00Z') },
             ],
-            [`DELETE /repos/${REPO}/issues/comments/5`]: null,
+            [`PATCH /repos/${REPO}/issues/comments/5`]: { id: 5 },
         });
         await expect(run({ env: env(), fetch, log: vi.fn(), now: () => NOW })).resolves.toBe(0);
-        expect(calls(fetch)).toContain(`DELETE /repos/${REPO}/issues/comments/5`);
+        const patch = fetch.mock.calls.find(([, init]) => init?.method === 'PATCH');
+        const { body } = JSON.parse(patch[1].body);
+        expect(body).toContain('### Design gate: passed');
+        expect(stickyCheckedAt(body)).toBe(NOW.toISOString());
+    });
+
+    test('a pass with no comment posts nothing', async () => {
+        const fetch = fakeFetch({
+            [prRoute]: pr(),
+            [filesRoute(1)]: [UI_FILE],
+            [commitsRoute(1)]: gateCommits,
+            [issueRoute]: approvedIssue,
+        });
+        const log = vi.fn();
+        await expect(run({ env: env(), fetch, log, now: () => NOW })).resolves.toBe(0);
+        expect(calls(fetch).filter(call => !call.startsWith('GET'))).toEqual([]);
+        expect(log).toHaveBeenCalledWith('Sticky comment: none.');
+    });
+
+    test('racing stickies: the newest wins, the others are deleted', async () => {
+        const newer = stickyBody({ ok: false, reason: 'n' }, '2026-11-30T12:00:00Z');
+        const older = stickyBody({ ok: false, reason: 'o' }, '2026-11-30T10:00:00Z');
+        const fetch = fakeFetch({
+            ...failing,
+            [commentsRoute(1)]: [
+                { id: 5, user: BOT, body: older },
+                { id: 6, user: BOT, body: newer },
+            ],
+            [`PATCH /repos/${REPO}/issues/comments/6`]: { id: 6 },
+            [`DELETE /repos/${REPO}/issues/comments/5`]: null,
+        });
+        await expect(run({ env: env(), fetch, log: vi.fn(), now: () => NOW })).resolves.toBe(1);
+        expect(calls(fetch).filter(call => !call.startsWith('GET'))).toEqual([
+            `DELETE /repos/${REPO}/issues/comments/5`,
+            `PATCH /repos/${REPO}/issues/comments/6`,
+        ]);
+    });
+
+    test('a run whose Issue changed after it read it writes nothing (a newer run follows)', async () => {
+        let issueReads = 0;
+        const fetch = vi.fn((url, init) => {
+            const path = url.slice(API.length);
+            if (init?.method !== 'GET') return Promise.resolve({ ok: false, status: 500 });
+            if (path === issueRoute) {
+                issueReads += 1;
+                return ok({ labels: [], body: 'Goal', updated_at: `t${issueReads}` });
+            }
+            const routes = { ...failing, [commentsRoute(1)]: [] };
+            return path in routes ? ok(routes[path]) : Promise.resolve({ ok: false, status: 404 });
+        });
+        const log = vi.fn();
+        await expect(run({ env: env(), fetch, log, now: () => NOW })).resolves.toBe(1);
+        expect(log).toHaveBeenCalledWith('Sticky comment: stale.');
+    });
+
+    test('a backtick in a file name cannot break out of the code span', () => {
+        const result = evaluate(
+            input({
+                files: [{ filename: 'apps/site/src/x` @someone [a](https://e.x) `y.tsx' }],
+                issue: { labels: [], body: '' },
+            }),
+        );
+        expect(result.reason).toContain('`apps/site/src/x? @someone [a](https://e.x) ?y.tsx`');
     });
 
     test('an older run leaves a newer verdict alone', async () => {
@@ -556,6 +630,30 @@ describe('retrigger', () => {
         });
         await expect(retrigger({ env: renv, fetch, log: vi.fn() })).resolves.toBe(0);
         expect(calls(fetch).some(call => call.startsWith('POST'))).toBe(false);
+    });
+
+    test('an API error on one PR does not stop the others', async () => {
+        const fetch = fakeFetch({
+            [pullsRoute]: [pulls[0], { ...pulls[0], number: 12, head: { sha: 'eee' } }],
+            [runsRoute('aaa')]: { workflow_runs: [{ id: 11, status: 'completed' }] },
+            [runsRoute('eee')]: { workflow_runs: [{ id: 13, status: 'completed' }] },
+            [`POST /repos/${REPO}/actions/runs/13/rerun`]: null,
+        });
+        const log = vi.fn();
+        await expect(retrigger({ env: renv, fetch, log })).resolves.toBe(1);
+        expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::error::PR #7: .*HTTP 404/u));
+        expect(calls(fetch)).toContain(`POST /repos/${REPO}/actions/runs/13/rerun`);
+    });
+
+    test('an empty 201 body from the rerun counts as success', async () => {
+        const fetch = vi.fn((url, init) => {
+            const path = url.slice(API.length);
+            if (init?.method === 'POST')
+                return Promise.resolve({ ok: true, status: 201, text: () => Promise.resolve('') });
+            if (path === pullsRoute) return ok(pulls.slice(0, 1));
+            return ok({ workflow_runs: [{ id: 11, status: 'completed' }] });
+        });
+        await expect(retrigger({ env: renv, fetch, log: vi.fn() })).resolves.toBe(0);
     });
 
     test('rejects a non-numeric Issue number', async () => {

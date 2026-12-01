@@ -9,7 +9,7 @@
 // The workflow (.github/workflows/design-gate.yml) runs on `pull_request_target`: the workflow file and this script
 // both come from master and no PR code is checked out or run, so a PR cannot weaken its own gate. The PR that adds
 // the gate does not run it (master has no workflow yet). On failure the gate posts or updates one sticky PR comment
-// naming the missing action and deletes it on pass; a comment error only warns and never changes the result.
+// naming the missing action and turns it into a "passed" note on pass; a comment error only warns and never changes the result.
 //
 // `node scripts/design-gate.mjs --retrigger` is run by .github/workflows/design-gate-retrigger.yml on Issue label and
 // body changes: it re-runs the latest design-gate run of every open PR whose Task identity names that Issue.
@@ -95,10 +95,12 @@ export function hasDesignLink(issueBody) {
 const labelNames = labels =>
     (labels ?? []).map(label => (typeof label === 'string' ? label : label?.name));
 
+// File names are PR-controlled. Inside a code span mentions and links do not render, so only a backtick or a control
+// character could break out of it: those become `?`.
 const listFiles = paths => {
     const shown = paths
         .slice(0, SHOWN_FILES)
-        .map(path => `\`${path}\``)
+        .map(path => `\`${path.replaceAll(/[`\p{Cc}]/gu, '?')}\``)
         .join(', ');
     return paths.length > SHOWN_FILES ? `${shown} and ${paths.length - SHOWN_FILES} more` : shown;
 };
@@ -148,11 +150,17 @@ export function evaluate({
             reason: `This PR has \`${APPROVED_LABEL}\` and a \`Design:\` line.`,
         };
     const changed = `This PR changes UI files (${listFiles(ui)}), so it needs an approved design (AGENTS.md rule 21, D35).`;
-    if (!identity)
+    if (!identity) {
+        const prRoute = prApproved
+            ? ` or add a \`Design: <https link to the approved artifact>\` line to this PR body`
+            : prLink
+              ? ` or the owner adds \`${APPROVED_LABEL}\` to this PR`
+              : '';
         return fail(
             changed,
-            `Add one \`Task identity: Owner/repo#N\` line to this PR body so the Issue can be checked. ${EXEMPT_HINT}`,
+            `Add one \`Task identity: Owner/repo#N\` line to this PR body so the Issue can be checked${prRoute}. ${EXEMPT_HINT}`,
         );
+    }
     const ref = `${identity.owner}/${identity.repo}#${identity.number}`;
     if (`${identity.owner}/${identity.repo}`.toLowerCase() !== String(repository).toLowerCase())
         return fail(
@@ -187,8 +195,13 @@ export function evaluate({
 
 // The sticky comment body: the marker with the read time, then the verdict.
 export function stickyBody(result, checkedAt) {
-    return `${STICKY_MARKER} checked-at=${checkedAt} -->\n### Design gate: failed\n\n${result.reason}\n\n${RERUNS}\n`;
+    const verdict = result.ok
+        ? `### Design gate: passed\n\n${result.reason}\n`
+        : `### Design gate: failed\n\n${result.reason}\n\n${RERUNS}\n`;
+    return `${STICKY_MARKER} checked-at=${checkedAt} -->\n${verdict}`;
 }
+
+const withoutMarker = body => String(body ?? '').replace(/^[^\n]*\n/u, '');
 
 // The read time recorded in a sticky comment body, or null when the body is not one.
 export function stickyCheckedAt(body) {
@@ -222,7 +235,8 @@ function gitHub({ env, fetch }) {
         });
         if (!response.ok)
             throw new Error(`GitHub API ${method} ${path} returned HTTP ${response.status}.`);
-        return response.status === 204 ? null : response.json();
+        const text = await response.text();
+        return text ? JSON.parse(text) : null;
     };
     const getJson = path => request('GET', path);
     const getPages = async path => {
@@ -241,27 +255,33 @@ function gitHub({ env, fetch }) {
     return { request, getJson, getPages };
 }
 
-// Keeps one sticky comment in step with the verdict: posts or updates it on failure, deletes it on pass. A comment
-// newer than `checkedAt` (written by a later run) is left alone; duplicates from racing runs are removed.
-export async function syncSticky({ api, repository, prNumber, result, checkedAt }) {
+// Keeps one sticky comment in step with the verdict: posts or updates it on failure; on pass it turns an existing one
+// into a "passed" note (kept, so its read time still orders later writes) and posts nothing when there is none.
+// Racing runs: the sticky with the newest read time wins and the others are deleted; a run whose read time is older
+// than that comment's, or whose PR or Issue changed after it read them (`isStale`: a newer run is on its way), writes
+// nothing.
+export async function syncSticky({ api, repository, prNumber, result, checkedAt, isStale }) {
     const path = `/repos/${repository}/issues/${prNumber}/comments`;
-    const stickies = (await api.getPages(path)).filter(isSticky);
-    const [first, ...extra] = stickies;
+    const stickies = (await api.getPages(path))
+        .filter(isSticky)
+        .sort(
+            (a, b) =>
+                Date.parse(stickyCheckedAt(b.body)) - Date.parse(stickyCheckedAt(a.body)) ||
+                b.id - a.id,
+        );
+    const [newest, ...extra] = stickies;
+    if (!newest && result.ok) return 'none';
+    if (newest && Date.parse(stickyCheckedAt(newest.body)) > Date.parse(checkedAt)) return 'newer';
+    if (await isStale()) return 'stale';
     for (const comment of extra)
         await api.request('DELETE', `/repos/${repository}/issues/comments/${comment.id}`);
-    if (first && Date.parse(stickyCheckedAt(first.body)) > Date.parse(checkedAt)) return 'newer';
-    if (result.ok) {
-        if (!first) return 'none';
-        await api.request('DELETE', `/repos/${repository}/issues/comments/${first.id}`);
-        return 'deleted';
-    }
     const body = stickyBody(result, checkedAt);
-    if (!first) {
+    if (!newest) {
         await api.request('POST', path, { body });
         return 'created';
     }
-    if (first.body === body) return 'unchanged';
-    await api.request('PATCH', `/repos/${repository}/issues/comments/${first.id}`, { body });
+    if (withoutMarker(newest.body) === withoutMarker(body)) return 'unchanged';
+    await api.request('PATCH', `/repos/${repository}/issues/comments/${newest.id}`, { body });
     return 'updated';
 }
 
@@ -297,12 +317,21 @@ export async function run({
     };
     // The Issue is read only when the decision depends on it, so an exempt PR never fails on that request.
     let result = evaluate(facts);
+    let issue;
+    const issuePath = identity
+        ? `/repos/${identity.owner}/${identity.repo}/issues/${identity.number}`
+        : null;
     if (result.needsIssue) {
-        const issue = await api.getJson(
-            `/repos/${identity.owner}/${identity.repo}/issues/${identity.number}`,
-        );
-        result = evaluate({ ...facts, issue: issue ?? null });
+        issue = (await api.getJson(issuePath)) ?? null;
+        result = evaluate({ ...facts, issue });
     }
+    const isStale = async () => {
+        const freshPr = await api.getJson(`/repos/${repository}/pulls/${prNumber}`);
+        if (freshPr?.updated_at !== pr.updated_at) return true;
+        if (issue == null) return false;
+        const freshIssue = await api.getJson(issuePath);
+        return freshIssue?.updated_at !== issue.updated_at;
+    };
     log(result.ok ? result.reason : `::error::${escapeCommand(result.reason)}`);
     if (env.GITHUB_STEP_SUMMARY) {
         await appendFile(
@@ -311,7 +340,14 @@ export async function run({
         );
     }
     try {
-        const sticky = await syncSticky({ api, repository, prNumber, result, checkedAt });
+        const sticky = await syncSticky({
+            api,
+            repository,
+            prNumber,
+            result,
+            checkedAt,
+            isStale,
+        });
         log(`Sticky comment: ${sticky}.`);
     } catch (error) {
         const message = error instanceof Error ? error.message : 'unknown error';
@@ -351,31 +387,42 @@ export async function retrigger({
     if (named.length === 0) log(`No open PR names ${repository}#${issueNumber}.`);
     let code = 0;
     for (const pull of named) {
-        const runs = await api.getJson(
-            `/repos/${repository}/actions/workflows/${GATE_WORKFLOW}/runs?event=pull_request_target&head_sha=${encodeURIComponent(pull.head.sha)}&per_page=1`,
-        );
-        let latest = runs?.workflow_runs?.[0];
-        if (!latest) {
-            log(
-                `PR #${pull.number}: no design-gate run for ${pull.head.sha}; push a commit to start one.`,
-            );
-            continue;
-        }
-        for (let poll = 0; latest.status !== 'completed' && poll < WAIT_POLLS; poll += 1) {
-            await sleep(WAIT_MS);
-            latest = await api.getJson(`/repos/${repository}/actions/runs/${latest.id}`);
-        }
-        if (latest.status !== 'completed') {
-            log(
-                `::error::PR #${pull.number}: design-gate run ${latest.id} did not finish; re-run it by hand.`,
-            );
+        try {
+            code = Math.max(code, await retriggerPull({ api, repository, pull, log, sleep }));
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'unknown error';
+            log(`::error::${escapeCommand(`PR #${pull.number}: ${message}`)}`);
             code = 1;
-            continue;
         }
-        await api.request('POST', `/repos/${repository}/actions/runs/${latest.id}/rerun`);
-        log(`PR #${pull.number}: re-ran design-gate run ${latest.id}.`);
     }
     return code;
+}
+
+// Waits for the latest design-gate run of one PR head to finish, then re-runs it. Returns the exit code.
+async function retriggerPull({ api, repository, pull, log, sleep }) {
+    const runs = await api.getJson(
+        `/repos/${repository}/actions/workflows/${GATE_WORKFLOW}/runs?event=pull_request_target&head_sha=${encodeURIComponent(pull.head.sha)}&per_page=1`,
+    );
+    let latest = runs?.workflow_runs?.[0];
+    if (!latest) {
+        log(
+            `PR #${pull.number}: no design-gate run for ${pull.head.sha}; push a commit to start one.`,
+        );
+        return 0;
+    }
+    for (let poll = 0; latest.status !== 'completed' && poll < WAIT_POLLS; poll += 1) {
+        await sleep(WAIT_MS);
+        latest = await api.getJson(`/repos/${repository}/actions/runs/${latest.id}`);
+    }
+    if (latest.status !== 'completed') {
+        log(
+            `::error::PR #${pull.number}: design-gate run ${latest.id} did not finish; re-run it by hand.`,
+        );
+        return 1;
+    }
+    await api.request('POST', `/repos/${repository}/actions/runs/${latest.id}/rerun`);
+    log(`PR #${pull.number}: re-ran design-gate run ${latest.id}.`);
+    return 0;
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

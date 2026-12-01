@@ -93,7 +93,7 @@ nothing visible gets the PR label `no-design-needed`. Only the owner adds or rem
 change, and when the Issue gets or loses `design-approved` or its body is edited
 ([`design-gate-retrigger.yml`](../../.github/workflows/design-gate-retrigger.yml) re-runs it on
 every open PR whose `Task identity:` names the Issue). On failure it posts one sticky PR comment
-that names the missing step, updates it on later runs and deletes it on pass.
+that names the missing step, updates it on later runs and turns it into a "passed" note on pass.
 
 Two Claude Design artifacts hold the review material:
 
