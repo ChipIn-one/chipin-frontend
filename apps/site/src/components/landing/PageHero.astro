@@ -1,0 +1,37 @@
+---
+import { localizedPath, type SupportedLocale } from '../../i18n/locales';
+import Icon from '../Icon.astro';
+
+// The short hero of the use cases and comparison pages (#147, design "SEO pages", seo-UseCases and
+// seo-Compare): on the green field, the breadcrumb (home, then this page), the page's one H1 and
+// its lead. The page adds what follows the lead (jump links, a date, the call to action).
+interface Props {
+    locale: SupportedLocale;
+    crumbLabel: string;
+    home: string;
+    crumb: string;
+    title: string;
+    lead: string;
+}
+
+const { locale, crumbLabel, home, crumb, title, lead } = Astro.props;
+---
+
+<section class="g-field s-hero" aria-labelledby="h1" data-block="hero">
+    <div class="g-wrap">
+        <div class="u-hcopy">
+            <nav class="u-crumb" aria-label={crumbLabel}>
+                <ol>
+                    <li><a href={localizedPath(locale, '')}>{home}</a></li>
+                    <li>
+                        <Icon name="chevronRight" size={16} />
+                        <span aria-current="page">{crumb}</span>
+                    </li>
+                </ol>
+            </nav>
+            <h1 id="h1" class="g-h1">{title}</h1>
+            <p class="s-lead">{lead}</p>
+            <slot />
+        </div>
+    </div>
+</section>

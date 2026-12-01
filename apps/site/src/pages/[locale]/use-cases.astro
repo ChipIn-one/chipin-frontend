@@ -1,0 +1,22 @@
+---
+import type { GetStaticPaths } from 'astro';
+
+import UseCasesPage from '../../components/landing/UseCasesPage.astro';
+import { NON_DEFAULT_LOCALES, type SupportedLocale } from '../../i18n/locales';
+
+// `/ru/use-cases`: the use cases page (#147, KB SITE-020) in the other site locales. Every one
+// is fully translated (useCases.json, parity.test.ts), so every one is indexed (KB SITE-041).
+export const getStaticPaths = (() =>
+    NON_DEFAULT_LOCALES.map(locale => ({
+        params: { locale },
+        props: { locale },
+    }))) satisfies GetStaticPaths;
+
+interface Props {
+    locale: SupportedLocale;
+}
+
+const { locale } = Astro.props;
+---
+
+<UseCasesPage locale={locale} />

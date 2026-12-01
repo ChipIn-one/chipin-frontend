@@ -42,4 +42,13 @@ const appLoginUrl = (appOrigin: string, locale?: string): string =>
         ? `${appOrigin}/login`
         : `${appOrigin}/login?locale=${encodeURIComponent(locale)}`;
 
-export { appLoginUrl, PROD_APP_ORIGIN, resolveAppOrigin };
+/**
+ * "Create a group" on the use cases and comparison pages (#147, KB SITE-021, SITE-031): the app
+ * sign-in in the page language. `next=create-group` only marks where the visitor came from: the app
+ * ignores it today (its sign-in reads `returnTo` and `locale` only); an app follow-up issue will
+ * open group creation from it.
+ */
+const appCreateGroupUrl = (appOrigin: string, locale: string): string =>
+    `${appLoginUrl(appOrigin, locale)}&next=create-group`;
+
+export { appCreateGroupUrl, appLoginUrl, PROD_APP_ORIGIN, resolveAppOrigin };

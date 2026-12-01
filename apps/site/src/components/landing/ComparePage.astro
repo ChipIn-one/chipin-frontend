@@ -1,0 +1,93 @@
+---
+import type { SupportedLocale } from '../../i18n/locales';
+import { interpolate, messages } from '../../i18n/ui';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { appCreateGroupUrl, resolveAppOrigin } from '../../lib/appOrigin';
+import { formatCheckedDate, PRODUCTS } from '../../lib/comparison';
+import { COMPARE_SLUG } from '../../lib/sitePages';
+
+import CompareTable from './CompareTable.astro';
+import FinalCta from './FinalCta.astro';
+import PageHero from './PageHero.astro';
+
+import './landing.css';
+
+// The comparison page (#147, design "SEO pages", seo-Compare; KB SITE-002, SITE-003, SITE-030,
+// SITE-031): the hero with the H1, the lead and the check date, every row of the comparison of
+// ChipIn, Splitwise and Tricount with its sources line, "Which one fits" for each product, then
+// "Create a group". Facts only: no logos, ratings or ranking words; each statement about another
+// product has its official source (lib/comparison.ts). Static HTML, no script.
+interface Props {
+    locale: SupportedLocale;
+}
+
+const { locale } = Astro.props;
+const { meta, compare } = messages(locale);
+const { page } = compare;
+const appOrigin = resolveAppOrigin({
+    value: import.meta.env.PUBLIC_APP_ORIGIN,
+    onVercel: process.env.VERCEL === '1',
+});
+const createGroupUrl = appCreateGroupUrl(appOrigin, locale);
+const fits = PRODUCTS.map(product => {
+    const fit = page.fit[product];
+
+    return { product, title: fit.title, items: [fit.item1, fit.item2, fit.item3] };
+});
+---
+
+<BaseLayout
+    locale={locale}
+    slug={COMPARE_SLUG}
+    title={meta.compare.title}
+    description={meta.compare.description}
+    breadcrumb={{ home: page.home, name: page.crumb }}
+    wide
+>
+    <PageHero
+        locale={locale}
+        crumbLabel={page.crumbLabel}
+        home={page.home}
+        crumb={page.crumb}
+        title={page.title}
+        lead={page.lead}
+    >
+        <p class="s-date">{interpolate(page.checked, { date: formatCheckedDate(locale) })}</p>
+    </PageHero>
+    <section class="g-sec" id="compare" aria-labelledby="h-tbl" data-block="compare">
+        <div class="g-wrap">
+            <h2 id="h-tbl" class="g-vh">{page.tableTitle}</h2>
+            <CompareTable locale={locale} compact={false} />
+        </div>
+    </section>
+    <section class="g-band g-sec" id="fit" aria-labelledby="h-fit" data-block="fit">
+        <div class="g-wrap">
+            <div class="g-head">
+                <h2 id="h-fit" class="g-h2">{page.fitTitle}</h2>
+            </div>
+            <ul class="s-fit3">
+                {
+                    fits.map(fit => (
+                        <li class="s-fitc" data-product={fit.product}>
+                            <h3>{fit.title}</h3>
+                            <ul class="s-fitl">
+                                {fit.items.map(item => (
+                                    <li>{item}</li>
+                                ))}
+                            </ul>
+                        </li>
+                    ))
+                }
+            </ul>
+        </div>
+    </section>
+    <FinalCta
+        locale={locale}
+        ctaUrl={createGroupUrl}
+        title={page.finalTitle}
+        body={page.finalBody}
+        cta={page.cta}
+        micro={page.micro}
+        stacked
+    />
+</BaseLayout>

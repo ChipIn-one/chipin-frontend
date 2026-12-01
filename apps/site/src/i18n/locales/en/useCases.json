@@ -1,0 +1,37 @@
+{
+    "crumbLabel": "Breadcrumb",
+    "home": "Home",
+    "crumb": "Use cases",
+    "title": "Shared costs, any group",
+    "lead": "Trips, flats, couples, parties, lunches: ChipIn works out who owes whom.",
+    "jumpLabel": "Use cases on this page",
+    "jump": {
+        "trips": "Trips",
+        "flatmates": "Flatmates",
+        "couples": "Couples",
+        "events": "Events",
+        "teams": "Team lunches"
+    },
+    "listLabel": "Use cases",
+    "cta": "Create a group",
+    "micro": "Free · 170+ currencies · phone and web",
+    "finalTitle": "See your group here? Start in a minute.",
+    "finalBody": "Create a group and send the link. Friends join right from the browser.",
+    "rows": {
+        "teams": {
+            "who": "Team lunches",
+            "problem": "One card pays for the table. Then the reminders start.",
+            "solution": "Every lunch in one group. Settle up when you like.",
+            "chip1": "One group for all lunches",
+            "chip2": "Fewer payments",
+            "alt": "Friday team lunch: you are owed 38.00 EUR",
+            "screen": {
+                "group": "Friday team lunch",
+                "description": "Lunch every Friday · office",
+                "expense1": "Pizza lunch",
+                "expense2": "Sushi lunch",
+                "expense3": "Coffee"
+            }
+        }
+    }
+}

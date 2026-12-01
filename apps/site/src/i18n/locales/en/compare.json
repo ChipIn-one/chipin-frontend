@@ -51,5 +51,39 @@
             "splitwise": "In-app payments for US residents",
             "tricount": "Payment requests; mark as paid"
         }
+    },
+    "page": {
+        "crumbLabel": "Breadcrumb",
+        "home": "Home",
+        "crumb": "Compare",
+        "title": "ChipIn, Splitwise and Tricount",
+        "lead": "All three split shared costs in a group and show who owes whom. Here is how they differ, fact by fact.",
+        "checked": "Checked on {{date}}",
+        "tableTitle": "Comparison table",
+        "fitTitle": "Which one fits",
+        "fit": {
+            "chipin": {
+                "title": "ChipIn fits if",
+                "item1": "friends should join from a link in the browser, no store download",
+                "item2": "you need 170+ currencies at no cost",
+                "item3": "you want unlimited groups with no ads"
+            },
+            "splitwise": {
+                "title": "Splitwise fits if",
+                "item1": "your expense history already lives there",
+                "item2": "you want iOS, Android and web apps",
+                "item3": "you need in-app payments (US)"
+            },
+            "tricount": {
+                "title": "Tricount fits if",
+                "item1": "you want iOS and Android apps",
+                "item2": "you are often offline",
+                "item3": "you want to start without signing up"
+            }
+        },
+        "finalTitle": "Try ChipIn with your own group.",
+        "finalBody": "Create a group, send the link and try it on real costs.",
+        "cta": "Create a group",
+        "micro": "Free · sign in with Google"
     }
 }

@@ -5,12 +5,13 @@ import { describe, expect, test } from 'vitest';
 
 import { localizedPath, SUPPORTED_LOCALES } from './src/i18n/locales';
 import { appLoginUrl, PROD_APP_ORIGIN } from './src/lib/appOrigin';
+import { COMPARE_SLUG, USE_CASES_SLUG } from './src/lib/sitePages';
 
 // #941: /llms.txt (llmstxt.org) for AI assistants, served from public/ as a static file.
 const LLMS_TXT = fileURLToPath(new URL('./public/llms.txt', import.meta.url));
 const SITE = 'https://chipin.one';
-/** The public site pages: every locale home and legal page (src/pages). */
-const PAGE_SLUGS = ['', 'privacy', 'terms'];
+/** The public site pages: every locale home, content and legal page (src/pages). */
+const PAGE_SLUGS = ['', USE_CASES_SLUG, COMPARE_SLUG, 'privacy', 'terms'];
 const SITE_PAGES = SUPPORTED_LOCALES.flatMap(locale =>
     PAGE_SLUGS.map(slug => new URL(localizedPath(locale, slug), SITE).href),
 );

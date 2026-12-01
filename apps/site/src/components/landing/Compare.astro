@@ -1,11 +1,14 @@
 ---
-import type { SupportedLocale } from '../../i18n/locales';
+import { localizedPath, type SupportedLocale } from '../../i18n/locales';
 import { messages } from '../../i18n/ui';
+import { COMPARE_SLUG } from '../../lib/sitePages';
+import Icon from '../Icon.astro';
 
 import CompareTable from './CompareTable.astro';
 
 // The short comparison (#1048, KB SITE-010, SITE-013): ChipIn, Splitwise and Tricount on the five
-// compact rows, facts only, with the sources line. The comparison page of #147 adds its link.
+// compact rows, facts only, with the sources line, then "Full comparison" to the comparison page
+// (#147, KB SITE-031).
 interface Props {
     locale: SupportedLocale;
 }
@@ -21,5 +24,11 @@ const { compare } = messages(locale).landing;
             <p class="g-p">{compare.body}</p>
         </div>
         <CompareTable locale={locale} compact />
+        <p class="v-more">
+            <a href={localizedPath(locale, COMPARE_SLUG)}>
+                {compare.more}
+                <Icon name="arrowRight" size={16} />
+            </a>
+        </p>
     </div>
 </section>

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { appLoginUrl, PROD_APP_ORIGIN, resolveAppOrigin } from './appOrigin';
+import { appCreateGroupUrl, appLoginUrl, PROD_APP_ORIGIN, resolveAppOrigin } from './appOrigin';
 
 describe('resolveAppOrigin', () => {
     test('returns a bare https origin', () => {
@@ -42,5 +42,14 @@ describe('appLoginUrl', () => {
 
     test('"Open ChipIn" opens the app sign-in without a language', () => {
         expect(appLoginUrl('https://app.chipin.one')).toBe('https://app.chipin.one/login');
+    });
+});
+
+// #147 (KB SITE-021, SITE-031): "Create a group" on the use cases and comparison pages.
+describe('appCreateGroupUrl', () => {
+    test('opens the app sign-in in the page language, then group creation', () => {
+        expect(appCreateGroupUrl('https://app.chipin.one', 'ru')).toBe(
+            'https://app.chipin.one/login?locale=ru&next=create-group',
+        );
     });
 });

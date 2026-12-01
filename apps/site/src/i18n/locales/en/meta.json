@@ -10,6 +10,14 @@
         "title": "ChipIn — Split shared expenses without the spreadsheet",
         "description": "Create a group, add expenses, and keep a clear balance with the people you share costs with — from trips and roommates to everyday plans."
     },
+    "useCases": {
+        "title": "Use cases: shared costs for any group — ChipIn",
+        "description": "Trips with friends, flatmates, couples, parties and team lunches: how ChipIn works out who owes whom, with a group screen for each."
+    },
+    "compare": {
+        "title": "ChipIn, Splitwise and Tricount compared — ChipIn",
+        "description": "ChipIn, Splitwise and Tricount side by side on price, free plan limits, ads, platforms, currencies, offline use, sign-up and settling up. Facts with sources."
+    },
     "notFound": {
         "title": "ChipIn — Page Not Found",
         "description": "The page you are looking for does not exist",

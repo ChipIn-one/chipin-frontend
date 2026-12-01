@@ -1165,6 +1165,143 @@
     color: var(--cp-text-secondary);
 }
 
+/* "More about …", "All use cases" and "Full comparison" (#147, seo-PainRows and seo-LandingV2) */
+.p-more,
+.v-more a {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 44px;
+    font: var(--cp-type-label);
+    color: var(--cp-accent-text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.v-more {
+    margin: 20px 0 0;
+}
+
+/* ---------- use cases and comparison pages (#147, seo-UseCases, seo-Compare) ---------- */
+.s-hero {
+    padding-block: var(--cp-space-1) 40px;
+}
+
+.u-hcopy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    align-items: flex-start;
+    max-width: 760px;
+}
+
+.u-hcopy .g-h1 {
+    margin: 0;
+}
+
+.u-crumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cp-space-1);
+    align-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font: var(--cp-type-body-sm);
+    color: var(--_on-field-2);
+}
+
+.u-crumb li {
+    display: inline-flex;
+    gap: var(--cp-space-1);
+    align-items: center;
+}
+
+.u-crumb a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--_on-field-2);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.u-crumb [aria-current] {
+    color: var(--cp-media-on);
+}
+
+.s-lead {
+    margin: 0;
+    font: var(--cp-font-weight-regular) 18px / 27px var(--cp-font-sans);
+    color: var(--cp-media-on);
+}
+
+.s-date {
+    margin: 0;
+    font: var(--cp-type-caption);
+    color: var(--_on-field-2);
+}
+
+.s-jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cp-space-2);
+    margin-top: var(--cp-space-2);
+}
+
+.s-jump a {
+    display: inline-flex;
+    gap: var(--cp-space-2);
+    align-items: center;
+    min-height: 44px;
+    padding: 0 var(--cp-space-4) 0 var(--cp-space-3);
+    border-radius: var(--cp-radius-pill);
+    font: var(--cp-type-label);
+    color: var(--cp-media-on);
+    text-decoration: none;
+    box-shadow: inset 0 0 0 1px var(--_on-field-line);
+}
+
+.s-hero .g-cta {
+    margin-top: var(--cp-space-2);
+}
+
+.s-fit3 {
+    display: grid;
+    gap: var(--cp-space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.s-fitc {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+    padding: 20px;
+    border-radius: 20px;
+    background: var(--_card);
+    box-shadow: 0 0 0 1px var(--cp-border-default);
+}
+
+:root.dark .s-fitc {
+    background: var(--_page);
+}
+
+.s-fitc h3 {
+    margin: 0;
+    font: var(--cp-type-title-3);
+}
+
+.s-fitl {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding-left: 20px;
+    color: var(--cp-text-secondary);
+}
+
 /* ---------- coins block 5B ---------- */
 .vx-fin {
     padding-block: var(--cp-space-9);
@@ -1188,6 +1325,14 @@
 
 .vx-fin .g-cta {
     margin-top: var(--cp-space-2);
+}
+
+/* The use cases and comparison pages (design v74): the line under the button at every width,
+   the button full width on phones. */
+.s-fin .g-cta {
+    flex-flow: column nowrap;
+    gap: var(--cp-space-3);
+    align-items: stretch;
 }
 
 /* ---------- device mock (the app's group page, viewer Den) ---------- */
@@ -1430,6 +1575,15 @@
     .c-tbl {
         font: var(--cp-type-body);
     }
+
+    .s-fin .g-cta {
+        align-items: flex-start;
+        width: auto;
+    }
+
+    .s-fin .g-btn {
+        width: auto;
+    }
 }
 
 @media (min-width: 1024px) {
@@ -1561,6 +1715,27 @@
         gap: 40px;
     }
 
+    .s-hero {
+        padding-block: var(--cp-space-6) 72px;
+    }
+
+    .s-hero .g-h1 {
+        font: var(--_display-xl);
+    }
+
+    .s-lead {
+        font: var(--cp-font-weight-regular) var(--cp-font-size-5) / 30px var(--cp-font-sans);
+    }
+
+    .u-hcopy .g-cta {
+        justify-content: flex-start;
+    }
+
+    .s-fit3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--cp-space-6);
+    }
+
     .vx-fin {
         padding-block: 112px;
         text-align: center;
@@ -1576,6 +1751,15 @@
 
     .vx-fin .g-micro {
         text-align: center;
+    }
+
+    .s-fin .g-cta {
+        align-items: center;
+    }
+
+    .s-fin .g-p {
+        font: var(--cp-font-weight-regular) var(--cp-font-size-5) / var(--cp-line-height-6)
+            var(--cp-font-sans);
     }
 
     .vx-coins.static {

@@ -5,7 +5,12 @@ import { SUPPORTED_LOCALES } from '../i18n/locales';
 import { messages } from '../i18n/ui';
 
 import { TELEGRAM_URL } from './siteLinks';
-import { homeStructuredData, LOGO_PATH, serializeJsonLd } from './structuredData';
+import {
+    breadcrumbStructuredData,
+    homeStructuredData,
+    LOGO_PATH,
+    serializeJsonLd,
+} from './structuredData';
 
 const SITE = new URL('https://chipin.one');
 
@@ -66,6 +71,37 @@ describe('homeStructuredData', () => {
         );
 
         expect(json).not.toMatch(/aggregateRating|review|FAQPage/i);
+    });
+});
+
+describe('SITE-041 breadcrumbStructuredData', () => {
+    test('the ru comparison page: home, then the page, at their canonical URLs', () => {
+        expect(
+            breadcrumbStructuredData({
+                locale: 'ru',
+                site: SITE,
+                slug: 'compare',
+                home: 'Главная',
+                name: 'Сравнение',
+            }),
+        ).toEqual({
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+                {
+                    '@type': 'ListItem',
+                    position: 1,
+                    name: 'Главная',
+                    item: 'https://chipin.one/ru/',
+                },
+                {
+                    '@type': 'ListItem',
+                    position: 2,
+                    name: 'Сравнение',
+                    item: 'https://chipin.one/ru/compare',
+                },
+            ],
+        });
     });
 });
 

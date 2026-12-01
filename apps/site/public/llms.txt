@@ -22,6 +22,10 @@ ChipIn helps people who share costs (trips, roommates, households, events and gr
 
 - [Home (English)](https://chipin.one/): what ChipIn does, its features and how it works
 - [Home (Russian)](https://chipin.one/ru/): the same page in Russian
+- [Use cases](https://chipin.one/use-cases): trips with friends, flatmates, couples, parties and events, team lunches
+- [Compare](https://chipin.one/compare): ChipIn, Splitwise and Tricount side by side, facts with sources
+- [Use cases (Russian)](https://chipin.one/ru/use-cases)
+- [Compare (Russian)](https://chipin.one/ru/compare)
 - [Privacy](https://chipin.one/privacy)
 - [Terms of Service](https://chipin.one/terms)
 - [Privacy (Russian)](https://chipin.one/ru/privacy)

@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'vitest';
 
 import type { Member } from './landingImages';
-import { formatAmount, formatMoney, USE_CASES, VIEWER } from './useCaseScreens';
+import { formatAmount, formatMoney, isHomeUseCase, USE_CASES, VIEWER } from './useCaseScreens';
 
-// SITE-011 (#1048): every situation's app screen adds up, as Den sees it.
+// SITE-011 (#1048), SITE-020 (#147): every situation's app screen adds up, as Den sees it.
 const sum = (values: readonly number[]): number =>
     values.reduce((total, value) => total + value, 0);
 
@@ -118,6 +118,35 @@ describe.each(USE_CASES.map(useCase => [useCase.id, useCase] as const))(
         });
     },
 );
+
+describe('SITE-020 the situations', () => {
+    test('the use cases page has five, the home page the first four', () => {
+        expect(USE_CASES.map(useCase => useCase.id)).toEqual([
+            'trips',
+            'flatmates',
+            'couples',
+            'events',
+            'teams',
+        ]);
+        expect(USE_CASES.filter(useCase => isHomeUseCase(useCase.id)).map(({ id }) => id)).toEqual([
+            'trips',
+            'flatmates',
+            'couples',
+            'events',
+        ]);
+    });
+
+    test('the team lunches: Friday lunches in EUR, Den is owed 38.00 EUR in three payments', () => {
+        const teams = USE_CASES.find(useCase => useCase.id === 'teams');
+
+        expect(teams?.screen).toMatchObject({
+            currency: 'EUR',
+            net: 3800,
+            spent: 23200,
+            payments: 3,
+        });
+    });
+});
 
 describe('formatAmount and formatMoney', () => {
     test('en: comma thousands, dot decimals', () => {

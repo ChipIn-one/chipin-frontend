@@ -1745,6 +1745,52 @@
             }
         },
         {
+            "id": "site.use-cases",
+            "app": "site",
+            "sitePage": "use-cases.astro",
+            "path": "/use-cases",
+            "kind": "screen",
+            "auth": "anonymous",
+            "setup": {
+                "fixture": "page"
+            }
+        },
+        {
+            "id": "site.use-cases.ru",
+            "app": "site",
+            "sitePage": "[locale]/use-cases.astro",
+            "path": "/ru/use-cases",
+            "kind": "state",
+            "parent": "site.use-cases",
+            "auth": "anonymous",
+            "setup": {
+                "fixture": "page"
+            }
+        },
+        {
+            "id": "site.compare",
+            "app": "site",
+            "sitePage": "compare.astro",
+            "path": "/compare",
+            "kind": "screen",
+            "auth": "anonymous",
+            "setup": {
+                "fixture": "page"
+            }
+        },
+        {
+            "id": "site.compare.ru",
+            "app": "site",
+            "sitePage": "[locale]/compare.astro",
+            "path": "/ru/compare",
+            "kind": "state",
+            "parent": "site.compare",
+            "auth": "anonymous",
+            "setup": {
+                "fixture": "page"
+            }
+        },
+        {
             "id": "site.not-found",
             "app": "site",
             "sitePage": "404.astro",

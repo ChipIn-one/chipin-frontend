@@ -3,13 +3,18 @@ import type { SupportedLocale } from '../i18n/locales';
 import type { IconName } from './icons';
 import type { Member } from './landingImages';
 
-// The app screens of the home page situations (#1048, design "SEO pages" v58, usecase-UcScreen):
-// each group's Balances tab as Den sees it. Amounts are whole cents of the group currency, shown by
-// `formatMoney` as the hero device shows them; the words are in landing.json (`uses.rows.*`). Every
-// group adds up (useCaseScreens.test.ts): Den's net = the sum of what the others owe him = what he
-// lent minus what he borrowed in the expenses shown, and the expenses shown are all that was spent.
+// The app screens of the situations (#1048, #147, design "SEO pages" v58, usecase-UcScreen): each
+// group's Balances tab as Den sees it. The home page shows the first four (`isHomeUseCase`); the
+// use cases page shows all five. Amounts are whole cents of the group currency, shown by
+// `formatMoney` as the hero device shows them; the words are in landing.json (`uses.rows.*`) and,
+// for the team lunches, useCases.json (`rows.teams`). Every group adds up (useCaseScreens.test.ts):
+// Den's net = the sum of what the others owe him = what he lent minus what he borrowed in the
+// expenses shown, and the expenses shown are all that was spent.
 
-type UseCaseId = 'trips' | 'flatmates' | 'couples' | 'events';
+type UseCaseId = 'trips' | 'flatmates' | 'couples' | 'events' | 'teams';
+
+/** The situations of the home page; the team lunches are only on the use cases page. */
+type HomeUseCaseId = Exclude<UseCaseId, 'teams'>;
 
 interface Debtor {
     member: Member;
@@ -141,7 +146,27 @@ const USE_CASES: readonly UseCase[] = [
             ],
         },
     },
+    {
+        id: 'teams',
+        icon: 'utensils',
+        screen: {
+            currency: 'EUR',
+            members: ALL,
+            net: 3800,
+            spent: 23200,
+            payments: 3,
+            // superkeka (share 58, paid 0) pays Aleh 58 and Michał pays Den 38 and Aleh 4.
+            debtors: [{ member: 'michal', share: 5800, paid: 1600, owes: 3800 }],
+            expenses: [
+                { icon: 'utensils', paidBy: 'den', total: 9600, yourPart: 7200 },
+                { icon: 'utensils', paidBy: 'aleh', total: 12000, yourPart: 3000 },
+                { icon: 'receipt', paidBy: 'michal', total: 1600, yourPart: 400 },
+            ],
+        },
+    },
 ];
+
+const isHomeUseCase = (id: UseCaseId): id is HomeUseCaseId => id !== 'teams';
 
 /** The number separators of each site language, as the hero device writes amounts. */
 const SEPARATORS: Record<SupportedLocale, { group: string; decimal: string }> = {
@@ -162,5 +187,5 @@ const formatAmount = (cents: number, locale: SupportedLocale): string => {
 const formatMoney = (cents: number, currency: string, locale: SupportedLocale): string =>
     [formatAmount(cents, locale), currency].join('\u00a0');
 
-export { formatAmount, formatMoney, MEMBER_NAMES, USE_CASES, VIEWER };
-export type { Debtor, Expense, UseCase, UseCaseId, UseCaseScreen };
+export { formatAmount, formatMoney, isHomeUseCase, MEMBER_NAMES, USE_CASES, VIEWER };
+export type { Debtor, Expense, HomeUseCaseId, UseCase, UseCaseId, UseCaseScreen };
