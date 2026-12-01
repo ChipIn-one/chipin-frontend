@@ -437,6 +437,18 @@ const renderFriendSettleUp = (
         />,
     );
 
+test('#1123 opening Settle up focuses no text field: the keyboard opens on a tap', async () => {
+    renderFriendSettleUp();
+
+    const dialog = screen.getByRole('dialog');
+    const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
+
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).not.toBe(input);
+    expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement);
+    expect(document.activeElement).not.toBeInstanceOf(HTMLTextAreaElement);
+});
+
 test('#1009 Full is the default preset of Full, Half and Other amount; the field shows the debt', () => {
     renderFriendSettleUp();
 
@@ -551,6 +563,7 @@ test('#1009 typing an amount picks Other amount', async () => {
 
     renderFriendSettleUp(undefined, [balance('-45')]);
 
+    await user.click(screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' }));
     await user.keyboard('20');
 
     expect(preset('otherAmount').getAttribute('aria-checked')).toBe('true');
@@ -576,17 +589,16 @@ test('selects the amount on tap so typing replaces it', () => {
         });
 });
 
-test('keeps the caret after the user has typed into the autofocused amount', () => {
+test('keeps the caret after the user has tapped and typed into the amount', () => {
     const user = userEvent.setup();
 
     renderFriendSettleUp();
 
     const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
 
-    expect(document.activeElement).toBe(input);
-
     return user
-        .keyboard('40')
+        .click(input)
+        .then(() => user.keyboard('40'))
         .then(() => {
             expect(input).toHaveProperty('value', '40');
             return user.click(input);

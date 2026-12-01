@@ -120,6 +120,27 @@ test('#1025 EXP-064 nothing is shown on open and the primary stays enabled', () 
     expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
 });
 
+test('#1123 opening Add expense focuses no text field: the keyboard opens on a tap', async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+    const dialog = screen.getByRole('dialog');
+
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).not.toBe(amountInput);
+    expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement);
+    expect(document.activeElement).not.toBeInstanceOf(HTMLTextAreaElement);
+
+    // The user's tap focuses the field.
+    await user.click(amountInput);
+    expect(document.activeElement).toBe(amountInput);
+});
+
 test('#1025 EXP-064 a blocked press sends no request, shows the amount error and focuses the amount', async () => {
     const user = userEvent.setup();
     const client = ratesClient();
@@ -164,7 +185,8 @@ test('#1025 EXP-064 a press from the focused amount reads the error once: it app
     const amountInput = screen.getByRole('textbox', { name: 'Amount' });
     const primary = screen.getByRole('button', { name: 'Add expense' });
 
-    expect(document.activeElement).toBe(amountInput);
+    // The user taps the amount (nothing focuses it on open, #1123), then presses the primary.
+    await user.click(amountInput);
     await user.click(primary);
 
     // Leaving the amount for the press announced the alert; moving the focus back to the input it
@@ -190,7 +212,7 @@ test('#1025 EXP-064 tabbing from the empty amount through the chip to Descriptio
     const amountInput = screen.getByRole('textbox', { name: 'Amount' });
     const description = screen.getByRole('textbox', { name: 'Description' });
 
-    expect(document.activeElement).toBe(amountInput);
+    await user.click(amountInput);
     // Leaving the amount for the currency chip is not a press of the primary.
     await user.tab();
     expect(document.activeElement).not.toBe(amountInput);
@@ -1017,8 +1039,8 @@ test('EXP-075 EXP-064 toggling keeps the entered values and shows no validation 
     openShortForm();
     const amountInput = screen.getByRole('textbox', { name: 'Amount' });
 
-    // The empty amount has the focus (autoFocus): the press must not count as leaving it.
-    expect(document.activeElement).toBe(amountInput);
+    // The user tapped the empty amount: the press must not count as leaving it.
+    await user.click(amountInput);
     await user.click(moreOptionsRow());
     expect(screen.queryByRole('alert')).toBeNull();
     expect(amountInput.getAttribute('aria-invalid')).toBeNull();

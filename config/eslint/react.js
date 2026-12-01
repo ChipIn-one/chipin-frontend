@@ -17,7 +17,8 @@ const asErrors = rules =>
 
 /**
  * React hooks (v7 recommended), the six jsx-a11y rules of §D0 and the i18n JSX text rule.
- * The rest of `jsx-a11y/recommended` is class c and stays off (`no-autofocus`: modals).
+ * The rest of `jsx-a11y/recommended` is class c and stays off; `autoFocus` is the
+ * `no-restricted-syntax` entry `no-autofocus` below (#1123).
  */
 export const reactConfig = () => [
     {
@@ -59,7 +60,8 @@ export const reactConfig = () => [
 ];
 
 /**
- * `no-restricted-syntax` entries (see project.js): user-facing attributes go through i18n.
+ * `no-restricted-syntax` entries (see project.js): user-facing attributes go through i18n, and
+ * nothing is auto-focused.
  * Technical attributes (`variant`, `size`, `type`, …) are not checked (spec 02 §Nuances).
  */
 export const reactSyntax = () => [
@@ -73,5 +75,15 @@ export const reactSyntax = () => [
         astro: false,
         message:
             "User-facing attribute text goes through i18n: `aria-label={t('...')}` with a key in every locale (docs/engineering/rules/30-ui.md §i18n).",
+    },
+    {
+        // #1123: the on-screen keyboard opens only on the user's tap. Any `autoFocus` except an
+        // explicit `autoFocus={false}`; components count too (they forward it to an input).
+        id: 'no-autofocus',
+        selector:
+            "JSXAttribute[name.name='autoFocus']:not([value.type='JSXExpressionContainer'][value.expression.value=false])",
+        astro: false,
+        message:
+            "No `autoFocus`: the keyboard opens only on the user's tap, and an overlay focuses its header control, panel or title (AGENTS.md). Allowed only on a non-input control, with `// eslint-disable-next-line no-restricted-syntax -- <reason>`.",
     },
 ];

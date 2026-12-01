@@ -101,7 +101,6 @@ const ExpenseAmountFields = () => {
                     )
                 }
                 onFocus={() => setAmountErrorAnnouncedOnBlur(false)}
-                autoFocus
             />
 
             {/* KB EXP-074: where the automatic currency came from (a new expense only); wraps on

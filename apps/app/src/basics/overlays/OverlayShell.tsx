@@ -1,11 +1,4 @@
-import {
-    type CSSProperties,
-    type ReactElement,
-    type ReactNode,
-    type Ref,
-    type RefObject,
-    useRef,
-} from 'react';
+import { type CSSProperties, type ReactElement, type ReactNode, type Ref, useRef } from 'react';
 import { Theme } from '@radix-ui/themes';
 import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive, VisuallyHidden } from 'radix-ui';
@@ -59,11 +52,6 @@ interface OverlayBaseProps {
     /** The title element, focusable (`tabIndex -1`) so a step change can move the focus to it. */
     titleRef?: Ref<HTMLHeadingElement>;
     /**
-     * Takes the focus as the overlay opens (the search box of a Combobox); by default the first
-     * focusable element does.
-     */
-    initialFocusRef?: RefObject<HTMLElement | null>;
-    /**
      * Runs once the overlay has closed and the focus is back on its opener: an action that opens
      * another overlay (a Menu item opening a ConfirmSheet) starts here, so that one returns the
      * focus to the same opener.
@@ -104,7 +92,6 @@ const OverlayShell = ({
     onBack,
     isBackDisabled = false,
     titleRef,
-    initialFocusRef,
     onAfterClose,
 }: OverlayShellProps) => {
     const { t } = useTranslation('common');
@@ -159,12 +146,14 @@ const OverlayShell = ({
                         // Without a description Radix wants `aria-describedby` set to undefined.
                         {...(description === undefined && { 'aria-describedby': undefined })}
                         onInteractOutside={keepOpenOnTopLayer}
+                        // No text field takes the focus as the overlay opens (#1123): Radix focuses
+                        // the first header control (Back or Close). While busy they are disabled,
+                        // so the panel takes it instead of the first field of the body.
                         onOpenAutoFocus={event => {
                             focusReturn.onOpenAutoFocus();
-                            const initialFocus = initialFocusRef?.current;
-                            if (initialFocus) {
+                            if (busy) {
                                 event.preventDefault();
-                                initialFocus.focus();
+                                panelRef.current?.focus();
                             }
                         }}
                         onCloseAutoFocus={event => {
