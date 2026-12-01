@@ -44,6 +44,11 @@
             "statusCode": 301
         },
         {
+            "source": "/compare/",
+            "destination": "/compare",
+            "statusCode": 301
+        },
+        {
             "source": "/privacy/",
             "destination": "/privacy",
             "statusCode": 301
@@ -59,8 +64,8 @@
             "statusCode": 301
         },
         {
-            "source": "/compare/",
-            "destination": "/compare",
+            "source": "/ru/compare/",
+            "destination": "/ru/compare",
             "statusCode": 301
         },
         {
@@ -81,11 +86,6 @@
         {
             "source": "/ru/use-cases/",
             "destination": "/ru/use-cases",
-            "statusCode": 301
-        },
-        {
-            "source": "/ru/compare/",
-            "destination": "/ru/compare",
             "statusCode": 301
         }
     ],
