@@ -1,10 +1,10 @@
 import type { DialogSize } from './overlayBehavior';
 import { type OverlayBaseProps, OverlayShell } from './OverlayShell';
 
-interface SheetProps extends OverlayBaseProps {
+type SheetProps = OverlayBaseProps & {
     /** The Dialog width from `sm`: form 480 (default), form-lg 560, confirm 400. */
     size?: DialogSize;
-}
+};
 
 /**
  * A bottom sheet below `sm` (Comp-Overlays: Sheet): grabber 36 x 4, top radius 18, content height

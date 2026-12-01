@@ -13,6 +13,16 @@
             "female": "Female"
         }
     },
+    "premium": {
+        "title": "Premium",
+        "rowMeta": "Early supporter · until {{date}}",
+        "status": "Status",
+        "active": "Active",
+        "freeUntil": "Free until",
+        "number": "Your number",
+        "numberValue": "#{{position}} of {{total}}",
+        "done": "Done"
+    },
     "avatarModal": {
         "title": "Update profile photo",
         "description": "Choose and preview a new profile photo before uploading it.",

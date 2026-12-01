@@ -11,6 +11,12 @@ export const LS_KEY_AUTH_SESSION_HINT = `${PROJECT_NAME}_authSessionHint` as con
 export const LS_KEY_KEPT_OUTBOX_USERS = `${PROJECT_NAME}_keptOutboxUsers` as const;
 /** KB EXP-075: the new-expense editor's More options were left open on this device. */
 export const LS_KEY_EXPENSE_MORE_OPTIONS = `${PROJECT_NAME}_expenseMoreOptions` as const;
+/**
+ * KB USR-037: the early supporter promo of one user on this device (pending until shown, then
+ * seen). Per user id; it is user data, so a sign-out or an account switch removes it (invariant 12).
+ */
+export const lsKeyEarlySupporterPromo = (userId: string) =>
+    `${PROJECT_NAME}_earlySupporterPromo.${userId}` as const;
 
 /**
  * Session storage (spec 04 §2.11 item 4, 04-2d): the open expense draft saved before an app reload

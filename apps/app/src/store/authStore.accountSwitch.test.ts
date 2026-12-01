@@ -19,12 +19,14 @@ import {
 } from 'helpers/authSession';
 import {
     addKeptOutboxUser,
+    getEarlySupporterPromo,
     getKeptOutboxUsers,
     getLocalUser,
     getTabUserId,
     LocalStorage,
     removeKeptOutboxUsers,
     saveLocalUser,
+    setEarlySupporterPromo,
 } from 'helpers/localStorage';
 import { outboxFailedKey, outboxStateKey, queryCacheKey } from 'shared/offline/constants';
 import { persistCodec } from 'shared/offline/persistCodec';
@@ -567,6 +569,19 @@ describe('another tab: a refreshed token of Y', () => {
 
         expect(await storedXKeys()).toEqual([]);
         expect(getKeptOutboxUsers()).toEqual([]);
+    });
+
+    test('USR-037 flag on: the detached X loses its promo record, Y is not a new user', async () => {
+        vi.stubEnv('VITE_FEATURE_OFFLINE_WRITES', 'true');
+        await signInX(1);
+        setEarlySupporterPromo(USER_X, { status: 'pending' });
+        useAuthStore.setState({ isNewUser: true });
+
+        await refreshToY();
+
+        expect(getEarlySupporterPromo(USER_X)).toBeNull();
+        expect(useAuthStore.getState().isNewUser).toBeNull();
+        await settleIdb();
     });
 
     test('flag on, an unreadable outbox of X: kept and recorded', async () => {

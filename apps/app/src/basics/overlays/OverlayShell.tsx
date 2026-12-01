@@ -21,10 +21,22 @@ import { useKeyboardInset } from './useKeyboardInset';
 
 import styles from './Overlay.module.css';
 
+/**
+ * The name of the overlay: the visible header `title`, or (`titleInBody`) exactly one
+ * `OverlayTitle` the body renders as its heading (a hero title), while the header shows only close.
+ */
+type OverlayTitleProps =
+    | {
+          /** The visible title (the dialog's accessible name). */
+          title: string;
+          titleInBody?: false;
+          /** The title element, focusable (`tabIndex -1`) so a step change can move the focus to it. */
+          titleRef?: Ref<HTMLHeadingElement>;
+      }
+    | { title?: never; titleInBody: true; titleRef?: never };
+
 /** The props every Radix-Dialog overlay of the family shares (Dialog, Sheet, FullScreenTask). */
-interface OverlayBaseProps {
-    /** The visible title (the dialog's accessible name). */
-    title: string;
+interface OverlayCommonProps {
     /** Read by screen readers only (the dialog's accessible description). */
     description?: string;
     /** Controlled open state; omit it with a `trigger` for an uncontrolled overlay. */
@@ -49,8 +61,6 @@ interface OverlayBaseProps {
     /** A step of a multi-step overlay: a Back control (44 x 44) before the title. */
     onBack?: () => void;
     isBackDisabled?: boolean;
-    /** The title element, focusable (`tabIndex -1`) so a step change can move the focus to it. */
-    titleRef?: Ref<HTMLHeadingElement>;
     /**
      * Runs once the overlay has closed and the focus is back on its opener: an action that opens
      * another overlay (a Menu item opening a ConfirmSheet) starts here, so that one returns the
@@ -59,13 +69,28 @@ interface OverlayBaseProps {
     onAfterClose?: () => void;
 }
 
-interface OverlayShellProps extends OverlayBaseProps {
+type OverlayBaseProps = OverlayCommonProps & OverlayTitleProps;
+
+type OverlayShellProps = OverlayBaseProps & {
     kind: 'dialog' | 'sheet' | 'task';
     size: DialogSize;
-}
+};
 
 // The keyboard inset reaches the module as a local custom property.
 type KeyboardInsetStyle = CSSProperties & Record<'--_keyboard-inset', string>;
+
+interface OverlayTitleElementProps {
+    children: ReactNode;
+    className?: string;
+}
+
+/**
+ * The overlay's name rendered in its body (`titleInBody`): an `h2` that labels the dialog
+ * (`aria-labelledby`); the caller styles it.
+ */
+const OverlayTitle = ({ children, className }: OverlayTitleElementProps) => (
+    <DialogPrimitive.Title className={className}>{children}</DialogPrimitive.Title>
+);
 
 /** The scrolling body of an `ownBody` overlay; a `StickyActionBar` may follow it. */
 const OverlayScroll = ({ children }: { children: ReactNode }) => (
@@ -80,6 +105,7 @@ const OverlayShell = ({
     kind,
     size,
     title,
+    titleInBody = false,
     description,
     open,
     onOpenChange,
@@ -182,13 +208,18 @@ const OverlayShell = ({
                             ) : (
                                 <span className={styles.headerSpacer} aria-hidden />
                             )}
-                            <DialogPrimitive.Title
-                                ref={titleRef}
-                                className={styles.title}
-                                tabIndex={titleRef ? -1 : undefined}
-                            >
-                                {title}
-                            </DialogPrimitive.Title>
+                            {titleInBody ? (
+                                // The body names the dialog; the column keeps close on the right.
+                                <span className={styles.title} aria-hidden />
+                            ) : (
+                                <DialogPrimitive.Title
+                                    ref={titleRef}
+                                    className={styles.title}
+                                    tabIndex={titleRef ? -1 : undefined}
+                                >
+                                    {title}
+                                </DialogPrimitive.Title>
+                            )}
                             <DialogPrimitive.Close asChild>
                                 <IconButton
                                     className={styles.close}
@@ -232,4 +263,4 @@ const OverlayShell = ({
     );
 };
 
-export { type OverlayBaseProps, OverlayScroll, OverlayShell };
+export { type OverlayBaseProps, OverlayScroll, OverlayShell, OverlayTitle };

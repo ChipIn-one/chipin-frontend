@@ -1,0 +1,10 @@
+/* #1118 Premium detail (es1118 3A detail): the hero, then the plain rows on the page surface. */
+.detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+}
+
+.list {
+    background: var(--cp-surface-page);
+}

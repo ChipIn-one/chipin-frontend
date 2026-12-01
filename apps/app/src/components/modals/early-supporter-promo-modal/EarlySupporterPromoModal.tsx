@@ -1,152 +1,195 @@
-import { useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Badge, Flex, Heading, Text } from '@radix-ui/themes';
-import { Clock3Icon, CrownIcon, SparklesIcon } from 'lucide-react';
+import { useEffect, useSyncExternalStore } from 'react';
+import { ICON_SIZE } from '@chipin/tokens/theme';
+import { Clock3Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useMatch, useSearchParams } from 'react-router-dom';
 
-import { SECOND } from 'constants/time';
+import { ROUTES } from 'constants/routes';
+import { resolveSignInIntent, SIGN_IN_NEXT_PARAM } from 'helpers/url';
 import { usePremiumPromo } from 'hooks/useKnownUsers';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { useAuthStore } from 'store/authStore';
 import { useConnectivityStore } from 'store/connectivityStore';
 
+import { Badge } from 'basics/badges';
 import { Button } from 'basics/buttons';
 import { Sheet, StickyActionBar } from 'basics/overlays';
+import { OPEN_DIALOG_SELECTOR, useIsDialogOpen } from 'components/offline-status';
 
-const EarlySupporterPromoModal = () => {
+import { formatPremiumDate, formatPromoCount, isPremiumActive, promoPlace } from './earlySupporter';
+import { EarlySupporterHero } from './EarlySupporterHero';
+import {
+    addPromoPlace,
+    closePromo,
+    dropPromo,
+    getOpenPromo,
+    markPromoPending,
+    openPendingPromo,
+    type OpenPromo,
+    readPromoStatus,
+    subscribePromo,
+} from './promoState';
+
+import styles from './EarlySupporter.module.css';
+
+/**
+ * USR-038: mounted only while a promo is pending. It opens the promo at the first calm Home visit:
+ * on the dashboard, online with the backend up, with no sign-in intent still to open (Create group
+ * from `next=create-group`), no blocking update screen and no other sheet, dialog or full-screen
+ * task open. A first task opened by a link (`/group/join/…`, `/friends/join/…`) is another route,
+ * so the promo waits.
+ */
+const CalmHomeOpener = ({ userId, isBlocked }: { userId: string; isBlocked: boolean }) => {
+    const isHome = useMatch(ROUTES.DASHBOARD) !== null;
+    const [searchParams] = useSearchParams();
+    const hasSignInIntent = resolveSignInIntent(searchParams.get(SIGN_IN_NEXT_PARAM)) !== null;
+    const isOnline = useConnectivityStore(state => state.mode === 'online');
+    const isOverlayOpen = useIsDialogOpen();
+    const isCalm = isHome && !hasSignInIntent && isOnline && !isOverlayOpen && !isBlocked;
+
+    useEffect(() => {
+        if (!isCalm) {
+            return undefined;
+        }
+        // Calm for a frame and a task, checked again before it opens: a Radix portal mounts in a
+        // render after the commit that opened it, and one overlay may close and the next open in
+        // the same task (a chained step). Any overlay seen meanwhile cancels this (a new render).
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        const frame = requestAnimationFrame(() => {
+            timeout = setTimeout(() => {
+                if (document.querySelector(OPEN_DIALOG_SELECTOR) === null) {
+                    openPendingPromo(userId);
+                }
+            }, 0);
+        });
+        return () => {
+            cancelAnimationFrame(frame);
+            clearTimeout(timeout);
+        };
+    }, [isCalm, userId]);
+
+    return null;
+};
+
+interface PromoSheetProps {
+    promo: OpenPromo;
+    subscriptionUntil: number;
+}
+
+/** The promo (es1118 2B): a Sheet on phone, a 560 Dialog from `sm`, one primary. */
+const PromoSheet = ({ promo, subscriptionUntil }: PromoSheetProps) => {
     const { t, i18n } = useTranslation('landing');
-    const isNewUser = useAuthStore(state => state.isNewUser);
-    const isBackendUnavailable = useConnectivityStore(state => state.mode === 'backend-down');
-    const user = useSelfUser();
-    const subscriptionUntil = user?.subscriptionUntil ?? null;
-    const userId = user?.id ?? null;
-    const [dismissedUserId, setDismissedUserId] = useState<string | null>(null);
-    const isDismissed = dismissedUserId !== null && dismissedUserId === userId;
-    // Requested only for a new user's first sign-in, as before the migration, and not again once
-    // the modal is dismissed.
-    const {
-        remaining: premiumPromoRemaining,
-        limit: premiumPromoLimit,
-        isResolved: isPremiumPromoResolved,
-    } = usePremiumPromo(isNewUser === true && !isDismissed);
+    const locale = i18n.resolvedLanguage ?? i18n.language;
+    const lines = [t('promo.intro')];
 
-    if (
-        isBackendUnavailable ||
-        isNewUser !== true ||
-        !isPremiumPromoResolved ||
-        userId === null ||
-        subscriptionUntil === null ||
-        isDismissed
-    ) {
-        return null;
+    if (promo.position !== null && promo.limit !== null) {
+        lines.push(
+            t('promo.position', {
+                position: formatPromoCount(locale, promo.position),
+                total: formatPromoCount(locale, promo.limit),
+            }),
+        );
     }
 
-    const locale = i18n.resolvedLanguage ?? i18n.language;
-    const expiryDate = new Intl.DateTimeFormat(locale, {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-    }).format(new Date(subscriptionUntil * SECOND));
-    // USR-036: the limit comes from the server; without it (an older backend) or with a position
-    // out of range, the generic title is shown.
-    const promoPosition =
-        premiumPromoLimit === null || premiumPromoRemaining === null
-            ? null
-            : premiumPromoLimit - premiumPromoRemaining;
-    const numberFormatter = new Intl.NumberFormat(locale);
-    const promoTitle =
-        premiumPromoLimit !== null &&
-        promoPosition !== null &&
-        promoPosition >= 1 &&
-        promoPosition <= premiumPromoLimit
-            ? t('promo.position', {
-                  position: numberFormatter.format(promoPosition),
-                  total: numberFormatter.format(premiumPromoLimit),
-              })
-            : t('promo.title');
-
-    const onOpenChange = (isOpen: boolean) => {
-        if (!isOpen) {
-            setDismissedUserId(userId);
-        }
-    };
-
-    const thankYouAction = (
-        <Button variant="primary" onClick={() => onOpenChange(false)}>
-            {t('promo.button')}
-        </Button>
-    );
-
-    const content = (
-        <Flex
-            direction="column"
-            align="center"
-            justify="center"
-            gap="4"
-            height="100%"
-            py={{ initial: '2', sm: '0' }}
-        >
-            <Flex align="center" justify="center" gap="3">
-                <Text color={PROP_COLOR.warning}>
-                    <SparklesIcon size={20} />
-                </Text>
-                <Avatar
-                    size="8"
-                    color={PROP_COLOR.warning}
-                    variant="soft"
-                    radius="full"
-                    fallback={<CrownIcon size={36} />}
-                />
-                <Text color={PROP_COLOR.warning}>
-                    <SparklesIcon size={22} />
-                </Text>
-            </Flex>
-
-            <Flex direction="column" align="center" gap="2">
-                <Text
-                    color={PROP_COLOR.warning}
-                    size={{ initial: '2', sm: '3' }}
-                    weight="bold"
-                    align="center"
-                >
-                    {t('promo.label')}
-                </Text>
-                <Heading as="h2" size={{ initial: '7', sm: '8' }} weight="bold" align="center">
-                    {promoTitle}
-                </Heading>
-            </Flex>
-
-            <Flex direction="column" align="center" gap="1">
-                <Text color={PROP_COLOR.neutral} size={{ initial: '3', sm: '4' }} align="center">
-                    {t('promo.intro')}
-                </Text>
-                <Text color={PROP_COLOR.neutral} size={{ initial: '3', sm: '4' }} align="center">
-                    {t('promo.benefit')}
-                </Text>
-            </Flex>
-
-            <Badge size="3" color={PROP_COLOR.neutral} variant="surface" radius="full">
-                <Flex align="center" gap="2">
-                    <Clock3Icon size={16} />
-                    {t('promo.expires', { date: expiryDate })}
-                </Flex>
-            </Badge>
-        </Flex>
-    );
-
     return (
-        // A one-time note: a Sheet on phone, a 560 Dialog from `sm`, one primary.
         <Sheet
             open
-            onOpenChange={onOpenChange}
+            onOpenChange={isOpen => {
+                if (!isOpen) {
+                    closePromo();
+                }
+            }}
             size="form-lg"
-            title={t('promo.modalTitle')}
-            description={t('promo.benefit')}
-            footer={<StickyActionBar primary={thankYouAction} />}
+            titleInBody
+            footer={
+                <StickyActionBar
+                    primary={
+                        <Button variant="primary" onClick={closePromo}>
+                            {t('promo.button')}
+                        </Button>
+                    }
+                />
+            }
         >
-            {content}
+            <EarlySupporterHero
+                isOverlayTitle
+                title={t('promo.cardTitle')}
+                badge={<Badge variant="warning">{t('promo.label')}</Badge>}
+                lines={lines}
+                footer={
+                    <span className={styles.pill}>
+                        <Clock3Icon size={ICON_SIZE.sm} aria-hidden />
+                        {t('promo.freeUntil', {
+                            date: formatPremiumDate(locale, subscriptionUntil, 'long'),
+                        })}
+                    </span>
+                }
+            />
         </Sheet>
     );
+};
+
+interface EarlySupporterPromoModalProps {
+    /** A blocking screen is up (the update-required screen of the top layer): the promo waits. */
+    isBlocked?: boolean;
+}
+
+/**
+ * The early supporter promo (KB USR-037, USR-038). A new user's first sign-in with active Premium
+ * marks the promo pending in this browser; it opens once, at the first calm Home visit, and is
+ * recorded as seen as it opens, so it never comes back for that user here. An existing user never
+ * gets it; a pending promo whose Premium ended is dropped.
+ */
+const EarlySupporterPromoModal = ({ isBlocked = false }: EarlySupporterPromoModalProps) => {
+    const isNewUser = useAuthStore(state => state.isNewUser);
+    const isBackendDown = useConnectivityStore(state => state.mode === 'backend-down');
+    const user = useSelfUser();
+    const userId = user?.id ?? null;
+    const subscriptionUntil = user?.subscriptionUntil ?? null;
+    const status = useSyncExternalStore(subscribePromo, () => readPromoStatus(userId));
+    const openPromo = useSyncExternalStore(subscribePromo, getOpenPromo);
+    const isActive = isPremiumActive(subscriptionUntil);
+    const isNewUserPromo = isNewUser === true && isActive;
+    // USR-036: the place is asked once, for a new user's first sign-in with active Premium, until
+    // the promo is shown.
+    const { remaining, limit, isResolved } = usePremiumPromo(
+        isNewUserPromo && (status === 'absent' || status === 'pending'),
+    );
+
+    useEffect(() => {
+        if (userId !== null && isNewUserPromo && status === 'absent') {
+            markPromoPending(userId);
+        }
+    }, [userId, isNewUserPromo, status]);
+
+    useEffect(() => {
+        const place = promoPlace(remaining, limit);
+        if (userId !== null && isNewUserPromo && status === 'pending' && place !== null) {
+            addPromoPlace(userId, place);
+        }
+    }, [userId, isNewUserPromo, status, remaining, limit]);
+
+    useEffect(() => {
+        if (userId !== null && status === 'pending' && !isPremiumActive(subscriptionUntil)) {
+            dropPromo(userId);
+        }
+    }, [userId, status, subscriptionUntil]);
+
+    // Unmounted (a remount of the shell): nothing stays open for the next mount.
+    useEffect(() => closePromo, []);
+
+    if (openPromo !== null && openPromo.userId === userId && subscriptionUntil !== null) {
+        // The unavailable screen covers the app: the promo goes with it (it is already seen).
+        return isBackendDown ? null : (
+            <PromoSheet promo={openPromo} subscriptionUntil={subscriptionUntil} />
+        );
+    }
+    // A new user's promo opens once the counter answered (with or without a place); a promo left
+    // pending by an earlier session opens without asking.
+    const isPlaceSettled = isNewUser !== true || isResolved;
+    return userId !== null && status === 'pending' && isActive && isPlaceSettled ? (
+        <CalmHomeOpener userId={userId} isBlocked={isBlocked} />
+    ) : null;
 };
 
 export { EarlySupporterPromoModal };
