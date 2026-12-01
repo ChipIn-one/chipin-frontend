@@ -10,14 +10,6 @@ const GlobalHooks = () => {
     useSyncUserSettings();
     useSyncAppMode();
 
-    // TODO: Use hooks
-    // console.log(useDocumentTitle('ttt'));
-    // console.log(useGeolocation());
-    // console.log(usePreferredLanguage());
-    // console.log(useQueue(1)); // FOR OFFLINE
-    // console.log(useRenderInfo(1));
-    // TODO: MAYBE USESPEECH FOR INPUTS WITH DEBTS?
-
     // Only mount hooks
     useCheckSignIn();
     useAuthToasts();

@@ -18,7 +18,7 @@ interface Props {
 const EventGroupUpdated = ({ event }: Props) => {
     const isTime24H = useUserSetting(isUserTime24H);
     const { t } = useTranslation('activity');
-    // TODO: add info what was changed in group to metadata when available after api backend
+    // TODO(ChipIn-one/chipin-frontend#1139): show what changed (`metadata.changes`).
     return (
         <Card size="1" mb="2">
             <Flex justify="between" align="center" gap="3">

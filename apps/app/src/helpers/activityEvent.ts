@@ -1,5 +1,4 @@
 import type { AppEvent } from 'api/activity.types';
-import type { ActivityFeedItem } from 'api/chipin.types';
 import { ACTIVITY_ACTIONS, ACTIVITY_CATEGORIES, type ActivityCategory } from 'constants/activity';
 
 // The helpers read only these fields, so they serve the legacy events and the domain events
@@ -49,11 +48,6 @@ export const getActivityLedgerEntryId = (event?: LedgerEventLike): string | unde
 
     return undefined;
 };
-
-export type ActivityListItem = AppEvent | ActivityFeedItem;
-
-export const isActivityPreview = (item: ActivityListItem): item is ActivityFeedItem =>
-    'parent' in item && 'lastEvent' in item;
 
 /** The fields of a preview this helper reads: legacy `ActivityFeedItem` and domain previews. */
 interface PreviewLike {

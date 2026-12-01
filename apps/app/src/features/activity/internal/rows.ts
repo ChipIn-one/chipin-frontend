@@ -1,9 +1,6 @@
 // The rows of an activity list as domain events (amounts as `Money`): from domain previews (the
-// dashboard and group feeds), from domain events (the Activity page), or from the legacy items of
-// the expense history, which the legacy bridge of `entities/balance` carries into the domain here.
+// dashboard and group feeds) or from domain events (the Activity page, the expense history).
 import type { ActivityEvent, ActivityPreview } from 'entities/activity';
-import { legacyActivityEvent } from 'entities/balance';
-import { type ActivityListItem, isActivityPreview } from 'helpers/activityEvent';
 
 export interface ActivityRow {
     /** The chain's creation event (a preview) or the event itself (a flat history). */
@@ -23,19 +20,3 @@ export const previewRows = (previews: readonly ActivityPreview[]): ActivityRow[]
 /** A flat history: every event is its own row. */
 export const eventRows = (events: readonly ActivityEvent[]): ActivityRow[] =>
     events.map(event => ({ original: event, event, isPreview: false }));
-
-// LEGACY: no production caller since 12c (the expense history reads domain events); only the
-// tests of the list still use it. TODO: move those tests to domain events and delete it.
-export const legacyActivityRows = (items: readonly ActivityListItem[]): ActivityRow[] =>
-    items.map(item => {
-        if (isActivityPreview(item)) {
-            return {
-                original: legacyActivityEvent(item.parent),
-                event: legacyActivityEvent(item.lastEvent),
-                isPreview: true,
-            };
-        }
-        const event = legacyActivityEvent(item);
-
-        return { original: event, event, isPreview: false };
-    });
