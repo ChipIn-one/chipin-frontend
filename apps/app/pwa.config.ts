@@ -44,8 +44,12 @@ export const buildPwaOptions = ({ appName }: PwaOptionsInput): Partial<VitePWAOp
         name: appName,
         short_name: appName,
         description: 'Chip in, win-win',
-        // `BRAND_COLORS` of @chipin/tokens (D23/D31): the light page, olive-3 (#1092).
-        theme_color: BRAND_COLORS.pwaThemeColor,
+        // #1132 (owner 2026-12-02): no theme_color, so Chrome leaves the Android nav bar to the
+        // system theme (it reuses theme_color for the bar and has no dark variant; see
+        // docs/design-system/tokens.md). The own `undefined` overrides the vite-plugin-pwa default
+        // `#42b883`; the plugin's "theme_color is missing" build warning is expected.
+        theme_color: undefined,
+        // `BRAND_COLORS` of @chipin/tokens (D23/D31): the splash, the light page, olive-3 (#1092).
         background_color: BRAND_COLORS.pwaBackgroundColor,
         display: 'standalone',
         // DEEP LINKING PARAMS

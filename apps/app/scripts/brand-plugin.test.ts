@@ -39,7 +39,7 @@ const transformHtml = (filename: string): unknown =>
         path: `/${filename}`,
     });
 
-test('<meta name="theme-color"> is the light page (the manifest theme colour) and the dark page (#1092)', () => {
+test('<meta name="theme-color"> is the light page and the dark page (#1092); the manifest has no theme_color (#1132)', () => {
     expect(THEME_COLOR_METAS).toEqual([
         {
             tag: 'meta',

@@ -221,13 +221,21 @@ components) darkened 8 % with black, #336f53: the approved value passed at rest 
 
 `BRAND_COLORS` in `theme.ts` holds the installed app's colours, kept equal to tokens.css by
 `tokens.test.ts`: `pwaThemeColor` `#eff1ef` (the light `--cp-surface-page`, olive-3) is the
-manifest `theme_color` and the `<meta name="theme-color" media="(prefers-color-scheme: light)">`;
+`<meta name="theme-color" media="(prefers-color-scheme: light)">` (status bar and browser UI);
 `pwaThemeColorDark` `#111210` (the dark `--cp-surface-page`, olive-1) is the
 `<meta name="theme-color" media="(prefers-color-scheme: dark)">`; `pwaBackgroundColor` `#eff1ef`
 is the splash (the manifest has one value, so the splash is light in dark mode on Android). The
 meta tags are injected by `apps/app/scripts/brand-plugin.ts`. iOS uses
 `apple-mobile-web-app-status-bar-style` `default` (dark status text on the light page).
 `themeColor` and `backgroundColor` (the brand green and the base surface) are unchanged.
+
+The manifest has no `theme_color` since #1132 (owner 2026-12-02), so the Android nav bar of the
+installed app follows the system theme: Chrome reuses the manifest theme colour for the nav bar
+and has no dark variant to use in night mode (`dark_theme_color` is not parsed, w3c/manifest#1045;
+see
+[`WebappIntentDataProvider.java`](https://chromium.googlesource.com/chromium/src/+/main/chrome/android/java/src/org/chromium/chrome/browser/webapps/WebappIntentDataProvider.java)),
+so any value would paint the bar light in dark theme. `apps/app/pwa.config.ts` sets it to
+`undefined` to override the vite-plugin-pwa default `#42b883`.
 
 ## Colour hierarchy (#1092)
 
