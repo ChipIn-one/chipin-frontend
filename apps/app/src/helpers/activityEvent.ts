@@ -109,3 +109,16 @@ export const getActivitySubeventsView = <
 
     return { originalEvent: parentEvent, currentEvent };
 };
+
+/**
+ * KB DSH-017, DSH-019: the loaded activity of a group holds an expense or a settlement that still
+ * stands (its last event is no reversal), not only lifecycle events (group created, member left).
+ * A feed with more pages counts too: an older page may hold one, and the group page must not show
+ * the empty next step over a history.
+ */
+export const hasLedgerActivity = <T extends PreviewLike & { readonly parent: ActionLike }>(
+    items: readonly T[],
+    hasMore: boolean,
+): boolean =>
+    hasMore ||
+    getActivityPreviewEvents(items).some(item => getActivityCategory(item.parent) !== undefined);

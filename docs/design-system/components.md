@@ -34,6 +34,8 @@ states, accessibility and i18n, example.
 - [ProgressBar](components/progress-bar.md)
 - [ModeLogotype](components/mode-logotype.md)
 - [SignInPanel](components/sign-in-panel.md) (with `SignInScene` and `AuthButtons`)
+- [DashboardOnboarding](components/dashboard-onboarding.md) (with `EmptyDashboardScene`)
+- [GroupNextStep](components/group-next-step.md) (page-local, with `EmptyGroupScene`)
 - [InAppBrowserNotice](components/in-app-browser-notice.md) (with `InAppBrowserActions`)
 - [Button, IconButton and Fab](components/button.md)
 - [Banner](components/banner.md) (with `BannerAction`)
@@ -139,7 +141,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | Name                                                                                                | Import path                                                                      | Purpose                                                                                                                      |
 | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `BackendUnavailableGate`, `BackendUnavailablePage`                                                  | `components/backend-unavailable-page`                                            | Blocks the app with a full-screen notice while the backend is down                                                           |
-| `DashboardOnboarding`                                                                               | `components/dashboard-onboarding`                                                | Dashboard empty state: what ChipIn is, one first action                                                                      |
+| `DashboardOnboarding`                                                                               | `components/dashboard-onboarding`                                                | Dashboard welcome: #763 scene, what ChipIn is, Create group ([card](components/dashboard-onboarding.md))                     |
 | `DashboardSummary`                                                                                  | `components/dashboard-summary`                                                   | The total balance as a `BalanceSummaryCard` with per-currency details ([card](components/balance-summary-card.md))           |
 | `HomeTopBar`                                                                                        | `components/home-top-bar`                                                        | The Home large TopBar: mode switch (admin), developer menu below `lg`, Add expense from `sm` ([card](components/top-bar.md)) |
 | `GlobalErrorBoundary`                                                                               | `components/global-error-boundary`                                               | Top-level crash fallback (renders without the app CSS)                                                                       |
@@ -178,5 +180,7 @@ until #1036); `ModalRouter` (a multi-step `Sheet`). Ready modals:
 
 - `useSignOutConfirm` (`components/sign-out-confirm`): sign-out with a confirm dialog when unsent
   operations would be lost.
+- `GroupNextStep` (`pages/group-page/components`, page-local): the one-member group's next step,
+  invite someone (DSH-017, [card](components/group-next-step.md)).
 
 Developer tools, not for product UI: `DevMenu` (shown to admins), `ThemeSwitcherDev` (`components/`).

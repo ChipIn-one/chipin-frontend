@@ -92,3 +92,21 @@ test('back, the title-1 heading with members, Settle up, Add expense primary, in
     within(header).getByRole('button', { name: 'common:buttons.invitePeople' }).click();
     expect(invite.onShare).toHaveBeenCalledOnce();
 });
+
+test('DSH-017 a one-member group has no Settle up in the header; invite and edit stay', () => {
+    render(
+        <MemoryRouter>
+            <GroupDesktopHeader
+                group={toTestGroup({
+                    ...group,
+                    members: [{ user: creator, balancesByCurrency: {} }],
+                })}
+                isOneMember
+            />
+        </MemoryRouter>,
+    );
+
+    expect(screen.queryByRole('button', { name: SETTLE_UP })).toBeNull();
+    expect(screen.getByRole('button', { name: 'common:buttons.invitePeople' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+});

@@ -62,18 +62,50 @@ beforeEach(() => {
 test('DSH-008 shows the single welcome with two actions', () => {
     renderOnboarding();
     expect(screen.getByRole('heading', { name: 'onboarding.welcome.title' })).toBeTruthy();
-    const card = screen.getByTestId('dashboard-onboarding-card');
-    expect(card.className).toContain('rt-Card');
-    const illustration = screen.getByTestId('onboarding-illustration');
-    expect(card.contains(illustration)).toBe(true);
-    expect(illustration.getAttribute('alt')).toBe('');
-    expect(illustration.getAttribute('aria-hidden')).toBe('true');
-    expect(card.contains(screen.getByRole('heading', { name: 'onboarding.welcome.title' }))).toBe(
-        true,
-    );
     expect(screen.getAllByRole('button')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'common:buttons.createGroup' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'onboarding.actions.inviteFriend' })).toBeTruthy();
+});
+
+test('DSH-018 shows the decorative scene, the copy and the English tagline', () => {
+    renderOnboarding();
+    const root = screen.getByTestId('dashboard-onboarding');
+    const scene = screen.getByTestId('empty-dashboard-scene');
+
+    expect(root.contains(scene)).toBe(true);
+    expect(scene.getAttribute('aria-hidden')).toBe('true');
+    expect(scene.getAttribute('focusable')).toBe('false');
+    expect(scene.getAttribute('width')).toBe('280');
+    expect(scene.getAttribute('height')).toBe('210');
+    // No product preview and no raster art any more.
+    expect(root.querySelector('img')).toBeNull();
+    expect(screen.getByText('onboarding.welcome.description')).toBeTruthy();
+    const tagline = screen.getByText('auth:tagline');
+    expect(tagline.getAttribute('lang')).toBe('en');
+    // The scene comes first, the actions after the text.
+    const order = [
+        scene,
+        screen.getByRole('heading', { name: 'onboarding.welcome.title' }),
+        tagline,
+        screen.getByRole('button', { name: 'common:buttons.createGroup' }),
+        screen.getByRole('button', { name: 'onboarding.actions.inviteFriend' }),
+    ];
+    order.reduce((previous, node) => {
+        expect(
+            previous.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        return node;
+    });
+});
+
+test('DSH-018 Invite a friend is disabled without an invite token', () => {
+    connectorMocks.inviteToken = '';
+    renderOnboarding();
+
+    expect(screen.getByRole('button', { name: 'onboarding.actions.inviteFriend' })).toHaveProperty(
+        'disabled',
+        true,
+    );
 });
 
 test('DSH-008 uses copy-link fallback when native share is unavailable', async () => {

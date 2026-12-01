@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Flex, Spinner, Text } from '@radix-ui/themes';
-import { ChevronsDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { ChevronsDownIcon, PlusIcon, RefreshCwIcon, UserRoundIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Group } from 'entities/groups';
@@ -13,6 +13,7 @@ import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { usePullToRefresh } from 'hooks/usePullToRefresh';
 
 import { AvatarStack } from 'basics/avatar';
+import { Banner, BannerAction } from 'basics/banner';
 import { Button, IconButton } from 'basics/buttons';
 import { NoGroupExpensesEmptyState } from 'basics/empty-states';
 import { PullToRefresh } from 'basics/pull-to-refresh';
@@ -23,7 +24,6 @@ import { RefreshErrorRow } from 'components/refresh-error-row';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
-import GroupInviteEmptyState from './GroupInviteEmptyState';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
 interface Props {
@@ -34,6 +34,8 @@ interface Props {
     onRefresh: () => Promise<unknown>;
     /** A refetch failed while the group is shown: a Retry line above the expenses. */
     hasRefreshError?: boolean;
+    /** DSH-019: the resolved group has one member and a history: the notice over the expenses. */
+    isOnlyMember?: boolean;
 }
 
 const GroupTabsContent = ({
@@ -42,6 +44,7 @@ const GroupTabsContent = ({
     activity,
     onRefresh,
     hasRefreshError = false,
+    isOnlyMember = false,
 }: Props) => {
     const { t } = useTranslation(['group', 'common', 'activity']);
     const invite = useGroupInvite(group);
@@ -50,8 +53,6 @@ const GroupTabsContent = ({
     const pullToRefresh = usePullToRefresh(onRefresh);
     const activityItems = getActivityPreviewEvents(activity.items);
     const members = group.members.map(member => member.user);
-    const isSingleMemberGroup = group.members.length === 1;
-    const shouldShowInviteOnboarding = isSingleMemberGroup;
     const {
         hasMore: hasMoreActivity,
         isNextPageLoading: isGroupActivityNextPageLoading,
@@ -120,23 +121,30 @@ const GroupTabsContent = ({
                             {hasRefreshError && (
                                 <RefreshErrorRow onRetry={() => void onRefresh()} />
                             )}
+                            {isOnlyMember && (
+                                <Box mb="4">
+                                    <Banner
+                                        variant="info"
+                                        icon={UserRoundIcon}
+                                        role="none"
+                                        action={
+                                            <BannerAction onClick={() => void onInvitePeople()}>
+                                                {t('solo.invite')}
+                                            </BannerAction>
+                                        }
+                                    >
+                                        {t('solo.onlyMember')}
+                                    </Banner>
+                                </Box>
+                            )}
                             {isGroupDataLoading ? (
                                 <ActivityFeedSkeleton isShowSummary />
                             ) : (
                                 <>
-                                    {shouldShowInviteOnboarding && (
-                                        <Box mb={activityItems.length > 0 ? '4' : undefined}>
-                                            <GroupInviteEmptyState group={group} />
-                                        </Box>
-                                    )}
                                     <ActivityEventsList
                                         previews={activityItems}
                                         emptyState={
-                                            shouldShowInviteOnboarding ? null : (
-                                                <NoGroupExpensesEmptyState
-                                                    action={addExpenseAction}
-                                                />
-                                            )
+                                            <NoGroupExpensesEmptyState action={addExpenseAction} />
                                         }
                                         isShowSummary
                                         isNavigable
@@ -186,10 +194,7 @@ const GroupTabsContent = ({
                     </TabsContent>
 
                     <TabsContent value="balances">
-                        <GroupBalancesTab
-                            group={group}
-                            showInviteOnboarding={shouldShowInviteOnboarding}
-                        />
+                        <GroupBalancesTab group={group} />
                     </TabsContent>
 
                     <TabsContent value="settings">

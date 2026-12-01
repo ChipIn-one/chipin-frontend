@@ -13,12 +13,6 @@ vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-vi.mock('./GroupInviteEmptyState', () => ({
-    default: ({ group: inviteGroup }: { group: Group }) => (
-        <div data-testid="group-invite-empty-state">{inviteGroup.id}</div>
-    ),
-}));
-
 const currentUser = {
     id: 'user-1',
     email: 'alice@example.com',
@@ -96,25 +90,9 @@ beforeEach(() => {
     seedSelfUser(currentUser);
 });
 
-test('shows invite onboarding for an empty single-member group', () => {
-    render(
-        <GroupBalancesTab
-            showInviteOnboarding
-            group={{
-                ...group,
-                members: [getOrThrow(group.members, 0)],
-                lastUsedCurrency: null,
-            }}
-        />,
-    );
-
-    expect(screen.getByTestId('group-invite-empty-state').textContent).toBe(group.id);
-});
-
 test('keeps the existing no-members state after the group has expense history', () => {
     render(
         <GroupBalancesTab
-            showInviteOnboarding={false}
             group={{
                 ...group,
                 members: [getOrThrow(group.members, 0)],
@@ -123,12 +101,11 @@ test('keeps the existing no-members state after the group has expense history', 
         />,
     );
 
-    expect(screen.queryByTestId('group-invite-empty-state')).toBeNull();
     expect(screen.getByText('page.balances.empty')).toBeTruthy();
 });
 
 test('BAL-023: shows member debts by direction and a Settled badge when there are none', () => {
-    render(<GroupBalancesTab group={group} showInviteOnboarding={false} />);
+    render(<GroupBalancesTab group={group} />);
 
     expect(screen.getByText('balances.youOwe')).toBeTruthy();
     expect(screen.getByText('balances.youAreOwed')).toBeTruthy();

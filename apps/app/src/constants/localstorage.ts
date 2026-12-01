@@ -9,6 +9,8 @@ export const LS_KEY_THEME = `${PROJECT_NAME}_theme` as const;
 export const LS_KEY_AUTH_SESSION_HINT = `${PROJECT_NAME}_authSessionHint` as const;
 /** Spec 03 §1.5 (03-16a part C): users whose unsent outbox a refresh switch kept on this device. */
 export const LS_KEY_KEPT_OUTBOX_USERS = `${PROJECT_NAME}_keptOutboxUsers` as const;
+/** KB EXP-075: the new-expense editor's More options were left open on this device. */
+export const LS_KEY_EXPENSE_MORE_OPTIONS = `${PROJECT_NAME}_expenseMoreOptions` as const;
 
 /**
  * Session storage (spec 04 §2.11 item 4, 04-2d): the open expense draft saved before an app reload

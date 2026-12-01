@@ -5,9 +5,11 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group, SelfUser } from 'api/chipin.types';
 import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
+import { LS_KEY_EXPENSE_MORE_OPTIONS } from 'constants/localstorage';
 import { currencyRatesKeys, EMPTY_CURRENCY_RATES } from 'entities/currency-rates';
 import { ledgerOnlineMutationKeys } from 'entities/ledger';
 import type { SelfUser as DomainSelfUser } from 'entities/users';
+import { LocalStorage } from 'helpers/localStorage';
 import { currencyCode, fromUnits } from 'shared/money';
 import { useAuthStore } from 'store/authStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
@@ -502,7 +504,11 @@ const openDirectWithoutFriend = async (groups: Parameters<typeof seedGroupsList>
     seedGroupsList(groups);
     const view = renderAt('/');
 
-    await interaction.click(screen.getByRole('radio', { name: 'Friends' }));
+    // KB EXP-076: no Friends switch without a mutual known user; EXP-067 covers a direct expense
+    // whose last known user is gone (a restored draft, a friend removed while open).
+    act(() => {
+        useExpenseModalStore.getState().setTargetMode('friends');
+    });
     return { interaction, view };
 };
 
@@ -950,4 +956,260 @@ test('#1010 an edit made invalid by unticking the friend asks to discard', async
     });
 
     expect(await closeAsks(user)).toBe(true);
+});
+
+// KB EXP-075 (#1069, board 3 b and c): the short new-expense form and its More options.
+const moreOptionsRow = () => screen.getByRole('button', { name: /^(More|Fewer) options/ });
+
+const openShortForm = () => {
+    LocalStorage.remove(LS_KEY_EXPENSE_MORE_OPTIONS);
+    seedGroupsList([tripGroup]);
+    return renderAt('/group/group-1');
+};
+
+test('EXP-075 a new expense opens in the short view: amount, description, Paid by, Split and More options', () => {
+    openShortForm();
+
+    expect(screen.getByRole('textbox', { name: 'Amount' })).toBeTruthy();
+    // The currency sits in the amount field as its chip; there is no Currency row.
+    const currencyButtons = screen.getAllByRole('button', { name: /^Currency/ });
+    expect(currencyButtons).toHaveLength(1);
+    expect(currencyButtons[0]?.textContent).toContain('USD');
+    expect(screen.getByRole('textbox', { name: 'Description' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Paid by/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Split/ }).textContent).toContain('Equally, 2');
+    const more = moreOptionsRow();
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.textContent).toContain('More options');
+    expect(more.textContent).toContain('Category, date');
+    // Category and Date wait behind More options.
+    expect(screen.queryByRole('button', { name: /^Category/ })).toBeNull();
+    expect(screen.queryByLabelText('Date')).toBeNull();
+});
+
+test('EXP-075 More options reveals Category and Date in place and Fewer options folds them', async () => {
+    const user = userEvent.setup();
+    openShortForm();
+
+    await user.click(moreOptionsRow());
+
+    const more = moreOptionsRow();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(more.textContent).toContain('Fewer options');
+    expect(more.textContent).not.toContain('Category, date');
+    expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
+    expect(screen.getByLabelText('Date')).toBeTruthy();
+    // aria-controls names the region that holds both revealed options.
+    const region = document.getElementById(more.getAttribute('aria-controls') ?? '');
+    expect(region?.hidden).toBe(false);
+    expect(region?.contains(screen.getByRole('button', { name: /^Category/ }))).toBe(true);
+    expect(region?.contains(screen.getByLabelText('Date'))).toBe(true);
+
+    await user.click(more);
+
+    expect(moreOptionsRow().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: /^Category/ })).toBeNull();
+    expect(screen.queryByLabelText('Date')).toBeNull();
+});
+
+test('EXP-075 EXP-064 toggling keeps the entered values and shows no validation feedback', async () => {
+    const user = userEvent.setup();
+    openShortForm();
+    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+
+    // The empty amount has the focus (autoFocus): the press must not count as leaving it.
+    expect(document.activeElement).toBe(amountInput);
+    await user.click(moreOptionsRow());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(amountInput.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+
+    enterAmount('12');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+        target: { value: 'Taxi' },
+    });
+    const before = useExpenseModalStore.getState();
+
+    await user.click(moreOptionsRow());
+    await user.click(moreOptionsRow());
+
+    const after = useExpenseModalStore.getState();
+    expect(after.amount).toBe('12');
+    expect(after.description).toBe('Taxi');
+    expect(after.category).toBe(before.category);
+    expect(after.date).toBe(before.date);
+    expect(after.isSubmitAttempted).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('EXP-075 the open or closed choice is remembered on the device', async () => {
+    const user = userEvent.setup();
+    const view = openShortForm();
+
+    await user.click(moreOptionsRow());
+    expect(LocalStorage.get(LS_KEY_EXPENSE_MORE_OPTIONS, false)).toBe(true);
+    view.unmount();
+
+    renderAt('/group/group-1');
+    expect(moreOptionsRow().getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
+
+    await user.click(moreOptionsRow());
+    expect(LocalStorage.get(LS_KEY_EXPENSE_MORE_OPTIONS, true)).toBe(false);
+});
+
+test('EXP-075 an edit shows every option and no More options row', () => {
+    LocalStorage.remove(LS_KEY_EXPENSE_MORE_OPTIONS);
+    useExpenseModalStore.setState({ mode: 'edit', isOpened: true });
+
+    renderAt('/activity');
+
+    expect(screen.queryByRole('button', { name: /^(More|Fewer) options/ })).toBeNull();
+    // The amount chip and the Currency picker row.
+    expect(screen.getAllByRole('button', { name: /^Currency/ })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Paid by/ })).toBeTruthy();
+});
+
+test('EXP-064 the short view opens with no validation feedback', () => {
+    openShortForm();
+
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Amount' }).getAttribute('aria-invalid')).toBeNull();
+    expect(moreOptionsRow().getAttribute('aria-expanded')).toBe('false');
+    expect(submitButton()).toHaveProperty('disabled', false);
+});
+
+// KB EXP-076: direct mode only with a mutual known user.
+const openOnDashboard = (friends: Parameters<typeof seedKnownUsers>[0]) => {
+    useUiPrefsStore.setState({ lastGroupId: null });
+    seedSelfUser(selfUser);
+    seedKnownUsers(friends);
+    seedGroupsList([tripGroup]);
+    return renderAt('/');
+};
+
+test('EXP-076 without a known friend there is no Group / Friends switch and the editor stays in group mode', () => {
+    openOnDashboard([]);
+
+    expect(screen.queryByRole('radio', { name: 'Friends' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Group' })).toBeNull();
+    expect(useExpenseModalStore.getState().targetMode).toBe('group');
+    // The group picker of the dashboard editor stays.
+    expect(screen.getByRole('button', { name: /^Group/ })).toBeTruthy();
+});
+
+test('EXP-076 with a known friend the switch offers Friends', () => {
+    openOnDashboard([createKnownUser('user-5')]);
+
+    expect(screen.getByRole('radio', { name: 'Friends' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Group' })).toBeTruthy();
+});
+
+test('EXP-076 a known friend arriving while open shows the switch and keeps the entered values', async () => {
+    openOnDashboard([]);
+    enterAmount('25');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+        target: { value: 'Lunch' },
+    });
+    expect(screen.queryByRole('radio', { name: 'Friends' })).toBeNull();
+
+    await act(async () => {
+        seedKnownUsers([createKnownUser('user-5')]);
+        await new Promise(resolve => {
+            setTimeout(resolve, 0);
+        });
+    });
+
+    expect(screen.getByRole('radio', { name: 'Friends' })).toBeTruthy();
+    const state = useExpenseModalStore.getState();
+    expect(state.targetMode).toBe('group');
+    expect(state.groupId).toBe(tripGroup.id);
+    expect(state.amount).toBe('25');
+    expect(state.description).toBe('Lunch');
+});
+
+test('EXP-075 EXP-064 a blur from the empty amount to More options shows no amount error', () => {
+    openShortForm();
+    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+
+    // A touch path that does move the focus: the row is marked, so this is not leaving the amount.
+    fireEvent.blur(amountInput, { relatedTarget: moreOptionsRow() });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(amountInput.getAttribute('aria-invalid')).toBeNull();
+
+    // Leaving the amount for any other control still shows it (EXP-064).
+    fireEvent.focus(amountInput);
+    fireEvent.blur(amountInput, {
+        relatedTarget: screen.getByRole('textbox', { name: 'Description' }),
+    });
+    expect(screen.getByRole('alert').textContent).toBe('Enter an amount greater than zero.');
+});
+
+const currencyChip = () => screen.getByRole('button', { name: /^Currency: / });
+
+test('EXP-074 on the short form the currency note describes the amount chip', () => {
+    seedSelfUser(selfUser);
+    openShortForm();
+
+    const noteId = currencyChip().getAttribute('aria-describedby');
+    expect(noteId).not.toBeNull();
+    const note = document.getElementById(noteId ?? '');
+    expect(note?.textContent).toMatch(/^Your (last selected|default) currency/);
+});
+
+test('EXP-074 on the short form a manual currency pick removes the note', () => {
+    seedSelfUser(selfUser);
+    openShortForm();
+    expect(currencyChip().getAttribute('aria-describedby')).not.toBeNull();
+
+    act(() => {
+        useExpenseModalStore.getState().setCurrency('JPY');
+    });
+
+    expect(currencyChip().getAttribute('aria-describedby')).toBeNull();
+    expect(screen.queryByText(/^Your (last selected|default) currency/)).toBeNull();
+});
+
+test.each([
+    [
+        'category',
+        () => {
+            const { category, setCategory } = useExpenseModalStore.getState();
+            setCategory(category === 'food' ? 'other' : 'food');
+        },
+    ],
+    ['date', () => useExpenseModalStore.getState().setDate(1_717_200_000)],
+] as const)('EXP-075 a new expense with a changed %s asks to discard', async (_, change) => {
+    const user = userEvent.setup();
+    openShortForm();
+
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(false);
+
+    act(() => {
+        useExpenseModalStore.getState().open();
+    });
+    act(change);
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+});
+
+test('EXP-075 with category selection skipped, More options holds only the date and Paid by stays', async () => {
+    const user = userEvent.setup();
+    seedSelfUser({ ...selfUser, settings: { ...selfUser.settings, skipCategory: true } });
+    openShortForm();
+
+    expect(screen.getByRole('button', { name: /^Paid by/ })).toBeTruthy();
+    expect(moreOptionsRow().textContent).not.toContain('Category, date');
+    expect(moreOptionsRow().textContent).toContain('Date');
+
+    await user.click(moreOptionsRow());
+
+    expect(screen.queryByRole('button', { name: /^Category/ })).toBeNull();
+    expect(screen.getByLabelText('Date')).toBeTruthy();
 });

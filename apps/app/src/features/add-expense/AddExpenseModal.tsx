@@ -19,6 +19,7 @@ import { ConflictDraftNotice } from './components/conflict-draft-notice/Conflict
 import { ExpenseButtons } from './components/expense-buttons/ExpenseButtons';
 import ExpenseDetailsSection from './components/expense-details-section/ExpenseDetailsSection';
 import { ExpenseDirectNoFriendState } from './components/expense-direct-no-friend-state/ExpenseDirectNoFriendState';
+import { ExpenseShortForm } from './components/expense-short-form/ExpenseShortForm';
 import { ExpenseSplitSheet } from './components/expense-split-sheet/ExpenseSplitSheet';
 import { ExpenseTargetSection } from './components/expense-target-section/ExpenseTargetSection';
 import { useExpenseModalOpenChange, useExpenseModalSource } from './internal/hooks';
@@ -74,6 +75,21 @@ const areEditFieldsEqual = (left: EditFields, right: EditFields): boolean =>
     isSameRecord(left.shareWeights, right.shareWeights) &&
     isSameRecord(left.includedParticipantIds, right.includedParticipantIds);
 
+const isSameDay = (left: Date, right: Date): boolean =>
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate();
+
+/**
+ * KB EXP-075: a new expense whose More options were changed (a category other than the one it
+ * opened with, a day other than today) is dirty like typed input. The opening category is the
+ * source default: the store sets it only when the editor opens.
+ */
+const selectIsCreateOptionChanged = (state: ExpenseModalState): boolean =>
+    state.mode === 'create' &&
+    (state.category !== (state.source.skipCategory ? '' : state.source.defaultCategory) ||
+        !isSameDay(new Date(state.date * 1000), new Date()));
+
 const AddExpenseModal = () => {
     const { t } = useTranslation('group');
     const {
@@ -90,6 +106,7 @@ const AddExpenseModal = () => {
         isDirectWithoutFriend,
         amount,
         description,
+        isCreateOptionChanged,
     } = useExpenseModalStore(
         useShallow(state => ({
             isOpened: state.isOpened,
@@ -105,6 +122,7 @@ const AddExpenseModal = () => {
             isDirectWithoutFriend: selectIsDirectExpenseWithoutFriend(state),
             amount: state.amount,
             description: state.description,
+            isCreateOptionChanged: selectIsCreateOptionChanged(state),
         })),
     );
     // #1010: the edit fields as the form opened, for an edit whose input is invalid right now
@@ -126,7 +144,7 @@ const AddExpenseModal = () => {
         mode === 'edit'
             ? (editChanges ??
               (editBaseline !== null && !areEditFieldsEqual(editBaseline, editFields)))
-            : amount.trim() !== '' || description.trim() !== '';
+            : amount.trim() !== '' || description.trim() !== '' || isCreateOptionChanged;
     const source = useExpenseModalSource({
         context: openingContext,
         friendId: openingFriendId,
@@ -169,15 +187,22 @@ const AddExpenseModal = () => {
         >
             <Flex direction="column" gap="4">
                 <ConflictDraftNotice />
-                <ExpenseDetailsSection />
-                <ExpenseTargetSection />
-                {/* #1080: the split is edited in the Split sheet its row opens. */}
-                {isDirectWithoutFriend ? (
-                    <ExpenseDirectNoFriendState />
+                {/* KB EXP-075: a new expense opens in the short view; an edit shows every option. */}
+                {mode === 'edit' ? (
+                    <>
+                        <ExpenseDetailsSection />
+                        <ExpenseTargetSection />
+                        {/* #1080: the split is edited in the Split sheet its row opens. */}
+                        {isDirectWithoutFriend ? (
+                            <ExpenseDirectNoFriendState />
+                        ) : (
+                            <List>
+                                <ExpenseSplitSheet />
+                            </List>
+                        )}
+                    </>
                 ) : (
-                    <List>
-                        <ExpenseSplitSheet />
-                    </List>
+                    <ExpenseShortForm />
                 )}
             </Flex>
         </FullScreenTask>

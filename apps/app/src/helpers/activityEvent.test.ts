@@ -8,6 +8,7 @@ import {
     getActivityLedgerEntryId,
     getActivityPreviewEvents,
     getActivitySubeventsView,
+    hasLedgerActivity,
 } from './activityEvent';
 
 const expenseCreatedEvent = {
@@ -185,4 +186,33 @@ test('ACT-021 keeps parent ordering while selecting the latest duplicate edit', 
         { parent, lastEvent: edited },
         { parent: other, lastEvent: other },
     ]);
+});
+
+describe('hasLedgerActivity', () => {
+    const item = (id: string, parentAction: string, lastAction = parentAction, seq = 1) => ({
+        parent: { id, action: parentAction },
+        lastEvent: { seq, action: lastAction },
+    });
+
+    test('DSH-019 an expense or a settlement is a history', () => {
+        expect(hasLedgerActivity([item('e', ACTIVITY_ACTIONS.EXPENSE_CREATED)], false)).toBe(true);
+        expect(hasLedgerActivity([item('s', ACTIVITY_ACTIONS.SETTLEMENT_CREATED)], false)).toBe(
+            true,
+        );
+    });
+
+    test('DSH-017 lifecycle events and reversed entries are no history', () => {
+        expect(hasLedgerActivity([item('g', ACTIVITY_ACTIONS.GROUP_CREATED)], false)).toBe(false);
+        expect(
+            hasLedgerActivity(
+                [item('e', ACTIVITY_ACTIONS.EXPENSE_CREATED, ACTIVITY_ACTIONS.EXPENSE_REVERSED, 2)],
+                false,
+            ),
+        ).toBe(false);
+        expect(hasLedgerActivity([], false)).toBe(false);
+    });
+
+    test('DSH-019 a feed with more pages counts as a history', () => {
+        expect(hasLedgerActivity([item('g', ACTIVITY_ACTIONS.GROUP_CREATED)], true)).toBe(true);
+    });
 });

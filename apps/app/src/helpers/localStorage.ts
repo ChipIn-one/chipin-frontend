@@ -3,6 +3,7 @@ import { DEFAULT_EXPENSE_CATEGORY } from 'constants/category';
 import { DEFAULT_CURRENCY_CODE } from 'constants/currencies';
 import {
     LS_KEY_AUTH_SESSION_HINT,
+    LS_KEY_EXPENSE_MORE_OPTIONS,
     LS_KEY_KEPT_OUTBOX_USERS,
     type LS_KEY_LOCALE,
     type LS_KEY_SW_UPDATE_DISMISSED_AT,
@@ -100,6 +101,7 @@ type StorageSchema = {
     [LS_KEY_SW_UPDATE_DISMISSED_AT]: number;
     [LS_KEY_SW_WAITING_SINCE]: number;
     [LS_KEY_KEPT_OUTBOX_USERS]: string[];
+    [LS_KEY_EXPENSE_MORE_OPTIONS]: boolean;
 };
 
 type StorageKey = keyof StorageSchema;
@@ -291,15 +293,23 @@ const clearLocalUserRole = () => {
     }
 };
 
+// KB EXP-075: the More options choice belongs to the signed-in person; it goes at sign-out and at
+// an account switch.
+const clearExpenseMoreOptionsOpen = (): void => {
+    LocalStorage.remove(LS_KEY_EXPENSE_MORE_OPTIONS);
+};
+
 // Sign-out (spec 03 §1.5, invariant 12): only `{ settings: { language, theme } }` remains, the
 // landing language/theme; a signed-out reader gets the defaults for the rest. This tab has no user
-// from now on.
+// from now on. The person's
+// More options choice of the expense editor (KB EXP-075) goes too.
 const clearLocalUserIdentity = () => {
     const localUser = getLocalUser();
 
     if (localUser) {
         LocalStorage.set(LS_KEY_USER, { settings: pickDisplaySettings(localUser.settings) });
     }
+    clearExpenseMoreOptionsOpen();
     setTabUserId(undefined);
 };
 
@@ -367,10 +377,21 @@ const removeKeptOutboxUsers = (userIds: readonly string[]): void => {
     }
 };
 
+// KB EXP-075: the last open or closed choice of the new-expense More options on this device. Only a
+// stored JSON `true` reads as open; anything else (absent, unreadable, another value) is closed.
+const getExpenseMoreOptionsOpen = (): boolean =>
+    getStorageValue<unknown>(LS_KEY_EXPENSE_MORE_OPTIONS) === true;
+
+const setExpenseMoreOptionsOpen = (isOpen: boolean): void => {
+    LocalStorage.set(LS_KEY_EXPENSE_MORE_OPTIONS, isOpen);
+};
+
 export {
     addKeptOutboxUser,
+    clearExpenseMoreOptionsOpen,
     clearLocalUserIdentity,
     clearLocalUserRole,
+    getExpenseMoreOptionsOpen,
     getKeptOutboxUsers,
     getLocalUser,
     getTabUserId,
@@ -382,6 +403,7 @@ export {
     saveLocalUser,
     SessionStorage,
     setAuthSessionHint,
+    setExpenseMoreOptionsOpen,
     subscribeTabUserId,
     toLocalUser,
 };

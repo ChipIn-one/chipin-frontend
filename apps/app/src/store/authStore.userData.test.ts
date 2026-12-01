@@ -16,12 +16,14 @@ import {
     setAccessTokenRefreshListener,
 } from 'helpers/authSession';
 import {
+    getExpenseMoreOptionsOpen,
     getLocalUser,
     getTabUserId,
     LocalStorage,
     pickDisplaySettings,
     saveLocalUser,
     SessionStorage,
+    setExpenseMoreOptionsOpen,
 } from 'helpers/localStorage';
 import { outboxKeys, queryCacheKey } from 'shared/offline/constants';
 import { useUiPrefsStore } from 'store/ui-prefs/uiPrefsStore';
@@ -446,6 +448,16 @@ describe('another tab switched the account (a refreshed token of Y)', () => {
         expectDraftReset();
         expect(getTabUserId()).toBe(USER_Y);
         expect(getLocalUser()).toEqual({ id: USER_Y, role: 'USER', settings });
+    });
+
+    test('EXP-075: the More options choice of X does not reach Y', async () => {
+        await signInX();
+        setExpenseMoreOptionsOpen(true);
+
+        await refreshTo(USER_Y);
+        await settleIdb();
+
+        expect(getExpenseMoreOptionsOpen()).toBe(false);
     });
 
     test('a refresh of the same user keeps everything', async () => {
