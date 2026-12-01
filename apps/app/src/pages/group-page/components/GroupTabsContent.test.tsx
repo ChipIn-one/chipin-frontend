@@ -156,9 +156,11 @@ const renderTabs = (
     target: Group,
     {
         isGroupDataLoading = false,
+        isOnlyMember = false,
         ...overrides
     }: Partial<GroupActivityResult> & {
         isGroupDataLoading?: boolean;
+        isOnlyMember?: boolean;
     } = {},
 ) =>
     render(
@@ -167,6 +169,7 @@ const renderTabs = (
             isGroupDataLoading={isGroupDataLoading}
             activity={activityOf(target, overrides)}
             onRefresh={() => Promise.resolve()}
+            isOnlyMember={isOnlyMember}
         />,
     );
 
@@ -343,4 +346,23 @@ test('#1015 no Retry line while the refresh is fine', () => {
     renderTabs(group);
 
     expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('DSH-019 an only member with a history sees the notice over the expenses and can invite', async () => {
+    const user = userEvent.setup();
+    renderTabs(groupWithActivity, { isOnlyMember: true });
+
+    const notice = screen.getByText('solo.onlyMember').closest('[data-banner]');
+    expect(notice?.getAttribute('data-banner')).toBe('info');
+    // The history stays below it.
+    expect(screen.queryByText('page.expenses.emptyTitle')).toBeNull();
+
+    await user.click(within(notice as HTMLElement).getByRole('button', { name: 'solo.invite' }));
+    expect(inviteMocks.onShare).toHaveBeenCalledOnce();
+});
+
+test('DSH-019 no only-member notice otherwise', () => {
+    renderTabs(groupWithTwoMembers);
+
+    expect(screen.queryByText('solo.onlyMember')).toBeNull();
 });

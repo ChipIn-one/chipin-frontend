@@ -313,6 +313,7 @@
         "title": "Invite someone to start splitting",
         "description": "Splitting needs at least two people. Joining takes one tap.",
         "note": "We'll let you know when someone joins.",
-        "invite": "Invite people"
+        "invite": "Invite people",
+        "onlyMember": "You're the only member"
     }
 }

@@ -6,6 +6,7 @@ import { useParams } from 'react-router-dom';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
+import { hasLedgerActivity } from 'helpers/activityEvent';
 import { cx } from 'helpers/cx';
 import { isGroupExpenseTarget } from 'helpers/expenseTargets';
 import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
@@ -37,7 +38,7 @@ interface GroupPageLayoutProps {
     isCoverLoading?: boolean;
     /** The group, once known: the collapsed bar title and the edit action. */
     group?: Group;
-    /** DSH-017: the resolved group has one member (no Settle up or Add expense in the header). */
+    /** DSH-017: the next step is shown (one member, no history): no Settle up in the header. */
     isOneMember?: boolean;
     /** The main column under the cover. */
     children?: ReactNode;
@@ -182,17 +183,23 @@ const GroupPage = () => {
         );
     }
 
-    // DSH-017: once the first detail read is no longer loading, the shown group (its detail, or the
-    // listed group when that read failed or waits offline) with fewer than two members shows the
-    // next step instead of the balance and the tabs. While the detail loads the page stays as for
-    // any group, so a group of two or more never shows it, even briefly.
+    // Once the first detail read is no longer loading, the shown group (its detail, or the listed
+    // group when that read failed or waits offline) and the activity it carries are known; the
+    // activity's first page is the one the group embeds. With fewer than two members:
+    // - DSH-017: no expense or settlement yet, the next step replaces the balance and the tabs;
+    // - DSH-019: with a history, the ordinary page with the only-member notice over the expenses.
+    // While the detail loads the page stays as for any group, so a group of two or more never
+    // shows either, even briefly.
     const isOneMember = !isGroupDataLoading && !isGroupExpenseTarget(routeGroup);
+    const hasHistory = hasLedgerActivity(activity.items, activity.hasMore);
+    const isNextStep = isOneMember && !hasHistory;
+    const isOnlyMemberWithHistory = isOneMember && hasHistory;
 
     return (
         <GroupPageLayout
             side={
                 <>
-                    {isOneMember ? null : (
+                    {isNextStep ? null : (
                         <GroupSummary group={routeGroup} isLoading={isGroupDataLoading} />
                     )}
                     <GroupsCards
@@ -205,9 +212,9 @@ const GroupPage = () => {
             cover={<GroupCoverSection group={routeGroup} isLoading={isGroupDataLoading} />}
             isCoverLoading={isGroupDataLoading}
             group={routeGroup}
-            isOneMember={isOneMember}
+            isOneMember={isNextStep}
         >
-            {isOneMember ? (
+            {isNextStep ? (
                 <GroupNextStep
                     group={routeGroup}
                     onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
@@ -229,6 +236,7 @@ const GroupPage = () => {
                         activity={activity}
                         onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
                         hasRefreshError={detail.hasRefreshError || activity.hasRefreshError}
+                        isOnlyMember={isOnlyMemberWithHistory}
                     />
                 </>
             )}

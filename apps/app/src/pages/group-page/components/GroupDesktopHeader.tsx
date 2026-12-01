@@ -19,7 +19,7 @@ import styles from './GroupDesktopHeader.module.css';
 
 interface Props {
     group: Group;
-    /** DSH-017: a group with one member has no Settle up (and no Add expense target). */
+    /** DSH-017: the next step is shown (one member, no history), so there is no Settle up. */
     isOneMember?: boolean;
 }
 

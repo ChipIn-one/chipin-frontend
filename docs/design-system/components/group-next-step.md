@@ -13,10 +13,17 @@ invite someone. It replaces the tab invitation surface of DSH-014.
 ## When to use
 
 - Only on the Group page, under the group header, once the first read of the group detail is no
-  longer loading (`!isGroupDataLoading`), for a shown group with one member:
-  `!isGroupExpenseTarget(group)` from `helpers/expenseTargets.ts`. The shown group is the detail,
-  or the listed group when the detail read failed or waits offline. While the detail loads the
-  page keeps its usual loading state, so a group of two or more never shows it.
+  longer loading (`!isGroupDataLoading`), for a shown group with fewer than two members
+  (`!isGroupExpenseTarget(group)` from `helpers/expenseTargets.ts`) and no expense or settlement
+  in its activity (`hasLedgerActivity` in `helpers/activityEvent.ts`: lifecycle events such as
+  "group created" do not count, a reversed entry does not count, a feed with more pages does).
+  The shown group is the detail, or the listed group when the detail read failed or waits
+  offline; its first activity page is the one it embeds. While the detail loads the page keeps its
+  usual loading state, so a group of two or more never shows it.
+- Not for a one-member group with a history (DSH-019): that keeps the ordinary page (tabs,
+  balance, Settle up as before; Add expense hidden by EXP-060) with an info
+  [Banner](banner.md) "You're the only member" and an Invite people `BannerAction` over the
+  expenses (`GroupTabsContent`, `isOnlyMember`).
 - Not for an empty group of two or more: that is `NoGroupExpensesEmptyState`.
 
 ## Props

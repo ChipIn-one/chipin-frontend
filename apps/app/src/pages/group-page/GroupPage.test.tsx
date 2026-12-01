@@ -4,7 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import type { AppEvent } from 'api/activity.types';
 import type { Group } from 'api/chipin.types';
+import { ACTIVITY_ACTIONS } from 'constants/activity';
 import { type GroupActivityData, groupsKeys, joinGroupMutationOptions } from 'entities/groups';
 import { getAuthSessionVersion } from 'helpers/authSession';
 import { clearLocalUserIdentity, resetTabUserId, saveLocalUser } from 'helpers/localStorage';
@@ -85,10 +87,12 @@ vi.mock('./components', async () => ({
         group,
         isGroupDataLoading,
         activity,
+        isOnlyMember,
     }: {
         group: Group;
         isGroupDataLoading: boolean;
         activity: GroupActivityResult;
+        isOnlyMember?: boolean;
     }) => (
         <div
             data-testid="group-tabs"
@@ -97,6 +101,7 @@ vi.mock('./components', async () => ({
             data-loading={String(isGroupDataLoading)}
             data-activity={activity.items.map(item => item.parent.id).join(',')}
             data-has-more={String(activity.hasMore)}
+            data-only-member={String(Boolean(isOnlyMember))}
         />
     ),
 }));
@@ -544,4 +549,95 @@ test('DSH-017 the next step gives way to the ordinary page once a second member 
         expect(screen.queryByTestId('group-next-step')).toBeNull();
     });
     expect(screen.getByTestId('group-tabs')).toBeTruthy();
+});
+
+// DSH-019 (#1069 owner decision): a one-member group with an expense or a settlement keeps its
+// history; only lifecycle activity (group created) still counts as no history.
+const groupCreatedEvent = {
+    id: 'group-created',
+    seq: 1,
+    domain: 'GROUP',
+    action: ACTIVITY_ACTIONS.GROUP_CREATED,
+    actorUserId: creator.id,
+    actorSnapshot: { displayName: creator.displayName, picture: creator.picture },
+    subjectType: 'group',
+    subjectId: group.id,
+    groupId: group.id,
+    metadata: { type: 'group', groupId: group.id, groupName: group.name },
+    createdAt: 1,
+} satisfies AppEvent;
+
+/** The detail and, as its first activity page, the page the detail embeds. */
+const seedDetailWithEmbeddedActivity = (seeded: Group): void => {
+    const client = getDefaultTestQueryClient();
+    const domainGroup = toTestGroup(seeded);
+
+    client.setQueryData(groupsKeys.detail(seeded.id), domainGroup);
+    client.setQueryData<GroupActivityData>(groupsKeys.activity(seeded.id), {
+        pages: [domainGroup.recentActivities],
+        pageParams: [null],
+    });
+};
+
+test('DSH-019 a one-member group with an expense keeps its history and shows the only-member notice', () => {
+    const soloWithExpense = {
+        ...soloGroup,
+        recentActivities: { items: [preview('p1')], nextCursor: null },
+    } satisfies Group;
+    seedGroupsList([toTestGroup(soloWithExpense)]);
+    seedDetail(soloWithExpense);
+
+    renderPage();
+
+    expect(screen.queryByTestId('group-next-step')).toBeNull();
+    const tabs = screen.getByTestId('group-tabs');
+    expect(tabs.dataset.onlyMember).toBe('true');
+    expect(tabs.dataset.activity).toBe('p1');
+    // As before #1069: the balance and Settle up stay (Add expense stays hidden, EXP-060).
+    expect(screen.getAllByTestId('group-summary')).toHaveLength(2);
+    expect(screen.getByTestId('group-desktop-header').dataset.oneMember).toBe('false');
+});
+
+test('DSH-017 a one-member group with only lifecycle activity shows the next step', () => {
+    const soloWithLifecycle = {
+        ...soloGroup,
+        recentActivities: {
+            items: [{ parent: groupCreatedEvent, lastEvent: groupCreatedEvent }],
+            nextCursor: null,
+        },
+    } satisfies Group;
+    seedGroupsList([toTestGroup(soloWithLifecycle)]);
+    seedDetailWithEmbeddedActivity(soloWithLifecycle);
+
+    renderPage();
+
+    expect(screen.getByTestId('group-next-step')).toBeTruthy();
+    expect(screen.queryByTestId('group-tabs')).toBeNull();
+});
+
+test('DSH-019 a two-member group never shows the only-member notice', () => {
+    seedDetail(detail);
+
+    renderPage();
+
+    expect(screen.getByTestId('group-tabs').dataset.onlyMember).toBe('false');
+    expect(screen.queryByTestId('group-next-step')).toBeNull();
+});
+
+test('DSH-019 neither the notice nor the next step while the group and its activity load', async () => {
+    const soloWithExpense = {
+        ...soloGroup,
+        recentActivities: { items: [preview('p1')], nextCursor: null },
+    } satisfies Group;
+    seedGroupsList([toTestGroup(soloWithExpense)]);
+    server.use(http.get('*/groups/group-1', () => new Promise<never>(() => undefined)));
+
+    renderPage();
+
+    expect(screen.queryByTestId('group-next-step')).toBeNull();
+    expect(screen.getByTestId('group-tabs').dataset.loading).toBe('true');
+    expect(screen.getByTestId('group-tabs').dataset.onlyMember).toBe('false');
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(screen.queryByTestId('group-next-step')).toBeNull();
+    expect(screen.getByTestId('group-tabs').dataset.onlyMember).toBe('false');
 });

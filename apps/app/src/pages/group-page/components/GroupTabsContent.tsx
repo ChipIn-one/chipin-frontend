@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Flex, Spinner, Text } from '@radix-ui/themes';
-import { ChevronsDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { ChevronsDownIcon, PlusIcon, RefreshCwIcon, UserRoundIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Group } from 'entities/groups';
@@ -13,6 +13,7 @@ import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { usePullToRefresh } from 'hooks/usePullToRefresh';
 
 import { AvatarStack } from 'basics/avatar';
+import { Banner, BannerAction } from 'basics/banner';
 import { Button, IconButton } from 'basics/buttons';
 import { NoGroupExpensesEmptyState } from 'basics/empty-states';
 import { PullToRefresh } from 'basics/pull-to-refresh';
@@ -33,6 +34,8 @@ interface Props {
     onRefresh: () => Promise<unknown>;
     /** A refetch failed while the group is shown: a Retry line above the expenses. */
     hasRefreshError?: boolean;
+    /** DSH-019: the resolved group has one member and a history: the notice over the expenses. */
+    isOnlyMember?: boolean;
 }
 
 const GroupTabsContent = ({
@@ -41,6 +44,7 @@ const GroupTabsContent = ({
     activity,
     onRefresh,
     hasRefreshError = false,
+    isOnlyMember = false,
 }: Props) => {
     const { t } = useTranslation(['group', 'common', 'activity']);
     const invite = useGroupInvite(group);
@@ -116,6 +120,22 @@ const GroupTabsContent = ({
                         >
                             {hasRefreshError && (
                                 <RefreshErrorRow onRetry={() => void onRefresh()} />
+                            )}
+                            {isOnlyMember && (
+                                <Box mb="4">
+                                    <Banner
+                                        variant="info"
+                                        icon={UserRoundIcon}
+                                        role="none"
+                                        action={
+                                            <BannerAction onClick={() => void onInvitePeople()}>
+                                                {t('solo.invite')}
+                                            </BannerAction>
+                                        }
+                                    >
+                                        {t('solo.onlyMember')}
+                                    </Banner>
+                                </Box>
                             )}
                             {isGroupDataLoading ? (
                                 <ActivityFeedSkeleton isShowSummary />

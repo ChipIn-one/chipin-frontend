@@ -381,7 +381,23 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupWithGroupsList(page, groupId)"]
             },
-            "notes": "Only member: GroupNextStep (DSH-017) under the header, no balance, Settle up or tabs"
+            "notes": "Only member and no expense or settlement yet: GroupNextStep (DSH-017) under the header, no balance, Settle up or tabs"
+        },
+        {
+            "id": "group.solo-history",
+            "app": "app",
+            "routeId": "group",
+            "path": "/group/:groupId",
+            "kind": "state",
+            "parent": "group",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "group-with-expense",
+                "fixture": "signIn(A)",
+                "steps": ["B leaves the group", "openGroupWithGroupsList(page, groupId)"]
+            },
+            "notes": "Only member with an expense or settlement (DSH-019): the ordinary page with the info Banner 'You're the only member' and Invite people over the expenses. The provisioning client has no leave-group helper yet",
+            "capture": "manual"
         },
         {
             "id": "group.empty",
