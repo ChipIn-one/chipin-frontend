@@ -1,0 +1,58 @@
+# Design board (chipin-frontend#1108): keeps the `Design` and `Design status` fields of the org Project #5 in step with
+# each Issue's `Design:` line, its `design-approved` / `no-design-needed` labels and its linked PRs. Logic and mapping:
+# scripts/design-board.mjs; docs: docs/design-system/process.md#design-board.
+# Issue events sync that Issue; PR events sync the PR's Task identity Issue and closing Issues; the daily schedule
+# backfills every open Issue in Project #5 plus the Issues closed in the last 14 days. workflow_dispatch runs the
+# backfill now (input `dry-run` prints the planned changes without writing).
+# `pull_request_target`: the workflow file and the script both come from master (the checkout is the base branch tip,
+# persist-credentials false), no PR code is checked out or run, and nothing from the event reaches a shell: the
+# script reads the PR and Issue numbers from the event file. So a PR cannot change what runs with the token.
+# GITHUB_TOKEN only reads code; Project writes go through CHIPIN_ISSUE_WRITE_TOKEN (the org PAT that already writes
+# Project #5). When that secret is empty the run warns and passes.
+# One concurrency group per Issue or PR (backfill for schedule and dispatch). The running run is never cancelled; a
+# newer pending run replaces an older pending one, which is safe because the surviving run reads fresh data.
+name: Design board
+
+on:
+  issues:
+    types: [opened, edited, labeled, unlabeled, closed, reopened]
+  pull_request_target:
+    branches: [master]
+    types: [opened, reopened, edited, closed, labeled, unlabeled, synchronize]
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Print the planned changes without writing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-board-${{ github.event.issue.number || github.event.pull_request.number || 'backfill' }}
+  cancel-in-progress: false
+
+jobs:
+  design-board:
+    name: design-board
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout master (trusted code, never the PR head)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.base.ref || github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Sync the design board
+        env:
+          CHIPIN_ISSUE_WRITE_TOKEN: ${{ secrets.CHIPIN_ISSUE_WRITE_TOKEN }}
+        run: node scripts/design-board.mjs

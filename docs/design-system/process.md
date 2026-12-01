@@ -140,6 +140,40 @@ the variants, sizes and states the code has, in light and dark. The cards are st
 renditions from the tokens,
 not the React components; the running app wins when they differ.
 
+## Design board
+
+The "Design" view of [Project #5](https://github.com/orgs/ChipIn-one/projects/5) is the owner's
+single place to see the design state of every Issue. It has two fields:
+
+- `Design`: the link from the Issue's `Design:` line; when the Issue has none, the `Design:` line
+  of its first open or merged PR (empty when there is none).
+- `Design status`: Needed, Drawing, Awaiting approval, Approved, In code, On production or Not
+  needed.
+
+The status follows these rules, in this order. `design-approved` and `no-design-needed` count on
+the Issue or on a linked PR that is open or merged; a closed, unmerged PR does not count. PRs from
+forks are ignored. A PR counts for its `Task identity:` Issue as soon as it is opened, before
+GitHub links it.
+
+- Issue closed as not planned or duplicate, or closed with no reason recorded: nothing changes.
+- No `Design:` line, no `design-approved`, and `no-design-needed`: Not needed.
+- A `Design:` line or `design-approved`: On production when the Issue is closed as completed; In
+  code when approved and a linked PR is open or merged; Approved when approved; otherwise Awaiting
+  approval.
+- Otherwise, on an open Issue: Needed when a linked PR that is still open changes UI files
+  (merged or closed PRs do not count), except that a hand-set `Drawing` stays `Drawing`; else a
+  hand-set `Drawing` or `Needed` is kept and any other value is cleared.
+- Otherwise, on an Issue closed as completed: the field is cleared.
+
+`Drawing` and `Needed` may be set by hand (the orchestrator sets `Drawing` when a design track
+starts). On an open Issue they are kept until a computed status replaces them.
+
+[`design-board.yml`](../../.github/workflows/design-board.yml)
+([`scripts/design-board.mjs`](../../scripts/design-board.mjs)) syncs the fields on Issue and PR
+events and in a daily backfill. On an Issue or PR event, an error on one Issue only warns; a setup
+error (token, Project fields) fails the run. In the backfill any error fails the run. To run the backfill now, start the workflow by hand
+(workflow_dispatch); its `dry-run` input prints the planned changes without writing.
+
 ## Designer onboarding plan
 
 Future work, recorded here and not executed in v1. Each step is a separate owner decision.
