@@ -10,7 +10,10 @@ import {
     hasDesignLink,
     isUiFile,
     parseTaskIdentity,
+    retrigger,
     run,
+    stickyBody,
+    stickyCheckedAt,
     uiFiles,
 } from './design-gate.mjs';
 
@@ -122,6 +125,9 @@ describe('hasDesignLink', () => {
         'Design: <https://claude.ai/artifact/abc123>',
         'Design: [ChipIn home](https://claude.ai/artifact/abc123)',
         `Goal\r\n${DESIGN}\r\nMore`,
+        'Design: https://claude.ai/artifact/abc123 (panel 3, approved 2026-11-30)',
+        'Design: [ChipIn home](https://claude.ai/artifact/abc123) — dark panel',
+        'Design: <https://claude.ai/artifact/abc123>\tsee panel 2',
     ])('%s has a link', body => expect(hasDesignLink(body)).toBe(true));
 
     test.each([
@@ -130,6 +136,7 @@ describe('hasDesignLink', () => {
         'Design:',
         'The Design: https://claude.ai/artifact/abc123',
         'design: https://claude.ai/artifact/abc123',
+        'Design: pending https://claude.ai/artifact/abc123',
         null,
     ])('%s has no link', body => expect(hasDesignLink(body)).toBe(false));
 });
@@ -141,13 +148,65 @@ describe('evaluate', () => {
         expect(result.reason).toContain('`design-approved`');
         expect(result.reason).toContain('ChipIn-one/chipin-frontend#42');
         expect(result.reason).toContain('no-design-needed');
-        expect(result.reason).toContain('re-run this check or push');
+        expect(result.action).toContain('adds `design-approved` to ChipIn-one/chipin-frontend#42');
+        expect(result.reason).toContain(result.action);
+    });
+
+    test('design-approved on the PR plus a Design line in the PR body passes without the Issue', () => {
+        const result = evaluate(
+            input({
+                prLabels: [{ name: 'design-approved' }],
+                prBody: `Task identity: x\n\n${DESIGN} (panel 2)`,
+                identity: null,
+                issue: undefined,
+            }),
+        );
+        expect(result).toEqual({ ok: true, reason: expect.stringContaining('This PR has') });
+    });
+
+    test('design-approved on the PR plus a Design line in the Issue body passes', () => {
+        expect(
+            evaluate(input({ prLabels: ['design-approved'], issue: { labels: [], body: DESIGN } }))
+                .ok,
+        ).toBe(true);
+    });
+
+    test('design-approved on the Issue plus a Design line in the PR body passes', () => {
+        expect(
+            evaluate(
+                input({
+                    prBody: DESIGN,
+                    issue: { labels: [{ name: 'design-approved' }], body: 'Goal' },
+                }),
+            ).ok,
+        ).toBe(true);
+    });
+
+    test('design-approved on the PR without any Design line fails and asks for the line', () => {
+        const result = evaluate(
+            input({ prLabels: ['design-approved'], issue: { labels: [], body: 'Goal' } }),
+        );
+        expect(result.ok).toBe(false);
+        expect(result.action).toContain('add a `Design: <https link');
+        expect(result.action).toContain('or to this PR body');
+    });
+
+    test('neither label nor line asks for both', () => {
+        const result = evaluate(input({ issue: { labels: [], body: 'Goal' } }));
+        expect(result.ok).toBe(false);
+        expect(result.action).toContain('`design-approved`');
+        expect(result.action).toContain('add a `Design: <https link');
+    });
+
+    test('a Design line in the PR body alone does not pass', () => {
+        expect(evaluate(input({ prBody: DESIGN, issue: { labels: [], body: '' } })).ok).toBe(false);
     });
 
     test('design-approved without a Design line fails', () => {
         const result = evaluate(input({ issue: { labels: ['design-approved'], body: 'Goal' } }));
         expect(result.ok).toBe(false);
         expect(result.reason).toContain('no `Design: <https link>` line');
+        expect(result.action).toContain('or to this PR body');
     });
 
     test('design-approved with a Design line passes', () => {
@@ -205,12 +264,19 @@ describe('evaluate', () => {
 const API = 'https://api.github.com';
 const REPO = 'ChipIn-one/chipin-frontend';
 const ok = body => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+const commentsRoute = page => `/repos/${REPO}/issues/7/comments?per_page=100&page=${page}`;
+// Routes are keyed by path (GET) or `METHOD path`; PR comments default to none.
 const fakeFetch = routes =>
-    vi.fn(url => {
-        const key = url.slice(API.length);
-        if (!(key in routes)) return Promise.resolve({ ok: false, status: 404 });
-        return ok(routes[key]);
+    vi.fn((url, init) => {
+        const path = url.slice(API.length);
+        const method = init?.method ?? 'GET';
+        const all = { [commentsRoute(1)]: [], ...routes };
+        const key = method === 'GET' ? path : `${method} ${path}`;
+        if (!(key in all)) return Promise.resolve({ ok: false, status: 404 });
+        return all[key] === null ? Promise.resolve({ ok: true, status: 204 }) : ok(all[key]);
     });
+const calls = fetch =>
+    fetch.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url.slice(API.length)}`);
 const prRoute = `/repos/${REPO}/pulls/7`;
 const filesRoute = page => `/repos/${REPO}/pulls/7/files?per_page=100&page=${page}`;
 const commitsRoute = page =>
@@ -246,6 +312,7 @@ describe('run', () => {
         await expect(run({ env: env({ GITHUB_STEP_SUMMARY: summary }), fetch, log })).resolves.toBe(
             1,
         );
+        expect(log).toHaveBeenCalledWith(expect.stringContaining('::warning::'));
         expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::error::.*design-approved/u));
         expect(readFileSync(summary, 'utf8')).toMatch(/^## Design gate: failed\n/u);
         expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer test-token');
@@ -302,7 +369,7 @@ describe('run', () => {
         const log = vi.fn();
         await expect(run({ env: env(), fetch, log })).resolves.toBe(1);
         expect(log).toHaveBeenCalledWith(expect.stringContaining('not an Issue of'));
-        expect(fetch).toHaveBeenCalledTimes(3);
+        expect(calls(fetch)).not.toContain(`GET ${issueRoute}`);
     });
 
     test('passes a UI PR whose Issue has an approved design', async () => {
@@ -331,6 +398,173 @@ describe('run', () => {
     });
 });
 
+const NOW = new Date('2026-12-01T10:00:00Z');
+const BOT = { login: 'github-actions[bot]' };
+const failing = {
+    [prRoute]: pr(),
+    [filesRoute(1)]: [UI_FILE],
+    [commitsRoute(1)]: gateCommits,
+    [issueRoute]: { labels: [], body: 'Goal' },
+};
+
+describe('sticky comment', () => {
+    test('stickyBody records the read time that stickyCheckedAt reads back', () => {
+        const body = stickyBody({ ok: false, reason: 'Missing label.' }, NOW.toISOString());
+        expect(stickyCheckedAt(body)).toBe(NOW.toISOString());
+        expect(body).toContain('Missing label.');
+        expect(stickyCheckedAt('Design gate failed')).toBeNull();
+    });
+
+    test('a failure posts one comment that names the action', async () => {
+        const fetch = fakeFetch({
+            ...failing,
+            [`POST /repos/${REPO}/issues/7/comments`]: { id: 1 },
+        });
+        const log = vi.fn();
+        await expect(run({ env: env(), fetch, log, now: () => NOW })).resolves.toBe(1);
+        const post = fetch.mock.calls.find(([, init]) => init?.method === 'POST');
+        const { body } = JSON.parse(post[1].body);
+        expect(body).toContain('adds `design-approved` to ChipIn-one/chipin-frontend#42');
+        expect(stickyCheckedAt(body)).toBe(NOW.toISOString());
+        expect(log).toHaveBeenCalledWith('Sticky comment: created.');
+    });
+
+    test('a rerun updates the existing comment in place and removes duplicates', async () => {
+        const old = stickyBody({ ok: false, reason: 'old' }, '2026-11-30T10:00:00Z');
+        const fetch = fakeFetch({
+            ...failing,
+            [commentsRoute(1)]: [
+                { id: 5, user: BOT, body: old },
+                { id: 6, user: BOT, body: old },
+                { id: 9, user: { login: 'syllik' }, body: old },
+            ],
+            [`PATCH /repos/${REPO}/issues/comments/5`]: { id: 5 },
+            [`DELETE /repos/${REPO}/issues/comments/6`]: null,
+        });
+        await expect(run({ env: env(), fetch, log: vi.fn(), now: () => NOW })).resolves.toBe(1);
+        expect(calls(fetch)).toEqual(
+            expect.arrayContaining([
+                `PATCH /repos/${REPO}/issues/comments/5`,
+                `DELETE /repos/${REPO}/issues/comments/6`,
+            ]),
+        );
+        expect(calls(fetch).some(call => call.includes('comments/9'))).toBe(false);
+        expect(calls(fetch).some(call => call.startsWith('POST'))).toBe(false);
+    });
+
+    test('a pass deletes the comment', async () => {
+        const fetch = fakeFetch({
+            [prRoute]: pr(),
+            [filesRoute(1)]: [UI_FILE],
+            [commitsRoute(1)]: gateCommits,
+            [issueRoute]: approvedIssue,
+            [commentsRoute(1)]: [
+                { id: 5, user: BOT, body: stickyBody({ reason: 'x' }, '2026-11-30T10:00:00Z') },
+            ],
+            [`DELETE /repos/${REPO}/issues/comments/5`]: null,
+        });
+        await expect(run({ env: env(), fetch, log: vi.fn(), now: () => NOW })).resolves.toBe(0);
+        expect(calls(fetch)).toContain(`DELETE /repos/${REPO}/issues/comments/5`);
+    });
+
+    test('an older run leaves a newer verdict alone', async () => {
+        const fetch = fakeFetch({
+            ...failing,
+            [commentsRoute(1)]: [
+                { id: 5, user: BOT, body: stickyBody({ reason: 'x' }, '2026-12-02T10:00:00Z') },
+            ],
+        });
+        const log = vi.fn();
+        await expect(run({ env: env(), fetch, log, now: () => NOW })).resolves.toBe(1);
+        expect(calls(fetch).filter(call => !call.startsWith('GET'))).toEqual([]);
+        expect(log).toHaveBeenCalledWith('Sticky comment: newer.');
+    });
+
+    test('a comment error warns and keeps the verdict', async () => {
+        const fetch = fakeFetch({
+            [prRoute]: pr(),
+            [filesRoute(1)]: [UI_FILE],
+            [commitsRoute(1)]: gateCommits,
+            [issueRoute]: approvedIssue,
+            [commentsRoute(1)]: [
+                { id: 5, user: BOT, body: stickyBody({ reason: 'x' }, '2026-11-30T10:00:00Z') },
+            ],
+        });
+        const log = vi.fn();
+        await expect(run({ env: env(), fetch, log, now: () => NOW })).resolves.toBe(0);
+        expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::warning::.*HTTP 404/u));
+    });
+});
+
+describe('retrigger', () => {
+    const pullsRoute = `/repos/${REPO}/pulls?state=open&base=master&per_page=100&page=1`;
+    const runsRoute = sha =>
+        `/repos/${REPO}/actions/workflows/design-gate.yml/runs?event=pull_request_target&head_sha=${sha}&per_page=1`;
+    const renv = { GITHUB_REPOSITORY: REPO, ISSUE_NUMBER: '42', GITHUB_TOKEN: 'test-token' };
+    const pulls = [
+        { number: 7, body: 'Task identity: ChipIn-one/chipin-frontend#42', head: { sha: 'aaa' } },
+        { number: 8, body: 'Task identity: ChipIn-one/chipin-frontend#43', head: { sha: 'bbb' } },
+        { number: 9, body: 'Task identity: ChipIn-one/chipin-backend#42', head: { sha: 'ccc' } },
+        { number: 10, body: null, head: { sha: 'ddd' } },
+    ];
+
+    test('re-runs the latest design-gate run of each open PR that names the Issue', async () => {
+        const fetch = fakeFetch({
+            [pullsRoute]: pulls,
+            [runsRoute('aaa')]: { workflow_runs: [{ id: 11, status: 'completed' }] },
+            [`POST /repos/${REPO}/actions/runs/11/rerun`]: null,
+        });
+        await expect(retrigger({ env: renv, fetch, log: vi.fn() })).resolves.toBe(0);
+        expect(calls(fetch)).toEqual([
+            `GET ${pullsRoute}`,
+            `GET ${runsRoute('aaa')}`,
+            `POST /repos/${REPO}/actions/runs/11/rerun`,
+        ]);
+    });
+
+    test('waits for a run in progress before re-running it', async () => {
+        const fetch = fakeFetch({
+            [pullsRoute]: pulls.slice(0, 1),
+            [runsRoute('aaa')]: { workflow_runs: [{ id: 11, status: 'in_progress' }] },
+            [`/repos/${REPO}/actions/runs/11`]: { id: 11, status: 'completed' },
+            [`POST /repos/${REPO}/actions/runs/11/rerun`]: null,
+        });
+        const sleep = vi.fn(() => Promise.resolve());
+        await expect(retrigger({ env: renv, fetch, log: vi.fn(), sleep })).resolves.toBe(0);
+        expect(sleep).toHaveBeenCalledTimes(1);
+        expect(calls(fetch).at(-1)).toBe(`POST /repos/${REPO}/actions/runs/11/rerun`);
+    });
+
+    test('a run that never finishes fails the retrigger without a rerun', async () => {
+        const fetch = fakeFetch({
+            [pullsRoute]: pulls.slice(0, 1),
+            [runsRoute('aaa')]: { workflow_runs: [{ id: 11, status: 'queued' }] },
+            [`/repos/${REPO}/actions/runs/11`]: { id: 11, status: 'queued' },
+        });
+        const log = vi.fn();
+        await expect(
+            retrigger({ env: renv, fetch, log, sleep: () => Promise.resolve() }),
+        ).resolves.toBe(1);
+        expect(calls(fetch).some(call => call.startsWith('POST'))).toBe(false);
+        expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::error::PR #7/u));
+    });
+
+    test('a PR without a gate run is skipped', async () => {
+        const fetch = fakeFetch({
+            [pullsRoute]: pulls.slice(0, 1),
+            [runsRoute('aaa')]: { workflow_runs: [] },
+        });
+        await expect(retrigger({ env: renv, fetch, log: vi.fn() })).resolves.toBe(0);
+        expect(calls(fetch).some(call => call.startsWith('POST'))).toBe(false);
+    });
+
+    test('rejects a non-numeric Issue number', async () => {
+        await expect(
+            retrigger({ env: { ...renv, ISSUE_NUMBER: '4x' }, fetch: vi.fn(), log: vi.fn() }),
+        ).rejects.toThrow(/positive integer/u);
+    });
+});
+
 describe('design-gate workflow', () => {
     const text = readFileSync('.github/workflows/design-gate.yml', 'utf8');
     const workflow = parse(text);
@@ -341,7 +575,7 @@ describe('design-gate workflow', () => {
         .map(step => step.uses)
         .filter(Boolean);
 
-    test('runs on pull_request_target to master with read-only permissions and no secrets', () => {
+    test('runs on pull_request_target to master without secrets or cancelled runs', () => {
         expect(Object.keys(workflow.on)).toEqual(['pull_request_target']);
         expect(workflow.on.pull_request_target.branches).toEqual(['master']);
         expect(workflow.on.pull_request_target.types).toEqual(
@@ -349,9 +583,10 @@ describe('design-gate workflow', () => {
         );
         expect(workflow.permissions).toEqual({
             contents: 'read',
-            'pull-requests': 'read',
+            'pull-requests': 'write',
             issues: 'read',
         });
+        expect(workflow.concurrency).toBeUndefined();
         expect(job.name).toBe('design-gate');
         expect(job.if).toBe("github.event.pull_request.user.login != 'dependabot[bot]'");
         expect(text).not.toContain('secrets.');
@@ -368,5 +603,39 @@ describe('design-gate workflow', () => {
         const runStep = job.steps.find(step => step.run);
         expect(runStep.run).toContain('node scripts/design-gate.mjs');
         expect(runStep.env.GITHUB_TOKEN).toBe('${{ github.token }}');
+    });
+});
+
+describe('design-gate-retrigger workflow', () => {
+    const text = readFileSync('.github/workflows/design-gate-retrigger.yml', 'utf8');
+    const workflow = parse(text);
+    const job = workflow.jobs.retrigger;
+
+    test('runs only on Issue events with actions: write and read scopes, no secrets', () => {
+        expect(workflow.on).toEqual({ issues: { types: ['labeled', 'unlabeled', 'edited'] } });
+        expect(workflow.permissions).toEqual({
+            actions: 'write',
+            contents: 'read',
+            'pull-requests': 'read',
+        });
+        expect(text).not.toContain('secrets.');
+        expect(text).not.toMatch(/pull_request_target|head\.(?:ref|sha)/u);
+        expect(job.if).toContain("github.event.label.name == 'design-approved'");
+        expect(job.if).toContain('github.event.changes.body');
+        expect(job.if).toContain('!github.event.issue.pull_request');
+    });
+
+    test('checks out the default branch and passes only the Issue number to the script', () => {
+        const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
+        expect(checkout.with).toEqual({
+            ref: '${{ github.event.repository.default_branch }}',
+            'persist-credentials': false,
+        });
+        const runStep = job.steps.find(step => step.run);
+        expect(runStep.run).toBe('node scripts/design-gate.mjs --retrigger');
+        expect(runStep.env).toEqual({
+            GITHUB_TOKEN: '${{ github.token }}',
+            ISSUE_NUMBER: '${{ github.event.issue.number }}',
+        });
     });
 });

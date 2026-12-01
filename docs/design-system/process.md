@@ -85,10 +85,15 @@ D35).
 
 The CI check `design-gate` ([`scripts/design-gate.mjs`](../../scripts/design-gate.mjs)) fails a PR
 that changes UI files (`apps/app/src/**/*.tsx`, CSS and `styled.ts` files, `apps/site/src/**`,
-locale files in `apps/*/src/i18n` and `packages/i18n-content`) when its Task identity Issue lacks
-`design-approved` or the `Design:` line. A change that touches UI files but changes nothing visible
-gets the PR label `no-design-needed`. Only the owner adds or removes `design-approved` and
-`no-design-needed`. An Issue change does not retrigger the check: re-run it or push a commit.
+locale files in `apps/*/src/i18n` and `packages/i18n-content`) unless `design-approved` is on its
+Task identity Issue or on the PR and a `Design: <https link>` line is in the Issue body or the PR
+body (text after the link, after a space, is allowed). A change that touches UI files but changes
+nothing visible gets the PR label `no-design-needed`. Only the owner adds or removes
+`design-approved` and `no-design-needed`. The check re-runs by itself when the PR's labels or body
+change, and when the Issue gets or loses `design-approved` or its body is edited
+([`design-gate-retrigger.yml`](../../.github/workflows/design-gate-retrigger.yml) re-runs it on
+every open PR whose `Task identity:` names the Issue). On failure it posts one sticky PR comment
+that names the missing step, updates it on later runs and deletes it on pass.
 
 Two Claude Design artifacts hold the review material:
 
