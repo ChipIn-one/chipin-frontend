@@ -8,9 +8,12 @@ import {
     buildGroupInviteLink,
     DEFAULT_RETURN_TO,
     getSocialAuthUrl,
+    isSignInEntryLeft,
     resolveOAuthReturnTo,
     resolveSignInIntent,
+    SIGN_IN_ENTRY_LEFT_KEY,
     SIGN_IN_NEXT_PARAM,
+    signInEntryLeftState,
     signInEntryWithoutIntent,
     signInIntentReturnTo,
 } from './url';
@@ -281,5 +284,62 @@ describe('the /login entry left for Google', () => {
         'https://evil.example/login?next=create-group',
     ])('AUTH-080 %s is left as it is', from => {
         expect(signInEntryWithoutIntent(from, APP_ORIGIN)).toBeNull();
+    });
+});
+
+const INHERITED_MARKER: unknown = Object.create({ [SIGN_IN_ENTRY_LEFT_KEY]: true });
+
+describe('the marker of the /login entry left for Google', () => {
+    test('AUTH-081 adds the marker to the location state and keeps the router state', () => {
+        const state = { idx: 3, key: 'k1', usr: { from: 'site' } };
+
+        expect(signInEntryLeftState(state)).toEqual({
+            idx: 3,
+            key: 'k1',
+            usr: { from: 'site', [SIGN_IN_ENTRY_LEFT_KEY]: true },
+        });
+        // The input is not mutated.
+        expect(state.usr).toEqual({ from: 'site' });
+    });
+
+    test.each([
+        ['null', null],
+        ['undefined', undefined],
+        ['a string', 'state'],
+        ['a number', 7],
+        ['an array', [1, 2]],
+    ])('AUTH-081 replaces a history state that is %s', (_name, state) => {
+        expect(signInEntryLeftState(state)).toEqual({ usr: { [SIGN_IN_ENTRY_LEFT_KEY]: true } });
+    });
+
+    test.each([
+        ['null', null],
+        ['a string', 'x'],
+        ['an array', ['x']],
+        ['a boolean', true],
+    ])('AUTH-081 replaces a location state that is %s', (_name, usr) => {
+        expect(signInEntryLeftState({ idx: 0, usr })).toEqual({
+            idx: 0,
+            usr: { [SIGN_IN_ENTRY_LEFT_KEY]: true },
+        });
+    });
+
+    test('AUTH-081 the built state is read back as marked', () => {
+        expect(isSignInEntryLeft(signInEntryLeftState(null).usr)).toBe(true);
+    });
+
+    test.each([
+        ['null', null],
+        ['undefined', undefined],
+        ['a string', SIGN_IN_ENTRY_LEFT_KEY],
+        ['true', true],
+        ['an array', [SIGN_IN_ENTRY_LEFT_KEY]],
+        ['an empty object', {}],
+        ['a truthy non-boolean', { [SIGN_IN_ENTRY_LEFT_KEY]: 'true' }],
+        ['false', { [SIGN_IN_ENTRY_LEFT_KEY]: false }],
+        ['the whole history state', { usr: { [SIGN_IN_ENTRY_LEFT_KEY]: true } }],
+        ['an inherited key', INHERITED_MARKER],
+    ])('AUTH-081 %s is not a marked location state', (_name, state) => {
+        expect(isSignInEntryLeft(state)).toBe(false);
     });
 });
