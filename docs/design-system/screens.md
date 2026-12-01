@@ -285,9 +285,34 @@ One section per `APP_ROUTES` id (`apps/app/src/app/router/routeManifest.ts`).
   to a row of frames; a new id adds a frame, a removed id archives its frame. Ids are the join
   key, so they never change silently.
 
+- **#1096, PR screen captures.** `.github/workflows/screen-capture-pr.yml` captures the light 390
+  variant of at most four rows of a pull request, before (merge base) and after (PR head), and
+  links the PNGs from one sticky PR comment ([`docs/e2e-tests.md`](../e2e-tests.md#pr-screen-captures)).
+
+## PR capture map
+
+`docs/design-system/screens.capture-map.json` maps changed files to rows for the PR capture:
+`{ "version": 1, "maxScreens": 4, "rules": [{ "paths": [<glob>], "screens": [<id>] }] }`
+(`maxScreens` at most 4, the workflow's upload slots per side). Globs
+know only `**` (any folders) and `*` (inside one folder); each changed file takes the rows of the
+first rule that matches it, so a specific rule comes before a broad one (`apps/site/src/pages/<file>`
+before `apps/site/src/**`). A page folder, flat page file or `app/router/routes/<id>/` maps to its
+route's base row (`friend-join.invalid` for the friend join route, whose base row is manual), a
+modal folder to one representative auto row, `features/add-expense` to `modal.add-expense.group`, `features/activity` to `activity`,
+`components/invite` to `modal.invite-qr.group`, a
+site page to its row and any other site file to `site.home`. Shared code maps to nothing.
+`scripts/screen-capture-pr.test.mjs` fails when a rule names a row that is unknown or
+`capture: "manual"`, or a path that matches no tracked file, and when a folder under `pages/`,
+`components/modals/` or `app/router/routes/` (or a flat page file) is neither mapped nor in its
+allowlist of shared or unmapped entries: a new or renamed folder or row updates the map in the same PR.
+
+A PR overrides the map with a line in its body: `Screens: group, modal.add-expense.group` (ids of
+this manifest, at most four; `Screens: none` skips the capture). Name the screens this way when
+only shared code changed, or to show a state row instead of the base row.
+
 ## Capture artifact
 
-The capture runs only by hand (Actions → Screen capture → Run workflow, with an optional `ref`:
+The full capture runs only by hand (Actions → Screen capture → Run workflow, with an optional `ref`:
 a branch, tag or full SHA, default `master`). Each run uploads one artifact named
 `screen-captures`, kept 30 days: the current screens to move into Claude Design (#999 uses the
 artifact of the run it is given). It holds

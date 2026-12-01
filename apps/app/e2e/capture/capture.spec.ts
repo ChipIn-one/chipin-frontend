@@ -9,7 +9,6 @@ import path from 'node:path';
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 
 import type { ScreenEntry, ScreenMock } from '../../src/test/screenManifest';
-import { screenVariants } from '../../src/test/screenManifest';
 import { expect, test } from '../support/fixtures';
 import type { ProvisionedUser, ProvisioningClient } from '../support/provisioning';
 import { visibleOne } from '../support/ui';
@@ -21,6 +20,7 @@ import {
     CAPTURE_DEADLINE_VARIABLE,
     CAPTURE_NOT_REACHED,
     CAPTURE_SITE_ORIGIN,
+    CAPTURE_VARIANTS_VARIABLE,
     captureFileName,
     type CaptureTheme,
     type CaptureWidth,
@@ -30,11 +30,13 @@ import {
     mockMatchesMethod,
     parseCaptureDeadline,
     parseCaptureFixture,
+    parseCaptureSelection,
     recipeCoverageProblems,
     resolveCapturePath,
     rowTimeoutMs,
     sanitizeReason,
     SCREEN_ID_ANNOTATION,
+    selectedVariants,
     SITE_STATS_BODY,
     siteJoinRewrite,
     TIME_TEXT_RULES,
@@ -44,6 +46,12 @@ import { type CaptureContext, RECIPES } from './recipes';
 import { type ScenarioData, SCENARIOS } from './scenarios';
 
 const manifest = readScreenManifest();
+// A PR run (screen-capture-pr.yml) takes only some variants (`light:390`); unset, every variant. Its
+// rows are chosen by the workflow's `--grep`.
+const variantFilter = parseCaptureSelection(
+    undefined,
+    process.env[CAPTURE_VARIANTS_VARIABLE],
+).variants;
 
 // A phone and a desktop window; the PNG is full-page, so only the width shapes the layout.
 const VIEWPORT_HEIGHT: Record<CaptureWidth, number> = { 390: 844, 1440: 900 };
@@ -347,10 +355,16 @@ test.describe('screen capture', () => {
                 let stage = 'setup';
                 const ownContexts: BrowserContext[] = [];
 
-                testInfo.setTimeout(rowTimeoutMs(screenVariants(manifest, row).length));
+                const variants = selectedVariants(manifest, row, variantFilter);
+                testInfo.setTimeout(rowTimeoutMs(variants.length));
 
                 try {
                     await removeRowPngs(row.id);
+                    // A PR run's variant filter can leave a row none (a 1440-only row under
+                    // `light:390`): it passes without a PNG, and the index expects none.
+                    if (variants.length === 0) {
+                        return;
+                    }
                     // A row that starts after the soft budget fails at once, so the run ends in
                     // time for the teardown's purge (playwright.capture.config.ts).
                     if (
@@ -410,7 +424,7 @@ test.describe('screen capture', () => {
                     // Every variant is opened on its own, with its width and colour scheme set
                     // first: the site applies the theme only at load, and layouts swap controls
                     // between phone and desktop. Steps that write run once, in `prepare`.
-                    for (const { theme, width } of screenVariants(manifest, row)) {
+                    for (const { theme, width } of variants) {
                         await context.setOffline(false);
                         await page.setViewportSize({ width, height: VIEWPORT_HEIGHT[width] });
                         await page.emulateMedia({ colorScheme: theme });

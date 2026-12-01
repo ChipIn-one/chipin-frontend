@@ -42,8 +42,9 @@ The author checks this before review; the reviewer checks the same list (`AGENTS
       checks the Issue, the reviewer checks the PR line); or the PR has the `no-design-needed` label
       (owner or orchestrator, with the one-line PR comment); or the owner put `design-approved` on
       the PR for a small visible change or bugfix and the screenshots show it.
-- [ ] Before/after screenshots match the approved mockup (after only for a new screen; none with
-      `no-design-needed`).
+- [ ] The before/after PNGs of the sticky "Screen capture" PR comment (light 390) match the approved
+      mockup (after only for a new screen; none needed with `no-design-needed`); screenshots in the
+      PR body are optional.
 
 ## Changing a rule
 
@@ -74,9 +75,16 @@ flow:
    adding the label `design-approved` to the Issue. Only then does implementation start (a small visible change or bugfix may instead be approved by
    the owner on the PR with `design-approved`, see below).
 3. **Implementation** follows the mockup.
-4. **PR.** The PR body has the `Design:` line copied from the Issue and before/after screenshots
-   (desktop and phone, light and dark where relevant; after only for a new screen; none with
-   `no-design-needed`); the reviewer checks that they match the mockup.
+4. **PR.** The PR body has the `Design:` line copied from the Issue. The before/after screenshots
+   are the PR's sticky **Screen capture** comment (`screen-capture-pr.yml`, light 390, before at
+   the merge base and after at the PR head,
+   [`docs/e2e-tests.md`](../e2e-tests.md#pr-screen-captures)); the reviewer checks that they match
+   the mockup (after only for a new screen; none needed with `no-design-needed`). Screenshots in the
+   PR body are optional. Desktop (1440) or dark variants, when the owner or the reviewer asks for
+   them, come from a manual Screen capture run of the PR branch. No session signs in by hand to take
+   screenshots. When only shared code changed (design system, styles, tokens), or another state
+   should be shown, the PR body names the rows with a line `Screens: id, id`
+   ([screens.md](screens.md#pr-capture-map)).
 5. **After merge** the ChipIn screens artifact is refreshed.
 
 Who sets what:
