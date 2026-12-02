@@ -78,6 +78,7 @@ const DARK_OVERRIDES = [
     '--cp-status-danger-solid',
     '--cp-status-danger-solid-hover',
     '--cp-status-danger-solid-pressed',
+    '--cp-status-danger-on-solid',
     '--cp-accent-text',
     '--cp-status-success-text',
     '--cp-status-warning-text',
@@ -1286,6 +1287,49 @@ describe('5. contrast of the #1034 roles (light and dark, on page and card)', ()
         );
         expect(css).not.toBe(TOKENS_CSS);
         const pairs = [{ fg: '--cp-accent-on-solid', on: ['--cp-accent-solid'], min: TEXT }];
+        expect(failures(css, pairs).filter(failure => failure.startsWith('dark'))).toHaveLength(2);
+    });
+
+    test('#1156 destructive fill: 3:1 on page and card in every state; dark label white, light label text-inverse', () => {
+        const pairs = ['', '-hover', '-pressed'].map(state => ({
+            fg: `--cp-status-danger-solid${state}`,
+            min: BOUNDARY,
+        }));
+        expect(failures(TOKENS_CSS, pairs)).toEqual([]);
+        expect(darkDeclarations(TOKENS_CSS).get('--cp-status-danger-on-solid')).toBe(
+            'var(--cp-media-on)',
+        );
+        expect(mainDeclarations(TOKENS_CSS).get('--cp-status-danger-on-solid')).toBe(
+            'var(--cp-text-inverse)',
+        );
+    });
+
+    test('#1156 dark destructive fill resolves to option A: red-9 + 9 / 15 / 21 % black', () => {
+        const EXPECTED: Record<string, string> = {
+            '--cp-status-danger-solid': '#d04246',
+            '--cp-status-danger-solid-hover': '#c33d41',
+            '--cp-status-danger-solid-pressed': '#b5393d',
+            '--cp-status-danger-on-solid': '#ffffff',
+        };
+        for (const [token, hex] of Object.entries(EXPECTED)) {
+            const actual = resolveColor(TOKENS_CSS, 'dark', `var(${token})`).slice(0, 3);
+            const channels = parseHex(hex).slice(0, 3);
+            const distance = Math.max(
+                ...actual.map((channel, index) => Math.abs(channel - (channels[index] ?? 0))),
+            );
+            expect(distance, token).toBeLessThanOrEqual(1);
+        }
+    });
+
+    test('negative #1156: the old dark label on the new dark destructive fill fails 4.5:1', () => {
+        const css = TOKENS_CSS.replace(
+            '--cp-status-danger-on-solid: var(--cp-media-on);',
+            '--cp-status-danger-on-solid: var(--cp-text-inverse);',
+        );
+        expect(css).not.toBe(TOKENS_CSS);
+        const pairs = [
+            { fg: '--cp-status-danger-on-solid', on: ['--cp-status-danger-solid'], min: TEXT },
+        ];
         expect(failures(css, pairs).filter(failure => failure.startsWith('dark'))).toHaveLength(2);
     });
 
