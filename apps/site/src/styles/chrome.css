@@ -584,6 +584,11 @@ html:has(.g-lsheet[open]) {
     font: var(--cp-type-body);
     color: inherit;
     text-decoration: none;
+}
+
+/* The Contact column addresses (#1152) may be wider than a 1fr column near 1024 px. */
+.vx-fcol a[href^='mailto:'],
+.vx-acc a[href^='mailto:'] {
     overflow-wrap: anywhere;
 }
 

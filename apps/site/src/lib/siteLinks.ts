@@ -15,8 +15,8 @@ const SOCIAL_LINKS: readonly { href: string; label: 'telegram'; icon: IconName }
 
 /**
  * The public chipin.one email addresses (#1152, KB SITE-050): the footer Contact column, the Privacy
- * Policy and `/.well-known/security.txt` use these. Each one is a Cloudflare Email Routing rule that
- * forwards to the team; add an address here only after its rule exists.
+ * Policy and `/.well-known/security.txt` use these. Each one needs a Cloudflare Email Routing rule that
+ * forwards to the team (no catch-all), so a new address goes live here only together with its rule.
  */
 const CONTACT_EMAILS = {
     support: 'support@chipin.one',

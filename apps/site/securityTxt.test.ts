@@ -7,7 +7,10 @@ import { CONTACT_EMAILS } from './src/lib/siteLinks';
 
 // #1152: /.well-known/security.txt (RFC 9116), served from public/ as a static file.
 const SECURITY_TXT = fileURLToPath(new URL('./public/.well-known/security.txt', import.meta.url));
-const YEAR_MS = 366 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const YEAR_MS = 366 * DAY_MS;
+/** CI fails this long before `Expires`, so the file is renewed before it goes stale. */
+const RENEWAL_LEAD_MS = 30 * DAY_MS;
 
 const fields = (text: string): [string, string][] =>
     text
@@ -30,15 +33,15 @@ describe('public/.well-known/security.txt', () => {
         expect(values('Contact')).toEqual([`mailto:${CONTACT_EMAILS.security}`]);
     });
 
-    test('SITE-052 has one Expires date in ISO 8601 UTC, in the future and at most a year ahead', () => {
+    test('SITE-052 has one Expires date in ISO 8601 UTC, at least 30 days and at most a year ahead', () => {
         const expires = values('Expires');
 
         expect(expires).toHaveLength(1);
         expect(expires[0]).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/);
 
-        // Fails once the date has passed: renew the file (RFC 9116 §2.5.5 recommends under a year).
+        // Fails 30 days before the date: renew the file (RFC 9116 §2.5.5 recommends under a year).
         const remaining = Date.parse(expires[0] ?? '') - Date.now();
-        expect(remaining).toBeGreaterThan(0);
+        expect(remaining).toBeGreaterThan(RENEWAL_LEAD_MS);
         expect(remaining).toBeLessThanOrEqual(YEAR_MS);
     });
 
