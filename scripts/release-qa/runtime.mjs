@@ -718,55 +718,64 @@ export const MATRIX_CONCLUSION_RETRY_DELAYS_MS = Object.freeze([5000, 10000, 150
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
+// One read of the jobs list: the conclusions, and for the profiles without one what the read showed
+// (matched job count and status), for the notice when the list is read again.
 function readMatrixConclusionsOnce(api, runId) {
     return api
         .listObject(`${REPO_PATH}/actions/runs/${runId}/jobs?filter=latest`, 'jobs')
         .then(jobs => {
             const conclusions = {};
+            const gaps = [];
             for (const { id } of MATRIX_PROFILES) {
                 const named = jobs.filter(job => job?.name === `e2e ${id} / run`);
-                conclusions[id] =
-                    named.length === 1 && named[0].status === 'completed'
-                        ? named[0].conclusion
-                        : null;
+                const complete = named.length === 1 && named[0].status === 'completed';
+                conclusions[id] = complete ? named[0].conclusion : null;
+                if (typeof conclusions[id] !== 'string')
+                    gaps.push(
+                        named.length === 1
+                            ? `${id}: status ${named[0].status}, conclusion ${named[0].conclusion}`
+                            : `${id}: ${named.length} jobs`,
+                    );
             }
-            return conclusions;
+            return { conclusions, gaps };
         })
-        .catch(() => ({}));
+        .catch(error => ({ conclusions: {}, gaps: [`jobs list unreadable: ${error.message}`] }));
 }
-
-const conclusionsComplete = conclusions =>
-    MATRIX_PROFILES.every(({ id }) => typeof conclusions[id] === 'string');
 
 // The latest conclusion of each matrix job (`e2e <profile> / run`: the caller job `e2e <profile>`
 // and the job `run` of the reusable e2e-run.yml it calls) of this run, from the GitHub API, all
 // pages. `filter=latest` keeps, after "Re-run failed jobs", the newest attempt of every job, so a job
 // that was not re-run keeps its earlier conclusion. A list that is unreadable or misses a finished
-// job is read again (MATRIX_CONCLUSION_RETRY_DELAYS_MS); if the last read is still unreadable, every
-// conclusion stays unknown, and an unfinished job stays unknown, so no such profile counts as passed.
+// job is read again (MATRIX_CONCLUSION_RETRY_DELAYS_MS), with a notice naming what each incomplete
+// read showed; if the last read is still unreadable, every conclusion stays unknown, and an
+// unfinished job stays unknown, so no such profile counts as passed.
 export function readMatrixConclusions(
     api,
     runId,
-    { wait = sleep, delays = MATRIX_CONCLUSION_RETRY_DELAYS_MS } = {},
+    { wait = sleep, delays = MATRIX_CONCLUSION_RETRY_DELAYS_MS, notice = () => {} } = {},
 ) {
+    const reads = delays.length + 1;
     const attempt = index =>
-        readMatrixConclusionsOnce(api, runId).then(conclusions =>
-            conclusionsComplete(conclusions) || index >= delays.length
-                ? conclusions
-                : wait(delays[index]).then(() => attempt(index + 1)),
-        );
+        readMatrixConclusionsOnce(api, runId).then(({ conclusions, gaps }) => {
+            if (!gaps.length) return conclusions;
+            const last = index >= delays.length;
+            notice(
+                `Browser matrix job conclusions, read ${index + 1}/${reads}, incomplete (${gaps.join('; ')}); ${last ? 'this last read stands.' : `reading again in ${delays[index] / 1000} s.`}`,
+            );
+            return last ? conclusions : wait(delays[index]).then(() => attempt(index + 1));
+        });
     return attempt(0);
 }
 
 // The matrix result of this run, or null when the run has none (E2E_MATRIX_DIR unset).
-export function readMatrix({ api, env, files, wait }) {
+export function readMatrix({ api, env, files, wait, notice }) {
     if (!env.E2E_MATRIX_DIR) return Promise.resolve(null);
     return Promise.resolve().then(() => {
         const runId = Number(env.GITHUB_RUN_ID);
         matrixRunUrl(runId);
         return Promise.all([
             readMatrixResults(env.E2E_MATRIX_DIR, files),
-            readMatrixConclusions(api, runId, { wait }),
+            readMatrixConclusions(api, runId, { wait, notice }),
         ]).then(([results, conclusions]) => summarizeMatrix({ results, conclusions, runId }));
     });
 }
@@ -859,8 +868,9 @@ function admitQaIssue(shared, token, issueNumber) {
 // any other blocker still fails. The Release QA Issue itself keeps the full gate (admitQaIssue).
 // For such a receipt the shared readAdmission skips its second canonical read-back (the drift
 // check); that is accepted here because the Issue is already merged work. Clearing status and
-// blockers before assertFreshReceipt relies on the pinned ChipIn-one/.github 7dbcfb2 check
-// (contract, status, identity, revision, freshness, blockers): revisit this on a pin bump.
+// blockers before assertFreshReceipt relies on the pinned ChipIn-one/.github 2a0eaa4 (v1.19.1)
+// check (contract, status, identity, revision, freshness, blockers; re-verified on the bump from
+// 7dbcfb2 in chipin-frontend#1187): revisit this on a pin bump.
 function admitIncludedIssue(shared, token, issueNumber, notice) {
     const issue = `${REPOSITORY}#${issueNumber}`;
     return readIssueAdmission(shared, token, issueNumber).then(receipt => {
@@ -1116,7 +1126,7 @@ export function prepareReleaseQa({
             sha: env.CANDIDATE_SHA ?? '',
             deploymentId: env.PREVIEW_DEPLOYMENT_ID ?? '',
         }),
-        readMatrix({ api: readApi, env, files: matrixFiles, wait: matrixWait }),
+        readMatrix({ api: readApi, env, files: matrixFiles, wait: matrixWait, notice }),
     ])
         .then(([resolved, matrixResult]) => {
             candidate = { ...resolved, ...resolvedFallback };

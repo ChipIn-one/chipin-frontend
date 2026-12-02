@@ -2395,11 +2395,19 @@ test('job conclusions come from the latest attempt of each job of this run; dupl
             // A list that stays incomplete is re-read a bounded number of times; the last read stands.
             expect(waits).toEqual([...MATRIX_CONCLUSION_RETRY_DELAYS_MS]);
             waits.length = 0;
-            return readMatrixConclusions(api(new Error('HTTP 403')), 777, { wait });
+            const notices = [];
+            return readMatrixConclusions(api(new Error('HTTP 403')), 777, {
+                wait,
+                notice: message => notices.push(message),
+            }).then(conclusions => ({ conclusions, notices }));
         })
-        .then(conclusions => {
+        .then(({ conclusions, notices }) => {
             expect(conclusions).toEqual({});
             expect(waits).toEqual([...MATRIX_CONCLUSION_RETRY_DELAYS_MS]);
+            expect(notices).toHaveLength(4);
+            expect(notices[3]).toBe(
+                'Browser matrix job conclusions, read 4/4, incomplete (jobs list unreadable: HTTP 403); this last read stands.',
+            );
         });
 });
 
@@ -2415,6 +2423,7 @@ test('a finished job that a read still shows as running is read again (chipin-fr
     ];
     let index = 0;
     const waits = [];
+    const notices = [];
     const api = {
         listObject: () => Promise.resolve(reads[Math.min(index++, reads.length - 1)]),
     };
@@ -2423,8 +2432,13 @@ test('a finished job that a read still shows as running is read again (chipin-fr
             waits.push(ms);
             return Promise.resolve();
         },
+        notice: message => notices.push(message),
     }).then(conclusions => {
         expect(index).toBe(2);
+        // The incomplete read is named, so a repeat shows whether the job was stale, missing or doubled.
+        expect(notices).toEqual([
+            'Browser matrix job conclusions, read 1/4, incomplete (firefox: status in_progress, conclusion null); reading again in 5 s.',
+        ]);
         expect(waits).toEqual([MATRIX_CONCLUSION_RETRY_DELAYS_MS[0]]);
         expect(conclusions.firefox).toBe('success');
         const matrix = summarizeMatrix({
