@@ -66,7 +66,7 @@ test('offers retry after the first load of the history fails', async () => {
     render(<ActivitySubeventsFeed history={failed} />);
 
     expect(screen.getByText('subeventsLoadErrorTitle')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'retryAction' }));
+    await user.click(screen.getByRole('button', { name: /retryAction$/ }));
     expect(failed.reload).toHaveBeenCalledOnce();
 });
 
@@ -74,7 +74,7 @@ test('offline with nothing cached says so, without a retry: the load resumes on 
     render(<ActivitySubeventsFeed history={history({ isOffline: true })} />);
 
     expect(screen.getByText('errors:network.offline')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'retryAction' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /retryAction$/ })).toBeNull();
     expect(screen.queryByText('subeventsLoadErrorTitle')).toBeNull();
 });
 
@@ -84,12 +84,12 @@ test('offers retry after loading the next page fails', async () => {
 
     render(<ActivitySubeventsFeed history={failed} />);
 
-    await user.click(screen.getByRole('button', { name: 'retryAction' }));
+    await user.click(screen.getByRole('button', { name: /retryAction$/ }));
     expect(failed.loadMore).toHaveBeenCalledOnce();
 });
 
 test('a loaded history without later events shows the empty state', () => {
     render(<ActivitySubeventsFeed history={history()} />);
 
-    expect(screen.getByText('subeventsEmptyTitle')).toBeTruthy();
+    expect(screen.getByText('activity:subeventsEmptyTitle')).toBeTruthy();
 });

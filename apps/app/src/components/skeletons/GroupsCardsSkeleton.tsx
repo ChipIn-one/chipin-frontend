@@ -1,81 +1,40 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Flex, Skeleton, Text } from '@radix-ui/themes';
-import { PlusIcon, SearchIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { Avatar } from 'basics/avatar';
-import { IconButton } from 'basics/buttons';
-import { Card } from 'basics/card';
-import { FilterChip } from 'basics/filter-chip';
+import { CardSkeleton, RowSkeleton, SkeletonBlock, SkeletonGroup } from 'basics/skeleton';
 
-const SKELETON_COUNT = 3;
+import styles from './GroupsCardsSkeleton.module.css';
 
-interface Props {
-    label: string;
-}
+const SKELETON_CHIPS = [0, 1, 2] as const;
+const SKELETON_ROWS = [0, 1, 2] as const;
 
-export const GroupsCardsSkeleton = ({ label }: Props) => {
-    const { t: tDashboard } = useTranslation('dashboard');
-    const { t: tSkeletons } = useTranslation('skeletons');
+/**
+ * The groups section while it loads (#1016): the header (title, search and add), three filter
+ * chips and three group rows with the tile and the balance.
+ */
+const GroupsCardsSkeleton = () => {
+    const { t } = useTranslation('skeletons');
 
     return (
-        <Flex direction="column" gap="3">
-            <Flex align="center" justify="between" gap="2">
-                <Text size="4" weight="bold">
-                    <Skeleton>{label}</Skeleton>
-                </Text>
-                <Flex gap="3">
-                    <Skeleton>
-                        <IconButton
-                            variant="neutral-soft"
-                            aria-label={tDashboard('groups.searchLabel')}
-                        >
-                            <SearchIcon />
-                        </IconButton>
-                    </Skeleton>
-                    <Skeleton>
-                        <IconButton
-                            variant="neutral-soft"
-                            aria-label={tDashboard('common:buttons.createGroup')}
-                        >
-                            <PlusIcon />
-                        </IconButton>
-                    </Skeleton>
-                </Flex>
-            </Flex>
-
-            <Flex gap="2" wrap="wrap">
-                <Skeleton>
-                    <FilterChip selected={false}>{tDashboard('groups.filterAll')}</FilterChip>
-                </Skeleton>
-                <Skeleton>
-                    <FilterChip selected={false}>{tDashboard('summary.owedToYou')}</FilterChip>
-                </Skeleton>
-                <Skeleton>
-                    <FilterChip selected={false}>{tDashboard('summary.youOwe')}</FilterChip>
-                </Skeleton>
-            </Flex>
-
-            {Array.from({ length: SKELETON_COUNT }, (_, index) => (
-                <Card key={index}>
-                    <Flex gap="3" align="center" justify="between">
-                        <Avatar kind="group" isLoading />
-
-                        <Flex direction="column" flexGrow="1" minWidth="0">
-                            <Text size="3" weight="bold" as="span">
-                                <Skeleton>{tSkeletons('groupsCards.groupName')}</Skeleton>
-                            </Text>
-                            <Text size="1" color={PROP_COLOR.neutral}>
-                                <Skeleton>{tSkeletons('groupsCards.members')}</Skeleton>
-                            </Text>
-                        </Flex>
-
-                        <Text size="3" color={PROP_COLOR.neutral} weight="bold" as="span">
-                            <Skeleton>{tSkeletons('groupsCards.groupBalance')}</Skeleton>
-                        </Text>
-                    </Flex>
-                </Card>
-            ))}
-        </Flex>
+        <SkeletonGroup label={t('loading.groups')}>
+            <span className={styles.header}>
+                <SkeletonBlock shape="title" width="35%" />
+                <span className={styles.icons}>
+                    <SkeletonBlock shape="icon" />
+                    <SkeletonBlock shape="icon" />
+                </span>
+            </span>
+            <span className={styles.chips}>
+                {SKELETON_CHIPS.map(chip => (
+                    <SkeletonBlock key={chip} shape="chip" />
+                ))}
+            </span>
+            <CardSkeleton>
+                {SKELETON_ROWS.map(row => (
+                    <RowSkeleton key={row} leading="tile" hasTrailing />
+                ))}
+            </CardSkeleton>
+        </SkeletonGroup>
     );
 };
+
+export { GroupsCardsSkeleton };

@@ -13,7 +13,7 @@ How people and groups look on every screen. Paths are inside `apps/app/src`; che
 
 - A user or group picture goes through `Avatar` (the Radix avatar primitive inside), never a raw
   `<img>` or a hand-made circle; other images go through `basics/Image`.
-- Icon tiles (a Radix `Avatar` with an icon `fallback`, as in `EmptyState` and the summary cards)
+- Icon tiles (a Radix `Avatar` with an icon `fallback`, as in the summary cards)
   are not avatars and may use Radix `Avatar` directly.
 - Sizes (#1013): **40** in list rows and on group cards, **32** in compact rows and select items,
   **24** in stacks and inline next to text, **64** hero (the profile summary). Nothing else, except the photo upload

@@ -256,7 +256,7 @@ test('keeps pagination recovery available when the active filter has no loaded m
 
     loadMore();
 
-    const retry = await screen.findByRole('button', { name: 'retryAction' });
+    const retry = await screen.findByRole('button', { name: /retryAction$/ });
 
     // A failed next page stops the scroll trigger until Retry.
     expect(useInfiniteScrollMock).toHaveBeenLastCalledWith(
@@ -287,12 +287,12 @@ test('a failed first load shows the load error, not "no activity", and Retry loa
     expect(screen.queryByTestId('empty-state')).toBeNull();
     expect(screen.queryByTestId('activity-skeleton')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'retryAction' }));
+    await user.click(screen.getByRole('button', { name: /retryAction$/ }));
     await waitFor(() => {
         expect(shownEvents()).toEqual(['a']);
     });
     expect(screen.queryByText('loadErrorTitle')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'retryAction' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /retryAction$/ })).toBeNull();
 });
 
 test('offline with nothing cached, the first load shows the no-connection state without Retry', async () => {
@@ -308,7 +308,7 @@ test('offline with nothing cached, the first load shows the no-connection state 
         expect(client.getQueryState(FEED_KEY)?.fetchStatus).toBe('paused');
         expect(screen.queryByTestId('empty-state')).toBeNull();
         expect(screen.queryByText('loadErrorTitle')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'retryAction' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /retryAction$/ })).toBeNull();
     } finally {
         onlineManager.setOnline(true);
     }
@@ -372,7 +372,7 @@ test('a next page paused offline resumes on reconnect and is appended once', asy
         });
         // The loaded page stays, with no error and no Retry: the load waits for the network.
         expect(shownEvents()).toEqual(['a']);
-        expect(screen.queryByRole('button', { name: 'retryAction' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /retryAction$/ })).toBeNull();
 
         expect(cursors).toEqual([]);
         act(() => {
@@ -399,7 +399,7 @@ test('a loaded feed without events shows "no activity", not an error', async () 
     expect(await screen.findByTestId('empty-state')).toBeTruthy();
     expect(screen.queryByText('loadErrorTitle')).toBeNull();
     expect(screen.queryByText('errors:network.offline')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'retryAction' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /retryAction$/ })).toBeNull();
 });
 
 test('a repeated scroll trigger while the next page loads sends one request and appends the page once', async () => {
@@ -501,7 +501,7 @@ test('offline, the cached feed shows without a skeleton or an error', async () =
         expect(shownEvents()).toEqual(['cached']);
         // Only the OfflineBanner (in the layout) says that the data may be old.
         expect(screen.queryByTestId('activity-skeleton')).toBeNull();
-        expect(screen.queryByRole('button', { name: 'retryAction' })).toBeNull();
+        expect(screen.queryByRole('button', { name: /retryAction$/ })).toBeNull();
     } finally {
         onlineManager.setOnline(true);
     }
@@ -544,7 +544,7 @@ test('EXP-065: an empty unfiltered Activity offers Add Expense, not Show all', (
 
     const empty = screen.getByTestId('empty-state');
 
-    expect(within(empty).getByText('emptyTitle')).toBeTruthy();
+    expect(within(empty).getByText('activity:emptyTitle')).toBeTruthy();
     expect(within(empty).getByRole('button', { name: 'common:buttons.addExpense' })).toBeTruthy();
     expect(within(empty).queryByRole('button', { name: 'showAllAction' })).toBeNull();
 });
@@ -556,7 +556,7 @@ test('EXP-065: without the shell Add Expense action the empty Activity has no ac
 
     const empty = screen.getByTestId('empty-state');
 
-    expect(within(empty).getByText('emptyTitle')).toBeTruthy();
+    expect(within(empty).getByText('activity:emptyTitle')).toBeTruthy();
     expect(empty.querySelector('[data-empty-state-action]')).toBeNull();
 });
 
@@ -568,8 +568,8 @@ test.each(['expenses', 'settlements'] as const)(
 
         const empty = screen.getByTestId('empty-state');
 
-        expect(within(empty).getByText('filteredEmptyTitle')).toBeTruthy();
-        expect(within(empty).queryByText('emptyTitle')).toBeNull();
+        expect(within(empty).getByText('activity:filteredEmptyTitle')).toBeTruthy();
+        expect(within(empty).queryByText('activity:emptyTitle')).toBeNull();
         expect(
             within(empty).queryByRole('button', { name: 'common:buttons.addExpense' }),
         ).toBeNull();

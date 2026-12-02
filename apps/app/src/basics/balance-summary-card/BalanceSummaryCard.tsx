@@ -1,4 +1,3 @@
-import { Skeleton } from '@radix-ui/themes';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +6,7 @@ import { cx } from 'helpers/cx';
 
 import { Card } from '../card';
 import { Amount } from '../numbers';
+import { BalanceHeaderSkeleton, SkeletonGroup } from '../skeleton';
 
 import styles from './BalanceSummaryCard.module.css';
 
@@ -59,23 +59,6 @@ const HERO_CAPTION_KEYS = {
     settled: 'balances.settledOverall',
 } as const;
 
-const SummarySkeleton = ({ hasSplit }: { hasSplit: boolean }) => (
-    <>
-        <Skeleton className={styles.skeletonLabel} />
-        <Skeleton className={styles.skeletonHero} />
-        {hasSplit ? (
-            <div className={styles.split}>
-                <div className={styles.splitPart}>
-                    <Skeleton className={styles.skeletonSplit} />
-                </div>
-                <div className={styles.splitPart}>
-                    <Skeleton className={styles.skeletonSplit} />
-                </div>
-            </div>
-        ) : null}
-    </>
-);
-
 /**
  * The balance summary (#1012): one hero amount (amount-hero 28/36, tabular) in the debt colour
  * with its words under it, never a minus sign; a positive hero shows "+". Dashboard, group
@@ -94,21 +77,15 @@ const BalanceSummaryCard = ({
     'aria-label': ariaLabel,
     className,
 }: BalanceSummaryCardProps) => {
-    const { t } = useTranslation('common');
+    const { t } = useTranslation(['common', 'skeletons']);
     const isHeader = layout === 'header';
 
+    // DSH-023: the balance header skeleton in a busy group named for what loads; no amounts yet.
     if (isLoading) {
         return (
-            <Card
-                as="section"
-                aria-label={ariaLabel}
-                aria-busy="true"
-                className={cx(styles.root, isHeader && styles.header, className)}
-            >
-                <span className={styles.column} aria-hidden="true" data-skeleton="">
-                    <SummarySkeleton hasSplit={!isHeader} />
-                </span>
-            </Card>
+            <SkeletonGroup label={t('skeletons:loading.balance')} className={className}>
+                <BalanceHeaderSkeleton hasSplit={!isHeader} />
+            </SkeletonGroup>
         );
     }
 

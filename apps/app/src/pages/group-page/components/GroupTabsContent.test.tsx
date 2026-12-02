@@ -303,13 +303,13 @@ test('renders the group activity exhausted marker after the last page', () => {
 test('renders the group expenses empty state once the group has another member', () => {
     renderTabs(groupWithTwoMembers);
 
-    expect(screen.getByText('page.expenses.emptyTitle')).not.toBeNull();
+    expect(screen.getByText('group:page.expenses.emptyTitle')).not.toBeNull();
 });
 
 test('EXP-065: the empty group Expenses tab offers the Add Expense action', () => {
     renderTabs(groupWithTwoMembers);
 
-    const card = screen.getByText('page.expenses.emptyTitle').closest('[data-empty-state]');
+    const card = screen.getByText('group:page.expenses.emptyTitle').closest('[data-empty-state]');
 
     expect(card?.querySelector('[data-empty-state-action]')?.textContent).toBe(
         'common:buttons.addExpense',
@@ -320,7 +320,7 @@ test('EXP-065: without the shell Add Expense action the empty Expenses tab has n
     addExpenseAction.isVisible = false;
     renderTabs(groupWithTwoMembers);
 
-    const card = screen.getByText('page.expenses.emptyTitle').closest('[data-empty-state]');
+    const card = screen.getByText('group:page.expenses.emptyTitle').closest('[data-empty-state]');
 
     expect(card).not.toBeNull();
     expect(card?.querySelector('[data-empty-state-action]')).toBeNull();
@@ -365,7 +365,7 @@ test('DSH-019 an only member with a history sees the notice over the expenses an
     const notice = screen.getByText('solo.onlyMember').closest('[data-banner]');
     expect(notice?.getAttribute('data-banner')).toBe('info');
     // The history stays below it.
-    expect(screen.queryByText('page.expenses.emptyTitle')).toBeNull();
+    expect(screen.queryByText('group:page.expenses.emptyTitle')).toBeNull();
 
     await user.click(within(notice as HTMLElement).getByRole('button', { name: 'solo.invite' }));
     expect(inviteMocks.onShare).toHaveBeenCalledOnce();
