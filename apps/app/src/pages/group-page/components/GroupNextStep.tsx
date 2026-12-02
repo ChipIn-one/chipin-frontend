@@ -30,7 +30,7 @@ interface Props {
  * place of the group tabs: the #763 empty-group scene, the `Next step` eyebrow, the title, the
  * reason, the note and one primary Invite people (native share, else copy the group's own link;
  * the invite sheet of #1036 replaces it later). The group settings stay reachable through the
- * Settings disclosure under it. Built on OnboardingCard `surface="group"` (#1016). M3: empty state; iOS: ContentUnavailableView style.
+ * Edit or leave group disclosure under it (#1160). Built on OnboardingCard `surface="group"` (#1016). M3: empty state; iOS: ContentUnavailableView style.
  */
 const GroupNextStep = ({ group, onRefresh, hasRefreshError = false }: Props) => {
     const { t } = useTranslation(['group']);
@@ -75,7 +75,7 @@ const GroupNextStep = ({ group, onRefresh, hasRefreshError = false }: Props) => 
                         aria-controls={settingsId}
                         onClick={() => setIsSettingsOpen(open => !open)}
                     >
-                        {t('page.tabs.settings')}
+                        {t('solo.editOrLeave')}
                         <ChevronDownIcon
                             aria-hidden="true"
                             className={styles.chevron}
