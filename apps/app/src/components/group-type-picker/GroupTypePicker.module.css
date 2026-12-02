@@ -17,6 +17,13 @@
     color: var(--cp-text-primary);
 }
 
+/* The Field family hint (caption, secondary text). */
+.hint {
+    min-width: 0;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
 .chips {
     display: flex;
     flex-wrap: wrap;

@@ -35,8 +35,11 @@ interface SavedUpdate {
     group: Group;
     name: string;
     description: string;
-    /** The type that update sent; `undefined` when it kept the stored one. */
-    type: GroupType | undefined;
+    /**
+     * The type picked when that update was sent. Absolute, not a diff against the opened group:
+     * the update refreshes `group` from the cache, so a diff would no longer match on Try again.
+     */
+    type: GroupType;
 }
 
 const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) => {
@@ -125,7 +128,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                     group: savedGroup,
                     name: normalizedGroupName,
                     description: normalizedDescription,
-                    type: changedType,
+                    type: inputType,
                 });
                 return savedGroup;
             })
@@ -152,7 +155,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
         const isSavedUpdateCurrent =
             savedUpdate.name === inputName.trim() &&
             savedUpdate.description === inputDescription.trim() &&
-            savedUpdate.type === changedType;
+            savedUpdate.type === inputType;
         const retriedCoverFile = selectedCoverFile;
 
         uploadSelectedCover(savedUpdate.group).then(
@@ -205,6 +208,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                     {/* Board 2 d: the type below the name (#1067). */}
                     <GroupTypePicker
                         label={t('modal.type.editLabel')}
+                        hint={t('modal.type.editNote')}
                         value={inputType}
                         disabled={isSaving}
                         onValueChange={setInputType}

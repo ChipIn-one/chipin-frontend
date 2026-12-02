@@ -34,6 +34,8 @@ interface GroupTypePickerProps {
     /** The picked type; `undefined` shows no chip picked (New group starts so, GRP-006). */
     value: GroupType | undefined;
     onValueChange: (type: GroupType) => void;
+    /** Helper text under the chips (board 2 d, Edit group), linked by `aria-describedby`. */
+    hint?: string;
     disabled?: boolean;
     className?: string;
 }
@@ -48,11 +50,14 @@ const GroupTypePicker = ({
     label,
     value,
     onValueChange,
+    hint,
     disabled = false,
     className,
 }: GroupTypePickerProps) => {
     const { t } = useTranslation('group');
     const labelId = useId();
+    const hintId = useId();
+    const isHintShown = hint !== undefined && hint !== '';
 
     return (
         <div className={cx(styles.field, className)}>
@@ -63,6 +68,7 @@ const GroupTypePicker = ({
                 type="single"
                 role="radiogroup"
                 aria-labelledby={labelId}
+                aria-describedby={isHintShown ? hintId : undefined}
                 className={styles.chips}
                 value={value ?? ''}
                 disabled={disabled}
@@ -86,6 +92,11 @@ const GroupTypePicker = ({
                     );
                 })}
             </ToggleGroup.Root>
+            {isHintShown && (
+                <span id={hintId} className={styles.hint}>
+                    {hint}
+                </span>
+            )}
         </div>
     );
 };

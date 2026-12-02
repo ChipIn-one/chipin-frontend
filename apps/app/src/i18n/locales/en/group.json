@@ -14,6 +14,7 @@
         "type": {
             "label": "What's it for?",
             "editLabel": "Type",
+            "editNote": "Changing the type keeps every expense as it is.",
             "hints": {
                 "trip": "e.g. Lisbon trip",
                 "flatmates": "e.g. Flat 4B",

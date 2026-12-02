@@ -1342,3 +1342,66 @@ test('GRP-025 Edit group without an uploaded cover shows the picked type default
         DEFAULT_COUPLE_COVER,
     );
 });
+
+test('GRP-025 Edit group: a type change, then a failed cover upload; Try again closes the form with one update', async () => {
+    const user = userEvent.setup();
+    const otherGroup: Group = { ...group, type: 'OTHER' };
+    const tripGroup: Group = { ...group, type: 'TRIP' };
+    const modal = (editedGroup: Group) => (
+        <MemoryRouter initialEntries={['/dashboard']}>
+            <CreateUpdateGroupModal type="update" group={toTestGroup(editedGroup)}>
+                <button type="button">{OPEN_MODAL_LABEL}</button>
+            </CreateUpdateGroupModal>
+        </MemoryRouter>
+    );
+
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    updateGroup.mockResolvedValue(tripGroup);
+    uploadGroupCover
+        .mockRejectedValueOnce(new Error('Cover upload failed'))
+        .mockResolvedValueOnce({ ...tripGroup, coverUrl: 'https://cdn/new.webp' });
+    const { rerender } = render(modal(otherGroup));
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.click(screen.getByRole('radio', { name: 'types.trip' }));
+    await user.upload(coverInput(), new File(['cover'], 'cover.png', { type: 'image/png' }));
+    await user.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+    await waitFor(() => {
+        expect(screen.getByRole('alert').textContent).toBe('toasts:group.coverUploadError');
+    });
+    expect(updateGroup).toHaveBeenCalledWith(group.id, {
+        name: group.name,
+        description: group.description,
+        type: 'TRIP',
+    });
+
+    // The successful update refreshes the group from the cache: the opened group is now TRIP.
+    rerender(modal(tripGroup));
+    await user.click(screen.getByRole('button', { name: 'field.photo.retry' }));
+
+    await waitFor(() => {
+        expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(updateGroup).toHaveBeenCalledOnce();
+});
+
+test('GRP-025 Edit group shows the type note under the chips; New group does not', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderModal('update');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    const note = screen.getByText('modal.type.editNote');
+    expect(
+        screen.getByRole('radiogroup', { name: EDIT_TYPE_LABEL }).getAttribute('aria-describedby'),
+    ).toBe(note.id);
+
+    unmount();
+    renderModal('create');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    expect(screen.getByRole('radiogroup', { name: TYPE_LABEL })).toBeTruthy();
+    expect(screen.queryByText('modal.type.editNote')).toBeNull();
+    expect(
+        screen.getByRole('radiogroup', { name: TYPE_LABEL }).hasAttribute('aria-describedby'),
+    ).toBe(false);
+});
