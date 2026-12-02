@@ -13,7 +13,7 @@ gradient highlight, the mode switch, the sidebar Add expense and the expanding s
 
 ## When to use
 
-- The app pages from `lg`: `AppSidebar` in `InternalPageLayout`, 280 wide.
+- The app pages from `md` (1024): `AppSidebar` in `InternalPageLayout`, 280 wide.
 - Sections in the production order **Home**, **Activity**, **Friends**, **Settings** (the same
   icons as the [TabBar](tab-bar.md)); the developer menu for an admin under them; the profile row
   (avatar 32, name, "Account") at the bottom, a link to Settings, where the account section and

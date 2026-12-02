@@ -45,7 +45,7 @@ height (56 plus the top safe area, plus 2 on a cover; measured again on resize);
 bar stays expanded.
 
 Compositions: `HomeTopBar` (`components/home-top-bar`, the Home and Solo pages: the mode switch for
-an admin, the developer menu below `lg`, Add expense from `sm`), `FriendsTopBar` (Add friend, Add
+an admin, the developer menu below `md`, Add expense from `sm`), `FriendsTopBar` (Add friend, Add
 expense).
 
 ## States

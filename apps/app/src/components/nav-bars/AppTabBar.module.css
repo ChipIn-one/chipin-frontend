@@ -1,4 +1,4 @@
-/* From `lg` the desktop sidebar is the navigation. */
+/* From Radix `md` (1024) the desktop sidebar is the navigation (#1145). */
 @media (min-width: 1024px) {
     .root {
         display: none;

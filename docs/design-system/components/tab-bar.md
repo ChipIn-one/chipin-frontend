@@ -11,8 +11,8 @@ full-height active tile with a white label failed contrast).
 
 ## When to use
 
-- The app pages below `lg` (phone and tablet): `AppTabBar` in `InternalPageLayout`. From `lg` the
-  [Sidebar](sidebar.md) is the navigation.
+- The app pages below `md` (1024; phone and tablet): `AppTabBar` in `InternalPageLayout`. From
+  `md` the [Sidebar](sidebar.md) is the navigation.
 - Sections in order **Home** (RU «Главная», the production chart-pie icon), **Friends**,
   **Activity** (chart-bar), **Settings** (gear). One look in group and solo mode: solo changes
   only the Home route (`/solo`).
@@ -41,7 +41,7 @@ above the bar, #1011).
 | Focus    | `--cp-focus-ring` 2 px inset on `:focus-visible`                                                                                                    |
 
 Items fill the 56 bar (each at least 48, `--cp-row-height`). `InternalPageLayout` reserves the bar
-under the content below `lg`, and on a phone also the FAB (bar + 16 + 56) while it shows, so no
+under the content below `md`, and on a phone also the FAB (bar + 16 + 56) while it shows, so no
 row hides behind them.
 
 ## Accessibility and i18n
