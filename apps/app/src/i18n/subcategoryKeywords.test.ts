@@ -28,6 +28,49 @@ const keywordsOf = (lng: string): Record<string, unknown> | undefined => {
     return isObject(node) ? node : undefined;
 };
 
+const MIN_KEYWORDS = 8;
+
+/**
+ * A keyword as the search sees it (`normalizeSearchText` in `helpers/text`, which this layer may not
+ * import): lower case, `ё` as `е`, no accents, words joined by one space ("Wi-Fi" → "wi fi").
+ */
+const normalizeKeyword = (keyword: string): string =>
+    keyword
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean)
+        .join(' ');
+
+const splitKeywords = (value: unknown): string[] =>
+    (typeof value === 'string' ? value : '')
+        .split(',')
+        .map(word => word.trim())
+        .filter(Boolean);
+
+/** Normalized keyword → the subcategories that list it. */
+const ownersOf = (lists: Iterable<[string, readonly string[]]>): Map<string, Set<string>> => {
+    const owners = new Map<string, Set<string>>();
+
+    for (const [subcategory, keywords] of lists) {
+        for (const keyword of keywords) {
+            const key = normalizeKeyword(keyword);
+            owners.set(key, (owners.get(key) ?? new Set()).add(subcategory));
+        }
+    }
+    return owners;
+};
+
+/** `keyword: a, b` for every keyword more than one subcategory lists. */
+const shared = (owners: Map<string, Set<string>>): string[] =>
+    [...owners]
+        .filter(([, subcategories]) => subcategories.size > 1)
+        .map(([keyword, subcategories]) => `${keyword}: ${[...subcategories].join(', ')}`);
+
+const BRAND_LISTS: [string, readonly string[]][] = Object.entries(EXPENSE_SUBCATEGORY_KEYWORDS);
+
 describe('EXP-077 subcategory keywords', () => {
     test.each([...SUPPORTED_LOCALES])(
         'EXP-077: %s has non-empty keywords for every subcategory and no others',
@@ -37,18 +80,31 @@ describe('EXP-077 subcategory keywords', () => {
             expect(keywords, `${lng} subcategoryKeywords`).toBeDefined();
 
             for (const subcategory of SUBCATEGORIES) {
-                const value = keywords?.[subcategory];
-                const words = (typeof value === 'string' ? value : '')
-                    .split(',')
-                    .map(word => word.trim())
-                    .filter(Boolean);
-                expect(words, `${lng} ${subcategory}`).not.toHaveLength(0);
+                expect(
+                    splitKeywords(keywords?.[subcategory]).length,
+                    `${lng} ${subcategory}`,
+                ).toBeGreaterThanOrEqual(MIN_KEYWORDS);
             }
             expect(Object.keys(keywords ?? {}).sort()).toEqual([...SUBCATEGORIES].sort());
         },
     );
 
-    test('EXP-077: brand names exist for exactly the known subcategories', () => {
+    test.each([...SUPPORTED_LOCALES])(
+        "EXP-077: %s lists no keyword under two subcategories, nor another one's brand",
+        lng => {
+            const keywords = keywordsOf(lng) ?? {};
+            const localeLists: [string, string[]][] = SUBCATEGORIES.map(subcategory => [
+                subcategory,
+                splitKeywords(keywords[subcategory]),
+            ]);
+
+            expect(shared(ownersOf(localeLists))).toEqual([]);
+            expect(shared(ownersOf([...localeLists, ...BRAND_LISTS]))).toEqual([]);
+        },
+    );
+
+    test('EXP-077: brand names exist for exactly the known subcategories, each under one', () => {
         expect(Object.keys(EXPENSE_SUBCATEGORY_KEYWORDS).sort()).toEqual([...SUBCATEGORIES].sort());
+        expect(shared(ownersOf(BRAND_LISTS))).toEqual([]);
     });
 });

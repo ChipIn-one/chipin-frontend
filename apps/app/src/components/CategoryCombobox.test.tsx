@@ -99,6 +99,19 @@ test('EXP-078: "uber" lists Taxi before Food delivery', async () => {
     ]);
 });
 
+test.each([
+    ['grab', 'taxi'],
+    ['wolt', 'food_delivery'],
+    ['airbnb', 'accommodation'],
+    ['petrol station', 'fuel'],
+])('EXP-077: "%s" lists the %s subcategory first', async (query, subcategory) => {
+    await searchFor(query);
+
+    expect(screen.getAllByRole('option')[0]?.textContent).toBe(
+        label(`subcategories.${subcategory}`),
+    );
+});
+
 test('EXP-078: Enter picks the first row a keyword finds', async () => {
     const { onChange, user } = await searchFor('cappuccino');
 
@@ -116,6 +129,16 @@ test('EXP-077: in the Russian UI Russian and English keywords both find Coffee &
         await user.clear(search);
         await user.type(search, 'кофе');
         expect(screen.getAllByRole('option')[0]?.textContent).toBe(label('subcategories.coffee'));
+
+        await user.clear(search);
+        await user.type(search, 'заправки');
+        expect(screen.getAllByRole('option')[0]?.textContent).toBe(label('subcategories.fuel'));
+
+        await user.clear(search);
+        await user.type(search, 'пятерочка');
+        expect(screen.getAllByRole('option')[0]?.textContent).toBe(
+            label('subcategories.groceries'),
+        );
 
         await user.clear(search);
         await user.type(search, 'latte');
