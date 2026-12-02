@@ -349,3 +349,19 @@ describe('fallback for requests that match no asset', () => {
         );
     });
 });
+
+describe('browser revalidation (R1 B1)', () => {
+    it('passes a 304 of the shell through instead of answering 404', async () => {
+        const assetsFetch = vi.fn(async (_request: Request) => new Response(null, { status: 304 }));
+        const env: Env = { ASSETS: { fetch: assetsFetch }, ALLOWED_HOSTS: HOST };
+
+        const response = await handleRequest(
+            request('/dashboard', { headers: { 'If-None-Match': '"abc"' } }),
+            env,
+        );
+
+        expect(response.status).toBe(304);
+        expect(firstCall(assetsFetch.mock.calls)[0].headers.get('If-None-Match')).toBe('"abc"');
+        expectPilotHeaders(response);
+    });
+});

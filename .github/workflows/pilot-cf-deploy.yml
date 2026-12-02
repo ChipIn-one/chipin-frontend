@@ -10,13 +10,19 @@ name: Pilot Cloudflare deploy
 # workflow that is not on the default branch only after it has been registered by a run on the
 # branch; on push every job is skipped.
 #
-# Secrets: environment `cf-pilot` (deployment branch pilot/cf-dev-next only): secret
-# CLOUDFLARE_API_TOKEN (Account > Workers Scripts > Edit, one account), variables
-# CLOUDFLARE_ACCOUNT_ID and CF_WORKERS_SUBDOMAIN. The e2e jobs use the repository's staging Basic
-# secrets exactly as e2e-smoke.yml does.
+# Trust split: `build` runs npm ci and both builds (third-party code) with no secret and no
+# environment; `deploy` gets the Cloudflare token from environment `cf-pilot` (deployment branch
+# pilot/cf-dev-next only: secret CLOUDFLARE_API_TOKEN = Account > Workers Scripts > Edit on one
+# account, variables CLOUDFLARE_ACCOUNT_ID and CF_WORKERS_SUBDOMAIN) and runs only the pinned
+# wrangler on the built files. The e2e jobs use the repository's staging Basic secrets exactly as
+# e2e-smoke.yml does; they go to api-dev, never to the pilot origin.
 on:
   workflow_dispatch:
     inputs:
+      workers_subdomain:
+        description: The account's workers.dev subdomain (must equal the cf-pilot variable CF_WORKERS_SUBDOMAIN)
+        type: string
+        required: true
       run_e2e:
         description: Run the chromium e2e and the service worker suite against the pilot
         type: boolean
@@ -34,43 +40,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Build and deploy
+  build:
+    name: Build (no secrets)
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/pilot/cf-dev-next'
     # GitHub-hosted until chipin-box (#1055) can serve this repository; set the repository variable
-    # CHIPIN_PILOT_RUNS_ON to '["self-hosted","chipin-box"]' to move it.
+    # CHIPIN_PILOT_RUNS_ON to '["self-hosted","chipin-box"]' to move this secret-free job.
     runs-on: ${{ fromJSON(vars.CHIPIN_PILOT_RUNS_ON || '"ubuntu-24.04"') }}
     timeout-minutes: 20
-    environment:
-      name: cf-pilot
-      url: ${{ steps.urls.outputs.app }}
     permissions:
       contents: read
     outputs:
       app: ${{ steps.urls.outputs.app }}
       site: ${{ steps.urls.outputs.site }}
-    env:
-      WRANGLER_VERSION: 4.165.0
+      app_host: ${{ steps.urls.outputs.app_host }}
+      site_host: ${{ steps.urls.outputs.site_host }}
+      started: ${{ steps.urls.outputs.started }}
+      install: ${{ steps.install.outputs.seconds }}
+      build_app: ${{ steps.build_app.outputs.seconds }}
+      build_site: ${{ steps.build_site.outputs.seconds }}
     steps:
       - name: Resolve the pilot URLs
         id: urls
         env:
-          SUBDOMAIN: ${{ vars.CF_WORKERS_SUBDOMAIN }}
-          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SUBDOMAIN: ${{ inputs.workers_subdomain }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$HAS_TOKEN" != "true" ]]; then
-            echo "::error::Environment cf-pilot has no CLOUDFLARE_API_TOKEN secret"
-            exit 1
-          fi
-          if [[ ! "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
-            echo "::error::Environment variable CLOUDFLARE_ACCOUNT_ID is missing or not a 32-hex account id"
-            exit 1
-          fi
           if [[ ! "$SUBDOMAIN" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
-            echo "::error::Environment variable CF_WORKERS_SUBDOMAIN must be the bare workers.dev subdomain"
+            echo "::error::workers_subdomain must be the bare workers.dev subdomain"
             exit 1
           fi
           echo "app_host=chipin-app-pilot.${SUBDOMAIN}.workers.dev" >> "$GITHUB_OUTPUT"
@@ -120,18 +117,95 @@ jobs:
           cp cloudflare/_headers dist/_headers
           cp cloudflare/_redirects dist/_redirects
           echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+      - name: Upload the built files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pilot-dist
+          path: |
+            apps/app/dist
+            apps/site/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    name: Deploy
+    needs: build
+    # Always GitHub-hosted: this job holds the Cloudflare token.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: cf-pilot
+      url: ${{ needs.build.outputs.app }}
+    permissions:
+      contents: read
+    outputs:
+      app: ${{ needs.build.outputs.app }}
+      site: ${{ needs.build.outputs.site }}
+    env:
+      WRANGLER_VERSION: 4.165.0
+    steps:
+      - name: Check the environment
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_SUBDOMAIN: ${{ vars.CF_WORKERS_SUBDOMAIN }}
+          SUBDOMAIN: ${{ inputs.workers_subdomain }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Environment cf-pilot has no CLOUDFLARE_API_TOKEN secret"
+            exit 1
+          fi
+          if [[ ! "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::Environment variable CLOUDFLARE_ACCOUNT_ID is missing or not a 32-hex account id"
+            exit 1
+          fi
+          if [[ "$SUBDOMAIN" != "$EXPECTED_SUBDOMAIN" ]]; then
+            echo "::error::workers_subdomain does not equal the cf-pilot variable CF_WORKERS_SUBDOMAIN"
+            exit 1
+          fi
+      # Only the Worker sources and wrangler.jsonc are read from the checkout; no npm ci here.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            apps/app/wrangler.jsonc
+            apps/app/cloudflare
+            apps/site/wrangler.jsonc
+            apps/site/cloudflare
+          sparse-checkout-cone-mode: false
+      - name: Download the built files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pilot-dist
+          path: apps
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      # Exact version from the npm registry (integrity-checked by npm against the registry metadata).
+      - name: Install wrangler
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global --no-audit --no-fund --ignore-scripts "wrangler@${WRANGLER_VERSION}"
+          wrangler --version
       - name: Deploy the app Worker
         id: deploy_app
         working-directory: apps/app
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          ALLOWED_HOST: ${{ steps.urls.outputs.app_host }}
+          ALLOWED_HOST: ${{ needs.build.outputs.app_host }}
         shell: bash
         run: |
           set -euo pipefail
           start=$(date +%s)
-          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
+          wrangler deploy --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
           echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
       - name: Deploy the site Worker
         id: deploy_site
@@ -139,30 +213,30 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          ALLOWED_HOST: ${{ steps.urls.outputs.site_host }}
+          ALLOWED_HOST: ${{ needs.build.outputs.site_host }}
         shell: bash
         run: |
           set -euo pipefail
           start=$(date +%s)
-          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
+          wrangler deploy --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
           echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
       - name: Timings
         env:
-          STARTED: ${{ steps.urls.outputs.started }}
-          INSTALL: ${{ steps.install.outputs.seconds }}
-          BUILD_APP: ${{ steps.build_app.outputs.seconds }}
-          BUILD_SITE: ${{ steps.build_site.outputs.seconds }}
+          STARTED: ${{ needs.build.outputs.started }}
+          INSTALL: ${{ needs.build.outputs.install }}
+          BUILD_APP: ${{ needs.build.outputs.build_app }}
+          BUILD_SITE: ${{ needs.build.outputs.build_site }}
           DEPLOY_APP: ${{ steps.deploy_app.outputs.seconds }}
           DEPLOY_SITE: ${{ steps.deploy_site.outputs.seconds }}
-          APP: ${{ steps.urls.outputs.app }}
-          SITE: ${{ steps.urls.outputs.site }}
+          APP: ${{ needs.build.outputs.app }}
+          SITE: ${{ needs.build.outputs.site }}
         shell: bash
         run: |
           set -euo pipefail
           {
             echo "### Pilot deploy timings (seconds)"
             echo ""
-            echo "| npm ci | build app | build site | deploy app | deploy site | job total |"
+            echo "| npm ci | build app | build site | deploy app | deploy site | dispatch to deployed |"
             echo "| --- | --- | --- | --- | --- | --- |"
             echo "| $INSTALL | $BUILD_APP | $BUILD_SITE | $DEPLOY_APP | $DEPLOY_SITE | $(( $(date +%s) - STARTED )) |"
             echo ""

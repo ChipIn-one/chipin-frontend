@@ -141,7 +141,8 @@ const serveShell = async (request: Request, url: URL, env: Env): Promise<Respons
         new Request(new URL('/', url), { method: request.method, headers: request.headers }),
     );
 
-    return shell.ok ? withHeaders(shell) : notFound();
+    // 304: the request's If-None-Match matched the shell (a browser revalidation), not a miss.
+    return shell.ok || shell.status === 304 ? withHeaders(shell) : notFound();
 };
 
 export const handleRequest = async (request: Request, env: Env): Promise<Response> => {

@@ -10,10 +10,10 @@
     "assets": {
         "directory": "./dist",
         "binding": "ASSETS",
-        // Unmatched navigations get index.html (the app shell); unmatched non-navigation requests
-        // reach the Worker, which mirrors the vercel.json catch-all (404 for paths with a file
-        // extension or under assets/, _vercel/, .well-known/).
-        "not_found_handling": "single-page-application",
+        // Every unmatched request (navigation or not) reaches the Worker, which mirrors the
+        // vercel.json catch-all: the shell for app paths, 404 for paths with a file extension or
+        // under assets/, _vercel/, .well-known/ (SPA mode would answer navigations with the shell).
+        "not_found_handling": "none",
         "html_handling": "auto-trailing-slash",
         "run_worker_first": [
             "/api",

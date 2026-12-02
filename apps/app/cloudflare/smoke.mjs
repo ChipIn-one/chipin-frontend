@@ -25,7 +25,13 @@ const ROBOTS = 'noindex, nofollow';
 
 const results = [];
 
-const check = async (name, origin, path, { navigate = false, method = 'GET' } = {}, expect) => {
+const check = async (
+    name,
+    origin,
+    path,
+    { navigate = false, method = 'GET', headers: extraHeaders = {} } = {},
+    expect,
+) => {
     const started = performance.now();
     let response;
 
@@ -33,13 +39,16 @@ const check = async (name, origin, path, { navigate = false, method = 'GET' } = 
         response = await fetch(`${origin}${path}`, {
             method,
             redirect: 'manual',
-            headers: navigate
-                ? {
-                      'Sec-Fetch-Mode': 'navigate',
-                      'Sec-Fetch-Dest': 'document',
-                      Accept: 'text/html',
-                  }
-                : {},
+            headers: {
+                ...(navigate
+                    ? {
+                          'Sec-Fetch-Mode': 'navigate',
+                          'Sec-Fetch-Dest': 'document',
+                          Accept: 'text/html',
+                      }
+                    : {}),
+                ...extraHeaders,
+            },
         });
     } catch (error) {
         results.push({ name, path, ok: false, status: 'error', ms: 0, notes: [String(error)] });
@@ -93,11 +102,11 @@ await check('missing file with extension', appOrigin, '/missing.png', {}, r =>
     expectStatus(r, 404),
 );
 await check(
-    'missing asset (navigation; Vercel: 404)',
+    'missing asset (navigation)',
     appOrigin,
     '/assets/does-not-exist.js',
     { navigate: true },
-    () => [],
+    r => [...expectStatus(r, 404), ...expectSecurity(r, appSecurity)],
 );
 await check('assetlinks', appOrigin, '/.well-known/assetlinks.json', {}, (r, b) => [
     ...expectStatus(r, 200),
@@ -118,6 +127,7 @@ await check('service worker', appOrigin, '/sw.js', {}, r => [
 await check('locale redirect', appOrigin, '/es/groups/1?x=1', {}, r => [
     ...expectStatus(r, 301),
     ...expectHeader(r, 'Location', '/groups/1?x=1'),
+    ...expectSecurity(r, appSecurity),
 ]);
 await check('locale redirect, no protocol-relative target', appOrigin, '/es//example.com', {}, r =>
     (r.headers.get('Location') ?? '').startsWith('//') ? ['protocol-relative Location'] : [],
@@ -140,6 +150,7 @@ await check('site /ru/', siteOrigin, '/ru/', { navigate: true }, r => [
 await check('site /ru -> /ru/', siteOrigin, '/ru', {}, r => [
     ...expectStatus(r, 301),
     ...expectHeader(r, 'Location', '/ru/'),
+    ...expectSecurity(r, siteSecurity),
 ]);
 await check('site /privacy', siteOrigin, '/privacy', { navigate: true }, r => [
     ...expectStatus(r, 200),
@@ -148,6 +159,7 @@ await check('site /privacy', siteOrigin, '/privacy', { navigate: true }, r => [
 await check('site /privacy/ -> /privacy', siteOrigin, '/privacy/', {}, r => [
     ...expectStatus(r, 301),
     ...expectHeader(r, 'Location', '/privacy'),
+    ...expectSecurity(r, siteSecurity),
 ]);
 await check('site /ru/privacy', siteOrigin, '/ru/privacy', { navigate: true }, r =>
     expectStatus(r, 200),
@@ -155,14 +167,17 @@ await check('site /ru/privacy', siteOrigin, '/ru/privacy', { navigate: true }, r
 await check('site sitemap', siteOrigin, '/sitemap.xml', {}, r => [
     ...expectStatus(r, 302),
     ...expectHeader(r, 'Location', '/sitemap-index.xml'),
+    ...expectSecurity(r, siteSecurity),
 ]);
 await check('site /index.html', siteOrigin, '/index.html', {}, r => [
     ...expectStatus(r, 302),
     ...expectHeader(r, 'Location', '/'),
+    ...expectSecurity(r, siteSecurity),
 ]);
 await check('site locale redirect', siteOrigin, '/es/privacy', {}, r => [
     ...expectStatus(r, 301),
     ...expectHeader(r, 'Location', '/privacy'),
+    ...expectSecurity(r, siteSecurity),
 ]);
 await check(
     'site join rewrite',
@@ -185,10 +200,12 @@ await check(
 await check('site /api/stats via api-dev', siteOrigin, '/api/stats', {}, r => [
     ...expectStatus(r, 200),
     ...expectHeader(r, 'Cache-Control', 'private, no-store'),
+    ...expectSecurity(r, siteSecurity),
 ]);
-await check('site missing page', siteOrigin, '/does-not-exist', { navigate: true }, r =>
-    expectStatus(r, 404),
-);
+await check('site missing page', siteOrigin, '/does-not-exist', { navigate: true }, r => [
+    ...expectStatus(r, 404),
+    ...expectSecurity(r, siteSecurity),
+]);
 await check(
     'site analytics script (off on the pilot)',
     siteOrigin,
@@ -196,6 +213,23 @@ await check(
     {},
     r => expectStatus(r, 404),
 );
+
+// Browser revalidation (R1 B1): a matching If-None-Match is a 304 (or 200), never a 404.
+const revalidate = async (name, origin, path) => {
+    const first = await fetch(`${origin}${path}`, { headers: { 'Sec-Fetch-Mode': 'navigate' } });
+    const etag = first.headers.get('ETag');
+
+    if (!etag) {
+        results.push({ name, path, ok: false, status: first.status, ms: 0, notes: ['no ETag'] });
+        return;
+    }
+    await check(name, origin, path, { navigate: true, headers: { 'If-None-Match': etag } }, r =>
+        r.status === 304 || r.status === 200 ? [] : [`status ${r.status}, expected 304`],
+    );
+};
+await revalidate('app deep link revalidation', appOrigin, '/groups/1');
+await revalidate('site join revalidation', siteOrigin, '/join/group/pilot-fake-token');
+await revalidate('site /ru/ revalidation', siteOrigin, '/ru/');
 
 const cell = text => String(text).replaceAll('|', '\\|');
 const lines = [

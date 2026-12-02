@@ -120,7 +120,10 @@ describe('pilot config matches apps/site/vercel.json', () => {
         const literal = vercelJson.redirects.filter(rule => !rule.has && !/[:(]/.test(rule.source));
 
         expect(redirectLines).toEqual(
-            literal.map(rule => `${rule.source} ${rule.destination} ${rule.statusCode}`),
+            literal
+                // `/ru` -> `/ru/` is answered by the Worker (worker.ts).
+                .filter(rule => rule.source !== '/ru')
+                .map(rule => `${rule.source} ${rule.destination} ${rule.statusCode}`),
         );
     });
 
@@ -284,5 +287,44 @@ describe('pages served by the Worker', () => {
 
         expect(response.status).toBe(404);
         expect(assetsFetch).not.toHaveBeenCalled();
+    });
+});
+
+describe('R1 fixes', () => {
+    it('redirects /ru to /ru/ in the Worker with the pilot headers', async () => {
+        const { env, assetsFetch } = createEnv();
+
+        const response = await handleRequest(request('/ru?x=1'), env);
+
+        expect(response.status).toBe(301);
+        expect(response.headers.get('Location')).toBe('/ru/?x=1');
+        expect(assetsFetch).not.toHaveBeenCalled();
+        expectPilotHeaders(response);
+    });
+
+    it('passes a 304 of a join page through (browser revalidation)', async () => {
+        const assetsFetch = vi.fn(async (_request: Request) => new Response(null, { status: 304 }));
+        const env: Env = { ASSETS: { fetch: assetsFetch }, ALLOWED_HOSTS: HOST };
+
+        const response = await handleRequest(
+            request('/join/group/abc', { headers: { 'If-None-Match': '"e"' } }),
+            env,
+        );
+
+        expect(response.status).toBe(304);
+        expectPilotHeaders(response, JOIN_REFERRER_POLICY);
+    });
+
+    it('passes a redirect of the asset binding through instead of answering 404', async () => {
+        const assetsFetch = vi.fn(
+            async (_request: Request) =>
+                new Response(null, { status: 307, headers: { Location: '/ru' } }),
+        );
+        const env: Env = { ASSETS: { fetch: assetsFetch }, ALLOWED_HOSTS: HOST };
+
+        const response = await handleRequest(request('/ru/'), env);
+
+        expect(response.status).toBe(307);
+        expect(response.headers.get('Location')).toBe('/ru');
     });
 });

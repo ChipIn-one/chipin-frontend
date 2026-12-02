@@ -9,8 +9,8 @@
 // - the 301 locale redirects (in code: a `_redirects` splat would turn `/es//evil.example` into
 //   the protocol-relative `//evil.example`);
 // - `/join/:kind(group|friend)/:token{/}?` -> `/join/:kind` with the `/join/(.*)` headers;
-// - `/ru/`: html_handling `drop-trailing-slash` would redirect it to `/ru`, which `_redirects`
-//   sends back to `/ru/` (vercel.json canonical); the Worker serves the page instead.
+// - `/ru` -> `/ru/` 301 and `/ru/` itself: html_handling `drop-trailing-slash` would 307 `/ru/` to
+//   `/ru`, and `env.ASSETS.fetch` applies `_redirects` too, so both live here, not in `_redirects`.
 // Cloudflare does not apply `_headers` to Worker responses, so every response here carries the
 // `vercel.json` headers set in code. A host outside ALLOWED_HOSTS gets 404 (fail closed).
 
@@ -141,7 +141,12 @@ const serveAsset = async (
     }
     const asset = await env.ASSETS.fetch(assetRequest(request, url, pathname));
 
-    return asset.ok ? withHeaders(asset, options) : notFoundPage(request, url, env);
+    // 304: the request's If-None-Match matched (a browser revalidation). A redirect of the asset
+    // binding passes through with its Location instead of becoming a 404.
+    if (asset.ok || (asset.status >= 300 && asset.status < 400)) {
+        return withHeaders(asset, options);
+    }
+    return notFoundPage(request, url, env);
 };
 
 const proxyStats = async (request: Request, url: URL): Promise<Response> => {
@@ -194,6 +199,11 @@ export const handleRequest = async (request: Request, env: Env): Promise<Respons
     if (redirectTarget !== null) {
         return withHeaders(
             new Response(null, { status: 301, headers: { Location: redirectTarget } }),
+        );
+    }
+    if (url.pathname === '/ru') {
+        return withHeaders(
+            new Response(null, { status: 301, headers: { Location: `/ru/${url.search}` } }),
         );
     }
     if (url.pathname === '/ru/') {
