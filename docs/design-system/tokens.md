@@ -123,7 +123,7 @@ unavailable dialog, takes `--cp-elevation-3`). `BREAKPOINTS` in `theme.ts` are t
 | Info     | `--cp-status-info-text`, `-info-surface`, `-info-border`, `-info-badge-text`                                                                                                        | Blue feedback                                                     |
 | Debts    | `--cp-debt-owed`, `--cp-debt-owing`, `--cp-debt-settled`                                                                                                                            | You are owed (green), you owe (red), settled (gray)               |
 | Mode     | `--cp-mode-solo-solid`, `-text`, `-surface`                                                                                                                                         | Solo mode (violet)                                                |
-| Media    | `--cp-media-on`, `--cp-media-scrim`                                                                                                                                                 | Text over a cover image and its scrim, same in both modes         |
+| Media    | `--cp-media-on`, `--cp-media-scrim`                                                                                                                                                 | Cover text and its scrim; also the dark primary label             |
 | Avatar   | `--cp-avatar-<color>-surface`, `--cp-avatar-<color>-text` for `AVATAR_COLORS` (blue, amber, violet, teal, red, olive)                                                               | Initials: text step 12 light / 11 dark on step 4                  |
 
 ## Values and contrast (#1034)
@@ -277,8 +277,8 @@ indicator (M3 `secondaryContainer`); the debt colours are custom semantic roles 
   white (`--cp-media-on`; dark has no white step), like iOS prominent buttons and the M3
   `primaryContainer` pair. Hover and pressed get darker, as in light: a lighter hover would drop
   the white label below 4.5:1. The label passes 4.65 / 5.20 / 5.83:1 and the fill 3:1 on the page
-  and the card in every state. The approved option A drew 26 / 30 / 34 %; that fails R3 (1.09:1
-  between rest and hover), so rest and hover are 2 and 1 points lighter. The dark destructive
+  and the card in every state. The approved option A drew 26 / 30 / 34 %; that fails R3 (rest-hover 1.094:1, hover-pressed 1.096:1,
+  both under 1.1:1), so rest and hover are 2 and 1 points lighter. The dark destructive
   button keeps its dark label.
 - **Field and control boundaries (F11, T10):** `--cp-border-control` (and `--cp-border-field`)
   light olive-10, dark olive-9, as drawn: 3.36-3.75:1. olive-9 fails the light page (2.94:1).

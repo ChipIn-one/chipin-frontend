@@ -8,7 +8,8 @@
  *   light coloured-text step that Radix lacks is that step darkened with black:
  *   `color-mix(in srgb, var(--grass-11), black 15%)` (#1034), or a token darkened the same way
  *   (`color-mix(in srgb, var(--cp-accent-solid), black 10%)`). A muted colour is a step mixed
- *   with olive-11: `color-mix(in srgb, var(--green-11) 65%, var(--olive-11))` (#1092).
+ *   with olive-11: `color-mix(in srgb, var(--green-11) 65%, var(--olive-11))` (#1092), and a
+ *   muted step may be darkened the same way (the dark primary fill, #1151).
  * - Raw color literals live only here and only for the D23 exceptions:
  *   `--cp-brand-loader`, `--cp-brand-mark-green`, `--cp-brand-mark-gold`, `--cp-media-on`,
  *   `--cp-media-scrim` (hex), and the `rgba()` shadows and scrim of #1034: the light
@@ -296,7 +297,8 @@
     --cp-avatar-olive-surface: var(--olive-4);
     --cp-avatar-olive-text: var(--olive-12);
 
-    /* Media: text over a cover and its scrim, the same in both modes */
+    /* Media: text over a cover and its scrim, the same in both modes; the white is also the dark
+       primary label (#1151) */
     --cp-media-on: #ffffff;
     --cp-media-scrim: #000000;
 }

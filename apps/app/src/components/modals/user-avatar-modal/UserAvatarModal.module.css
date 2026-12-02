@@ -28,8 +28,10 @@
     background-color: var(--cp-status-danger-surface);
 }
 
+/* The only focus mark of the hidden input: the accent text passes 3:1 on the tinted ground in
+   both themes (the dark primary fill does not after #1151). */
 .dropZone:focus-within {
-    border-color: var(--cp-accent-solid);
+    border-color: var(--cp-accent-text);
     background-color: var(--cp-accent-surface-subtle-hover);
 }
 

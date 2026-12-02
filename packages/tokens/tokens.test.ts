@@ -108,7 +108,7 @@ const MIX_STEP = /^color-mix\(in srgb, var\((--(?:cp-[a-z0-9-]+|([a-z]+)-\d+))\)
 const MIX_TWO = /^color-mix\(in srgb, var\((--([a-z]+)-\d+)\) ([1-9]\d?)%, var\(--olive-11\)\)$/;
 // A muted step darkened with black (#1151, the dark primary fill); the outer mix may wrap.
 const MIX_MUTED_STEP =
-    /^color-mix\( ?in srgb, (color-mix\(in srgb, var\(--[a-z]+-\d+\) [1-9]\d?%, var\(--olive-11\)\)), black (\d+)% ?\)$/;
+    /^color-mix\( ?in srgb, (color-mix\(in srgb, var\(--[a-z]+-\d+\) [1-9]\d?%, var\(--olive-11\)\)), black ([1-9]\d?)% ?\)$/;
 // A color role is exactly one scale step, a darkened or muted step, or another `--cp-*` token.
 const COLOR_ROLE_VALUE = /^var\(--(?:cp-[a-z0-9-]+|[a-z]+-a?\d+)\)$/;
 const isColorRoleValue = (value: string): boolean =>
