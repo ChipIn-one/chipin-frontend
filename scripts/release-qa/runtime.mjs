@@ -795,7 +795,9 @@ function loadShared(root) {
     }));
 }
 
-function admitQaIssue(shared, token, issueNumber) {
+const DEPENDENCY_BLOCKER = 'BLOCKED_BY_DEPENDENCY: ';
+
+function readIssueAdmission(shared, token, issueNumber) {
     return shared.admission
         .readAdmission({
             client: new shared.metadata.GitHubClient(token),
@@ -803,12 +805,66 @@ function admitQaIssue(shared, token, issueNumber) {
             repository: REPOSITORY,
             number: issueNumber,
         })
-        .then(result => {
-            shared.admission.assertFreshReceipt(result.receipt, {
-                issue: `${REPOSITORY}#${issueNumber}`,
-            });
-            return result.receipt;
-        });
+        .then(result => result.receipt);
+}
+
+// The shared check names neither the Issue nor its blockers; the error carries both.
+function checkReceipt(shared, checked, issue, reported = checked, label = 'Blockers') {
+    try {
+        shared.admission.assertFreshReceipt(checked, { issue });
+    } catch (error) {
+        const blockers = Array.isArray(reported?.blockers) ? reported.blockers : [];
+        const listed = blockers.length ? ` ${label}: ${blockers.join('; ')}` : '';
+        throw new Error(`${issue} admission failed: ${error.message}${listed}`, { cause: error });
+    }
+    return reported;
+}
+
+function admitQaIssue(shared, token, issueNumber) {
+    const issue = `${REPOSITORY}#${issueNumber}`;
+    return readIssueAdmission(shared, token, issueNumber).then(receipt =>
+        checkReceipt(shared, receipt, issue),
+    );
+}
+
+// chipin-frontend#1169: an included Issue is already merged work under QA, so an open native
+// blocked_by edge (often a cross-repo dependency) must not stop the round. A receipt BLOCKED only
+// by dependency blockers passes the same contract, identity and freshness checks as a clean one;
+// any other blocker still fails. The Release QA Issue itself keeps the full gate (admitQaIssue).
+// For such a receipt the shared readAdmission skips its second canonical read-back (the drift
+// check); that is accepted here because the Issue is already merged work. Clearing status and
+// blockers before assertFreshReceipt relies on the pinned ChipIn-one/.github 7dbcfb2 check
+// (contract, status, identity, revision, freshness, blockers): revisit this on a pin bump.
+function admitIncludedIssue(shared, token, issueNumber, notice) {
+    const issue = `${REPOSITORY}#${issueNumber}`;
+    return readIssueAdmission(shared, token, issueNumber).then(receipt => {
+        const blockers = Array.isArray(receipt?.blockers) ? receipt.blockers : [];
+        const dependencyOnly =
+            receipt?.status === 'BLOCKED' &&
+            blockers.length > 0 &&
+            blockers.every(
+                blocker => typeof blocker === 'string' && blocker.startsWith(DEPENDENCY_BLOCKER),
+            );
+        if (!dependencyOnly) return checkReceipt(shared, receipt, issue);
+        checkReceipt(
+            shared,
+            { ...receipt, status: 'INTAKE_COMPLETE', blockers: [] },
+            issue,
+            receipt,
+            'Accepted dependency blockers',
+        );
+        notice(
+            `::notice title=Included Issue with open dependency::${escapeCommandData(
+                `${issue} is accepted with open blocker(s): ${blockers.join('; ')}`,
+            )}`,
+        );
+        return receipt;
+    });
+}
+
+// GitHub Actions workflow-command data escaping, so blocker text cannot end or inject a command.
+function escapeCommandData(text) {
+    return text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
 }
 
 // Two valid shapes: owner plus one other QA, or the owner alone when qa_login is the owner.
@@ -1013,6 +1069,8 @@ export function prepareReleaseQa({
     sharedRoot,
     probe = null,
     matrixFiles,
+    // stderr, so stdout (the logged result) and GITHUB_OUTPUT stay unchanged.
+    notice = message => console.error(message),
 }) {
     const probeUrl =
         probe ?? (url => probePublicPreview(url, fetch, env.VERCEL_AUTOMATION_BYPASS_SECRET));
@@ -1090,7 +1148,7 @@ export function prepareReleaseQa({
             ]).then(([issues, runs, shared]) =>
                 Promise.all(
                     plan.included.map(item =>
-                        admitQaIssue(shared, env.CHIPIN_DEV_READ_TOKEN, item.issue),
+                        admitIncludedIssue(shared, env.CHIPIN_DEV_READ_TOKEN, item.issue, notice),
                     ),
                 ).then(() => {
                     const existing = findQaIssue(
