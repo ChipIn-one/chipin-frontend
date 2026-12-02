@@ -4,6 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
+import enGroup from 'i18n/locales/en/group.json';
+import ruGroup from 'i18n/locales/ru/group.json';
 import { toTestGroup } from 'test/groupFixtures';
 
 import { GroupNextStep } from './GroupNextStep';
@@ -121,11 +123,25 @@ test('DSH-017 DSH-025 one primary Invite people opens the InviteSheet, not the s
     expect(invite.onCopyLink).toHaveBeenCalledOnce();
 });
 
-test('DSH-017 the group settings stay reachable through the Settings disclosure', async () => {
+test('DSH-017 the settings disclosure has its own action label, not the Settings tab name', () => {
+    renderStep();
+
+    // #1160: the disclosure says what it does; the Settings tab keeps page.tabs.settings.
+    const toggle = screen.getByRole('button', { name: 'solo.editOrLeave' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'page.tabs.settings' })).toBeNull();
+    expect(enGroup.solo.editOrLeave).toBe('Edit or leave group');
+    expect(enGroup.solo.editOrLeave).not.toBe(enGroup.page.tabs.settings);
+    expect(enGroup.page.tabs.settings).toBe('Settings');
+    expect(ruGroup.solo.editOrLeave).toBe('Изменить или покинуть группу');
+    expect(ruGroup.solo.editOrLeave).not.toBe(ruGroup.page.tabs.settings);
+});
+
+test('DSH-017 the group settings stay reachable through the Edit or leave group disclosure', async () => {
     const user = userEvent.setup();
     renderStep();
 
-    const toggle = screen.getByRole('button', { name: 'page.tabs.settings' });
+    const toggle = screen.getByRole('button', { name: 'solo.editOrLeave' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByTestId('group-settings')).toBeNull();
 

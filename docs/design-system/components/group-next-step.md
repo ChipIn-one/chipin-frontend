@@ -41,7 +41,7 @@ Built on [OnboardingCard](onboarding-card.md) `surface="group"` (#1016): the lay
 and the pinned action are the card's. Parts: `EmptyGroupScene.tsx` (the #763 "Huddle cast, empty
 group": Chip waves at the dashed place for the first friend; `illus-cast-invite.svg` from
 `@chipin/tokens` rendered inline with svgr on `viewBox` 240 x 180, `aria-hidden`,
-`focusable="false"`, colours are roles only) and `GroupNextStep.module.css` (the Settings
+`focusable="false"`, colours are roles only) and `GroupNextStep.module.css` (the Edit or leave group
 disclosure chevron).
 
 ## States
@@ -54,7 +54,7 @@ disclosure chevron).
   mount.
 - Refresh: pull to refresh reads the group again (a second member brings the ordinary page
   back); a failed refetch shows the Retry line (`RefreshErrorRow`).
-- Settings: under it a tertiary "Settings" disclosure (`aria-expanded`, `aria-controls`) shows the
+- Edit or leave group: under it a tertiary "Edit or leave group" disclosure (#1160) (`aria-expanded`, `aria-controls`) shows the
   group settings (the Invite people row, members, simplify debts, leave, delete) in place, since the tabs are
   hidden. Edit stays in the header.
 - Around it the page hides Settle up, the balance card, Add expense (FAB and desktop primary, by
@@ -65,12 +65,12 @@ disclosure chevron).
 
 - A `section` named by its title. The scene is decorative.
 - Keys: `group:solo.eyebrow`, `group:solo.title`, `group:solo.description`, `group:solo.note`,
-  `group:solo.invite`, `group:page.tabs.settings`; the sheet's keys are on its card.
+  `group:solo.invite`, `group:solo.editOrLeave`; the sheet's keys are on its card.
 
 ## Native mapping (M3 / iOS HIG)
 
-| Part      | Material 3                        | iOS HIG                             |
-| --------- | --------------------------------- | ----------------------------------- |
-| Next step | Empty state with hero art         | `ContentUnavailableView` style      |
-| Invite    | One filled button with an icon    | One prominent button                |
-| Settings  | Text button that expands in place | Disclosure (plain button + chevron) |
+| Part                | Material 3                        | iOS HIG                             |
+| ------------------- | --------------------------------- | ----------------------------------- |
+| Next step           | Empty state with hero art         | `ContentUnavailableView` style      |
+| Invite              | One filled button with an icon    | One prominent button                |
+| Edit or leave group | Text button that expands in place | Disclosure (plain button + chevron) |

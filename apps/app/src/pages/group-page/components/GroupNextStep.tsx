@@ -29,7 +29,7 @@ interface Props {
  * DSH-017 (board 3 a of #1069): a resolved group with one member shows this one next step in
  * place of the group tabs: the #763 empty-group scene, the `Next step` eyebrow, the title, the
  * reason, the note and one primary Invite people, which opens the InviteSheet (#1036, DSH-025).
- * The group settings stay reachable through the Settings disclosure under it. Built on OnboardingCard `surface="group"` (#1016). M3: empty state; iOS: ContentUnavailableView style.
+ * The group settings stay reachable through the Edit or leave group disclosure under it (#1160). Built on OnboardingCard `surface="group"` (#1016). M3: empty state; iOS: ContentUnavailableView style.
  */
 const GroupNextStep = ({ group, onRefresh, hasRefreshError = false }: Props) => {
     const { t } = useTranslation(['group']);
@@ -71,7 +71,7 @@ const GroupNextStep = ({ group, onRefresh, hasRefreshError = false }: Props) => 
                         aria-controls={settingsId}
                         onClick={() => setIsSettingsOpen(open => !open)}
                     >
-                        {t('page.tabs.settings')}
+                        {t('solo.editOrLeave')}
                         <ChevronDownIcon
                             aria-hidden="true"
                             className={styles.chevron}
