@@ -795,7 +795,9 @@ function loadShared(root) {
     }));
 }
 
-function admitQaIssue(shared, token, issueNumber) {
+const DEPENDENCY_BLOCKER = 'BLOCKED_BY_DEPENDENCY: ';
+
+function readIssueAdmission(shared, token, issueNumber) {
     return shared.admission
         .readAdmission({
             client: new shared.metadata.GitHubClient(token),
@@ -803,12 +805,51 @@ function admitQaIssue(shared, token, issueNumber) {
             repository: REPOSITORY,
             number: issueNumber,
         })
-        .then(result => {
-            shared.admission.assertFreshReceipt(result.receipt, {
-                issue: `${REPOSITORY}#${issueNumber}`,
-            });
-            return result.receipt;
-        });
+        .then(result => result.receipt);
+}
+
+// The shared check names neither the Issue nor its blockers; the error carries both.
+function checkReceipt(shared, checked, issue, reported = checked) {
+    try {
+        shared.admission.assertFreshReceipt(checked, { issue });
+    } catch (error) {
+        const blockers = Array.isArray(reported?.blockers) ? reported.blockers : [];
+        const listed = blockers.length ? ` Blockers: ${blockers.join('; ')}` : '';
+        throw new Error(`${issue} admission failed: ${error.message}${listed}`, { cause: error });
+    }
+    return reported;
+}
+
+function admitQaIssue(shared, token, issueNumber) {
+    const issue = `${REPOSITORY}#${issueNumber}`;
+    return readIssueAdmission(shared, token, issueNumber).then(receipt =>
+        checkReceipt(shared, receipt, issue),
+    );
+}
+
+// chipin-frontend#1169: an included Issue is already merged work under QA, so an open native
+// blocked_by edge (often a cross-repo dependency) must not stop the round. A receipt BLOCKED only
+// by dependency blockers passes the same contract, identity and freshness checks as a clean one;
+// any other blocker still fails. The Release QA Issue itself keeps the full gate (admitQaIssue).
+function admitIncludedIssue(shared, token, issueNumber) {
+    const issue = `${REPOSITORY}#${issueNumber}`;
+    return readIssueAdmission(shared, token, issueNumber).then(receipt => {
+        const blockers = Array.isArray(receipt?.blockers) ? receipt.blockers : [];
+        const dependencyOnly =
+            receipt?.status === 'BLOCKED' &&
+            blockers.length > 0 &&
+            blockers.every(
+                blocker => typeof blocker === 'string' && blocker.startsWith(DEPENDENCY_BLOCKER),
+            );
+        return dependencyOnly
+            ? checkReceipt(
+                  shared,
+                  { ...receipt, status: 'INTAKE_COMPLETE', blockers: [] },
+                  issue,
+                  receipt,
+              )
+            : checkReceipt(shared, receipt, issue);
+    });
 }
 
 // Two valid shapes: owner plus one other QA, or the owner alone when qa_login is the owner.
@@ -1090,7 +1131,7 @@ export function prepareReleaseQa({
             ]).then(([issues, runs, shared]) =>
                 Promise.all(
                     plan.included.map(item =>
-                        admitQaIssue(shared, env.CHIPIN_DEV_READ_TOKEN, item.issue),
+                        admitIncludedIssue(shared, env.CHIPIN_DEV_READ_TOKEN, item.issue),
                     ),
                 ).then(() => {
                     const existing = findQaIssue(

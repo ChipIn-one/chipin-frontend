@@ -1874,7 +1874,10 @@ test('assignment read-back accepts owner plus one QA, or the owner alone only wh
 });
 
 // Fake shared org modules. Kept inside the project: the test runner cannot import modules from the OS temp dir.
-function sharedRoot() {
+const ALWAYS_ADMITTED =
+    'export function readAdmission() { return Promise.resolve({ receipt: {} }); }\nexport function assertFreshReceipt() { return true; }\n';
+
+function sharedRoot(admission = ALWAYS_ADMITTED) {
     const parent = join(process.cwd(), 'node_modules', '.cache');
     return mkdir(parent, { recursive: true })
         .then(() => mkdtemp(join(parent, 'release-qa-shared-')))
@@ -1887,10 +1890,7 @@ function sharedRoot() {
                             join(dir, 'issue-intake.mjs'),
                             "export function run() { throw new Error('create must not run'); }\n",
                         ),
-                        writeFile(
-                            join(dir, 'issue-admission.mjs'),
-                            'export function readAdmission() { return Promise.resolve({ receipt: {} }); }\nexport function assertFreshReceipt() { return true; }\n',
-                        ),
+                        writeFile(join(dir, 'issue-admission.mjs'), admission),
                         writeFile(
                             join(dir, 'github-metadata.mjs'),
                             'export class GitHubClient {}\n',
@@ -1978,6 +1978,124 @@ for (const qaLogin of ['syllik', undefined]) {
             });
     });
 }
+
+// chipin-frontend#1169: fake shared admission. Receipts are keyed by Issue number; the check
+// mirrors the shared assertFreshReceipt (contract, status, identity, freshness, blockers).
+function admissionModule(receipts) {
+    return `const receipts = ${JSON.stringify(receipts)};
+const CONTRACT = 'chipin-issue-admission/v1';
+export function readAdmission({ number }) {
+    const receipt = receipts[number] ?? { status: 'INTAKE_COMPLETE', blockers: [] };
+    return Promise.resolve({ receipt: { contractVersion: CONTRACT, issue: 'ChipIn-one/chipin-frontend#' + number, checkedAt: new Date().toISOString(), ...receipt } });
+}
+export function assertFreshReceipt(receipt, { issue }) {
+    if (receipt?.contractVersion !== CONTRACT || receipt?.status !== 'INTAKE_COMPLETE') throw new Error('INTAKE_COMPLETE admission receipt required; queued/legacy/blocked is not sufficient.');
+    if (receipt.issue !== issue) throw new Error('Admission identity/revision mismatch.');
+    if (Date.now() - Date.parse(receipt.checkedAt) > 60000) throw new Error('STALE admission receipt.');
+    if (receipt.blockers?.length) throw new Error('Admission receipt has blockers.');
+    return true;
+}
+`;
+}
+
+const DEPENDENCY = 'BLOCKED_BY_DEPENDENCY: open ChipIn-one/chipin-backend#309.';
+
+function prepareWithAdmission(receipts) {
+    const body = `<!-- chipin-release-qa:v1 repo=ChipIn-one/chipin-frontend sha=${SHA} deployment=42 -->\n- Immutable Preview URL: ${PREVIEW_URL}\n`;
+    const assignment = assignmentApi(['syllik']);
+    const evidence = evidenceApi({
+        files: ['apps/app/src/App.tsx'],
+        prFiles: ['apps/app/src/App.tsx'],
+    });
+    const readApi = {
+        ...evidence,
+        request: path => {
+            if (path.endsWith('/issues/12'))
+                return Promise.resolve({
+                    number: 12,
+                    repository_url: 'https://api.github.com/repos/ChipIn-one/chipin-frontend',
+                    body: '## Acceptance\n- [ ] QA: open the app => it loads',
+                });
+            if (path.endsWith('/issues/50') || /\/assignees\/[^/]+$/.test(path))
+                return assignment.readApi.request(path);
+            return evidence.request(path);
+        },
+        list: path =>
+            path.includes('/issues?state=all')
+                ? Promise.resolve([
+                      { ...assignment.issue(), body, title: `Release QA ${SHA}`, state: 'open' },
+                  ])
+                : evidence.list(path),
+    };
+    const env = {
+        ...ownerEnv,
+        CANDIDATE_SHA: SHA,
+        PREVIEW_DEPLOYMENT_ID: '42',
+        QA_PRIORITY: 'P2',
+        CHIPIN_ISSUE_WRITE_TOKEN: 'write',
+        SLACK_USER_MAP: '{"qa-tester":"U0C9X8T4R2Q"}',
+    };
+    let root = null;
+    return sharedRoot(admissionModule(receipts))
+        .then(dir => {
+            root = dir;
+            return prepareReleaseQa({
+                env,
+                readApi,
+                writeApi: assignment.writeApi,
+                sharedRoot: dir,
+                probe: () => Promise.resolve(),
+            });
+        })
+        .finally(() => (root ? rm(root, { recursive: true, force: true }) : undefined));
+}
+
+test('chipin-frontend#1169: an included Issue blocked only by an open dependency does not stop QA prepare', () =>
+    prepareWithAdmission({ 12: { status: 'BLOCKED', blockers: [DEPENDENCY] } }).then(value =>
+        expect(value).toMatchObject({ outcome: 'QA_ISSUE_READY' }),
+    ));
+
+for (const blockers of [
+    ['Native Priority missing or unsupported: missing.'],
+    [DEPENDENCY, 'Native Priority missing or unsupported: missing.'],
+]) {
+    test(`chipin-frontend#1169: an included Issue with a non-dependency blocker fails naming the Issue (${blockers.length} blockers)`, () =>
+        prepareWithAdmission({ 12: { status: 'BLOCKED', blockers } }).then(
+            () => {
+                throw new Error('Included Issue with a non-dependency blocker was admitted.');
+            },
+            error => {
+                expect(error.message).toContain('ChipIn-one/chipin-frontend#12');
+                expect(error.message).toContain('INTAKE_COMPLETE admission receipt required');
+                for (const blocker of blockers) expect(error.message).toContain(blocker);
+            },
+        ));
+}
+
+test('chipin-frontend#1169: a dependency-only receipt of the wrong shape is not accepted for an included Issue', () =>
+    prepareWithAdmission({
+        12: { status: 'BLOCKED', blockers: [DEPENDENCY], issue: 'ChipIn-one/chipin-frontend#13' },
+    }).then(
+        () => {
+            throw new Error('Receipt for another Issue was admitted.');
+        },
+        error => {
+            expect(error.message).toContain('ChipIn-one/chipin-frontend#12');
+            expect(error.message).toContain('identity');
+        },
+    ));
+
+test('chipin-frontend#1169: the Release QA Issue keeps the full gate and rejects a dependency-only receipt', () =>
+    prepareWithAdmission({ 50: { status: 'BLOCKED', blockers: [DEPENDENCY] } }).then(
+        () => {
+            throw new Error('Release QA Issue with a dependency blocker was admitted.');
+        },
+        error => {
+            expect(error.message).toContain('ChipIn-one/chipin-frontend#50');
+            expect(error.message).toContain('INTAKE_COMPLETE admission receipt required');
+            expect(error.message).toContain(DEPENDENCY);
+        },
+    ));
 
 // FE#621: compares at or above the GitHub 300-file bound are rebuilt from per-commit file lists.
 const scopeSha = index => index.toString(16).padStart(40, 'c');
