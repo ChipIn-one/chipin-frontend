@@ -46,6 +46,16 @@ test('EXP-065: the action opens the shell new-expense editor with no opening opt
     expect(state.openingFriendId).toBeUndefined();
 });
 
+test('EXP-065: the action is a secondary button (#1159)', () => {
+    const { result } = renderAction();
+
+    render(<>{result.current}</>);
+
+    expect(
+        screen.getByRole('button', { name: 'buttons.addExpense' }).getAttribute('data-variant'),
+    ).toBe('secondary');
+});
+
 test('EXP-065: the action follows the shell availability of the current route', () => {
     renderAction('/group/group-1');
 
