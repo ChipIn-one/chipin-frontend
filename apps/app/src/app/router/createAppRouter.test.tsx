@@ -18,7 +18,7 @@ import { getOrThrow } from 'test/getOrThrow';
 import { createTestQueryClient } from 'test/renderWithQueryClient';
 import { signInWithSelf } from 'test/selfUser';
 
-import { buildAppRoutes } from './createAppRouter';
+import { buildAppRoutes, createAppRouter } from './createAppRouter';
 import { APP_ROUTES } from './routeManifest';
 
 const SIDEBAR = { name: 'Desktop navigation' } as const;
@@ -258,6 +258,31 @@ describe('the route tree', () => {
         );
         expect(getOrThrow(guarded, 1)).toMatchObject({ id: 'home', index: true });
         expect(leafPaths(getOrThrow(guarded, 2).children ?? [])).toEqual(['/solo']);
+    });
+});
+
+describe('the browser router', () => {
+    // #1175: at `window` Chromium runs popstate listeners in registration order, capture or not, so
+    // the overlay history must listen before the router or the router sees every overlay Back.
+    test('OVL-004 the overlay history listens to popstate before the router does', () => {
+        const uninstall: unknown = Reflect.get(
+            window,
+            Symbol.for('chipin.overlayHistory.uninstall'),
+        );
+        if (typeof uninstall === 'function') {
+            Reflect.apply(uninstall, undefined, []);
+        }
+        window.history.replaceState(null, '', '/not-found');
+        const addListener = vi.spyOn(window, 'addEventListener');
+
+        const router = createAppRouter(createTestQueryClient());
+        routers.push(router);
+
+        const popstate = addListener.mock.calls.filter(([type]) => type === 'popstate');
+        // The overlay helper's (the only capture one) comes before react-router's.
+        const overlayIndex = popstate.findIndex(([, , options]) => options === true);
+        expect(popstate.length).toBeGreaterThan(1);
+        expect(overlayIndex).toBe(0);
     });
 });
 

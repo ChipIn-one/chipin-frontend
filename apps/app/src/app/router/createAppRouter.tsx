@@ -5,6 +5,7 @@ import { requireSession } from 'app/auth/requireSession';
 import { ROUTES } from 'constants/routes';
 import { GuardLoader } from 'features/routing';
 
+import { installOverlayHistory } from 'basics/overlays';
 import { PageLoader } from 'basics/PageLoader';
 
 import { AuthLayout } from './AuthLayout';
@@ -106,8 +107,13 @@ const buildAppRoutes = (queryClient: QueryClient): RouteObject[] => [
     },
 ];
 
-/** No `basename` (spec 04 §2.1, D26): the app lives at the root of its host. */
-const createAppRouter = (queryClient: QueryClient) =>
-    createBrowserRouter(buildAppRoutes(queryClient));
+/**
+ * No `basename` (spec 04 §2.1, D26): the app lives at the root of its host. The overlay history is
+ * installed first: its popstate listener must come before the router's (#1175, `overlayHistory.ts`).
+ */
+const createAppRouter = (queryClient: QueryClient) => {
+    installOverlayHistory();
+    return createBrowserRouter(buildAppRoutes(queryClient));
+};
 
 export { buildAppRoutes, createAppRouter };
