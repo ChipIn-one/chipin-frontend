@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Box } from '@radix-ui/themes';
 import * as Sentry from '@sentry/react';
 import { TriangleAlertIcon } from 'lucide-react';
 
@@ -6,7 +7,6 @@ import { APP_VERSION } from 'constants/version';
 import { checkForServiceWorkerUpdate, reloadApp, updateServiceWorker } from 'helpers/appUpdate';
 import { i18n } from 'i18n';
 
-import BackgroundBox from 'basics/BackgroundBox';
 import { ResultScreen } from 'basics/result-screen';
 
 import './styles.css';
@@ -92,7 +92,7 @@ const GlobalErrorFallback = ({ timestamp }: GlobalErrorFallbackProps) => {
     // Rendered without the Radix theme (a crash outside the providers): a native button styled by
     // `styles.css`, inside the token-styled ResultScreen.
     return (
-        <BackgroundBox>
+        <Box minHeight="100vh">
             {/* The root Radix theme is gone here, so its `color-scheme` is too: the wrapper sets the
                 page surface and the scheme itself (`.dark` on <html> stays). */}
             <div className="global-error" data-global-error>
@@ -118,7 +118,7 @@ const GlobalErrorFallback = ({ timestamp }: GlobalErrorFallbackProps) => {
                     }
                 />
             </div>
-        </BackgroundBox>
+        </Box>
     );
 };
 

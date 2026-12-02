@@ -1,6 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Box, Container, Flex, Grid } from '@radix-ui/themes';
-import { RefreshCwIcon, WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
@@ -14,9 +13,8 @@ import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
-import { Button } from 'basics/buttons';
-import { EmptyState } from 'basics/empty-states';
 import { TopBar } from 'basics/top-bar';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { GroupsCards } from 'components/GroupsCards';
 import { ActivityFeedSkeleton, GroupsCardsSkeleton } from 'components/skeletons';
 
@@ -165,7 +163,7 @@ const GroupPage = () => {
         if (isGroupDataLoading) {
             return (
                 <GroupPageLayout
-                    side={<GroupsCardsSkeleton label={t('dashboard:groups.otherTitle')} />}
+                    side={<GroupsCardsSkeleton />}
                     cover={<GroupCoverSection group={null} isLoading />}
                     isCoverLoading
                     isDesktop={isDesktop}
@@ -190,25 +188,13 @@ const GroupPage = () => {
             >
                 {detail.isPaused ? (
                     // The read resumes by itself on reconnect, so no Retry.
-                    <EmptyState
-                        icon={<WifiOffIcon size={20} />}
-                        title={t('errors:network.offline')}
-                    />
+                    <EmptyStatePreset name="offline" />
                 ) : (
-                    <EmptyState
-                        icon={<RefreshCwIcon size={20} />}
+                    <EmptyStatePreset
+                        name="loadError"
                         title={t('group:page.loadErrorTitle')}
                         description={t('group:page.loadErrorDescription')}
-                        action={
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                leadingIcon={<RefreshCwIcon />}
-                                onClick={detail.retry}
-                            >
-                                {t('activity:retryAction')}
-                            </Button>
-                        }
+                        onRetry={detail.retry}
                     />
                 )}
             </GroupPageLayout>

@@ -10,14 +10,14 @@ Every screen or block that shows loaded data handles four states besides "data".
 | State   | Show                                                 | Never                              |
 | ------- | ---------------------------------------------------- | ---------------------------------- |
 | Loading | A skeleton of the same layout                        | A centered spinner for the content |
-| Empty   | An `EmptyState` variant with one action              | Blank space, or ad-hoc markup      |
+| Empty   | An `EmptyStatePreset` with at most one action        | Blank space, or ad-hoc markup      |
 | Error   | Inline, where the data would be, with a Retry button | A toast, or a "no data" variant    |
 | Offline | The offline Banner (pill over dialogs); data stays   | A blocking modal                   |
 
 Reference: [`ActivityList`](../../../apps/app/src/features/activity/ActivityList.tsx) checks them
 in order: loading -> skeleton, first load failed -> error with Retry, offline with nothing cached
--> offline notice, then the list (`ActivityEventsList`, which falls back to
-`NoActivityEmptyState` when it is empty).
+-> offline notice, then the list (`ActivityEventsList`, which falls back to the `noActivity`
+preset when it is empty).
 
 ## Loading: skeletons
 
@@ -25,8 +25,10 @@ in order: loading -> skeleton, first load failed -> error with Retry, offline wi
   `GroupsCardsSkeleton` (`components/skeletons`); a balance summary has its own
   (`BalanceSummaryCard isLoading`). For a single value, Radix `Skeleton` around the real element
   (as `Avatar` does with `isLoading`).
-- A new data screen adds its skeleton to `components/skeletons`, built from Radix `Skeleton` in
-  the same layout as the loaded screen.
+- A new data screen adds its skeleton to `components/skeletons`, assembled from the primitives of
+  `basics/skeleton` (`SkeletonBlock`, `RowSkeleton`, `CardSkeleton`, `BalanceHeaderSkeleton`) in
+  the same layout as the loaded screen, inside a `SkeletonGroup` (`aria-busy`, a label; KB
+  DSH-023). The blocks are static under reduced motion.
 - A small `Spinner` is fine only for "loading more" under a list that is already on screen
   (infinite scroll), inside a button (`loading` prop), and next to a control that saves on change
   (with status text, as the `Switch` in `GroupSettingsTab`). `PageLoader` is for route-level waits
@@ -34,34 +36,32 @@ in order: loading -> skeleton, first load failed -> error with Retry, offline wi
 
 ## Empty: `EmptyState`
 
-- `EmptyState` (`basics`) is the only empty screen: icon, title, optional description, one
-  action. The ready variants (`NoActivityEmptyState`, `NoFilteredActivityEmptyState`,
-  `NoFriendsEmptyState`,
-  `NoGroupExpensesEmptyState`, `NoGroupMembersEmptyState`, `NoGroupsEmptyState`,
-  `NoMatchingGroupsEmptyState`, `NoDebtsEmptyState`, `SoloInDevelopmentEmptyState`, and for errors and offline `LoadErrorEmptyState` and `OfflineEmptyState`)
-  live in `basics/empty-states`.
-- A new empty screen is a new variant file there (fixed icon, color and texts, an optional
-  `action` prop), never new markup in the page.
-- One action, and it is the screen's next step ("Create group", "Invite a friend"), following
-  [principles.md](../principles.md) 5. Use `actionPosition="below"` when the action is a
-  full-width button.
-- One exception: in the expense editor, `NoDirectFriendEmptyState` (KB EXP-067) may have one
-  `ghost` secondary action next to the card that switches to an eligible group (dashboard context
-  only, where the editor has a group picker). Without an invite token its action is Retry.
+- `EmptyState` (`basics/empty-states`) is the only empty screen, in two variants (KB DSH-022):
+  `page` (a full screen or a section: an optional decorative #763 scene, hero 280 x 210 or spot
+  120 x 90, a title, one line and at most one action) and `inline` (a line in a list or a filter
+  result: a 40 tile, one line, at most one tertiary sm action).
+- A screen uses a named preset, `EmptyStatePreset` (`components/empty-state-preset`): `noGroups`,
+  `noMatchingGroups`, `noActivity`, `noFilteredActivity`, `noGroupExpenses`, `noGroupMembers`,
+  `noDebts`, `noDirectFriend`, `noUpdates`, `soloInDevelopment`, and for errors and offline
+  `loadError` and `offline`. A new empty case is a new preset there, never new markup in a page.
+- One action at most, and it is the screen's next step ("Create group", "Invite a friend"),
+  following [principles.md](../principles.md) 5.
+- A filter or search that leaves nothing is one inline line that says which (search or filter)
+  plus a tertiary sm `Show all` (DSH-006, EXP-066).
+- One picture per screen, never next to money: `noDebts` and `noDirectFriend` are inline tiles.
+  In the expense editor (EXP-067) the editor's own primary invite and the tertiary switch to an
+  eligible group sit under the `noDirectFriend` tile. Without an invite token its action is Retry.
 - Empty is only for "loaded, and there is nothing". It never stands in for an error or for
   offline with nothing cached.
-- Today `ActivitySubeventsFeed` still renders an inline `EmptyState` instead of a variant. Move
-  it to a variant when touched.
-- First-run screens use the onboarding compositions (`DashboardOnboarding`, `InviteOnboarding`),
-  which are built on the same rules.
+- First-run screens use [OnboardingCard](../components/onboarding-card.md) (`DashboardOnboarding`,
+  `GroupNextStep`, `InviteOnboarding`), which follows the same rules.
 
 ## Error: inline with Retry
 
-- A failed first load renders in place of the content: `LoadErrorEmptyState`
-  (`basics/empty-states`), an `EmptyState` with a `RefreshCwIcon`, the block's error title and
-  description from i18n, and a DS `Button` `secondary` `sm` Retry with a `RefreshCwIcon`
-  (`activity:retryAction`, also reused by the group page) that calls `onRetry` to refetch. The Friends page uses it; `ActivityList` still
-  renders the same card inline and moves to the variant when touched.
+- A failed first load renders in place of the content: the `loadError` preset, a spot with the
+  #763 Error scene, the block's error title and description from i18n, and a DS `Button`
+  `secondary` Retry with a `RefreshCwIcon` (`activity:retryAction`) that calls `onRetry` to
+  refetch (Activity, Home, group page, Friends, activity details).
 - A failed next page keeps the loaded list and shows a `secondary` `sm` Retry button below it
   (`ActivityList`, `GroupTabsContent`).
 - Whole-app failures are not screen states: a route render or loader error goes to
@@ -86,12 +86,11 @@ in order: loading -> skeleton, first load failed -> error with Retry, offline wi
   page) and the route guard (`GuardLoader`), so screens never add their own. `OfflineStatus`
   (`components/offline-status`) is the compact pill (warning status role) on top of dialogs and
   sheets (NET-004); it has no controls and the Banner does not replace it (mounted once in `app/router/TopLayer.tsx`).
-- Cached data stays on screen while offline. A block with nothing cached shows an `EmptyState`
-  with the offline title and no Retry: `OfflineEmptyState` (`basics/empty-states`,
-  `errors:network.offline`). The page banner has Retry, and the load resumes by itself on
-  reconnect. `ActivityList` still renders this card inline and moves to the variant when touched.
-  A whole page with nothing cached on a cold start shows `OfflineLoadError`
-  (`features/routing/internal`), which carries the one Retry.
+- Cached data stays on screen while offline. A block with nothing cached shows the `offline`
+  preset (the Error scene spot, `errors:network.offline`, `inline` under a summary card) with no
+  Retry. The page banner has Retry, and the load resumes by itself on reconnect. A whole page with
+  nothing cached on a cold start shows `OfflineLoadError` (`features/routing/internal`), a
+  `ResultScreen` with the one primary Retry.
 - Buttons of online-only actions are wrapped in `OnlineOnly` / `OnlineOnlyGroup`
   (`components/online-only`) with the action from `constants/onlineOnlyActions.ts`: they stay
   visible, are disabled offline and say why. Do not hide them.

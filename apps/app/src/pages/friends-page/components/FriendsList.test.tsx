@@ -43,7 +43,7 @@ test('USR-013 a failed first load shows the load error with Retry, and Retry cal
     expect(screen.getByText('loadErrorDescription')).toBeTruthy();
     expect(screen.queryByText('invite onboarding')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'retryAction' }));
+    await user.click(screen.getByRole('button', { name: /retryAction$/ }));
 
     expect(onRetry).toHaveBeenCalledOnce();
 });
@@ -52,8 +52,8 @@ test('USR-013 a first load waiting for the network shows the offline notice with
     // `isError` is also set offline (`useKnownUsers` folds paused into it): offline wins.
     renderList({ isError: true, isOffline: true });
 
-    expect(screen.getByText('network.offline')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'retryAction' })).toBeNull();
+    expect(screen.getByText('errors:network.offline')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /retryAction$/ })).toBeNull();
     expect(screen.queryByText('loadErrorTitle')).toBeNull();
 });
 

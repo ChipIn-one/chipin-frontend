@@ -8,8 +8,8 @@ import { selectMemberBalancePartition } from 'store/groupsSelectors';
 
 import { BalanceText } from 'basics/balance-text';
 import { Button } from 'basics/buttons';
-import { NoGroupMembersEmptyState } from 'basics/empty-states';
 import { List } from 'basics/list';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { MemberRow } from 'components/list-rows';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 
@@ -31,9 +31,10 @@ const GroupBalancesTab = ({ group, hasRowActions = true }: Props) => {
 
     if (otherMembers.length === 0) {
         return (
-            <NoGroupMembersEmptyState
+            <EmptyStatePreset
+                name="noGroupMembers"
                 action={
-                    <Button variant="secondary" size="sm" leadingIcon={<UserPlusIcon />} asChild>
+                    <Button variant="tertiary" size="sm" leadingIcon={<UserPlusIcon />} asChild>
                         <a href={inviteLink} target="_blank" rel="noreferrer">
                             {t('page.membersTab.invitePeople')}
                         </a>

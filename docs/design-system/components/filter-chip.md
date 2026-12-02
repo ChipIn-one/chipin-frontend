@@ -58,8 +58,8 @@ returns focus to "All" after Show all), `className`. `type` is always `button`.
 | Disabled   | The real look at `--cp-opacity-disabled`, no pointer                                                                                           |
 
 Height `--cp-control-height-sm` (36), side padding 14, gap 6, pill; a transparent `::after`
-extends the target to `--cp-touch-target` (44). Loading: wrap the chip in a Radix `Skeleton`
-(`GroupsCardsSkeleton`).
+extends the target to `--cp-touch-target` (44). Loading: a `chip` `SkeletonBlock`
+(`GroupsCardsSkeleton`, [skeletons](skeletons.md)).
 
 ## Accessibility and i18n
 

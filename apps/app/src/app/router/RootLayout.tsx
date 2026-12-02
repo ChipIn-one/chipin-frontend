@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Flex } from '@radix-ui/themes';
+import { Box, Flex } from '@radix-ui/themes';
 import { Outlet, ScrollRestoration } from 'react-router-dom';
 
 import { RestoreGate } from 'app/providers/RestoreGate';
@@ -8,7 +8,6 @@ import { useIsUpdateRequired } from 'app/pwa/updateRequired';
 import { AddExpenseModal } from 'features/add-expense';
 import { GlobalHooks } from 'pages/GlobalHooks';
 
-import BackgroundBox from 'basics/BackgroundBox';
 import { PageLoader } from 'basics/PageLoader';
 import { BackendUnavailableGate } from 'components/backend-unavailable-page';
 import { Header } from 'components/Header';
@@ -35,7 +34,7 @@ const RootLayout = () => {
     const isUpdateRequired = useIsUpdateRequired();
 
     return (
-        <BackgroundBox>
+        <Box minHeight="100vh">
             <BackendUnavailableGate>
                 <Header />
                 <RestoreGate>
@@ -56,7 +55,7 @@ const RootLayout = () => {
             </BackendUnavailableGate>
             <TopLayer />
             <EarlySupporterPromoModal isBlocked={isUpdateRequired} />
-        </BackgroundBox>
+        </Box>
     );
 };
 

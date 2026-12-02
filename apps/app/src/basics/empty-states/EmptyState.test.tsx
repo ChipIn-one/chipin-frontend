@@ -1,60 +1,80 @@
-import { Button, Theme } from '@radix-ui/themes';
 import { render, screen } from '@testing-library/react';
 import { InfoIcon } from 'lucide-react';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
-import EmptyState from './EmptyState';
+import { Button } from 'basics/buttons';
+
+import { EmptyState } from './EmptyState';
 
 const TITLE = 'Empty title';
 const DESCRIPTION = 'Empty description';
 const ACTION_LABEL = 'Action';
+const SCENE_ID = 'scene';
 
-test('uses the compact GroupCard-aligned visual contract', () => {
-    render(
-        <Theme>
+describe('DSH-022 EmptyState', () => {
+    test('page: the decorative art is hidden, then the title, one line and one action', () => {
+        const { container } = render(
             <EmptyState
-                icon={<InfoIcon size={20} />}
+                variant="page"
+                art={<svg data-testid={SCENE_ID} />}
+                artSize="spot"
                 title={TITLE}
                 description={DESCRIPTION}
-                action={<Button>{ACTION_LABEL}</Button>}
-            />
-        </Theme>,
-    );
+                action={<Button variant="secondary">{ACTION_LABEL}</Button>}
+            />,
+        );
 
-    const title = screen.getByText(TITLE);
-    const description = screen.getByText(DESCRIPTION);
-    const card = title.closest('[data-empty-state]');
-    const avatar = card?.querySelector('.rt-AvatarRoot');
+        const root = container.querySelector('[data-empty-state="page"]');
+        const art = screen.getByTestId(SCENE_ID).parentElement;
 
-    expect(card).toBeTruthy();
-    expect(card?.className).toContain('rt-r-size-1');
-    expect(avatar?.className).toContain('rt-r-size-4');
-    expect(title.className).toContain('rt-r-size-3');
-    expect(title.className).toContain('rt-r-weight-bold');
-    expect(description.className).toContain('rt-r-size-1');
-    expect(screen.getByRole('button', { name: ACTION_LABEL })).toBeTruthy();
-});
+        expect(root?.getAttribute('data-art-size')).toBe('spot');
+        expect(art?.getAttribute('aria-hidden')).toBe('true');
+        expect(art?.getAttribute('data-size')).toBe('spot');
+        // The title is text, not a heading: the screen keeps its own title.
+        expect(screen.getByText(TITLE)).toBeTruthy();
+        expect(screen.queryByRole('heading')).toBeNull();
+        expect(screen.getByText(DESCRIPTION)).toBeTruthy();
+        expect(root?.querySelectorAll('[data-empty-state-action] button')).toHaveLength(1);
+    });
 
-test('stacks the optional action under the icon and description', () => {
-    render(
-        <Theme>
+    test('page: a hero art takes the hero size', () => {
+        const { container } = render(
+            <EmptyState variant="page" art={<svg />} artSize="hero" title={TITLE} />,
+        );
+
+        expect(container.querySelector('[data-size="hero"]')?.getAttribute('aria-hidden')).toBe(
+            'true',
+        );
+    });
+
+    test('page: without art and action it is the title only', () => {
+        const { container } = render(<EmptyState variant="page" title={TITLE} />);
+
+        expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
+        expect(container.querySelector('[data-empty-state-action]')).toBeNull();
+    });
+
+    test('inline: a hidden 40 tile, one line and one tertiary action, no art', () => {
+        const { container } = render(
             <EmptyState
-                icon={<InfoIcon size={20} />}
+                variant="inline"
+                icon={<InfoIcon />}
                 title={TITLE}
-                description={DESCRIPTION}
-                action={<Button>{ACTION_LABEL}</Button>}
-                actionPosition="below"
-            />
-        </Theme>,
-    );
+                action={
+                    <Button variant="tertiary" size="sm">
+                        {ACTION_LABEL}
+                    </Button>
+                }
+            />,
+        );
 
-    const card = screen.getByText(TITLE).closest('[data-empty-state]');
-    const layout = card?.firstElementChild;
-    const action = screen.getByRole('button', { name: ACTION_LABEL });
-    const actionContainer = card?.querySelector('[data-empty-state-action]');
+        const root = container.querySelector('[data-empty-state="inline"]');
 
-    expect(layout?.className).toContain('rt-r-fd-column');
-    expect(layout?.lastElementChild).toBe(actionContainer);
-    expect(actionContainer?.contains(action)).toBe(true);
-    expect(layout?.className).toContain('rt-r-ai-stretch');
+        expect(root?.querySelector('[data-tone="neutral"]')?.getAttribute('aria-hidden')).toBe(
+            'true',
+        );
+        expect(root?.querySelector('[data-size="spot"], [data-size="hero"]')).toBeNull();
+        expect(screen.getByText(TITLE)).toBeTruthy();
+        expect(screen.getAllByRole('button')).toHaveLength(1);
+    });
 });

@@ -5,7 +5,7 @@ import type { ActivityEvent as DomainActivityEvent, ActivityPreview } from 'enti
 import { getActivityDateKey } from 'helpers/time';
 import { useSelfUser } from 'hooks/useSelfUser';
 
-import { NoActivityEmptyState } from 'basics/empty-states';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 
 import { eventRows, previewRows, selectors } from '../../internal';
 import { ActivityEvent, FullActivityFeedContext } from '../activity-event';
@@ -28,7 +28,7 @@ type Props = Source & {
 const ActivityEventsList = ({
     previews,
     log,
-    emptyState = <NoActivityEmptyState />,
+    emptyState = <EmptyStatePreset name="noActivity" size="spot" />,
     children,
     isShowSummary = false,
     isNavigable = false,

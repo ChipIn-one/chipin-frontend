@@ -15,8 +15,8 @@ vi.mock('hooks/useSelfUser', () => ({
     useSelfUser: () => ({ id: 'me' }),
 }));
 
-vi.mock('basics/empty-states', () => ({
-    NoActivityEmptyState: () => null,
+vi.mock('components/empty-state-preset', () => ({
+    EmptyStatePreset: () => null,
 }));
 
 vi.mock('../activity-event', () => ({
