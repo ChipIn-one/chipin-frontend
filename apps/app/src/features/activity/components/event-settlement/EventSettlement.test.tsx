@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
+import { type Money, moneyInputText } from 'shared/money';
 import { domainSettlementEvent } from 'test/activityFixtures';
 
 import { EventSettlement } from './EventSettlement';
@@ -18,13 +19,15 @@ vi.mock('basics', importOriginal =>
             tokenCode,
             type,
             value,
+            money,
         }: {
             tokenCode?: string;
             type?: string;
-            value: number;
+            value?: number;
+            money?: Money;
         }) => (
             <span data-testid="settlement-full-amount" data-type={type}>
-                {value} {tokenCode}
+                {money ? moneyInputText(money) : value} {tokenCode}
             </span>
         ),
         RelativeTime: () => <time data-testid="relative-time" />,

@@ -1,58 +1,15 @@
-// String-based decimal rounding and percent display formatting.
-// Adapted from syllik/Zero-Touch-DCA src/lib/format/round-decimal.ts and display.ts
+// Percent display formatting on the string-based decimal engine of `shared/money`.
+// Adapted from syllik/Zero-Touch-DCA src/lib/format/display.ts
 // (proprietary; owner-authorized cross-project reuse, 2026-11-02).
 
-export interface RoundedDecimal {
-    negative: boolean;
-    integer: string;
-    fraction: string;
-}
+import { PLAIN_DECIMAL, roundDecimalHalfUp, type RoundedDecimal } from 'shared/money';
 
-const PLAIN_DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
-const PLAIN_DECIMAL_RESULT = /^-?\d+(\.\d+)?$/;
+export type { RoundedDecimal } from 'shared/money';
+export { roundDecimalHalfUp } from 'shared/money';
+
 const PERCENT_DISPLAY_PLACES = 2;
 const PERCENT_ESCALATED_PLACES = 4;
 const BELOW_DISPLAY_STEP = '< 0.01';
-
-/**
- * Rounds a plain decimal string half away from zero to `places` (≥ 0) fractional
- * digits, working on the digit string so no precision is lost and a carry can
- * cross the point (`9.995` at 2 → `10.00`). `fraction` always has exactly
- * `places` digits, `integer` has no leading zeros (except a single `0`), and a
- * result whose digits are all zero is never negative. Returns `null` for
- * anything that is not a plain decimal (exponents, separators, whitespace, bare
- * points, `+`) or when `places` is not a non-negative integer.
- */
-export const roundDecimalHalfUp = (raw: string, places: number): RoundedDecimal | null => {
-    if (!Number.isInteger(places) || places < 0) {
-        return null;
-    }
-
-    const match = PLAIN_DECIMAL.exec(raw);
-
-    if (!match) {
-        return null;
-    }
-
-    const [, sign, integer, fraction = ''] = match;
-    const padded = fraction.padEnd(places + 1, '0');
-    let digits = integer + padded.slice(0, places);
-
-    if (padded.charAt(places) >= '5') {
-        digits = incrementDigits(digits);
-    }
-
-    const cut = digits.length - places;
-    const result: RoundedDecimal = {
-        negative: false,
-        integer: digits.slice(0, cut).replace(/^0+(?=\d)/, ''),
-        fraction: digits.slice(cut),
-    };
-
-    result.negative = sign === '-' && !isZero(result);
-
-    return result;
-};
 
 /**
  * Converts a finite number to a plain decimal string. Exponent forms (float
@@ -67,7 +24,7 @@ export const toPlainDecimal = (value: number): string | null => {
     const plain = String(value);
 
     if (!/[eE]/.test(plain)) {
-        return PLAIN_DECIMAL_RESULT.test(plain) ? plain : null;
+        return PLAIN_DECIMAL.test(plain) ? plain : null;
     }
 
     // eslint-disable-next-line no-restricted-syntax -- not money: percent display
@@ -139,24 +96,6 @@ export const formatPercentDifference = (value: number): string => {
     const display = formatRounded(rounded);
 
     return display === '0' && plain !== '0' ? BELOW_DISPLAY_STEP : display;
-};
-
-const isZero = (rounded: RoundedDecimal): boolean =>
-    /^0+$/.test(rounded.integer + rounded.fraction);
-
-const incrementDigits = (digits: string): string => {
-    let index = digits.length - 1;
-
-    while (index >= 0 && digits[index] === '9') {
-        index -= 1;
-    }
-
-    const incremented =
-        index < 0
-            ? '1'
-            : digits.slice(0, index) + String.fromCharCode(digits.charCodeAt(index) + 1);
-
-    return incremented + '0'.repeat(digits.length - 1 - index);
 };
 
 const trimFractionZeros = (fixed: string): string => {
