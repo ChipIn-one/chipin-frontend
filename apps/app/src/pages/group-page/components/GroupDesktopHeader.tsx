@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Text } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
@@ -5,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
-import { useGroupInvite } from 'hooks/pwaHooks';
 
 import { Avatar, AvatarStack } from 'basics/avatar';
 import { IconButton } from 'basics/buttons';
@@ -15,6 +15,7 @@ import { SettleUpModal } from 'components/modals/settle-up-modal';
 
 import { EditGroupAction } from './EditGroupAction';
 import { GroupActionsMenu } from './GroupActionsMenu';
+import { GroupInviteSheet } from './GroupInviteSheet';
 
 import styles from './GroupDesktopHeader.module.css';
 
@@ -38,11 +39,8 @@ interface Props {
  */
 const GroupDesktopHeader = ({ group, isOneMember = false, isDesktop = false }: Props) => {
     const { t } = useTranslation(['group', 'common', 'dashboard']);
-    const invite = useGroupInvite(group);
+    const [isInviteOpen, setIsInviteOpen] = useState(false);
     const members = group.members.map(member => member.user);
-
-    const onInvitePeople = (): Promise<void> =>
-        invite.isNativeShareSupported ? invite.onShare() : invite.onCopyLink();
 
     return (
         <div className={styles.root}>
@@ -73,11 +71,16 @@ const GroupDesktopHeader = ({ group, isOneMember = false, isDesktop = false }: P
                     <>
                         <IconButton
                             aria-label={t('common:buttons.invitePeople')}
-                            onClick={() => void onInvitePeople()}
+                            onClick={() => setIsInviteOpen(true)}
                         >
                             <UserPlusIcon />
                         </IconButton>
                         <EditGroupAction group={group} variant="ghost" />
+                        <GroupInviteSheet
+                            group={group}
+                            open={isInviteOpen}
+                            onOpenChange={setIsInviteOpen}
+                        />
                     </>
                 )}
             </Flex>

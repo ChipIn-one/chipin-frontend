@@ -29,7 +29,7 @@ const FriendsPage = () => {
 
     return (
         <Container size="4" pb="6">
-            <FriendsTopBar />
+            <FriendsTopBar isFriendsEmpty={isEmptyFriends} />
             <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
                 <InternalPageColumnsFromSm
                     sidePanel={

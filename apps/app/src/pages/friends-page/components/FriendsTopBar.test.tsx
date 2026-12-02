@@ -29,14 +29,10 @@ vi.mock('hooks/pwaHooks', () => ({
     useFriendInvite: () => ({
         inviteLink: 'https://chipin.one/friends/join/friend-token',
         isNativeShareSupported: mocks.isNativeShareSupported,
-        isShareDone: false,
+        copyError: null,
         isCopied: false,
-        qr: {
-            title: 'friends:invite.qrTitle',
-            accessibleDescription: 'friends:invite.qrDescription',
-            description: 'friends:invite.qrJoinDescription',
-            subtitle: 'friends:invite.showQRSubtitle',
-        },
+        qr: { caption: 'friends:invite.qrCaption' },
+        shareContent: { title: 'friends:invite.shareTitle', text: 'friends:invite.shareText' },
         onShare: mocks.onShare,
         onCopyLink: mocks.onCopyLink,
     }),
@@ -96,4 +92,15 @@ test('#1015 the title is the large TopBar heading', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1, name: 'friends:title' })).toBeTruthy();
+});
+
+test('DSH-025 while the friends list is empty there is no Add friend: the invite card is the one entry', () => {
+    render(
+        <Theme>
+            <FriendsTopBar isFriendsEmpty />
+        </Theme>,
+    );
+
+    expect(screen.queryByRole('button', { name: 'common:buttons.addFriend' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'friends:title' })).toBeTruthy();
 });

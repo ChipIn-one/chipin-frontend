@@ -1,6 +1,6 @@
 import { AlertDialog, Theme } from '@radix-ui/themes';
 import { onlineManager } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
@@ -21,24 +21,18 @@ const translations: Record<string, string> = {
     'common:buttons.kickMember': 'Kick member',
     'common:buttons.leaveGroup': 'Leave group',
     'common:buttons.removeGroup': 'Remove group',
-    'common:copy.copied': 'Copied',
-    'common:copy.shared': 'Shared',
     'common:outbox.onlineRequired': 'An internet connection is required',
     'group:page.membersTab.you': 'You',
-    'group:page.settings.copyLinkTitle': 'Copy invite link',
     'group:page.settings.inviteSection': 'INVITE',
     'group:page.settings.kickMemberLabel': 'Kick {{name}}',
     'group:page.settings.membersSection': 'MEMBERS',
     'group:page.settings.settingsSection': 'SETTINGS',
-    'group:page.settings.showQRSubtitle': 'Scan to join the group',
-    'group:page.settings.showQRTitle': 'Show QR code',
     'group:page.settings.simplifyDebtsOwnerOnly': 'Only the group owner can change this setting.',
     'group:page.settings.simplifyDebtsSubtitle': 'Minimize the number of transactions',
     'group:page.settings.simplifyDebtsTitle': 'Simplify group debts',
     'group:page.settings.simplifyDebtsUnsupported':
         'Debt simplification is unavailable for this group.',
     'group:page.settings.simplifyDebtsUpdating': 'Updating debt simplification...',
-    'group:page.shareWarning': 'Share the invite link only with trusted people.',
     'toasts:common.requestFailed': 'Request failed',
     'toasts:group.updateError': 'Could not update the group.',
 };
@@ -60,17 +54,17 @@ vi.mock('hooks/pwaHooks', () => ({
     useGroupInvite: () => ({
         inviteLink: 'https://chipin.example/invite-token',
         isNativeShareSupported: false,
-        isShareDone: false,
+        copyError: null,
         isCopied: false,
-        qr: {
-            title: 'group:qr.title',
-            accessibleDescription: 'group:qr.description',
-            description: 'group:qr.joinDescription',
-            subtitle: 'group:page.settings.showQRSubtitle',
-        },
+        qr: { caption: 'group:inviteSheet.qrCaption' },
+        shareContent: { title: 'group:qr.shareTitle', text: 'group:qr.shareText' },
         onShare: () => Promise.resolve(),
         onCopyLink: () => Promise.resolve(),
     }),
+}));
+
+vi.mock('components/OfflineQRCode', () => ({
+    OfflineQRCode: () => <div data-testid="qr-code" />,
 }));
 
 const KICK_DIALOG_DESCRIPTION = 'Kick dialog';
@@ -282,12 +276,19 @@ test('shows one localized toast and keeps the confirmed value after update failu
     );
 });
 
-test('keeps supported invite actions and hides the unfinished add people control', () => {
-    render(<GroupSettingsTab group={toTestGroup(group)} />);
+test('DSH-025 one Invite people row opens the InviteSheet; no copy or QR rows; no add people control', async () => {
+    const user = userEvent.setup();
+    render(<GroupSettingsTab group={toTestGroup(group)} />, { wrapper: Theme });
 
-    expect(screen.getByRole('button', { name: /Copy invite link/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Show QR code/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Copy invite link/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Show QR code/ })).toBeNull();
     expect(screen.queryByText('Add people')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Invite people' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'inviteSheet.title' });
+    expect(within(dialog).getByRole('button', { name: 'inviteSheet.copy' })).toBeTruthy();
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
 });
 
 test('GRP-050 shows the delete group action for the owner', () => {

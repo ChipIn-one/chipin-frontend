@@ -37,6 +37,7 @@ states, accessibility and i18n, example.
 - [OnboardingCard](components/onboarding-card.md) (dashboard, group, friends)
 - [DashboardOnboarding](components/dashboard-onboarding.md) (with `EmptyDashboardScene`)
 - [GroupNextStep](components/group-next-step.md) (page-local, with `EmptyGroupScene`)
+- [InviteSheet](components/invite-sheet.md) (with the page-local `GroupInviteSheet`)
 - [InAppBrowserNotice](components/in-app-browser-notice.md) (with `InAppBrowserActions`)
 - [EarlySupporterHero](components/early-supporter.md) (with `EarlySupporterTile`)
 - [Button, IconButton and Fab](components/button.md)
@@ -148,9 +149,9 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `LandingNav`, `LandingMobileMenu`                                                                   | `components/header/LandingNav`, `components/header/LandingMobileMenu`            | Public header navigation, desktop and mobile                                                                                 |
 | `GroupRow`, `MemberRow`, `FriendRow`, `ExpenseRow`, `SettlementRow`, `OwnDebtAmount`                | `components/list-rows`                                                           | Row recipes on `ListRow`; debt colours only for the viewer's own debts ([card](components/list-rows.md))                     |
 | `InternalPageLayout`, `InternalPageColumns`, `InternalPageColumnsFromSm`                            | `components/internal-page-layout`                                                | Signed-in page shell (Sidebar, TabBar, their clearance); main + side columns                                                 |
-| `InviteActionRows`, `InviteQRModal`                                                                 | `components/invite`                                                              | Invite actions (share/copy link, QR); modal with the invite QR                                                               |
+| `InviteSheet`                                                                                       | `components/invite`                                                              | The one invite sheet / 480 dialog: link + Copy, Share, QR in place, trust line ([card](components/invite-sheet.md))          |
 | `InviteJoinConfirmation`                                                                            | `components/invite/InviteJoinConfirmation`                                       | Confirm or cancel joining a group or friend from an invite                                                                   |
-| `InviteOnboarding`                                                                                  | `components/invite-onboarding`                                                   | Friends first run on `OnboardingCard` `friends`: Invite friends, then Copy invite link and Show QR code                      |
+| `InviteOnboarding`                                                                                  | `components/invite-onboarding`                                                   | Friends first run on `OnboardingCard` `friends`: Invite friends opens the `InviteSheet`                                      |
 | `EmptyScene`, `ErrorScene`                                                                          | `components/illustrations`                                                       | #763 Empty (3-cast) and Error (2-cast) scenes, svgr files on roles; `plain` picks the bar-less spot                          |
 | `OnboardingCard`                                                                                    | `components/onboarding-card`                                                     | First-run card: art, eyebrow, title, body, tagline, note, pinned actions ([card](components/onboarding-card.md))             |
 | `ModeLogotype`                                                                                      | `components/mode-logotype`                                                       | Logo lockup with the group/solo mode badge ([card](components/mode-logotype.md))                                             |
@@ -169,8 +170,8 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 
 Import from `components/modals`. The overlays themselves are `basics/overlays`
 ([card](components/overlays.md)). Adapters: `BaseAlertDialog` (a `ConfirmSheet` with the older
-props), `BaseModal` with `OverlayBody` and `OverlayFooter` (a `Dialog`, only for `InviteQRModal`
-until #1036); `ModalRouter` (a multi-step `Sheet`). Ready modals:
+props), `BaseModal` with `OverlayBody` and `OverlayFooter` (a `Dialog`; no caller since #1036 removed
+`InviteQRModal`); `ModalRouter` (a multi-step `Sheet`). Ready modals:
 `AuthModal`, `CreateUpdateGroupModal`, `EarlySupporterPromoModal`, `SettleUpModal`,
 `UserAvatarModal`. `SignInEntry` (sign-in button that opens `AuthModal`) is imported from
 `components/modals/auth-modal`. Ready confirmations: `KickGroupMemberAlertDialog`, `LeaveGroupAlertDialog`,

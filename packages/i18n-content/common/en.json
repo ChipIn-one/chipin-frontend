@@ -15,7 +15,6 @@
         "removeGroup": "Remove group",
         "leaveGroup": "Leave group",
         "kickMember": "Kick",
-        "showQRCode": "Show QR code",
         "addFriend": "Add friend",
         "signOut": "Sign Out",
         "installApp": "Install app",
@@ -153,8 +152,7 @@
     },
     "copy": {
         "copy": "Copy {{what}}",
-        "copied": "Copied!",
-        "shared": "Shared!"
+        "copied": "Copied!"
     },
     "copyTargets": {
         "inviteLink": "invite link"

@@ -5,11 +5,3 @@
     height: auto;
     margin: 0 auto;
 }
-
-.shareDivider::before,
-.shareDivider::after {
-    content: '';
-    flex: 1;
-    height: 1px;
-    background: var(--cp-border-translucent);
-}

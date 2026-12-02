@@ -36,9 +36,9 @@ and `OnboardingCard.module.css`.
 
 ## States
 
-- `dashboard` and `group`: hero 280 x 210 (up to 360 x 270 from lg), title-2 (title-1 from lg).
-  Below lg the actions stay pinned 16 above the tab bar, over the bottom safe area, while the card
-  is taller than the screen; from lg they sit in one row under the text.
+- `dashboard` and `group`: hero 280 x 210 (up to 360 x 270 from `md`), title-2 (title-1 from `md`).
+  Below `md` the actions stay pinned 16 above the tab bar, over the bottom safe area, while the card
+  is taller than the screen; from `md` they sit in one row under the text.
 - `friends`: a card surface, art 240 x 180, title-3, body-sm; nothing pinned (the share rows
   follow under it).
 - Disabled actions are the caller's (for example Invite a friend without an invite token).

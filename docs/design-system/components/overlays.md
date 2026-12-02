@@ -15,7 +15,7 @@ popover); it follows the `sm` media query.
 The app's overlays use them (phase B of #1010): Add expense and New / Edit group are
 FullScreenTasks, Settle up (`ModalRouter` for a group), the avatar upload, sign-in, the promo and
 the outbox are Sheets, and `BaseAlertDialog` (`components/modals`) is an adapter over
-`ConfirmSheet`. `BaseModal` is an adapter over `Dialog` kept only for `InviteQRModal` until #1036.
+`ConfirmSheet`. `BaseModal` is an adapter over `Dialog` with no caller left since #1036 removed `InviteQRModal`.
 
 ## Purpose
 

@@ -2,7 +2,7 @@
  * OnboardingCard (#1016; board e1016-Onboarding-Phone). Roles and type only, no new values.
  * A centred column never wider than a phone layout: art, eyebrow, title, body, tagline, note, then
  * the actions at full width. On a phone the dashboard and group actions stay 16 above the tab bar
- * (over the safe area); from lg they sit inline in a row under the text.
+ * (over the safe area); from `md` they sit inline in a row under the text.
  */
 .root {
     display: flex;
