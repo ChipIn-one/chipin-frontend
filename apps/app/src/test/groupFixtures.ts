@@ -6,6 +6,7 @@ import type { Group as LegacyGroup, GroupUser as LegacyGroupUser } from 'api/chi
 import type { Balance } from 'entities/balance';
 import { legacyActivityPreview, legacyBalanceFromEntry } from 'entities/balance';
 import type { Group, GroupMember } from 'entities/groups';
+import { toGroupType } from 'entities/groups';
 
 export const groupUser = (id: string, displayName = `User ${id}`): LegacyGroupUser => ({
     id,
@@ -68,6 +69,7 @@ export const toTestGroup = (group: LegacyGroup): Group => ({
     createdAt: group.createdAt,
     updatedAt: group.updatedAt,
     coverUrl: group.coverUrl,
+    type: toGroupType(group.type),
     simplifyDebts: group.simplifyDebts,
     role: group.role,
     status: group.status,

@@ -6,6 +6,7 @@ import type { components } from 'shared/api/generated/schema';
 import type { CurrencyCode, InvalidItem } from 'shared/money';
 import { currencyCode, mapItems, moneyFromWire, MoneyWireError } from 'shared/money';
 
+import { toGroupType } from './groupType';
 import type { Group, GroupMember, GroupsListPage, GroupUser } from './types';
 
 type GroupResponse = components['schemas']['GroupResponse'];
@@ -69,6 +70,8 @@ export const toGroup = (response: GroupResponse): Group => ({
     createdAt: response.createdAt,
     updatedAt: response.updatedAt,
     coverUrl: response.coverUrl ?? null,
+    // GRP-006: missing or unknown reads as OTHER.
+    type: toGroupType(response.type),
     simplifyDebts: response.simplifyDebts,
     role: response.role,
     status: response.status,

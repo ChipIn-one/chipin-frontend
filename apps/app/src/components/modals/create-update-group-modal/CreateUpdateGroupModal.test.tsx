@@ -13,6 +13,8 @@ import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
+import { defaultGroupCover } from 'components/group-type-picker';
+
 import { CreateUpdateGroupModal } from './CreateUpdateGroupModal';
 
 vi.mock('react-i18next', () => ({
@@ -20,6 +22,12 @@ vi.mock('react-i18next', () => ({
         t: (key: string, options?: { progress?: number }) =>
             options?.progress === undefined ? key : `${key}:${options.progress}`,
     }),
+}));
+
+// The type to default cover hook (#1067): no covers yet (#1060); a test may give one.
+vi.mock('components/group-type-picker', async importOriginal => ({
+    ...(await importOriginal<typeof import('components/group-type-picker')>()),
+    defaultGroupCover: vi.fn(() => undefined),
 }));
 
 vi.mock('helpers/toast', () => ({
@@ -49,6 +57,7 @@ const group = {
     createdAt: 1,
     updatedAt: 1,
     coverUrl: 'https://cdn.example.com/original.webp',
+    type: 'TRIP',
     simplifyDebts: true,
     role: 'OWNER',
     status: 'ACTIVE',
@@ -109,6 +118,7 @@ beforeEach(() => {
     createGroup.mockReset();
     updateGroup.mockReset();
     uploadGroupCover.mockReset();
+    vi.mocked(defaultGroupCover).mockImplementation(() => undefined);
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
     mountAsUserClient();
     server.use(
@@ -154,7 +164,7 @@ test('#1010 opens New group titled, with the close control and one primary, no C
     });
 });
 
-test('#1009 New group starts with the empty PhotoField above the name, no preview', () => {
+test('#1009 #1067 New group starts with the empty PhotoField below the name (board 2 b), no preview', () => {
     const interaction = userEvent.setup();
 
     renderModal('create');
@@ -166,9 +176,9 @@ test('#1009 New group starts with the empty PhotoField above the name, no previe
         expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
         expect(screen.getByText('modal.cover.label')).toBeTruthy();
         expect(coverPicker.getAttribute('accept')).toBe(IMAGE_FILE_ACCEPT);
-        // The cover field is its own field at the top of the form, not inside the name field.
+        // The cover field is its own field below the name (board 2 b), not inside the name field.
         expect(
-            coverPicker.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_FOLLOWING,
+            coverPicker.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_PRECEDING,
         ).not.toBe(0);
         expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
     });
@@ -271,7 +281,7 @@ test('GRP-002: creates a group with a 100-character name', () => {
         })
         .then(() =>
             waitFor(() => {
-                expect(createGroup).toHaveBeenCalledWith({ name: longName });
+                expect(createGroup).toHaveBeenCalledWith({ name: longName, type: 'OTHER' });
             }),
         );
 });
@@ -487,7 +497,7 @@ test('creates a group before uploading the selected cover and closes after both 
         })
         .then(() =>
             waitFor(() => {
-                expect(createGroup).toHaveBeenCalledWith({ name: 'New Trip' });
+                expect(createGroup).toHaveBeenCalledWith({ name: 'New Trip', type: 'OTHER' });
             }),
         )
         .then(() => {
@@ -1125,4 +1135,210 @@ test('AUTH-080 defaultOpen opens New group without a trigger; the close control 
     await waitFor(() => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
+});
+
+const DEFAULT_COUPLE_COVER = 'https://app.example.com/covers/couple.webp';
+const TYPE_LABEL = 'modal.type.label';
+const EDIT_TYPE_LABEL = 'modal.type.editLabel';
+const TYPE_NAMES = [
+    'types.trip',
+    'types.flatmates',
+    'types.couple',
+    'types.event',
+    'types.teams',
+    'types.other',
+];
+
+test('GRP-006 New group shows the six type chips above the name, none picked', async () => {
+    const user = userEvent.setup();
+    renderModal('create');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    const types = screen.getByRole('radiogroup', { name: TYPE_LABEL });
+    const chips = screen.getAllByRole('radio');
+    const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+
+    expect(chips.map(chip => chip.textContent)).toEqual(TYPE_NAMES);
+    expect(chips.every(chip => chip.getAttribute('aria-checked') === 'false')).toBe(true);
+    expect(types.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    // No pick: the generic name hint and no default cover asked for.
+    expect(nameInput.getAttribute('placeholder')).toBe('modal.fields.namePlaceholder');
+    expect(defaultGroupCover).not.toHaveBeenCalled();
+});
+
+test('GRP-006 a group created without a type pick is sent as OTHER', async () => {
+    const user = userEvent.setup();
+    createGroup.mockResolvedValue({ ...group, type: 'OTHER' });
+    renderModal('create');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Flat');
+    await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+    await waitFor(() => {
+        expect(createGroup).toHaveBeenCalledWith({ name: 'Flat', type: 'OTHER' });
+    });
+});
+
+test('GRP-006 picking a type sets the name hint and asks for its default cover; the typed name is kept', async () => {
+    const user = userEvent.setup();
+    createGroup.mockResolvedValue({ ...group, type: 'COUPLE' });
+    renderModal('create');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+
+    await user.click(screen.getByRole('radio', { name: 'types.trip' }));
+    expect(nameInput.getAttribute('placeholder')).toBe('modal.type.hints.trip');
+    expect(defaultGroupCover).toHaveBeenLastCalledWith('TRIP');
+
+    await user.type(nameInput, 'Us');
+    await user.click(screen.getByRole('radio', { name: 'types.couple' }));
+
+    expect(nameInput).toHaveProperty('value', 'Us');
+    expect(nameInput.getAttribute('placeholder')).toBe('modal.type.hints.couple');
+    expect(defaultGroupCover).toHaveBeenLastCalledWith('COUPLE');
+    expect(screen.getByRole('radio', { name: 'types.couple' }).getAttribute('aria-checked')).toBe(
+        'true',
+    );
+    expect(screen.getByRole('radio', { name: 'types.trip' }).getAttribute('aria-checked')).toBe(
+        'false',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+    await waitFor(() => {
+        expect(createGroup).toHaveBeenCalledWith({ name: 'Us', type: 'COUPLE' });
+    });
+});
+
+test('GRP-006 a type pick alone makes New group ask to discard', async () => {
+    const user = userEvent.setup();
+    renderModal('create');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    await user.click(screen.getByRole('radio', { name: 'types.event' }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+    expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
+});
+
+test('GRP-006 the default cover of the picked type shows until a cover file is picked', async () => {
+    const user = userEvent.setup();
+    const file = new File(['cover'], 'cover.png', { type: 'image/png' });
+
+    vi.mocked(defaultGroupCover).mockImplementation(type =>
+        type === 'COUPLE' ? DEFAULT_COUPLE_COVER : undefined,
+    );
+    renderModal('create');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    await user.click(screen.getByRole('radio', { name: 'types.couple' }));
+    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
+    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
+        'src',
+        DEFAULT_COUPLE_COVER,
+    );
+    // A default cover is not a picked file: nothing to remove.
+    expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
+
+    await user.upload(coverInput(), file);
+    await user.click(screen.getByRole('radio', { name: 'types.trip' }));
+    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
+    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
+        'src',
+        'blob:group-cover-preview',
+    );
+});
+
+test('GRP-025 Edit group opens with the group type picked and sends a changed type', async () => {
+    const user = userEvent.setup();
+    updateGroup.mockResolvedValue({ ...group, type: 'EVENT' });
+    renderModal('update');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    expect(screen.getByRole('radiogroup', { name: EDIT_TYPE_LABEL })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'types.trip' }).getAttribute('aria-checked')).toBe(
+        'true',
+    );
+
+    await user.click(screen.getByRole('radio', { name: 'types.event' }));
+    await user.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+
+    await waitFor(() => {
+        expect(updateGroup).toHaveBeenCalledWith(group.id, {
+            name: group.name,
+            description: group.description,
+            type: 'EVENT',
+        });
+    });
+    expect(uploadGroupCover).not.toHaveBeenCalled();
+});
+
+test('GRP-025 Edit group: a type change is unsaved input; picking the opened type back is not', async () => {
+    const user = userEvent.setup();
+    renderModal('update');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    await user.click(screen.getByRole('radio', { name: 'types.teams' }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+    expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'buttons.cancel' }));
+
+    await user.click(screen.getByRole('radio', { name: 'types.trip' }));
+    await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('GRP-025 Edit group keeps the type unsent when unchanged (an unknown server type stays as stored)', async () => {
+    const user = userEvent.setup();
+    updateGroup.mockResolvedValue({ ...group, name: 'Renamed' });
+    renderModal('update');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Renamed');
+    await user.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+
+    await waitFor(() => {
+        expect(updateGroup).toHaveBeenCalledWith(group.id, {
+            name: 'Renamed',
+            description: group.description,
+        });
+    });
+});
+
+test('GRP-025 Edit group: an uploaded cover is kept on a type change; no cover takes the type default', async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(defaultGroupCover).mockImplementation(type =>
+        type === 'COUPLE' ? DEFAULT_COUPLE_COVER : undefined,
+    );
+    renderModal('update');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await user.click(screen.getByRole('radio', { name: 'types.couple' }));
+
+    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
+    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
+        'src',
+        group.coverUrl,
+    );
+});
+
+test('GRP-025 Edit group without an uploaded cover shows the picked type default cover', async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(defaultGroupCover).mockImplementation(type =>
+        type === 'COUPLE' ? DEFAULT_COUPLE_COVER : undefined,
+    );
+    renderModal('update', { ...group, coverUrl: null });
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
+
+    await user.click(screen.getByRole('radio', { name: 'types.couple' }));
+    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
+    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
+        'src',
+        DEFAULT_COUPLE_COVER,
+    );
 });

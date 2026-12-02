@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
-import type { Group } from 'entities/groups';
+import type { Group, GroupType } from 'entities/groups';
 import { toast } from 'helpers/toast';
 import {
     GroupWriteRefusedError,
@@ -13,6 +13,7 @@ import {
 
 import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
+import { defaultGroupCover, GroupTypePicker } from 'components/group-type-picker';
 
 import { useGroupCoverDraft } from '../../internal';
 import { GroupCoverField } from '../group-cover-field';
@@ -22,7 +23,10 @@ interface Props {
     /** The group being edited. */
     group: Group;
     onClose: () => void;
-    /** Unsaved input (#1010): a field differs from the opened group or a cover is picked. */
+    /**
+     * Unsaved input (#1010): a field or the type differs from the opened group, or a cover is
+     * picked.
+     */
     onDirtyChange: (isDirty: boolean) => void;
 }
 
@@ -31,6 +35,8 @@ interface SavedUpdate {
     group: Group;
     name: string;
     description: string;
+    /** The type that update sent; `undefined` when it kept the stored one. */
+    type: GroupType | undefined;
 }
 
 const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) => {
@@ -40,6 +46,10 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
     const isSaving = isUpdatingGroup || isUploadingCover;
     const [inputName, setInputName] = useState(editedGroup.name);
     const [inputDescription, setInputDescription] = useState(editedGroup.description ?? '');
+    // GRP-025: editable like the name; it never changes past expenses or balances.
+    const [inputType, setInputType] = useState<GroupType>(editedGroup.type);
+    // Sent only when changed: a type this app reads as OTHER (a newer server type) is kept.
+    const changedType = inputType === editedGroup.type ? undefined : inputType;
     // Kept after the details were saved but the cover upload failed: Try again uploads only.
     const [savedUpdate, setSavedUpdate] = useState<SavedUpdate>();
     // The picked file a Try again uploaded while the details differed from the saved update: the
@@ -58,6 +68,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
     const isDirty =
         inputName !== editedGroup.name ||
         inputDescription !== (editedGroup.description ?? '') ||
+        changedType !== undefined ||
         selectedCoverFile !== undefined;
 
     useEffect(() => {
@@ -107,12 +118,14 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
             groupId: editedGroup.id,
             groupName: normalizedGroupName,
             groupDescription: normalizedDescription,
+            ...(changedType !== undefined && { groupType: changedType }),
         })
             .then(savedGroup => {
                 setSavedUpdate({
                     group: savedGroup,
                     name: normalizedGroupName,
                     description: normalizedDescription,
+                    type: changedType,
                 });
                 return savedGroup;
             })
@@ -138,7 +151,8 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
 
         const isSavedUpdateCurrent =
             savedUpdate.name === inputName.trim() &&
-            savedUpdate.description === inputDescription.trim();
+            savedUpdate.description === inputDescription.trim() &&
+            savedUpdate.type === changedType;
         const retriedCoverFile = selectedCoverFile;
 
         uploadSelectedCover(savedUpdate.group).then(
@@ -156,7 +170,8 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
         );
     };
 
-    const coverUrl = coverPreviewUrl ?? editedGroup.coverUrl;
+    // The type's default cover only while the group has no uploaded cover and no file is picked.
+    const coverUrl = coverPreviewUrl ?? editedGroup.coverUrl ?? defaultGroupCover(inputType);
 
     return (
         <>
@@ -185,6 +200,14 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                         name={inputName}
                         onDescriptionChange={setInputDescription}
                         onNameChange={setInputName}
+                    />
+
+                    {/* Board 2 d: the type below the name (#1067). */}
+                    <GroupTypePicker
+                        label={t('modal.type.editLabel')}
+                        value={inputType}
+                        disabled={isSaving}
+                        onValueChange={setInputType}
                     />
                 </Flex>
             </OverlayScroll>

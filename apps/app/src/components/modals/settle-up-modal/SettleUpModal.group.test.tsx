@@ -118,6 +118,7 @@ const group: Group = {
     updatedAt: 1,
     coverUrl: 'https://cdn.example.com/group.webp',
     simplifyDebts: true,
+    type: 'OTHER',
     role: 'OWNER',
     status: 'ACTIVE',
     lastUsedCurrency: null,

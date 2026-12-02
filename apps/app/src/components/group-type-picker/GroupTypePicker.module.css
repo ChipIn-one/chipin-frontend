@@ -1,0 +1,100 @@
+/*
+ * GroupTypePicker (#1067, boards 2 b, b2, d): the FilterChip look (36 pill in a 44 hit, #1013)
+ * with a 16 icon before the label, as single-select radio chips. Unpicked is the secondary fill
+ * with the default border; picked is accent (L9: accent marks selection), keyed on Radix
+ * `data-state`.
+ */
+.field {
+    display: flex;
+    flex-direction: column;
+    /* The Field family gap (6) */
+    gap: calc(var(--cp-space-1) + var(--cp-space-1) / 2);
+    min-width: 0;
+}
+
+.label {
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+.chip {
+    appearance: none;
+    box-sizing: border-box;
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: calc(var(--cp-space-1) + var(--cp-space-1) / 2);
+    height: var(--cp-control-height-sm);
+    margin: 0;
+    /* 14: the FilterChip side padding */
+    padding: 0 calc(var(--cp-space-3) + var(--cp-space-1) / 2);
+    border: 1px solid var(--cp-border-default);
+    border-radius: var(--cp-radius-pill);
+    background-color: var(--cp-fill-secondary);
+    color: var(--cp-text-primary);
+    font: var(--cp-type-label);
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color var(--cp-duration-fast) var(--cp-easing-standard),
+        border-color var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+/* The 44 hit: 4 above and below the 36 pill. */
+.chip::after {
+    content: '';
+    position: absolute;
+    inset: calc((var(--cp-control-height-sm) - var(--cp-touch-target)) / 2) 0;
+}
+
+.icon {
+    flex: none;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+.chip[data-state='on'] {
+    border-color: var(--cp-accent-border);
+    background-color: var(--cp-accent-surface);
+    color: var(--cp-accent-text);
+}
+
+@media (hover: hover) {
+    .chip:hover:not(:disabled) {
+        border-color: var(--cp-border-strong);
+        background-color: var(--cp-fill-secondary-hover);
+    }
+
+    .chip[data-state='on']:hover:not(:disabled) {
+        border-color: var(--cp-accent-border);
+        background-color: var(--cp-accent-surface-strong);
+    }
+}
+
+.chip:active:not(:disabled) {
+    background-color: var(--cp-fill-secondary-pressed);
+}
+
+.chip[data-state='on']:active:not(:disabled) {
+    background-color: var(--cp-accent-surface-strong);
+}
+
+/* Focus (T9): 2px ring, 2px offset */
+.chip:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.chip:disabled {
+    cursor: default;
+    opacity: var(--cp-opacity-disabled);
+}
