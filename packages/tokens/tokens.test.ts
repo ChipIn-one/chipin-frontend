@@ -74,6 +74,7 @@ const DARK_OVERRIDES = [
     '--cp-accent-solid',
     '--cp-accent-solid-hover',
     '--cp-accent-solid-pressed',
+    '--cp-accent-on-solid',
     '--cp-status-danger-solid',
     '--cp-status-danger-solid-hover',
     '--cp-status-danger-solid-pressed',
@@ -89,6 +90,11 @@ const DARK_OVERRIDES = [
     '--cp-status-warning-badge-text',
     '--cp-status-info-badge-text',
     ...AVATAR_COLORS.map(color => `--cp-avatar-${color}-text`),
+    // #1059: the mascot art keeps its daylight look in dark.
+    '--cp-illus-line',
+    '--cp-illus-face',
+    '--cp-illus-friend',
+    '--cp-illus-tongue',
 ];
 const HEX_LITERAL = /^#[0-9a-f]{6}$/i;
 const COLOR_LITERAL = /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklch|oklab|color)\(/i;
@@ -99,16 +105,22 @@ const NON_COLOR =
     /^--cp-(?:(?:space|radius|font|line-height|type|width|icon|shadow|elevation|z|duration|easing|opacity)-|gutter$|touch-target$|(?:control|row|bar)-height|fab-size$|grabber-(?:width|height)$|focus-ring-(?:width|offset|offset-inset)$)/;
 // The component block holds only these tokens (one component each); the roles block none.
 const COMPONENT_TOKEN =
-    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|nav-surface$|avatar-placeholder-)/;
+    /^--cp-(?:invite-glow$|subevents-divider$|nav-highlight|nav-surface$|avatar-placeholder-|illus-)/;
 // A step Radix lacks: a scale step (#1034) or another `--cp-*` token (#1092) darkened with black.
 // Opaque steps only: resolveColor does not mix alpha steps (premultiplied).
 const MIX_STEP = /^color-mix\(in srgb, var\((--(?:cp-[a-z0-9-]+|([a-z]+)-\d+))\), black (\d+)%\)$/;
 // A muted step (#1092): an opaque step at P% (1-99) mixed with olive-11 (its scale is the role's).
 const MIX_TWO = /^color-mix\(in srgb, var\((--([a-z]+)-\d+)\) ([1-9]\d?)%, var\(--olive-11\)\)$/;
+// A muted step darkened with black (#1151, the dark primary fill); the outer mix may wrap.
+const MIX_MUTED_STEP =
+    /^color-mix\( ?in srgb, (color-mix\(in srgb, var\(--[a-z]+-\d+\) [1-9]\d?%, var\(--olive-11\)\)), black ([1-9]\d?)% ?\)$/;
 // A color role is exactly one scale step, a darkened or muted step, or another `--cp-*` token.
 const COLOR_ROLE_VALUE = /^var\(--(?:cp-[a-z0-9-]+|[a-z]+-a?\d+)\)$/;
 const isColorRoleValue = (value: string): boolean =>
-    COLOR_ROLE_VALUE.test(value) || MIX_STEP.test(value) || MIX_TWO.test(value);
+    COLOR_ROLE_VALUE.test(value) ||
+    MIX_STEP.test(value) ||
+    MIX_TWO.test(value) ||
+    MIX_MUTED_STEP.test(value);
 // The labels on a solid fill are neutral text, not the scale of their role group.
 const ON_SOLID = /-on-solid$/;
 
@@ -299,6 +311,10 @@ const valueScaleStep = (
     const ref = /^var\((--([a-z]+)-a?\d+)\)$/.exec(value) ?? MIX_TWO.exec(value);
     if (ref !== null) {
         return [ref[2] ?? '', ref[1] ?? ''];
+    }
+    const mutedDark = MIX_MUTED_STEP.exec(value);
+    if (mutedDark !== null) {
+        return valueScaleStep(mutedDark[1] ?? '', declarations, seen);
     }
     const mix = MIX_STEP.exec(value);
     if (mix?.[2] === undefined && mix?.[1] !== undefined) {
@@ -1148,6 +1164,16 @@ const parseHex = (hex: string): Rgba => {
 /** A colour token's value in a theme: a step, a darkened step (color-mix) or another token. */
 const resolveColor = (css: string, theme: Theme, value: string): Rgba => {
     const declarations = themeDeclarations(css, theme);
+    // A literal exception, e.g. the media white that labels the dark primary (#1151).
+    if (HEX_LITERAL.test(value)) {
+        return parseHex(value);
+    }
+    const mutedDark = MIX_MUTED_STEP.exec(value);
+    if (mutedDark !== null) {
+        const [red, green, blue, alpha] = resolveColor(css, theme, mutedDark[1] ?? '');
+        const keep = 1 - Number(mutedDark[2]) / 100;
+        return [red * keep, green * keep, blue * keep, alpha];
+    }
     const mix = MIX_STEP.exec(value);
     if (mix !== null) {
         const [red, green, blue, alpha] = resolveColor(css, theme, `var(${mix[1] ?? ''})`);
@@ -1239,6 +1265,28 @@ describe('5. contrast of the #1034 roles (light and dark, on page and card)', ()
             min: TEXT,
         }));
         expect(failures(TOKENS_CSS, pairs)).toEqual([]);
+    });
+
+    test('#1151 primary fill: 3:1 on page and card in every state; dark label white, light label text-inverse', () => {
+        const pairs = ['', '-hover', '-pressed'].map(state => ({
+            fg: `--cp-accent-solid${state}`,
+            min: BOUNDARY,
+        }));
+        expect(failures(TOKENS_CSS, pairs)).toEqual([]);
+        expect(darkDeclarations(TOKENS_CSS).get('--cp-accent-on-solid')).toBe('var(--cp-media-on)');
+        expect(mainDeclarations(TOKENS_CSS).get('--cp-accent-on-solid')).toBe(
+            'var(--cp-text-inverse)',
+        );
+    });
+
+    test('negative #1151: the old dark label on the new dark fill fails 4.5:1', () => {
+        const css = TOKENS_CSS.replace(
+            '--cp-accent-on-solid: var(--cp-media-on);',
+            '--cp-accent-on-solid: var(--cp-text-inverse);',
+        );
+        expect(css).not.toBe(TOKENS_CSS);
+        const pairs = [{ fg: '--cp-accent-on-solid', on: ['--cp-accent-solid'], min: TEXT }];
+        expect(failures(css, pairs).filter(failure => failure.startsWith('dark'))).toHaveLength(2);
     });
 
     test('T2 destructive: the label passes on the fill, hover and pressed', () => {
@@ -1454,13 +1502,16 @@ describe('5b. #1092 muted palette', () => {
                 '--cp-accent-solid-hover': '#306d3b',
                 '--cp-accent-solid-pressed': '#2a6135',
                 '--cp-accent-text': '#2d6738',
+                '--cp-accent-on-solid': '#fcfdfc',
             },
             dark: {
                 '--cp-debt-owed': '#6bc999',
                 '--cp-debt-owing': '#dfa29d',
-                '--cp-accent-solid': '#5baa69',
-                '--cp-accent-solid-hover': '#65b373',
-                '--cp-accent-solid-pressed': '#4d9059',
+                // #1151: option A at 24/29/34% black (26/30/34% fails R3)
+                '--cp-accent-solid': '#458150',
+                '--cp-accent-solid-hover': '#41794b',
+                '--cp-accent-solid-pressed': '#3c7045',
+                '--cp-accent-on-solid': '#ffffff',
                 '--cp-accent-text': '#84c890',
             },
         };
@@ -1629,5 +1680,65 @@ describe('6. #1034 layout, type and removed tokens', () => {
     test('--cp-brand-primary stays grass-9', () => {
         expect(mainDeclarations(TOKENS_CSS).get('--cp-brand-primary')).toBe('var(--grass-9)');
         expect(darkDeclarations(TOKENS_CSS).has('--cp-brand-primary')).toBe(false);
+    });
+});
+
+describe('7. #763 mascot illustrations (#1059)', () => {
+    const ILLUSTRATIONS_DIR = join(ASSETS_DIR, 'illustrations');
+    const MAX_BYTES = 6144;
+    const files = readdirSync(ILLUSTRATIONS_DIR).filter(file => file.endsWith('.svg'));
+    const declared = mainDeclarations(TOKENS_CSS);
+
+    test('the folder holds the shipped files', () => {
+        expect(files).toEqual(
+            expect.arrayContaining([
+                'illus-cast-dashboard.svg',
+                'illus-cast-invite.svg',
+                'illus-cast-welcome.svg',
+            ]),
+        );
+    });
+
+    test.each(files)('%s: small, decorative, tokens only, no heavy elements', file => {
+        const source = read(join(ILLUSTRATIONS_DIR, file));
+        expect(Buffer.byteLength(source, 'utf8')).toBeLessThanOrEqual(MAX_BYTES);
+        expect(source).toMatch(/<svg\b[^>]*\saria-hidden="true"/);
+        expect(source).toMatch(/<svg\b[^>]*\sviewBox="0 0 240 180"/);
+        expect(source.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
+        expect(source.match(/\b(?:rgba?|hsla?)\(/gi) ?? []).toEqual([]);
+        expect(source).toMatch(/<svg\b[^>]*\sfocusable="false"/);
+        expect(
+            source.match(/<(?:mask|filter|text|image|use|style|script|foreignObject)\b/g) ?? [],
+        ).toEqual([]);
+        // svgr inlines the file into the page: no inline CSS or event handlers.
+        expect(source.match(/\s(?:style|on[a-z]+)=/g) ?? []).toEqual([]);
+        // Every paint is a --cp-* role or none: no named colours or currentColor.
+        const paints = [
+            ...source.matchAll(/\s(?:fill|stroke|stop-color|flood-color|color)="([^"]*)"/g),
+        ].map(m => m[1]);
+        expect(
+            paints.filter(value => !/^(?:none|var\(--cp-[a-z0-9-]+\))$/.test(value ?? '')),
+        ).toEqual([]);
+        const used = [...new Set([...source.matchAll(/var\((--[a-z0-9-]+)\)/g)].map(m => m[1]))];
+        expect(used.length).toBeGreaterThan(0);
+        expect(used.filter(name => !name?.startsWith('--cp-'))).toEqual([]);
+        expect(used.filter(name => name !== undefined && !declared.has(name))).toEqual([]);
+    });
+
+    test('the --cp-illus-* art tokens keep the daylight cast in dark', () => {
+        const dark = darkDeclarations(TOKENS_CSS);
+        expect(
+            Object.fromEntries(
+                ['line', 'face', 'friend', 'tongue'].map(name => [
+                    name,
+                    [declared.get(`--cp-illus-${name}`), dark.get(`--cp-illus-${name}`)],
+                ]),
+            ),
+        ).toEqual({
+            line: ['var(--cp-accent-text)', 'var(--cp-brand-primary)'],
+            face: ['var(--cp-accent-text)', 'var(--cp-accent-surface-strong)'],
+            friend: ['var(--cp-surface-card)', 'var(--cp-text-primary)'],
+            tongue: ['var(--cp-avatar-red-surface)', 'var(--cp-avatar-red-text)'],
+        });
     });
 });

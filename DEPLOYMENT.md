@@ -191,8 +191,9 @@ decision and its reason).
   `tsconfig.base.json`, `scripts/version-resolver.mjs`, the script itself or
   a file named in the `e2e-sw.yml` `pull_request.paths` filter changed; the
   site on the same rule for `apps/site/**` (its Markdown content included),
-  plus `apps/app/public/favicon.ico` and `apps/app/public/pwa-512x512.png`,
-  which the site build copies. Tests and docs inside them do not count:
+  plus `apps/app/public/favicon.ico`,
+  `apps/app/public/apple-touch-icon-180x180.png` and
+  `apps/app/public/pwa-512x512.png`, which the site build copies. Tests and docs inside them do not count:
   `*.test.*`, `*.spec.*`, `__tests__/`, `apps/app/e2e/**`,
   `apps/app/contract-tests/**`, `apps/site/test/**`, `playwright*.config.*`,
   `vitest*.config.*`, `README.md`, `AGENTS.md`, `CLAUDE.md`, except under

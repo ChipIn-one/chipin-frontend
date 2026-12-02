@@ -1,5 +1,4 @@
 ---
-import faviconUrl from '@chipin/tokens/assets/favicon.svg?url';
 import { THEME_INIT_SCRIPT } from '@chipin/tokens/theme-init';
 
 import LanguageLinks from '../components/LanguageLinks.astro';
@@ -118,7 +117,10 @@ const xDefault =
         />
         <title>{title}</title>
         <meta name="description" content={description} />
-        <link rel="icon" href={faviconUrl} type="image/svg+xml" />
+        <!-- Issue 1150: stable root icon URLs (served by integrations/rootFavicons.ts), not a hashed asset, so Google can show the icon. -->
+        <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
         {noindex && <meta name="robots" content="noindex" />}
         {referrer && <meta name="referrer" content={referrer} />}
         {canonical && <link rel="canonical" href={canonical} />}

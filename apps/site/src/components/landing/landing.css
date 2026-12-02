@@ -15,7 +15,8 @@
     /* The field CTA (#1017): on the green field the primary fill would not show (accent-solid
        is 2.5:1 against the light field), so in light the button stays the white field fill with
        the field colour as its label (13.1:1); hover and pressed mix the field into the white. In
-       dark the field is light enough for the DS primary fill: accent-solid with on-solid. */
+       dark the CTA is the DS primary fill, accent-solid with on-solid (label 4.6:1 and up); its
+       edge against the dark field is 2.7:1, so the label identifies it. */
     --_field-fill: var(--cp-media-on);
     --_field-fill-hover: color-mix(in srgb, var(--cp-media-on) 90%, var(--_field));
     --_field-fill-pressed: color-mix(in srgb, var(--cp-media-on) 80%, var(--_field));

@@ -14,11 +14,6 @@
       "count": 1
     }
   },
-  "apps/app/src/components/invite-onboarding/InviteOnboarding.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "apps/app/src/helpers/activityEvent.test.ts": {
     "boundaries/dependencies": {
       "count": 1

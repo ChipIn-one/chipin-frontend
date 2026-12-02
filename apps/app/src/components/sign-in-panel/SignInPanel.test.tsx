@@ -48,6 +48,11 @@ describe('AUTH-079 sign-in content', () => {
 
         const scene = container.querySelector(SCENE_SELECTOR);
         expect(scene?.getAttribute('aria-hidden')).toBe('true');
+        // #1059: the shipped illus-cast-welcome.svg, inline at the hero size with its art tokens.
+        expect(scene?.getAttribute('focusable')).toBe('false');
+        expect(scene?.getAttribute('width')).toBe('280');
+        expect(scene?.getAttribute('height')).toBe('210');
+        expect(scene?.innerHTML).toContain('var(--cp-illus-line)');
         expect(screen.getByTestId('logo-mark')).toBeTruthy();
         expect(screen.getByText('Chip').textContent).toBe('ChipIn');
         expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();

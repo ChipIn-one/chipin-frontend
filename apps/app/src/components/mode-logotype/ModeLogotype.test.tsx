@@ -14,7 +14,7 @@ import lockupSource from './ModeLogotype.tsx?raw';
 import 'i18n/index';
 
 // #1040: only the main master is mocked. If the lockup imported `logo-small.svg?react` again, that
-// import would stay unmocked (vitest has no svgr) and no `logo-mark` would render.
+// import would stay unmocked (svgr renders the real file) and no `logo-mark` would render.
 vi.mock('@chipin/tokens/assets/logo.svg?react', () => ({
     default: (props: { className?: string; width?: number; height?: number }) => (
         <svg data-testid="logo-mark" data-master="logo.svg" {...props} />

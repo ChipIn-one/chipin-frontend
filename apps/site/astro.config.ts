@@ -26,10 +26,7 @@ export default defineConfig({
         build: {
             // Astro inlines a small bundled `<script>` (e.g. the landing statistics) into the HTML;
             // the CSP would then need a build-dependent hash. Scripts stay files under `/_astro/`.
-            // The favicon (2 KB, under the 4 KB default) is also kept a hashed file, as spec 04 A-28
-            // says, not a `data:` URI in every page.
-            assetsInlineLimit: (file: string) =>
-                /\.m?js$|\/favicon\.svg$/.test(file) ? false : undefined,
+            assetsInlineLimit: (file: string) => (/\.m?js$/.test(file) ? false : undefined),
         },
     },
     // The legal texts must render word for word (C2-35): no curly quotes or dashes from `'`/`--`.
@@ -63,8 +60,9 @@ export default defineConfig({
                 };
             },
         }),
-        // `/favicon.svg` and `/favicon.ico` at the dist root (issue 859); seoGuard checks only
-        // HTML and scripts, so the extra files do not affect it.
+        // `/favicon.svg`, `/favicon.ico` (issue 859) and `/apple-touch-icon-180x180.png` (issue 1150)
+        // at the dist root, linked by BaseLayout; seoGuard checks only HTML and scripts, so the extra
+        // files do not affect it.
         rootFavicons(),
         seoGuard({ vercelJson: new URL('./vercel.json', import.meta.url) }),
     ],

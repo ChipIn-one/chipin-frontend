@@ -103,7 +103,7 @@ export const buildPwaOptions = ({ appName }: PwaOptionsInput): Partial<VitePWAOp
     includeManifestIcons: false,
 
     workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         // The icon URLs carry `?v=<PWA_ICON_VERSION>` (#1040) while the precache holds the plain
         // file URLs: ignore `v` (next to the Workbox defaults) so a versioned icon request is still
         // answered from the precache offline.

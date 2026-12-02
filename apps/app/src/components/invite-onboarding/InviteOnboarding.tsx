@@ -1,3 +1,4 @@
+import InviteArt from '@chipin/tokens/assets/illustrations/illus-cast-invite.svg?react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Text } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
@@ -8,8 +9,6 @@ import type { UseInviteResult } from 'hooks/pwaHooks';
 import { Button } from 'basics/buttons';
 import { InviteActionRows } from 'components/invite';
 import { OnboardingCard } from 'components/onboarding-card';
-
-import InviteIllustrationAsset from 'assets/group-invite-empty-state.webp';
 
 import styles from './InviteOnboarding.module.css';
 
@@ -33,12 +32,11 @@ const InviteOnboarding = ({ invite }: Props) => {
             <OnboardingCard
                 surface="friends"
                 art={
-                    <img
+                    <InviteArt
                         className={styles.illustration}
-                        src={InviteIllustrationAsset}
-                        alt=""
                         aria-hidden="true"
-                        decoding="async"
+                        focusable="false"
+                        data-testid="invite-onboarding-scene"
                     />
                 }
                 title={t('page.expenses.inviteTitle')}

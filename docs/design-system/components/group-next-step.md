@@ -39,9 +39,10 @@ Source:
 [`pages/group-page/components/GroupNextStep.tsx`](../../../apps/app/src/pages/group-page/components/GroupNextStep.tsx).
 Built on [OnboardingCard](onboarding-card.md) `surface="group"` (#1016): the layout, the sizes
 and the pinned action are the card's. Parts: `EmptyGroupScene.tsx` (the #763 "Huddle cast, empty
-group": Chip waves at the dashed place for the first friend; inline SVG on `viewBox` 240 x 180,
-`aria-hidden`, `focusable="false"`, colours are roles only) and `GroupNextStep.module.css` (the
-Settings disclosure chevron).
+group": Chip waves at the dashed place for the first friend; `illus-cast-invite.svg` from
+`@chipin/tokens` rendered inline with svgr on `viewBox` 240 x 180, `aria-hidden`,
+`focusable="false"`, colours are roles only) and `GroupNextStep.module.css` (the Settings
+disclosure chevron).
 
 ## States
 
