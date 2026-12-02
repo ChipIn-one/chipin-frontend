@@ -47,6 +47,8 @@ test('the section rows are links in order; the active row has aria-current', () 
     expect(home.hasAttribute('aria-current')).toBe(false);
     expect(activity.getAttribute('aria-current')).toBe('page');
     expect(activity.className).toContain(styles.row);
+    expect(activity.className).toContain(styles.rowActive);
+    expect(home.className).not.toContain(styles.rowActive);
     expect(home.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
 });
 

@@ -43,8 +43,13 @@
     -webkit-tap-highlight-color: transparent;
 }
 
-.item[aria-current='page'] {
-    color: var(--cp-accent-text);
+/* Active (#1146, palette #1092 option A): the grass-3 pill behind the icon, dark icon and label. */
+.itemActive {
+    color: var(--cp-text-primary);
+}
+
+.itemActive .icon {
+    background: var(--cp-nav-highlight);
 }
 
 .item:focus-visible {
@@ -52,8 +57,15 @@
     outline-offset: calc(2 * var(--cp-focus-ring-offset-inset));
 }
 
+/* The pill's box on every item (56 x 30, as on the board), so the active one does not shift. */
 .icon {
     display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 30px;
+    border-radius: var(--cp-radius-pill);
 }
 
 .icon svg {

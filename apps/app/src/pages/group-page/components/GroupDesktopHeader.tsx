@@ -22,7 +22,10 @@ interface Props {
     group: Group;
     /** DSH-017: the next step is shown (one member, no history), so there is no Settle up. */
     isOneMember?: boolean;
-    /** From `lg` (#1098): one `More group actions` menu in place of the invite and edit buttons. */
+    /**
+     * From `lg` (#1098): no back link (the sidebar is the way home, #1146) and one
+     * `More group actions` menu in place of the invite and edit buttons.
+     */
     isDesktop?: boolean;
 }
 
@@ -30,7 +33,8 @@ interface Props {
  * The group page header from `sm` (#1015, Flow-Group-Desktop board): back, the group avatar 64,
  * the title-1 heading with the member stack and count, Settle up (secondary), Add expense (the
  * page primary: no FAB on desktop), invite and edit icon buttons; from `lg` (#1098) the one
- * `More group actions` menu instead of them. The phone has the cover with its on-cover TopBar.
+ * `More group actions` menu instead of them and no back link (#1146). The phone has the cover with
+ * its on-cover TopBar.
  */
 const GroupDesktopHeader = ({ group, isOneMember = false, isDesktop = false }: Props) => {
     const { t } = useTranslation(['group', 'common', 'dashboard']);
@@ -42,7 +46,7 @@ const GroupDesktopHeader = ({ group, isOneMember = false, isDesktop = false }: P
 
     return (
         <div className={styles.root}>
-            <BackLink to={ROUTES.DASHBOARD} />
+            {isDesktop ? null : <BackLink to={ROUTES.DASHBOARD} />}
             <Avatar
                 kind="group"
                 size={64}

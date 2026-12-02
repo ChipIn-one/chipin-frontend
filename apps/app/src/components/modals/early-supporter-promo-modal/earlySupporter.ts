@@ -5,13 +5,20 @@ import { getUnixTimestampInSec } from 'helpers/time';
 const isPremiumActive = (subscriptionUntil: number | null): boolean =>
     subscriptionUntil !== null && subscriptionUntil > getUnixTimestampInSec();
 
-/** The Premium end date: `long` "1 December 2027", `short` "1 Dec 2027" (in the locale's order). */
+/** English dates read day-month-year, as in the mockup (es1118): British English order. */
+const dateLocale = (locale: string): string =>
+    locale.split(/[-_]/)[0]?.toLowerCase() === 'en' ? 'en-GB' : locale;
+
+/**
+ * The Premium end date: `long` "1 December 2027", `short` "1 Dec 2027". English is always
+ * day-month-year; other languages keep their own order ("1 декабря 2027 г.").
+ */
 const formatPremiumDate = (
     locale: string,
     subscriptionUntil: number,
     month: 'long' | 'short',
 ): string =>
-    new Intl.DateTimeFormat(locale, { day: 'numeric', month, year: 'numeric' }).format(
+    new Intl.DateTimeFormat(dateLocale(locale), { day: 'numeric', month, year: 'numeric' }).format(
         new Date(subscriptionUntil * SECOND),
     );
 

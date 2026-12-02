@@ -65,8 +65,8 @@
         background: var(--cp-fill-hover);
     }
 
-    .row[aria-current='page']:hover {
-        background: var(--cp-accent-surface-subtle-hover);
+    .rowActive:hover {
+        background: var(--cp-accent-surface-strong);
     }
 }
 
@@ -74,10 +74,15 @@
     background: var(--cp-fill-pressed);
 }
 
-.row[aria-current='page'] {
-    background: var(--cp-accent-surface-subtle);
-    color: var(--cp-accent-text);
+/* Active (#1146, palette #1092 option A): the grass-3 nav pill, dark icon and label. */
+.rowActive {
+    background: var(--cp-nav-highlight);
+    color: var(--cp-text-primary);
     font-weight: var(--cp-font-weight-medium);
+}
+
+.rowActive:active {
+    background: var(--cp-accent-surface-strong);
 }
 
 .row:focus-visible {
