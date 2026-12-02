@@ -8,14 +8,16 @@
  *   light coloured-text step that Radix lacks is that step darkened with black:
  *   `color-mix(in srgb, var(--grass-11), black 15%)` (#1034), or a token darkened the same way
  *   (`color-mix(in srgb, var(--cp-accent-solid), black 10%)`). A muted colour is a step mixed
- *   with olive-11: `color-mix(in srgb, var(--green-11) 65%, var(--olive-11))` (#1092).
+ *   with olive-11: `color-mix(in srgb, var(--green-11) 65%, var(--olive-11))` (#1092), and a
+ *   muted step may be darkened the same way (the dark primary fill, #1151).
  * - Raw color literals live only here and only for the D23 exceptions:
  *   `--cp-brand-loader`, `--cp-brand-mark-green`, `--cp-brand-mark-gold`, `--cp-media-on`,
  *   `--cp-media-scrim` (hex), and the `rgba()` shadows and scrim of #1034: the light
  *   `--cp-elevation-2` and the dark `--cp-elevation-1..3` and `--cp-fill-scrim`.
  * - Light/dark comes from the scales themselves (they switch on `.dark`/`.dark-theme`); the
  *   dark override block holds only the tokens whose dark value is another step or literal
- *   (DARK_OVERRIDES in tokens.test.ts): the mark gold (#1037) and the #1034 roles.
+ *   (DARK_OVERRIDES in tokens.test.ts): the mark gold (#1037), the #1034 roles and the
+ *   `--cp-illus-*` art tokens (#1059).
  * - Two rule blocks with the same selector list: primitives and roles first, then component
  *   tokens. A component token references a role when its value equals one; new ones are added
  *   by the design-phase PR that migrates their file.
@@ -296,7 +298,8 @@
     --cp-avatar-olive-surface: var(--olive-4);
     --cp-avatar-olive-text: var(--olive-12);
 
-    /* Media: text over a cover and its scrim, the same in both modes */
+    /* Media: text over a cover and its scrim, the same in both modes; the white is also the dark
+       primary label (#1151) */
     --cp-media-on: #ffffff;
     --cp-media-scrim: #000000;
 }
@@ -320,6 +323,13 @@
     /* Modals (#897) */
     --cp-avatar-placeholder-from: var(--jade-7);
     --cp-avatar-placeholder-to: var(--mint-7);
+
+    /* Art-only component tokens for the #763 mascot SVGs (#1059): the cast keeps its daylight
+       look in dark */
+    --cp-illus-line: var(--cp-accent-text);
+    --cp-illus-face: var(--cp-accent-text);
+    --cp-illus-friend: var(--cp-surface-card);
+    --cp-illus-tongue: var(--cp-avatar-red-surface);
 }
 
 /* Dark overrides: only the tokens whose dark value is another step or literal (a scale step
@@ -343,11 +353,27 @@
     --cp-border-control: var(--olive-9);
     --cp-focus-ring: var(--grass-a8);
 
-    /* Primary and destructive fills with dark text (T1, T2): pressed darker, hover lighter;
-       the accent muted with 20% olive-11 (#1092) */
-    --cp-accent-solid: color-mix(in srgb, var(--grass-9) 80%, var(--olive-11));
-    --cp-accent-solid-hover: color-mix(in srgb, var(--grass-10) 80%, var(--olive-11));
-    --cp-accent-solid-pressed: color-mix(in srgb, var(--cp-accent-solid), black 15%);
+    /* Primary fill with a white label (T1, #1151): grass-9 muted with 20% olive-11 (#1092) and
+       darkened with 24/29/34% black, so hover and pressed get darker as in light. The label
+       passes 4.5:1 in every state and the fill 3:1 on the page and the card. There is no white
+       step in dark, so the label is the media white. */
+    --cp-accent-solid: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--grass-9) 80%, var(--olive-11)),
+        black 24%
+    );
+    --cp-accent-solid-hover: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--grass-9) 80%, var(--olive-11)),
+        black 29%
+    );
+    --cp-accent-solid-pressed: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--grass-9) 80%, var(--olive-11)),
+        black 34%
+    );
+    --cp-accent-on-solid: var(--cp-media-on);
+    /* Destructive fill with dark text (T2): pressed darker, hover lighter */
     --cp-status-danger-solid: var(--red-10);
     --cp-status-danger-solid-hover: var(--red-11);
     --cp-status-danger-solid-pressed: var(--red-9);
@@ -370,6 +396,13 @@
     --cp-avatar-teal-text: var(--teal-11);
     --cp-avatar-red-text: var(--red-11);
     --cp-avatar-olive-text: var(--olive-11);
+
+    /* Art-only component tokens for the #763 mascot SVGs (#1059): the cast keeps its daylight
+       look in dark */
+    --cp-illus-line: var(--cp-brand-primary);
+    --cp-illus-face: var(--cp-accent-surface-strong);
+    --cp-illus-friend: var(--cp-text-primary);
+    --cp-illus-tongue: var(--cp-avatar-red-text);
 }
 
 /* From sm (BREAKPOINTS.sm) */

@@ -77,6 +77,9 @@ test('DSH-018 shows the decorative scene, the copy and the English tagline', () 
     expect(scene.getAttribute('focusable')).toBe('false');
     expect(scene.getAttribute('width')).toBe('280');
     expect(scene.getAttribute('height')).toBe('210');
+    // #1059: the shipped illus-cast-dashboard.svg, inline with its art tokens.
+    expect(scene.getAttribute('viewBox')).toBe('0 0 240 180');
+    expect(scene.innerHTML).toContain('var(--cp-illus-line)');
     // No product preview and no raster art any more.
     expect(root.querySelector('img')).toBeNull();
     expect(screen.getByText('onboarding.welcome.description')).toBeTruthy();

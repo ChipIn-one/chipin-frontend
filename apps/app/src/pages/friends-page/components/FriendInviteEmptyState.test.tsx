@@ -62,12 +62,20 @@ beforeEach(() => {
 test('DSH-025 the Friends card opens the InviteSheet "Invite a friend"; Share copies without the system share sheet', async () => {
     const user = userEvent.setup();
 
-    render(
+    const { container } = render(
         <Theme>
             <FriendInviteEmptyState />
         </Theme>,
     );
 
+    // #1059: the inline illus-cast-invite.svg art replaces the raster webp; it is decorative.
+    const scene = screen.getByTestId('invite-onboarding-scene');
+    expect(scene.tagName.toLowerCase()).toBe('svg');
+    expect(scene.getAttribute('aria-hidden')).toBe('true');
+    expect(scene.getAttribute('focusable')).toBe('false');
+    expect(scene.getAttribute('viewBox')).toBe('0 0 240 180');
+    expect(scene.innerHTML).toContain('var(--cp-illus-line)');
+    expect(container.querySelector('img')).toBeNull();
     expect(screen.getByText('page.expenses.inviteTitle')).toBeTruthy();
     expect(screen.getByText('page.expenses.inviteDescription')).toBeTruthy();
 

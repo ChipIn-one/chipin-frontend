@@ -20,8 +20,9 @@ None. Source:
 
 Built on [OnboardingCard](onboarding-card.md) `surface="dashboard"` (#1016): the layout, the
 sizes and the pinned actions are the card's. Part in the folder: `EmptyDashboardScene.tsx` (the
-#763 "Huddle cast, empty dashboard" 3-cast on drifting bars, Chip holding a phone; inline SVG on
-`viewBox` 240 x 180, `aria-hidden`, `focusable="false"`; colours are roles only, see
+#763 "Huddle cast, empty dashboard" 3-cast on drifting bars, Chip holding a phone;
+`illus-cast-dashboard.svg` from `@chipin/tokens` rendered inline with svgr on `viewBox` 240 x 180,
+`aria-hidden`, `focusable="false"`; colours are roles only, see
 [illustrations.md](../illustrations.md#color-roles)).
 
 ## States
