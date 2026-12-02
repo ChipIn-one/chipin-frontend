@@ -25,13 +25,14 @@ six covers in.
 
 Source: [`components/group-type-picker/GroupTypePicker.tsx`](../../../apps/app/src/components/group-type-picker/GroupTypePicker.tsx).
 
-| Prop            | Type                        | Default  | Description                                            |
-| --------------- | --------------------------- | -------- | ------------------------------------------------------ |
-| `label`         | `string`                    | required | The visible translated label; it names the radio group |
-| `value`         | `GroupType \| undefined`    | required | The picked type; `undefined`: no chip picked           |
-| `onValueChange` | `(type: GroupType) => void` | required | A pick; pressing the picked chip again sends nothing   |
-| `disabled`      | `boolean`                   | `false`  | While the form saves                                   |
-| `className`     | `string`                    | —        | Caller layout                                          |
+| Prop            | Type                        | Default  | Description                                                                                                |
+| --------------- | --------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- |
+| `label`         | `string`                    | required | The visible translated label; it names the radio group                                                     |
+| `value`         | `GroupType \| undefined`    | required | The picked type; `undefined`: no chip picked                                                               |
+| `onValueChange` | `(type: GroupType) => void` | required | A pick; pressing the picked chip again sends nothing                                                       |
+| `disabled`      | `boolean`                   | `false`  | While the form saves                                                                                       |
+| `className`     | `string`                    | —        | Caller layout                                                                                              |
+| `hint`          | `string`                    | —        | Caption under the chips (Edit group, board 2 d), linked by `aria-describedby`; none or empty: not rendered |
 
 Order and icons (lucide): Trip `Plane`, Flatmates `House`, Couple `Heart`, Event `PartyPopper`,
 Teams `Briefcase`, Other `Shapes` (`GROUP_TYPES` in `entities/groups`).
@@ -59,6 +60,8 @@ extends the target to `--cp-touch-target` (44). Chips are 8 apart and wrap.
   enters the group (on the picked chip, else the first), the arrows move between chips, Enter or
   Space picks. A picked chip stays picked when pressed again, as a radio.
 - Icons are decorative (`aria-hidden`); the name is the translated label.
+- A non-empty `hint` renders under the chips and describes the group (`aria-describedby`); Edit
+  group passes `group:modal.type.editNote`, New group passes none.
 - Names: `group:types.<key>`; the name hints of New group: `group:modal.type.hints.<key>`; labels:
   `group:modal.type.label` and `group:modal.type.editLabel` (`GROUP_TYPE_KEYS` gives `<key>`).
 - Nothing takes the focus when the form opens (no keyboard opens by itself).
