@@ -29,14 +29,10 @@ vi.mock('hooks/pwaHooks', () => ({
     useFriendInvite: () => ({
         inviteLink: 'https://chipin.one/friends/join/friend-token',
         isNativeShareSupported: inviteMocks.isNativeShareSupported,
-        isShareDone: false,
+        copyError: null,
         isCopied: false,
-        qr: {
-            title: '',
-            accessibleDescription: '',
-            description: '',
-            subtitle: '',
-        },
+        qr: { caption: 'friends:invite.qrCaption' },
+        shareContent: { title: 'friends:invite.shareTitle', text: 'friends:invite.shareText' },
         onShare: inviteMocks.onShare,
         onCopyLink: inviteMocks.onCopyLink,
     }),

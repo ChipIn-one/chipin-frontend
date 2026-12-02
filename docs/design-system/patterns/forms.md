@@ -96,8 +96,8 @@ Buttons are the DS `Button` (`basics/buttons`, [button.md](../components/button.
 - Every overlay has a translated title and description (`title`, `description`).
 - Close is the header close button, Escape, the scrim or a swipe (where permitted); back inside a
   flow is the header back control (see [hierarchy.md](hierarchy.md#navigation)).
-- `BaseModal` (`components/modals`) is only an adapter over `Dialog` for `InviteQRModal` until
-  #1036; do not use it in new code.
+- `BaseModal` (`components/modals`) is an adapter over `Dialog` with no caller left since #1036
+  removed `InviteQRModal`; do not use it in new code.
 
 ## Destructive actions: `AlertDialog`
 

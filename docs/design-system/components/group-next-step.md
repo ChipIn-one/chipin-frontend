@@ -47,15 +47,15 @@ disclosure chevron).
 ## States
 
 - Default: scene, eyebrow "Next step" (label, accent text, uppercase), title "Invite someone to
-  start splitting" (h2, title-2; title-1 from lg), the reason (body, secondary), the note with an info icon
+  start splitting" (h2, title-2; title-1 from `md`), the reason (body, secondary), the note with an info icon
   "We'll let you know when someone joins." (caption, secondary), then the one primary "Invite
-  people" (share icon), pinned 16 above the tab bar on a phone: native share, else copy the
-  group's own invite link (DSH-015). The invite sheet of #1036 replaces this action when it
-  lands. Nothing is focused on mount.
+  people" (share icon), pinned 16 above the tab bar on a phone: it opens the
+  [InviteSheet](invite-sheet.md) "Invite to {group}" (#1036, DSH-025). Nothing is focused on
+  mount.
 - Refresh: pull to refresh reads the group again (a second member brings the ordinary page
   back); a failed refetch shows the Retry line (`RefreshErrorRow`).
 - Edit or leave group: under it a tertiary "Edit or leave group" disclosure (#1160) (`aria-expanded`, `aria-controls`) shows the
-  group settings (invite rows, members, simplify debts, leave, delete) in place, since the tabs are
+  group settings (the Invite people row, members, simplify debts, leave, delete) in place, since the tabs are
   hidden. Edit stays in the header.
 - Around it the page hides Settle up, the balance card, Add expense (FAB and desktop primary, by
   `useAddExpenseAvailability`) and the Expenses and Balances tabs. With a second member the
@@ -65,7 +65,7 @@ disclosure chevron).
 
 - A `section` named by its title. The scene is decorative.
 - Keys: `group:solo.eyebrow`, `group:solo.title`, `group:solo.description`, `group:solo.note`,
-  `group:solo.invite`, `group:solo.editOrLeave`.
+  `group:solo.invite`, `group:solo.editOrLeave`; the sheet's keys are on its card.
 
 ## Native mapping (M3 / iOS HIG)
 

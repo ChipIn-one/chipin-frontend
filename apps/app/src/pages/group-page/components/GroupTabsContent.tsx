@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import type { Group } from 'entities/groups';
 import { ActivityEventsList } from 'features/activity';
 import { getActivityPreviewEvents } from 'helpers/activityEvent';
-import { useGroupInvite } from 'hooks/pwaHooks';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 import { usePullToRefresh } from 'hooks/usePullToRefresh';
@@ -25,6 +24,7 @@ import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
 import { GroupDesktopColumns } from './GroupDesktopColumns';
+import { GroupInviteSheet } from './GroupInviteSheet';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
 interface Props {
@@ -57,7 +57,7 @@ const GroupTabsContent = ({
     aside,
 }: Props) => {
     const { t } = useTranslation(['group', 'common', 'activity']);
-    const invite = useGroupInvite(group);
+    const [isInviteOpen, setIsInviteOpen] = useState(false);
     const addExpenseAction = useEmptyStateAddExpenseAction();
     const [activeTab, setActiveTab] = useState('expenses');
     // Settings below `lg`, Members from it: crossing the breakpoint keeps that tab open.
@@ -77,13 +77,7 @@ const GroupTabsContent = ({
     const onRetryNextPage = () => {
         onLoadMore();
     };
-    const onInvitePeople = (): Promise<void> => {
-        if (invite.isNativeShareSupported) {
-            return invite.onShare();
-        }
-
-        return invite.onCopyLink();
-    };
+    const onInvitePeople = () => setIsInviteOpen(true);
     const sentinelRef = useInfiniteScroll({
         hasMore: activeTab === 'expenses' && hasMoreActivity && !isGroupActivityNextPageError,
         // Any load holds the trigger (`loadMore` ignores it meanwhile), not only a next page.
@@ -109,7 +103,7 @@ const GroupTabsContent = ({
                         <IconButton
                             variant="neutral-soft"
                             aria-label={t('common:buttons.invitePeople')}
-                            onClick={() => void onInvitePeople()}
+                            onClick={onInvitePeople}
                         >
                             <PlusIcon />
                         </IconButton>
@@ -144,7 +138,7 @@ const GroupTabsContent = ({
                                             icon={UserRoundIcon}
                                             role="none"
                                             action={
-                                                <BannerAction onClick={() => void onInvitePeople()}>
+                                                <BannerAction onClick={onInvitePeople}>
                                                     {t('solo.invite')}
                                                 </BannerAction>
                                             }
@@ -222,6 +216,7 @@ const GroupTabsContent = ({
                     </GroupDesktopColumns>
                 </Box>
             </Tabs>
+            <GroupInviteSheet group={group} open={isInviteOpen} onOpenChange={setIsInviteOpen} />
         </Box>
     );
 };

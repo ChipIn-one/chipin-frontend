@@ -150,7 +150,8 @@ test('DSH-020 the rail of a group without other members shows the Balances empty
 
     const balances = within(railOf()).getByRole('region', { name: 'Balances' });
 
-    expect(within(balances).getByRole('link', { name: /Invite people/ })).toBeTruthy();
+    // DSH-025: the Balances empty state's Invite people opens the InviteSheet, so it is a button.
+    expect(within(balances).getByRole('button', { name: /Invite people/ })).toBeTruthy();
 });
 
 test('DSH-020 while the group detail loads the rail shows the card skeleton and skeleton rows', () => {

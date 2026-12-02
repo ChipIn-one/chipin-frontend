@@ -4,7 +4,6 @@ import { ChevronDownIcon, Share2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Group } from 'entities/groups';
-import { useGroupInvite } from 'hooks/pwaHooks';
 import { usePullToRefresh } from 'hooks/usePullToRefresh';
 
 import { Button } from 'basics/buttons';
@@ -13,6 +12,7 @@ import { OnboardingCard } from 'components/onboarding-card';
 import { RefreshErrorRow } from 'components/refresh-error-row';
 
 import { EmptyGroupScene } from './EmptyGroupScene';
+import { GroupInviteSheet } from './GroupInviteSheet';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
 import styles from './GroupNextStep.module.css';
@@ -28,19 +28,15 @@ interface Props {
 /**
  * DSH-017 (board 3 a of #1069): a resolved group with one member shows this one next step in
  * place of the group tabs: the #763 empty-group scene, the `Next step` eyebrow, the title, the
- * reason, the note and one primary Invite people (native share, else copy the group's own link;
- * the invite sheet of #1036 replaces it later). The group settings stay reachable through the
- * Edit or leave group disclosure under it (#1160). Built on OnboardingCard `surface="group"` (#1016). M3: empty state; iOS: ContentUnavailableView style.
+ * reason, the note and one primary Invite people, which opens the InviteSheet (#1036, DSH-025).
+ * The group settings stay reachable through the Edit or leave group disclosure under it (#1160). Built on OnboardingCard `surface="group"` (#1016). M3: empty state; iOS: ContentUnavailableView style.
  */
 const GroupNextStep = ({ group, onRefresh, hasRefreshError = false }: Props) => {
     const { t } = useTranslation(['group']);
-    const invite = useGroupInvite(group);
+    const [isInviteOpen, setIsInviteOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const pullToRefresh = usePullToRefresh(onRefresh);
     const settingsId = useId();
-
-    const onInvitePeople = (): Promise<void> =>
-        invite.isNativeShareSupported ? invite.onShare() : invite.onCopyLink();
 
     return (
         <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
@@ -58,7 +54,7 @@ const GroupNextStep = ({ group, onRefresh, hasRefreshError = false }: Props) => 
                             variant="primary"
                             fullWidth
                             leadingIcon={<Share2Icon aria-hidden="true" />}
-                            onClick={() => void onInvitePeople()}
+                            onClick={() => setIsInviteOpen(true)}
                         >
                             {t('solo.invite')}
                         </Button>
@@ -87,6 +83,7 @@ const GroupNextStep = ({ group, onRefresh, hasRefreshError = false }: Props) => 
                     </div>
                 </Flex>
             </Flex>
+            <GroupInviteSheet group={group} open={isInviteOpen} onOpenChange={setIsInviteOpen} />
         </PullToRefresh>
     );
 };

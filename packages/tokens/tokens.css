@@ -299,7 +299,7 @@
     --cp-avatar-olive-text: var(--olive-12);
 
     /* Media: text over a cover and its scrim, the same in both modes; the white is also the dark
-       primary label (#1151) */
+       primary label (#1151) and the dark destructive label (#1156) */
     --cp-media-on: #ffffff;
     --cp-media-scrim: #000000;
 }
@@ -373,10 +373,13 @@
         black 34%
     );
     --cp-accent-on-solid: var(--cp-media-on);
-    /* Destructive fill with dark text (T2): pressed darker, hover lighter */
-    --cp-status-danger-solid: var(--red-10);
-    --cp-status-danger-solid-hover: var(--red-11);
-    --cp-status-danger-solid-pressed: var(--red-9);
+    /* Destructive fill with a white label (T2, #1156): red-9 darkened with 9/15/21% black, so
+       hover and pressed get darker as in light and as the dark primary (#1151). The label
+       passes 4.5:1 in every state; it is the media white, as for the primary. */
+    --cp-status-danger-solid: color-mix(in srgb, var(--red-9), black 9%);
+    --cp-status-danger-solid-hover: color-mix(in srgb, var(--red-9), black 15%);
+    --cp-status-danger-solid-pressed: color-mix(in srgb, var(--red-9), black 21%);
+    --cp-status-danger-on-solid: var(--cp-media-on);
 
     /* Coloured text: step 11 passes on dark grounds; accent and debts muted with olive-11 (#1092) */
     --cp-accent-text: color-mix(in srgb, var(--grass-11) 70%, var(--olive-11));

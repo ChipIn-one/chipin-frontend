@@ -62,3 +62,88 @@ test('#1014 a subcategory also matches the name of its category', async () => {
     await user.click(screen.getByRole('option', { name: label('subcategories.groceries') }));
     expect(onChange).toHaveBeenCalledWith('groceries');
 });
+
+const searchFor = async (query: string) => {
+    const user = userEvent.setup();
+    const result = renderCombobox('other');
+
+    await user.click(screen.getByRole('button', { name: new RegExp(label('categories.other')) }));
+    const search = screen.getByRole('combobox', { name: label('categorySearchPlaceholder') });
+    await user.type(search, query);
+
+    return { ...result, user, search };
+};
+
+test.each(['coffee', 'latte', 'capp', 'starbucks'])(
+    'EXP-077: "%s" lists Coffee & Cafes first',
+    async query => {
+        await searchFor(query);
+
+        expect(screen.getAllByRole('option')[0]?.textContent).toBe(label('subcategories.coffee'));
+    },
+);
+
+test('EXP-077: a category name still matches as before', async () => {
+    await searchFor(label('subcategories.pharmacy'));
+
+    expect(screen.getAllByRole('option')[0]?.textContent).toBe(label('subcategories.pharmacy'));
+});
+
+test('EXP-078: "uber" lists Taxi before Food delivery', async () => {
+    await searchFor('uber');
+
+    const names = screen.getAllByRole('option').map(option => option.textContent);
+    expect(names.slice(0, 2)).toEqual([
+        label('subcategories.taxi'),
+        label('subcategories.food_delivery'),
+    ]);
+});
+
+test.each([
+    ['grab', 'taxi'],
+    ['wolt', 'food_delivery'],
+    ['airbnb', 'accommodation'],
+    ['petrol station', 'fuel'],
+])('EXP-077: "%s" lists the %s subcategory first', async (query, subcategory) => {
+    await searchFor(query);
+
+    expect(screen.getAllByRole('option')[0]?.textContent).toBe(
+        label(`subcategories.${subcategory}`),
+    );
+});
+
+test('EXP-078: Enter picks the first row a keyword finds', async () => {
+    const { onChange, user } = await searchFor('cappuccino');
+
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith('coffee');
+});
+
+test('EXP-077: in the Russian UI Russian and English keywords both find Coffee & Cafes', async () => {
+    await i18n.changeLanguage('ru');
+
+    try {
+        const { user, search } = await searchFor('капуч');
+        expect(screen.getAllByRole('option')[0]?.textContent).toBe(label('subcategories.coffee'));
+
+        await user.clear(search);
+        await user.type(search, 'кофе');
+        expect(screen.getAllByRole('option')[0]?.textContent).toBe(label('subcategories.coffee'));
+
+        await user.clear(search);
+        await user.type(search, 'заправки');
+        expect(screen.getAllByRole('option')[0]?.textContent).toBe(label('subcategories.fuel'));
+
+        await user.clear(search);
+        await user.type(search, 'пятерочка');
+        expect(screen.getAllByRole('option')[0]?.textContent).toBe(
+            label('subcategories.groceries'),
+        );
+
+        await user.clear(search);
+        await user.type(search, 'latte');
+        expect(screen.getAllByRole('option')[0]?.textContent).toBe(label('subcategories.coffee'));
+    } finally {
+        await i18n.changeLanguage('en');
+    }
+});
