@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
 import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
+import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { toTestGroup } from 'test/groupFixtures';
@@ -93,8 +94,16 @@ const coverInput = (): HTMLInputElement => {
 const LocationProbe = () => {
     const location = useLocation();
 
-    return <output data-testid="location">{location.pathname}</output>;
+    return (
+        <output data-testid="location" data-state={JSON.stringify(location.state)}>
+            {location.pathname}
+        </output>
+    );
 };
+
+/** #1180: the cover is an optional row; it opens today's cover picker in place. */
+const openCoverRow = (interaction: ReturnType<typeof userEvent.setup>): Promise<void> =>
+    interaction.click(screen.getByRole('button', { name: /^modal\.cover\.add/ }));
 
 const renderModal = (type: 'create' | 'update', editedGroup: Group = group) => {
     const trigger = <button type="button">{OPEN_MODAL_LABEL}</button>;
@@ -169,19 +178,22 @@ test('#1009 #1067 New group starts with the empty PhotoField below the name (boa
 
     renderModal('create');
 
-    return interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL })).then(() => {
-        const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
-        const coverPicker = screen.getByLabelText(COVER_INPUT_NAME);
+    return interaction
+        .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
+        .then(() => openCoverRow(interaction))
+        .then(() => {
+            const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+            const coverPicker = screen.getByLabelText(COVER_INPUT_NAME);
 
-        expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
-        expect(screen.getByText('modal.cover.label')).toBeTruthy();
-        expect(coverPicker.getAttribute('accept')).toBe(IMAGE_FILE_ACCEPT);
-        // The cover field is its own field below the name (board 2 b), not inside the name field.
-        expect(
-            coverPicker.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_PRECEDING,
-        ).not.toBe(0);
-        expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
-    });
+            expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
+            expect(screen.getByText('modal.cover.label')).toBeTruthy();
+            expect(coverPicker.getAttribute('accept')).toBe(IMAGE_FILE_ACCEPT);
+            // The cover field is its own field below the name (board 2 b), not inside the name field.
+            expect(
+                coverPicker.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_PRECEDING,
+            ).not.toBe(0);
+            expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
+        });
 });
 
 test('#966 GRP-002 shows the required group name message below the field after it is cleared', async () => {
@@ -200,14 +212,16 @@ test('#966 GRP-002 shows the required group name message below the field after i
     const message = screen.getByText('modal.fields.nameRequired');
     expect(alert.textContent).toBe('modal.fields.nameRequired');
     expect(nameInput.getAttribute('aria-invalid')).toBe('true');
-    expect(nameInput.getAttribute('aria-describedby')).toBe(message.id);
+    // #1180: the helper "Everyone in the group sees this" stays described next to the error.
+    expect(nameInput.getAttribute('aria-describedby')?.split(' ')).toContain(message.id);
+    const messageId = message.id;
     expect(message.compareDocumentPosition(nameInput)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
 
     await interaction.type(nameInput, 'Trip');
     expect(screen.queryByText('modal.fields.nameRequired')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(nameInput.getAttribute('aria-invalid')).toBeNull();
-    expect(nameInput.getAttribute('aria-describedby')).toBeNull();
+    expect(nameInput.getAttribute('aria-describedby')?.split(' ') ?? []).not.toContain(messageId);
 });
 
 test('reveals an optional description in create mode', () => {
@@ -444,6 +458,7 @@ test('#1009 Remove drops the picked cover of a New group back to the empty field
 
     renderModal('create');
     await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await openCoverRow(interaction);
     await interaction.upload(
         coverInput(),
         new File(['cover'], 'cover.webp', { type: 'image/webp' }),
@@ -475,6 +490,7 @@ test('creates a group before uploading the selected cover and closes after both 
 
     return interaction
         .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
+        .then(() => openCoverRow(interaction))
         .then(() => {
             expect(screen.getByLabelText(COVER_INPUT_NAME).getAttribute('accept')).toBe(
                 IMAGE_FILE_ACCEPT,
@@ -693,6 +709,7 @@ test('locks created group details while retrying a failed cover upload', () => {
 
     return interaction
         .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
+        .then(() => openCoverRow(interaction))
         .then(() =>
             interaction.type(
                 screen.getByPlaceholderText('modal.fields.namePlaceholder'),
@@ -737,6 +754,7 @@ test('#1009 valid pick, then invalid pick: the error shows and Save does not upl
     createGroup.mockResolvedValue(createdGroup);
     renderModal('create');
     await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await openCoverRow(interaction);
     await interaction.type(
         screen.getByPlaceholderText('modal.fields.namePlaceholder'),
         createdGroup.name,
@@ -875,6 +893,7 @@ test('#1009 Create: Try again in the cover field uploads again without creating 
         .mockResolvedValueOnce({ ...createdGroup, coverUrl: 'https://cdn/new.webp' });
     renderModal('create');
     await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await openCoverRow(interaction);
     await interaction.type(
         screen.getByPlaceholderText('modal.fields.namePlaceholder'),
         createdGroup.name,
@@ -903,6 +922,7 @@ test('#1009 Create: with the group created and no cover file left, the primary o
     uploadGroupCover.mockRejectedValueOnce(new Error('Cover upload failed'));
     renderModal('create');
     await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await openCoverRow(interaction);
     await interaction.type(
         screen.getByPlaceholderText('modal.fields.namePlaceholder'),
         createdGroup.name,
@@ -945,6 +965,7 @@ test('NET-006: flag off, offline: the cover picker is disabled with the hint; ba
 
     renderModal('create');
     await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await openCoverRow(interaction);
     act(() => {
         onlineManager.setOnline(false);
     });
@@ -1230,6 +1251,7 @@ test('GRP-006 the default cover of the picked type shows until a cover file is p
     );
     renderModal('create');
     await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await openCoverRow(user);
 
     await user.click(screen.getByRole('radio', { name: 'types.couple' }));
     fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
@@ -1404,4 +1426,66 @@ test('GRP-025 Edit group shows the type note under the chips; New group does not
     expect(
         screen.getByRole('radiogroup', { name: TYPE_LABEL }).hasAttribute('aria-describedby'),
     ).toBe(false);
+});
+
+// #1180 board c: New group as a full-screen task, then the new group with its InviteSheet.
+test('#1180 New group: type chips, the name with its helper, the cover row collapsed; nothing focused', async () => {
+    const interaction = userEvent.setup();
+
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    expect(screen.getByRole('radiogroup', { name: 'modal.type.label' })).toBeTruthy();
+    const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+    expect(nameInput.getAttribute('placeholder')).toBe('modal.fields.namePlaceholder');
+    expect(screen.getByText('modal.fields.nameHint')).toBeTruthy();
+    // No keyboard opens by itself: the field is not focused on open.
+    expect(document.activeElement).not.toBe(nameInput);
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+    const coverRow = screen.getByRole('button', { name: /^modal\.cover\.add/ });
+    expect(coverRow.textContent).toContain('modal.cover.addDescription');
+    expect(coverRow.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+
+    await openCoverRow(interaction);
+    expect(coverRow.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByLabelText(COVER_INPUT_NAME)).toBeTruthy();
+});
+
+test('#1180 GRP-002 New group: Create is disabled until there is a name', async () => {
+    const interaction = userEvent.setup();
+
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
+
+    expect(create).toHaveProperty('disabled', true);
+    await interaction.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), '  ');
+    expect(create).toHaveProperty('disabled', true);
+    await interaction.type(
+        screen.getByRole('textbox', { name: 'common:fields.groupName' }),
+        'Lisbon',
+    );
+    expect(create).toHaveProperty('disabled', false);
+});
+
+test('#1180 Q1 A: a created group opens with the new-group state, so its InviteSheet opens', async () => {
+    const interaction = userEvent.setup();
+    const createdGroup = { ...group, name: 'Lisbon trip' } satisfies Group;
+
+    createGroup.mockResolvedValue(createdGroup);
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    await interaction.click(screen.getByRole('radio', { name: 'types.trip' }));
+    await interaction.type(
+        screen.getByRole('textbox', { name: 'common:fields.groupName' }),
+        createdGroup.name,
+    );
+    await interaction.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+    await waitFor(() => {
+        expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+    });
+    expect(createGroup).toHaveBeenCalledWith({ name: 'Lisbon trip', type: 'TRIP' });
+    expect(screen.getByTestId('location').dataset.state).toBe(JSON.stringify(NEW_GROUP_NAV_STATE));
 });

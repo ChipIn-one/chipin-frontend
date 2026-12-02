@@ -1,0 +1,9 @@
+/* New group (#1180 board c): the optional cover row's disclosure chevron. */
+.chevron {
+    color: var(--cp-text-secondary);
+    transition: transform var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+.chevron[data-open='true'] {
+    transform: rotate(180deg);
+}

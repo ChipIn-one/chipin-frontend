@@ -91,6 +91,8 @@
     overflow: hidden;
     background: var(--cp-surface-card);
     border-radius: var(--cp-radius-card);
+    /* Surface B (#1180): the card ring, as on the loaded card. */
+    box-shadow: 0 0 0 1px var(--cp-border-default);
 }
 
 .cardBody {

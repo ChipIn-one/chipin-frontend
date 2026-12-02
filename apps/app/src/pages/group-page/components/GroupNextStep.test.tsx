@@ -1,4 +1,5 @@
-// DSH-017 (#1069, board 3 a): the next step of a group with one member.
+// DSH-017 (#1069 board 3 a; #1180 boards o1180-Phone e, o1180-Desktop b): the waiting state of
+// a group with one member.
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { Group } from 'api/chipin.types';
 import enGroup from 'i18n/locales/en/group.json';
 import ruGroup from 'i18n/locales/ru/group.json';
+import { usePinnedPrimaryStore } from 'store/pinnedPrimaryStore';
 import { toTestGroup } from 'test/groupFixtures';
 
 import { GroupNextStep } from './GroupNextStep';
@@ -83,29 +85,28 @@ beforeEach(() => {
     invite.isNativeShareSupported = false;
 });
 
-test('DSH-017 shows the decorative scene, the eyebrow, the title, the reason and the note', () => {
+test('DSH-017 #1180 the waiting state shows the guide at 1 of 3 with the status lines and the note', () => {
     renderStep();
 
-    const scene = screen.getByTestId('empty-group-scene');
-    expect(scene.getAttribute('aria-hidden')).toBe('true');
-    expect(scene.getAttribute('focusable')).toBe('false');
-    expect(scene.getAttribute('width')).toBe('280');
-    expect(scene.getAttribute('height')).toBe('210');
-    // #1059: the shipped illus-cast-invite.svg, inline with its art tokens.
-    expect(scene.getAttribute('viewBox')).toBe('0 0 240 180');
-    expect(scene.innerHTML).toContain('var(--cp-illus-line)');
-    expect(screen.getByText('solo.eyebrow')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'solo.title' })).toBeTruthy();
-    expect(screen.getByText('solo.description')).toBeTruthy();
-    expect(screen.getByText('solo.note')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'solo.title' })).toBeTruthy();
+    const guide = screen.getByRole('region', { name: 'getStarted.title' });
+    expect(within(guide).getByText('getStarted.progress')).toBeTruthy();
+    const steps = within(guide).getAllByRole('listitem');
+    expect(steps.map(step => step.dataset.state)).toEqual(['done', 'current', 'upcoming']);
+    expect(steps[1]?.getAttribute('aria-current')).toBe('step');
+    expect(within(guide).getByText('getStarted.waiting')).toBeTruthy();
+    expect(within(guide).getByText('getStarted.needsTwo')).toBeTruthy();
+    expect(screen.getByText('getStarted.note')).toBeTruthy();
+    // The old next-step card is gone.
+    expect(screen.queryByTestId('empty-group-scene')).toBeNull();
+    expect(enGroup.getStarted.waiting).toBe('Link shared, waiting for someone to join');
+    expect(ruGroup.getStarted.needsTwo).toBe('Для разделения нужны минимум двое');
 });
 
-test('DSH-017 DSH-025 one primary Invite people opens the InviteSheet, not the share at once', async () => {
+test('DSH-017 DSH-025 #1180 the one pinned primary Share invite link opens the InviteSheet, not the share at once', async () => {
     const user = userEvent.setup();
     renderStep();
 
-    const primary = screen.getByRole('button', { name: 'solo.invite' });
+    const primary = screen.getByRole('button', { name: 'inviteSheet.shareLink' });
     expect(primary.getAttribute('data-variant')).toBe('primary');
     expect(
         screen.getAllByRole('button').filter(button => button.dataset.variant === 'primary'),
@@ -121,40 +122,49 @@ test('DSH-017 DSH-025 one primary Invite people opens the InviteSheet, not the s
 
     await user.click(within(dialog).getByRole('button', { name: 'inviteSheet.copy' }));
     expect(invite.onCopyLink).toHaveBeenCalledOnce();
+    // The pinned primary keeps the tab-bar FAB hidden.
+    expect(usePinnedPrimaryStore.getState().count).toBe(1);
 });
 
-test('DSH-017 the settings disclosure has its own action label, not the Settings tab name', () => {
-    renderStep();
-
-    // #1160: the disclosure says what it does; the Settings tab keeps page.tabs.settings.
-    const toggle = screen.getByRole('button', { name: 'solo.editOrLeave' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByRole('button', { name: 'page.tabs.settings' })).toBeNull();
-    expect(enGroup.solo.editOrLeave).toBe('Edit or leave group');
-    expect(enGroup.solo.editOrLeave).not.toBe(enGroup.page.tabs.settings);
-    expect(enGroup.page.tabs.settings).toBe('Settings');
-    expect(ruGroup.solo.editOrLeave).toBe('Изменить или покинуть группу');
-    expect(ruGroup.solo.editOrLeave).not.toBe(ruGroup.page.tabs.settings);
-});
-
-test('DSH-017 the group settings stay reachable through the Edit or leave group disclosure', async () => {
+test('DSH-017 #1180 the current step Invite people opens the InviteSheet on a phone', async () => {
     const user = userEvent.setup();
     renderStep();
 
-    const toggle = screen.getByRole('button', { name: 'solo.editOrLeave' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await user.click(screen.getByRole('button', { name: /getStarted\.steps\.invite\.title/ }));
+
+    expect(screen.getByRole('dialog', { name: 'inviteSheet.title' })).toBeTruthy();
+});
+
+test('DSH-017 #1180 the group settings open from the Group settings row', async () => {
+    const user = userEvent.setup();
+    renderStep();
+
     expect(screen.queryByTestId('group-settings')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'getStarted.settings' }));
 
-    await user.click(toggle);
+    const dialog = screen.getByRole('dialog', { name: 'getStarted.settings' });
+    expect(within(dialog).getByTestId('group-settings').dataset.groupId).toBe(group.id);
+    expect(enGroup.getStarted.settings).toBe('Group settings');
+    expect(ruGroup.getStarted.settings).toBe('Настройки группы');
+});
 
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    const settings = screen.getByTestId('group-settings');
-    expect(settings.dataset.groupId).toBe(group.id);
-    expect(toggle.getAttribute('aria-controls')).toBe(settings.parentElement?.id);
+test('DSH-017 #1180 from lg the rail has Invite people with Copy invite link as the primary, nothing pinned', async () => {
+    const user = userEvent.setup();
+    render(<GroupNextStep group={toTestGroup(group)} onRefresh={onRefresh} isDesktop />);
 
-    await user.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByTestId('group-settings')).toBeNull();
+    const rail = screen.getByRole('complementary', { name: 'solo.invite' });
+    const link = within(rail).getByRole('textbox', { name: 'inviteSheet.linkLabel' });
+    expect(link.getAttribute('readonly')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'inviteSheet.shareLink' })).toBeNull();
+    // On desktop the step is not a button: the rail is the way to invite.
+    expect(screen.queryByRole('button', { name: /getStarted\.steps\.invite\.title/ })).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+
+    await user.click(within(rail).getByRole('button', { name: 'inviteSheet.copyLink' }));
+    expect(invite.onCopyLink).toHaveBeenCalledOnce();
+
+    await user.click(within(rail).getByRole('button', { name: 'inviteSheet.showQr' }));
+    expect(within(rail).getByTestId('qr-code')).toBeTruthy();
 });
 
 test('DSH-017 the next step keeps pull to refresh and the Retry line of a failed refetch', async () => {

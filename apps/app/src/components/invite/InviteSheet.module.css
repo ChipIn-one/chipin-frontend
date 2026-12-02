@@ -98,3 +98,9 @@
     color: var(--cp-text-primary);
     font: var(--cp-type-label);
 }
+
+/* #1180: Skip for now under the dialog body (from sm), right-aligned like a dialog footer. */
+.skip {
+    display: flex;
+    justify-content: flex-end;
+}

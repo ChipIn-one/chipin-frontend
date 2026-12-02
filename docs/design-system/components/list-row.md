@@ -8,7 +8,8 @@
 
 One list row and the grouped inset list it sits in (ChipIn-one/chipin-frontend#1008, Comp-Lists
 board: ListRow variants and states, List + SectionHeader). Rows replace card stacks: a white list
-(card surface) on the grey page, 48 / 64 px rows with hairlines between them.
+(card surface) on the grey page with a 1px `--cp-border-default` ring (surface B, #1180), 48 / 64
+px rows with hairlines between them.
 
 ## When to use
 

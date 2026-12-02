@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Flex } from '@radix-ui/themes';
+import { useEffect, useId, useState } from 'react';
+import { PROP_COLOR } from '@chipin/tokens/theme';
+import { Avatar, Flex } from '@radix-ui/themes';
+import { ChevronDownIcon, ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
 import type { Group, GroupType } from 'entities/groups';
 import { DEFAULT_GROUP_TYPE } from 'entities/groups';
+import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
 import {
@@ -15,12 +18,15 @@ import {
 } from 'hooks/useGroupMutations';
 
 import { Button } from 'basics/buttons';
+import { List, ListRow } from 'basics/list';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 import { defaultGroupCover, GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
 
 import { useGroupCoverDraft } from '../../internal';
 import { GroupCoverField } from '../group-cover-field';
 import { GroupDetailsFields } from '../group-details-fields';
+
+import styles from './CreateGroupForm.module.css';
 
 interface Props {
     onClose: () => void;
@@ -42,6 +48,9 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     // GRP-006: none picked until the person picks one; saved as OTHER when skipped.
     const [groupType, setGroupType] = useState<GroupType>();
     const [createdGroupForRetry, setCreatedGroupForRetry] = useState<Group>();
+    // #1180: the cover is an optional row that opens today's cover picker in place.
+    const [isCoverOpen, setIsCoverOpen] = useState(false);
+    const coverFieldId = useId();
     const isGroupCreated = Boolean(createdGroupForRetry);
     const {
         coverPreviewUrl,
@@ -94,7 +103,8 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const onSaveSuccess = (savedGroup: Group) => {
         onClose();
         toast.success(t('toasts:group.created', { name: savedGroup.name }));
-        navigate(`${ROUTES.GROUP}/${savedGroup.id}`);
+        // #1180 Q1 A: the new group opens with the InviteSheet on top.
+        navigate(`${ROUTES.GROUP}/${savedGroup.id}`, { state: NEW_GROUP_NAV_STATE });
     };
 
     const onClickSave = () => {
@@ -133,11 +143,14 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         ? t('modal.cover.retry')
         : t('common:buttons.close');
     const primaryLabel = isGroupCreated ? createdPrimaryLabel : t('common:buttons.createGroup');
+    // A picked file or a failed upload keeps the picker shown.
+    const isCoverShown =
+        isCoverOpen || selectedCoverFile !== undefined || uploadError !== undefined;
 
     return (
         <>
             <OverlayScroll>
-                {/* Board 2 b: the type chips, then the name, then the cover (#1067). */}
+                {/* #1180 board c: the type chips, the name with its helper, the optional cover row. */}
                 <Flex direction="column" gap="4">
                     <GroupTypePicker
                         label={t('modal.type.label')}
@@ -151,6 +164,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         isDescriptionCollapsible
                         isSaving={isSaving || isGroupCreated}
                         name={inputName}
+                        nameHint={t('modal.fields.nameHint')}
                         // The picked type's hint; the typed name is never changed by a pick.
                         namePlaceholder={
                             groupType === undefined
@@ -161,22 +175,57 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         onNameChange={setInputName}
                     />
 
-                    <GroupCoverField
-                        coverUrl={coverPreviewUrl ?? defaultCoverUrl}
-                        isSaving={isSaving}
-                        isUploadingCover={isUploadingCover}
-                        uploadProgress={uploadProgress}
-                        uploadError={uploadError}
-                        onRetryUpload={onClickSave}
-                        onFileSelect={selectCoverFile}
-                        // Only a picked file can be dropped (a default cover is not one); once the
-                        // group exists its cover is retried or replaced: nothing to remove.
-                        onRemove={
-                            isGroupCreated || selectedCoverFile === undefined
-                                ? undefined
-                                : clearCoverFile
-                        }
-                    />
+                    <List>
+                        <ListRow
+                            as="button"
+                            height="double"
+                            leading={
+                                <Avatar
+                                    size="3"
+                                    radius="medium"
+                                    variant="soft"
+                                    color={PROP_COLOR.neutral}
+                                    fallback={<ImageIcon size={20} aria-hidden />}
+                                />
+                            }
+                            title={t('modal.cover.add')}
+                            titleWeight="regular"
+                            description={t('modal.cover.addDescription')}
+                            trailing={
+                                <ChevronDownIcon
+                                    size={16}
+                                    aria-hidden
+                                    className={styles.chevron}
+                                    data-open={isCoverShown}
+                                />
+                            }
+                            aria-expanded={isCoverShown}
+                            aria-controls={coverFieldId}
+                            disabled={isSaving}
+                            onClick={() => setIsCoverOpen(open => !open)}
+                        />
+                    </List>
+
+                    <div id={coverFieldId} hidden={!isCoverShown}>
+                        {isCoverShown ? (
+                            <GroupCoverField
+                                coverUrl={coverPreviewUrl ?? defaultCoverUrl}
+                                isSaving={isSaving}
+                                isUploadingCover={isUploadingCover}
+                                uploadProgress={uploadProgress}
+                                uploadError={uploadError}
+                                onRetryUpload={onClickSave}
+                                onFileSelect={selectCoverFile}
+                                // Only a picked file can be dropped (a default cover is not one); once the
+                                // group exists its cover is retried or replaced: nothing to remove.
+                                onRemove={
+                                    isGroupCreated || selectedCoverFile === undefined
+                                        ? undefined
+                                        : clearCoverFile
+                                }
+                            />
+                        ) : null}
+                    </div>
                 </Flex>
             </OverlayScroll>
 

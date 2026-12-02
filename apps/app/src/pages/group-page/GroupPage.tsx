@@ -1,20 +1,25 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Box, Container, Flex, Grid } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
 import { hasLedgerActivity } from 'helpers/activityEvent';
 import { cx } from 'helpers/cx';
 import { isGroupExpenseTarget } from 'helpers/expenseTargets';
+import { isNewGroupNavState } from 'helpers/newGroupInvite';
 import { useIsDesktop } from 'hooks/common';
+import { useAddExpenseAvailability } from 'hooks/useAddExpenseAvailability';
+import { useAppNavigate } from 'hooks/useAppNavigate';
 import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
+import { useSelfUser } from 'hooks/useSelfUser';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
 import { TopBar } from 'basics/top-bar';
 import { EmptyStatePreset } from 'components/empty-state-preset';
+import { getStartedProgress } from 'components/get-started-guide';
 import { GroupsCards } from 'components/GroupsCards';
 import { ActivityFeedSkeleton, GroupsCardsSkeleton } from 'components/skeletons';
 
@@ -24,11 +29,16 @@ import {
     GroupCoverSection,
     GroupDesktopColumns,
     GroupDesktopHeader,
+    GroupDoneSheet,
+    GroupFirstExpense,
+    GroupFirstExpenseBar,
+    GroupInviteSheet,
     GroupNextStep,
     GroupNotFound,
     GroupSummary,
     GroupTabsContent,
 } from './components';
+import { joinedMemberOf } from './components/groupGetStarted';
 
 import styles from './GroupPage.module.css';
 
@@ -137,6 +147,32 @@ const GroupPage = () => {
     const setLastGroupId = useUiPrefsStore(state => state.setLastGroupId);
     const isGroupDataLoading = detail.isLoading;
     const isDesktop = useIsDesktop();
+    const selfId = useSelfUser()?.id;
+    const location = useLocation();
+    const navigate = useAppNavigate();
+    const { isVisible: canAddExpense } = useAddExpenseAvailability(location.pathname);
+    // #1180 Q1 A: Create group arrives here with the InviteSheet to open, once per arrival.
+    const [newGroupInviteKey, setNewGroupInviteKey] = useState<string | null>(null);
+    const [isNewGroupInviteOpen, setIsNewGroupInviteOpen] = useState(false);
+    // #1180 board g: the group whose Get started guide was shown, so its first expense says Done.
+    const [guideGroupId, setGuideGroupId] = useState<string | null>(null);
+    const [isDoneOpen, setIsDoneOpen] = useState(false);
+    const isNewGroupArrival = isNewGroupNavState(location.state);
+
+    if (isNewGroupArrival && newGroupInviteKey !== location.key) {
+        setNewGroupInviteKey(location.key);
+        setIsNewGroupInviteOpen(true);
+    }
+
+    // The arrival state is used once: replaced away, so Back and reload do not reopen the sheet.
+    useEffect(() => {
+        if (isNewGroupArrival) {
+            navigate(
+                { pathname: location.pathname, search: location.search, hash: location.hash },
+                { replace: true, state: null },
+            );
+        }
+    }, [isNewGroupArrival, location.hash, location.pathname, location.search, navigate]);
 
     // The opened group is the expense editor's default; a group the user may not read is not.
     useEffect(() => {
@@ -212,6 +248,24 @@ const GroupPage = () => {
     const hasHistory = hasLedgerActivity(activity.items, activity.hasMore);
     const isNextStep = isOneMember && !hasHistory;
     const isOnlyMemberWithHistory = isOneMember && hasHistory;
+    // #1180: the Get started guide inside the group, from the members and the history it has.
+    const guideProgress = isGroupDataLoading
+        ? null
+        : getStartedProgress({
+              hasGroup: true,
+              memberCount: routeGroup.members.length,
+              hasExpenses: hasHistory,
+          });
+    const isFirstExpenseStep = guideProgress === 2;
+    const joinedMember = joinedMemberOf(routeGroup, selfId);
+
+    if (guideProgress !== null && guideGroupId !== routeGroup.id) {
+        setGuideGroupId(routeGroup.id);
+    } else if (guideProgress === null && hasHistory && guideGroupId === routeGroup.id) {
+        // The first expense of a group that showed the guide (this visit): the Done sheet.
+        setGuideGroupId(null);
+        setIsDoneOpen(true);
+    }
 
     return (
         <GroupPageLayout
@@ -236,11 +290,19 @@ const GroupPage = () => {
             {isNextStep ? (
                 <GroupNextStep
                     group={routeGroup}
+                    isDesktop={isDesktop}
                     onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
                     hasRefreshError={detail.hasRefreshError}
                 />
             ) : (
                 <>
+                    {isFirstExpenseStep ? (
+                        <GroupFirstExpense
+                            group={routeGroup}
+                            joinedMember={joinedMember}
+                            canAddExpense={canAddExpense}
+                        />
+                    ) : null}
                     <Box display={{ initial: 'block', sm: 'none' }} mb="4">
                         <GroupSummary
                             group={routeGroup}
@@ -256,6 +318,7 @@ const GroupPage = () => {
                         onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
                         hasRefreshError={detail.hasRefreshError || activity.hasRefreshError}
                         isOnlyMember={isOnlyMemberWithHistory}
+                        isFirstExpenseGuide={isFirstExpenseStep}
                         isDesktop={isDesktop}
                         aside={
                             isDesktop ? (
@@ -266,8 +329,20 @@ const GroupPage = () => {
                             ) : undefined
                         }
                     />
+                    {isFirstExpenseStep && canAddExpense ? <GroupFirstExpenseBar /> : null}
                 </>
             )}
+            <GroupInviteSheet
+                group={routeGroup}
+                open={isNewGroupInviteOpen}
+                onOpenChange={setIsNewGroupInviteOpen}
+                onSkip={() => setIsNewGroupInviteOpen(false)}
+            />
+            <GroupDoneSheet
+                open={isDoneOpen}
+                onOpenChange={setIsDoneOpen}
+                memberName={joinedMember?.displayName ?? null}
+            />
         </GroupPageLayout>
     );
 };

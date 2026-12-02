@@ -7,6 +7,7 @@ import type { Group, SelfUser } from 'api/chipin.types';
 import { ROUTES } from 'constants/routes';
 import { useAuthStore } from 'store/authStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+import { usePinnedPrimaryStore } from 'store/pinnedPrimaryStore';
 import { APP_MODES, useUiPrefsStore } from 'store/ui-prefs';
 import { seedGroupsList } from 'test/groupsList';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
@@ -435,4 +436,24 @@ test('EXP-060 excludes a one-member group on its own route even with a direct fr
     renderButton(`${ROUTES.GROUP}/group-1`);
 
     expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
+});
+
+test('#1180 the FAB hides while a pinned page primary shows; the desktop primary stays', () => {
+    resolveGlobalTargets();
+    seedGroupsList([readyGroup]);
+    seedKnownUsers([friend]);
+    let unregister: (() => void) | undefined;
+
+    renderButton(ROUTES.DASHBOARD, 'mobile');
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeTruthy();
+
+    act(() => {
+        unregister = usePinnedPrimaryStore.getState().register();
+    });
+    expect(screen.queryByRole('button', { name: 'Add expense' })).toBeNull();
+
+    act(() => {
+        unregister?.();
+    });
+    expect(screen.getByRole('button', { name: 'Add expense' })).toBeTruthy();
 });

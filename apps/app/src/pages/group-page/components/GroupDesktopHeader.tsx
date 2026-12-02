@@ -16,6 +16,7 @@ import { SettleUpModal } from 'components/modals/settle-up-modal';
 import { EditGroupAction } from './EditGroupAction';
 import { GroupActionsMenu } from './GroupActionsMenu';
 import { GroupInviteSheet } from './GroupInviteSheet';
+import { useGroupMeta } from './useGroupMeta';
 
 import styles from './GroupDesktopHeader.module.css';
 
@@ -41,6 +42,7 @@ const GroupDesktopHeader = ({ group, isOneMember = false, isDesktop = false }: P
     const { t } = useTranslation(['group', 'common', 'dashboard']);
     const [isInviteOpen, setIsInviteOpen] = useState(false);
     const members = group.members.map(member => member.user);
+    const meta = useGroupMeta(group);
 
     return (
         <div className={styles.root}>
@@ -58,7 +60,7 @@ const GroupDesktopHeader = ({ group, isOneMember = false, isDesktop = false }: P
                 <Flex align="center" gap="2">
                     <AvatarStack people={members} max={4} />
                     <Text size="1" color={PROP_COLOR.neutral}>
-                        {t('dashboard:groupsCard.members', { count: members.length })}
+                        {meta}
                     </Text>
                 </Flex>
             </Flex>

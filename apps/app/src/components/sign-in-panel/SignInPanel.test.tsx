@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('AUTH-079 sign-in content', () => {
-    test('shows the scene, logo, title, value line, English tagline, Google, trust and new-account lines', () => {
+    test('#1180 shows the scene, logo, title, value line, the three steps, Google, trust and new-account lines', () => {
         mockUserAgent(IOS_SAFARI_UA);
         const { container } = render(<SignInPanel />);
 
@@ -57,24 +57,38 @@ describe('AUTH-079 sign-in content', () => {
         expect(screen.getByText('Chip').textContent).toBe('ChipIn');
         expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();
         expect(screen.getByText('Split costs with friends.')).toBeTruthy();
-        expect(screen.getByText('Chip in, win-win').getAttribute('lang')).toBe('en');
+        const steps = screen.getByRole('list', { name: 'Get started' });
+        expect(Array.from(steps.querySelectorAll('li')).map(item => item.textContent)).toEqual([
+            '1Create a group',
+            '2Invite people',
+            '3Add expenses',
+        ]);
+        expect(steps.querySelector('[aria-hidden="true"]')?.textContent).toBe('1');
+        expect(screen.queryByText('Chip in, win-win')).toBeNull();
         expect(screen.getByRole('button', { name: GOOGLE })).toBeTruthy();
-        expect(screen.getByText('We use only your name and email. No spam.')).toBeTruthy();
+        expect(
+            screen.getByText('We use only your name and email. We never post anything.'),
+        ).toBeTruthy();
         expect(screen.getByText('New to ChipIn? Signing in creates your account.')).toBeTruthy();
         expect(screen.queryByText(/Google sign-in is off/)).toBeNull();
         expect(screen.queryByRole('button', { name: 'Continue with email' })).toBeNull();
     });
 
-    test('in Russian the copy is Russian and the tagline stays English with lang="en"', async () => {
+    test('#1180 in Russian the copy and the three steps are Russian', async () => {
         await i18n.changeLanguage('ru');
         mockUserAgent(IOS_SAFARI_UA);
         render(<SignInPanel />);
 
         expect(screen.getByRole('heading', { level: 1, name: 'Вход в ChipIn' })).toBeTruthy();
         expect(screen.getByText('Делите расходы с друзьями.')).toBeTruthy();
-        expect(screen.getByText('Chip in, win-win').getAttribute('lang')).toBe('en');
+        expect(screen.getByRole('list', { name: 'С чего начать' }).textContent).toBe(
+            '1Создайте группу2Пригласите людей3Добавляйте расходы',
+        );
+        expect(screen.queryByText('Chip in, win-win')).toBeNull();
         expect(screen.getByRole('button', { name: 'Продолжить с Google' })).toBeTruthy();
-        expect(screen.getByText('Впервые в ChipIn? Аккаунт создастся при входе.')).toBeTruthy();
+        expect(screen.getByText('Берём только имя и почту. Ничего не публикуем.')).toBeTruthy();
+        expect(screen.getByText('Впервые в ChipIn? Вход сразу создаёт аккаунт.')).toBeTruthy();
+        expect(document.activeElement).toBe(document.body);
     });
 
     test('in the modal (heading none) the panel has no heading: the Sheet header shows the title', () => {
@@ -110,7 +124,10 @@ describe('AUTH-078 in-app browser state', () => {
         expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();
         expect(screen.getByText('Split costs with friends.')).toBeTruthy();
         expect(screen.queryByText('Chip in, win-win')).toBeNull();
-        expect(screen.queryByText('We use only your name and email. No spam.')).toBeNull();
+        expect(screen.queryByRole('list', { name: 'Get started' })).toBeNull();
+        expect(
+            screen.queryByText('We use only your name and email. We never post anything.'),
+        ).toBeNull();
         expect(screen.queryByText('New to ChipIn? Signing in creates your account.')).toBeNull();
     });
 

@@ -38,6 +38,11 @@ interface Props {
     /** DSH-019: the resolved group has one member and a history: the notice over the expenses. */
     isOnlyMember?: boolean;
     /**
+     * #1180 board f: the Get started guide above the tabs offers Add the first expense, so the
+     * empty expense list has no action of its own.
+     */
+    isFirstExpenseGuide?: boolean;
+    /**
      * From `lg` (#1098): the tabs read Expenses, Balances, Members; Members holds the Settings
      * tab without Leave and Delete (the header menu has them).
      */
@@ -53,6 +58,7 @@ const GroupTabsContent = ({
     onRefresh,
     hasRefreshError = false,
     isOnlyMember = false,
+    isFirstExpenseGuide = false,
     isDesktop = false,
     aside,
 }: Props) => {
@@ -156,7 +162,11 @@ const GroupTabsContent = ({
                                             emptyState={
                                                 <EmptyStatePreset
                                                     name="noGroupExpenses"
-                                                    action={addExpenseAction}
+                                                    action={
+                                                        isFirstExpenseGuide
+                                                            ? undefined
+                                                            : addExpenseAction
+                                                    }
                                                 />
                                             }
                                             isShowSummary

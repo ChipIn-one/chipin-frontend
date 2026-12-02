@@ -163,7 +163,7 @@
                 "scenario": "new-user",
                 "fixture": "signIn(A)"
             },
-            "notes": "First run: DashboardOnboarding (Create group, Invite a friend), no side groups section"
+            "notes": "First run: DashboardOnboarding (#1180: Get started 0 of 3, Create group pinned, Invite a friend), no side groups section"
         },
         {
             "id": "dashboard.empty",
@@ -381,7 +381,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupWithGroupsList(page, groupId)"]
             },
-            "notes": "Only member and no expense or settlement yet: GroupNextStep (DSH-017) under the header, no balance, Settle up or tabs"
+            "notes": "Only member and no expense or settlement yet: GroupNextStep (DSH-017, #1180 waiting: Get started 1 of 3, Share invite link) under the header, no balance, Settle up or tabs"
         },
         {
             "id": "group.solo-history",
@@ -412,7 +412,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupWithGroupsList(page, groupId)"]
             },
-            "notes": "noGroupExpenses preset with Add expense"
+            "notes": "#1180 someone joined: success banner naming who joined, Get started 2 of 3; Add the first expense pinned on a phone (the FAB hides), the header Add expense from sm; the noGroupExpenses preset without its own action"
         },
         {
             "id": "group.loading",
@@ -1361,6 +1361,42 @@
                 "fixture": "signIn(A)",
                 "steps": ["click Create group"]
             }
+        },
+        {
+            "id": "modal.invite.new-group",
+            "app": "app",
+            "routeId": "group",
+            "path": "/group/:groupId",
+            "kind": "modal",
+            "parent": "group.solo",
+            "auth": "signed-in",
+            "capture": "manual",
+            "setup": {
+                "scenario": "new-user",
+                "fixture": "signIn(A)",
+                "steps": ["click Create group", "fill Group name", "click Create group in the task"]
+            },
+            "notes": "#1180 Q1 A: the new group opens with the InviteSheet (Share invite link primary, Skip for now) once per arrival (router state); Skip for now lands on group.solo. Manual: needs a group created through the UI"
+        },
+        {
+            "id": "modal.group-done",
+            "app": "app",
+            "routeId": "group",
+            "path": "/group/:groupId",
+            "kind": "modal",
+            "parent": "group.empty",
+            "auth": "signed-in",
+            "capture": "manual",
+            "setup": {
+                "scenario": "group-pair",
+                "fixture": "signIn(A)",
+                "steps": [
+                    "openGroupWithGroupsList(page, groupId)",
+                    "click Add the first expense",
+                    "save an expense"
+                ]
+            },
+            "notes": "#1180 board g: You're all set, after the first expense of a group that showed the Get started guide in this visit; Done closes it and the guide is gone. Manual: needs an expense saved through the editor"
         },
         {
             "id": "modal.create-group.validation",

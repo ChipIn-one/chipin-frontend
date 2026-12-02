@@ -4,9 +4,9 @@
 
 ## Purpose
 
-The empty dashboard welcome (DSH-008, DSH-018; board 2 a of the
-[first-run canvas](https://claude.ai/artifact/63rqTz3JA6hhZxXJJLr79C#page-onboarding), variant
-a-A): the #763 empty-dashboard scene, what ChipIn is for, and the first actions.
+The Home welcome (DSH-008, DSH-018; #1180 boards o1180-Phone b and o1180-Desktop a, replacing
+board 2 a of #1069): the #763 empty-dashboard scene, the localized title, the
+[Get started guide](get-started-guide.md) at 0 of 3 and the first actions.
 
 ## When to use
 
@@ -16,40 +16,38 @@ a-A): the #763 empty-dashboard scene, what ChipIn is for, and the first actions.
 ## Props
 
 None. Source:
-[`components/dashboard-onboarding/DashboardOnboarding.tsx`](../../../apps/app/src/components/dashboard-onboarding/DashboardOnboarding.tsx).
-
-Built on [OnboardingCard](onboarding-card.md) `surface="dashboard"` (#1016): the layout, the
-sizes and the pinned actions are the card's. Part in the folder: `EmptyDashboardScene.tsx` (the
-#763 "Huddle cast, empty dashboard" 3-cast on drifting bars, Chip holding a phone;
-`illus-cast-dashboard.svg` from `@chipin/tokens` rendered inline with svgr on `viewBox` 240 x 180,
-`aria-hidden`, `focusable="false"`; colours are roles only, see
-[illustrations.md](../illustrations.md#color-roles)).
+[`components/dashboard-onboarding/DashboardOnboarding.tsx`](../../../apps/app/src/components/dashboard-onboarding/DashboardOnboarding.tsx)
+and `DashboardOnboarding.module.css`. Part in the folder: `EmptyDashboardScene.tsx` (the #763
+"Huddle cast, empty dashboard"; `illus-cast-dashboard.svg` from `@chipin/tokens` rendered inline
+with svgr, `aria-hidden`, `focusable="false"`), shown at 200 x 150.
 
 ## States
 
-- Default: scene, title "Split costs with friends" (h1, title type), description (body,
-  secondary text), tagline "Chip in, win-win" (label type, accent text, `lang="en"` in every
-  language, owner decision 7A; the same `auth:tagline` key as the sign-in panel), then the
-  primary "Create group" (opens the create modal, online only) and the tertiary "Invite a friend"
-  (native share, else copy the personal invite link). Both at full width of the column, pinned
-  16 above the tab bar on a phone; in one row from `md`.
-- Disabled: "Invite a friend" is disabled while the user has no invite token.
+- Phone: the scene and the title "Split costs with friends" (h1, title-2) centred, the guide at
+  0 of 3 (step 1 "Create a group" is a button that opens Create group), then, pinned 16 above the
+  tab bar (thumb reach), the one primary "Create group" (online only), the line "Group: a trip, a
+  flat, an event. Everyone shares costs." and "Friend: just you and one person." with the tertiary
+  "Invite a friend" (native share, else copy the personal invite link, as before).
+- Desktop (`lg`): the scene beside the title (title-1); "Invite a friend" is the guide's footer
+  row ("Just you and one friend?"); Create group and the group line in one row under the guide.
+- The English tagline is gone (it showed on the Russian screen).
+- Disabled: "Invite a friend" while the user has no invite token; step 1 is static offline.
 - Loading, empty, error: n/a (the Dashboard decides when the welcome shows).
 
 ## Accessibility and i18n
 
-- The scene is decorative and never next to an amount; the heading and the description carry the
-  meaning.
-- Keys: `dashboard:onboarding.welcome.title`, `dashboard:onboarding.welcome.description`,
-  `dashboard:onboarding.actions.inviteFriend`, `common:buttons.createGroup`, `auth:tagline`.
+- The scene is decorative; the heading and the guide carry the meaning.
+- Keys: `dashboard:onboarding.welcome.title`, `dashboard:onboarding.explain.*`,
+  `dashboard:onboarding.actions.inviteFriend`, `dashboard:getStarted.*`,
+  `common:buttons.createGroup`.
 
 Focus: none on mount.
 
 ## Native mapping (M3 / iOS HIG)
 
-| Part    | Material 3                    | iOS HIG                                 |
-| ------- | ----------------------------- | --------------------------------------- |
-| Welcome | Empty state with hero art     | `ContentUnavailableView` style          |
-| Actions | One filled button, text below | One prominent button, a plain one below |
+| Part    | Material 3                       | iOS HIG                                      |
+| ------- | -------------------------------- | -------------------------------------------- |
+| Guide   | Vertical stepper in a card       | Inset grouped list with leading status icons |
+| Actions | One filled button, a text button | borderedProminent, plain                     |
 
 One primary on the screen: Create group (no FAB on the welcome view).

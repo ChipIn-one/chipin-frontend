@@ -5,7 +5,8 @@
 ## Purpose
 
 The one ChipIn card (ChipIn-one/chipin-frontend#1012, Comp-Lists board "Card: static and
-interactive"): the card surface on the grey page, radius-card, no border, padding 16. A static
+interactive"): the card surface on the grey page, radius-card, a 1px `--cp-border-default` ring
+(surface B, #1180; a shadow, so no layout change), padding 16. A static
 card holds content; an interactive card is one target as a whole (a router link or a button). It
 replaced `InteractiveCard`, whose hover and pressed fills were hidden because Radix paints its
 `Card` fill on `::before`.
@@ -72,4 +73,4 @@ import { Card } from 'basics/card';
 | iOS      | Custom (grouped container)               |
 | Flutter  | `Card` + `InkWell` (the interactive one) |
 
-No border, never a card in a card.
+A 1px `--cp-border-default` ring (surface B, #1180), never a card in a card.

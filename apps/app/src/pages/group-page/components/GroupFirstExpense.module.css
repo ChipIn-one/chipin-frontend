@@ -1,0 +1,23 @@
+/* Someone joined (#1180, o1180-Phone f): the banner and the guide above the tabs. Roles only. */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+    margin-bottom: var(--cp-space-4);
+}
+
+/* The phone's pinned primary, 16 above the tab bar and safe area; hidden from `sm` (the header's
+   Add expense is the primary there). */
+.bar {
+    position: sticky;
+    bottom: calc(var(--cp-bar-height) + env(safe-area-inset-bottom));
+    z-index: var(--cp-z-raised);
+    padding: var(--cp-space-3) 0 var(--cp-space-4);
+    background: var(--cp-surface-page);
+}
+
+@media (min-width: 768px) {
+    .bar {
+        display: none;
+    }
+}

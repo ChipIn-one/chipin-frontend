@@ -8,6 +8,8 @@ import type { Group } from 'entities/groups';
 
 import { Image } from 'basics/Image';
 
+import { useGroupMeta } from './useGroupMeta';
+
 import styles from './GroupCoverSection.module.css';
 
 // The cover constants are shared with other covers, so they reach the module as local custom properties.
@@ -24,7 +26,7 @@ interface Props {
 /** The cover with the group name (the page heading); its back and edit controls are the TopBar's. */
 const GroupCoverSection = ({ group, isLoading }: Props) => {
     const { t } = useTranslation(['group', 'dashboard']);
-    const members = group?.members ?? [];
+    const meta = useGroupMeta(group);
 
     return (
         <Flex
@@ -62,9 +64,7 @@ const GroupCoverSection = ({ group, isLoading }: Props) => {
                 <Flex gap="1" direction="column" align="start" width="100%">
                     <Skeleton loading={isLoading}>
                         <Badge size="1" color={PROP_COLOR.neutral} variant="solid">
-                            {t('dashboard:groupsCard.members', {
-                                count: members.length,
-                            })}
+                            {meta}
                         </Badge>
                     </Skeleton>
                     {/* One line with an ellipsis, like the dashboard group card; the full name stays in the DOM. */}
