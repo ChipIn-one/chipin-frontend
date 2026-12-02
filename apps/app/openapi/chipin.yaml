@@ -467,6 +467,18 @@ components:
           type:
             - boolean
             - "null"
+        type:
+          description: Group type (GRP-006). When omitted, OTHER.
+          enum:
+            - TRIP
+            - FLATMATES
+            - COUPLE
+            - EVENT
+            - TEAMS
+            - OTHER
+          type:
+            - string
+            - "null"
       required:
         - name
       title: CreateGroupRequest
@@ -488,6 +500,7 @@ components:
           description: Decimal amount as a JSON number (max 4 decimal places, must be positive)
           example: 85.5
           exclusiveMinimum: 0
+          maximum: 10000000000000
           multipleOf: 0.0001
           type: number
         category:
@@ -588,6 +601,7 @@ components:
           description: Settlement amount as a JSON number
           example: 42.75
           exclusiveMinimum: 0
+          maximum: 10000000000000
           multipleOf: 0.0001
           type: number
         currency:
@@ -654,10 +668,11 @@ components:
         amount:
           description: Amount of every booking as a JSON number, with at most 4 decimal places
           exclusiveMinimum: 0
+          maximum: 10000000000000
           multipleOf: 0.0001
           type: number
         category:
-          description: Expense category key, as GET /categories lists them
+          description: "Expense category key, as GET /categories lists them: a parent key, or a subcategory key, which is stored together with its parent"
           type:
             - string
             - "null"
@@ -714,6 +729,11 @@ components:
           format: uuid
           type:
             - string
+            - "null"
+        includeCurrentPeriod:
+          description: "True books the current week or month at once, on its scheduled date, even when that date has passed. Not allowed for YEARLY. False when absent: the first booking is in the next period (REC-009)"
+          type:
+            - boolean
             - "null"
         monthOfYear:
           description: Required for YEARLY; not allowed otherwise
@@ -1279,6 +1299,16 @@ components:
           enum:
             - ACTIVE
           type: string
+        type:
+          description: Group type (GRP-006). Clients read an unknown value as OTHER.
+          enum:
+            - TRIP
+            - FLATMATES
+            - COUPLE
+            - EVENT
+            - TEAMS
+            - OTHER
+          type: string
         updatedAt:
           description: Last group update timestamp in Unix seconds.
           format: int64
@@ -1292,6 +1322,7 @@ components:
         - createdAt
         - updatedAt
         - simplifyDebts
+        - type
         - role
         - status
         - lastUsedCurrency
@@ -1315,7 +1346,7 @@ components:
             - UP
           type: string
         version:
-          description: Version of the running backend build; the same value as OpenAPI `info.version`. `X.Y.Z` on a release-tagged commit, `X.Y.Z-N-g<sha>` N commits after release `vX.Y.Z`, `0.0.0-<sha>` for a build before any release tag, `0.0.0-local` for a local build.
+          description: "Version of the running backend; the same value as OpenAPI `info.version`. Production: the release `X.Y.Z` of the deployed commit (HTTP-006). Elsewhere the build version (HTTP-005): `X.Y.Z` on a release-tagged commit, `X.Y.Z-N-g<sha>` N commits after release `vX.Y.Z`, `0.0.0-<sha>` for a build before any release tag, `0.0.0-local` for a local build."
           example: 1.0.0-12-gabc1234
           type: string
       required:
@@ -1342,6 +1373,14 @@ components:
       type: object
     KnownUserResponse:
       properties:
+        alias:
+          description: "The requesting user's private name for this user, shown to the requester instead of `user.displayName`; null when none is set. Only the requester ever sees it: it never renames the user and appears in no other user's response. Removing the known user deletes it."
+          example: Bob from Da Lat
+          maxLength: 64
+          minLength: 1
+          type:
+            - string
+            - "null"
         balances:
           description: Direct non-zero balances with this user. Empty when no direct balance is outstanding.
           items:
@@ -1369,6 +1408,7 @@ components:
           $ref: "#/components/schemas/User"
       required:
         - user
+        - alias
         - balances
         - lastUsedCurrency
         - lastSelectedCurrency
@@ -1802,12 +1842,17 @@ components:
       type: object
     PremiumPromoRemainingResponse:
       properties:
+        premiumPromoLimit:
+          description: "Configured number of first-user premium promo places (N). Places already granted: premiumPromoLimit - premiumPromoRemaining."
+          example: 500
+          type: integer
         premiumPromoRemaining:
-          description: Unused first-user premium promo places. Always between 0 and the configured limit.
+          description: Unused first-user premium promo places. Always between 0 and premiumPromoLimit.
           example: 417
           type: integer
       required:
         - premiumPromoRemaining
+        - premiumPromoLimit
       title: PremiumPromoRemainingResponse
       type: object
     RecurringExpenseActivityMetadata:
@@ -1926,7 +1971,7 @@ components:
           multipleOf: 0.0001
           type: number
         category:
-          description: Expense category key
+          description: Parent expense category key, also when the request named a subcategory
           example: digital
           type:
             - string
@@ -2370,11 +2415,18 @@ components:
           example: 42000
           format: int64
           type: integer
+        supportedCurrenciesCount:
+          description: "Supported currencies: how many currencies ChipIn accepts for expenses, settlements and the default currency, counted from the same list the API validates currency codes against. Not the number of currencies used in the ledger."
+          example: 150
+          format: int32
+          minimum: 0
+          type: integer
       required:
         - expensesCount
         - debtsTrackedUsd
         - activeGroupsCount
         - peopleSharingCount
+        - supportedCurrenciesCount
       title: StatsResponse
       type: object
     TestLoginResponse:
@@ -2586,7 +2638,32 @@ components:
           type:
             - boolean
             - "null"
+        type:
+          description: New group type (GRP-025). Null or omitted leaves it unchanged. Any active member may change it.
+          enum:
+            - TRIP
+            - FLATMATES
+            - COUPLE
+            - EVENT
+            - TEAMS
+            - OTHER
+          type:
+            - string
+            - "null"
       title: UpdateGroupRequest
+      type: object
+    UpdateKnownUserRequest:
+      properties:
+        alias:
+          description: New private name for this known user, trimmed before it is stored; after trimming 1 to 64 characters without NUL. null removes the alias.
+          example: Bob from Da Lat
+          maxLength: 64
+          type:
+            - string
+            - "null"
+      required:
+        - alias
+      title: UpdateKnownUserRequest
       type: object
     UpdateLedgerEntryRequest:
       discriminator:
@@ -2619,6 +2696,7 @@ components:
           description: "Replacement amount as a JSON number (max 4 decimal places, must be positive). Part of the split block: send it together with `participantIds` and `sharingMode`."
           example: 92
           exclusiveMinimum: 0
+          maximum: 10000000000000
           multipleOf: 0.0001
           type: number
         category:
@@ -2698,6 +2776,7 @@ components:
           description: Updated settlement amount as a JSON number
           example: 50
           exclusiveMinimum: 0
+          maximum: 10000000000000
           multipleOf: 0.0001
           type: number
         currency:
@@ -2740,10 +2819,11 @@ components:
         amount:
           description: New amount of every future booking, with at most 4 decimal places
           exclusiveMinimum: 0
+          maximum: 10000000000000
           multipleOf: 0.0001
           type: number
         category:
-          description: New expense category key. Null clears it
+          description: New expense category key, a parent or a subcategory as on a create. Sent without subcategory, it resets the subcategory. Null clears both
           type:
             - string
             - "null"
@@ -3115,7 +3195,7 @@ info:
     All monetary amounts are represented as JSON numbers with up to 4 decimal places (e.g. 85.5000).
     All timestamps are Unix timestamps in seconds unless otherwise noted.
   title: Chipin API
-  version: 1.0.0-30-ga308a90
+  version: 1.2.0-12-g9d927df
 openapi: 3.1.1
 paths:
   /auth/login/google:
@@ -4277,6 +4357,7 @@ paths:
                         role: OWNER
                         simplifyDebts: true
                         status: ACTIVE
+                        type: TRIP
                         updatedAt: 1717200000
                     nextCursor: djF8MjAyNi0wOC0wNVQxMjozNDo1Ni4xMjM0NTZafGMzZDRlNWY2LWE3YjgtOTAxMi1jZGVmLTEyMzQ1Njc4OTAxMg
               schema:
@@ -4337,6 +4418,7 @@ paths:
                   memberIds: null
                   name: Weekend Trip
                   simplifyDebts: true
+                  type: TRIP
             schema:
               $ref: "#/components/schemas/CreateGroupRequest"
         required: true
@@ -4381,6 +4463,7 @@ paths:
                     role: OWNER
                     simplifyDebts: true
                     status: ACTIVE
+                    type: TRIP
                     updatedAt: 1717200000
               schema:
                 $ref: "#/components/schemas/GroupResponse"
@@ -5258,6 +5341,7 @@ paths:
                   description: null
                   name: Berlin Adventure
                   simplifyDebts: false
+                  type: null
             schema:
               $ref: "#/components/schemas/UpdateGroupRequest"
         required: true
@@ -7217,6 +7301,11 @@ paths:
         first booking is on the nearest such date strictly after today (UTC), due at 12:00 UTC. A shorter month
         books on its last day.
 
+        `includeCurrentPeriod: true` also books the current week or month, on its scheduled date, even when that
+        date has passed: created on 20 September with `dayOfMonth: 5`, it books 5 September at once and answers
+        with that booking counted. A date later in the period is booked on it, as without the flag, and today's
+        date is booked at 12:00 UTC. Not allowed for `YEARLY` (400).
+
         `endDate` or `occurrenceLimit`, not both, ends it: the last booking stops it with `COMPLETED`.
 
         A group, or a pair of users, may have at most 10 active recurring expenses. One stops for good when its
@@ -7241,6 +7330,22 @@ paths:
                   endDate: 2027-12-31
                   groupId: c3d4e5f6-a7b8-9012-cdef-123456789012
                   id: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                  participantIds:
+                    - a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                    - b2c3d4e5-f6a7-8901-bcde-f12345678901
+                    - d4e5f6a7-b8c9-0123-efab-456789012345
+                  payerId: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                  subcategory: subscriptions
+              include_current_period:
+                summary: Also book the current month at once, though its date has passed
+                value:
+                  amount: 11.99
+                  category: digital
+                  currency: EUR
+                  dayOfMonth: 5
+                  description: Spotify
+                  groupId: c3d4e5f6-a7b8-9012-cdef-123456789012
+                  includeCurrentPeriod: true
                   participantIds:
                     - a1b2c3d4-e5f6-7890-abcd-ef1234567890
                     - b2c3d4e5-f6a7-8901-bcde-f12345678901
@@ -7402,6 +7507,36 @@ paths:
                     stopReason: null
                     subcategory: subscriptions
                     updatedAt: 1788256800
+                current_period_booked:
+                  summary: "includeCurrentPeriod: the passed date of this month is already booked"
+                  value:
+                    amount: 11.99
+                    category: digital
+                    createdAt: 1789898400
+                    createdBy: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                    currency: EUR
+                    dayOfMonth: 5
+                    dayOfWeek: null
+                    description: Spotify
+                    endDate: null
+                    frequency: MONTHLY
+                    groupId: c3d4e5f6-a7b8-9012-cdef-123456789012
+                    id: 5d8e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a
+                    monthOfYear: null
+                    nextOccurrenceDate: 2026-10-05
+                    occurrenceLimit: null
+                    occurrencesBooked: 1
+                    participantIds:
+                      - a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                      - b2c3d4e5-f6a7-8901-bcde-f12345678901
+                      - d4e5f6a7-b8c9-0123-efab-456789012345
+                    payerId: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                    sharingMode:
+                      type: AUTO
+                    status: ACTIVE
+                    stopReason: null
+                    subcategory: subscriptions
+                    updatedAt: 1789898400
               schema:
                 $ref: "#/components/schemas/RecurringExpenseInfo"
           description: Created recurring expense
@@ -7833,7 +7968,7 @@ paths:
         - Ledger
   /stats:
     get:
-      description: "Returns the four public landing metrics: expenses split, debts tracked in USD, active groups in the last 60 days and people sharing. All four come from one consistent read and are cached for up to 300 seconds. The response is shared by every caller and carries no personal data, so it is safe for browsers and CDNs to reuse for the advertised freshness window. When current exchange rates are unavailable the last complete result calculated by the server is returned; without one the endpoint answers 503 rather than a partial USD total."
+      description: "Returns the public landing statistics: four usage metrics (expenses split, debts tracked in USD, active groups in the last 60 days and people sharing) and the number of supported currencies. The four metrics come from one consistent read; the whole response is cached for up to 300 seconds. The response is shared by every caller and carries no personal data, so it is safe for browsers and CDNs to reuse for the advertised freshness window. When current exchange rates are unavailable the last complete result calculated by the server is returned; without one the endpoint answers 503 rather than a partial USD total."
       responses:
         "200":
           content:
@@ -7845,6 +7980,7 @@ paths:
                     debtsTrackedUsd: 1250000.5
                     expensesCount: 25300000
                     peopleSharingCount: 42000
+                    supportedCurrenciesCount: 150
               schema:
                 $ref: "#/components/schemas/StatsResponse"
           description: Current public landing metrics
@@ -8097,7 +8233,8 @@ paths:
                 default:
                   value:
                     friends:
-                      - balances:
+                      - alias: Alice from Da Lat
+                        balances:
                           - currency: EUR
                             netAmount: -10
                           - currency: USD
@@ -8111,7 +8248,8 @@ paths:
                           id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
                           picture: https://lh3.googleusercontent.com/a/photo-hash
                           updatedAt: 1717200000
-                      - balances: []
+                      - alias: null
+                        balances: []
                         lastSelectedCurrency: null
                         lastUsedCurrency: null
                         user:
@@ -8205,11 +8343,114 @@ paths:
       summary: Remove known user
       tags:
         - Users
+    patch:
+      description: |-
+        Sets the requesting user's private alias for one of their known users, or removes it
+        with `"alias": null`. The alias is trimmed; after trimming it must be 1 to 64 characters
+        without NUL. The `alias` field is required, so a body without it is rejected instead of
+        removing the alias. Only the requester's own alias changes: the known user's
+        `displayName` and their alias for the requester stay as they are, and no activity is
+        recorded. The alias is visible only to the requester, in `GET /users/known-users` and in
+        this response. A user who is not the requester's known user (the requester, a stranger,
+        a former known user or an unknown id) is not found.
+      parameters:
+        - deprecated: false
+          description: User UUID
+          example: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+          in: path
+          name: id
+          required: true
+          schema:
+            format: uuid
+            type: string
+      requestBody:
+        content:
+          application/json:
+            examples:
+              remove:
+                value:
+                  alias: null
+              set:
+                value:
+                  alias: Alice from Da Lat
+            schema:
+              $ref: "#/components/schemas/UpdateKnownUserRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    alias: Alice from Da Lat
+                    balances:
+                      - currency: EUR
+                        netAmount: -10
+                      - currency: USD
+                        netAmount: 25.5
+                    lastSelectedCurrency: EUR
+                    lastUsedCurrency: USD
+                    user:
+                      createdAt: 1717200000
+                      displayName: Alice Johnson
+                      email: alice@example.com
+                      id: a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                      picture: https://lh3.googleusercontent.com/a/photo-hash
+                      updatedAt: 1717200000
+              schema:
+                $ref: "#/components/schemas/KnownUserResponse"
+          description: The known user with the new alias, as in GET /users/known-users
+        "400":
+          content:
+            application/json:
+              examples:
+                field_validation:
+                  summary: Field-level validation error
+                  value:
+                    code: VALIDATION.INVALID
+                    details:
+                      amount: must be positive
+                      expense.participantIds: must contain at least one user other than the payer
+                uuid_validation:
+                  summary: Invalid UUID format
+                  value:
+                    code: VALIDATION.INVALID
+                    details:
+                      groupId: must be a valid UUID
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Validation failed
+        "401":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    code: AUTH.UNAUTHORIZED
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: Missing or invalid JWT token
+        "404":
+          content:
+            application/json:
+              examples:
+                default:
+                  value:
+                    code: USER.NOT_FOUND
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: User not found
+      security:
+        - bearerAuth: []
+      summary: Set or remove the private alias of a known user
+      tags:
+        - Users
   /users/premium-promo:
     get:
       description: |-
-        Returns the unused places in the first-user premium promo.
-        `premiumPromoRemaining` is always between 0 and the configured limit.
+        Returns the unused places in the first-user premium promo and the configured limit.
+        `premiumPromoRemaining` is always between 0 and `premiumPromoLimit`.
         Authenticated users only; this is not part of the profile payload.
       responses:
         "200":
@@ -8218,6 +8459,7 @@ paths:
               examples:
                 default:
                   value:
+                    premiumPromoLimit: 500
                     premiumPromoRemaining: 417
               schema:
                 $ref: "#/components/schemas/PremiumPromoRemainingResponse"
