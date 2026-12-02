@@ -48,7 +48,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Reconcile trusted PR metadata without checking out PR code
-        uses: ChipIn-one/.github/automation/pr-metadata-action@5a58d05dde71164eb97aba9f9717efa949266d9a # v1.17.0
+        uses: ChipIn-one/.github/automation/pr-metadata-action@2a0eaa42f272d2bf707343a14e882391224ef0c5 # v1.19.1
         with:
           pull-request-number: ${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || inputs.pr_number }}
           head-sha: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || inputs.head_sha }}
