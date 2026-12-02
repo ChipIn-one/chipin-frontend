@@ -3,7 +3,11 @@ import { Flex } from '@radix-ui/themes';
 import type { LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { EXPENSE_CATEGORY_KEYS } from 'constants/category';
+import {
+    EXPENSE_CATEGORY_KEYS,
+    EXPENSE_SUBCATEGORY_KEYWORDS,
+    isExpenseSubcategory,
+} from 'constants/category';
 import { EXPENSE_CATEGORY_UI } from 'constants/category-ui';
 import { userDefaultCategory } from 'entities/users';
 import { useUserSetting } from 'hooks/useSelfUser';
@@ -16,6 +20,13 @@ interface SubcategoryUi {
     icon: LucideIcon;
     color: string;
 }
+
+/** The comma-separated keywords of a locale string, trimmed, empty ones dropped. */
+const splitKeywords = (text: string): string[] =>
+    text
+        .split(',')
+        .map(keyword => keyword.trim())
+        .filter(Boolean);
 
 /** A category row: its coloured icon (20, a subcategory 16) is the leading. */
 type CategoryItem = ComboboxItem & { leading: ReactNode };
@@ -44,7 +55,8 @@ const CategoryValue = ({ item }: { item: CategoryItem }) => (
 
 /**
  * The category Combobox (#1014): categories with their subcategories one level in; a subcategory
- * also matches its category's name. Recent is the picked category, then the user's default one.
+ * also matches its category's name, and then its keywords (#1161): the active language's synonyms,
+ * the English ones (always loaded) and brand names. Recent is the picked category, then the user's default one.
  */
 const CategoryCombobox = ({
     value,
@@ -78,6 +90,14 @@ const CategoryCombobox = ({
                 categoryUi.subcategories,
             )) {
                 const SubcategoryIcon = subcategoryUi.icon;
+                const keywordsKey = `expenses.modal.subcategoryKeywords.${subcategory}`;
+                const keywords = new Set([
+                    ...splitKeywords(t(keywordsKey, { defaultValue: '' })),
+                    ...splitKeywords(t(keywordsKey, { lng: 'en', defaultValue: '' })),
+                    ...(isExpenseSubcategory(subcategory)
+                        ? EXPENSE_SUBCATEGORY_KEYWORDS[subcategory]
+                        : []),
+                ]);
 
                 result.push({
                     value: subcategory,
@@ -87,6 +107,7 @@ const CategoryCombobox = ({
                     ),
                     isIndented: true,
                     searchFields: [subcategory, categoryLabel],
+                    keywords: [...keywords],
                 });
             }
         }

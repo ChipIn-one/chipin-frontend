@@ -325,3 +325,64 @@ test.each(OVERLAYS.map((entry, index) => [entry.name, index] as const))(
         );
     },
 );
+
+// #1161: keywords are searched but never shown; rows matched by name come first.
+const DRINKS: ComboboxItem[] = [
+    { value: 'tea', label: 'Tea house', keywords: ['coffee', 'matcha'] },
+    { value: 'bar', label: 'Bar', keywords: ['espresso martini'] },
+    { value: 'coffee', label: 'Coffee & Cafes', keywords: ['latte'] },
+];
+
+test('EXP-078: a name match is listed before a keyword-only match, Enter picks the first', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderPicker({ items: DRINKS });
+    const { search } = await open(user);
+
+    await user.type(search, 'coffee');
+
+    expect(optionNames()).toEqual(['Coffee & Cafes', 'Tea house']);
+    const [first, second] = screen.getAllByRole('option');
+    expect(search.getAttribute('aria-activedescendant')).toBe(first?.id);
+    expect(first?.querySelector('mark')?.textContent).toBe('Coffee');
+    // A keyword-only row shows no keyword and nothing bold.
+    expect(second?.querySelector('mark')).toBeNull();
+
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith('coffee');
+});
+
+test('EXP-077: keywords match at a word start only, in item order', async () => {
+    const user = userEvent.setup();
+    renderPicker({ items: DRINKS });
+    const { search } = await open(user);
+
+    await user.type(search, 'mart');
+    expect(optionNames()).toEqual(['Bar']);
+
+    await user.clear(search);
+    await user.type(search, 'press');
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    await user.clear(search);
+    await user.type(search, 'LATT');
+    expect(optionNames()).toEqual(['Coffee & Cafes']);
+});
+
+test('EXP-078: among keyword-only rows an exact keyword comes before a word-start one', async () => {
+    const user = userEvent.setup();
+    renderPicker({
+        items: [
+            { value: 'delivery', label: 'Food delivery', keywords: ['uber eats'] },
+            { value: 'taxi', label: 'Taxi', keywords: ['uber', 'bolt'] },
+            { value: 'uber', label: 'Uber Black' },
+        ],
+    });
+    const { search } = await open(user);
+
+    await user.type(search, 'uber');
+    expect(optionNames()).toEqual(['Uber Black', 'Taxi', 'Food delivery']);
+
+    await user.clear(search);
+    await user.type(search, 'ube');
+    expect(optionNames()).toEqual(['Uber Black', 'Food delivery', 'Taxi']);
+});
