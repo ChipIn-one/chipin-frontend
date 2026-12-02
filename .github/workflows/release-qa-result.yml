@@ -40,7 +40,7 @@ jobs:
         id: slack
         if: steps.result.outputs.slack_post == 'true'
         continue-on-error: true
-        uses: ChipIn-one/.github/automation/slack-notify-action@5a58d05dde71164eb97aba9f9717efa949266d9a # v1.17.0
+        uses: ChipIn-one/.github/automation/slack-notify-action@2a0eaa42f272d2bf707343a14e882391224ef0c5 # v1.19.1
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_FE_RELEASES }}
           text: ${{ steps.result.outputs.slack_text }}

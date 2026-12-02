@@ -123,7 +123,7 @@ jobs:
     permissions:
       contents: write           # tags and GitHub Releases in this repository (the called workflow inherits this)
       pull-requests: read       # inventory: merged pull requests of the commits since the previous tag
-    uses: ChipIn-one/.github/.github/workflows/release.yml@5a58d05dde71164eb97aba9f9717efa949266d9a # v1.17.0
+    uses: ChipIn-one/.github/.github/workflows/release.yml@2a0eaa42f272d2bf707343a14e882391224ef0c5 # v1.19.1
     with:
       ref: ${{ needs.guard.outputs.sha }}
       apply: true
@@ -217,7 +217,7 @@ jobs:
       - name: Post to Slack
         if: steps.message.outputs.post == 'true'
         continue-on-error: true
-        uses: ChipIn-one/.github/automation/slack-notify-action@5a58d05dde71164eb97aba9f9717efa949266d9a # v1.17.0
+        uses: ChipIn-one/.github/automation/slack-notify-action@2a0eaa42f272d2bf707343a14e882391224ef0c5 # v1.19.1
         with:
           webhook-url: ${{ secrets.SLACK_WEBHOOK_FE_RELEASES }}
           text: ${{ steps.message.outputs.text }}
