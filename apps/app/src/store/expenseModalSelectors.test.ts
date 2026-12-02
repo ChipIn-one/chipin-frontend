@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 
 import { EXPENSE_SPLIT_MODES, EXPENSE_SUBMIT_BLOCKERS } from 'constants/chipin';
+import { currencyCode, fromUnits } from 'shared/money';
 
 import {
     selectExpensePayload,
@@ -10,6 +11,13 @@ import {
     selectUserAmount,
 } from './expenseModalSelectors';
 import { type ExpenseParticipant, useExpenseModalStore } from './expenseModalStore';
+
+/** Exact money from a non-negative decimal text (ledger scale 4): '90.25' is 902_500n. */
+const money = (text: string, currency = 'USD') => {
+    const [integer = '0', fraction = ''] = text.split('.');
+
+    return fromUnits(BigInt(integer + fraction.padEnd(4, '0')), currencyCode(currency));
+};
 
 const user = {
     id: 'user-1',
@@ -46,7 +54,7 @@ test('rounds an EQUAL half-way share half-up (3.015 / 1 -> 3.02)', () => {
     initializeGroup('3.015');
     useExpenseModalStore.getState().setParticipantIncluded(friend.id, false);
 
-    expect(selectUserAmount(useExpenseModalStore.getState(), user.id)).toBe(3.02);
+    expect(selectUserAmount(useExpenseModalStore.getState(), user.id)).toEqual(money('3.02'));
 });
 
 test('rounds a PERCENT half-way share half-up', () => {
@@ -55,15 +63,17 @@ test('rounds a PERCENT half-way share half-up', () => {
     useExpenseModalStore.getState().setSplitValue(user.id, '50');
     useExpenseModalStore.getState().setSplitValue(friend.id, '50');
 
-    expect(selectUserAmount(useExpenseModalStore.getState(), user.id)).toBe(1.01);
-    expect(selectSplitSummary(useExpenseModalStore.getState()).assignedAmount).toBe(2.01);
+    expect(selectUserAmount(useExpenseModalStore.getState(), user.id)).toEqual(money('1.01'));
+    expect(selectSplitSummary(useExpenseModalStore.getState()).assignedAmount).toEqual(
+        money('2.01'),
+    );
 });
 
 test('keeps non-half-way EQUAL shares unchanged', () => {
     initializeGroup('100');
 
-    expect(selectUserAmount(useExpenseModalStore.getState(), user.id)).toBe(50);
-    expect(selectUserAmount(useExpenseModalStore.getState(), friend.id)).toBe(50);
+    expect(selectUserAmount(useExpenseModalStore.getState(), user.id)).toEqual(money('50'));
+    expect(selectUserAmount(useExpenseModalStore.getState(), friend.id)).toEqual(money('50'));
 });
 
 test('limits AMOUNTS input to the currency minor units', () => {

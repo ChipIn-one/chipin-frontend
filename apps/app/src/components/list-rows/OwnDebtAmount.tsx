@@ -1,13 +1,14 @@
 import { useTranslation } from 'react-i18next';
 
 import { getBalanceDirection } from 'helpers/currencies';
+import type { Money } from 'shared/money';
 
 import { RowAmount } from 'basics/list';
 import { Amount } from 'basics/numbers';
 
 interface Props {
     /** The viewer's net with this person or group: positive is owed to the viewer. */
-    amount: number;
+    amount: Money;
     currency: string;
 }
 
@@ -31,7 +32,7 @@ const OwnDebtAmount = ({ amount, currency }: Props) => {
         <RowAmount
             tone={tone}
             word={word}
-            amount={<Amount value={amount} tokenCode={currency} precision={2} />}
+            amount={<Amount money={amount} tokenCode={currency} precision={2} />}
         />
     );
 };

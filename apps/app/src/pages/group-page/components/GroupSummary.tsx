@@ -5,6 +5,7 @@ import { EMPTY_CURRENCY_RATES, useCurrencyRatesQuery } from 'entities/currency-r
 import type { Group } from 'entities/groups';
 import { userCurrency } from 'entities/users';
 import { useUserSetting } from 'hooks/useSelfUser';
+import { isZero } from 'shared/money';
 import { calcGroupSummary, selectGroupBalances } from 'store/groupsSelectors';
 
 import { BalanceSummaryCard } from 'basics/balance-summary-card';
@@ -34,8 +35,8 @@ const GroupSummary = ({ group, isLoading, variant = 'card' }: Props) => {
     // Settled only without any debt: a currency without a rate drops out of the converted totals.
     const hasDebts = owedEntries.length > 0 || oweEntries.length > 0;
     // DSH-012, as on the dashboard: debts that net to zero (or cannot be converted) show no hero.
-    const hasHero = !hasDebts || netTotalInBase !== 0;
-    const hasSplit = owedTotalInBase !== 0 || owingTotalInBase !== 0;
+    const hasHero = !hasDebts || !isZero(netTotalInBase);
+    const hasSplit = !isZero(owedTotalInBase) || !isZero(owingTotalInBase);
     const isHeader = variant === 'header';
     // More than one currency: the hero may leave one out (no rate), so its lines stay visible.
     const isMultiCurrency =

@@ -1,21 +1,23 @@
 import { expect, test } from 'vitest';
 
+import { currencyCode, fromUnits } from 'shared/money';
+
 import { getBalanceDirection } from './currencies';
 
-test.each([0, -0, 5.5e-17, -5.5e-17, 0.00004, -0.00004])(
-    'treats %s as a settled balance',
-    netBalance => {
-        expect(getBalanceDirection(netBalance)).toBe('settled');
-    },
-);
+const usd = (units: bigint) => fromUnits(units, currencyCode('USD'));
+
+test('treats an exact zero as a settled balance', () => {
+    expect(getBalanceDirection(usd(0n))).toBe('settled');
+    expect(getBalanceDirection(usd(-0n))).toBe('settled');
+});
 
 test.each([
-    [0.004, 'owed'],
-    [0.0001, 'owed'],
-    [12.5, 'owed'],
-    [-0.004, 'owe'],
-    [-0.0001, 'owe'],
-    [-12.5, 'owe'],
-] as const)('classifies %s as %s', (netBalance, expected) => {
-    expect(getBalanceDirection(netBalance)).toBe(expected);
+    [40n, 'owed'],
+    [1n, 'owed'],
+    [125_000n, 'owed'],
+    [-40n, 'owe'],
+    [-1n, 'owe'],
+    [-125_000n, 'owe'],
+] as const)('classifies %s ledger units as %s', (units, expected) => {
+    expect(getBalanceDirection(usd(units))).toBe(expected);
 });

@@ -9,6 +9,7 @@ import {
     GROUP_NET_CONVERSION_STATES,
 } from 'constants/groups';
 import type { Group } from 'entities/groups';
+import { currencyCode, fromUnits } from 'shared/money';
 import { groupBalancesFromMap } from 'test/groupFixtures';
 
 import {
@@ -36,6 +37,10 @@ const balance = (currency: string, netBalance: number): BalanceEntry => ({
     currency,
     netBalance,
 });
+
+/** Exact money from a decimal amount (ledger scale 4). */
+const money = (amount: number, currency = 'USD') =>
+    fromUnits(BigInt(Math.round(amount * 10_000)), currencyCode(currency));
 
 const createGroup = ({
     id = 'group-1',
@@ -119,23 +124,23 @@ test('DSH-001/DSH-002 derives positive, negative, zero-unsettled and settled gro
     const settled = getViewModel(createGroup({ balances: [{ USD: balance('USD', 0) }] }));
 
     expect(positive).toMatchObject({
-        netAmount: 20,
+        netAmount: money(20),
         isSettled: false,
         filterBucket: GROUP_CARD_FILTER_BUCKETS.OWED,
     });
     expect(negative).toMatchObject({
-        netAmount: -12,
+        netAmount: money(-12),
         isSettled: false,
         filterBucket: GROUP_CARD_FILTER_BUCKETS.OWES,
     });
     expect(neutral).toMatchObject({
-        netAmount: 0,
+        netAmount: money(0),
         isSettled: false,
         activeCurrencyCount: 1,
         filterBucket: GROUP_CARD_FILTER_BUCKETS.NEUTRAL,
     });
     expect(settled).toMatchObject({
-        netAmount: 0,
+        netAmount: money(0),
         isSettled: true,
         activeCurrencyCount: 0,
         filterBucket: GROUP_CARD_FILTER_BUCKETS.SETTLED,
@@ -154,10 +159,10 @@ test('DSH-001 normalizes backend-scale cancellation before classifying', () => {
     );
 
     expect(neutral).toMatchObject({
-        netAmount: 0,
+        netAmount: money(0),
         isSettled: false,
         activeCurrencyCount: 1,
-        sourceCurrencyBalance: { currency: 'USD', netBalance: 0 },
+        sourceCurrencyBalance: money(0, 'USD'),
         filterBucket: GROUP_CARD_FILTER_BUCKETS.NEUTRAL,
     });
 });
@@ -170,13 +175,13 @@ test('DSH-001 distinguishes same-currency, converted and unavailable totals', ()
     const unavailable = getViewModel(createGroup({ balances: [{ EUR: balance('EUR', 80) }] }));
 
     expect(sameCurrency).toMatchObject({
-        netAmount: 25,
+        netAmount: money(25),
         conversionState: GROUP_NET_CONVERSION_STATES.SAME_CURRENCY,
     });
     expect(converted).toMatchObject({
-        netAmount: 100,
+        netAmount: money(100),
         activeCurrencyCount: 1,
-        sourceCurrencyBalance: { currency: 'EUR', netBalance: 80 },
+        sourceCurrencyBalance: money(80, 'EUR'),
         conversionState: GROUP_NET_CONVERSION_STATES.CONVERTED,
     });
     expect(unavailable).toMatchObject({
@@ -195,7 +200,7 @@ test('DSH-001/DSH-003 normalizes cross-currency floating residue before classify
     );
 
     expect(neutral).toMatchObject({
-        netAmount: 0,
+        netAmount: money(0),
         isSettled: false,
         activeCurrencyCount: 2,
         conversionState: GROUP_NET_CONVERSION_STATES.CONVERTED,
@@ -211,9 +216,9 @@ test('DSH-001/DSH-003 preserves sub-cent converted nets for display and debt fil
         rates: { EUR: 0.8 },
     });
 
-    expect(positive.netAmount).toBeCloseTo(0.004);
+    expect(positive.netAmount).toMatchObject(money(0.004));
     expect(positive.filterBucket).toBe(GROUP_CARD_FILTER_BUCKETS.OWED);
-    expect(negative.netAmount).toBeCloseTo(-0.004);
+    expect(negative.netAmount).toMatchObject(money(-0.004));
     expect(negative.filterBucket).toBe(GROUP_CARD_FILTER_BUCKETS.OWES);
 });
 
@@ -231,7 +236,7 @@ test('DSH-001 exposes one source currency and counts multiple active currencies'
 
     expect(oneCurrency).toMatchObject({
         activeCurrencyCount: 1,
-        sourceCurrencyBalance: { currency: 'VND', netBalance: 2_590_000 },
+        sourceCurrencyBalance: money(2_590_000, 'VND'),
     });
     expect(multipleCurrencies).toMatchObject({
         activeCurrencyCount: 2,
@@ -565,12 +570,12 @@ test('DSH-001 keeps a converted residue below display precision as a tiny signed
     });
 
     expect(vndResidue).toMatchObject({
-        netAmount: 0.0001,
+        netAmount: money(0.0001),
         conversionState: GROUP_NET_CONVERSION_STATES.CONVERTED,
         filterBucket: GROUP_CARD_FILTER_BUCKETS.OWED,
     });
     expect(usdInKwd).toMatchObject({
-        netAmount: -0.0001,
+        netAmount: money(-0.0001, 'KWD'),
         netCurrency: 'KWD',
         filterBucket: GROUP_CARD_FILTER_BUCKETS.OWES,
     });
@@ -583,7 +588,7 @@ test('DSH-001 a true cross-currency cancellation stays neutral', () => {
     );
 
     expect(cancelled).toMatchObject({
-        netAmount: 0,
+        netAmount: money(0),
         isSettled: false,
         activeCurrencyCount: 2,
         conversionState: GROUP_NET_CONVERSION_STATES.CONVERTED,
@@ -600,13 +605,13 @@ test('calcGroupSummary converts exactly and keeps a tiny converted debt', () => 
     });
     const summary = calcGroupSummary(selectGroupBalances(group), 'USD', { EUR: 0.9, VND: 25_900 });
 
-    expect(summary).toEqual({
-        owedEntries: [balance('USD', 10), balance('VND', 0.3333), balance('SEK', 5)],
-        oweEntries: [balance('EUR', -9)],
+    expect(summary).toMatchObject({
+        owedEntries: [money(10), money(0.3333, 'VND'), money(5, 'SEK')],
+        oweEntries: [money(-9, 'EUR')],
         // 10 + 0.3333/25900 − 9/0.9 = 0.0000128… → one ledger unit; SEK has no rate.
-        netTotalInBase: 0.0001,
-        owedTotalInBase: 10,
-        owingTotalInBase: 10,
+        netTotalInBase: money(0.0001),
+        owedTotalInBase: money(10),
+        owingTotalInBase: money(10),
     });
 });
 
@@ -614,9 +619,9 @@ test('calcGroupSummary in another target currency (USD → EUR)', () => {
     const group = createGroup({ balances: [{ USD: balance('USD', 10), EUR: balance('EUR', -3) }] });
 
     expect(calcGroupSummary(selectGroupBalances(group), 'USD', { EUR: 0.9 }, 'EUR')).toMatchObject({
-        netTotalInBase: 6,
-        owedTotalInBase: 9,
-        owingTotalInBase: 3,
+        netTotalInBase: money(6, 'EUR'),
+        owedTotalInBase: money(9, 'EUR'),
+        owingTotalInBase: money(3, 'EUR'),
     });
 });
 
@@ -631,17 +636,17 @@ test.each([
     const group = createGroup({ balances: [{ USD: balance('USD', 2), BAD: bad }] });
 
     expect(selectGroupBalances(group)).toEqual({
-        owedEntries: [balance('USD', 2)],
+        owedEntries: [money(2)],
         oweEntries: [],
     });
     expect(getViewModel(group, { defaultCurrency: 'EURO' })).toMatchObject({
         activeCurrencyCount: 1,
-        netAmount: 2,
+        netAmount: money(2),
         netCurrency: 'USD',
         filterBucket: GROUP_CARD_FILTER_BUCKETS.OWED,
     });
     expect(calcGroupSummary(selectGroupBalances(group), 'USD', {}, '')).toMatchObject({
-        netTotalInBase: 2,
+        netTotalInBase: money(2),
     });
 });
 
@@ -650,7 +655,7 @@ test('the card net currency is the resolved default, not a corrupted raw value',
 
     expect(getViewModel(group, { defaultCurrency: '??' })).toMatchObject({
         netCurrency: 'USD',
-        netAmount: 2,
+        netAmount: money(2),
         filterBucket: GROUP_CARD_FILTER_BUCKETS.OWED,
     });
 });

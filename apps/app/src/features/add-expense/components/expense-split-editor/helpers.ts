@@ -3,6 +3,7 @@ import {
     EXPENSE_SPLIT_STATUSES,
     type ExpenseSplitMode,
 } from 'constants/chipin';
+import { isZero, type Money, sign } from 'shared/money';
 
 import type { SplitProgressState } from 'basics/split-editor';
 
@@ -81,8 +82,8 @@ interface SplitProgressParams {
     status: keyof typeof PROGRESS_STATES;
     percentStatus: keyof typeof PROGRESS_STATES;
     isReady: boolean;
-    totalAmount: number;
-    assignedAmount: number;
+    totalAmount: Money;
+    assignedAmount: Money;
     shareCount: number;
 }
 
@@ -115,10 +116,10 @@ export const getSplitProgressState = ({
             return 'under';
         }
 
-        return totalAmount > 0 ? 'valid' : 'idle';
+        return sign(totalAmount) > 0 ? 'valid' : 'idle';
     }
 
-    if (totalAmount === 0 && assignedAmount === 0) {
+    if (isZero(totalAmount) && isZero(assignedAmount)) {
         return 'idle';
     }
 
