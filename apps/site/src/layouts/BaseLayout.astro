@@ -189,7 +189,9 @@ const xDefault =
 <style is:global>
     body {
         margin: 0;
-        background: var(--cp-surface-base);
+        /* The card surface (#1017): equal to base in light; in dark the landing bands
+           (surface-page) stay a step darker than the sections, as in light */
+        background: var(--cp-surface-card);
         color: var(--cp-text-primary);
         font-family: var(--cp-font-sans);
         line-height: 1.5;
@@ -207,6 +209,11 @@ const xDefault =
         max-width: 48rem;
         margin: 0 auto;
         padding: 1rem;
+    }
+
+    /* The page title of the minimal pages (404, join, legal) uses the DS title role (#1017). */
+    .page :global(h1) {
+        font: var(--cp-type-title-1);
     }
 
     /* The home page sections are full-bleed; the hero photo is 100vw wide. */

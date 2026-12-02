@@ -422,7 +422,7 @@ html:has(.g-lsheet[open]) {
     flex: none;
     grid-template-columns: var(--cp-touch-target) 1fr var(--cp-touch-target);
     align-items: center;
-    height: 56px;
+    height: var(--cp-bar-height);
     padding: 0 var(--cp-space-2);
 }
 
