@@ -1,12 +1,6 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Spinner, Text } from '@radix-ui/themes';
-import {
-    ChevronsDownIcon,
-    CircleAlertIcon,
-    ListTreeIcon,
-    RefreshCwIcon,
-    WifiOffIcon,
-} from 'lucide-react';
+import { ChevronsDownIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ActivityEventsList } from 'features/activity';
@@ -14,7 +8,7 @@ import type { ActivityHistoryResult } from 'hooks/useActivityHistory';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
 
 import { Button } from 'basics/buttons';
-import { EmptyState } from 'basics/empty-states';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
 interface Props {
@@ -22,7 +16,7 @@ interface Props {
 }
 
 const ActivitySubeventsFeed = ({ history }: Props) => {
-    const { t } = useTranslation(['activity', 'errors']);
+    const { t } = useTranslation('activity');
     const {
         events,
         hasMore,
@@ -48,28 +42,18 @@ const ActivitySubeventsFeed = ({ history }: Props) => {
     // Nothing to show and the first load failed: an error with Retry, never "no history".
     if (isError) {
         return (
-            <EmptyState
-                icon={<CircleAlertIcon size={20} />}
-                iconColor={PROP_COLOR.danger}
+            <EmptyStatePreset
+                name="loadError"
                 title={t('subeventsLoadErrorTitle')}
                 description={t('subeventsLoadErrorDescription')}
-                action={
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        leadingIcon={<RefreshCwIcon />}
-                        onClick={reload}
-                    >
-                        {t('retryAction')}
-                    </Button>
-                }
+                onRetry={reload}
             />
         );
     }
 
     // Nothing cached and no network: the load resumes by itself on reconnect, so no Retry.
     if (isOffline) {
-        return <EmptyState icon={<WifiOffIcon size={20} />} title={t('errors:network.offline')} />;
+        return <EmptyStatePreset name="offline" inline />;
     }
 
     if (isLoading) {
@@ -77,17 +61,7 @@ const ActivitySubeventsFeed = ({ history }: Props) => {
     }
 
     return (
-        <ActivityEventsList
-            log={events}
-            emptyState={
-                <EmptyState
-                    icon={<ListTreeIcon size={20} />}
-                    iconColor={PROP_COLOR.neutral}
-                    title={t('subeventsEmptyTitle')}
-                    description={t('subeventsEmptyDescription')}
-                />
-            }
-        >
+        <ActivityEventsList log={events} emptyState={<EmptyStatePreset name="noUpdates" />}>
             <>
                 {isNextPageLoading && (
                     <Flex justify="center" py="4">

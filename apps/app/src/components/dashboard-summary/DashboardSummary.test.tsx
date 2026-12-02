@@ -67,10 +67,10 @@ test('renders a confirmed summary without entering a store snapshot update loop'
 test('shows one busy summary card with skeletons and no amounts while loading', () => {
     renderSummary(true);
 
-    const card = document.querySelector('section[aria-busy="true"]');
+    const card = document.querySelector('[data-skeleton-group][aria-busy="true"]');
 
     expect(card).toBeTruthy();
-    expect(card?.querySelectorAll('.rt-Skeleton').length).toBeGreaterThan(1);
+    expect(card?.querySelector('[data-balance-header-skeleton]')).toBeTruthy();
     expect(card?.textContent).not.toContain('USD');
 });
 
@@ -162,7 +162,14 @@ test('DSH-012 shows All settled for a zero balance when groups exist', () => {
 
     expect(screen.queryByText('Total balance')).toBeNull();
     expect(screen.getByText('All settled')).toBeTruthy();
-    expect(screen.getByText('Nothing to settle right now.')).toBeTruthy();
+    // DSH-022: next to money it is one inline line without a picture.
+    expect(screen.queryByText('Nothing to settle right now.')).toBeNull();
+    expect(
+        screen
+            .getByText('All settled')
+            .closest('[data-empty-state]')
+            ?.getAttribute('data-empty-state'),
+    ).toBe('inline');
 });
 
 test('DSH-012 preserves debt detail when opposing balances net to zero', () => {

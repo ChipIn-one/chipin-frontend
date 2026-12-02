@@ -1,8 +1,9 @@
-import { Skeleton } from '@radix-ui/themes';
 import { ChevronRightIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { cx } from 'helpers/cx';
+
+import { SkeletonBlock } from '../skeleton';
 
 import styles from './RowParts.module.css';
 
@@ -60,10 +61,10 @@ const ListRowSkeleton = ({ hasLeading = true, hasDescription = true }: ListRowSk
         aria-hidden="true"
         data-skeleton=""
     >
-        {hasLeading ? <Skeleton className={styles.skeletonLeading} /> : null}
+        {hasLeading ? <SkeletonBlock shape="avatar" /> : null}
         <span className={styles.skeletonMain}>
-            <Skeleton className={styles.skeletonTitle} />
-            {hasDescription ? <Skeleton className={styles.skeletonDescription} /> : null}
+            <SkeletonBlock shape="title" width="50%" />
+            {hasDescription ? <SkeletonBlock width="30%" /> : null}
         </span>
     </div>
 );

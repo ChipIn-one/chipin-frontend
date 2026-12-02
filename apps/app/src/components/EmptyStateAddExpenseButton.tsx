@@ -1,5 +1,5 @@
 import { CirclePlusIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 
@@ -11,7 +11,7 @@ import { Button } from 'basics/buttons';
 // The `Add Expense` action of an empty feed (EXP-065): the shell action's editor, availability and
 // group preselection (the modal reads the group from the route). Where the shell action is absent
 // it is `undefined`, so the empty state has no action slot at all (EXP-061).
-const useEmptyStateAddExpenseAction = (): ReactNode | undefined => {
+const useEmptyStateAddExpenseAction = (): ReactElement | undefined => {
     const { t } = useTranslation('common');
     const location = useLocation();
     const { isVisible } = useAddExpenseAvailability(location.pathname);
@@ -23,8 +23,7 @@ const useEmptyStateAddExpenseAction = (): ReactNode | undefined => {
 
     return (
         <Button
-            variant="secondary"
-            size="sm"
+            variant="primary"
             leadingIcon={<CirclePlusIcon aria-hidden="true" />}
             onClick={() => {
                 openExpenseModal();

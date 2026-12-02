@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +7,7 @@ import type { UseInviteResult } from 'hooks/pwaHooks';
 
 import { Button } from 'basics/buttons';
 import { InviteActionRows } from 'components/invite';
+import { OnboardingCard } from 'components/onboarding-card';
 
 import InviteIllustrationAsset from 'assets/group-invite-empty-state.webp';
 
@@ -29,8 +30,9 @@ const InviteOnboarding = ({ invite }: Props) => {
 
     return (
         <Flex direction="column" gap="3">
-            <Card className={styles.root} size="3">
-                <Flex direction="column" align="center" gap="3">
+            <OnboardingCard
+                surface="friends"
+                art={
                     <img
                         className={styles.illustration}
                         src={InviteIllustrationAsset}
@@ -38,16 +40,11 @@ const InviteOnboarding = ({ invite }: Props) => {
                         aria-hidden="true"
                         decoding="async"
                     />
-
-                    <Flex direction="column" align="center" gap="1">
-                        <Heading as="h3" size="5" align="center">
-                            {t('page.expenses.inviteTitle')}
-                        </Heading>
-                        <Text size="2" color={PROP_COLOR.neutral} align="center">
-                            {t('page.expenses.inviteDescription')}
-                        </Text>
-                    </Flex>
-
+                }
+                title={t('page.expenses.inviteTitle')}
+                titleAs="h3"
+                body={t('page.expenses.inviteDescription')}
+                primaryAction={
                     <Button
                         variant="primary"
                         fullWidth
@@ -56,8 +53,8 @@ const InviteOnboarding = ({ invite }: Props) => {
                     >
                         {t('page.expenses.inviteAction')}
                     </Button>
-                </Flex>
-            </Card>
+                }
+            />
 
             <Flex className={styles.shareDivider} width="100%" align="center" gap="3">
                 <Text size="1" color={PROP_COLOR.neutral}>
@@ -65,7 +62,8 @@ const InviteOnboarding = ({ invite }: Props) => {
                 </Text>
             </Flex>
 
-            <InviteActionRows invite={invite} />
+            {/* #1016: the card button is the share; the rows add only the link and the QR. */}
+            <InviteActionRows invite={invite} hasShareAction />
         </Flex>
     );
 };

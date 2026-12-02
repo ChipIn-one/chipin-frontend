@@ -11,7 +11,7 @@ import { useUserSetting } from 'hooks/useSelfUser';
 import { BalanceSummaryCard } from 'basics/balance-summary-card';
 import { BalanceText } from 'basics/balance-text';
 import { Button } from 'basics/buttons';
-import { NoDebtsEmptyState } from 'basics/empty-states';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { OutboxBalanceCaption } from 'components/outbox-balance-caption';
 
 import { summarizeDashboard } from './summary';
@@ -49,7 +49,7 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
     if (netTotalInBase === 0 && !hasDetails) {
         return (
             <>
-                {hasExpenseHistory ? <NoDebtsEmptyState /> : null}
+                {hasExpenseHistory ? <EmptyStatePreset name="noDebts" /> : null}
                 <OutboxBalanceCaption />
             </>
         );

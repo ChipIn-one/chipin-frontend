@@ -1,10 +1,4 @@
-/* Parity with the old styled Card: the Radix Card ::before (z-index -1 under contain: paint)
-   paints the opaque panel over this layer, so only the 1px edge shows the tint, as before. */
-.root {
-    overflow: hidden;
-    background-image: radial-gradient(circle at top, var(--cp-invite-glow), transparent 68%);
-}
-
+/* The invite picture in the OnboardingCard art slot (#1016): 240 wide, never wider than the card. */
 .illustration {
     display: block;
     width: min(100%, 20rem);

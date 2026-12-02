@@ -9,7 +9,7 @@ import { selectDirectExpenseFallbackGroupId } from 'store/expenseModalSelectors'
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { Button } from 'basics/buttons';
-import { NoDirectFriendEmptyState } from 'basics/empty-states';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 
 /**
  * KB EXP-067: a direct expense with no mutual known user. In place of the payer and split controls:
@@ -36,6 +36,7 @@ const ExpenseDirectNoFriendState = () => {
         isLoading || inviteToken ? (
             <Button
                 variant="primary"
+                fullWidth
                 loading={isLoading}
                 leadingIcon={<UserPlusIcon />}
                 onClick={() => void onInvite()}
@@ -45,7 +46,7 @@ const ExpenseDirectNoFriendState = () => {
         ) : (
             <Button
                 variant="secondary"
-                size="sm"
+                fullWidth
                 leadingIcon={<RefreshCwIcon />}
                 onClick={() => void refetch()}
             >
@@ -55,21 +56,21 @@ const ExpenseDirectNoFriendState = () => {
 
     return (
         <Flex direction="column" gap="3">
-            <NoDirectFriendEmptyState action={action} />
+            {/* Q3 B (#1016): an inline tile without art, it sits under the amount. */}
+            <EmptyStatePreset name="noDirectFriend" />
+            {action}
 
             {fallbackGroupId && (
-                <Flex justify="center">
-                    <Button
-                        variant="tertiary"
-                        size="sm"
-                        leadingIcon={<UsersIcon />}
-                        onClick={() => {
-                            setGroupId(fallbackGroupId);
-                        }}
-                    >
-                        {t('expenses.modal.directNoFriend.groupAction')}
-                    </Button>
-                </Flex>
+                <Button
+                    variant="tertiary"
+                    fullWidth
+                    leadingIcon={<UsersIcon />}
+                    onClick={() => {
+                        setGroupId(fallbackGroupId);
+                    }}
+                >
+                    {t('expenses.modal.directNoFriend.groupAction')}
+                </Button>
             )}
         </Flex>
     );

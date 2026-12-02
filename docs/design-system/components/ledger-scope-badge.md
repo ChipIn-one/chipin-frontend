@@ -30,7 +30,7 @@ caller passes its route `groupId` (`useParams`), which is `undefined` off group 
 
 - Default: mandatory; group name (truncated) or "Direct".
 - Empty: on the entry's own group page renders `null`.
-- Loading: n/a; skeletons draw a neutral `Badge` in a Radix `Skeleton` (`skeletons:activityFeed.scope`).
+- Loading: n/a; the activity skeletons draw blocks, not a badge ([skeletons](skeletons.md)).
 - Error, disabled: n/a.
 
 ## Accessibility and i18n

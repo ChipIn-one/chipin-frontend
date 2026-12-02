@@ -160,11 +160,11 @@ test('DSH-020 while the group detail loads the rail shows the card skeleton and 
     const balances = within(rail).getByRole('region', { name: 'Balances' });
 
     expect(rail.getAttribute('aria-busy')).toBe('true');
+    // DSH-023: the balance card is the balance header skeleton in a busy labelled group.
     expect(
-        within(rail)
-            .getByRole('region', { name: 'Your balance in Lisbon trip' })
-            .getAttribute('aria-busy'),
+        within(rail).getByRole('status', { name: 'Loading balance' }).getAttribute('aria-busy'),
     ).toBe('true');
+    expect(within(rail).queryByRole('region', { name: 'Your balance in Lisbon trip' })).toBeNull();
     expect(within(balances).queryByText('Sam')).toBeNull();
     expect(rowElementsOf(balances)).toHaveLength(3);
     rowElementsOf(balances).forEach(row => expect(row.hasAttribute('data-skeleton')).toBe(true));
@@ -176,7 +176,9 @@ test('DSH-020 on the first read (no group yet) the rail shows only the placehold
     const rail = railOf();
 
     expect(rail.getAttribute('aria-busy')).toBe('true');
-    expect(container.querySelector('section[aria-busy="true"] [data-skeleton]')).not.toBeNull();
+    expect(
+        container.querySelector('[data-skeleton-group] [data-balance-header-skeleton]'),
+    ).not.toBeNull();
     expect(
         rowElementsOf(within(rail).getByRole('region', { name: 'Balances' })).every(row =>
             row.hasAttribute('data-skeleton'),

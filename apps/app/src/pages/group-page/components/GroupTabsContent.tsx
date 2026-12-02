@@ -15,9 +15,9 @@ import { usePullToRefresh } from 'hooks/usePullToRefresh';
 import { AvatarStack } from 'basics/avatar';
 import { Banner, BannerAction } from 'basics/banner';
 import { Button, IconButton } from 'basics/buttons';
-import { NoGroupExpensesEmptyState } from 'basics/empty-states';
 import { PullToRefresh } from 'basics/pull-to-refresh';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from 'basics/tabs';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 import { RefreshErrorRow } from 'components/refresh-error-row';
@@ -160,7 +160,8 @@ const GroupTabsContent = ({
                                         <ActivityEventsList
                                             previews={activityItems}
                                             emptyState={
-                                                <NoGroupExpensesEmptyState
+                                                <EmptyStatePreset
+                                                    name="noGroupExpenses"
                                                     action={addExpenseAction}
                                                 />
                                             }

@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Container, Flex } from '@radix-ui/themes';
 import { WifiOffIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useConnectivityStore } from 'store/connectivityStore';
 
 import { Button } from 'basics/buttons';
-import { EmptyState } from 'basics/empty-states';
+import { ResultScreen } from 'basics/result-screen';
 
 /**
  * The load error of a protected page on a cold start without a usable network and with no user
@@ -53,35 +51,30 @@ const OfflineLoadError = () => {
             });
     };
 
+    // #1016 call-site map: a full-screen result (tile 96, one primary Retry), not an EmptyState.
     return (
-        <Container size="4">
-            <Flex direction="column" minHeight="100vh" justify="center" p="4">
-                <div role="alert">
-                    <EmptyState
-                        icon={<WifiOffIcon size={20} aria-hidden="true" />}
-                        iconColor={PROP_COLOR.warning}
-                        title={t('network.offlineLoadErrorTitle')}
-                        description={t(
-                            hasRetryFailed
-                                ? 'network.retryFailedNoData'
-                                : 'network.offlineLoadErrorDescription',
-                        )}
-                        actionPosition="below"
-                        action={
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                loading={isChecking}
-                                disabled={isChecking}
-                                onClick={onRetry}
-                            >
-                                {t('network.retry')}
-                            </Button>
-                        }
-                    />
-                </div>
-            </Flex>
-        </Container>
+        <ResultScreen
+            icon={WifiOffIcon}
+            role="alert"
+            fullHeight
+            title={t('network.offlineLoadErrorTitle')}
+            description={t(
+                hasRetryFailed
+                    ? 'network.retryFailedNoData'
+                    : 'network.offlineLoadErrorDescription',
+            )}
+            action={
+                <Button
+                    variant="primary"
+                    fullWidth
+                    loading={isChecking}
+                    disabled={isChecking}
+                    onClick={onRetry}
+                >
+                    {t('network.retry')}
+                </Button>
+            }
+        />
     );
 };
 
