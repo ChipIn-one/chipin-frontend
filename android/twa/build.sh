@@ -163,7 +163,7 @@ grep -Eq "^[[:space:]]*versionCode[[:space:]]+$version_code([^0-9]|$)" app/build
 # version_name holds only [0-9A-Za-z._+-]; escape the two regex characters among them.
 version_name_re=${version_name//./\\.}
 version_name_re=${version_name_re//+/\\+}
-grep -Eq "^[[:space:]]*versionName[[:space:]]+[\"']${version_name_re}[\"'][[:space:]]*$" app/build.gradle ||
+grep -Eq "^[[:space:]]*versionName[[:space:]]+\"${version_name_re}\"[[:space:]]*$" app/build.gradle ||
     die "build.sh: the generated app/build.gradle does not have versionName \"$version_name\""
 echo "Generated project targets SDK $TARGET_SDK, version $version_name ($version_code)"
 

@@ -36,7 +36,8 @@ in-app purchases of digital goods; ChipIn records shared expenses and sells noth
 4. **Create the GitHub environment** `play-release` (repo Settings › Environments › New
    environment) and protect it:
    - **Deployment branches and tags** › **Selected branches and tags** › add `master`. Then only
-     a run from `master` gets the secrets (the workflow also runs `release` only on `master`).
+     a run from `master` gets the secrets. This rule is required: the workflow's own `master`
+     check can be edited on any pushed branch, so only this rule really protects the key.
    - **Required reviewers**: add yourself (recommended). Each release run then waits for your
      approval before it can read the upload key.
 
@@ -132,4 +133,10 @@ promote it. A web deploy needs no new Play release: the TWA always loads the liv
   `android/twa` is not a root workspace; the root `package-lock.json` does not change.
 - Pull requests that touch `android/twa/**` or the workflow run the `dry-run` job: the same build
   with a throwaway key, no environment and no secrets.
+- `npm audit` on `android/twa/package-lock.json` reports advisories in `tar` and `extract-zip`
+  (and moderate ones in `glob`, `minimatch`, `file-type`, `jimp`). The locked versions are the newest
+  that Bubblewrap 1.28.1 allows. `tar` and `extract-zip` only unpack a JDK or SDK that Bubblewrap
+  downloads itself, which `build.sh` prevents by passing `jdkPath` and `androidSdkPath` with
+  `--config`. Do not run `npm audit fix --force`: it downgrades the CLI to 0.x and breaks the build.
+  Upgrade by moving to a newer Bubblewrap release instead.
 - Do not run Bubblewrap or Gradle in an agent session; CI builds the app.

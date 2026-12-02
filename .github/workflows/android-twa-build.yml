@@ -149,7 +149,7 @@ jobs:
             -storepass "$password" -keypass "$password" -dname 'CN=ChipIn TWA dry run'
           export BUBBLEWRAP_KEYSTORE_PASSWORD="$password" BUBBLEWRAP_KEY_PASSWORD="$password"
           bash android/twa/build.sh --keystore "$keystore" --alias upload \
-            --version-name 0.0.0-dry-run --version-code 1 --out "$RUNNER_TEMP/twa-out"
+            --version-name 0.0.0-dry-run --version-code 2 --out "$RUNNER_TEMP/twa-out"
           ls -l "$RUNNER_TEMP/twa-out"
       - name: Delete the throwaway keystore
         if: always()
