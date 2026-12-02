@@ -138,7 +138,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ChipIn-one/.github
-          ref: 7dbcfb2b72fca2d477c14f4d242261d72a103dbd
+          ref: 2a0eaa42f272d2bf707343a14e882391224ef0c5
           token: ${{ secrets.CHIPIN_DEV_READ_TOKEN }}
           path: .qa-shared
           persist-credentials: false

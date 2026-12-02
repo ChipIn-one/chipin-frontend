@@ -710,12 +710,15 @@ export function readMatrixResults(dir, { lstatImpl = lstat, readImpl = readFile 
     ).then(Object.fromEntries);
 }
 
-// The latest conclusion of each matrix job (`e2e <profile> / run`: the caller job `e2e <profile>`
-// and the job `run` of the reusable e2e-run.yml it calls) of this run, from the GitHub API, all
-// pages. `filter=latest` keeps, after "Re-run failed jobs", the newest attempt of every job, so a job
-// that was not re-run keeps its earlier conclusion. An unreadable list leaves every conclusion
-// unknown, so no profile counts as passed.
-export function readMatrixConclusions(api, runId) {
+// Re-reads of the jobs list (chipin-frontend#1187). `prepare` starts only after every matrix job
+// has ended (`needs: e2e`), yet a read seconds later can still show a finished job as not completed
+// (run 46949267563 reported a passed Firefox as no result), so an incomplete or unreadable list is
+// read again after these waits. The last read stands, so the result still fails closed.
+export const MATRIX_CONCLUSION_RETRY_DELAYS_MS = Object.freeze([5000, 10000, 15000]);
+
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+function readMatrixConclusionsOnce(api, runId) {
     return api
         .listObject(`${REPO_PATH}/actions/runs/${runId}/jobs?filter=latest`, 'jobs')
         .then(jobs => {
@@ -732,15 +735,38 @@ export function readMatrixConclusions(api, runId) {
         .catch(() => ({}));
 }
 
+const conclusionsComplete = conclusions =>
+    MATRIX_PROFILES.every(({ id }) => typeof conclusions[id] === 'string');
+
+// The latest conclusion of each matrix job (`e2e <profile> / run`: the caller job `e2e <profile>`
+// and the job `run` of the reusable e2e-run.yml it calls) of this run, from the GitHub API, all
+// pages. `filter=latest` keeps, after "Re-run failed jobs", the newest attempt of every job, so a job
+// that was not re-run keeps its earlier conclusion. A list that is unreadable or misses a finished
+// job is read again (MATRIX_CONCLUSION_RETRY_DELAYS_MS); if the last read is still unreadable, every
+// conclusion stays unknown, and an unfinished job stays unknown, so no such profile counts as passed.
+export function readMatrixConclusions(
+    api,
+    runId,
+    { wait = sleep, delays = MATRIX_CONCLUSION_RETRY_DELAYS_MS } = {},
+) {
+    const attempt = index =>
+        readMatrixConclusionsOnce(api, runId).then(conclusions =>
+            conclusionsComplete(conclusions) || index >= delays.length
+                ? conclusions
+                : wait(delays[index]).then(() => attempt(index + 1)),
+        );
+    return attempt(0);
+}
+
 // The matrix result of this run, or null when the run has none (E2E_MATRIX_DIR unset).
-export function readMatrix({ api, env, files }) {
+export function readMatrix({ api, env, files, wait }) {
     if (!env.E2E_MATRIX_DIR) return Promise.resolve(null);
     return Promise.resolve().then(() => {
         const runId = Number(env.GITHUB_RUN_ID);
         matrixRunUrl(runId);
         return Promise.all([
             readMatrixResults(env.E2E_MATRIX_DIR, files),
-            readMatrixConclusions(api, runId),
+            readMatrixConclusions(api, runId, { wait }),
         ]).then(([results, conclusions]) => summarizeMatrix({ results, conclusions, runId }));
     });
 }
@@ -1069,6 +1095,8 @@ export function prepareReleaseQa({
     sharedRoot,
     probe = null,
     matrixFiles,
+    // The wait between jobs-list re-reads (readMatrixConclusions); tests pass an instant one.
+    matrixWait,
     // stderr, so stdout (the logged result) and GITHUB_OUTPUT stay unchanged.
     notice = message => console.error(message),
 }) {
@@ -1088,7 +1116,7 @@ export function prepareReleaseQa({
             sha: env.CANDIDATE_SHA ?? '',
             deploymentId: env.PREVIEW_DEPLOYMENT_ID ?? '',
         }),
-        readMatrix({ api: readApi, env, files: matrixFiles }),
+        readMatrix({ api: readApi, env, files: matrixFiles, wait: matrixWait }),
     ])
         .then(([resolved, matrixResult]) => {
             candidate = { ...resolved, ...resolvedFallback };

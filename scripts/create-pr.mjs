@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 const INTEGRATION_BRANCH = 'master';
 const REMOTE_NAME = 'origin';
 const TASK_BRANCH_PATTERN = /^[a-z][a-z0-9-]*\/issue-\d+-[a-z0-9][a-z0-9-]*$/u;
-const CANONICAL_ADMISSION_COMMIT = 'e318d2b4feb49ce1bbd0615a6543d4c40e41404d'; // ChipIn-one/.github v1.6.0
+const CANONICAL_ADMISSION_COMMIT = '2a0eaa42f272d2bf707343a14e882391224ef0c5'; // ChipIn-one/.github v1.19.1
 const CANONICAL_ADMISSION_REMOTE = 'https://github.com/ChipIn-one/.github.git';
 
 export const validateTaskBranch = branch => {
