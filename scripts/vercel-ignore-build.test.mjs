@@ -123,6 +123,7 @@ describe('isProjectInput', () => {
         ['packages/tokens/tokens.test.ts', false, false],
         ['packages/tokens/AGENTS.md', false, false],
         ['apps/app/public/favicon.ico', true, true],
+        ['apps/app/public/apple-touch-icon-180x180.png', true, true],
         ['apps/app/public/pwa-512x512.png', true, true],
         ['apps/app/public/README.md', true, false],
         ['apps/site/public/spec.test.txt', false, true],
