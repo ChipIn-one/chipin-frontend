@@ -343,11 +343,27 @@
     --cp-border-control: var(--olive-9);
     --cp-focus-ring: var(--grass-a8);
 
-    /* Primary and destructive fills with dark text (T1, T2): pressed darker, hover lighter;
-       the accent muted with 20% olive-11 (#1092) */
-    --cp-accent-solid: color-mix(in srgb, var(--grass-9) 80%, var(--olive-11));
-    --cp-accent-solid-hover: color-mix(in srgb, var(--grass-10) 80%, var(--olive-11));
-    --cp-accent-solid-pressed: color-mix(in srgb, var(--cp-accent-solid), black 15%);
+    /* Primary fill with a white label (T1, #1151): grass-9 muted with 20% olive-11 (#1092) and
+       darkened with 24/29/34% black, so hover and pressed get darker as in light. The label
+       passes 4.5:1 in every state and the fill 3:1 on the page and the card. There is no white
+       step in dark, so the label is the media white. */
+    --cp-accent-solid: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--grass-9) 80%, var(--olive-11)),
+        black 24%
+    );
+    --cp-accent-solid-hover: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--grass-9) 80%, var(--olive-11)),
+        black 29%
+    );
+    --cp-accent-solid-pressed: color-mix(
+        in srgb,
+        color-mix(in srgb, var(--grass-9) 80%, var(--olive-11)),
+        black 34%
+    );
+    --cp-accent-on-solid: var(--cp-media-on);
+    /* Destructive fill with dark text (T2): pressed darker, hover lighter */
     --cp-status-danger-solid: var(--red-10);
     --cp-status-danger-solid-hover: var(--red-11);
     --cp-status-danger-solid-pressed: var(--red-9);
