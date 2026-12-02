@@ -47,7 +47,7 @@ disclosure chevron).
 ## States
 
 - Default: scene, eyebrow "Next step" (label, accent text, uppercase), title "Invite someone to
-  start splitting" (h2, title-2; title-1 from lg), the reason (body, secondary), the note with an info icon
+  start splitting" (h2, title-2; title-1 from `md`), the reason (body, secondary), the note with an info icon
   "We'll let you know when someone joins." (caption, secondary), then the one primary "Invite
   people" (share icon), pinned 16 above the tab bar on a phone: native share, else copy the
   group's own invite link (DSH-015). The invite sheet of #1036 replaces this action when it
