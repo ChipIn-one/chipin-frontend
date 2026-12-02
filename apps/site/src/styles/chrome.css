@@ -584,6 +584,7 @@ html:has(.g-lsheet[open]) {
     font: var(--cp-type-body);
     color: inherit;
     text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
 .vx-fcol a:hover,
@@ -715,7 +716,7 @@ html:has(.g-lsheet[open]) {
     }
 
     .vx-fgrid {
-        grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
         gap: var(--cp-space-6);
         padding-block: 72px var(--cp-space-8);
     }
