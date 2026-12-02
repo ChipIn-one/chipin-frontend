@@ -1,4 +1,3 @@
-import { InviteActionRows } from './InviteActionRows';
-import { InviteQRModal } from './InviteQRModal';
+import { InviteSheet, type InviteSheetProps } from './InviteSheet';
 
-export { InviteActionRows, InviteQRModal };
+export { InviteSheet, type InviteSheetProps };

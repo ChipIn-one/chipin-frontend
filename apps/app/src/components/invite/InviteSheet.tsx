@@ -1,0 +1,193 @@
+import { type ReactNode, useId, useState } from 'react';
+import { PROP_COLOR } from '@chipin/tokens/theme';
+import { Avatar, VisuallyHidden } from '@radix-ui/themes';
+import {
+    CheckIcon,
+    ChevronDownIcon,
+    ChevronRightIcon,
+    CopyIcon,
+    Link2Icon,
+    MailIcon,
+    QrCodeIcon,
+    Share2Icon,
+} from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+
+import { useIsMobile } from 'hooks/common';
+import type { UseInviteResult } from 'hooks/pwaHooks';
+
+import { Button } from 'basics/buttons';
+import { Field, FIELD_INPUT_CLASS, FieldBox } from 'basics/field';
+import { List, ListRow } from 'basics/list';
+import { Sheet } from 'basics/overlays';
+import { OfflineQRCode } from 'components/OfflineQRCode';
+
+import styles from './InviteSheet.module.css';
+
+interface InviteSheetProps {
+    /** `useGroupInvite(group)` or `useFriendInvite(token)`: the link, Copy, Share and QR copy. */
+    invite: UseInviteResult;
+    /** "Invite to {group}" or "Invite a friend". */
+    title: string;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+}
+
+/** The 40 neutral icon tile of an invite row. */
+const RowTile = ({ icon }: { icon: NonNullable<ReactNode> }) => (
+    <Avatar size="3" radius="medium" variant="soft" color={PROP_COLOR.neutral} fallback={icon} />
+);
+
+/** `mailto:` with the share title as the subject and the share text plus the link as the body. */
+const buildMailto = ({ inviteLink, shareContent }: UseInviteResult): string => {
+    const body = [shareContent.text, inviteLink].filter(Boolean).join('\n\n');
+
+    return `mailto:?subject=${encodeURIComponent(shareContent.title)}&body=${encodeURIComponent(body)}`;
+};
+
+/**
+ * The one invite surface (#1036, DSH-025): every invite entry point (group and friend) opens it.
+ * Below `sm` a Sheet (content height): one grouped List with the link and Copy (sm secondary),
+ * Share (the system share sheet, else Copy) and Show QR code, which expands the QR in place; the
+ * trust line under it. From `sm` a 480 Dialog without a footer: the read-only link Field with Copy
+ * as the one primary, Share via email (`mailto:`) and the QR inline.
+ *
+ * Copy -> Copied (check) for 2 s with one toast from the invite hook. The toast region sits
+ * outside the modal, which Radix hides from assistive tech while the sheet is open, so the sheet's
+ * own polite status line is the one announcement of "Copied". Nothing takes the focus on open:
+ * the overlay leaves it on its Close control, never on the read-only field (AGENTS.md 22).
+ *
+ * Native mapping: Sheet = M3 modal bottom sheet / iOS sheet (medium detent) /
+ * Flutter showModalBottomSheet; Dialog = M3 basic dialog / iOS form sheet / Flutter showDialog;
+ * Share = Android Sharesheet (`navigator.share`) / UIActivityViewController / share_plus.
+ */
+const InviteSheet = ({ invite, title, open, onOpenChange }: InviteSheetProps) => {
+    const { t } = useTranslation('group');
+    const isPhone = useIsMobile();
+    const qrId = useId();
+    const [isQrShown, setIsQrShown] = useState(false);
+    const { inviteLink, isCopied, isNativeShareSupported, qr, onShare, onCopyLink } = invite;
+
+    const copyLabel = isCopied ? t('inviteSheet.copied') : t('inviteSheet.copy');
+    const copyIcon = isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />;
+    const qrCode = (
+        <div className={styles.qrCode} role="img" aria-label={t('inviteSheet.qrAria')}>
+            <OfflineQRCode url={inviteLink} size="medium" />
+        </div>
+    );
+
+    const onShareRow = (): Promise<void> => (isNativeShareSupported ? onShare() : onCopyLink());
+
+    const onSheetOpenChange = (next: boolean) => {
+        if (!next) {
+            setIsQrShown(false);
+        }
+        onOpenChange(next);
+    };
+
+    return (
+        <Sheet title={title} size="form" open={open} onOpenChange={onSheetOpenChange}>
+            {isPhone ? (
+                <div className={styles.phone}>
+                    <List dividerInset="leading" className={styles.list}>
+                        <ListRow
+                            leading={<RowTile icon={<Link2Icon size={20} />} />}
+                            title={t('inviteSheet.linkLabel')}
+                            description={<span className={styles.link}>{inviteLink}</span>}
+                            trailing={
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    leadingIcon={copyIcon}
+                                    onClick={() => void onCopyLink()}
+                                >
+                                    {copyLabel}
+                                </Button>
+                            }
+                        />
+                        <ListRow
+                            as="button"
+                            leading={<RowTile icon={<Share2Icon size={20} />} />}
+                            title={t('inviteSheet.share')}
+                            titleWeight="regular"
+                            trailing={<ChevronRightIcon size={16} aria-hidden />}
+                            onClick={() => void onShareRow()}
+                        />
+                        <ListRow
+                            as="button"
+                            leading={<RowTile icon={<QrCodeIcon size={20} />} />}
+                            title={isQrShown ? t('inviteSheet.hideQr') : t('inviteSheet.showQr')}
+                            titleWeight="regular"
+                            trailing={
+                                <ChevronDownIcon
+                                    size={16}
+                                    aria-hidden
+                                    className={styles.chevron}
+                                    data-open={isQrShown}
+                                />
+                            }
+                            aria-expanded={isQrShown}
+                            aria-controls={qrId}
+                            onClick={() => setIsQrShown(shown => !shown)}
+                        />
+                        <div id={qrId} className={styles.qrRow} hidden={!isQrShown}>
+                            {isQrShown ? (
+                                <>
+                                    {qrCode}
+                                    <span className={styles.caption}>{qr.caption}</span>
+                                </>
+                            ) : null}
+                        </div>
+                    </List>
+                    <p className={styles.trust}>{t('inviteSheet.trust')}</p>
+                </div>
+            ) : (
+                <div className={styles.dialog}>
+                    <Field label={t('inviteSheet.linkLabel')} hint={t('inviteSheet.trust')}>
+                        {control => (
+                            <div className={styles.inline}>
+                                <FieldBox isReadOnly className={styles.linkBox}>
+                                    <Link2Icon className={styles.fieldIcon} aria-hidden />
+                                    <input
+                                        {...control}
+                                        className={FIELD_INPUT_CLASS}
+                                        type="text"
+                                        value={inviteLink}
+                                        readOnly
+                                    />
+                                </FieldBox>
+                                <Button
+                                    variant="primary"
+                                    leadingIcon={copyIcon}
+                                    onClick={() => void onCopyLink()}
+                                >
+                                    {copyLabel}
+                                </Button>
+                            </div>
+                        )}
+                    </Field>
+                    <List dividerInset="leading">
+                        <ListRow
+                            as="a"
+                            href={buildMailto(invite)}
+                            leading={<RowTile icon={<MailIcon size={20} />} />}
+                            title={t('inviteSheet.email')}
+                            titleWeight="regular"
+                            trailing={<ChevronRightIcon size={16} aria-hidden />}
+                        />
+                    </List>
+                    <div className={styles.qrBlock}>
+                        <span className={styles.qrLabel}>{t('inviteSheet.qrLabel')}</span>
+                        {qrCode}
+                        <span className={styles.caption}>{qr.caption}</span>
+                    </div>
+                </div>
+            )}
+            <VisuallyHidden>
+                <span role="status">{isCopied ? t('inviteSheet.copied') : ''}</span>
+            </VisuallyHidden>
+        </Sheet>
+    );
+};
+
+export { InviteSheet, type InviteSheetProps };

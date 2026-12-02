@@ -83,7 +83,7 @@ test('replaces share feedback timer and clears the pending timer on unmount', ()
     return Promise.resolve(act(() => result.current.onShare()))
         .then(() => {
             expect(result.current.isShareDone).toBe(true);
-            expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), SECOND * 1.5);
+            expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), SECOND * 2);
 
             return Promise.resolve(act(() => result.current.onShare()));
         })
@@ -106,11 +106,10 @@ test('uses the configured group share copy', () => {
             title: 'group:qr.shareTitle',
             text: 'group:qr.shareText',
         });
-        expect(result.current.qr).toEqual({
-            title: 'group:qr.title',
-            accessibleDescription: 'group:qr.description',
-            description: 'group:qr.joinDescription',
-            subtitle: 'group:page.settings.showQRSubtitle',
+        expect(result.current.qr).toEqual({ caption: 'group:inviteSheet.qrCaption' });
+        expect(result.current.shareContent).toEqual({
+            title: 'group:qr.shareTitle',
+            text: 'group:qr.shareText',
         });
     });
 });
@@ -268,11 +267,10 @@ test('uses friend-specific share and QR copy', () => {
             title: 'friends:invite.shareTitle',
             text: 'friends:invite.shareText',
         });
-        expect(result.current.qr).toEqual({
-            title: 'friends:invite.qrTitle',
-            accessibleDescription: 'friends:invite.qrDescription',
-            description: 'friends:invite.qrJoinDescription',
-            subtitle: 'friends:invite.showQRSubtitle',
+        expect(result.current.qr).toEqual({ caption: 'friends:invite.qrCaption' });
+        expect(result.current.shareContent).toEqual({
+            title: 'friends:invite.shareTitle',
+            text: 'friends:invite.shareText',
         });
     });
 });
@@ -295,7 +293,7 @@ test('clears the pending copy feedback timer on unmount', () => {
 
     return Promise.resolve(act(() => result.current.onCopyLink())).then(() => {
         expect(result.current.isCopied).toBe(true);
-        expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), SECOND * 1.5);
+        expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), SECOND * 2);
 
         const clearedBeforeUnmount = clearTimeoutSpy.mock.calls.length;
         unmount();

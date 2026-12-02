@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { SelfUser } from 'api/chipin.types';
@@ -11,6 +12,12 @@ import { GroupBalancesTab } from './GroupBalancesTab';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
+}));
+
+// DSH-025: every invite entry opens the one InviteSheet (its own tests cover the content).
+vi.mock('./GroupInviteSheet', () => ({
+    GroupInviteSheet: ({ open }: { open: boolean }) =>
+        open ? <div role="dialog" aria-label="invite sheet" /> : null,
 }));
 
 const currentUser = {
@@ -102,6 +109,21 @@ test('DSH-019 DSH-022 a one-member group with a history keeps the inline no-memb
     );
 
     expect(screen.getByText('group:page.balances.empty')).toBeTruthy();
+});
+
+test('DSH-025 Invite people on the no-members line opens the InviteSheet, not a new tab', async () => {
+    render(
+        <GroupBalancesTab
+            group={{
+                ...group,
+                members: [getOrThrow(group.members, 0)],
+            }}
+        />,
+    );
+
+    expect(screen.queryByRole('link', { name: 'page.membersTab.invitePeople' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'page.membersTab.invitePeople' }));
+    expect(screen.getByRole('dialog', { name: 'invite sheet' })).toBeTruthy();
 });
 
 test('BAL-023: shows member debts by direction and a Settled badge when there are none', () => {

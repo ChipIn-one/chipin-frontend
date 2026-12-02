@@ -303,7 +303,9 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     }),
     'group.settings': recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Settings');
-        await expect(visibleOne(panel.getByRole('button', { name: /Show QR code/ }))).toBeVisible();
+        await expect(
+            visibleOne(panel.getByRole('button', { name: 'Invite people', exact: true })),
+        ).toBeVisible();
     }),
     'group.solo': recipe(context => openGroupWithGroupsList(context.page, groupId(context))),
     'group.empty': recipe(async context => {
@@ -455,11 +457,11 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     ),
 
     friends: showsText('E2E B'),
-    // FriendInviteEmptyState is the invite onboarding (components/invite-onboarding): its rows.
+    // FriendInviteEmptyState is the invite onboarding (components/invite-onboarding): its card.
     'friends.empty': recipe(async context => {
         await visitSignedIn(context);
         await expect(
-            visibleOne(context.page.getByRole('button', { name: /Show QR code/ })),
+            visibleOne(context.page.getByRole('button', { name: 'Invite friends', exact: true })),
         ).toBeVisible();
     }),
     'friends.settled': showsText('E2E B'),
@@ -571,10 +573,11 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         await expect(dialog(context.page, 'Settle up')).toBeVisible();
     }),
     'modal.settle-up.friend': friendMenuDialog('E2E A', 'Settle up', addDirectExpenseWithA),
-    'modal.invite-qr.group': settingsDialog(/Show QR code/),
+    // #1036: the InviteSheet (the QR is inline from sm and one tap away on a phone).
+    'modal.invite-qr.group': settingsDialog('Invite people'),
     'modal.invite-qr.friend': recipe(async context => {
         await visitSignedIn(context);
-        await clickButton(context.page, /Show QR code/);
+        await clickButton(context.page, 'Invite friends');
         await expect(dialog(context.page)).toBeVisible();
     }),
     'modal.remove-friend': friendMenuDialog('E2E B', 'Remove friend'),

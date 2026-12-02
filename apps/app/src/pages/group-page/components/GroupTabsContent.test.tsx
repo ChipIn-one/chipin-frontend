@@ -37,15 +37,17 @@ vi.mock('hooks/pwaHooks', () => ({
         isNativeShareSupported: true,
         isShareDone: false,
         isCopied: false,
-        qr: {
-            title: 'group:qr.title',
-            accessibleDescription: 'group:qr.description',
-            description: 'group:qr.joinDescription',
-            subtitle: 'group:page.settings.showQRSubtitle',
-        },
+        qr: { caption: 'group:inviteSheet.qrCaption' },
+        shareContent: { title: 'group:qr.shareTitle', text: 'group:qr.shareText' },
         onShare: inviteMocks.onShare,
         onCopyLink: inviteMocks.onCopyLink,
     }),
+}));
+
+// DSH-025: every invite entry opens the one InviteSheet (its own tests cover the content).
+vi.mock('./GroupInviteSheet', () => ({
+    GroupInviteSheet: ({ open }: { open: boolean }) =>
+        open ? <div role="dialog" aria-label="invite sheet" /> : null,
 }));
 
 vi.mock('components/modals/settle-up-modal', () => ({
@@ -228,19 +230,15 @@ test('#1015 the sections are DS underline tabs in one named tab list', () => {
     ).toBe('true');
 });
 
-test('starts the existing invite flow from the member action button', () => {
+test('DSH-025 the member action button opens the InviteSheet instead of sharing at once', async () => {
     const user = userEvent.setup();
     renderTabs(groupWithTwoMembers);
 
-    return user
-        .click(
-            screen.getByRole('button', {
-                name: 'common:buttons.invitePeople',
-            }),
-        )
-        .then(() => {
-            expect(inviteMocks.onShare).toHaveBeenCalledOnce();
-        });
+    await user.click(screen.getByRole('button', { name: 'common:buttons.invitePeople' }));
+
+    expect(screen.getByRole('dialog', { name: 'invite sheet' })).toBeTruthy();
+    expect(inviteMocks.onShare).not.toHaveBeenCalled();
+    expect(inviteMocks.onCopyLink).not.toHaveBeenCalled();
 });
 
 test('triggers group activity pagination from the active Expenses tab', () => {
@@ -358,7 +356,7 @@ test('#1015 no Retry line while the refresh is fine', () => {
     expect(screen.queryByRole('alert')).toBeNull();
 });
 
-test('DSH-019 an only member with a history sees the notice over the expenses and can invite', async () => {
+test('DSH-019 DSH-025 an only member with a history sees the notice over the expenses; Invite opens the InviteSheet', async () => {
     const user = userEvent.setup();
     renderTabs(groupWithActivity, { isOnlyMember: true });
 
@@ -368,7 +366,8 @@ test('DSH-019 an only member with a history sees the notice over the expenses an
     expect(screen.queryByText('group:page.expenses.emptyTitle')).toBeNull();
 
     await user.click(within(notice as HTMLElement).getByRole('button', { name: 'solo.invite' }));
-    expect(inviteMocks.onShare).toHaveBeenCalledOnce();
+    expect(screen.getByRole('dialog', { name: 'invite sheet' })).toBeTruthy();
+    expect(inviteMocks.onShare).not.toHaveBeenCalled();
 });
 
 test('DSH-019 no only-member notice otherwise', () => {

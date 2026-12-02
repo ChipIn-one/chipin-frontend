@@ -12,6 +12,7 @@ import { toTestGroup } from 'test/groupFixtures';
 import { GroupDesktopHeader } from './GroupDesktopHeader';
 
 const invite = vi.hoisted(() => ({ onShare: vi.fn(() => Promise.resolve()) }));
+const INVITE_SHEET = 'invite sheet';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
@@ -23,6 +24,12 @@ vi.mock('hooks/pwaHooks', () => ({
         onShare: invite.onShare,
         onCopyLink: vi.fn(() => Promise.resolve()),
     }),
+}));
+
+// DSH-025: every invite entry opens the one InviteSheet (its own tests cover the content).
+vi.mock('./GroupInviteSheet', () => ({
+    GroupInviteSheet: ({ open }: { open: boolean }) =>
+        open ? <div role="dialog" aria-label={INVITE_SHEET} /> : null,
 }));
 
 vi.mock('components/modals/settle-up-modal', () => ({
@@ -94,7 +101,7 @@ const group = {
     recentActivities: { items: [], nextCursor: null },
 } satisfies Group;
 
-test('back, the title-1 heading with members, Settle up, Add expense primary, invite and edit', async () => {
+test('DSH-025 back, the title-1 heading with members, Settle up, Add expense primary, invite (opens the InviteSheet) and edit', async () => {
     const { container } = render(
         <MemoryRouter>
             <GroupDesktopHeader group={toTestGroup(group)} />
@@ -115,8 +122,11 @@ test('back, the title-1 heading with members, Settle up, Add expense primary, in
     ).toBe('desktop');
     expect(within(header).getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
 
-    within(header).getByRole('button', { name: 'common:buttons.invitePeople' }).click();
-    expect(invite.onShare).toHaveBeenCalledOnce();
+    await userEvent.click(
+        within(header).getByRole('button', { name: 'common:buttons.invitePeople' }),
+    );
+    expect(screen.getByRole('dialog', { name: INVITE_SHEET })).toBeTruthy();
+    expect(invite.onShare).not.toHaveBeenCalled();
 });
 
 test('DSH-017 a one-member group has no Settle up in the header; invite and edit stay', () => {
@@ -230,7 +240,7 @@ test('DSH-021 choosing Leave group opens the leave dialog', async () => {
     expect(screen.queryByRole('alertdialog', { name: 'delete dialog' })).toBeNull();
 });
 
-test('DSH-021 Edit and Delete open their dialogs; Invite people runs the invite flow', async () => {
+test('DSH-021 DSH-025 Edit and Delete open their dialogs; Invite people opens the InviteSheet', async () => {
     const user = userEvent.setup();
     renderDesktop();
 
@@ -253,7 +263,8 @@ test('DSH-021 Edit and Delete open their dialogs; Invite people runs the invite 
             name: 'common:buttons.invitePeople',
         }),
     );
-    expect(invite.onShare).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('dialog', { name: INVITE_SHEET })).toBeTruthy();
+    expect(invite.onShare).not.toHaveBeenCalled();
 });
 
 test('DSH-021 NET-006 offline: Edit, Leave and Delete are disabled and say why; Invite stays', async () => {

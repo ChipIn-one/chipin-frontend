@@ -1,5 +1,5 @@
 // DSH-017 (#1069, board 3 a): the next step of a group with one member.
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -9,7 +9,12 @@ import { toTestGroup } from 'test/groupFixtures';
 import { GroupNextStep } from './GroupNextStep';
 
 const invite = vi.hoisted(() => ({
+    inviteLink: 'https://chipin.one/join/group/invite-token',
     isNativeShareSupported: false,
+    isShareDone: false,
+    isCopied: false,
+    qr: { caption: 'inviteSheet.qrCaption' },
+    shareContent: { title: 'qr.shareTitle', text: 'qr.shareText' },
     onShare: vi.fn(() => Promise.resolve()),
     onCopyLink: vi.fn(() => Promise.resolve()),
 }));
@@ -20,6 +25,10 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('hooks/pwaHooks', () => ({
     useGroupInvite: () => invite,
+}));
+
+vi.mock('components/OfflineQRCode', () => ({
+    OfflineQRCode: () => <div data-testid="qr-code" />,
 }));
 
 vi.mock('./GroupSettingsTab', () => ({
@@ -87,7 +96,7 @@ test('DSH-017 shows the decorative scene, the eyebrow, the title, the reason and
     expect(screen.getByRole('region', { name: 'solo.title' })).toBeTruthy();
 });
 
-test('DSH-017 one primary Invite people copies the group link without native share', async () => {
+test('DSH-017 DSH-025 one primary Invite people opens the InviteSheet, not the share at once', async () => {
     const user = userEvent.setup();
     renderStep();
 
@@ -99,19 +108,14 @@ test('DSH-017 one primary Invite people copies the group link without native sha
 
     await user.click(primary);
 
-    expect(invite.onCopyLink).toHaveBeenCalledOnce();
-    expect(invite.onShare).not.toHaveBeenCalled();
-});
-
-test('DSH-017 Invite people opens the native share when it is available', async () => {
-    const user = userEvent.setup();
-    invite.isNativeShareSupported = true;
-    renderStep();
-
-    await user.click(screen.getByRole('button', { name: 'solo.invite' }));
-
-    expect(invite.onShare).toHaveBeenCalledOnce();
+    const dialog = screen.getByRole('dialog', { name: 'inviteSheet.title' });
+    expect(within(dialog).getByRole('textbox', { name: 'inviteSheet.linkLabel' })).toBeTruthy();
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
     expect(invite.onCopyLink).not.toHaveBeenCalled();
+    expect(invite.onShare).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'inviteSheet.copy' }));
+    expect(invite.onCopyLink).toHaveBeenCalledOnce();
 });
 
 test('DSH-017 the group settings stay reachable through the Settings disclosure', async () => {

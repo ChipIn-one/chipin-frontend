@@ -366,7 +366,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupTab(page, groupId, 'Settings')"]
             },
-            "notes": "As the owner: invite rows, members with Kick, Delete group"
+            "notes": "As the owner: the Invite people row, members with Kick, Delete group"
         },
         {
             "id": "group.solo",
@@ -1032,7 +1032,7 @@
                 "scenario": "new-user",
                 "fixture": "signIn(A)"
             },
-            "notes": "FriendInviteEmptyState with the invite rows"
+            "notes": "FriendInviteEmptyState: the invite card (Invite friends opens the InviteSheet)"
         },
         {
             "id": "friends.settled",
@@ -1605,9 +1605,9 @@
             "setup": {
                 "scenario": "group-pair",
                 "fixture": "signIn(A)",
-                "steps": ["openGroupTab(page, groupId, 'Settings')", "click Show QR code"]
+                "steps": ["openGroupTab(page, groupId, 'Settings')", "click Invite people"]
             },
-            "notes": "The QR encodes a real but run-scoped invite token: blur or crop it in shared captures"
+            "notes": "The InviteSheet (#1036): link, Copy, QR. The QR and link hold a real but run-scoped invite token: blur or crop them in shared captures"
         },
         {
             "id": "modal.invite-qr.friend",
@@ -1620,9 +1620,9 @@
             "setup": {
                 "scenario": "new-user",
                 "fixture": "signIn(A)",
-                "steps": ["click Show QR code"]
+                "steps": ["click Invite friends"]
             },
-            "notes": "Run-scoped friend invite token in the QR: blur it in shared captures"
+            "notes": "The InviteSheet \"Invite a friend\" (#1036): run-scoped friend invite token in the QR and link: blur them in shared captures"
         },
         {
             "id": "modal.remove-friend",

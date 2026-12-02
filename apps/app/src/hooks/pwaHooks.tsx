@@ -10,7 +10,8 @@ import { toast } from 'helpers/toast';
 import { buildFriendInviteLink, buildGroupInviteLink } from 'helpers/url';
 import { usePwaStore } from 'store/pwaStore';
 
-const INVITE_FEEDBACK_DELAY_MS = 1.5 * SECOND;
+// Copy -> Copied (and Share -> Shared) for 2 s (#1036 InviteSheet).
+const INVITE_FEEDBACK_DELAY_MS = 2 * SECOND;
 // The Copy link retry toast stays longer than the default so the user can reach its action.
 const INVITE_COPY_RETRY_TOAST_DURATION_MS = 10 * SECOND;
 
@@ -44,11 +45,9 @@ export const useCheckPwa = () => {
     }, []);
 };
 
+/** The invite-specific copy of the InviteSheet's QR (group: "to join", friend: "to add me"). */
 export interface InviteQrContent {
-    title: string;
-    accessibleDescription: string;
-    description: string;
-    subtitle: string;
+    caption: string;
 }
 
 export interface UseInviteResult {
@@ -57,6 +56,8 @@ export interface UseInviteResult {
     isShareDone: boolean;
     isCopied: boolean;
     qr: InviteQrContent;
+    /** The share sheet title and text; the InviteSheet's Share via email reuses them. */
+    shareContent: InviteShareContent;
     onShare: () => Promise<void>;
     onCopyLink: () => Promise<void>;
 }
@@ -210,6 +211,7 @@ const useInvite = ({
         isShareDone,
         isCopied,
         qr,
+        shareContent,
         onShare,
         onCopyLink,
     };
@@ -226,12 +228,7 @@ export const useGroupInvite = (group: Group): UseInviteResult => {
             text: i18n.t('group:qr.shareText', { groupName: group.name }),
         },
         qr: {
-            title: i18n.t('group:qr.title'),
-            accessibleDescription: i18n.t('group:qr.description'),
-            description: i18n.t('group:qr.joinDescription', {
-                groupName: group.name,
-            }),
-            subtitle: i18n.t('group:page.settings.showQRSubtitle'),
+            caption: i18n.t('group:inviteSheet.qrCaption'),
         },
     });
 };
@@ -247,10 +244,7 @@ export const useFriendInvite = (inviteToken: string): UseInviteResult => {
             text: i18n.t('friends:invite.shareText'),
         },
         qr: {
-            title: i18n.t('friends:invite.qrTitle'),
-            accessibleDescription: i18n.t('friends:invite.qrDescription'),
-            description: i18n.t('friends:invite.qrJoinDescription'),
-            subtitle: i18n.t('friends:invite.showQRSubtitle'),
+            caption: i18n.t('friends:invite.qrCaption'),
         },
     });
 };

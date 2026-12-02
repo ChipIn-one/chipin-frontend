@@ -1,5 +1,5 @@
 import { Theme } from '@radix-ui/themes';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -27,6 +27,10 @@ vi.mock('react-i18next', () => ({
     }),
 }));
 
+vi.mock('components/OfflineQRCode', () => ({
+    OfflineQRCode: () => <div data-testid="qr-code" />,
+}));
+
 vi.mock('hooks/useSelfUser', () => ({
     useSelfUserState: () => ({
         user: selfMock.user,
@@ -41,12 +45,8 @@ vi.mock('hooks/pwaHooks', () => ({
         isNativeShareSupported: mocks.isNativeShareSupported,
         isShareDone: false,
         isCopied: false,
-        qr: {
-            title: 'friends:invite.qrTitle',
-            accessibleDescription: 'friends:invite.qrDescription',
-            description: 'friends:invite.qrJoinDescription',
-            subtitle: 'friends:invite.showQRSubtitle',
-        },
+        qr: { caption: 'friends:invite.qrCaption' },
+        shareContent: { title: 'friends:invite.shareTitle', text: 'friends:invite.shareText' },
         onShare: mocks.onShare,
         onCopyLink: mocks.onCopyLink,
     }),
@@ -59,7 +59,7 @@ beforeEach(() => {
     mocks.isSelfLoading = false;
 });
 
-test('reuses the group invite onboarding copy and personal invite behavior', () => {
+test('DSH-025 the Friends card opens the InviteSheet "Invite a friend"; Share copies without the system share sheet', async () => {
     const user = userEvent.setup();
 
     render(
@@ -70,17 +70,15 @@ test('reuses the group invite onboarding copy and personal invite behavior', () 
 
     expect(screen.getByText('page.expenses.inviteTitle')).toBeTruthy();
     expect(screen.getByText('page.expenses.inviteDescription')).toBeTruthy();
-    expect(
-        screen.getByRole('button', {
-            name: /group:page\.settings\.showQRTitle/,
-        }),
-    ).toBeTruthy();
 
-    return user
-        .click(screen.getByRole('button', { name: 'page.expenses.inviteAction' }))
-        .then(() => {
-            expect(mocks.onCopyLink).toHaveBeenCalledOnce();
-        });
+    await user.click(screen.getByRole('button', { name: 'page.expenses.inviteAction' }));
+
+    expect(mocks.onCopyLink).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'friends:invite.sheetTitle' });
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+
+    await user.click(within(dialog).getByRole('button', { name: 'inviteSheet.copy' }));
+    expect(mocks.onCopyLink).toHaveBeenCalledOnce();
 });
 
 test('USR-013 without an invite token it shows the load error, and Retry reloads the self user', async () => {
