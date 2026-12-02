@@ -64,13 +64,28 @@ const { title, description } = messages(DEFAULT_LOCALE).join;
 </BaseLayout>
 
 <style>
+    /* The DS primary button (#1017): accent-solid with on-solid, control height and radius */
     .open-invite {
-        display: inline-block;
-        padding: var(--cp-space-3) var(--cp-space-5);
-        border-radius: var(--cp-radius-3);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--cp-control-height);
+        padding: 0 var(--cp-space-5);
+        border-radius: var(--cp-radius-control);
         background: var(--cp-accent-solid);
+        font: var(--cp-type-body);
+        font-weight: var(--cp-font-weight-medium);
         color: var(--cp-accent-on-solid);
-        font-weight: var(--cp-font-weight-bold);
         text-decoration: none;
+    }
+
+    @media (hover: hover) {
+        .open-invite:hover {
+            background: var(--cp-accent-solid-hover);
+        }
+    }
+
+    .open-invite:active {
+        background: var(--cp-accent-solid-pressed);
     }
 </style>

@@ -40,6 +40,13 @@ const { current, slug, locales = SUPPORTED_LOCALES } = Astro.props;
         list-style: none;
     }
 
+    /* A navigation link: the DS 44 px touch target on phones (#1017) */
+    .language-links a {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--cp-touch-target);
+    }
+
     .language-links a[aria-current='page'] {
         font-weight: 600;
         text-decoration: none;
