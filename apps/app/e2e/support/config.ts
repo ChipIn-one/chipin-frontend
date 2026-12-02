@@ -13,7 +13,7 @@ export interface E2eTarget {
     /** The app origin the browser opens, without a trailing slash. */
     baseUrl: string;
     /** `local-dev-server`: no target was given, Playwright starts `vite` itself. */
-    kind: 'local-dev-server' | 'local' | 'vercel-preview';
+    kind: 'local-dev-server' | 'local' | 'vercel-preview' | 'cloudflare-pilot';
 }
 
 export interface E2eBasicAuth {
@@ -53,6 +53,10 @@ const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
 // the branch alias `chipin-frontend-git-<branch>-sylliks-projects` under `.vercel.app`.
 const VERCEL_PREVIEW_HOSTNAME =
     /^chipin-frontend-[a-z0-9]+(?:-[a-z0-9]+)*-sylliks-projects\.vercel\.app$/;
+
+// Cloudflare Workers pilot of the app (#1054), on the branch pilot/cf-dev-next only: the Worker
+// `chipin-app-pilot` on the account's workers.dev subdomain. Never merged to master.
+const CLOUDFLARE_PILOT_HOSTNAME = /^chipin-app-pilot\.[a-z0-9]+(?:-[a-z0-9]+)*\.workers\.dev$/;
 
 const parseTargetUrl = (value: string): URL => {
     try {
@@ -100,8 +104,17 @@ export const resolveE2eTarget = (environment: E2eEnvironment): E2eTarget => {
         return { baseUrl: targetUrl.origin, kind: 'vercel-preview' };
     }
 
+    const isCloudflarePilot =
+        targetUrl.protocol === 'https:' &&
+        targetUrl.port === '' &&
+        CLOUDFLARE_PILOT_HOSTNAME.test(targetUrl.hostname);
+
+    if (isCloudflarePilot) {
+        return { baseUrl: targetUrl.origin, kind: 'cloudflare-pilot' };
+    }
+
     throw new Error(
-        'E2E target is not allowlisted (local http origin or https chipin-frontend-*-sylliks-projects.vercel.app)',
+        'E2E target is not allowlisted (local http origin, https chipin-frontend-*-sylliks-projects.vercel.app or the chipin-app-pilot workers.dev pilot)',
     );
 };
 

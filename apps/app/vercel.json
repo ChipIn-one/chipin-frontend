@@ -6,7 +6,8 @@
     "git": {
         "deploymentEnabled": {
             "dev": false,
-            "main": false
+            "main": false,
+            "pilot/cf-dev-next": false
         }
     },
     "redirects": [

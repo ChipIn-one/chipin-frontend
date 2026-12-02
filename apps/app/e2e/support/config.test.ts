@@ -41,6 +41,16 @@ describe('resolveE2eTarget', () => {
     });
 
     it.each([
+        'https://chipin-app-pilot.chipin.workers.dev',
+        'https://chipin-app-pilot.sylliks-team.workers.dev/',
+    ])('accepts and normalizes the Cloudflare pilot origin %s (#1054)', baseUrl => {
+        expect(resolveE2eTarget({ CHIPIN_E2E_BASE_URL: baseUrl })).toEqual({
+            baseUrl: baseUrl.replace(/\/$/, ''),
+            kind: 'cloudflare-pilot',
+        });
+    });
+
+    it.each([
         'https://chipin.one',
         'https://www.chipin.one/',
         'https://app.chipin.one',
@@ -81,6 +91,13 @@ describe('resolveE2eTarget', () => {
         'https://preview.vercel.app?query=1',
         'https://preview.vercel.app#hash',
         'http://localhost:5173/settings',
+        'http://chipin-app-pilot.chipin.workers.dev',
+        'https://chipin-app-pilot.chipin.workers.dev:8443',
+        'https://chipin-site-pilot.chipin.workers.dev',
+        'https://x.chipin-app-pilot.chipin.workers.dev',
+        'https://chipin-app-pilot.chipin.workers.dev.example.com',
+        'https://chipin-app-pilot.workers.dev',
+        'https://chipin-app-pilot.chipin.workers.dev/dashboard',
     ])('rejects a non-allowlisted or malformed target: %s', baseUrl => {
         expect(() => resolveE2eTarget({ CHIPIN_E2E_BASE_URL: baseUrl })).toThrow();
     });

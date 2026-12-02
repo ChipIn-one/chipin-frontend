@@ -1,0 +1,280 @@
+name: Pilot Cloudflare deploy
+
+# Cloudflare Workers pilot (ChipIn-one/chipin-frontend#1054). Exists only on the branch
+# pilot/cf-dev-next, which is never merged to master. Deploys the app and the site to the Workers
+# `chipin-app-pilot` and `chipin-site-pilot` on *.workers.dev (dev API only), then runs the smoke
+# checks and, when asked, the chromium e2e and the service worker suite against the pilot.
+# No production Worker, route, domain or token exists. Vercel, DNS and the release flow are untouched.
+#
+# Deploys run only on workflow_dispatch. The push trigger exists only because GitHub dispatches a
+# workflow that is not on the default branch only after it has been registered by a run on the
+# branch; on push every job is skipped.
+#
+# Secrets: environment `cf-pilot` (deployment branch pilot/cf-dev-next only): secret
+# CLOUDFLARE_API_TOKEN (Account > Workers Scripts > Edit, one account), variables
+# CLOUDFLARE_ACCOUNT_ID and CF_WORKERS_SUBDOMAIN. The e2e jobs use the repository's staging Basic
+# secrets exactly as e2e-smoke.yml does.
+on:
+  workflow_dispatch:
+    inputs:
+      run_e2e:
+        description: Run the chromium e2e and the service worker suite against the pilot
+        type: boolean
+        default: true
+  push:
+    branches:
+      - pilot/cf-dev-next
+    paths:
+      - .github/workflows/pilot-cf-deploy.yml
+
+permissions: {}
+
+concurrency:
+  group: pilot-cf-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/pilot/cf-dev-next'
+    # GitHub-hosted until chipin-box (#1055) can serve this repository; set the repository variable
+    # CHIPIN_PILOT_RUNS_ON to '["self-hosted","chipin-box"]' to move it.
+    runs-on: ${{ fromJSON(vars.CHIPIN_PILOT_RUNS_ON || '"ubuntu-24.04"') }}
+    timeout-minutes: 20
+    environment:
+      name: cf-pilot
+      url: ${{ steps.urls.outputs.app }}
+    permissions:
+      contents: read
+    outputs:
+      app: ${{ steps.urls.outputs.app }}
+      site: ${{ steps.urls.outputs.site }}
+    env:
+      WRANGLER_VERSION: 4.165.0
+    steps:
+      - name: Resolve the pilot URLs
+        id: urls
+        env:
+          SUBDOMAIN: ${{ vars.CF_WORKERS_SUBDOMAIN }}
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Environment cf-pilot has no CLOUDFLARE_API_TOKEN secret"
+            exit 1
+          fi
+          if [[ ! "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::Environment variable CLOUDFLARE_ACCOUNT_ID is missing or not a 32-hex account id"
+            exit 1
+          fi
+          if [[ ! "$SUBDOMAIN" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "::error::Environment variable CF_WORKERS_SUBDOMAIN must be the bare workers.dev subdomain"
+            exit 1
+          fi
+          echo "app_host=chipin-app-pilot.${SUBDOMAIN}.workers.dev" >> "$GITHUB_OUTPUT"
+          echo "site_host=chipin-site-pilot.${SUBDOMAIN}.workers.dev" >> "$GITHUB_OUTPUT"
+          echo "app=https://chipin-app-pilot.${SUBDOMAIN}.workers.dev" >> "$GITHUB_OUTPUT"
+          echo "site=https://chipin-site-pilot.${SUBDOMAIN}.workers.dev" >> "$GITHUB_OUTPUT"
+          echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Install dependencies
+        id: install
+        shell: bash
+        run: |
+          set -euo pipefail
+          start=$(date +%s); npm ci; echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+      # No VERCEL* variable is set: vite.config.ts then disables the Sentry upload and the app runs
+      # as `dev` because VITE_CHIPIN_ENV says so (the workers.dev host is unknown to ENV_URLS).
+      - name: Build the app
+        id: build_app
+        working-directory: apps/app
+        env:
+          VITE_CHIPIN_ENV: dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          npm run build
+          cp cloudflare/_headers dist/_headers
+          echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+      - name: Build the site
+        id: build_site
+        working-directory: apps/site
+        env:
+          PUBLIC_APP_ORIGIN: ${{ steps.urls.outputs.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          npm run build
+          cp cloudflare/_headers dist/_headers
+          cp cloudflare/_redirects dist/_redirects
+          echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+      - name: Deploy the app Worker
+        id: deploy_app
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ALLOWED_HOST: ${{ steps.urls.outputs.app_host }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
+          echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+      - name: Deploy the site Worker
+        id: deploy_site
+        working-directory: apps/site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ALLOWED_HOST: ${{ steps.urls.outputs.site_host }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          start=$(date +%s)
+          npx --yes "wrangler@${WRANGLER_VERSION}" deploy --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
+          echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
+      - name: Timings
+        env:
+          STARTED: ${{ steps.urls.outputs.started }}
+          INSTALL: ${{ steps.install.outputs.seconds }}
+          BUILD_APP: ${{ steps.build_app.outputs.seconds }}
+          BUILD_SITE: ${{ steps.build_site.outputs.seconds }}
+          DEPLOY_APP: ${{ steps.deploy_app.outputs.seconds }}
+          DEPLOY_SITE: ${{ steps.deploy_site.outputs.seconds }}
+          APP: ${{ steps.urls.outputs.app }}
+          SITE: ${{ steps.urls.outputs.site }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "### Pilot deploy timings (seconds)"
+            echo ""
+            echo "| npm ci | build app | build site | deploy app | deploy site | job total |"
+            echo "| --- | --- | --- | --- | --- | --- |"
+            echo "| $INSTALL | $BUILD_APP | $BUILD_SITE | $DEPLOY_APP | $DEPLOY_SITE | $(( $(date +%s) - STARTED )) |"
+            echo ""
+            echo "App: $APP  "
+            echo "Site: $SITE"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+  smoke:
+    name: Smoke checks
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Smoke checks against the pilot
+        env:
+          APP: ${{ needs.deploy.outputs.app }}
+          SITE: ${{ needs.deploy.outputs.site }}
+        run: node apps/app/cloudflare/smoke.mjs "$APP" "$SITE"
+
+  e2e:
+    name: E2E chromium on the pilot
+    needs: deploy
+    if: inputs.run_e2e
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e-run.yml
+    with:
+      ref: ${{ github.sha }}
+      project: chromium
+      target: preview
+      base_url: ${{ needs.deploy.outputs.app }}
+      report_artifact_name: pilot-e2e-chromium
+      test_timeout_minutes: 12
+      all_projects: chromium
+    secrets:
+      CHIPIN_CONTRACT_SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
+      CHIPIN_CONTRACT_SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
+
+  e2e-sw:
+    name: Service worker suite on the pilot
+    needs: deploy
+    if: inputs.run_e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Install dependencies
+        run: npm ci
+      - name: Resolve Playwright version
+        id: playwright
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./apps/app/package.json').devDependencies['@playwright/test']")"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::@playwright/test must be pinned to an exact version, got '$version'"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Run the service worker suite
+        timeout-minutes: 12
+        env:
+          CHIPIN_E2E_BASE_URL: ${{ needs.deploy.outputs.app }}
+          PLAYWRIGHT_VERSION: ${{ steps.playwright.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$CHIPIN_E2E_BASE_URL" =~ ^https://chipin-app-pilot\.[a-z0-9]+(-[a-z0-9]+)*\.workers\.dev$ ]]; then
+            echo "::error::The pilot URL is missing or not allowlisted"
+            exit 1
+          fi
+          node_home="$(dirname "$(dirname "$(command -v node)")")"
+          docker run --rm --ipc=host --init \
+            --name "pilot-sw-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --user "$(id -u):$(id -g)" \
+            -v "$node_home:/opt/host-node:ro" \
+            -e PATH=/opt/host-node/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            -e HOME=/tmp \
+            -e CI \
+            -e CHIPIN_E2E_BASE_URL \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+            -w "$PWD" \
+            "mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble" \
+            bash -c 'node --version && exec npm run test:e2e:sw'
+      - name: Stop the test container
+        if: always()
+        run: docker rm -f "pilot-sw-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >/dev/null 2>&1 || true
+      - name: Upload the service worker report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pilot-e2e-sw-report
+          path: apps/app/playwright-report/sw
+          retention-days: 7

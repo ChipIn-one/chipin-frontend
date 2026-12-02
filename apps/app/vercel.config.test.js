@@ -114,7 +114,12 @@ describe('Vercel API proxy routing', () => {
     });
 
     test('disables automatic Vercel Git deployments only for dev and main', () => {
-        expect(config.git?.deploymentEnabled).toEqual({ dev: false, main: false });
+        expect(config.git?.deploymentEnabled).toEqual({
+            dev: false,
+            main: false,
+            // #1054: the Cloudflare pilot branch never builds on Vercel.
+            'pilot/cf-dev-next': false,
+        });
     });
 });
 

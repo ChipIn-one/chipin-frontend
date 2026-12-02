@@ -1,0 +1,37 @@
+// Cloudflare Workers pilot of the app (ChipIn-one/chipin-frontend#1054). Branch pilot/cf-dev-next
+// only; deployed by .github/workflows/pilot-cf-deploy.yml, which also passes ALLOWED_HOSTS with
+// `--var`. Only *.workers.dev: no routes, no custom domain, no Version preview URLs.
+{
+    "name": "chipin-app-pilot",
+    "main": "cloudflare/worker.ts",
+    "compatibility_date": "2026-11-01",
+    "workers_dev": true,
+    "preview_urls": false,
+    "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        // Unmatched navigations get index.html (the app shell); unmatched non-navigation requests
+        // reach the Worker, which mirrors the vercel.json catch-all (404 for paths with a file
+        // extension or under assets/, _vercel/, .well-known/).
+        "not_found_handling": "single-page-application",
+        "html_handling": "auto-trailing-slash",
+        "run_worker_first": [
+            "/api",
+            "/api/*",
+            "/es",
+            "/es/*",
+            "/pt-br",
+            "/pt-br/*",
+            "/pt-pt",
+            "/pt-pt/*",
+            "/pt-BR",
+            "/pt-BR/*",
+            "/pt-PT",
+            "/pt-PT/*",
+        ],
+    },
+    "vars": {
+        // Replaced at deploy with `--var ALLOWED_HOSTS:chipin-app-pilot.<subdomain>.workers.dev`.
+        "ALLOWED_HOSTS": "",
+    },
+}
