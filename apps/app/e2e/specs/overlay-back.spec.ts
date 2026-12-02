@@ -47,16 +47,35 @@ test.describe('OVL system Back on overlays', () => {
     }) => {
         const { payer, groupId } = await arrangeGroup(provisioning);
         const page = await signIn(payer);
+        // The final Back must have an entry to return to. Firefox replaces the tab's initial
+        // about:blank on the first navigation, which would leave the group page first in history
+        // so Back could not leave it; an explicit about:blank is a real entry in all engines (#1170).
+        await page.goto('about:blank');
         await openGroupWithGroupsList(page, groupId);
         const pageUrl = page.url();
         // A spacer above the app makes the page scroll on every profile; scrolled to the app's top,
         // the opener stays in view (a click would scroll it into view otherwise). Back must keep
-        // the scrolled position.
-        const scrollBefore = await page.evaluate(() => {
+        // the scrolled position. The scroll down hides the phones' scroll-aware Add expense button
+        // (#1035), so a short scroll up after it shows the button again; each scroll awaits its own
+        // event, else both coalesce into one scroll down (#1170).
+        const scrollBefore = await page.evaluate(async () => {
+            const scrollAndWait = (top: number) => {
+                const before = window.scrollY;
+                window.scrollTo(0, top);
+                // An instant scroll updates scrollY at once; unchanged, no scroll event would come.
+                if (window.scrollY === before) {
+                    throw new Error(`scrollTo(${top}) did not move the page from ${before}`);
+                }
+                // The scroll event is dispatched later, so the listener added now still gets it.
+                return new Promise<void>(resolve => {
+                    window.addEventListener('scroll', () => resolve(), { once: true });
+                });
+            };
             const spacer = document.createElement('div');
             spacer.style.height = '1500px';
             document.body.prepend(spacer);
-            window.scrollTo(0, 1500);
+            await scrollAndWait(1500);
+            await scrollAndWait(window.scrollY - 20);
             return window.scrollY;
         });
         expect(scrollBefore).toBeGreaterThan(0);
@@ -80,7 +99,7 @@ test.describe('OVL system Back on overlays', () => {
         await reopened.getByRole('button', { name: 'Close' }).click();
         await expect(reopened).toBeHidden();
         await page.goBack();
-        await expect(page).not.toHaveURL(new RegExp(`/group/${groupId}$`));
+        await expect(page).toHaveURL('about:blank');
     });
 
     test('OVL-003 Back on a form with unsaved input asks to discard, as the close control does', async ({
