@@ -427,7 +427,7 @@ describe.each(SUPPORTED_LOCALES)('%s links and indexing', locale => {
             );
             const mailto = elements(footer)
                 .filter(element => element.tagName === 'a')
-                .map(link => [normalize(text(link)), attr(link, 'href') ?? ''])
+                .map((link): [string, string] => [normalize(text(link)), attr(link, 'href') ?? ''])
                 .filter(([, href]) => href.startsWith('mailto:'));
             const expected = Object.values(CONTACT_EMAILS).map(email => [email, `mailto:${email}`]);
 
