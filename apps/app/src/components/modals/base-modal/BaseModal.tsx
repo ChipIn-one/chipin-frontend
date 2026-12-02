@@ -12,8 +12,8 @@ interface Props {
 }
 
 /**
- * A thin adapter over the DS `Dialog` (#1010) for the callers not moved yet (`InviteQRModal`,
- * replaced by the InviteSheet in #1036). New code uses `basics/overlays` directly.
+ * A thin adapter over the DS `Dialog` (#1010). No production caller is left since #1036 replaced
+ * `InviteQRModal` with the InviteSheet; new code uses `basics/overlays` directly.
  */
 const BaseModal = ({
     triggerElement,

@@ -16,7 +16,12 @@ import { GroupActionsMenu } from './GroupActionsMenu';
 setupMswServer();
 
 const invite = vi.hoisted(() => ({
+    inviteLink: 'https://chipin.one/join/group/invite-token',
     isNativeShareSupported: true,
+    copyError: null,
+    isCopied: false,
+    qr: { caption: 'group:inviteSheet.qrCaption' },
+    shareContent: { title: 'group:qr.shareTitle', text: 'group:qr.shareText' },
     onShare: vi.fn(() => Promise.resolve()),
     onCopyLink: vi.fn(() => Promise.resolve()),
 }));
@@ -31,6 +36,10 @@ vi.mock('helpers/toast', () => ({
 
 vi.mock('hooks/pwaHooks', () => ({
     useGroupInvite: () => invite,
+}));
+
+vi.mock('components/OfflineQRCode', () => ({
+    OfflineQRCode: () => <div data-testid="qr-code" />,
 }));
 
 const MORE = 'group:page.moreActions';
@@ -110,14 +119,16 @@ test('DSH-021 Leave from the menu by keyboard, then Cancel: the focus returns to
     expect(document.activeElement).toBe(screen.getByRole('button', { name: MORE }));
 });
 
-test('DSH-021 Invite people without native share copies the invite link', async () => {
+test('DSH-021 DSH-025 Invite people opens the InviteSheet instead of sharing at once', async () => {
     const user = userEvent.setup();
-    invite.isNativeShareSupported = false;
     renderMenu();
 
     const menu = await openMenuByKeyboard(user);
     await user.click(within(menu).getByRole('menuitem', { name: 'common:buttons.invitePeople' }));
 
-    await waitFor(() => expect(invite.onCopyLink).toHaveBeenCalledOnce());
+    const dialog = await screen.findByRole('dialog', { name: 'inviteSheet.title' });
+    expect(within(dialog).getByRole('button', { name: 'inviteSheet.copy' })).toBeTruthy();
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
     expect(invite.onShare).not.toHaveBeenCalled();
+    expect(invite.onCopyLink).not.toHaveBeenCalled();
 });

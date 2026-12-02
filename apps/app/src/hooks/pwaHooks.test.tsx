@@ -75,26 +75,31 @@ beforeEach(() => {
     hookMocks.copyTextToClipboard.mockResolvedValue('copied');
 });
 
-test('replaces share feedback timer and clears the pending timer on unmount', () => {
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
-    const { result, unmount } = renderHook(() => useGroupInvite(group));
+test('DSH-025 a failed copy exposes the copy error text; the next successful copy clears it', () => {
+    hookMocks.copyTextToClipboard.mockResolvedValueOnce('unsupported');
+    const { result } = renderHook(() => useGroupInvite(group));
 
-    return Promise.resolve(act(() => result.current.onShare()))
+    return Promise.resolve(act(() => result.current.onCopyLink()))
         .then(() => {
-            expect(result.current.isShareDone).toBe(true);
-            expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), SECOND * 1.5);
+            expect(result.current.copyError).toBe('toasts:group.inviteLinkCopyError');
+            expect(result.current.isCopied).toBe(false);
 
-            return Promise.resolve(act(() => result.current.onShare()));
+            return Promise.resolve(act(() => result.current.onCopyLink()));
         })
         .then(() => {
-            const clearedBeforeUnmount = clearTimeoutSpy.mock.calls.length;
-            expect(clearedBeforeUnmount).toBeGreaterThanOrEqual(1);
-
-            unmount();
-
-            expect(clearTimeoutSpy).toHaveBeenCalledTimes(clearedBeforeUnmount + 1);
+            expect(result.current.copyError).toBeNull();
+            expect(result.current.isCopied).toBe(true);
         });
+});
+
+test('a completed native share leaves no copy feedback or error', () => {
+    const { result } = renderHook(() => useGroupInvite(group));
+
+    return Promise.resolve(act(() => result.current.onShare())).then(() => {
+        expect(hookMocks.shareInvite).toHaveBeenCalledOnce();
+        expect(result.current.isCopied).toBe(false);
+        expect(result.current.copyError).toBeNull();
+    });
 });
 
 test('uses the configured group share copy', () => {
@@ -106,11 +111,10 @@ test('uses the configured group share copy', () => {
             title: 'group:qr.shareTitle',
             text: 'group:qr.shareText',
         });
-        expect(result.current.qr).toEqual({
-            title: 'group:qr.title',
-            accessibleDescription: 'group:qr.description',
-            description: 'group:qr.joinDescription',
-            subtitle: 'group:page.settings.showQRSubtitle',
+        expect(result.current.qr).toEqual({ caption: 'group:inviteSheet.qrCaption' });
+        expect(result.current.shareContent).toEqual({
+            title: 'group:qr.shareTitle',
+            text: 'group:qr.shareText',
         });
     });
 });
@@ -268,11 +272,10 @@ test('uses friend-specific share and QR copy', () => {
             title: 'friends:invite.shareTitle',
             text: 'friends:invite.shareText',
         });
-        expect(result.current.qr).toEqual({
-            title: 'friends:invite.qrTitle',
-            accessibleDescription: 'friends:invite.qrDescription',
-            description: 'friends:invite.qrJoinDescription',
-            subtitle: 'friends:invite.showQRSubtitle',
+        expect(result.current.qr).toEqual({ caption: 'friends:invite.qrCaption' });
+        expect(result.current.shareContent).toEqual({
+            title: 'friends:invite.shareTitle',
+            text: 'friends:invite.shareText',
         });
     });
 });
@@ -295,7 +298,7 @@ test('clears the pending copy feedback timer on unmount', () => {
 
     return Promise.resolve(act(() => result.current.onCopyLink())).then(() => {
         expect(result.current.isCopied).toBe(true);
-        expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), SECOND * 1.5);
+        expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), SECOND * 2);
 
         const clearedBeforeUnmount = clearTimeoutSpy.mock.calls.length;
         unmount();

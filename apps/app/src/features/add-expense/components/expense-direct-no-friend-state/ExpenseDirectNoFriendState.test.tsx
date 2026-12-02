@@ -38,9 +38,10 @@ vi.mock('hooks/pwaHooks', () => ({
     useFriendInvite: () => ({
         inviteLink: '',
         isNativeShareSupported: false,
-        isShareDone: false,
+        copyError: null,
         isCopied: false,
-        qr: { title: '', accessibleDescription: '', description: '', subtitle: '' },
+        qr: { caption: 'friends:invite.qrCaption' },
+        shareContent: { title: 'friends:invite.shareTitle', text: 'friends:invite.shareText' },
         onShare: invite.onShare,
         onCopyLink: invite.onCopyLink,
     }),

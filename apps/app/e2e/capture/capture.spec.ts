@@ -328,6 +328,8 @@ const masks = (page: Page, scenario: ScenarioData): Locator[] => [
     // A date and time field shows today's date: a fixed text cannot replace an input's value.
     page.locator('input[type="datetime-local"]'),
     page.getByText(/\/join\//),
+    // getByText misses input values: the InviteSheet's read-only link field from sm (#1036).
+    page.locator('input[value*="/join/"]'),
     page.getByText(EMAIL),
     ...(scenario.inviteToken ? [page.getByText(scenario.inviteToken)] : []),
 ];

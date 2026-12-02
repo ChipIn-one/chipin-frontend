@@ -15,7 +15,6 @@
         "removeGroup": "Удалить группу",
         "leaveGroup": "Покинуть группу",
         "kickMember": "Исключить",
-        "showQRCode": "Показать QR-код",
         "addFriend": "Добавить друга",
         "signOut": "Выйти",
         "installApp": "Установить",
@@ -153,8 +152,7 @@
     },
     "copy": {
         "copy": "Скопировать {{what}}",
-        "copied": "Скопировано!",
-        "shared": "Отправлено!"
+        "copied": "Скопировано!"
     },
     "copyTargets": {
         "inviteLink": "ссылку-приглашение"

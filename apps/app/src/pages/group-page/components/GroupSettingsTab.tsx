@@ -1,6 +1,13 @@
+import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex, Separator, Spinner, Text } from '@radix-ui/themes';
-import { LogOutIcon, Trash2Icon, UserMinusIcon } from 'lucide-react';
+import { Avatar, Box, Button, Flex, Separator, Spinner, Text } from '@radix-ui/themes';
+import {
+    ChevronRightIcon,
+    LogOutIcon,
+    Trash2Icon,
+    UserMinusIcon,
+    UserPlusIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -17,7 +24,7 @@ import { LeaveGroupAlertDialog } from 'components/modals/leave-group-alert-dialo
 import { RemoveGroupAlertDialog } from 'components/modals/remove-group-alert-dialog';
 import { OnlineOnly } from 'components/online-only';
 
-import { GroupInviteActionRows } from './GroupInviteActionRows';
+import { GroupInviteSheet } from './GroupInviteSheet';
 
 interface Props {
     group: Group;
@@ -39,6 +46,7 @@ const GroupSettingsTab = ({ group, hasDangerActions = true }: Props) => {
     const isSimplifyDebtsSupported = typeof simplifyDebtsValue === 'boolean';
     const isSimplifyDebtsEnabled = isSimplifyDebtsSupported && simplifyDebtsValue;
     const isGroupUpdateBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupUpdate);
+    const [isInviteOpen, setIsInviteOpen] = useState(false);
 
     const onSimplifyDebtsChange = (nextValue: boolean): void => {
         if (
@@ -74,7 +82,30 @@ const GroupSettingsTab = ({ group, hasDangerActions = true }: Props) => {
                 {/* ── INVITE section ── */}
                 <ListSection>
                     <SectionHeader title={t('group:page.settings.inviteSection')} />
-                    <GroupInviteActionRows group={group} />
+                    {/* #1036: one row; the link, Copy, Share and the QR are in the InviteSheet. */}
+                    <List dividerInset="leading">
+                        <ListRow
+                            as="button"
+                            leading={
+                                <Avatar
+                                    size="3"
+                                    radius="medium"
+                                    variant="soft"
+                                    color={PROP_COLOR.neutral}
+                                    fallback={<UserPlusIcon size={20} />}
+                                />
+                            }
+                            title={t('common:buttons.invitePeople')}
+                            titleWeight="regular"
+                            trailing={<ChevronRightIcon size={16} aria-hidden />}
+                            onClick={() => setIsInviteOpen(true)}
+                        />
+                    </List>
+                    <GroupInviteSheet
+                        group={group}
+                        open={isInviteOpen}
+                        onOpenChange={setIsInviteOpen}
+                    />
                 </ListSection>
 
                 {/* ── MEMBERS section ── */}

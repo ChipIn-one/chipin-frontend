@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import type { Group } from 'entities/groups';
-import { useGroupInvite } from 'hooks/pwaHooks';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 
 import { IconButton } from 'basics/buttons';
@@ -13,20 +12,22 @@ import { CreateUpdateGroupModal } from 'components/modals/create-update-group-mo
 import { LeaveGroupAlertDialog } from 'components/modals/leave-group-alert-dialog';
 import { RemoveGroupAlertDialog } from 'components/modals/remove-group-alert-dialog';
 
+import { GroupInviteSheet } from './GroupInviteSheet';
+
 interface Props {
     group: Group;
 }
 
 /**
- * The desktop group header's one overflow button (#1098, Flow-Group-Desktop): Invite people, Edit
- * group, Leave group and, for the owner, Delete group. The online-only items are disabled offline
- * and say why (KB NET-006). The DS `Menu` runs an item's action once the menu has closed and the
+ * The desktop group header's one overflow button (#1098, Flow-Group-Desktop): Invite people (the
+ * InviteSheet, #1036), Edit group, Leave group and, for the owner, Delete group. The online-only
+ * items are disabled offline and say why (KB NET-006). The DS `Menu` runs an item's action once the menu has closed and the
  * focus is back on its trigger, so each dialog (controlled: the item is not its trigger) returns
  * the focus to the More button when it closes.
  */
 const GroupActionsMenu = ({ group }: Props) => {
     const { t } = useTranslation(['group', 'common']);
-    const invite = useGroupInvite(group);
+    const [isInviteOpened, setIsInviteOpened] = useState(false);
     const [isEditOpened, setIsEditOpened] = useState(false);
     const [isLeaveOpened, setIsLeaveOpened] = useState(false);
     const [isDeleteOpened, setIsDeleteOpened] = useState(false);
@@ -36,9 +37,6 @@ const GroupActionsMenu = ({ group }: Props) => {
     const isDeleteBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupDelete);
     const onlineRequired = t('common:outbox.onlineRequired');
     const isGroupOwner = group.role === 'OWNER';
-
-    const onInvitePeople = (): Promise<void> =>
-        invite.isNativeShareSupported ? invite.onShare() : invite.onCopyLink();
 
     const deleteItem: MenuItem = {
         value: 'delete',
@@ -54,7 +52,7 @@ const GroupActionsMenu = ({ group }: Props) => {
             value: 'invite',
             label: t('common:buttons.invitePeople'),
             icon: <UserPlusIcon size={16} />,
-            onSelect: () => void onInvitePeople(),
+            onSelect: () => setIsInviteOpened(true),
         },
         {
             value: 'edit',
@@ -88,6 +86,11 @@ const GroupActionsMenu = ({ group }: Props) => {
                         <EllipsisIcon />
                     </IconButton>
                 }
+            />
+            <GroupInviteSheet
+                group={group}
+                open={isInviteOpened}
+                onOpenChange={setIsInviteOpened}
             />
             <CreateUpdateGroupModal
                 type="update"

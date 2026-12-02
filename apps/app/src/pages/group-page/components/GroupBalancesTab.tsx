@@ -1,8 +1,8 @@
+import { useState } from 'react';
 import { UserPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Group } from 'entities/groups';
-import { buildGroupInviteLink } from 'helpers/url';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { selectMemberBalancePartition } from 'store/groupsSelectors';
 
@@ -12,6 +12,8 @@ import { List } from 'basics/list';
 import { EmptyStatePreset } from 'components/empty-state-preset';
 import { MemberRow } from 'components/list-rows';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
+
+import { GroupInviteSheet } from './GroupInviteSheet';
 
 interface Props {
     group: Group;
@@ -27,20 +29,30 @@ const GroupBalancesTab = ({ group, hasRowActions = true }: Props) => {
     const user = useSelfUser();
 
     const otherMembers = group.members.filter(member => member.user.id !== user?.id);
-    const inviteLink = buildGroupInviteLink({ inviteToken: group.inviteToken });
+    const [isInviteOpen, setIsInviteOpen] = useState(false);
 
     if (otherMembers.length === 0) {
         return (
-            <EmptyStatePreset
-                name="noGroupMembers"
-                action={
-                    <Button variant="tertiary" size="sm" leadingIcon={<UserPlusIcon />} asChild>
-                        <a href={inviteLink} target="_blank" rel="noreferrer">
+            <>
+                <EmptyStatePreset
+                    name="noGroupMembers"
+                    action={
+                        <Button
+                            variant="tertiary"
+                            size="sm"
+                            leadingIcon={<UserPlusIcon />}
+                            onClick={() => setIsInviteOpen(true)}
+                        >
                             {t('page.membersTab.invitePeople')}
-                        </a>
-                    </Button>
-                }
-            />
+                        </Button>
+                    }
+                />
+                <GroupInviteSheet
+                    group={group}
+                    open={isInviteOpen}
+                    onOpenChange={setIsInviteOpen}
+                />
+            </>
         );
     }
 

@@ -18,10 +18,7 @@
         }
     },
     "qr": {
-        "title": "Scan to join",
-        "description": "Share this QR code to invite people to the group.",
         "shareText": "Join {{groupName}} on ChipIn to share expenses together.",
-        "joinDescription": "Scan the QR code to join {{groupName}}.",
         "shareTitle": "Join {{groupName}} on ChipIn"
     },
     "expenses": {
@@ -222,7 +219,6 @@
         "coverAlt": "{{name}} group cover",
         "members": "members",
         "loadingGroup": "Loading group...",
-        "shareWarning": "Share invite link with trusted people only.",
         "notFoundTitle": "Group not found",
         "notFoundDescription": "It was deleted or you’re no longer a member.",
         "loadErrorTitle": "Couldn't load this group",
@@ -234,8 +230,7 @@
             "emptyDescription": "Add the first expense to start tracking spending in this group.",
             "inviteTitle": "Invite your friends",
             "inviteDescription": "Invite people to start sharing expenses.",
-            "inviteAction": "Invite friends",
-            "shareVia": "or share via"
+            "inviteAction": "Invite friends"
         },
         "tabs": {
             "label": "Group sections",
@@ -249,9 +244,6 @@
             "membersSection": "MEMBERS",
             "kickMemberLabel": "Kick {{name}}",
             "settingsSection": "SETTINGS",
-            "copyLinkTitle": "Copy invite link",
-            "showQRTitle": "Show QR code",
-            "showQRSubtitle": "Scan to join the group",
             "addPeopleTitle": "Add people",
             "addPeopleSubtitle": "Invite by name or email",
             "simplifyDebtsTitle": "Simplify group debts",
@@ -316,5 +308,19 @@
         "note": "We'll let you know when someone joins.",
         "invite": "Invite people",
         "onlyMember": "You're the only member"
+    },
+    "inviteSheet": {
+        "title": "Invite to {{groupName}}",
+        "linkLabel": "Invite link",
+        "copy": "Copy",
+        "copied": "Copied",
+        "share": "Share",
+        "showQr": "Show QR code",
+        "hideQr": "Hide QR code",
+        "qrLabel": "QR code",
+        "qrAria": "QR code for the invite link",
+        "qrCaption": "Scan with a phone camera to join",
+        "trust": "Share the link only with people you trust.",
+        "email": "Share via email"
     }
 }
