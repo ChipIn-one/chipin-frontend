@@ -43,8 +43,8 @@ const subscribeFromLg = (onChange: () => void): (() => void) => {
 };
 
 /**
- * From `lg` (1280, `MEDIA_QUERIES.fromLg`), where the app sidebar shows: the desktop layouts
- * (#1098 group page). Without `matchMedia` (jsdom) it reads false, the layout below `lg`.
+ * From `lg` (1280, `MEDIA_QUERIES.fromLg`), where the desktop page layouts (#1098, the
+ * group page) start. Without `matchMedia` (jsdom) it reads false, the layout below `lg`.
  */
 export const useIsDesktop = (): boolean =>
     useSyncExternalStore(subscribeFromLg, isFromLg, () => false);

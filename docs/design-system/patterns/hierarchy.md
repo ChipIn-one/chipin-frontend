@@ -23,9 +23,9 @@ Every screen does one job. Its title answers "what am I doing here".
 
 ## Navigation
 
-- Phone and tablet (below `lg`): the [TabBar](../components/tab-bar.md) with four labelled
+- Phone and tablet (below `md`, 1024): the [TabBar](../components/tab-bar.md) with four labelled
   sections, Home, Friends, Activity, Settings (`AppTabBar`, `nav-bars/constants.ts`), and the
-  Add expense FAB beside it on a phone. Desktop (from `lg`): the
+  Add expense FAB beside it on a phone. From `md` (the desktop page layouts start at `lg`): the
   [Sidebar](../components/sidebar.md) (`AppSidebar`): Home, Activity, Friends, Settings and the
   profile row. Every item is a link with `aria-current="page"`; no solo look.
 - Every app page starts with one [TopBar](../components/top-bar.md), the page heading: a large

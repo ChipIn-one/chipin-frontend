@@ -22,8 +22,9 @@ html:has(.shell) {
 }
 
 /*
- * Tab bar clearance (#1015): below `lg` the content reserves the tab bar (56 plus the home
- * indicator inset), so no list row hides behind it; the page adds its own bottom padding.
+ * Tab bar clearance (#1015): below `md` (1024, where the sidebar takes over, #1145) the content
+ * reserves the tab bar (56 plus the home indicator inset), so no list row hides behind it; the
+ * page adds its own bottom padding.
  */
 @media (max-width: 1023px) {
     .content {

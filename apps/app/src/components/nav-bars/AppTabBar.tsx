@@ -12,9 +12,9 @@ import { getNavElements, TAB_BAR_SECTIONS } from './constants';
 import styles from './AppTabBar.module.css';
 
 /**
- * The app tab bar below `lg` (#1015): the four sections as labelled links, the active one with
- * `aria-current="page"`; the Add expense FAB beside it on a phone (#1035). One look in group and
- * solo mode: solo changes only the Home route.
+ * The app tab bar below `md` (1024, #1015): the four sections as labelled links, the active one
+ * with `aria-current="page"`; the Add expense FAB beside it on a phone (#1035). One look in group
+ * and solo mode: solo changes only the Home route.
  */
 const AppTabBar = () => {
     const { pathname } = useLocation();
