@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { cx } from 'helpers/cx';
-import { getFilterFunction } from 'helpers/text';
+import { getFilterFunction, getKeywordMatchFunction, type KeywordMatch } from 'helpers/text';
 
 import { SearchField } from 'basics/field';
 import { ListRow, RowCheck, RowValue, SectionHeader } from 'basics/list';
@@ -30,6 +30,13 @@ interface ComboboxItem {
     leading?: ReactNode;
     /** More text the search matches but the row does not show (a parent category). */
     searchFields?: readonly string[];
+    /**
+     * Synonyms and brand names searched but never shown or highlighted ("latte", "starbucks"): a
+     * every word of the query matches the start of a word of one keyword. Rows matched only by them
+     * come after the rows the label, detail or `searchFields` match; a keyword equal to the whole
+     * query ranks before a word-start match.
+     */
+    keywords?: readonly string[];
     /** The row's language, when it differs from the page (a language name). */
     lang?: string;
     /** A child of the row above it (a subcategory): the title starts one level in. */
@@ -96,6 +103,38 @@ const searchTexts = (item: ComboboxItem): string[] => [
 ];
 
 /**
+ * Typed search results (EXP-078): the rows whose texts match, in their order; then the rows only
+ * their keywords match: those with a keyword that is exactly the query first ("uber": Taxi before
+ * Food delivery's "uber eats"), each group in item order.
+ */
+const searchResults = (
+    items: readonly ComboboxItem[],
+    filter: (texts: string[]) => boolean,
+    keywordMatch: ((keywords: readonly string[]) => KeywordMatch | null) | null,
+): ComboboxItem[] => {
+    const nameMatches = items.filter(item => filter(searchTexts(item)));
+
+    if (!keywordMatch) {
+        return nameMatches;
+    }
+    const matched = new Set(nameMatches);
+    const exactMatches: ComboboxItem[] = [];
+    const prefixMatches: ComboboxItem[] = [];
+
+    for (const item of items) {
+        const match = matched.has(item) || !item.keywords ? null : keywordMatch(item.keywords);
+
+        if (match === 'exact') {
+            exactMatches.push(item);
+        } else if (match === 'prefix') {
+            prefixMatches.push(item);
+        }
+    }
+
+    return [...nameMatches, ...exactMatches, ...prefixMatches];
+};
+
+/**
  * One searchable single-select picker (#1014, Comp-Inputs "Combobox in a Sheet"): the trigger opens
  * a Sheet (a Dialog from `sm`) with a SearchField on top and the list under it. Empty search shows
  * Recent and then every item; typing shows one list of matches with the matched part bold; no match
@@ -125,12 +164,13 @@ const Combobox = ({
     const [activeIndex, setActiveIndex] = useState(-1);
 
     const filter = getFilterFunction(query);
+    const keywordMatch = getKeywordMatchFunction(query);
     const tokens = queryTokens(query);
     const recentItems = filter ? [] : pickRecent(items, recentValues);
     let sections: ComboboxSection[];
 
     if (filter) {
-        sections = [{ key: 'results', items: items.filter(item => filter(searchTexts(item))) }];
+        sections = [{ key: 'results', items: searchResults(items, filter, keywordMatch) }];
     } else if (recentItems.length > 0) {
         sections = [
             { key: 'recent', title: t('combobox.recent'), items: recentItems },
