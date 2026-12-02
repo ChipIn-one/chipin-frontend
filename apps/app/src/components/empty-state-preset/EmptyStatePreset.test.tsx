@@ -83,6 +83,8 @@ describe('DSH-022 EmptyStatePreset', () => {
         const hero = container.querySelector('[data-size="hero"]');
         expect(hero?.getAttribute('aria-hidden')).toBe('true');
         expect(hero?.querySelector('[data-scene-variant="hero"]')).toBeTruthy();
+        // The hero file draws the drifting bars (the leaning pills of the mark).
+        expect(hero?.innerHTML).toContain('skewX');
 
         rerender(<EmptyStatePreset name="noActivity" size="spot" />);
 
@@ -90,6 +92,7 @@ describe('DSH-022 EmptyStatePreset', () => {
         expect(spot?.getAttribute('aria-hidden')).toBe('true');
         // A spot under 160 px wide is plain: no drifting bars.
         expect(spot?.querySelector('[data-scene-variant="spot"]')).toBeTruthy();
+        expect(spot?.innerHTML).not.toContain('skewX');
     });
 
     test('offline and load error use the hidden Error scene; load error has one Retry', () => {

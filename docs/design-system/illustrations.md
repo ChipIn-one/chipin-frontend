@@ -127,7 +127,7 @@ Sizes are for a 390 px phone unless noted.
 - Shipped spots (Plain background, no bars, for 120 x 90): `illus-cast-empty-spot.svg`,
   `illus-duo-error-spot.svg` (`EmptyScene` and `ErrorScene` with `plain`).
 - The app imports a file with svgr (`illus-<name>.svg?react`), the only svgr use besides the brand
-  marks; `tokens.test.ts` checks every file: at most 6 KB, `aria-hidden="true"`, no hex, no masks,
+  marks and the Google icon; `tokens.test.ts` checks every file: at most 6 KB, `aria-hidden="true"`, no hex, no masks,
   filters, text, images or `<use>`, and every `var(--cp-*)` defined in `tokens.css`.
 - Keep shapes simple: no masks, filters, text or embedded images. Then the same SVG converts
   cleanly to an Android VectorDrawable and an iOS vector asset, where each role becomes a named
