@@ -40,7 +40,6 @@ role only, see [tokens.md](tokens.md).
 - Moments: settled up, all settled, full-screen error and offline.
 - Default group covers, one per group type
   ([#1057](https://github.com/ChipIn-one/chipin-frontend/issues/1057)).
-- Landing, store and social banners.
 
 ## Where art never appears
 
@@ -49,6 +48,7 @@ role only, see [tokens.md](tokens.md).
 - In confirm dialogs, above all destructive ones.
 - Inside buttons, tabs or the app bar. Never as an avatar or as the logo.
 - Over a user's photo or cover.
+- On the landing, store or social banners: those use real photos.
 - Art never carries status or meaning alone. The title and the text next to it do.
 
 ## Sizes
@@ -78,14 +78,29 @@ Sizes are for a 390 px phone unless noted.
 - Only `--cp-*` roles, named in the SVG, for example `fill="var(--cp-brand-primary)"`. No hex in
   art files. Token names and meanings are in [tokens.md](tokens.md).
 - One file serves light and dark, because the roles switch with the theme.
+- The Daylight cast (owner, 2026-12-02, #1059): the characters keep their light colors in dark,
+  so Kit and Bo stay white beans and never turn into dark shapes on a dark ground. Four art-only
+  component tokens in `tokens.css` carry this; they reference existing roles and add no values:
+
+  | Token               | Part                  | Light                     | Dark                         |
+  | ------------------- | --------------------- | ------------------------- | ---------------------------- |
+  | `--cp-illus-line`   | Outlines              | `--cp-accent-text`        | `--cp-brand-primary`         |
+  | `--cp-illus-face`   | Kit's and Bo's faces  | `--cp-accent-text`        | `--cp-accent-surface-strong` |
+  | `--cp-illus-friend` | Kit's and Bo's bodies | `--cp-surface-card`       | `--cp-text-primary`          |
+  | `--cp-illus-tongue` | Tongue                | `--cp-avatar-red-surface` | `--cp-avatar-red-text`       |
+
+  In dark the line turns to the bright brand green and the friends to the light text color, so
+  they read on the dark ground with the same light look as in daylight.
+
 - Roles by part:
-  - Line: `--cp-accent-text`.
+  - Line: `--cp-illus-line`.
   - Chip: `--cp-brand-primary`.
-  - Friends: `--cp-surface-card`.
+  - Friends: `--cp-illus-friend`; their faces `--cp-illus-face`.
   - Chip's face: `--cp-media-scrim` at 72 % fill opacity.
-  - Shine: `--cp-media-on`.
+  - Shine and catchlights: `--cp-media-on` (white in both modes); a small white dot in each eye
+    keeps the eyes alive on the friends' dark eyes.
   - Gold props: `--cp-brand-mark-gold`.
-  - Tongue: `--cp-avatar-red-surface`.
+  - Tongue: `--cp-illus-tongue`.
   - Empty place (Bo's dashed spot): `--cp-border-control`.
 - Cover bands: Trip `--cp-avatar-blue-surface`, Flatmates `--cp-avatar-amber-surface`, Couple
   `--cp-avatar-violet-surface`, Event `--cp-avatar-teal-surface`, Teams
@@ -100,14 +115,25 @@ Sizes are for a 390 px phone unless noted.
 - Names: `illus-cast-<moment>.svg` (3-cast), `illus-duo-<moment>.svg` (2-cast),
   `illus-<chip|kit|bo>-head.svg`, `cover-<type>.svg` (trip, flatmates, couple, event, teams,
   other; the list follows the final types in #1057).
-- Home: `packages/tokens/assets/illustrations/`, shared by the app, the site and future native
-  apps.
+- Home: `packages/tokens/assets/illustrations/`, shared by the app and future native apps.
+- Shipped (#1059), heroes on drifting bars at `viewBox` 240 x 180:
+  - `illus-cast-welcome.svg`: sign-in (`SignInScene`).
+  - `illus-cast-dashboard.svg`: empty dashboard (`EmptyDashboardScene`).
+  - `illus-cast-invite.svg`: empty group and the friends invite (`EmptyGroupScene`,
+    `InviteOnboarding`); Chip waves at the dashed place.
+  - `illus-cast-empty.svg`, `illus-duo-error.svg`: the empty-state heroes (`EmptyScene`,
+    `ErrorScene` in `components/illustrations`).
+  - `illus-cast-success.svg`, `illus-duo-settle.svg`: drawn, not used yet.
+- Shipped spots (Plain background, no bars, for 120 x 90): `illus-cast-empty-spot.svg`,
+  `illus-duo-error-spot.svg` (`EmptyScene` and `ErrorScene` with `plain`).
+- The app imports a file with svgr (`illus-<name>.svg?react`), the only svgr use besides the brand
+  marks and the Google icon; `tokens.test.ts` checks every file: at most 6 KB, `aria-hidden="true"`, no hex, no masks,
+  filters, text, images or `<use>`, and every `var(--cp-*)` defined in `tokens.css`.
 - Keep shapes simple: no masks, filters, text or embedded images. Then the same SVG converts
   cleanly to an Android VectorDrawable and an iOS vector asset, where each role becomes a named
   color set (light and dark) and the token names stay.
-- Budgets: at most 6 KB per SVG, 4 KB per cover, 60 KB for a landing hero. Coordinate with
+- Budgets: at most 6 KB per SVG, 4 KB per cover. Coordinate with
   [#672](https://github.com/ChipIn-one/chipin-frontend/issues/672).
-- A landing photo or large scene is WebP at 1x and 2x. Use PNG only for stores and OG images.
 
 ## Accessibility and motion
 

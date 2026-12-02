@@ -27,7 +27,7 @@ Source: [`components/sign-in-panel/SignInPanel.tsx`](../../../apps/app/src/compo
 | `onEmailSignIn`      | `() => void`        | no-op                   | #710 opens the email step; the button is absent while the flag is off                                        |
 
 Parts in the folder: `SignInScene.tsx` (the #763 "Huddle cast, sign-in" 3-cast on drifting bars,
-inline SVG, 280 x 210 on `viewBox` 240 x 180, `aria-hidden`; colours are roles only, see
+`illus-cast-welcome.svg` from `@chipin/tokens` rendered inline with svgr, 280 x 210 on `viewBox` 240 x 180, `aria-hidden`; colours are roles only, see
 [illustrations.md](../illustrations.md#color-roles)) and `SignInPanel.module.css`. The logo is
 [`ModeLogotype`](mode-logotype.md) without the mode badge (20 px wordmark; the board's 22 px has no
 token). The actions are `AuthButtons` (`components/AuthButtons`).

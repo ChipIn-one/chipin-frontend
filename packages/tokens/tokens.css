@@ -16,7 +16,8 @@
  *   `--cp-elevation-2` and the dark `--cp-elevation-1..3` and `--cp-fill-scrim`.
  * - Light/dark comes from the scales themselves (they switch on `.dark`/`.dark-theme`); the
  *   dark override block holds only the tokens whose dark value is another step or literal
- *   (DARK_OVERRIDES in tokens.test.ts): the mark gold (#1037) and the #1034 roles.
+ *   (DARK_OVERRIDES in tokens.test.ts): the mark gold (#1037), the #1034 roles and the
+ *   `--cp-illus-*` art tokens (#1059).
  * - Two rule blocks with the same selector list: primitives and roles first, then component
  *   tokens. A component token references a role when its value equals one; new ones are added
  *   by the design-phase PR that migrates their file.
@@ -322,6 +323,13 @@
     /* Modals (#897) */
     --cp-avatar-placeholder-from: var(--jade-7);
     --cp-avatar-placeholder-to: var(--mint-7);
+
+    /* Art-only component tokens for the #763 mascot SVGs (#1059): the cast keeps its daylight
+       look in dark */
+    --cp-illus-line: var(--cp-accent-text);
+    --cp-illus-face: var(--cp-accent-text);
+    --cp-illus-friend: var(--cp-surface-card);
+    --cp-illus-tongue: var(--cp-avatar-red-surface);
 }
 
 /* Dark overrides: only the tokens whose dark value is another step or literal (a scale step
@@ -388,6 +396,13 @@
     --cp-avatar-teal-text: var(--teal-11);
     --cp-avatar-red-text: var(--red-11);
     --cp-avatar-olive-text: var(--olive-11);
+
+    /* Art-only component tokens for the #763 mascot SVGs (#1059): the cast keeps its daylight
+       look in dark */
+    --cp-illus-line: var(--cp-brand-primary);
+    --cp-illus-face: var(--cp-accent-surface-strong);
+    --cp-illus-friend: var(--cp-text-primary);
+    --cp-illus-tongue: var(--cp-avatar-red-text);
 }
 
 /* From sm (BREAKPOINTS.sm) */
