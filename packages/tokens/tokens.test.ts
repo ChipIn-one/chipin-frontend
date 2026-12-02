@@ -74,6 +74,7 @@ const DARK_OVERRIDES = [
     '--cp-accent-solid',
     '--cp-accent-solid-hover',
     '--cp-accent-solid-pressed',
+    '--cp-accent-on-solid',
     '--cp-status-danger-solid',
     '--cp-status-danger-solid-hover',
     '--cp-status-danger-solid-pressed',
@@ -105,10 +106,16 @@ const COMPONENT_TOKEN =
 const MIX_STEP = /^color-mix\(in srgb, var\((--(?:cp-[a-z0-9-]+|([a-z]+)-\d+))\), black (\d+)%\)$/;
 // A muted step (#1092): an opaque step at P% (1-99) mixed with olive-11 (its scale is the role's).
 const MIX_TWO = /^color-mix\(in srgb, var\((--([a-z]+)-\d+)\) ([1-9]\d?)%, var\(--olive-11\)\)$/;
+// A muted step darkened with black (#1151, the dark primary fill); the outer mix may wrap.
+const MIX_MUTED_STEP =
+    /^color-mix\( ?in srgb, (color-mix\(in srgb, var\(--[a-z]+-\d+\) [1-9]\d?%, var\(--olive-11\)\)), black ([1-9]\d?)% ?\)$/;
 // A color role is exactly one scale step, a darkened or muted step, or another `--cp-*` token.
 const COLOR_ROLE_VALUE = /^var\(--(?:cp-[a-z0-9-]+|[a-z]+-a?\d+)\)$/;
 const isColorRoleValue = (value: string): boolean =>
-    COLOR_ROLE_VALUE.test(value) || MIX_STEP.test(value) || MIX_TWO.test(value);
+    COLOR_ROLE_VALUE.test(value) ||
+    MIX_STEP.test(value) ||
+    MIX_TWO.test(value) ||
+    MIX_MUTED_STEP.test(value);
 // The labels on a solid fill are neutral text, not the scale of their role group.
 const ON_SOLID = /-on-solid$/;
 
@@ -299,6 +306,10 @@ const valueScaleStep = (
     const ref = /^var\((--([a-z]+)-a?\d+)\)$/.exec(value) ?? MIX_TWO.exec(value);
     if (ref !== null) {
         return [ref[2] ?? '', ref[1] ?? ''];
+    }
+    const mutedDark = MIX_MUTED_STEP.exec(value);
+    if (mutedDark !== null) {
+        return valueScaleStep(mutedDark[1] ?? '', declarations, seen);
     }
     const mix = MIX_STEP.exec(value);
     if (mix?.[2] === undefined && mix?.[1] !== undefined) {
@@ -1148,6 +1159,16 @@ const parseHex = (hex: string): Rgba => {
 /** A colour token's value in a theme: a step, a darkened step (color-mix) or another token. */
 const resolveColor = (css: string, theme: Theme, value: string): Rgba => {
     const declarations = themeDeclarations(css, theme);
+    // A literal exception, e.g. the media white that labels the dark primary (#1151).
+    if (HEX_LITERAL.test(value)) {
+        return parseHex(value);
+    }
+    const mutedDark = MIX_MUTED_STEP.exec(value);
+    if (mutedDark !== null) {
+        const [red, green, blue, alpha] = resolveColor(css, theme, mutedDark[1] ?? '');
+        const keep = 1 - Number(mutedDark[2]) / 100;
+        return [red * keep, green * keep, blue * keep, alpha];
+    }
     const mix = MIX_STEP.exec(value);
     if (mix !== null) {
         const [red, green, blue, alpha] = resolveColor(css, theme, `var(${mix[1] ?? ''})`);
@@ -1239,6 +1260,28 @@ describe('5. contrast of the #1034 roles (light and dark, on page and card)', ()
             min: TEXT,
         }));
         expect(failures(TOKENS_CSS, pairs)).toEqual([]);
+    });
+
+    test('#1151 primary fill: 3:1 on page and card in every state; dark label white, light label text-inverse', () => {
+        const pairs = ['', '-hover', '-pressed'].map(state => ({
+            fg: `--cp-accent-solid${state}`,
+            min: BOUNDARY,
+        }));
+        expect(failures(TOKENS_CSS, pairs)).toEqual([]);
+        expect(darkDeclarations(TOKENS_CSS).get('--cp-accent-on-solid')).toBe('var(--cp-media-on)');
+        expect(mainDeclarations(TOKENS_CSS).get('--cp-accent-on-solid')).toBe(
+            'var(--cp-text-inverse)',
+        );
+    });
+
+    test('negative #1151: the old dark label on the new dark fill fails 4.5:1', () => {
+        const css = TOKENS_CSS.replace(
+            '--cp-accent-on-solid: var(--cp-media-on);',
+            '--cp-accent-on-solid: var(--cp-text-inverse);',
+        );
+        expect(css).not.toBe(TOKENS_CSS);
+        const pairs = [{ fg: '--cp-accent-on-solid', on: ['--cp-accent-solid'], min: TEXT }];
+        expect(failures(css, pairs).filter(failure => failure.startsWith('dark'))).toHaveLength(2);
     });
 
     test('T2 destructive: the label passes on the fill, hover and pressed', () => {
@@ -1454,13 +1497,16 @@ describe('5b. #1092 muted palette', () => {
                 '--cp-accent-solid-hover': '#306d3b',
                 '--cp-accent-solid-pressed': '#2a6135',
                 '--cp-accent-text': '#2d6738',
+                '--cp-accent-on-solid': '#fcfdfc',
             },
             dark: {
                 '--cp-debt-owed': '#6bc999',
                 '--cp-debt-owing': '#dfa29d',
-                '--cp-accent-solid': '#5baa69',
-                '--cp-accent-solid-hover': '#65b373',
-                '--cp-accent-solid-pressed': '#4d9059',
+                // #1151: option A at 24/29/34% black (26/30/34% fails R3)
+                '--cp-accent-solid': '#458150',
+                '--cp-accent-solid-hover': '#41794b',
+                '--cp-accent-solid-pressed': '#3c7045',
+                '--cp-accent-on-solid': '#ffffff',
                 '--cp-accent-text': '#84c890',
             },
         };

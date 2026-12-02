@@ -40,7 +40,7 @@
 :root.dark {
     --_field: var(--cp-accent-surface-strong);
     --_field-fill: var(--cp-accent-solid);
-    --_field-fill-text: var(--cp-text-inverse);
+    --_field-fill-text: var(--cp-accent-on-solid);
     --_page: var(--cp-surface-base);
     --_card: var(--cp-surface-subtle);
     --_accent: var(--cp-accent-solid);
@@ -266,7 +266,7 @@
 
 .k-btn.primary {
     background: var(--_accent);
-    color: var(--cp-text-inverse);
+    color: var(--cp-accent-on-solid);
 }
 
 .k-btn.secondary {
