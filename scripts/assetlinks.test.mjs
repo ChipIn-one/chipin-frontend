@@ -14,6 +14,8 @@ const TWA_MANIFEST = 'android/twa/twa-manifest.json';
 const HANDLE_ALL_URLS = 'delegate_permission/common.handle_all_urls';
 const WEB_SITE = /^https:\/\/[a-z0-9.-]+$/u;
 const SHA256_FINGERPRINT = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/u;
+// 00:00:…:00, FF:FF:…:FF and the like: a placeholder, never a real certificate digest.
+const isAllSameByte = fingerprint => new Set(fingerprint.split(':')).size === 1;
 
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
 const twaManifest = readJson(TWA_MANIFEST);
@@ -59,6 +61,8 @@ const validateAssetLinks = (statements, packageId) => {
                     )
                 ) {
                     errors.push(`${at}: a fingerprint is not a colon-separated uppercase SHA-256`);
+                } else if (fingerprints.some(isAllSameByte)) {
+                    errors.push(`${at}: a fingerprint repeats one byte 32 times (a placeholder)`);
                 }
                 break;
             }
@@ -97,6 +101,11 @@ describe('assetlinks.json (chipin-frontend#1177)', () => {
         expect(twaManifest.fallbackType).toBe('customtabs');
     });
 
+    test('the sample fingerprint is well-formed and not a repeated byte', () => {
+        expect(FINGERPRINT).toMatch(SHA256_FINGERPRINT);
+        expect(isAllSameByte(FINGERPRINT)).toBe(false);
+    });
+
     test('the validator accepts a web and a complete android_app statement', () => {
         expect(
             validateAssetLinks(
@@ -126,6 +135,14 @@ describe('assetlinks.json (chipin-frontend#1177)', () => {
         [
             'an android_app with a lowercase fingerprint',
             [android(PACKAGE_ID, [FINGERPRINT.toLowerCase()])],
+        ],
+        [
+            'an android_app with an all-zero fingerprint',
+            [android(PACKAGE_ID, [Array(32).fill('00').join(':')])],
+        ],
+        [
+            'an android_app with an all-FF fingerprint',
+            [android(PACKAGE_ID, [FINGERPRINT, Array(32).fill('FF').join(':')])],
         ],
         [
             'an android_app with a SHA-1 fingerprint',

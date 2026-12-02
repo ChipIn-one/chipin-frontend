@@ -2,9 +2,10 @@
 
 The Play app is a Trusted Web Activity (TWA) that opens https://app.chipin.one full screen
 (chipin-frontend#1177). The repo holds only the Bubblewrap config (`twa-manifest.json`), the build
-script (`build.sh`) and the workflow `.github/workflows/android-twa-build.yml`. The workflow
-generates the Android project (Bubblewrap CLI 1.28.1, JDK 17, targetSdk 36) on each run. No signing
-key or password is ever committed (`.gitignore` blocks `*.keystore` and `*.jks`).
+script (`build.sh`), the pinned Bubblewrap CLI (`package.json` and `package-lock.json`) and the
+workflow `.github/workflows/android-twa-build.yml`. The workflow generates the Android project
+(Bubblewrap CLI 1.28.1, JDK 17, targetSdk 36) on each run. No signing key or password is ever
+committed (`.gitignore` blocks `*.keystore`, `*.jks`, `*.p12`, `*.pfx` and `*.pem`).
 
 The Play build has no purchase UI. Google Play's Payments policy would require Play Billing for
 in-app purchases of digital goods; ChipIn records shared expenses and sells nothing in the app.
@@ -33,7 +34,13 @@ in-app purchases of digital goods; ChipIn records shared expenses and sells noth
    If it is lost, Play support can reset the upload key, but it takes days.
 
 4. **Create the GitHub environment** `play-release` (repo Settings › Environments › New
-   environment). Optionally add yourself as a required reviewer. Add these environment secrets:
+   environment) and protect it:
+   - **Deployment branches and tags** › **Selected branches and tags** › add `master`. Then only
+     a run from `master` gets the secrets (the workflow also runs `release` only on `master`).
+   - **Required reviewers**: add yourself (recommended). Each release run then waits for your
+     approval before it can read the upload key.
+
+   Add these environment secrets:
 
    | Secret                             | Value                                        |
    | ---------------------------------- | -------------------------------------------- |
@@ -48,9 +55,9 @@ in-app purchases of digital goods; ChipIn records shared expenses and sells noth
    base64 -i chipin-upload.keystore | pbcopy
    ```
 
-5. **Run the workflow**: Actions › Android TWA build › Run workflow. Enter `version_name`
-   (e.g. `1.0.0`) and `version_code` (an integer above 0, higher than every earlier upload;
-   start at `1`). Download the `chipin-twa-<name>-<code>` artifact: `.aab` for Play and `.apk` for
+5. **Run the workflow**: Actions › Android TWA build › Run workflow, branch `master`. Enter
+   `version_name` (e.g. `1.0.0`) and `version_code` (an integer above 0, higher than every earlier
+   upload; start at `1`). Download the `chipin-twa-<name>-<code>` artifact: `.aab` for Play and `.apk` for
    direct installs on a test device. Artifacts are kept 14 days. If a secret is missing, the run
    fails at its first step and names the secret.
 6. **Create the app** in Play Console (Create app: name ChipIn, App, Free). Upload the `.aab` to
@@ -93,15 +100,19 @@ in-app purchases of digital goods; ChipIn records shared expenses and sells noth
        logs and diagnostics;
      - not sold or shared with third parties for advertising;
      - encrypted in transit: yes;
-     - users can request deletion: yes, with the web deletion URL (step 11).
+     - users can request deletion: yes. The form asks for the **account deletion web URL**, so it
+       cannot be completed until that URL exists (step 11).
    - Content rating questionnaire; target audience (proposed: 18 and over); ads: none.
 10. **Testing tracks**: Internal testing first, then Closed testing, then Production. The rule of
     12 testers for 14 days before production applies only to personal developer accounts, not to
     an organization account.
-11. **Blocker before Production**: Play requires account deletion both inside the app and through
+11. **Blocker: account deletion.** Play requires account deletion both inside the app and through
     a web URL. That needs a separate design-first Issue. Until chipin-backend#334 ships real
-    deletion, the support team deletes accounts by a manual procedure on request. Do not promote
-    to Production before both the in-app path and the web URL exist.
+    deletion, the support team deletes accounts by a manual procedure on request. The Data safety
+    form (step 9) asks for the deletion web URL, and Play may require a completed Data safety form
+    before a release reaches Closed testing, not only Production. So the deletion web URL may
+    block Closed testing too: create it before the Closed testing step (step 10). Do not promote to
+    Production before both the in-app path and the web URL exist.
 
 ## Release later versions
 
@@ -110,9 +121,15 @@ promote it. A web deploy needs no new Play release: the TWA always loads the liv
 
 ## Developer notes
 
-- `build.sh` runs `bubblewrap update --skipVersionUpgrade` and then `bubblewrap build`, with a
-  config file passed by `--config` and stdin closed so the CLI never prompts. It checks that the
-  generated `app/build.gradle` targets SDK 36 and verifies both signatures.
+- `build.sh` installs the CLI from `package-lock.json` with `npm ci --ignore-scripts` into a
+  temporary folder (no package in the locked tree has an install script), then runs
+  `bubblewrap update --skipVersionUpgrade` and `bubblewrap build`, with a config file passed by
+  `--config` and stdin closed so the CLI never prompts. It checks that the generated
+  `app/build.gradle` targets SDK 36 and has the requested `versionCode` and `versionName`, and
+  verifies both signatures.
+- To move to a newer Bubblewrap, change the exact version in `package.json` and `BUBBLEWRAP_VERSION`
+  in `build.sh`, then run `npm install --package-lock-only --ignore-scripts` in `android/twa`.
+  `android/twa` is not a root workspace; the root `package-lock.json` does not change.
 - Pull requests that touch `android/twa/**` or the workflow run the `dry-run` job: the same build
   with a throwaway key, no environment and no secrets.
 - Do not run Bubblewrap or Gradle in an agent session; CI builds the app.

@@ -10,11 +10,19 @@
 #   BUBBLEWRAP_KEYSTORE_PASSWORD, BUBBLEWRAP_KEY_PASSWORD  passwords, read by `bubblewrap build`
 #   JAVA_HOME                                              JDK 17 (Bubblewrap accepts only 17)
 #   ANDROID_HOME (or ANDROID_SDK_ROOT)                     Android SDK with cmdline-tools
+#   CI                                                     set by CI runners; allows `sudo` (below)
+#
+# Bubblewrap CLI comes from android/twa/package.json and package-lock.json (exact 1.28.1 and a
+# locked dependency tree), installed with `npm ci --ignore-scripts` into the temporary directory.
+# Bubblewrap needs a `bin` (or `tools`) folder in the SDK; when the SDK has neither and the folder
+# cannot be created as the current user, `sudo` creates it only when CI is set; elsewhere the script
+# stops and asks for the folder to be created by hand.
 #
 # The Android project is generated in a temporary directory outside the repository and removed on
 # exit; only the signed outputs are copied to --out. Nothing here prints a password.
 set -euo pipefail
 
+# The version pinned in package.json; checked against the installed CLI below.
 BUBBLEWRAP_VERSION=1.28.1
 # BUILD_TOOLS_VERSION in @bubblewrap/core 1.28.1 (src/lib/androidSdk/AndroidSdkTools.ts).
 BUILD_TOOLS_VERSION=36.1.0
@@ -83,7 +91,11 @@ fi
 # Bubblewrap (AndroidSdkTools.validatePath) accepts an SDK only when it has a `tools` or `bin`
 # folder; a cmdline-tools-only SDK has neither, so point `bin` at cmdline-tools.
 if [[ ! -e "$sdk/tools" && ! -e "$sdk/bin" ]]; then
-    ln -s "$(dirname "$sdkmanager")" "$sdk/bin" 2>/dev/null || sudo ln -s "$(dirname "$sdkmanager")" "$sdk/bin"
+    if ! ln -s "$(dirname "$sdkmanager")" "$sdk/bin" 2>/dev/null; then
+        [[ -n ${CI-} ]] ||
+            die "build.sh: cannot create $sdk/bin; run: ln -s \"$(dirname "$sdkmanager")\" \"$sdk/bin\" (sudo is used only when CI is set)"
+        sudo ln -s "$(dirname "$sdkmanager")" "$sdk/bin"
+    fi
 fi
 
 echo 'Installing Android build-tools and platform (licences accepted non-interactively)'
@@ -97,6 +109,21 @@ out_dir=$(cd "$out_dir" && pwd)
 
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/chipin-twa.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+# The CLI and the generated project live in separate folders, so the project folder holds only
+# what Bubblewrap generates.
+cli_dir="$work/cli"
+project="$work/project"
+mkdir -p "$cli_dir" "$project"
+
+echo "Installing Bubblewrap CLI $BUBBLEWRAP_VERSION from package-lock.json"
+cp "$script_dir/package.json" "$script_dir/package-lock.json" "$cli_dir/"
+# No package in the locked tree has an install script (no `hasInstallScript` in the lockfile).
+(cd "$cli_dir" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null)
+bubblewrap="$cli_dir/node_modules/.bin/bubblewrap"
+[[ -x $bubblewrap ]] || die "build.sh: npm ci did not install $bubblewrap"
+installed=$(node -p 'require(process.argv[1]).version' "$cli_dir/node_modules/@bubblewrap/cli/package.json")
+[[ $installed == "$BUBBLEWRAP_VERSION" ]] ||
+    die "build.sh: installed Bubblewrap CLI $installed, expected $BUBBLEWRAP_VERSION (android/twa/package-lock.json)"
 
 # A copy of the committed manifest with this build's key and version; the committed file keeps its
 # placeholder signing path and version.
@@ -109,7 +136,7 @@ manifest.signingKey = { path: keystore, alias };
 manifest.appVersion = versionName;
 manifest.appVersionCode = Number(versionCode);
 fs.writeFileSync(target, `${JSON.stringify(manifest, null, 2)}\n`);
-' "$manifest" "$work/twa-manifest.json" "$keystore" "$alias_name" "$version_name" "$version_code"
+' "$manifest" "$project/twa-manifest.json" "$keystore" "$alias_name" "$version_name" "$version_code"
 
 # Without a config file the CLI asks for the JDK and SDK paths; `--config` points it at this one.
 config="$work/bubblewrap-config.json"
@@ -119,21 +146,28 @@ const [target, jdkPath, androidSdkPath] = process.argv.slice(1);
 fs.writeFileSync(target, JSON.stringify({ jdkPath, androidSdkPath }));
 ' "$config" "$java_home" "$sdk"
 
-bubblewrap=(npx --yes "@bubblewrap/cli@$BUBBLEWRAP_VERSION")
-cd "$work"
+cd "$project"
 
 # `update` removes and regenerates the Android project from twa-manifest.json and writes
 # manifest-checksum.txt, so `build` finds an up-to-date project and does not prompt.
 # stdin is closed: any unexpected prompt fails instead of waiting for the job timeout.
-"${bubblewrap[@]}" update --skipVersionUpgrade --config "$config" </dev/null
+"$bubblewrap" update --skipVersionUpgrade --config "$config" </dev/null
 
 grep -Eq "^[[:space:]]*targetSdkVersion[[:space:]]+$TARGET_SDK([^0-9]|$)" app/build.gradle ||
     die "build.sh: the generated app/build.gradle does not target SDK $TARGET_SDK"
 grep -Eq "^[[:space:]]*compileSdkVersion[[:space:]]+$TARGET_SDK([^0-9]|$)" app/build.gradle ||
     die "build.sh: the generated app/build.gradle does not compile against SDK $TARGET_SDK"
-echo "Generated project targets SDK $TARGET_SDK"
+# The version from the arguments, not a default or an auto-incremented one.
+grep -Eq "^[[:space:]]*versionCode[[:space:]]+$version_code([^0-9]|$)" app/build.gradle ||
+    die "build.sh: the generated app/build.gradle does not have versionCode $version_code"
+# version_name holds only [0-9A-Za-z._+-]; escape the two regex characters among them.
+version_name_re=${version_name//./\\.}
+version_name_re=${version_name_re//+/\\+}
+grep -Eq "^[[:space:]]*versionName[[:space:]]+[\"']${version_name_re}[\"'][[:space:]]*$" app/build.gradle ||
+    die "build.sh: the generated app/build.gradle does not have versionName \"$version_name\""
+echo "Generated project targets SDK $TARGET_SDK, version $version_name ($version_code)"
 
-"${bubblewrap[@]}" build --config "$config" </dev/null
+"$bubblewrap" build --config "$config" </dev/null
 
 [[ -f app-release-bundle.aab && -f app-release-signed.apk ]] || die 'build.sh: Bubblewrap did not produce app-release-bundle.aab and app-release-signed.apk'
 # jarsigner exits 0 for an unsigned file too, so read its verdict.

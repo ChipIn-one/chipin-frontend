@@ -2,8 +2,8 @@ name: Android TWA build
 
 # Builds the Google Play Trusted Web Activity for app.chipin.one (chipin-frontend#1177) with
 # android/twa/build.sh (Bubblewrap CLI, JDK 17, targetSdk 36). Owner steps: android/twa/README.md.
-# - `release` (manual): signs with the upload key from the `play-release` environment and uploads
-#   the .aab and .apk as workflow artifacts.
+# - `release` (manual, master only): signs with the upload key from the `play-release` environment
+#   and uploads the .aab and .apk as workflow artifacts.
 # - `dry-run` (pull requests touching the TWA): same build with a throwaway key; no environment,
 #   no secrets, no artifacts.
 
@@ -33,7 +33,9 @@ concurrency:
 jobs:
   release:
     name: release
-    if: github.event_name == 'workflow_dispatch'
+    # Only master may reach the upload key; a dispatch from any other branch skips the job. The
+    # play-release environment also allows only master (android/twa/README.md, step 4).
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: play-release
