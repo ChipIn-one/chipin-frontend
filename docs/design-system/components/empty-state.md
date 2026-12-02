@@ -33,17 +33,17 @@ Two variants:
 Source: [`basics/empty-states/EmptyState.tsx`](../../../apps/app/src/basics/empty-states/EmptyState.tsx)
 and [`EmptyState.module.css`](../../../apps/app/src/basics/empty-states/EmptyState.module.css).
 
-| Prop          | Variant | Type                    | Default     | Description                                                                |
-| ------------- | ------- | ----------------------- | ----------- | -------------------------------------------------------------------------- |
-| `variant`     | both    | `'page' \| 'inline'`    | required    | Section or screen, or a line in a list                                     |
-| `title`       | both    | `string`                | required    | Translated; a `p`, not a heading (the screen keeps its title)              |
-| `description` | both    | `string`                | —           | One line of explanation                                                    |
-| `action`      | both    | `ReactElement`          | —           | The one action at most: a single DS `Button`                               |
-| `art`         | page    | `ReactElement`          | —           | A scene from `components/illustrations`; rendered `aria-hidden`            |
-| `artSize`     | page    | `'hero' \| 'spot'`      | `'spot'`    | Hero 280 x 210 (up to 360 x 270 from lg, title-2 / title-1); spot 120 x 90 |
-| `contained`   | page    | `boolean`               | `false`     | On a card surface: a section among other sections (Home, Solo)             |
-| `icon`        | inline  | `ReactElement`          | required    | A lucide icon in the 40 tile (`aria-hidden`)                               |
-| `tone`        | inline  | `'neutral' \| 'accent'` | `'neutral'` | `accent` for a positive line (`All settled`)                               |
+| Prop          | Variant | Type                    | Default     | Description                                                                  |
+| ------------- | ------- | ----------------------- | ----------- | ---------------------------------------------------------------------------- |
+| `variant`     | both    | `'page' \| 'inline'`    | required    | Section or screen, or a line in a list                                       |
+| `title`       | both    | `string`                | required    | Translated; a `p`, not a heading (the screen keeps its title)                |
+| `description` | both    | `string`                | —           | One line of explanation                                                      |
+| `action`      | both    | `ReactElement`          | —           | The one action at most: a single DS `Button`                                 |
+| `art`         | page    | `ReactElement`          | —           | A scene from `components/illustrations`; rendered `aria-hidden`              |
+| `artSize`     | page    | `'hero' \| 'spot'`      | `'spot'`    | Hero 280 x 210 (up to 360 x 270 from `md`, title-2 / title-1); spot 120 x 90 |
+| `contained`   | page    | `boolean`               | `false`     | On a card surface: a section among other sections (Home, Solo)               |
+| `icon`        | inline  | `ReactElement`          | required    | A lucide icon in the 40 tile (`aria-hidden`)                                 |
+| `tone`        | inline  | `'neutral' \| 'accent'` | `'neutral'` | `accent` for a positive line (`All settled`)                                 |
 
 A spot scene is plain (no drifting bars under 160 px wide, [illustrations.md](../illustrations.md)).
 The scenes are `EmptyScene` and `ErrorScene` (`components/illustrations`, a `plain` prop drops

@@ -32,7 +32,7 @@ sizes and the pinned actions are the card's. Part in the folder: `EmptyDashboard
   language, owner decision 7A; the same `auth:tagline` key as the sign-in panel), then the
   primary "Create group" (opens the create modal, online only) and the tertiary "Invite a friend"
   (native share, else copy the personal invite link). Both at full width of the column, pinned
-  16 above the tab bar on a phone; in one row from lg.
+  16 above the tab bar on a phone; in one row from `md`.
 - Disabled: "Invite a friend" is disabled while the user has no invite token.
 - Loading, empty, error: n/a (the Dashboard decides when the welcome shows).
 
