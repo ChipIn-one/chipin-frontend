@@ -1,7 +1,8 @@
 const RADIX_BREAKPOINTS = {
     xs: 520,
     sm: 768,
-    // Radix `lg` (@radix-ui/themes breakpoints.css): the app sidebar (AppSidebar) shows from here.
+    // Radix `lg` (@radix-ui/themes breakpoints.css): the desktop page layouts (#1098) start here
+    // (the app sidebar already shows from Radix `md`, 1024, #1145).
     lg: 1280,
 } as const;
 

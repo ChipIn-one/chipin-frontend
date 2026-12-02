@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { InternalPageLayout } from './InternalPageLayout';
+import layoutCss from './InternalPageLayout.module.css?raw';
 
 const availability = vi.hoisted(() => ({ isVisible: false }));
 
@@ -47,3 +48,12 @@ test.each([true, false])(
         expect(content?.getAttribute('data-fab-clearance')).toBe(String(isVisible));
     },
 );
+
+test('DSH-024 #1145 the content reserves the tab bar only below 1024 px (to 1023 px)', () => {
+    const clearance =
+        /@media \(max-width: (\d+)px\)\s*\{\s*\.content\s*\{\s*padding-bottom: calc\(var\(--cp-bar-height\)/.exec(
+            layoutCss,
+        );
+
+    expect(clearance?.[1]).toBe('1023');
+});
