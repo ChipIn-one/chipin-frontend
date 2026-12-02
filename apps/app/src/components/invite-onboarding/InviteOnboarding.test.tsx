@@ -18,7 +18,7 @@ vi.mock('components/OfflineQRCode', () => ({
 const invite = (): UseInviteResult => ({
     inviteLink: 'https://chipin.one/join/friend/friend-1',
     isNativeShareSupported: true,
-    isShareDone: false,
+    copyError: null,
     isCopied: false,
     qr: { caption: 'friends:invite.qrCaption' },
     shareContent: { title: 'friends:invite.shareTitle', text: 'friends:invite.shareText' },

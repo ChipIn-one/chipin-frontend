@@ -41,8 +41,8 @@ const OPEN = 'Open invite';
 const makeInvite = (overrides: Partial<UseInviteResult> = {}): UseInviteResult => ({
     inviteLink: LINK,
     isNativeShareSupported: false,
-    isShareDone: false,
     isCopied: false,
+    copyError: null,
     qr: { caption: 'Scan with a phone camera to join' },
     shareContent: { title: 'Join Lisbon trip on ChipIn', text: 'Join Lisbon trip.' },
     onShare: vi.fn(() => Promise.resolve()),
@@ -103,6 +103,17 @@ describe('DSH-025 InviteSheet on a phone', () => {
         const copied = screen.getByRole('dialog', { name: TITLE });
         expect(within(copied).getByRole('button', { name: 'inviteSheet.copied' })).toBeTruthy();
         expect(within(copied).getByRole('status').textContent).toBe('inviteSheet.copied');
+    });
+
+    test('DSH-025 a failed copy is announced inside the sheet with the copy error text', async () => {
+        emulatePhone();
+        const invite = makeInvite();
+        const { view } = await openSheet(invite);
+
+        view.rerender(<Harness invite={{ ...invite, copyError: 'Could not copy the link' }} />);
+        const dialog = screen.getByRole('dialog', { name: TITLE });
+        expect(within(dialog).getByRole('status').textContent).toBe('Could not copy the link');
+        expect(within(dialog).getByRole('button', { name: 'inviteSheet.copy' })).toBeTruthy();
     });
 
     test('DSH-025 Share opens the system share sheet when it is supported', async () => {

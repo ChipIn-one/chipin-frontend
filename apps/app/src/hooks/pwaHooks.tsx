@@ -10,7 +10,7 @@ import { toast } from 'helpers/toast';
 import { buildFriendInviteLink, buildGroupInviteLink } from 'helpers/url';
 import { usePwaStore } from 'store/pwaStore';
 
-// Copy -> Copied (and Share -> Shared) for 2 s (#1036 InviteSheet).
+// Copy -> Copied for 2 s (#1036 InviteSheet).
 const INVITE_FEEDBACK_DELAY_MS = 2 * SECOND;
 // The Copy link retry toast stays longer than the default so the user can reach its action.
 const INVITE_COPY_RETRY_TOAST_DURATION_MS = 10 * SECOND;
@@ -53,8 +53,12 @@ export interface InviteQrContent {
 export interface UseInviteResult {
     inviteLink: string;
     isNativeShareSupported: boolean;
-    isShareDone: boolean;
     isCopied: boolean;
+    /**
+     * The copy error toast's text after a failed copy (or share fallback), else null; cleared by
+     * the next attempt. The InviteSheet announces it: the toast is hidden behind the modal.
+     */
+    copyError: string | null;
     qr: InviteQrContent;
     /** The share sheet title and text; the InviteSheet's Share via email reuses them. */
     shareContent: InviteShareContent;
@@ -79,10 +83,9 @@ const useInvite = ({
     shareContent,
     qr,
 }: UseInviteParams): UseInviteResult => {
-    const [isShareDone, setIsShareDone] = useState(false);
     const [isCopied, setIsCopied] = useState(false);
+    const [copyError, setCopyError] = useState<string | null>(null);
     const isMounted = useRef(true);
-    const shareFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const copyFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const isNativeShareSupported = detectNativeShare();
 
@@ -91,11 +94,6 @@ const useInvite = ({
 
         return () => {
             isMounted.current = false;
-
-            if (shareFeedbackTimer.current !== null) {
-                clearTimeout(shareFeedbackTimer.current);
-                shareFeedbackTimer.current = null;
-            }
 
             if (copyFeedbackTimer.current !== null) {
                 clearTimeout(copyFeedbackTimer.current);
@@ -106,6 +104,7 @@ const useInvite = ({
 
     const showCopiedFeedback = (): void => {
         toast.success(copySuccessMessage);
+        setCopyError(null);
         setIsCopied(true);
 
         if (copyFeedbackTimer.current !== null) {
@@ -119,6 +118,10 @@ const useInvite = ({
     };
 
     const showCopyError = (canRetry: boolean): void => {
+        if (isMounted.current) {
+            setCopyError(copyErrorMessage);
+        }
+
         if (!canRetry) {
             toast.error(copyErrorMessage);
             return;
@@ -154,6 +157,8 @@ const useInvite = ({
     };
 
     const onShare = (): Promise<void> => {
+        setCopyError(null);
+
         return shareInvite({
             url: inviteLink,
             title: shareContent.title,
@@ -170,27 +175,13 @@ const useInvite = ({
 
             if (result === 'unsupported') {
                 showCopyError(true);
-                return;
             }
-
-            if (result !== 'shared') {
-                return;
-            }
-
-            setIsShareDone(true);
-
-            if (shareFeedbackTimer.current !== null) {
-                clearTimeout(shareFeedbackTimer.current);
-            }
-
-            shareFeedbackTimer.current = setTimeout(() => {
-                setIsShareDone(false);
-                shareFeedbackTimer.current = null;
-            }, INVITE_FEEDBACK_DELAY_MS);
         });
     };
 
     const onCopyLink = (): Promise<void> => {
+        setCopyError(null);
+
         return copyTextToClipboard(inviteLink).then(result => {
             if (!isMounted.current) {
                 return;
@@ -208,8 +199,8 @@ const useInvite = ({
     return {
         inviteLink,
         isNativeShareSupported,
-        isShareDone,
         isCopied,
+        copyError,
         qr,
         shareContent,
         onShare,

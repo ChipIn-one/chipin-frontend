@@ -18,7 +18,7 @@ setupMswServer();
 const invite = vi.hoisted(() => ({
     inviteLink: 'https://chipin.one/join/group/invite-token',
     isNativeShareSupported: true,
-    isShareDone: false,
+    copyError: null,
     isCopied: false,
     qr: { caption: 'group:inviteSheet.qrCaption' },
     shareContent: { title: 'group:qr.shareTitle', text: 'group:qr.shareText' },

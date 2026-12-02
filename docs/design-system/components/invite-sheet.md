@@ -56,7 +56,7 @@ and `InviteSheet.module.css`. The QR is `components/OfflineQRCode`.
 - The sheet's title names the dialog. Nothing takes the focus on open (AGENTS.md 22): the
   overlay leaves it on Close; the read-only field is never focused by itself.
 - Copied is announced once by a polite status line inside the sheet (`role="status"`, visually
-  hidden). The toast region is outside the modal, which Radix hides from assistive technology
+  hidden); after a failed copy the same line reads the copy error toast's text (`copyError`). The toast region is outside the modal, which Radix hides from assistive technology
   while the sheet is open, so the toast is the visual confirmation only.
 - The QR is `role="img"` named "QR code for the invite link"; its caption is text.
 - Touch targets: rows 48 (`--cp-row-height`), Copy sm 36 in a 44 hit area, Close 44, the dialog

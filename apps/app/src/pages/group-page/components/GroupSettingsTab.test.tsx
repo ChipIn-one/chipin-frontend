@@ -54,7 +54,7 @@ vi.mock('hooks/pwaHooks', () => ({
     useGroupInvite: () => ({
         inviteLink: 'https://chipin.example/invite-token',
         isNativeShareSupported: false,
-        isShareDone: false,
+        copyError: null,
         isCopied: false,
         qr: { caption: 'group:inviteSheet.qrCaption' },
         shareContent: { title: 'group:qr.shareTitle', text: 'group:qr.shareText' },

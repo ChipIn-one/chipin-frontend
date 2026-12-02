@@ -11,7 +11,7 @@ import { GroupNextStep } from './GroupNextStep';
 const invite = vi.hoisted(() => ({
     inviteLink: 'https://chipin.one/join/group/invite-token',
     isNativeShareSupported: false,
-    isShareDone: false,
+    copyError: null,
     isCopied: false,
     qr: { caption: 'inviteSheet.qrCaption' },
     shareContent: { title: 'qr.shareTitle', text: 'qr.shareText' },

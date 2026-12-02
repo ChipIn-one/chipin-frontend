@@ -39,6 +39,8 @@ const RowTile = ({ icon }: { icon: NonNullable<ReactNode> }) => (
 );
 
 /** `mailto:` with the share title as the subject and the share text plus the link as the body. */
+// The invite URL enters this mailto only as the user's explicit share: it prefills their own mail
+// client and sends no request, so AGENTS rule 13 (no tokens in app URLs or logs) is not affected.
 const buildMailto = ({ inviteLink, shareContent }: UseInviteResult): string => {
     const body = [shareContent.text, inviteLink].filter(Boolean).join('\n\n');
 
@@ -54,7 +56,8 @@ const buildMailto = ({ inviteLink, shareContent }: UseInviteResult): string => {
  *
  * Copy -> Copied (check) for 2 s with one toast from the invite hook. The toast region sits
  * outside the modal, which Radix hides from assistive tech while the sheet is open, so the sheet's
- * own polite status line is the one announcement of "Copied". Nothing takes the focus on open:
+ * own polite status line is the one announcement of "Copied" (or, after a failed copy, of the
+ * copy error toast's text). Nothing takes the focus on open:
  * the overlay leaves it on its Close control, never on the read-only field (AGENTS.md 22).
  *
  * Native mapping: Sheet = M3 modal bottom sheet / iOS sheet (medium detent) /
@@ -66,7 +69,8 @@ const InviteSheet = ({ invite, title, open, onOpenChange }: InviteSheetProps) =>
     const isPhone = useIsMobile();
     const qrId = useId();
     const [isQrShown, setIsQrShown] = useState(false);
-    const { inviteLink, isCopied, isNativeShareSupported, qr, onShare, onCopyLink } = invite;
+    const { inviteLink, isCopied, copyError, isNativeShareSupported, qr, onShare, onCopyLink } =
+        invite;
 
     const copyLabel = isCopied ? t('inviteSheet.copied') : t('inviteSheet.copy');
     const copyIcon = isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />;
@@ -184,7 +188,7 @@ const InviteSheet = ({ invite, title, open, onOpenChange }: InviteSheetProps) =>
                 </div>
             )}
             <VisuallyHidden>
-                <span role="status">{isCopied ? t('inviteSheet.copied') : ''}</span>
+                <span role="status">{copyError ?? (isCopied ? t('inviteSheet.copied') : '')}</span>
             </VisuallyHidden>
         </Sheet>
     );

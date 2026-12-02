@@ -75,26 +75,31 @@ beforeEach(() => {
     hookMocks.copyTextToClipboard.mockResolvedValue('copied');
 });
 
-test('replaces share feedback timer and clears the pending timer on unmount', () => {
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
-    const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
-    const { result, unmount } = renderHook(() => useGroupInvite(group));
+test('DSH-025 a failed copy exposes the copy error text; the next successful copy clears it', () => {
+    hookMocks.copyTextToClipboard.mockResolvedValueOnce('unsupported');
+    const { result } = renderHook(() => useGroupInvite(group));
 
-    return Promise.resolve(act(() => result.current.onShare()))
+    return Promise.resolve(act(() => result.current.onCopyLink()))
         .then(() => {
-            expect(result.current.isShareDone).toBe(true);
-            expect(setTimeoutSpy).toHaveBeenCalledWith(expect.any(Function), SECOND * 2);
+            expect(result.current.copyError).toBe('toasts:group.inviteLinkCopyError');
+            expect(result.current.isCopied).toBe(false);
 
-            return Promise.resolve(act(() => result.current.onShare()));
+            return Promise.resolve(act(() => result.current.onCopyLink()));
         })
         .then(() => {
-            const clearedBeforeUnmount = clearTimeoutSpy.mock.calls.length;
-            expect(clearedBeforeUnmount).toBeGreaterThanOrEqual(1);
-
-            unmount();
-
-            expect(clearTimeoutSpy).toHaveBeenCalledTimes(clearedBeforeUnmount + 1);
+            expect(result.current.copyError).toBeNull();
+            expect(result.current.isCopied).toBe(true);
         });
+});
+
+test('a completed native share leaves no copy feedback or error', () => {
+    const { result } = renderHook(() => useGroupInvite(group));
+
+    return Promise.resolve(act(() => result.current.onShare())).then(() => {
+        expect(hookMocks.shareInvite).toHaveBeenCalledOnce();
+        expect(result.current.isCopied).toBe(false);
+        expect(result.current.copyError).toBeNull();
+    });
 });
 
 test('uses the configured group share copy', () => {
