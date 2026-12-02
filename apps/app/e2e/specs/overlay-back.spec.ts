@@ -154,4 +154,33 @@ test.describe('OVL system Back on overlays', () => {
         await expect(payment).toBeHidden();
         expect(page.url()).toBe(pageUrl);
     });
+
+    test('OVL-004 Delete group from the confirm lands on the dashboard; Back does not return to the group', async ({
+        provisioning,
+        signIn,
+    }) => {
+        // #1175: the confirm's close went Back while the router replaced the group page with the
+        // dashboard; in Chromium the router saw that Back and stayed on the deleted group.
+        const payer = await provisioning.register('E2E Payer');
+        const groupId = await provisioning.createGroup(payer, `E2E Group ${uniqueSuffix()}`, []);
+        const page = await signIn(payer);
+        // A real entry before the group page on every engine (see the first test, #1170).
+        await page.goto('about:blank');
+        await openGroupWithGroupsList(page, groupId);
+
+        // One member: the next step with its Edit or leave group disclosure, on every layout.
+        await visibleOne(page.getByRole('button', { name: 'Edit or leave group' })).click();
+        await visibleOne(page.getByRole('button', { name: 'Remove group', exact: true })).click();
+        const confirm = page.getByRole('alertdialog', { name: 'Delete group' });
+        await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+
+        await expect(page).toHaveURL(/\/dashboard$/);
+        await expect(page).toHaveTitle('ChipIn — Dashboard');
+        await expect(confirm).toBeHidden();
+        await expect(page.getByRole('button', { name: 'Edit or leave group' })).toHaveCount(0);
+
+        await page.goBack();
+        // Not the deleted group: the entry before it.
+        await expect(page).toHaveURL('about:blank');
+    });
 });

@@ -4,8 +4,17 @@ import { useEffect, useRef } from 'react';
  * System Back closes the topmost overlay (OVL-001..004, #1100). Every open overlay owns one history
  * entry with the same URL: `pushState({ ...history.state, [MARKER]: id }, '')`. The copy keeps
  * react-router's `idx` and `key`, so its location is the page's location; the popstates of these
- * entries never reach react-router (they are stopped in the capture phase, before its listener),
- * so the page is not re-rendered, no loader runs again and the scroll stays.
+ * entries never reach react-router (our listener runs before its listener and stops them), so the
+ * page is not re-rendered, no loader runs again and the scroll stays.
+ *
+ * Listener order (#1175): popstate is dispatched at `window` itself, and at the target Chromium runs
+ * the listeners in registration order, capture or not (Firefox and WebKit run capture first). So
+ * ours must be registered before react-router's: `installOverlayHistory` runs right before every
+ * `createBrowserRouter` (`createAppRouter`). Registered after it, every overlay close and Back also
+ * reaches the router as a POP to the page, which undoes or interrupts a navigation started from the
+ * overlay (Delete in a ConfirmSheet, then `navigate(X, { replace: true })`). The install on the first
+ * open stays as a fallback for tests that render overlays without the app router. Dev-only limit: a hot reload of this module installs
+ * the new copy on its next open, after the router's listener, until a full reload.
  *
  * - Back from the top overlay's entry: its entry is pushed again (re-armed), then its `onBack`
  *   runs. If that closes it, the close removes the entry; if not (a discard question opened, a
@@ -22,7 +31,7 @@ import { useEffect, useRef } from 'react';
  *   or move under it. Pushes wait for its popstate (at most `TRAVERSAL_TIMEOUT_MS`); the next
  *   popstate is always matched against it, however late.
  *
- * `pushState` and `replaceState` are wrapped (on first open, once per window: a module evaluated
+ * `pushState` and `replaceState` are wrapped (on install, once per window: a module evaluated
  * again by hot reload uninstalls the previous wrappers and listener) only to see the router's
  * writes: the URL of the current entry and replaces of an overlay's entry. A popstate more than
  * `TRAVERSAL_STALE_MS` after our traversal started, or after a bfcache restore, is never ours. A history call that throws (Safari
@@ -298,7 +307,8 @@ const install = (): void => {
     history.pushState = pushWrapper;
     history.replaceState = replaceWrapper;
 
-    // Capture: at the target the capture listeners run before react-router's (bubble) one.
+    // Capture alone does not run it first at `window` (Chromium keeps registration order there):
+    // it runs first because it is registered before the router's (see the comment on top).
     window.addEventListener('popstate', onPopState, true);
     window.addEventListener('pageshow', onPageShow);
 
@@ -386,4 +396,4 @@ const useBackDismiss = (isOpen: boolean, onBack: () => void): void => {
     }, [isOpen]);
 };
 
-export { MARKER as OVERLAY_HISTORY_MARKER, useBackDismiss };
+export { install as installOverlayHistory, MARKER as OVERLAY_HISTORY_MARKER, useBackDismiss };
