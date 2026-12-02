@@ -12,11 +12,14 @@
     --_on-field-2: color-mix(in srgb, var(--cp-media-on) 80%, transparent);
     --_on-field-line: color-mix(in srgb, var(--cp-media-on) 60%, transparent);
     --_on-field-ring: color-mix(in srgb, var(--cp-media-on) 18%, transparent);
+    /* The field CTA (#1017): on the green field the primary fill would not show (accent-solid
+       is 2.5:1 against the light field), so in light the button stays the white field fill with
+       the field colour as its label (13.1:1); hover and pressed mix the field into the white. In
+       dark the field is light enough for the DS primary fill: accent-solid with on-solid. */
     --_field-fill: var(--cp-media-on);
+    --_field-fill-hover: color-mix(in srgb, var(--cp-media-on) 90%, var(--_field));
+    --_field-fill-pressed: color-mix(in srgb, var(--cp-media-on) 80%, var(--_field));
     --_field-fill-text: var(--_field);
-    --_page: var(--cp-surface-muted);
-    --_card: var(--cp-surface-base);
-    --_accent: var(--cp-accent-text);
     --_device: var(--cp-text-primary);
     --_elev-1: var(--cp-elevation-1);
     --_elev-2:
@@ -30,20 +33,14 @@
         color-mix(in srgb, var(--_field) 60%, transparent) 22%,
         color-mix(in srgb, var(--_field) 12%, transparent) 100%
     );
-    /* Landing display type (no token yet): 72/72 and 44/48 H1, 48/52 and 32/38 H2 */
-    --_display-xl: var(--cp-font-weight-bold) 72px / 72px var(--cp-font-sans);
-    --_display-xl-sm: var(--cp-font-weight-bold) 44px / 48px var(--cp-font-sans);
-    --_display-l: var(--cp-font-weight-bold) 48px / 52px var(--cp-font-sans);
-    --_display-l-sm: var(--cp-font-weight-bold) 32px / 38px var(--cp-font-sans);
 }
 
 :root.dark {
     --_field: var(--cp-accent-surface-strong);
     --_field-fill: var(--cp-accent-solid);
-    --_field-fill-text: var(--cp-text-inverse);
-    --_page: var(--cp-surface-base);
-    --_card: var(--cp-surface-subtle);
-    --_accent: var(--cp-accent-solid);
+    --_field-fill-hover: var(--cp-accent-solid-hover);
+    --_field-fill-pressed: var(--cp-accent-solid-pressed);
+    --_field-fill-text: var(--cp-accent-on-solid);
     --_device: var(--cp-surface-muted);
     --_elev-1: 0 1px 2px color-mix(in srgb, var(--cp-media-scrim) 50%, transparent);
     --_elev-2:
@@ -76,8 +73,9 @@
 /* ---------- type and buttons ---------- */
 .g-h1 {
     margin: 0 0 var(--cp-space-1);
-    font: var(--_display-xl-sm);
-    letter-spacing: -0.03em;
+    /* DS display-lg: 44/52 on phones and tablets, 72/84 from 1024 px (the token switches) */
+    font: var(--cp-type-display-lg);
+    letter-spacing: var(--cp-type-display-tracking);
     text-wrap: balance;
 }
 
@@ -102,8 +100,9 @@
 
 .g-h2 {
     margin: 0;
-    font: var(--_display-l-sm);
-    letter-spacing: -0.02em;
+    /* DS display-md: 32/36 below 1024 px, 48/56 from it (the token switches) */
+    font: var(--cp-type-display-md);
+    letter-spacing: var(--cp-type-display-tracking);
     text-wrap: balance;
 }
 
@@ -130,14 +129,26 @@
     align-items: center;
     justify-content: center;
     width: 100%;
+    /* The landing CTA keeps its 52 px (above --cp-control-height and --cp-touch-target) */
     min-height: 52px;
     padding: 0 28px;
     border-radius: var(--cp-radius-control);
     background: var(--_field-fill);
-    font: 600 17px / 24px var(--cp-font-sans);
+    font: var(--cp-type-body);
+    font-weight: var(--cp-font-weight-medium);
     color: var(--_field-fill-text);
     text-decoration: none;
     box-shadow: var(--_elev-2);
+}
+
+@media (hover: hover) {
+    .g-btn:hover {
+        background: var(--_field-fill-hover);
+    }
+}
+
+.g-btn:active {
+    background: var(--_field-fill-pressed);
 }
 
 .g-micro {
@@ -153,7 +164,7 @@
     flex-direction: column;
     overflow: hidden;
     border-radius: var(--cp-radius-card);
-    background: var(--_card);
+    background: var(--cp-surface-card);
 }
 
 .k-row {
@@ -257,7 +268,7 @@
     gap: var(--cp-space-2);
     align-items: center;
     justify-content: center;
-    height: 36px;
+    height: var(--cp-control-height-sm);
     padding: 0 14px;
     border-radius: var(--cp-radius-control);
     font: var(--cp-type-label);
@@ -265,12 +276,12 @@
 }
 
 .k-btn.primary {
-    background: var(--_accent);
-    color: var(--cp-text-inverse);
+    background: var(--cp-accent-solid);
+    color: var(--cp-accent-on-solid);
 }
 
 .k-btn.secondary {
-    background: var(--cp-fill-pressed);
+    background: var(--cp-fill-secondary);
     color: var(--cp-text-primary);
 }
 
@@ -320,7 +331,7 @@
 }
 
 .k-stack > .k-av {
-    box-shadow: 0 0 0 2px var(--_card);
+    box-shadow: 0 0 0 2px var(--cp-surface-card);
 }
 
 .k-stack > .k-av + .k-av {
@@ -398,7 +409,7 @@
     align-items: center;
     padding: 6px 14px 6px 6px;
     border-radius: var(--cp-radius-pill);
-    background: var(--_card);
+    background: var(--cp-surface-card);
     color: var(--cp-text-primary);
     white-space: nowrap;
     box-shadow:
@@ -413,7 +424,7 @@
     width: 10px;
     height: 10px;
     border-radius: 2px;
-    background: var(--_card);
+    background: var(--cp-surface-card);
     transform: rotate(45deg);
     content: '';
 }
@@ -494,7 +505,7 @@
     height: calc(844px * var(--_s));
     overflow: hidden;
     border-radius: calc(56px * var(--_s));
-    background: var(--_page);
+    background: var(--cp-surface-page);
 }
 
 .g-dev-sc {
@@ -622,7 +633,7 @@
     width: 340px;
     padding: var(--cp-space-3) 14px var(--cp-space-3) var(--cp-space-3);
     border-radius: 20px;
-    background: var(--_card);
+    background: var(--cp-surface-card);
     color: var(--cp-text-primary);
     text-align: left;
     box-shadow:
@@ -791,18 +802,23 @@
     display: inline-flex;
     gap: var(--cp-space-2);
     align-items: center;
-    min-height: 44px;
+    min-height: var(--cp-touch-target);
     padding: 0 var(--cp-space-4) 0 6px;
     border-radius: var(--cp-radius-pill);
+    background: var(--cp-accent-surface);
     font: var(--cp-type-label);
-    color: var(--cp-media-on);
-    box-shadow: inset 0 0 0 1px var(--_on-field-line);
+    color: var(--cp-accent-text);
+    /* The DS badge on the field: the subtle accent border keeps it apart from the dark field,
+       where accent-surface is close to the field colour */
+    box-shadow: inset 0 0 0 1px var(--cp-accent-border-subtle);
 }
 
-.st-pill .vx-ic {
+.g-field .st-pill .vx-ic {
     width: 32px;
     height: 32px;
     border-radius: var(--cp-radius-pill);
+    background: var(--cp-accent-surface-strong);
+    color: var(--cp-accent-text);
 }
 
 .st-pill b {
@@ -811,11 +827,7 @@
 
 /* ---------- sections ---------- */
 .g-band {
-    background: var(--_page);
-}
-
-:root.dark .g-band {
-    background: var(--_card);
+    background: var(--cp-surface-page);
 }
 
 :root.dark .g-band .k-list {
@@ -853,13 +865,9 @@
     padding: 20px 20px 0;
     overflow: hidden;
     border-radius: 24px;
-    background: var(--_card);
+    background: var(--cp-surface-card);
     box-shadow: 0 0 0 1px var(--cp-border-default);
     scroll-margin-top: var(--cp-space-4);
-}
-
-:root.dark .p-row {
-    background: var(--_page);
 }
 
 .p-copy {
@@ -983,14 +991,24 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 44px;
-    height: 44px;
+    width: var(--cp-touch-target);
+    height: var(--cp-touch-target);
     padding: 0;
     border: 0;
     border-radius: var(--cp-radius-pill);
-    background: var(--cp-surface-muted);
+    background: var(--cp-fill-secondary);
     color: var(--cp-text-primary);
     cursor: pointer;
+}
+
+@media (hover: hover) {
+    .p-nav:not([aria-disabled='true']):hover {
+        background: var(--cp-fill-secondary-hover);
+    }
+}
+
+.p-nav:not([aria-disabled='true']):active {
+    background: var(--cp-fill-secondary-pressed);
 }
 
 .p-nav[aria-disabled='true'] {
@@ -1061,7 +1079,7 @@
     display: none;
     overflow-x: auto;
     border-radius: 20px;
-    background: var(--_card);
+    background: var(--cp-surface-card);
     box-shadow: 0 0 0 1px var(--cp-border-default);
 }
 
@@ -1116,7 +1134,7 @@
 .c-card {
     padding: var(--cp-space-4) var(--cp-space-4) 6px;
     border-radius: 20px;
-    background: var(--_card);
+    background: var(--cp-surface-card);
     box-shadow: 0 0 0 1px var(--cp-border-default);
 }
 
@@ -1171,7 +1189,7 @@
     display: inline-flex;
     gap: 6px;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--cp-touch-target);
     font: var(--cp-type-label);
     color: var(--cp-accent-text);
     text-decoration: underline;
@@ -1220,7 +1238,7 @@
 .u-crumb a {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
+    min-height: var(--cp-touch-target);
     color: var(--_on-field-2);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -1253,7 +1271,7 @@
     display: inline-flex;
     gap: var(--cp-space-2);
     align-items: center;
-    min-height: 44px;
+    min-height: var(--cp-touch-target);
     padding: 0 var(--cp-space-4) 0 var(--cp-space-3);
     border-radius: var(--cp-radius-pill);
     font: var(--cp-type-label);
@@ -1280,12 +1298,8 @@
     gap: var(--cp-space-3);
     padding: 20px;
     border-radius: 20px;
-    background: var(--_card);
+    background: var(--cp-surface-card);
     box-shadow: 0 0 0 1px var(--cp-border-default);
-}
-
-:root.dark .s-fitc {
-    background: var(--_page);
 }
 
 .s-fitc h3 {
@@ -1343,7 +1357,7 @@
     width: 390px;
     height: 844px;
     overflow: hidden;
-    background: var(--_page);
+    background: var(--cp-surface-page);
     font: var(--cp-type-body);
     color: var(--cp-text-primary);
 }
@@ -1414,7 +1428,7 @@
     justify-content: space-between;
     padding: var(--cp-space-4);
     border-radius: var(--cp-radius-card);
-    background: var(--_card);
+    background: var(--cp-surface-card);
 }
 
 .dv-net {
@@ -1486,7 +1500,7 @@
     height: 90px;
     padding-bottom: 34px;
     border-top: 1px solid var(--cp-border-default);
-    background: var(--_card);
+    background: var(--cp-surface-card);
 }
 
 .dv-tab {
@@ -1607,8 +1621,6 @@
 
     .g-h1 {
         max-width: 1000px;
-        font: var(--_display-xl);
-        letter-spacing: -0.03em;
     }
 
     .g-hpeople .g-photo {
@@ -1625,11 +1637,6 @@
 
     .g-btn {
         width: auto;
-    }
-
-    .g-h2 {
-        font: var(--_display-l);
-        letter-spacing: -0.02em;
     }
 
     .g-sec {
@@ -1717,10 +1724,6 @@
 
     .s-hero {
         padding-block: var(--cp-space-6) 72px;
-    }
-
-    .s-hero .g-h1 {
-        font: var(--_display-xl);
     }
 
     .s-lead {
