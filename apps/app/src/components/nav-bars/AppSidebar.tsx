@@ -15,9 +15,9 @@ import { DevMenu } from 'components/DevMenu';
 import { DESKTOP_SIDEBAR_WIDTH, getNavElements, SIDEBAR_SECTIONS } from './constants';
 
 /**
- * The desktop navigation from `lg` (#1015): the brand lockup, the four sections, the developer
- * menu for an admin and the profile row (a link to the account settings). No add-expense button:
- * the page header holds it.
+ * The desktop navigation from `md` (1024, #1015, #1145): the brand lockup, the four sections, the
+ * developer menu for an admin and the profile row (a link to the account settings). No
+ * add-expense button: the page header holds it.
  */
 const AppSidebar = () => {
     const { pathname } = useLocation();
@@ -36,7 +36,7 @@ const AppSidebar = () => {
 
     return (
         <Box
-            display={{ initial: 'none', lg: 'block' }}
+            display={{ initial: 'none', md: 'block' }}
             width={DESKTOP_SIDEBAR_WIDTH}
             flexShrink="0"
         >

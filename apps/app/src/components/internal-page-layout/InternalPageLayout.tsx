@@ -26,9 +26,9 @@ const InternalPageLayout = ({ children, outbox }: Props) => {
                 className={styles.shell}
                 maxWidth={DESKTOP_SHELL_MAX_WIDTH}
                 mx="auto"
-                py={{ lg: '4' }}
+                py={{ md: '4' }}
             >
-                <Flex gap={{ lg: '6' }}>
+                <Flex gap={{ md: '6' }}>
                     <AppSidebar />
 
                     <Box

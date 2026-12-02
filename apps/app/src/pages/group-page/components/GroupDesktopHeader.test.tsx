@@ -172,6 +172,14 @@ afterEach(() => {
     });
 });
 
+test('DSH-021 from lg: no back link; the avatar leads and the title stays the level-1 heading', () => {
+    renderDesktop();
+
+    expect(screen.queryByRole('link', { name: 'buttons.back' })).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Lisbon trip' })).toBeTruthy();
+});
+
 test('DSH-021 from lg: Settle up, Add expense and one More group actions button; no invite or edit buttons', () => {
     renderDesktop();
 

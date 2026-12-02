@@ -51,7 +51,11 @@ const PROJECT_EXTRA_INPUTS = Object.freeze({
         'scripts/deployment-environments.mjs',
         '.github/workflows/e2e-sw.yml',
     ]),
-    site: Object.freeze(['apps/app/public/favicon.ico', 'apps/app/public/pwa-512x512.png']),
+    site: Object.freeze([
+        'apps/app/public/favicon.ico',
+        'apps/app/public/apple-touch-icon-180x180.png',
+        'apps/app/public/pwa-512x512.png',
+    ]),
 });
 
 /** Served or loaded as content: a file there named like a test or a README still ships. */

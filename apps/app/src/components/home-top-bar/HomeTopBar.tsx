@@ -10,8 +10,8 @@ import { ViewModeSwitch } from 'components/ViewModeSwitch';
 
 /**
  * The Home TopBar (#1015, Comp-Nav "large title"): the title-1 "Home" that collapses on scroll,
- * the group/solo switch for an admin, the developer menu below `lg` (the sidebar has it from
- * `lg`) and, from `sm`, the Add expense primary (a phone has the FAB).
+ * the group/solo switch for an admin, the developer menu below `md` (the sidebar has it from
+ * `md`) and, from `sm`, the Add expense primary (a phone has the FAB).
  */
 const HomeTopBar = () => {
     const { t } = useTranslation('common');
@@ -25,7 +25,7 @@ const HomeTopBar = () => {
                 <>
                     <ViewModeSwitch />
                     {canShowDevMenu && (
-                        <Box display={{ initial: 'block', lg: 'none' }}>
+                        <Box display={{ initial: 'block', md: 'none' }}>
                             <DevMenu />
                         </Box>
                     )}

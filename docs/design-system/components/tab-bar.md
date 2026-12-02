@@ -11,8 +11,8 @@ full-height active tile with a white label failed contrast).
 
 ## When to use
 
-- The app pages below `lg` (phone and tablet): `AppTabBar` in `InternalPageLayout`. From `lg` the
-  [Sidebar](sidebar.md) is the navigation.
+- The app pages below `md` (1024; phone and tablet): `AppTabBar` in `InternalPageLayout`. From
+  `md` the [Sidebar](sidebar.md) is the navigation.
 - Sections in order **Home** (RU «Главная», the production chart-pie icon), **Friends**,
   **Activity** (chart-bar), **Settings** (gear). One look in group and solo mode: solo changes
   only the Home route (`/solo`).
@@ -37,11 +37,11 @@ above the bar, #1011).
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Bar      | Fixed bottom, 56 (`--cp-bar-height`) plus `safe-area-inset-bottom`, `--cp-nav-surface` (the card surface), inset top hairline `--cp-border-default` |
 | Inactive | Icon 24 and label `--cp-type-caption` medium in `--cp-text-secondary`                                                                               |
-| Active   | Icon and label `--cp-accent-text`; no fill, no pill; `aria-current="page"`                                                                          |
+| Active   | A 56 x 30 `--cp-nav-highlight` pill behind the icon, icon and label `--cp-text-primary` (#1146); class `itemActive`, `aria-current="page"`          |
 | Focus    | `--cp-focus-ring` 2 px inset on `:focus-visible`                                                                                                    |
 
 Items fill the 56 bar (each at least 48, `--cp-row-height`). `InternalPageLayout` reserves the bar
-under the content below `lg`, and on a phone also the FAB (bar + 16 + 56) while it shows, so no
+under the content below `md`, and on a phone also the FAB (bar + 16 + 56) while it shows, so no
 row hides behind them.
 
 ## Accessibility and i18n
@@ -65,11 +65,11 @@ row hides behind them.
 
 Platforms board rows "TabBar" and "Tab bar":
 
-| Platform | Component                     |
-| -------- | ----------------------------- |
-| Web (M3) | Navigation bar, indicator off |
-| iOS      | Tab bar                       |
-| Flutter  | `NavigationBar`               |
+| Platform | Component                    |
+| -------- | ---------------------------- |
+| Web (M3) | Navigation bar, indicator on |
+| iOS      | Tab bar                      |
+| Flutter  | `NavigationBar`              |
 
-4 labelled tabs, accent icon + label, no pill indicator (the iOS tab bar look; M3 navigation bar
-with the indicator off); labels always shown. The FAB is kept on both (M3 FAB, custom on iOS).
+4 labelled tabs, the selected one with a pill indicator behind a dark icon and label (M3 navigation
+bar with its indicator, `secondaryContainer` = `--cp-nav-highlight`); labels always shown. The FAB is kept on both (M3 FAB, custom on iOS).

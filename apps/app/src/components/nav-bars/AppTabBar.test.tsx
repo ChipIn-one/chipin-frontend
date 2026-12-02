@@ -12,7 +12,10 @@ import { seedGroupsList } from 'test/groupsList';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
 import { seedSelfUser } from 'test/selfUserSeed';
 
+import tabBarStyles from 'basics/tab-bar/TabBar.module.css';
+
 import { AppTabBar } from './AppTabBar';
+import tabBarCss from './AppTabBar.module.css?raw';
 
 import styles from './AppTabBar.module.css';
 
@@ -80,7 +83,7 @@ test('#1015 four labelled links in the tab bar order: Home, Friends, Activity, S
             .getAllByRole('link')
             .map(link => link.textContent),
     ).toEqual(['Home', 'Friends', 'Activity', 'Settings']);
-    // No solid tile and no cutout: the active tab is only accent icon and label.
+    // No solid tile and no cutout: the active tab is the nav pill behind its icon (#1146).
     expect(document.querySelector('[data-cutout]')).toBeNull();
 });
 
@@ -113,6 +116,13 @@ test('marks the active item with aria-current, not by color alone', () => {
         'page',
     );
     expect(screen.getByRole('link', { name: 'Home' }).hasAttribute('aria-current')).toBe(false);
+    // #1146: the selected styling hook (the nav pill) is on the active tab only.
+    expect(screen.getByRole('link', { name: 'Activity' }).className).toContain(
+        tabBarStyles.itemActive,
+    );
+    expect(screen.getByRole('link', { name: 'Home' }).className).not.toContain(
+        tabBarStyles.itemActive,
+    );
 });
 
 test('EXP-062 no Add expense FAB without a target; still four links', () => {
@@ -141,7 +151,7 @@ test('EXP-062 shows the Add Expense FAB beside the tab bar for a valid target (#
     expect(nav.hasAttribute('data-toast-anchor')).toBe(true);
 });
 
-test('#1015 the tab bar is the navigation below lg (phone and tablet): only its lg rule hides it', () => {
+test('DSH-024 #1015 #1145 the tab bar is the navigation below 1024 px: only its CSS rule hides it', () => {
     seedGroupsList([]);
     renderTabBar('/dashboard');
 
@@ -150,4 +160,12 @@ test('#1015 the tab bar is the navigation below lg (phone and tablet): only its 
     // AppTabBar.module.css hides `.root` only from 1024px; no Radix breakpoint class hides it.
     expect(nav.className).toContain(styles.root);
     expect(nav.className).not.toMatch(/rt-r-display-none/);
+});
+
+test('DSH-024 #1145 the tab bar hides from 1024 px (the sidebar breakpoint), shown at 1023 px', () => {
+    const hideRules = [
+        ...tabBarCss.matchAll(/@media \(min-width: (\d+)px\)\s*\{\s*\.root\s*\{\s*display: none;/g),
+    ];
+
+    expect(hideRules.map(rule => rule[1])).toEqual(['1024']);
 });

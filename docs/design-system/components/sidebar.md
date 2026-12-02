@@ -13,7 +13,7 @@ gradient highlight, the mode switch, the sidebar Add expense and the expanding s
 
 ## When to use
 
-- The app pages from `lg`: `AppSidebar` in `InternalPageLayout`, 280 wide.
+- The app pages from `md` (1024): `AppSidebar` in `InternalPageLayout`, 280 wide.
 - Sections in the production order **Home**, **Activity**, **Friends**, **Settings** (the same
   icons as the [TabBar](tab-bar.md)); the developer menu for an admin under them; the profile row
   (avatar 32, name, "Account") at the bottom, a link to Settings, where the account section and
@@ -49,9 +49,9 @@ are not translated.
 | ------- | --------------------------------------------------------------------------------------------------------- |
 | Panel   | `--cp-nav-surface` (the card surface), radius card, padding 20 / 12, sticky in the shell, viewport height |
 | Row     | 44 (`--cp-touch-target`), icon 20 and 12 gap, `--cp-type-body`, `--cp-text-primary`, radius control       |
-| Hover   | `--cp-fill-hover` (active: `--cp-accent-surface-subtle-hover`), only under `(hover: hover)`               |
-| Pressed | `--cp-fill-pressed`                                                                                       |
-| Active  | `--cp-accent-surface-subtle`, `--cp-accent-text`, medium; `aria-current="page"`                           |
+| Hover   | `--cp-fill-hover` (active: `--cp-accent-surface-strong`), only under `(hover: hover)`                     |
+| Pressed | `--cp-fill-pressed` (active: `--cp-accent-surface-strong`)                                                |
+| Active  | `--cp-nav-highlight` pill, `--cp-text-primary`, medium (#1146); class `rowActive`, `aria-current="page"`  |
 | Focus   | `--cp-focus-ring` 2 px inset on `:focus-visible`                                                          |
 | Profile | 56 row: name `--cp-type-label`, "Account" `--cp-type-caption` secondary; inset top hairline               |
 

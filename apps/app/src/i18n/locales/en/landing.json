@@ -106,7 +106,7 @@
         "label": "Early supporter",
         "cardTitle": "A year of Premium, free",
         "intro": "Thank you for being with ChipIn early.",
-        "position": "You’re #{{position}} of {{total}}",
+        "position": "You’re #{{position}} of {{total}}.",
         "freeUntil": "Free until {{date}}",
         "button": "Thank you"
     }
