@@ -2000,7 +2000,7 @@ export function assertFreshReceipt(receipt, { issue }) {
 
 const DEPENDENCY = 'BLOCKED_BY_DEPENDENCY: open ChipIn-one/chipin-backend#309.';
 
-function prepareWithAdmission(receipts) {
+function prepareWithAdmission(receipts, notice = () => {}) {
     const body = `<!-- chipin-release-qa:v1 repo=ChipIn-one/chipin-frontend sha=${SHA} deployment=42 -->\n- Immutable Preview URL: ${PREVIEW_URL}\n`;
     const assignment = assignmentApi(['syllik']);
     const evidence = evidenceApi({
@@ -2045,21 +2045,57 @@ function prepareWithAdmission(receipts) {
                 writeApi: assignment.writeApi,
                 sharedRoot: dir,
                 probe: () => Promise.resolve(),
+                notice,
             });
         })
         .finally(() => (root ? rm(root, { recursive: true, force: true }) : undefined));
 }
 
-test('chipin-frontend#1169: an included Issue blocked only by an open dependency does not stop QA prepare', () =>
-    prepareWithAdmission({ 12: { status: 'BLOCKED', blockers: [DEPENDENCY] } }).then(value =>
-        expect(value).toMatchObject({ outcome: 'QA_ISSUE_READY' }),
-    ));
+test('chipin-frontend#1169: an included Issue blocked only by an open dependency does not stop QA prepare and is announced', () => {
+    const notices = [];
+    return prepareWithAdmission({ 12: { status: 'BLOCKED', blockers: [DEPENDENCY] } }, message =>
+        notices.push(message),
+    ).then(value => {
+        expect(value).toMatchObject({ outcome: 'QA_ISSUE_READY' });
+        expect(notices).toEqual([
+            `::notice title=Included Issue with open dependency::ChipIn-one/chipin-frontend#12 is accepted with open blocker(s): ${DEPENDENCY}`,
+        ]);
+    });
+});
 
-for (const blockers of [
-    ['Native Priority missing or unsupported: missing.'],
-    [DEPENDENCY, 'Native Priority missing or unsupported: missing.'],
+for (const [name, receipt, reason] of [
+    ['stale checkedAt', { checkedAt: '2020-01-01T00:00:00Z' }, 'STALE'],
+    ['wrong contractVersion', { contractVersion: 'chipin-issue-admission/v0' }, 'INTAKE_COMPLETE'],
 ]) {
-    test(`chipin-frontend#1169: an included Issue with a non-dependency blocker fails naming the Issue (${blockers.length} blockers)`, () =>
+    test(`chipin-frontend#1169: a dependency-only receipt with ${name} is not accepted for an included Issue`, () => {
+        const notices = [];
+        return prepareWithAdmission(
+            { 12: { status: 'BLOCKED', blockers: [DEPENDENCY], ...receipt } },
+            message => notices.push(message),
+        ).then(
+            () => {
+                throw new Error(`Receipt with ${name} was admitted.`);
+            },
+            error => {
+                expect(error.message).toContain('ChipIn-one/chipin-frontend#12');
+                expect(error.message).toContain(reason);
+                expect(error.message).toContain(`Accepted dependency blockers: ${DEPENDENCY}`);
+                expect(notices).toEqual([]);
+            },
+        );
+    });
+}
+
+for (const [label, blockers] of [
+    ['alone', ['Native Priority missing or unsupported: missing.']],
+    ['mixed with a dependency', [DEPENDENCY, 'Native Priority missing or unsupported: missing.']],
+    // The dependency prefix counts only at the start of a blocker.
+    [
+        'with the dependency prefix inside',
+        [`STALE: canonical state changed during admission read-back: ${DEPENDENCY}`],
+    ],
+]) {
+    test(`chipin-frontend#1169: an included Issue with a non-dependency blocker ${label} fails naming the Issue`, () =>
         prepareWithAdmission({ 12: { status: 'BLOCKED', blockers } }).then(
             () => {
                 throw new Error('Included Issue with a non-dependency blocker was admitted.');
@@ -2067,7 +2103,8 @@ for (const blockers of [
             error => {
                 expect(error.message).toContain('ChipIn-one/chipin-frontend#12');
                 expect(error.message).toContain('INTAKE_COMPLETE admission receipt required');
-                for (const blocker of blockers) expect(error.message).toContain(blocker);
+                expect(error.message).toContain(`Blockers: ${blockers.join('; ')}`);
+                expect(error.message).not.toContain('Accepted dependency blockers');
             },
         ));
 }
