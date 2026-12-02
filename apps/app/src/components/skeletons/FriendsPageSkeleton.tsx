@@ -1,42 +1,31 @@
-import { Card, Flex, Skeleton, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
-import { Avatar } from 'basics/avatar';
+import { CardSkeleton, RowSkeleton, SkeletonBlock, SkeletonGroup } from 'basics/skeleton';
 
-const SKELETON_COUNT = 3;
+import styles from './FriendsPageSkeleton.module.css';
 
-export const FriendsPageSkeleton = () => {
+const SKELETON_CARDS = [0, 1, 2] as const;
+const SKELETON_ROWS = [0, 1] as const;
+
+/** The Friends page while it loads (#1016): three currency cards of two friend rows each. */
+const FriendsPageSkeleton = () => {
     const { t } = useTranslation('skeletons');
 
     return (
-        <>
-            {Array.from({ length: SKELETON_COUNT }, (_, i) => (
-                <Card key={i}>
-                    <Flex justify="between" align="center" mb="3">
-                        <Text size="3" weight="bold">
-                            <Skeleton>{t('friendsPage.currency')}</Skeleton>
-                        </Text>
-                        <Text size="3">
-                            <Skeleton>{t('friendsPage.total')}</Skeleton>
-                        </Text>
-                    </Flex>
-                    <Flex direction="column" gap="3">
-                        {Array.from({ length: 2 }, (_, j) => (
-                            <Flex key={j} justify="between" align="center">
-                                <Flex align="center" gap="3">
-                                    <Avatar size={32} isLoading />
-                                    <Text size={{ initial: '2', sm: '3' }}>
-                                        <Skeleton>{t('friendsPage.name')}</Skeleton>
-                                    </Text>
-                                </Flex>
-                                <Text size="2">
-                                    <Skeleton>{t('friendsPage.amount')}</Skeleton>
-                                </Text>
-                            </Flex>
-                        ))}
-                    </Flex>
-                </Card>
+        <SkeletonGroup label={t('loading.friends')} className={styles.root}>
+            {SKELETON_CARDS.map(card => (
+                <CardSkeleton key={card}>
+                    <span className={styles.header}>
+                        <SkeletonBlock shape="title" width="35%" />
+                        <SkeletonBlock width="20%" />
+                    </span>
+                    {SKELETON_ROWS.map(row => (
+                        <RowSkeleton key={row} hasTrailing hasDescription={false} />
+                    ))}
+                </CardSkeleton>
             ))}
-        </>
+        </SkeletonGroup>
     );
 };
+
+export { FriendsPageSkeleton };

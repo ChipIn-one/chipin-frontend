@@ -194,7 +194,6 @@
         "account": "Аккаунт"
     },
     "noDebtsTitle": "Всё рассчитано",
-    "noDebtsDescription": "Сейчас нечего рассчитывать.",
     "amount": {
         "notInteger": "Значение не является целым числом!"
     },

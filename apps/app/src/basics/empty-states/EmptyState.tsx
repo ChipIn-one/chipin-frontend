@@ -1,63 +1,95 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Card, Flex, Text } from '@radix-ui/themes';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactElement } from 'react';
 
-interface Props {
-    icon: NonNullable<ReactNode>;
-    iconColor?: ComponentProps<typeof Avatar>['color'];
+import { cx } from 'helpers/cx';
+
+import styles from './EmptyState.module.css';
+
+interface CommonProps {
+    /** Already translated. Not a heading: the screen keeps its own title. */
     title: string;
+    /** One line of explanation, already translated. */
     description?: string;
-    action?: ReactNode;
-    actionPosition?: 'inline' | 'below';
+    /** The one action at most (DSH-022): a single DS `Button`, never a group of them. */
+    action?: ReactElement;
 }
 
-const EmptyState = ({
-    icon,
-    iconColor = PROP_COLOR.neutral,
-    title,
-    description,
-    action,
-    actionPosition = 'inline',
-}: Props) => {
-    const isActionBelow = actionPosition === 'below';
+interface PageProps extends CommonProps {
+    variant: 'page';
+    /**
+     * A decorative #763 scene (`components/illustrations`), rendered `aria-hidden`. A spot scene is
+     * plain (no bars, illustrations.md §Backgrounds). Never next to an amount.
+     */
+    art?: ReactElement;
+    /** `hero` 280 x 210 on a phone, up to 360 x 270 on desktop; `spot` 120 x 90. */
+    artSize?: 'hero' | 'spot';
+    /** On a card surface: a section of a page with other sections (Home, Solo). */
+    contained?: boolean;
+}
+
+interface InlineProps extends CommonProps {
+    variant: 'inline';
+    /** The icon of the 40 tile (lucide, 20). */
+    icon: ReactElement;
+    /** `accent` for a positive line (All settled); `neutral` otherwise. */
+    tone?: 'neutral' | 'accent';
+}
+
+type Props = PageProps | InlineProps;
+
+/**
+ * The DS empty state (#1016, DSH-022). `page`: a full screen or a screen section, an optional
+ * decorative scene, a title, one line and at most one action. `inline`: a line in a list or a
+ * filter result, a 40 tile, one line and at most one tertiary sm action. M3: custom / ListItem;
+ * iOS: ContentUnavailableView / list row.
+ */
+const EmptyState = (props: Props) => {
+    const { title, description, action } = props;
+
+    if (props.variant === 'inline') {
+        return (
+            <div className={styles.inline} data-empty-state="inline">
+                <span
+                    className={styles.tile}
+                    data-tone={props.tone ?? 'neutral'}
+                    aria-hidden="true"
+                >
+                    {props.icon}
+                </span>
+                <div className={styles.inlineText}>
+                    <p className={description ? styles.inlineTitle : styles.inlineLine}>{title}</p>
+                    {description ? <p className={styles.inlineDescription}>{description}</p> : null}
+                </div>
+                {action ? (
+                    <div className={styles.inlineAction} data-empty-state-action>
+                        {action}
+                    </div>
+                ) : null}
+            </div>
+        );
+    }
+
+    const artSize = props.artSize ?? 'spot';
 
     return (
-        <Card size="1" data-empty-state>
-            <Flex
-                direction={isActionBelow ? 'column' : 'row'}
-                align={isActionBelow ? 'stretch' : 'center'}
-                gap="3"
-                width="100%"
-                minWidth="0"
-            >
-                <Flex align="center" gap="3" flexGrow="1" minWidth="0">
-                    <Avatar size="4" color={iconColor} variant="soft" fallback={icon} />
-
-                    <Flex direction="column" gap="1" flexGrow="1" flexShrink="1" minWidth="0">
-                        <Text size="3" weight="bold" as="p">
-                            {title}
-                        </Text>
-
-                        {description && (
-                            <Text size="1" color={PROP_COLOR.neutral} as="p">
-                                {description}
-                            </Text>
-                        )}
-                    </Flex>
-                </Flex>
-
-                {action && (
-                    <Box
-                        width={isActionBelow ? '100%' : undefined}
-                        flexShrink={isActionBelow ? undefined : '0'}
-                        data-empty-state-action
-                    >
-                        {action}
-                    </Box>
-                )}
-            </Flex>
-        </Card>
+        <div
+            className={cx(styles.page, props.contained && styles.contained)}
+            data-empty-state="page"
+            data-art-size={props.art ? artSize : undefined}
+        >
+            {props.art ? (
+                <div className={styles.art} data-size={artSize} aria-hidden="true">
+                    {props.art}
+                </div>
+            ) : null}
+            <p className={styles.title}>{title}</p>
+            {description ? <p className={styles.description}>{description}</p> : null}
+            {action ? (
+                <div className={styles.pageAction} data-empty-state-action>
+                    {action}
+                </div>
+            ) : null}
+        </div>
     );
 };
 
-export default EmptyState;
+export { EmptyState };

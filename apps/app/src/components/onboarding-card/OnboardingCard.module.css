@@ -1,0 +1,167 @@
+/*
+ * OnboardingCard (#1016; board e1016-Onboarding-Phone). Roles and type only, no new values.
+ * A centred column never wider than a phone layout: art, eyebrow, title, body, tagline, note, then
+ * the actions at full width. On a phone the dashboard and group actions stay 16 above the tab bar
+ * (over the safe area); from lg they sit inline in a row under the text.
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: calc(var(--cp-space-9) * 6);
+    margin: 0 auto;
+    padding-top: var(--cp-space-4);
+    text-align: center;
+}
+
+.root[data-surface='friends'] {
+    max-width: none;
+    padding: var(--cp-space-4);
+    background: var(--cp-surface-card);
+    border-radius: var(--cp-radius-card);
+}
+
+.art {
+    display: flex;
+    justify-content: center;
+    max-width: 100%;
+}
+
+/* The hero: 280 x 210 on a phone, never wider than the content. */
+.art > svg,
+.art > img {
+    display: block;
+    width: calc(var(--cp-space-9) * 4 + var(--cp-space-5));
+    max-width: 100%;
+    height: auto;
+}
+
+/* The friends card: 240 x 180, so the share rows fit above the fold. */
+.root[data-surface='friends'] .art > svg,
+.root[data-surface='friends'] .art > img {
+    width: calc(var(--cp-space-9) * 3 + var(--cp-space-8));
+}
+
+.text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.eyebrow {
+    margin: var(--cp-space-4) 0 0;
+    font: var(--cp-type-label);
+    color: var(--cp-accent-text);
+    text-transform: uppercase;
+}
+
+.title {
+    margin: var(--cp-space-4) 0 0;
+    font: var(--cp-type-title-2);
+    color: var(--cp-text-primary);
+}
+
+.eyebrow + .title {
+    margin-top: var(--cp-space-1);
+}
+
+.root[data-surface='friends'] .title {
+    margin-top: var(--cp-space-2);
+    font: var(--cp-type-title-3);
+}
+
+.body {
+    max-width: calc(var(--cp-space-9) * 5);
+    margin: var(--cp-space-2) 0 0;
+    font: var(--cp-type-body);
+    color: var(--cp-text-secondary);
+}
+
+.root[data-surface='friends'] .body {
+    margin-top: var(--cp-space-1);
+    font: var(--cp-type-body-sm);
+}
+
+.tagline {
+    margin: var(--cp-space-2) 0 0;
+    font: var(--cp-type-label);
+    color: var(--cp-accent-text);
+}
+
+.note {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cp-space-2);
+    margin: var(--cp-space-3) 0 0;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.note > svg {
+    flex: none;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    align-self: stretch;
+    padding: var(--cp-space-4) 0;
+}
+
+.root[data-surface='friends'] .actions {
+    padding-bottom: 0;
+}
+
+/* DSH-011: a long label wraps. Doubled to beat the DS Button height (`.root[data-size]`). */
+.actions.actions button {
+    height: auto;
+    min-height: var(--cp-control-height);
+    padding-block: var(--cp-space-2);
+    white-space: normal;
+    text-align: center;
+}
+
+/*
+ * Phone and tablet, where the tab bar shows: the actions stick to the top of the tab bar, over the
+ * safe area; their 16 bottom padding (`.actions`) keeps the buttons 16 above it.
+ */
+@media (max-width: 1023px) {
+    .root:not([data-surface='friends']) .actions {
+        position: sticky;
+        bottom: calc(var(--cp-bar-height) + env(safe-area-inset-bottom));
+        z-index: var(--cp-z-raised);
+        background: var(--cp-surface-page);
+    }
+}
+
+/* Desktop: hero up to 360 x 270, title-1, the actions inline in one row. */
+@media (min-width: 1024px) {
+    .root:not([data-surface='friends']) .art > svg,
+    .root:not([data-surface='friends']) .art > img {
+        width: calc(
+            var(--cp-space-9) * 5 + var(--cp-space-5) + var(--cp-space-3) + var(--cp-space-1)
+        );
+    }
+
+    .root:not([data-surface='friends']) .title {
+        margin-top: var(--cp-space-5);
+        font: var(--cp-type-title-1);
+    }
+
+    .root:not([data-surface='friends']) .actions {
+        flex-direction: row;
+        justify-content: center;
+        gap: var(--cp-space-3);
+        align-self: center;
+        padding-top: var(--cp-space-5);
+    }
+
+    .root:not([data-surface='friends']) .actions > * {
+        width: auto;
+    }
+}

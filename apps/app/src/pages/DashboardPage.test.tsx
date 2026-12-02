@@ -335,7 +335,7 @@ test('DSH-011: Welcome renders no side groups section at any width', () => {
 
     const sidePanel = screen.getByTestId('dashboard-side-panel');
     expect(screen.queryByTestId('dashboard-groups-section')).toBeNull();
-    expect(within(sidePanel).queryByText('groups.emptyTitle')).toBeNull();
+    expect(within(sidePanel).queryByText('dashboard:groups.emptyTitle')).toBeNull();
     expect(screen.getByTestId('dashboard-onboarding')).toBeTruthy();
 });
 
@@ -347,23 +347,24 @@ test('DSH-011 keeps No groups visible on mobile once a friend exists', () => {
 
     const groupsSection = screen.getByTestId('dashboard-groups-section');
     expect(groupsSection.className).not.toContain('rt-r-display-none');
-    expect(screen.getByText('groups.emptyTitle')).toBeTruthy();
+    expect(screen.getByText('dashboard:groups.emptyTitle')).toBeTruthy();
     expect(screen.queryByTestId('dashboard-onboarding')).toBeNull();
 });
 
-test('DSH-013 puts the Create group action below No groups yet at full width', () => {
+test('DSH-013 DSH-022 puts the one Create group action below No groups yet, with a hidden spot', () => {
     resolveDashboardOnboardingData();
     seedFriends([friend()]);
 
     renderPage();
 
     const side = screen.getByTestId('dashboard-side-panel');
-    const label = within(side).getByText('groups.emptyTitle');
+    const label = within(side).getByText('dashboard:groups.emptyTitle');
     const card = label.closest('[data-empty-state]');
     const action = within(side).getByRole('button', { name: 'common:buttons.createGroup' });
 
     expect(card?.querySelector('[data-empty-state-action]')?.contains(action)).toBe(true);
-    expect(card?.firstElementChild?.className).toContain('rt-r-fd-column');
+    expect(card?.lastElementChild?.hasAttribute('data-empty-state-action')).toBe(true);
+    expect(card?.querySelector('[data-size="spot"]')?.getAttribute('aria-hidden')).toBe('true');
 });
 
 test('DSH-012 does not reserve vertical space when the Dashboard summary is empty', () => {
@@ -421,13 +422,40 @@ test('DSH-009 renders normal Dashboard for a connected friend with no activity',
     expect(screen.getByTestId('activity-list')).toBeTruthy();
 });
 
+test('DSH-022: no groups and no activity show one picture per screen, in the groups section', () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend()]);
+    renderPage();
+
+    const pictures = document.querySelectorAll('[data-art-size]');
+    const feedState = within(screen.getByTestId('activity-list'))
+        .getByText('activity:emptyTitle')
+        .closest('[data-empty-state]');
+
+    expect(pictures).toHaveLength(1);
+    expect(screen.getByTestId('dashboard-groups-section').contains(pictures[0] ?? null)).toBe(true);
+    expect(feedState?.hasAttribute('data-art-size')).toBe(false);
+});
+
+test('DSH-022: with groups, the empty Home feed keeps its spot picture', () => {
+    resolveDashboardOnboardingData();
+    seedGroups([singleMemberGroup]);
+    renderPage();
+
+    const feedState = within(screen.getByTestId('activity-list'))
+        .getByText('activity:emptyTitle')
+        .closest('[data-empty-state]');
+
+    expect(feedState?.querySelector('[data-size="spot"]')).toBeTruthy();
+});
+
 test('EXP-065: an empty Dashboard feed offers the Add Expense action in its empty state', () => {
     resolveDashboardOnboardingData();
     seedFriends([friend()]);
     renderPage();
 
     const feed = screen.getByTestId('activity-list');
-    const card = within(feed).getByText('emptyTitle').closest('[data-empty-state]');
+    const card = within(feed).getByText('activity:emptyTitle').closest('[data-empty-state]');
 
     expect(card).not.toBeNull();
     expect(card?.querySelector('[data-empty-state-action]')?.textContent).toBe(
@@ -441,7 +469,7 @@ test('EXP-065: without the shell Add Expense action the empty Dashboard feed has
     seedFriends([friend()]);
     renderPage();
 
-    const card = screen.getByText('emptyTitle').closest('[data-empty-state]');
+    const card = screen.getByText('activity:emptyTitle').closest('[data-empty-state]');
 
     expect(card).not.toBeNull();
     expect(card?.querySelector('[data-empty-state-action]')).toBeNull();
@@ -453,7 +481,7 @@ test('EXP-065: a Dashboard feed with activity shows no empty-state Add Expense',
     seedDashboard({ items: [activityItem] });
     renderPage();
 
-    expect(screen.queryByText('emptyTitle')).toBeNull();
+    expect(screen.queryByText('activity:emptyTitle')).toBeNull();
     expect(screen.queryByRole('button', { name: 'common:buttons.addExpense' })).toBeNull();
 });
 
@@ -1070,7 +1098,7 @@ test.each(['unknown', 'Create-Group', ''])(
 
         const router = renderPageAt(`/dashboard?next=${value}`);
 
-        expect(await screen.findByText('groups.emptyTitle')).toBeTruthy();
+        expect(await screen.findByText('dashboard:groups.emptyTitle')).toBeTruthy();
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(router.state.location.search).toBe(`?next=${value}`);
     },

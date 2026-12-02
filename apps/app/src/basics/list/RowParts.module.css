@@ -75,27 +75,10 @@
     min-height: var(--cp-row-height-2);
 }
 
-.skeletonLeading {
-    flex: none;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--cp-radius-pill);
-}
-
 .skeletonMain {
     display: flex;
     flex: 1;
     flex-direction: column;
     gap: var(--cp-space-2);
     min-width: 0;
-}
-
-.skeletonTitle {
-    width: 50%;
-    height: 14px;
-}
-
-.skeletonDescription {
-    width: 30%;
-    height: 12px;
 }

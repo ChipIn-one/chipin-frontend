@@ -63,8 +63,8 @@ test('settled: a zero hero in the settled role with its words', () => {
     expect(screen.getByText('In Lisbon trip')).toBeTruthy();
 });
 
-test('loading: a busy region with skeletons and no amounts', () => {
-    const { container } = renderInTheme(
+test('DSH-023 loading: the balance header skeleton in a busy labelled group, no amounts', () => {
+    const { container, rerender } = renderInTheme(
         <BalanceSummaryCard
             isLoading
             aria-label="Your balance"
@@ -72,12 +72,28 @@ test('loading: a busy region with skeletons and no amounts', () => {
         />,
     );
 
-    const region = screen.getByRole('region', { name: 'Your balance' });
+    const group = screen.getByRole('status', { name: 'Loading balance' });
 
-    expect(region.getAttribute('aria-busy')).toBe('true');
+    expect(group.getAttribute('aria-busy')).toBe('true');
+    expect(group.querySelector('[data-balance-header-skeleton]')).toBeTruthy();
     expect(container.querySelector('[data-kind]')).toBeNull();
-    expect(region.textContent).not.toContain('USD');
-    expect(container.querySelectorAll('.rt-Skeleton').length).toBeGreaterThan(1);
+    expect(group.textContent).not.toContain('USD');
+    expect(container.querySelector('.rt-Skeleton')).toBeNull();
+    // The card layout keeps the split row: label, hero and two split lines.
+    expect(group.querySelectorAll('[data-skeleton-block]')).toHaveLength(4);
+
+    rerender(
+        <Theme>
+            <BalanceSummaryCard isLoading layout="header" />
+        </Theme>,
+    );
+
+    // The phone header has no split: label and hero only.
+    expect(
+        screen
+            .getByRole('status', { name: 'Loading balance' })
+            .querySelectorAll('[data-skeleton-block]'),
+    ).toHaveLength(2);
 });
 
 test('friend: avatar and name, a caption override, per-group lines and one action', () => {

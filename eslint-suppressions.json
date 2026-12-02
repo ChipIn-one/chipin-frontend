@@ -14,46 +14,6 @@
       "count": 1
     }
   },
-  "apps/app/src/basics/BackgroundBox.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/empty-states/EmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/empty-states/NoActivityEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/empty-states/NoDebtsEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/empty-states/NoFriendsEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/empty-states/NoGroupExpensesEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/empty-states/NoGroupMembersEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
-  "apps/app/src/basics/empty-states/NoGroupsEmptyState.tsx": {
-    "import-x/no-default-export": {
-      "count": 1
-    }
-  },
   "apps/app/src/helpers/activityEvent.test.ts": {
     "boundaries/dependencies": {
       "count": 1

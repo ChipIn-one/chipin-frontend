@@ -24,7 +24,8 @@ invite someone. It replaces the tab invitation surface of DSH-014.
   balance, Settle up as before; Add expense hidden by EXP-060) with an info
   [Banner](banner.md) "You're the only member" and an Invite people `BannerAction` over the
   expenses (`GroupTabsContent`, `isOnlyMember`).
-- Not for an empty group of two or more: that is `NoGroupExpensesEmptyState`.
+- Not for an empty group of two or more: that is the `noGroupExpenses` preset of
+  [EmptyState](empty-state.md).
 
 ## Props
 
@@ -36,18 +37,21 @@ invite someone. It replaces the tab invitation surface of DSH-014.
 
 Source:
 [`pages/group-page/components/GroupNextStep.tsx`](../../../apps/app/src/pages/group-page/components/GroupNextStep.tsx).
-Parts: `EmptyGroupScene.tsx` (the #763 "Huddle cast, empty group": Chip waves at the dashed place
-for the first friend; `illus-cast-invite.svg` from `@chipin/tokens` rendered inline with svgr,
-280 x 210 on `viewBox` 240 x 180, `aria-hidden`,
-`focusable="false"`, colours are roles only) and `GroupNextStep.module.css`.
+Built on [OnboardingCard](onboarding-card.md) `surface="group"` (#1016): the layout, the sizes
+and the pinned action are the card's. Parts: `EmptyGroupScene.tsx` (the #763 "Huddle cast, empty
+group": Chip waves at the dashed place for the first friend; `illus-cast-invite.svg` from
+`@chipin/tokens` rendered inline with svgr on `viewBox` 240 x 180, `aria-hidden`,
+`focusable="false"`, colours are roles only) and `GroupNextStep.module.css` (the Settings
+disclosure chevron).
 
 ## States
 
-- Default: scene, eyebrow "Next step" (caption, accent text, uppercase), title "Invite someone to
-  start splitting" (h2, title-2), the reason (body-sm, secondary), the note with an info icon
+- Default: scene, eyebrow "Next step" (label, accent text, uppercase), title "Invite someone to
+  start splitting" (h2, title-2; title-1 from lg), the reason (body, secondary), the note with an info icon
   "We'll let you know when someone joins." (caption, secondary), then the one primary "Invite
-  people" (share icon): native share, else copy the group's own invite link (DSH-015). The invite
-  sheet of #1036 replaces this action when it lands.
+  people" (share icon), pinned 16 above the tab bar on a phone: native share, else copy the
+  group's own invite link (DSH-015). The invite sheet of #1036 replaces this action when it
+  lands. Nothing is focused on mount.
 - Refresh: pull to refresh reads the group again (a second member brings the ordinary page
   back); a failed refetch shows the Retry line (`RefreshErrorRow`).
 - Settings: under it a tertiary "Settings" disclosure (`aria-expanded`, `aria-controls`) shows the

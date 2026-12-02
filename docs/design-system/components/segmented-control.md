@@ -16,8 +16,9 @@ Comp-Inputs board "SegmentedControl"): 40 high, 2-3 options.
 - Four or more options become a radio list ([ListRow](list-row.md) with `RowRadio`), as the split
   method of [SplitEditor](split-editor.md).
   Group sections (Expenses, Balances, Members) are tabs, never a segmented control.
-- A choice that is a form value with descriptions: `RadioCards` from `basics`. Many options or a
-  long list: [Select](select.md). An actions menu: [Dropdown](dropdown.md).
+- A choice that is a form value with descriptions: a radio list ([ListRow](list-row.md) with
+  `RowRadio`). Many options or a long list: [Select](select.md). An actions menu:
+  [Dropdown](dropdown.md).
 
 ## Props
 

@@ -121,10 +121,11 @@ Sizes are for a 390 px phone unless noted.
   - `illus-cast-dashboard.svg`: empty dashboard (`EmptyDashboardScene`).
   - `illus-cast-invite.svg`: empty group and the friends invite (`EmptyGroupScene`,
     `InviteOnboarding`); Chip waves at the dashed place.
-  - `illus-cast-empty.svg`, `illus-cast-success.svg`, `illus-duo-error.svg`,
-    `illus-duo-settle.svg`: drawn, not used yet.
+  - `illus-cast-empty.svg`, `illus-duo-error.svg`: the empty-state heroes (`EmptyScene`,
+    `ErrorScene` in `components/illustrations`).
+  - `illus-cast-success.svg`, `illus-duo-settle.svg`: drawn, not used yet.
 - Shipped spots (Plain background, no bars, for 120 x 90): `illus-cast-empty-spot.svg`,
-  `illus-duo-error-spot.svg`; drawn, not used yet.
+  `illus-duo-error-spot.svg` (`EmptyScene` and `ErrorScene` with `plain`).
 - The app imports a file with svgr (`illus-<name>.svg?react`), the only svgr use besides the brand
   marks; `tokens.test.ts` checks every file: at most 6 KB, `aria-hidden="true"`, no hex, no masks,
   filters, text, images or `<use>`, and every `var(--cp-*)` defined in `tokens.css`.

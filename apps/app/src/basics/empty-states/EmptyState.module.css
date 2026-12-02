@@ -1,0 +1,161 @@
+/*
+ * EmptyState (#1016, DSH-022; board e1016-Main, Presets-Phone). Roles and type only, no new
+ * values. Page: centred column, art, title, one line, at most one action. Inline: a list line with
+ * the 40 tile, one line and an optional tertiary sm action (its 44 hit area is the Button's).
+ */
+.page {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-1);
+    padding: var(--cp-space-4) var(--cp-space-4) var(--cp-space-2);
+    text-align: center;
+}
+
+.contained {
+    padding-bottom: var(--cp-space-4);
+    background: var(--cp-surface-card);
+    border-radius: var(--cp-radius-card);
+}
+
+.art {
+    display: flex;
+    justify-content: center;
+    max-width: 100%;
+}
+
+.art > svg,
+.art > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Spot 120 x 90, plain (no bars under 160 wide). */
+.art[data-size='spot'] {
+    width: calc(var(--cp-space-9) + var(--cp-space-8) + var(--cp-space-2));
+    aspect-ratio: 4 / 3;
+}
+
+/* Hero 280 x 210 on a phone. */
+.art[data-size='hero'] {
+    width: calc(var(--cp-space-9) * 4 + var(--cp-space-5));
+    aspect-ratio: 4 / 3;
+}
+
+.title {
+    margin: var(--cp-space-2) 0 0;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+}
+
+.description {
+    max-width: calc(var(--cp-space-9) * 5 - var(--cp-space-5) + var(--cp-space-1));
+    margin: 0;
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+[data-art-size='hero'] > .title {
+    margin-top: var(--cp-space-4);
+    font: var(--cp-type-title-2);
+}
+
+[data-art-size='hero'] > .description {
+    margin-top: var(--cp-space-2);
+    font: var(--cp-type-body);
+}
+
+.pageAction {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--cp-space-3);
+}
+
+[data-art-size='hero'] > .pageAction {
+    align-self: stretch;
+    flex-direction: column;
+    margin-top: var(--cp-space-4);
+}
+
+/* Desktop: the hero grows to 360 x 270 in the content column. */
+@media (min-width: 1024px) {
+    .art[data-size='hero'] {
+        width: calc(
+            var(--cp-space-9) * 5 + var(--cp-space-5) + var(--cp-space-3) + var(--cp-space-1)
+        );
+    }
+
+    [data-art-size='hero'] > .title {
+        font: var(--cp-type-title-1);
+    }
+
+    [data-art-size='hero'] > .pageAction {
+        align-self: center;
+    }
+}
+
+.inline {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-3) var(--cp-space-4);
+    background: var(--cp-surface-card);
+    border-radius: var(--cp-radius-card);
+}
+
+.tile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-space-7);
+    height: var(--cp-space-7);
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-muted);
+    color: var(--cp-text-primary);
+}
+
+.tile[data-tone='accent'] {
+    background: var(--cp-accent-surface);
+    color: var(--cp-accent-text);
+}
+
+.tile > svg {
+    width: var(--cp-icon-md);
+    height: var(--cp-icon-md);
+}
+
+.inlineText {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    min-width: 0;
+}
+
+.inlineLine {
+    margin: 0;
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+.tile[data-tone='accent'] + .inlineText > .inlineLine {
+    color: var(--cp-text-primary);
+}
+
+.inlineTitle {
+    margin: 0;
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.inlineDescription {
+    margin: 0;
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+.inlineAction {
+    flex: none;
+}

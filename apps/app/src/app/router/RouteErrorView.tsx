@@ -18,7 +18,6 @@ import { SessionStorage } from 'helpers/localStorage';
 import { Page404 } from 'pages/404-page';
 import { isNetworkUsable } from 'shared/offline/network';
 
-import BackgroundBox from 'basics/BackgroundBox';
 import { Button } from 'basics/buttons';
 import { ResultScreen } from 'basics/result-screen';
 
@@ -191,11 +190,11 @@ const RouteErrorView = () => {
 /** The root `errorElement`: it replaces `RootLayout`, so it brings its own background. */
 const RootErrorBoundary = () => (
     // RootLayout (and its 16 px page gutter) is gone here: add the same gutter.
-    <BackgroundBox>
+    <Box minHeight="100vh">
         <Box px="4">
             <RouteErrorView />
         </Box>
-    </BackgroundBox>
+    </Box>
 );
 
 export { isChunkLoadError, RootErrorBoundary, RouteErrorView };

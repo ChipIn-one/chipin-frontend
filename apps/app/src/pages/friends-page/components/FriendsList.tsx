@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { FriendCurrencyGroup, KnownUser } from 'entities/users';
 
-import { LoadErrorEmptyState, OfflineEmptyState } from 'basics/empty-states';
 import { ListSections } from 'basics/list';
+import { EmptyStatePreset } from 'components/empty-state-preset';
 import { FriendsPageSkeleton } from 'components/skeletons';
 
 import { CurrencyGroupCard } from './CurrencyGroupCard';
@@ -41,10 +41,11 @@ const FriendsList = ({
     if (isLoading) {
         content = <FriendsPageSkeleton />;
     } else if (isOffline) {
-        content = <OfflineEmptyState />;
+        content = <EmptyStatePreset name="offline" />;
     } else if (isError) {
         content = (
-            <LoadErrorEmptyState
+            <EmptyStatePreset
+                name="loadError"
                 title={t('loadErrorTitle')}
                 description={t('loadErrorDescription')}
                 onRetry={onRetry}

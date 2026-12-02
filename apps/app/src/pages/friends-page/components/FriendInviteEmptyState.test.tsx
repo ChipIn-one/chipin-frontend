@@ -105,7 +105,7 @@ test('USR-013 without an invite token it shows the load error, and Retry reloads
     expect(screen.getByText('inviteLoadErrorDescription')).toBeTruthy();
     expect(screen.queryByText('page.expenses.inviteTitle')).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'retryAction' }));
+    await user.click(screen.getByRole('button', { name: /retryAction$/ }));
 
     expect(mocks.refetchSelf).toHaveBeenCalledOnce();
 });
@@ -120,9 +120,11 @@ test('USR-013 while the self user loads it shows the skeleton, no error and no o
         </Theme>,
     );
 
-    // FriendsPageSkeleton's placeholder text (the mocked `t` returns the key).
-    expect(screen.getAllByText('friendsPage.currency').length).toBeGreaterThan(0);
+    // DSH-023: the FriendsPageSkeleton container is busy and labelled (the mocked `t` returns the key).
+    expect(screen.getByRole('status', { name: 'loading.friends' }).getAttribute('aria-busy')).toBe(
+        'true',
+    );
     expect(screen.queryByText('inviteLoadErrorTitle')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'retryAction' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /retryAction$/ })).toBeNull();
     expect(screen.queryByText('page.expenses.inviteTitle')).toBeNull();
 });
