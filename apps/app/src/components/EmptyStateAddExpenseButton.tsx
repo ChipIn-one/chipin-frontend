@@ -9,7 +9,8 @@ import { useExpenseModalStore } from 'store/expenseModalStore';
 import { Button } from 'basics/buttons';
 
 // The `Add Expense` action of an empty feed (EXP-065): the shell action's editor, availability and
-// group preselection (the modal reads the group from the route). Where the shell action is absent
+// group preselection (the modal reads the group from the route). It is `secondary`, so the header
+// action stays the screen's one primary action. Where the shell action is absent
 // it is `undefined`, so the empty state has no action slot at all (EXP-061).
 const useEmptyStateAddExpenseAction = (): ReactElement | undefined => {
     const { t } = useTranslation('common');
@@ -23,7 +24,7 @@ const useEmptyStateAddExpenseAction = (): ReactElement | undefined => {
 
     return (
         <Button
-            variant="primary"
+            variant="secondary"
             leadingIcon={<CirclePlusIcon aria-hidden="true" />}
             onClick={() => {
                 openExpenseModal();
