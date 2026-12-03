@@ -1,7 +1,6 @@
 import { type FocusEvent, type MouseEvent, type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { legacyAmountFromMoney } from 'entities/balance';
 import { minorUnits, type Money } from 'shared/money';
 
 import { Amount } from 'basics';
@@ -39,11 +38,7 @@ interface Props {
 }
 
 const renderAmount = (money: Money) => (
-    <Amount
-        value={legacyAmountFromMoney(money)}
-        tokenCode={money.currency}
-        precision={minorUnits(money.currency)}
-    />
+    <Amount money={money} tokenCode={money.currency} precision={minorUnits(money.currency)} />
 );
 
 /**

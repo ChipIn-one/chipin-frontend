@@ -6,7 +6,6 @@ import { useParams } from 'react-router-dom';
 
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { SettlementActivityEvent } from 'entities/activity';
-import { legacyAmountFromMoney } from 'entities/balance';
 import { useSelfUser } from 'hooks/useSelfUser';
 
 import { Amount, LedgerScopeBadge } from 'basics';
@@ -57,11 +56,7 @@ const EventSettlement = ({ event, to }: Props) => {
                         {t('event.paidAmount', {
                             payer: isCurrentUserPayer ? t('event.you') : fromDisplayName,
                         })}{' '}
-                        <Amount
-                            value={legacyAmountFromMoney(amount)}
-                            tokenCode={amount.currency}
-                            type="summary"
-                        />
+                        <Amount money={amount} tokenCode={amount.currency} type="summary" />
                     </Text>
                     {isReversed ? (
                         <Text size="2" color={PROP_COLOR.neutral}>

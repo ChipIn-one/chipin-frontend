@@ -1,6 +1,8 @@
 import { render } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
+import { currencyCode, fromUnits } from 'shared/money';
+
 import { Amount } from './Amount';
 
 vi.mock('react-i18next', () => ({
@@ -47,4 +49,34 @@ test('preserves tiny-amount formatting without a custom prefix', () => {
     );
 
     expect(container.textContent).toBe('< 0.01 USD');
+});
+
+test('#1190 renders money with a custom prefix like the number path', () => {
+    const { container } = render(
+        <Amount
+            money={fromUnits(125_000n, currencyCode('USD'))}
+            tokenCode="USD"
+            symbol=""
+            precision={2}
+            type="summary"
+            customPrefix="~"
+        />,
+    );
+
+    expect(container.textContent).toBe('~12.5 USD');
+});
+
+test('#1190 shows 0.005 USD as 0.01 without the tiny-amount indicator', () => {
+    const { container } = render(
+        <Amount
+            money={fromUnits(50n, currencyCode('USD'))}
+            tokenCode="USD"
+            symbol=""
+            precision={2}
+            type="summary"
+            customPrefix="~"
+        />,
+    );
+
+    expect(container.textContent).toBe('~0.01 USD');
 });

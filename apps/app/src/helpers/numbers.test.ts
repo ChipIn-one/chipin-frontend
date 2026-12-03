@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest';
 
-import { getNumberData, MONEY_INPUT_PRECISION, parseAmountInput, roundHalfUp } from './numbers';
+import {
+    getNumberData,
+    MONEY_INPUT_PRECISION,
+    parseAmountInput,
+    roundHalfUp,
+    toDecimalText,
+} from './numbers';
 
 test('formats zero as a valid number', () => {
     expect(getNumberData({ value: 0, precision: 2 }).numberFormatted).toBe('0');
@@ -105,6 +111,66 @@ test('preserves trailing zeros in zero-aware formatting', () => {
 
 test('rounds integer mode to zero decimal places', () => {
     expect(getNumberData({ value: 12.9, isInteger: true }).numberFormatted).toBe('13');
+});
+
+test.each([
+    [0.5, 0, '1', false],
+    [0.4, 0, '1', true],
+    [0.005, 2, '0.01', false],
+    [0.0049, 2, '0.01', true],
+] as const)(
+    '#1190 marks %s at precision %s too small only when it rounds to zero',
+    (value, precision, expected, isValueTooSmall) => {
+        const numberData = getNumberData({ value, precision });
+
+        expect(numberData.numberFormatted).toBe(expected);
+        expect(numberData.isValueTooSmall).toBe(isValueTooSmall);
+    },
+);
+
+test('#1190 shortens 1234.5 at precision zero to 1.24K', () => {
+    expect(getNumberData({ value: 1234.5, precision: 0, isKMB: true }).numberFormatted).toBe(
+        '1.24K',
+    );
+});
+
+test('#1190 shortens with one tier bump instead of 1000.00K', () => {
+    expect(getNumberData({ value: 999_995, precision: 0, isKMB: true }).numberFormatted).toBe(
+        '1.00M',
+    );
+});
+
+test('#1190 formats float noise at automatic precision', () => {
+    expect(getNumberData({ value: 0.1 + 0.2 }).numberFormatted).toBe('0.3');
+});
+
+test.each([
+    [1.4210854715202004e-14, undefined, '0.0000001', true],
+    [1.4210854715202004e-14, 2, '0.01', true],
+    [-1.4210854715202004e-14, undefined, '0', false],
+    [1e21, 0, '1,000,000,000,000,000,000,000', false],
+] as const)(
+    '#1190 expands the exponent form %s at precision %s',
+    (value, precision, expected, isValueTooSmall) => {
+        const numberData = getNumberData({ value, precision });
+
+        expect(numberData.numberFormatted).toBe(expected);
+        expect(numberData.isValueTooSmall).toBe(isValueTooSmall);
+    },
+);
+
+test.each([
+    [1.4210854715202004e-14, '0.000000000000014210854715202004'],
+    [-1e-7, '-0.0000001'],
+    [1.5e-7, '0.00000015'],
+    [1e21, '1000000000000000000000'],
+    [1.5e21, '1500000000000000000000'],
+    [-0, '0'],
+    [12.5, '12.5'],
+    [Number.NaN, null],
+    [Number.POSITIVE_INFINITY, null],
+] as const)('#1190 turns %s into the decimal text %s', (value, expected) => {
+    expect(toDecimalText(value)).toBe(expected);
 });
 
 test.each([

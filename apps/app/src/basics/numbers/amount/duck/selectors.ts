@@ -1,4 +1,5 @@
-import { getNumberData } from 'helpers/numbers';
+import { toDecimalText } from 'helpers/numbers';
+import { abs, formatDecimalAmount, moneyLedgerText } from 'shared/money';
 
 import type { AmountTypes, GetAmountDataParams, GetAmountDataReturn } from './types';
 
@@ -10,9 +11,28 @@ export const getAmountTypesBool = (type: AmountTypes) => ({
     isFull: type === 'full',
 });
 
+const getDecimalText = ({
+    value = 0,
+    money,
+    isAbsolute,
+}: Pick<GetAmountDataParams, 'value' | 'money' | 'isAbsolute'>): string => {
+    if (money) {
+        return moneyLedgerText(isAbsolute ? abs(money) : money);
+    }
+
+    const text = toDecimalText(isAbsolute ? Math.abs(value) : value);
+
+    if (text === null) {
+        throw new RangeError(`Cannot display the amount ${String(value)}`);
+    }
+
+    return text;
+};
+
 // For equivalent or summary use, symbol params is required
 export const getAmountData = ({
     value = 0,
+    money,
     type = 'default',
     isAbsolute = true,
     tokenCode,
@@ -21,7 +41,18 @@ export const getAmountData = ({
     customPrefixTooSmall,
 }: GetAmountDataParams): GetAmountDataReturn => {
     const { isDefault, isInteger, isSummary, isInteractive, isFull } = getAmountTypesBool(type);
-    const displayValue = isAbsolute ? Math.abs(value) : value;
+    const decimalText = getDecimalText({ value, money, isAbsolute });
+    const numberData = formatDecimalAmount(decimalText, {
+        precision,
+        isKMB: isSummary || isFull,
+        isExternal: isSummary,
+        isInteger,
+        isInteractive,
+    });
+
+    if (!numberData) {
+        throw new RangeError(`Cannot display the amount ${decimalText}`);
+    }
 
     const {
         numberFormatted,
@@ -30,14 +61,7 @@ export const getAmountData = ({
         zerosPart,
         minPrecisionAmount,
         isValueTooSmall,
-    } = getNumberData({
-        value: displayValue,
-        precision,
-        isKMB: isSummary || isFull,
-        isExternal: isSummary,
-        isInteger,
-        isInteractive,
-    });
+    } = numberData;
 
     const isSymbolHidden = tokenCode || isDefault || isInteger || isInteractive || isFull;
     const prefixLess = isValueTooSmall ? '< ' : customPrefixTooSmall || '';
@@ -52,7 +76,8 @@ export const getAmountData = ({
         amountFormatted,
         amountPart: numberPart,
         amountString: numberString,
-        bigAmount: value,
+        bigAmount: money ? undefined : value,
+        decimalText,
         postfix: tokenCode,
         prefix,
         prefixLess,

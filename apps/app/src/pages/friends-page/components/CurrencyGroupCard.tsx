@@ -2,7 +2,7 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
-import { balanceDirection, legacyAmountFromMoney } from 'entities/balance';
+import { balanceDirection } from 'entities/balance';
 import type { FriendCurrencyGroup } from 'entities/users';
 
 import { List, ListSection, SectionHeader } from 'basics/list';
@@ -40,11 +40,7 @@ const CurrencyGroupCard = ({ currency, net, friends }: FriendCurrencyGroup) => {
                 total={
                     // The exact total, as the friend rows show theirs (2 decimals, no K/M).
                     <Text as="span" weight="medium" color={color}>
-                        <Amount
-                            value={legacyAmountFromMoney(net)}
-                            tokenCode={currency}
-                            precision={2}
-                        />
+                        <Amount money={net} tokenCode={currency} precision={2} />
                     </Text>
                 }
             />
