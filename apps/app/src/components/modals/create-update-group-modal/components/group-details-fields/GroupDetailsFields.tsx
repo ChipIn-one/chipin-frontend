@@ -17,6 +17,8 @@ interface Props {
     isDescriptionCollapsible?: boolean;
     isSaving: boolean;
     name: string;
+    /** The name hint; defaults to the generic one (a picked group type sets its own, #1067). */
+    namePlaceholder?: string;
     onDescriptionChange: (description: string) => void;
     onNameChange: (name: string) => void;
 }
@@ -27,6 +29,7 @@ const GroupDetailsFields = ({
     isDescriptionCollapsible = false,
     isSaving,
     name,
+    namePlaceholder,
     onDescriptionChange,
     onNameChange,
 }: Props) => {
@@ -44,7 +47,7 @@ const GroupDetailsFields = ({
                 // The native maxLength stops typing past the limit, so the failing check a user
                 // can reach is the empty name; it shows after blur (#1025).
                 error={name.trim() ? undefined : t('modal.fields.nameRequired')}
-                placeholder={t('modal.fields.namePlaceholder')}
+                placeholder={namePlaceholder ?? t('modal.fields.namePlaceholder')}
                 disabled={isSaving}
                 onChange={event => onNameChange(event.target.value)}
             />

@@ -55,6 +55,7 @@ const group = {
     updatedAt: 1,
     coverUrl: 'https://cdn.example.com/group-cover.webp',
     simplifyDebts: true,
+    type: 'OTHER',
     role: 'OWNER',
     status: 'ACTIVE',
     lastUsedCurrency: null,

@@ -69,6 +69,11 @@ export interface ApiGroupResponse {
     createdAt: number;
     updatedAt: number;
     coverUrl: string | null;
+    /**
+     * Group type (`GroupResponse`, GRP-006). Optional here as the legacy fixtures predate it; a
+     * missing or unknown value is read as OTHER by `toGroup`.
+     */
+    type?: 'TRIP' | 'FLATMATES' | 'COUPLE' | 'EVENT' | 'TEAMS' | 'OTHER';
     simplifyDebts: boolean;
     role: 'OWNER' | 'MEMBER';
     status: 'ACTIVE';
