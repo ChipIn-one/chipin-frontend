@@ -168,8 +168,8 @@ test.describe('OVL system Back on overlays', () => {
         await page.goto('about:blank');
         await openGroupWithGroupsList(page, groupId);
 
-        // One member: the next step with its Edit or leave group disclosure, on every layout.
-        await visibleOne(page.getByRole('button', { name: 'Edit or leave group' })).click();
+        // One member: the waiting state (#1180) with its Group settings row (a Sheet), on every layout.
+        await visibleOne(page.getByRole('button', { name: 'Group settings' })).click();
         await visibleOne(page.getByRole('button', { name: 'Remove group', exact: true })).click();
         const confirm = page.getByRole('alertdialog', { name: 'Delete group' });
         await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -177,7 +177,7 @@ test.describe('OVL system Back on overlays', () => {
         await expect(page).toHaveURL(/\/dashboard$/);
         await expect(page).toHaveTitle('ChipIn — Dashboard');
         await expect(confirm).toBeHidden();
-        await expect(page.getByRole('button', { name: 'Edit or leave group' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Group settings' })).toHaveCount(0);
 
         await page.goBack();
         // Not the deleted group: the entry before it.

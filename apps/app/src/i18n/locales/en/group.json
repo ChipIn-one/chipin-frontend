@@ -5,11 +5,12 @@
         "descriptionCreate": "Create a group to track and split shared expenses.",
         "descriptionEdit": "Update this group's name or description.",
         "fields": {
-            "namePlaceholder": "e.g. Barcelona Trip, Apartment...",
+            "namePlaceholder": "e.g. Lisbon trip",
             "addDescription": "Add description",
             "nameRequired": "Enter a group name.",
             "descriptionOptional": "(optional)",
-            "descriptionPlaceholder": "Add a note about this group..."
+            "descriptionPlaceholder": "Add a note about this group...",
+            "nameHint": "Everyone in the group sees this"
         },
         "type": {
             "label": "What's it for?",
@@ -27,7 +28,9 @@
         "cover": {
             "label": "Group cover",
             "previewLabel": "Group cover preview",
-            "retry": "Retry cover upload"
+            "retry": "Retry cover upload",
+            "add": "Add a cover (optional)",
+            "addDescription": "Default cover until you add one"
         },
         "friends": {
             "label": "Add friends",
@@ -369,7 +372,8 @@
         "balanceLabel": "In {{name}}",
         "balanceRegion": "Your balance in {{name}}",
         "moreActions": "More group actions",
-        "balanceRail": "Group balances"
+        "balanceRail": "Group balances",
+        "meta": "{{members}} · {{type}}"
     },
     "leaveModal": {
         "confirm": "Are you sure you want to leave this group?",
@@ -398,13 +402,8 @@
         "sessionLoadError": "We couldn't load your account. Try again."
     },
     "solo": {
-        "eyebrow": "Next step",
-        "title": "Invite someone to start splitting",
-        "description": "Splitting needs at least two people. Joining takes one tap.",
-        "note": "We'll let you know when someone joins.",
         "invite": "Invite people",
-        "onlyMember": "You're the only member",
-        "editOrLeave": "Edit or leave group"
+        "onlyMember": "You're the only member"
     },
     "inviteSheet": {
         "title": "Invite to {{groupName}}",
@@ -418,7 +417,25 @@
         "qrAria": "QR code for the invite link",
         "qrCaption": "Scan with a phone camera to join",
         "trust": "Share the link only with people you trust.",
-        "email": "Share via email"
+        "email": "Share via email",
+        "shareLink": "Share invite link",
+        "skip": "Skip for now",
+        "copyLink": "Copy invite link"
+    },
+    "getStarted": {
+        "waiting": "Link shared, waiting for someone to join",
+        "needsTwo": "Splitting needs at least two people",
+        "note": "We'll let you know when someone joins.",
+        "settings": "Group settings",
+        "joinedTitle": "{{name}} joined {{groupName}}",
+        "joinedBody": "You can split costs now.",
+        "joinedStep": "{{name}} joined",
+        "splitWithEveryone": "Split it with everyone in the group",
+        "addFirst": "Add the first expense",
+        "doneTitle": "You're all set",
+        "doneBody": "{{name}} sees the expense. Balances update as you add more.",
+        "doneBodyAll": "Everyone in the group sees the expense. Balances update as you add more.",
+        "done": "Done"
     },
     "friendPicker": {
         "frequent": "Frequent",

@@ -5,6 +5,7 @@ import type { Group } from 'entities/groups';
 
 import { GroupCoverMedia } from './GroupCoverMedia';
 import type { GroupCover } from './useGroupCover';
+import { useGroupMeta } from './useGroupMeta';
 
 import styles from './GroupCoverSection.module.css';
 
@@ -23,6 +24,8 @@ interface Props {
  */
 const GroupCoverSection = ({ group, cover }: Props) => {
     const { t } = useTranslation(['group', 'dashboard']);
+    // #1180: "N members · Type" (the count alone for OTHER).
+    const meta = useGroupMeta(group);
 
     return (
         <>
@@ -43,11 +46,7 @@ const GroupCoverSection = ({ group, cover }: Props) => {
                         <p className={styles.description}>{group.description}</p>
                     ) : null}
                     <Skeleton loading={!group}>
-                        <p className={styles.members}>
-                            {t('dashboard:groupsCard.members', {
-                                count: group?.members.length ?? 0,
-                            })}
-                        </p>
+                        <p className={styles.members}>{meta}</p>
                     </Skeleton>
                 </div>
             </div>

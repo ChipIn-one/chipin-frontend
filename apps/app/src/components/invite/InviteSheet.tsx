@@ -19,7 +19,7 @@ import type { UseInviteResult } from 'hooks/pwaHooks';
 import { Button } from 'basics/buttons';
 import { Field, FIELD_INPUT_CLASS, FieldBox } from 'basics/field';
 import { List, ListRow } from 'basics/list';
-import { Sheet } from 'basics/overlays';
+import { Sheet, StickyActionBar } from 'basics/overlays';
 import { OfflineQRCode } from 'components/OfflineQRCode';
 
 import styles from './InviteSheet.module.css';
@@ -31,6 +31,11 @@ interface InviteSheetProps {
     title: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    /**
+     * #1180 (Q1 A): the sheet a new group opens with. Set: "Skip for now" closes it; on a phone
+     * Share invite link moves from its row to the bar's one primary.
+     */
+    onSkip?: () => void;
 }
 
 /** The 40 neutral icon tile of an invite row. */
@@ -64,7 +69,7 @@ const buildMailto = ({ inviteLink, shareContent }: UseInviteResult): string => {
  * Flutter showModalBottomSheet; Dialog = M3 basic dialog / iOS form sheet / Flutter showDialog;
  * Share = Android Sharesheet (`navigator.share`) / UIActivityViewController / share_plus.
  */
-const InviteSheet = ({ invite, title, open, onOpenChange }: InviteSheetProps) => {
+const InviteSheet = ({ invite, title, open, onOpenChange, onSkip }: InviteSheetProps) => {
     const { t } = useTranslation('group');
     const isPhone = useIsMobile();
     const qrId = useId();
@@ -89,8 +94,36 @@ const InviteSheet = ({ invite, title, open, onOpenChange }: InviteSheetProps) =>
         onOpenChange(next);
     };
 
+    const isSkippable = onSkip !== undefined;
+    const skipButton = isSkippable ? (
+        <Button variant="tertiary" onClick={onSkip}>
+            {t('inviteSheet.skip')}
+        </Button>
+    ) : null;
+
     return (
-        <Sheet title={title} size="form" open={open} onOpenChange={onSheetOpenChange}>
+        <Sheet
+            title={title}
+            size="form"
+            open={open}
+            onOpenChange={onSheetOpenChange}
+            footer={
+                isPhone && isSkippable ? (
+                    <StickyActionBar
+                        primary={
+                            <Button
+                                variant="primary"
+                                leadingIcon={<Share2Icon aria-hidden />}
+                                onClick={() => void onShareRow()}
+                            >
+                                {t('inviteSheet.shareLink')}
+                            </Button>
+                        }
+                        tertiary={skipButton}
+                    />
+                ) : undefined
+            }
+        >
             {isPhone ? (
                 <div className={styles.phone}>
                     <List dividerInset="leading" className={styles.list}>
@@ -109,14 +142,16 @@ const InviteSheet = ({ invite, title, open, onOpenChange }: InviteSheetProps) =>
                                 </Button>
                             }
                         />
-                        <ListRow
-                            as="button"
-                            leading={<RowTile icon={<Share2Icon size={20} />} />}
-                            title={t('inviteSheet.share')}
-                            titleWeight="regular"
-                            trailing={<ChevronRightIcon size={16} aria-hidden />}
-                            onClick={() => void onShareRow()}
-                        />
+                        {isSkippable ? null : (
+                            <ListRow
+                                as="button"
+                                leading={<RowTile icon={<Share2Icon size={20} />} />}
+                                title={t('inviteSheet.share')}
+                                titleWeight="regular"
+                                trailing={<ChevronRightIcon size={16} aria-hidden />}
+                                onClick={() => void onShareRow()}
+                            />
+                        )}
                         <ListRow
                             as="button"
                             leading={<RowTile icon={<QrCodeIcon size={20} />} />}
@@ -185,6 +220,7 @@ const InviteSheet = ({ invite, title, open, onOpenChange }: InviteSheetProps) =>
                         {qrCode}
                         <span className={styles.caption}>{qr.caption}</span>
                     </div>
+                    {skipButton ? <div className={styles.skip}>{skipButton}</div> : null}
                 </div>
             )}
             <VisuallyHidden>

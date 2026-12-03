@@ -1,10 +1,13 @@
 import { useEffect, useId, useState } from 'react';
-import { Flex } from '@radix-ui/themes';
+import { PROP_COLOR } from '@chipin/tokens/theme';
+import { Avatar, Flex } from '@radix-ui/themes';
+import { ChevronDownIcon, ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
 import type { Group, GroupType, GroupUser } from 'entities/groups';
 import { DEFAULT_GROUP_TYPE, rejectedMemberIds } from 'entities/groups';
+import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
 import {
@@ -17,6 +20,7 @@ import { useKnownUsers } from 'hooks/useKnownUsers';
 
 import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
+import { List, ListRow } from 'basics/list';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 import { FriendPicker, friendShortName, joinFriendNames } from 'components/friend-picker';
 import { defaultGroupCover, GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
@@ -60,6 +64,9 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const [memberIds, setMemberIds] = useState<readonly string[]>(NO_IDS);
     const [refusedIds, setRefusedIds] = useState<readonly string[]>(NO_IDS);
     const [refusedNames, setRefusedNames] = useState<string[]>();
+    // #1180: the cover is an optional row that opens today's cover picker in place.
+    const [isCoverOpen, setIsCoverOpen] = useState(false);
+    const coverFieldId = useId();
     const isGroupCreated = Boolean(createdGroupForRetry);
     const {
         coverPreviewUrl,
@@ -117,15 +124,20 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
             .map(member => memberShortName(member.user));
 
         onClose();
-        toast.success(
-            addedNames.length > 0
-                ? t('toasts:group.createdWithFriends', {
-                      names: joinNames(addedNames),
-                      count: addedNames.length,
-                  })
-                : t('toasts:group.created', { name: savedGroup.name }),
-        );
-        navigate(`${ROUTES.GROUP}/${savedGroup.id}`);
+        if (addedNames.length > 0) {
+            // GRP-007, #1101 board 4 a: friends were added, so no InviteSheet; a toast names them.
+            toast.success(
+                t('toasts:group.createdWithFriends', {
+                    names: joinNames(addedNames),
+                    count: addedNames.length,
+                }),
+            );
+            navigate(`${ROUTES.GROUP}/${savedGroup.id}`);
+            return;
+        }
+        // #1180 Q1 A: the new group opens with its InviteSheet on top, without a "Group created"
+        // toast (board d).
+        navigate(`${ROUTES.GROUP}/${savedGroup.id}`, { state: NEW_GROUP_NAV_STATE });
     };
 
     // GRP-003: the whole create was refused for these ids; the form and the other picks stay.
@@ -185,12 +197,15 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         ? t('modal.cover.retry')
         : t('common:buttons.close');
     const primaryLabel = isGroupCreated ? createdPrimaryLabel : t('common:buttons.createGroup');
+    // A picked file or a failed upload keeps the picker shown.
+    const isCoverShown =
+        isCoverOpen || selectedCoverFile !== undefined || uploadError !== undefined;
 
     return (
         <>
             <OverlayScroll>
-                {/* Board 2 b: the type chips, then the name, then the cover (#1067); #1101 board
-                    1 a: Add friends after them, board 3 a: a refusal banner above the form. */}
+                {/* #1180 board c: the type chips, the name with its helper, the optional cover row;
+                    #1101 board 1 a: Add friends after them, board 3 a: a refusal banner above. */}
                 <Flex direction="column" gap="4">
                     {refusedNames === undefined ? null : (
                         <Banner
@@ -220,6 +235,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         isDescriptionCollapsible
                         isSaving={isSaving || isGroupCreated}
                         name={inputName}
+                        nameHint={t('modal.fields.nameHint')}
                         // The picked type's hint; the typed name is never changed by a pick.
                         namePlaceholder={
                             groupType === undefined
@@ -230,22 +246,57 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         onNameChange={setInputName}
                     />
 
-                    <GroupCoverField
-                        coverUrl={coverPreviewUrl ?? defaultCoverUrl}
-                        isSaving={isSaving}
-                        isUploadingCover={isUploadingCover}
-                        uploadProgress={uploadProgress}
-                        uploadError={uploadError}
-                        onRetryUpload={onClickSave}
-                        onFileSelect={selectCoverFile}
-                        // Only a picked file can be dropped (a default cover is not one); once the
-                        // group exists its cover is retried or replaced: nothing to remove.
-                        onRemove={
-                            isGroupCreated || selectedCoverFile === undefined
-                                ? undefined
-                                : clearCoverFile
-                        }
-                    />
+                    <List className={styles.list}>
+                        <ListRow
+                            as="button"
+                            height="double"
+                            leading={
+                                <Avatar
+                                    size="3"
+                                    radius="medium"
+                                    variant="soft"
+                                    color={PROP_COLOR.neutral}
+                                    fallback={<ImageIcon size={20} aria-hidden />}
+                                />
+                            }
+                            title={t('modal.cover.add')}
+                            titleWeight="regular"
+                            description={t('modal.cover.addDescription')}
+                            trailing={
+                                <ChevronDownIcon
+                                    size={16}
+                                    aria-hidden
+                                    className={styles.chevron}
+                                    data-open={isCoverShown}
+                                />
+                            }
+                            aria-expanded={isCoverShown}
+                            aria-controls={coverFieldId}
+                            disabled={isSaving}
+                            onClick={() => setIsCoverOpen(open => !open)}
+                        />
+                    </List>
+
+                    <div id={coverFieldId} hidden={!isCoverShown}>
+                        {isCoverShown ? (
+                            <GroupCoverField
+                                coverUrl={coverPreviewUrl ?? defaultCoverUrl}
+                                isSaving={isSaving}
+                                isUploadingCover={isUploadingCover}
+                                uploadProgress={uploadProgress}
+                                uploadError={uploadError}
+                                onRetryUpload={onClickSave}
+                                onFileSelect={selectCoverFile}
+                                // Only a picked file can be dropped (a default cover is not one); once the
+                                // group exists its cover is retried or replaced: nothing to remove.
+                                onRemove={
+                                    isGroupCreated || selectedCoverFile === undefined
+                                        ? undefined
+                                        : clearCoverFile
+                                }
+                            />
+                        ) : null}
+                    </div>
 
                     <section className={styles.friends} aria-labelledby={friendsLabelId}>
                         <p id={friendsLabelId} className={styles.friendsLabel}>

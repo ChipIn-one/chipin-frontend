@@ -310,8 +310,10 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'group.solo': recipe(context => openGroupWithGroupsList(context.page, groupId(context))),
     'group.empty': recipe(async context => {
         await openGroupWithGroupsList(context.page, groupId(context));
+        // #1180: the pinned Add the first expense on a phone (the FAB hides), the header Add
+        // expense from `sm`.
         await expect(
-            visibleOne(context.page.getByRole('button', { name: 'Add expense', exact: true })),
+            visibleOne(context.page.getByRole('button', { name: /^Add (the first )?expense$/ })),
         ).toBeVisible();
     }),
     'group.loading': holdsRead(),

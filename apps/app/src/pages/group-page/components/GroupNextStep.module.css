@@ -1,10 +1,49 @@
-/* DSH-017: the Edit or leave group disclosure (#1160) under the one-member group's OnboardingCard (#1016). */
-.chevron {
-    width: var(--cp-icon-sm);
-    height: var(--cp-icon-sm);
-    transition: transform var(--cp-duration-fast) var(--cp-easing-standard);
+/*
+ * DSH-017 waiting state (#1180, o1180-Phone e, o1180-Desktop b). Roles and type only. The guide,
+ * the note and the Group settings row; on a phone and tablet the one primary is pinned 16 above
+ * the tab bar (over the safe area), as the Home welcome's.
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    min-height: 100%;
 }
 
-.chevron[data-open='true'] {
-    transform: rotate(180deg);
+.main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+}
+
+.note {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    margin: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+}
+
+.note > svg {
+    flex: none;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+@media (max-width: 1023px) {
+    .bar {
+        position: sticky;
+        bottom: calc(var(--cp-bar-height) + env(safe-area-inset-bottom));
+        z-index: var(--cp-z-raised);
+        margin-top: auto;
+        padding: var(--cp-space-3) 0 var(--cp-space-4);
+        background: var(--cp-surface-page);
+    }
+}
+
+/* The Group settings row's list. */
+.list.list {
+    /* #1180 owner decision: a 1px ring on this PR's onboarding surfaces only. */
+    box-shadow: 0 0 0 1px var(--cp-border-default);
 }

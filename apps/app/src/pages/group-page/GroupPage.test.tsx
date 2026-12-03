@@ -1,8 +1,8 @@
+import { type ReactNode, useState } from 'react';
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import type { ReactNode } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
@@ -11,8 +11,11 @@ import { ACTIVITY_ACTIONS } from 'constants/activity';
 import { type GroupActivityData, groupsKeys, joinGroupMutationOptions } from 'entities/groups';
 import { getAuthSessionVersion } from 'helpers/authSession';
 import { clearLocalUserIdentity, resetTabUserId, saveLocalUser } from 'helpers/localStorage';
+import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
 import { useAuthStore } from 'store/authStore';
+import { useCreatedExpenseStore } from 'store/createdExpenseStore';
+import { useExpenseModalStore } from 'store/expenseModalStore';
 import { useUiPrefsStore } from 'store/ui-prefs';
 import { domainPreview, legacyPreview } from 'test/activityFixtures';
 import { getOrThrow } from 'test/getOrThrow';
@@ -40,6 +43,24 @@ vi.mock('hooks/common', () => ({
     useIsDesktop: () => viewport.isDesktop,
     useIsMobile: () => false,
 }));
+
+const SKIP_LABEL = 'skip';
+
+/** The InviteSheet stand-in: it records the page entry's state at the moment it first opened. */
+const MockInviteSheet = ({ onSkip }: { onSkip?: () => void }) => {
+    const location = useLocation();
+    const [entryState] = useState(() => JSON.stringify(location.state ?? null));
+
+    return (
+        <div role="dialog" aria-label="invite-sheet" data-entry-state={entryState}>
+            {onSkip ? (
+                <button type="button" onClick={onSkip}>
+                    {SKIP_LABEL}
+                </button>
+            ) : null}
+        </div>
+    );
+};
 
 const routeParams = vi.hoisted((): { groupId?: string } => ({ groupId: 'group-1' }));
 
@@ -111,6 +132,16 @@ vi.mock('./components', async () => ({
             data-desktop={String(Boolean(isDesktop))}
         />
     ),
+    GroupFirstExpense: ({ joinedMember }: { joinedMember: { displayName: string } | null }) => (
+        <div data-testid="group-first-expense" data-joined={joinedMember?.displayName ?? ''} />
+    ),
+    GroupFirstExpenseBar: () => <div data-testid="group-first-expense-bar" />,
+    // #1180: the page's one InviteSheet (the cover's Invite people, the waiting state, and with
+    // Skip for now right after Create group).
+    GroupInviteSheet: ({ open, onSkip }: { open: boolean; onSkip?: () => void }) =>
+        open ? <MockInviteSheet onSkip={onSkip} /> : null,
+    GroupDoneSheet: ({ open, memberName }: { open: boolean; memberName: string | null }) =>
+        open ? <div role="dialog" aria-label="done-sheet" data-member={memberName ?? ''} /> : null,
     GroupNextStep: ({ group }: { group: Group }) => (
         <div data-testid="group-next-step" data-name={group.name} />
     ),
@@ -232,9 +263,9 @@ const SETTINGS = {
     sex: 'male',
 } as const;
 
-const renderPage = () =>
+const renderPage = (initialEntries?: { pathname: string; state?: unknown }[]) =>
     render(
-        <MemoryRouter>
+        <MemoryRouter initialEntries={initialEntries}>
             <GroupPage />
         </MemoryRouter>,
     );
@@ -255,6 +286,8 @@ beforeEach(() => {
     routeParams.groupId = 'group-1';
     useAuthStore.setState({ status: 'authenticated' });
     useUiPrefsStore.getState().resetUiPrefs();
+    useExpenseModalStore.setState({ isOpened: false });
+    useCreatedExpenseStore.getState().reset();
     seedGroupsList([group]);
 });
 
@@ -868,4 +901,213 @@ test('GRP-018 from sm the group tabs stick under the compact bar; other pages ke
     expect(pageFromSm).toContain(
         '--_tabs-sticky-top: calc(var(--cp-bar-height) + env(safe-area-inset-top))',
     );
+});
+
+// #1180: the Get started guide inside the group, the new group's InviteSheet and the Done sheet.
+const seedFirstExpense = (): void => {
+    getDefaultTestQueryClient().setQueryData<GroupActivityData>(groupsKeys.activity(group.id), {
+        pages: [{ items: [domainPreview('p1')], nextCursor: null }],
+        pageParams: [null],
+    });
+};
+
+test('#1180 Q1 A: a group opened from Create group shows the InviteSheet once; Skip for now closes it', async () => {
+    seedGroupsList([soloGroup]);
+    seedDetail(soloGroup);
+
+    renderPage([{ pathname: '/group/group-1', state: NEW_GROUP_NAV_STATE }]);
+
+    const sheet = await screen.findByRole('dialog', { name: 'invite-sheet' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'skip' }));
+
+    await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: 'invite-sheet' })).toBeNull();
+    });
+    // The waiting state stays under it.
+    expect(screen.getByTestId('group-next-step')).toBeTruthy();
+});
+
+test('#1180 the InviteSheet opens only after the new-group state left the page entry (reload then Back cannot reopen it)', async () => {
+    seedGroupsList([soloGroup]);
+    seedDetail(soloGroup);
+
+    renderPage([{ pathname: '/group/group-1', state: NEW_GROUP_NAV_STATE }]);
+
+    const sheet = await screen.findByRole('dialog', { name: 'invite-sheet' });
+    // The mocked sheet records the entry's state at the moment it first opened.
+    expect(sheet.dataset.entryState).toBe('null');
+});
+
+test('#1180 a group opened any other way shows no InviteSheet', () => {
+    seedGroupsList([soloGroup]);
+    seedDetail(soloGroup);
+
+    renderPage([{ pathname: '/group/group-1' }]);
+
+    expect(screen.queryByRole('dialog', { name: 'invite-sheet' })).toBeNull();
+});
+
+test('#1180 someone joined: two members and no expense show the joined block, the pinned primary and the tabs', () => {
+    seedDetail(group);
+
+    renderPage();
+
+    const block = screen.getByTestId('group-first-expense');
+    // The user owns the group: Bob joined (never the creator).
+    expect(block.dataset.joined).toBe('Bob');
+    expect(screen.getByTestId('group-tabs')).toBeTruthy();
+    expect(
+        block.compareDocumentPosition(screen.getByTestId('group-tabs')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+});
+
+test('#1180 an invitee of a two-member group without an expense sees no "joined" banner', () => {
+    const asInvitee = { ...group, role: 'MEMBER' } satisfies Group;
+    seedGroupsList([asInvitee]);
+    seedDetail(asInvitee);
+
+    renderPage();
+
+    expect(screen.getByTestId('group-first-expense').dataset.joined).toBe('');
+});
+
+test('#1180 a group with an expense shows no guide and no Done sheet on arrival', () => {
+    seedDetail(detail);
+
+    renderPage();
+
+    expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    expect(screen.queryByTestId('group-next-step')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+});
+
+test("#1180 done: the user's own saved first expense opens the Done sheet and the guide goes", async () => {
+    seedDetail(group);
+
+    renderPage();
+    expect(screen.getByTestId('group-first-expense')).toBeTruthy();
+
+    act(() => {
+        useCreatedExpenseStore.getState().recordCreated(group.id);
+        seedFirstExpense();
+    });
+
+    expect(await screen.findByRole('dialog', { name: 'done-sheet' })).toBeTruthy();
+    expect(screen.queryByTestId('group-first-expense')).toBeNull();
+});
+
+test('#1180 the editor opened and cancelled, then the first expense arrives on refetch: no Done sheet', async () => {
+    seedDetail(group);
+
+    renderPage();
+    act(() => {
+        useExpenseModalStore.getState().open();
+    });
+    act(() => {
+        useExpenseModalStore.getState().reset();
+    });
+
+    act(() => {
+        seedFirstExpense();
+    });
+
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+});
+
+test("#1180 an expense saved to another group does not open this group's Done sheet", async () => {
+    seedDetail(group);
+
+    renderPage();
+    act(() => {
+        useCreatedExpenseStore.getState().recordCreated('another-group');
+        seedFirstExpense();
+    });
+
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+});
+
+test("#1180 an earlier create for this group, a remount with the guide, then another member's first expense: no Done sheet", async () => {
+    // Recorded before this visit (another visit of the page): it is the baseline, not a new create.
+    useCreatedExpenseStore.getState().recordCreated(group.id);
+    seedDetail(group);
+
+    renderPage();
+    expect(screen.getByTestId('group-first-expense')).toBeTruthy();
+
+    act(() => {
+        seedFirstExpense();
+    });
+
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+});
+
+test("#1180 another member's first expense disarms the Done sheet: the user's later expense opens none", async () => {
+    seedDetail(group);
+
+    renderPage();
+    act(() => {
+        seedFirstExpense();
+    });
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+
+    act(() => {
+        useCreatedExpenseStore.getState().recordCreated(group.id);
+        getDefaultTestQueryClient().setQueryData<GroupActivityData>(groupsKeys.activity(group.id), {
+            pages: [{ items: [domainPreview('p2'), domainPreview('p1')], nextCursor: null }],
+            pageParams: [null],
+        });
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+});
+
+test("#1180 the history arriving while the user's create is in flight waits for it: Done after it is saved", async () => {
+    seedDetail(group);
+
+    renderPage();
+    act(() => {
+        useCreatedExpenseStore.getState().startCreate(group.id);
+        seedFirstExpense();
+    });
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+
+    act(() => {
+        useCreatedExpenseStore.getState().recordCreated(group.id);
+    });
+
+    expect(await screen.findByRole('dialog', { name: 'done-sheet' })).toBeTruthy();
+});
+
+test("#1180 the cover's Invite people opens the page's one InviteSheet, without Skip for now", () => {
+    seedDetail(detail);
+
+    renderPage();
+
+    fireEvent.click(
+        within(
+            screen
+                .getByRole('link', { name: 'buttons.back' })
+                .closest<HTMLElement>('[data-variant="on-cover"]') ?? document.body,
+        ).getByRole('button', { name: 'common:buttons.invitePeople' }),
+    );
+
+    const sheets = screen.getAllByRole('dialog', { name: 'invite-sheet' });
+    expect(sheets).toHaveLength(1);
+    expect(within(getOrThrow(sheets, 0)).queryByRole('button', { name: SKIP_LABEL })).toBeNull();
 });

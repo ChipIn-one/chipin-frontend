@@ -6,6 +6,7 @@ import { useLocation } from 'react-router-dom';
 
 import { useAddExpenseAvailability } from 'hooks/useAddExpenseAvailability';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+import { selectHasPinnedPrimary, usePinnedPrimaryStore } from 'store/pinnedPrimaryStore';
 
 import { Button, Fab } from 'basics/buttons';
 
@@ -50,6 +51,8 @@ const AddExpenseButton = ({ type = 'desktop' }: Props) => {
     const location = useLocation();
     const { isVisible } = useAddExpenseAvailability(location.pathname);
     const openExpenseModal = useExpenseModalStore(state => state.open);
+    // #1180: a pinned page primary (Add the first expense, Share invite link) replaces the FAB.
+    const hasPinnedPrimary = usePinnedPrimaryStore(selectHasPinnedPrimary);
 
     if (!isVisible) {
         return null;
@@ -60,6 +63,10 @@ const AddExpenseButton = ({ type = 'desktop' }: Props) => {
     };
 
     if (type === 'mobile') {
+        if (hasPinnedPrimary) {
+            return null;
+        }
+
         return <AddExpenseFab label={t('buttons.addExpense')} onClick={onClickAddExpense} />;
     }
 

@@ -38,7 +38,8 @@ states, accessibility and i18n, example.
 - [SignInPanel](components/sign-in-panel.md) (with `SignInScene` and `AuthButtons`)
 - [OnboardingCard](components/onboarding-card.md) (dashboard, group, friends)
 - [DashboardOnboarding](components/dashboard-onboarding.md) (with `EmptyDashboardScene`)
-- [GroupNextStep](components/group-next-step.md) (page-local, with `EmptyGroupScene`)
+- [GetStartedGuide](components/get-started-guide.md) (with `getStartedProgress`)
+- [GroupNextStep](components/group-next-step.md) (page-local, the waiting state with `GroupInviteRail`)
 - [InviteSheet](components/invite-sheet.md) (with the page-local `GroupInviteSheet`)
 - [InAppBrowserNotice](components/in-app-browser-notice.md) (with `InAppBrowserActions`)
 - [EarlySupporterHero](components/early-supporter.md) (with `EarlySupporterTile`)
@@ -140,9 +141,10 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | Name                                                                                                | Import path                                                                      | Purpose                                                                                                                      |
 | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `BackendUnavailableGate`, `BackendUnavailablePage`                                                  | `components/backend-unavailable-page`                                            | Blocks the app with a full-screen notice while the backend is down                                                           |
-| `DashboardOnboarding`                                                                               | `components/dashboard-onboarding`                                                | Dashboard welcome: #763 scene, what ChipIn is, Create group ([card](components/dashboard-onboarding.md))                     |
+| `DashboardOnboarding`                                                                               | `components/dashboard-onboarding`                                                | Home welcome: art, title, Get started 0 of 3, Create group pinned ([card](components/dashboard-onboarding.md))               |
 | `DashboardSummary`                                                                                  | `components/dashboard-summary`                                                   | The total balance as a `BalanceSummaryCard` with per-currency details ([card](components/balance-summary-card.md))           |
 | `EmptyStatePreset`                                                                                  | `components/empty-state-preset`                                                  | The named empty states (variant, scene or icon, keys; at most one action) ([card](components/empty-state.md))                |
+| `GetStartedGuide`                                                                                   | `components/get-started-guide`                                                   | Get started stepper card, 3 steps and "N of 3" from groups, members, expenses ([card](components/get-started-guide.md))      |
 | `HomeTopBar`                                                                                        | `components/home-top-bar`                                                        | The Home large TopBar: mode switch (admin), developer menu below `md`, Add expense from `sm` ([card](components/top-bar.md)) |
 | `EarlySupporterHero`, `EarlySupporterTile`                                                          | `components/modals/early-supporter-promo-modal`                                  | The early supporter crown tile and hero of the promo and the Premium detail ([card](components/early-supporter.md))          |
 | `GlobalErrorBoundary`                                                                               | `components/global-error-boundary`                                               | Top-level crash fallback (renders without the app CSS)                                                                       |
@@ -185,7 +187,10 @@ props), `BaseModal` with `OverlayBody` and `OverlayFooter` (a `Dialog`; no calle
 
 - `useSignOutConfirm` (`components/sign-out-confirm`): sign-out with a confirm dialog when unsent
   operations would be lost.
-- `GroupNextStep` (`pages/group-page/components`, page-local): the one-member group's next step,
-  invite someone (DSH-017, [card](components/group-next-step.md)).
+- `GroupNextStep` (`pages/group-page/components`, page-local): the one-member group's waiting
+  state, the Get started guide at 1 of 3 and Share invite link (DSH-017, #1180,
+  [card](components/group-next-step.md)); with `GroupInviteRail` (desktop Invite people card),
+  `GroupFirstExpense` and `GroupFirstExpenseBar` (someone joined, 2 of 3) and `GroupDoneSheet`
+  (You're all set).
 
 Developer tools, not for product UI: `DevMenu` (shown to admins), `ThemeSwitcherDev` (`components/`).

@@ -17,3 +17,19 @@
     font: var(--cp-type-caption);
     color: var(--cp-text-secondary);
 }
+
+/* New group (#1180 board c): the optional cover row's disclosure chevron. */
+.chevron {
+    color: var(--cp-text-secondary);
+    transition: transform var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+.chevron[data-open='true'] {
+    transform: rotate(180deg);
+}
+
+/* The optional cover row's list. */
+.list.list {
+    /* #1180 owner decision: a 1px ring on this PR's onboarding surfaces only. */
+    box-shadow: 0 0 0 1px var(--cp-border-default);
+}

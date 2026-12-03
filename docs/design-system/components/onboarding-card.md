@@ -4,12 +4,16 @@
 
 ## Purpose
 
-One layout for the three first-run empties (ChipIn-one/chipin-frontend#1016; design: board
-e1016-Onboarding-Phone): the empty dashboard ([DashboardOnboarding](dashboard-onboarding.md),
-DSH-008, DSH-018), the one-member group ([GroupNextStep](group-next-step.md), DSH-017) and the
-friendless Friends page (`InviteOnboarding`, DSH-014, DSH-015). Art, an optional eyebrow, the
-title, the body, an optional tagline and note, then the primary action at full width and an
-optional tertiary under it.
+One layout for the first-run empties (ChipIn-one/chipin-frontend#1016; design: board
+e1016-Onboarding-Phone). Art, an optional eyebrow, the title, the body, an optional tagline and
+note, then the primary action at full width and an optional tertiary under it.
+
+Since #1180 only the `friends` surface is in use: the friendless Friends page
+(`InviteOnboarding`, DSH-014, DSH-015). The `dashboard` and `group` surfaces have no caller: the
+Home welcome ([DashboardOnboarding](dashboard-onboarding.md)) and the one-member group
+([GroupNextStep](group-next-step.md)) are now built on the
+[Get started guide](get-started-guide.md). Keep the two surfaces until a task removes them or
+gives them a new caller.
 
 ## When to use
 
@@ -60,17 +64,18 @@ and `OnboardingCard.module.css`.
 
 ## Example
 
+The friendless Friends page (`InviteOnboarding`):
+
 ```tsx
 <OnboardingCard
-    surface="group"
-    art={<EmptyGroupScene />}
-    eyebrow={t('solo.eyebrow')}
-    title={t('solo.title')}
-    body={t('solo.description')}
-    note={t('solo.note')}
+    surface="friends"
+    art={<InviteArt aria-hidden="true" focusable="false" />}
+    title={t('page.expenses.inviteTitle')}
+    titleAs="h3"
+    body={t('page.expenses.inviteDescription')}
     primaryAction={
-        <Button variant="primary" fullWidth leadingIcon={<Share2Icon />} onClick={onInvite}>
-            {t('solo.invite')}
+        <Button variant="primary" fullWidth onClick={onInvite}>
+            {t('page.expenses.inviteAction')}
         </Button>
     }
 />
