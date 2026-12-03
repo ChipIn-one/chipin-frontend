@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Text } from '@radix-ui/themes';
-import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
@@ -17,6 +16,7 @@ import { GroupCoverActions } from './GroupCoverActions';
 import { GroupCoverMedia } from './GroupCoverMedia';
 import { useCompactBarFocus } from './useCompactBarFocus';
 import type { GroupCover } from './useGroupCover';
+import { useGroupMeta } from './useGroupMeta';
 
 import styles from './GroupDesktopHeader.module.css';
 
@@ -28,6 +28,8 @@ interface Props {
     isOneMember?: boolean;
     /** From `lg` (#1098): no back link, the sidebar is the way home (#1146). */
     isDesktop?: boolean;
+    /** #1180: Invite people opens the page's one InviteSheet. */
+    onInvite?: () => void;
 }
 
 /**
@@ -38,8 +40,13 @@ interface Props {
  * (below `lg`), the name, More group actions, Settle up and Add expense. The children are the
  * column's own (a fragment), so the bar sticks through the whole page; hidden below `sm`.
  */
-const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = false }: Props) => {
-    const { t } = useTranslation(['dashboard']);
+const GroupDesktopHeader = ({
+    group,
+    cover,
+    isOneMember = false,
+    isDesktop = false,
+    onInvite,
+}: Props) => {
     const cardRef = useRef<HTMLDivElement>(null);
     const barRef = useRef<HTMLDivElement>(null);
     // Below `sm` the phone header and its TopBar are the page's; no second bar there.
@@ -50,6 +57,8 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
     const barFocus = useCompactBarFocus(barRef);
     const isBarShown = isCollapsed || barFocus.isHoldingFocus;
     const members = group.members.map(member => member.user);
+    // #1180: "N members · Type" (the count alone for OTHER).
+    const meta = useGroupMeta(group);
     const pageActions = (
         <>
             {isOneMember ? null : <SettleUpModal source="group" group={group} />}
@@ -94,7 +103,7 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
                 <div className={styles.cardControls}>
                     {isDesktop ? null : <BackLink to={ROUTES.DASHBOARD} variant="on-media" />}
                     <div className={styles.cardActions}>
-                        <GroupCoverActions group={group} />
+                        <GroupCoverActions group={group} onInvite={onInvite} />
                     </div>
                 </div>
                 <div className={styles.cardText}>
@@ -109,7 +118,7 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
                 <Flex align="center" gap="2" minWidth="0">
                     <AvatarStack people={members} max={4} />
                     <Text size="2" color={PROP_COLOR.neutral}>
-                        {t('dashboard:groupsCard.members', { count: members.length })}
+                        {meta}
                     </Text>
                 </Flex>
                 <Flex align="center" gap="2" flexShrink="0" wrap="wrap" justify="end">

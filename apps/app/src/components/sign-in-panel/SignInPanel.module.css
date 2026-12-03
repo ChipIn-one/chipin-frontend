@@ -17,11 +17,39 @@
     margin-bottom: var(--cp-space-2);
 }
 
-/* The tagline "Chip in, win-win" (decision 7A): accent text, semibold on the type scale. */
-.tagline {
-    margin: 0;
-    color: var(--cp-accent-text);
-    font: var(--cp-type-label);
+/* #1180 board a: the three steps in one wrapping line, a 20 numbered ring before each. */
+.steps {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--cp-space-2) var(--cp-space-3);
+    margin: var(--cp-space-3) 0 0;
+    padding: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+    list-style: none;
+}
+
+.step {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    white-space: nowrap;
+}
+
+.stepNumber {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--cp-space-5) - var(--cp-space-1));
+    height: calc(var(--cp-space-5) - var(--cp-space-1));
+    border-radius: var(--cp-radius-pill);
+    box-shadow: inset 0 0 0 1.5px var(--cp-border-strong);
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+    font-weight: var(--cp-font-weight-bold);
 }
 
 .notice {
