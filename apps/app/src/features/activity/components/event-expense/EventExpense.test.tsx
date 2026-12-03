@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
+import { type Money, moneyInputText } from 'shared/money';
 import { domainExpenseEvent } from 'test/activityFixtures';
 
 import { EventExpense } from './EventExpense';
@@ -19,12 +20,14 @@ vi.mock('basics', importOriginal =>
             tokenCode,
             type,
             value,
+            money,
         }: {
             className?: string;
             precision?: number;
             tokenCode?: string;
             type?: string;
-            value: number;
+            value?: number;
+            money?: Money;
         }) => (
             <span
                 data-testid="expense-amount"
@@ -32,7 +35,7 @@ vi.mock('basics', importOriginal =>
                 data-type={type}
                 className={className}
             >
-                {value} {tokenCode}
+                {money ? moneyInputText(money) : value} {tokenCode}
             </span>
         ),
         RelativeTime: () => <time data-testid="relative-time" />,

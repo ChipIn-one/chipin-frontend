@@ -2,7 +2,6 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { useTranslation } from 'react-i18next';
 
 import type { FriendUser } from 'api/chipin.types';
-import { legacyAmountFromMoney } from 'entities/balance';
 import { minorUnits, type Money } from 'shared/money';
 
 import { Amount } from 'basics';
@@ -45,7 +44,7 @@ const SettlementDebtSummary = ({ friend, summaryUser, isFriendPayer, amount, col
                         tone={color === PROP_COLOR.debtOwing ? 'owing' : 'owed'}
                         amount={
                             <Amount
-                                value={legacyAmountFromMoney(amount)}
+                                money={amount}
                                 tokenCode={amount.currency}
                                 precision={minorUnits(amount.currency)}
                                 type="summary"
