@@ -1,0 +1,47 @@
+/* The waiting group's Invite people rail card (#1180, o1180-Desktop b). Roles only. */
+.card.card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+    /* #1180 owner decision: a 1px ring on this PR's onboarding surfaces only. */
+    box-shadow: 0 0 0 1px var(--cp-border-default);
+}
+
+.title {
+    margin: 0;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-title-3);
+}
+
+/* The QR row sits flat inside the card (no second card surface or ring). */
+.list.list {
+    background: none;
+    box-shadow: none;
+}
+
+.chevron {
+    color: var(--cp-text-secondary);
+    transition: transform var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+.chevron[data-open='true'] {
+    transform: rotate(180deg);
+}
+
+.qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-2);
+    padding: var(--cp-space-3) 0;
+}
+
+.qr[hidden] {
+    display: none;
+}
+
+.caption {
+    margin: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+}

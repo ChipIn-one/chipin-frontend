@@ -25,6 +25,7 @@ import {
 import { currencyCode, fromUnits } from 'shared/money';
 import { onAccessTokenRefreshed, useAuthStore } from 'store/authStore';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
+import { useCreatedExpenseStore } from 'store/createdExpenseStore';
 import type { ExpenseModalEditInitialization, ExpenseModalSource } from 'store/expenseModalStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { fakeAccessToken } from 'test/fakeAccessToken';
@@ -260,6 +261,7 @@ const submit = (onClose: () => void = vi.fn()) => {
 };
 
 beforeEach(() => {
+    useCreatedExpenseStore.getState().reset();
     useExpenseModalStore.getState().reset();
     vi.clearAllMocks();
 });
@@ -353,6 +355,9 @@ test('creates an expense from a group page in that group', async () => {
         { type: 'EXPENSE', groupId: 'group-1', expense: createdExpense },
     ]);
     expect(toast.success).toHaveBeenCalledWith('Expense added successfully!');
+    // #1180: the saved create names its group for that group page's Done sheet.
+    expect(useCreatedExpenseStore.getState().lastCreated?.groupId).toBe('group-1');
+    expect(useCreatedExpenseStore.getState().pendingGroupId).toBeNull();
 });
 
 test('creates an expense with a friend from the friends page: no group in the request', async () => {
@@ -368,6 +373,9 @@ test('creates an expense with a friend from the friends page: no group in the re
     });
     expect(sent.map(({ body }) => body)).toEqual([{ type: 'EXPENSE', expense: createdExpense }]);
     expect(toast.success).toHaveBeenCalledWith('Expense added successfully!');
+    // #1180: no group, nothing for a group page's Done sheet.
+    expect(useCreatedExpenseStore.getState().lastCreated).toBeNull();
+    expect(useCreatedExpenseStore.getState().pendingGroupId).toBeNull();
 });
 
 test('edits an expense from the activity history: a patch of the changed fields, the modal closes with a toast, the history reloads', async () => {
@@ -479,6 +487,9 @@ test('a failed request keeps the modal open with the form intact and shows the t
     expect(onClose).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
     expect(useExpenseModalStore.getState()).toEqual(before);
+    // #1180: a failed create ends the pending create and records nothing.
+    expect(useCreatedExpenseStore.getState().pendingGroupId).toBeNull();
+    expect(useCreatedExpenseStore.getState().lastCreated).toBeNull();
     // The views of a rejected write are read again (spec 03 §2.1); the toast does not wait.
     await waitFor(() => {
         expect(isFeedStale(client)).toBe(true);

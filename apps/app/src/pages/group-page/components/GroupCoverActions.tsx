@@ -11,6 +11,11 @@ import { GroupInviteSheet } from './GroupInviteSheet';
 
 interface Props {
     group: Group;
+    /**
+     * #1180: opens the group page's one InviteSheet (also the after-create sheet and the waiting
+     * state's). Without it these actions mount their own.
+     */
+    onInvite?: () => void;
 }
 
 /**
@@ -19,7 +24,7 @@ interface Props {
  * delete; no second Invite). On-media buttons; the cover draws them on card discs over the
  * type's default cover (GRP-019).
  */
-const GroupCoverActions = ({ group }: Props) => {
+const GroupCoverActions = ({ group, onInvite }: Props) => {
     const { t } = useTranslation(['common']);
     const [isInviteOpen, setIsInviteOpen] = useState(false);
 
@@ -28,12 +33,18 @@ const GroupCoverActions = ({ group }: Props) => {
             <IconButton
                 variant="on-media"
                 aria-label={t('common:buttons.invitePeople')}
-                onClick={() => setIsInviteOpen(true)}
+                onClick={onInvite ?? (() => setIsInviteOpen(true))}
             >
                 <UserPlusIcon />
             </IconButton>
             <GroupActionsMenu group={group} variant="on-media" hasInvite={false} />
-            <GroupInviteSheet group={group} open={isInviteOpen} onOpenChange={setIsInviteOpen} />
+            {onInvite ? null : (
+                <GroupInviteSheet
+                    group={group}
+                    open={isInviteOpen}
+                    onOpenChange={setIsInviteOpen}
+                />
+            )}
         </>
     );
 };

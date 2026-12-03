@@ -119,11 +119,13 @@ Sizes are for a 390 px phone unless noted.
 - Shipped (#1059), heroes on drifting bars at `viewBox` 240 x 180:
   - `illus-cast-welcome.svg`: sign-in (`SignInScene`).
   - `illus-cast-dashboard.svg`: empty dashboard (`EmptyDashboardScene`).
-  - `illus-cast-invite.svg`: empty group and the friends invite (`EmptyGroupScene`,
-    `InviteOnboarding`); Chip waves at the dashed place.
+  - `illus-cast-invite.svg`: the friends invite (`InviteOnboarding`); Chip waves at the dashed
+    place.
   - `illus-cast-empty.svg`, `illus-duo-error.svg`: the empty-state heroes (`EmptyScene`,
     `ErrorScene` in `components/illustrations`).
-  - `illus-cast-success.svg`, `illus-duo-settle.svg`: drawn, not used yet.
+  - `illus-cast-success.svg`: the group's Done sheet after the first expense (`SuccessScene`,
+    #1180, 200 x 150).
+  - `illus-duo-settle.svg`: drawn, not used yet.
 - Shipped spots (Plain background, no bars, for 120 x 90): `illus-cast-empty-spot.svg`,
   `illus-duo-error-spot.svg` (`EmptyScene` and `ErrorScene` with `plain`).
 - Shipped (#1060), the default group covers at `viewBox` 480 x 120, one per type:

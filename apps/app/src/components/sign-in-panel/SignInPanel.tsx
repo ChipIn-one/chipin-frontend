@@ -17,6 +17,9 @@ import styles from './SignInPanel.module.css';
 
 const TRUST_ICON_SIZE = 16;
 
+/** The three steps previewed under the value line (#1180), in `auth:steps.*`. */
+const STEP_KEYS = ['createGroup', 'invite', 'addExpenses'] as const;
+
 // #710 replaces this with the email step; the button is absent while the flag is off.
 const openEmailSignIn = (): void => undefined;
 
@@ -35,10 +38,11 @@ interface Props {
 
 /**
  * The sign-in content shared by the sign-in prompt (`AuthModal`) and `/login` (AUTH-079, boards
- * 1 b and 1 c): the #763 scene, the logo, the title, the value line and the English tagline on
- * top; the actions, the trust line and the new-account line in the bottom bar. In an in-app
- * browser (AUTH-078, board 1 c) only the logo, the title, the value line, the notice and the way
- * out remain: no scene, tagline, Google, trust or new-account line.
+ * 1 b and 1 c; #1180 board a): the #763 scene, the logo, the title, the value line and the three
+ * steps previewed in one line (Create a group, Invite people, Add expenses) on top; the actions,
+ * the trust line and the new-account line in the bottom bar. In an in-app browser (AUTH-078,
+ * board 1 c) only the logo, the title, the value line, the notice and the way out remain: no
+ * scene, steps, Google, trust or new-account line. Nothing takes the focus on open.
  */
 const SignInPanel = ({
     authOptions,
@@ -70,9 +74,17 @@ const SignInPanel = ({
                         />
                     </div>
                 ) : (
-                    <Text as="p" lang="en" align="center" className={styles.tagline}>
-                        {t('tagline')}
-                    </Text>
+                    // #1180 board a: the whole job previewed in one line of three numbered steps.
+                    <ol className={styles.steps} aria-label={t('steps.label')}>
+                        {STEP_KEYS.map((key, index) => (
+                            <li key={key} className={styles.step}>
+                                <span className={styles.stepNumber} aria-hidden="true">
+                                    {index + 1}
+                                </span>
+                                {t(`steps.${key}`)}
+                            </li>
+                        ))}
+                    </ol>
                 )}
             </Flex>
 

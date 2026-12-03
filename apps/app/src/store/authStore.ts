@@ -52,6 +52,7 @@ import {
     type UnauthReason,
 } from './authConstants';
 import { useConflictDraftStore } from './conflictDraftStore';
+import { useCreatedExpenseStore } from './createdExpenseStore';
 import { useExpenseModalStore } from './expenseModalStore';
 import { loadGroupsListForSession } from './groupsList';
 import { useOutboxSheetStore } from './outboxSheetStore';
@@ -122,6 +123,7 @@ const resetUserStores = () => {
     SessionStorage.remove(SS_KEY_EXPENSE_DRAFT);
     useOutboxSheetStore.getState().setIsOpen(false);
     useConflictDraftStore.getState().reset();
+    useCreatedExpenseStore.getState().reset();
     clearUndeliveredConflictNotices();
 };
 

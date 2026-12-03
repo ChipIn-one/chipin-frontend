@@ -16,6 +16,7 @@ import {
 } from 'hooks/useLedgerMutations';
 import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
+import { useCreatedExpenseStore } from 'store/createdExpenseStore';
 import { selectExpensePayload, selectExpenseSubmitFeedback } from 'store/expenseModalSelectors';
 import { type ExpenseModalSource, useExpenseModalStore } from 'store/expenseModalStore';
 import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
@@ -220,16 +221,36 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
             return;
         }
 
+        // #1180: the group page's Done sheet follows the user's own saved expense; the history it
+        // waits for may arrive while this request is still in flight.
+        const createdExpenses = useCreatedExpenseStore.getState();
+        const groupId = params.groupId;
+
+        if (groupId) {
+            createdExpenses.startCreate(groupId);
+        }
+
         // §2.7: the client entry id of this opening of the form; a repeated submit carries it.
         createExpense({ expense: params, clientEntryId: state.clientEntryId ?? undefined })
             .then(({ queued }) => {
                 onClose();
                 // A queued expense is not on the server yet: its toast is the outbox's (L5).
-                if (!queued) {
-                    toast.success(t('toasts:expense.created'));
+                if (queued) {
+                    // TODO(offline writes launch, VITE_FEATURE_OFFLINE_WRITES, 03-17): record the
+                    // create when the outbox delivers it; the outbox has no delivery hook yet, so a
+                    // queued first expense opens no Done sheet.
+                    createdExpenses.endCreate();
+                    return;
+                }
+                toast.success(t('toasts:expense.created'));
+                if (groupId) {
+                    createdExpenses.recordCreated(groupId);
                 }
             })
-            .catch(onMutationError);
+            .catch((error: unknown) => {
+                createdExpenses.endCreate();
+                onMutationError(error);
+            });
     }, [createExpense, onClose, t, updateExpense]);
 
     return {

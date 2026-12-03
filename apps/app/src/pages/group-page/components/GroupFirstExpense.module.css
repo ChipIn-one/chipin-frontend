@@ -1,0 +1,33 @@
+/* Someone joined (#1180, o1180-Phone f): the banner and the guide above the tabs. Roles only. */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+    margin-bottom: var(--cp-space-4);
+}
+
+/*
+ * The phone's pinned primary, 16 above the tab bar and safe area, at the bottom of the viewport on
+ * a short page too (fixed, not sticky: a sticky bar stops at the end of a short page). The slot in
+ * the page flow keeps its height free so the bar never covers the last row. Hidden from `sm` (the
+ * header's Add expense is the primary there).
+ */
+.slot {
+    height: calc(var(--cp-space-3) + var(--cp-control-height) + var(--cp-space-4));
+}
+
+.bar {
+    position: fixed;
+    right: 0;
+    bottom: calc(var(--cp-bar-height) + env(safe-area-inset-bottom));
+    left: 0;
+    z-index: var(--cp-z-raised);
+    padding: var(--cp-space-3) var(--cp-space-4) var(--cp-space-4);
+    background: var(--cp-surface-page);
+}
+
+@media (min-width: 768px) {
+    .slot {
+        display: none;
+    }
+}

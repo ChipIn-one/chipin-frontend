@@ -23,12 +23,13 @@ with the trust line "Share the link only with people you trust." Built on the DS
 
 ## Props
 
-| Prop           | Type                      | Default  | Description                                                            |
-| -------------- | ------------------------- | -------- | ---------------------------------------------------------------------- |
-| `invite`       | `UseInviteResult`         | required | `useGroupInvite(group)` or `useFriendInvite(token)` (`hooks/pwaHooks`) |
-| `title`        | `string`                  | required | "Invite to {group}" or "Invite a friend"                               |
-| `open`         | `boolean`                 | required | Controlled open state                                                  |
-| `onOpenChange` | `(open: boolean) => void` | required | Close, scrim, Escape, swipe and system Back                            |
+| Prop           | Type                      | Default  | Description                                                                        |
+| -------------- | ------------------------- | -------- | ---------------------------------------------------------------------------------- |
+| `invite`       | `UseInviteResult`         | required | `useGroupInvite(group)` or `useFriendInvite(token)` (`hooks/pwaHooks`)             |
+| `title`        | `string`                  | required | "Invite to {group}" or "Invite a friend"                                           |
+| `open`         | `boolean`                 | required | Controlled open state                                                              |
+| `onOpenChange` | `(open: boolean) => void` | required | Close, scrim, Escape, swipe and system Back                                        |
+| `onSkip`       | `() => void`              | none     | #1180: the new group's sheet; Skip for now, Share invite link as the phone primary |
 
 Source: [`components/invite/InviteSheet.tsx`](../../../apps/app/src/components/invite/InviteSheet.tsx)
 and `InviteSheet.module.css`. The QR is `components/OfflineQRCode`.

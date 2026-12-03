@@ -47,10 +47,38 @@
         },
         "actions": {
             "inviteFriend": "Invite a friend"
+        },
+        "explain": {
+            "group": "Group: a trip, a flat, an event. Everyone shares costs.",
+            "friend": "Friend: just you and one person.",
+            "friendQuestion": "Just you and one friend?"
         }
     },
     "errors": {
         "loadTitle": "Unable to load Dashboard",
         "loadDescription": "We couldn't load your data. Try again."
+    },
+    "getStarted": {
+        "title": "Get started",
+        "progress": "{{done}} of {{total}}",
+        "steps": {
+            "createGroup": {
+                "title": "Create a group",
+                "description": "For a trip, a flat or an event"
+            },
+            "invite": {
+                "title": "Invite people",
+                "description": "Send a link, they join in one tap"
+            },
+            "firstExpense": {
+                "title": "Add the first expense",
+                "description": "ChipIn splits it for everyone"
+            }
+        },
+        "state": {
+            "done": "Done",
+            "current": "Current step",
+            "upcoming": "Not started yet"
+        }
     }
 }

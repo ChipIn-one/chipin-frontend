@@ -1,0 +1,28 @@
+/* Done sheet (#1180, o1180-Phone g): the art, the title-2 and one line, centred. Roles only. */
+.root {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-2);
+    padding: var(--cp-space-2) var(--cp-space-5) 0;
+    text-align: center;
+}
+
+.art {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.title {
+    margin: var(--cp-space-2) 0 0;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-title-2);
+}
+
+.body {
+    max-width: calc(var(--cp-space-9) * 5);
+    margin: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-body-sm);
+}

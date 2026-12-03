@@ -1,9 +1,14 @@
 import { Theme } from '@radix-ui/themes';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
+import enDashboard from 'i18n/locales/en/dashboard.json';
+import ruDashboard from 'i18n/locales/ru/dashboard.json';
+
 import { DashboardOnboarding } from './DashboardOnboarding';
+
+const layoutMocks = vi.hoisted(() => ({ isDesktop: false }));
 
 const connectorMocks = vi.hoisted(() => ({
     inviteToken: 'friend-token',
@@ -22,7 +27,12 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('components/modals/create-update-group-modal', () => ({
-    CreateUpdateGroupModal: ({ children }: { children: React.ReactNode }) => children,
+    CreateUpdateGroupModal: ({ isOpened }: { isOpened?: boolean }) =>
+        isOpened ? <div role="dialog" aria-label="create-group-task" /> : null,
+}));
+
+vi.mock('hooks/common', () => ({
+    useIsDesktop: () => layoutMocks.isDesktop,
 }));
 
 vi.mock('hooks/pwaHooks', () => ({
@@ -53,17 +63,35 @@ beforeEach(() => {
     vi.clearAllMocks();
     connectorMocks.inviteToken = 'friend-token';
     inviteMocks.isNativeShareSupported = false;
+    layoutMocks.isDesktop = false;
 });
 
-test('DSH-008 shows the single welcome with two actions', () => {
+test('DSH-008 #1180 the Home welcome: title, Get started at 0 of 3, one primary Create group, the lines and Invite a friend', () => {
     renderOnboarding();
-    expect(screen.getByRole('heading', { name: 'onboarding.welcome.title' })).toBeTruthy();
-    expect(screen.getAllByRole('button')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'common:buttons.createGroup' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'onboarding.actions.inviteFriend' })).toBeTruthy();
+
+    expect(
+        screen.getByRole('heading', { level: 1, name: 'onboarding.welcome.title' }),
+    ).toBeTruthy();
+    const guide = screen.getByRole('region', { name: 'getStarted.title' });
+    const steps = within(guide).getAllByRole('listitem');
+    expect(steps.map(step => step.dataset.state)).toEqual(['current', 'upcoming', 'upcoming']);
+    expect(
+        screen.getAllByRole('button').filter(button => button.dataset.variant === 'primary'),
+    ).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'common:buttons.createGroup' }).dataset.variant).toBe(
+        'primary',
+    );
+    expect(
+        screen.getByRole('button', { name: 'onboarding.actions.inviteFriend' }).dataset.variant,
+    ).toBe('tertiary');
+    expect(screen.getByText('onboarding.explain.group')).toBeTruthy();
+    expect(screen.getByText('onboarding.explain.friend')).toBeTruthy();
+    // No English tagline any more (it showed on the Russian screen), and no focus on mount.
+    expect(screen.queryByText('auth:tagline')).toBeNull();
+    expect(document.activeElement).toBe(document.body);
 });
 
-test('DSH-018 shows the decorative scene, the copy and the English tagline', () => {
+test('DSH-018 #1180 the decorative scene comes first, then the title, the guide and the actions', () => {
     renderOnboarding();
     const root = screen.getByTestId('dashboard-onboarding');
     const scene = screen.getByTestId('empty-dashboard-scene');
@@ -71,21 +99,14 @@ test('DSH-018 shows the decorative scene, the copy and the English tagline', () 
     expect(root.contains(scene)).toBe(true);
     expect(scene.getAttribute('aria-hidden')).toBe('true');
     expect(scene.getAttribute('focusable')).toBe('false');
-    expect(scene.getAttribute('width')).toBe('280');
-    expect(scene.getAttribute('height')).toBe('210');
     // #1059: the shipped illus-cast-dashboard.svg, inline with its art tokens.
     expect(scene.getAttribute('viewBox')).toBe('0 0 240 180');
     expect(scene.innerHTML).toContain('var(--cp-illus-line)');
-    // No product preview and no raster art any more.
     expect(root.querySelector('img')).toBeNull();
-    expect(screen.getByText('onboarding.welcome.description')).toBeTruthy();
-    const tagline = screen.getByText('auth:tagline');
-    expect(tagline.getAttribute('lang')).toBe('en');
-    // The scene comes first, the actions after the text.
     const order = [
         scene,
         screen.getByRole('heading', { name: 'onboarding.welcome.title' }),
-        tagline,
+        screen.getByRole('region', { name: 'getStarted.title' }),
         screen.getByRole('button', { name: 'common:buttons.createGroup' }),
         screen.getByRole('button', { name: 'onboarding.actions.inviteFriend' }),
     ];
@@ -95,6 +116,37 @@ test('DSH-018 shows the decorative scene, the copy and the English tagline', () 
         ).toBeTruthy();
         return node;
     });
+});
+
+test('DSH-008 #1180 the title is localized: the Russian welcome has no English text', () => {
+    expect(enDashboard.onboarding.welcome.title).toBe('Split costs with friends');
+    expect(ruDashboard.onboarding.welcome.title).toBe('Делите расходы с друзьями');
+    expect(ruDashboard.getStarted.title).toBe('С чего начать');
+    expect(ruDashboard.onboarding.explain.friend).toBe('Друг: только вы и ещё один человек.');
+});
+
+test('#1180 step 1 and Create group both open the Create group task', async () => {
+    const interaction = userEvent.setup();
+    renderOnboarding();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await interaction.click(
+        screen.getByRole('button', { name: /getStarted\.steps\.createGroup\.title/ }),
+    );
+    expect(screen.getByRole('dialog', { name: 'create-group-task' })).toBeTruthy();
+});
+
+test('#1180 desktop: Invite a friend is the guide footer row with Just you and one friend?', () => {
+    layoutMocks.isDesktop = true;
+    renderOnboarding();
+
+    const guide = screen.getByRole('region', { name: 'getStarted.title' });
+    expect(within(guide).getByText('onboarding.explain.friendQuestion')).toBeTruthy();
+    expect(
+        within(guide).getByRole('button', { name: 'onboarding.actions.inviteFriend' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('onboarding.explain.friend')).toBeNull();
+    expect(screen.getByText('onboarding.explain.group')).toBeTruthy();
 });
 
 test('DSH-018 Invite a friend is disabled without an invite token', () => {
