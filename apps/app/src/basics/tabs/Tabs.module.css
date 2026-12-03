@@ -23,10 +23,13 @@
     background: var(--cp-surface-page);
 }
 
-/* From `sm` no sticky bar sits above the tabs (the desktop header scrolls away). */
+/*
+ * From `sm` the page header scrolls away, so the tabs stick at the top, unless the page keeps a
+ * sticky bar above them: it sets `--_tabs-sticky-top` (the group page, under its compact bar).
+ */
 @media (min-width: 768px) {
     .list[data-sticky] {
-        top: 0;
+        top: var(--_tabs-sticky-top, 0);
     }
 }
 

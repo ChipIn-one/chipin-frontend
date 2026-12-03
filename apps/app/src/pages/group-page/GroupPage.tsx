@@ -19,8 +19,8 @@ import { GroupsCards } from 'components/GroupsCards';
 import { ActivityFeedSkeleton, GroupsCardsSkeleton } from 'components/skeletons';
 
 import {
-    EditGroupAction,
     GroupBalanceRail,
+    GroupCoverActions,
     GroupCoverSection,
     GroupDesktopColumns,
     GroupDesktopHeader,
@@ -28,6 +28,7 @@ import {
     GroupNotFound,
     GroupSummary,
     GroupTabsContent,
+    useGroupCover,
 } from './components';
 
 import styles from './GroupPage.module.css';
@@ -35,9 +36,8 @@ import styles from './GroupPage.module.css';
 interface GroupPageLayoutProps {
     /** Column 3 from sm to lg (hidden below sm; from lg the page has no side column). */
     side?: ReactNode;
-    cover: ReactNode;
     isCoverLoading?: boolean;
-    /** The group, once known: the collapsed bar title and the edit action. */
+    /** The group, once known: the cover, the collapsed bar title and the group actions. */
     group?: Group;
     /** DSH-017: the next step is shown (one member, no history): no Settle up in the header. */
     isOneMember?: boolean;
@@ -53,7 +53,6 @@ interface GroupPageLayoutProps {
 // The page grid: the cover under its TopBar and the main column, and on sm+ a side column.
 const GroupPageLayout = ({
     side,
-    cover,
     isCoverLoading = false,
     group,
     isOneMember = false,
@@ -61,6 +60,8 @@ const GroupPageLayout = ({
     isDesktop = false,
 }: GroupPageLayoutProps) => {
     const coverRef = useRef<HTMLDivElement>(null);
+    // GRP-018: one cover state for the phone header, its bar and the desktop card.
+    const cover = useGroupCover(group);
 
     return (
         <Container size="4" pb="6">
@@ -81,7 +82,7 @@ const GroupPageLayout = ({
                 <Box
                     gridColumn={isDesktop ? '1 / -1' : { initial: 'span 3', sm: '1 / span 2' }}
                     gridRow={{ sm: '1' }}
-                    className={isDesktop ? styles.desktopColumn : undefined}
+                    className={cx(styles.column, isDesktop && styles.desktopColumn)}
                 >
                     {/* Phone: the cover under its on-cover TopBar; a pushed page, so back is always
                         shown (an installed iOS PWA has no edge swipe). From `sm`: the desktop
@@ -93,27 +94,27 @@ const GroupPageLayout = ({
                         variant="on-cover"
                         title={group?.name ?? ''}
                         backTo={isDesktop ? undefined : ROUTES.DASHBOARD}
-                        actions={
-                            group ? <EditGroupAction group={group} variant="on-media" /> : null
-                        }
+                        actions={group ? <GroupCoverActions group={group} /> : null}
                         collapseTargetRef={coverRef}
+                        coverTone={cover.tone}
                     />
+                    {/* Its children are the column's (the compact bar sticks through the page);
+                        it hides itself below `sm`. */}
                     {group ? (
-                        <Box display={{ initial: 'none', sm: 'block' }}>
-                            <GroupDesktopHeader
-                                group={group}
-                                isOneMember={isOneMember}
-                                isDesktop={isDesktop}
-                            />
-                        </Box>
+                        <GroupDesktopHeader
+                            group={group}
+                            cover={cover}
+                            isOneMember={isOneMember}
+                            isDesktop={isDesktop}
+                        />
                     ) : null}
                     <Box
                         ref={coverRef}
                         className={group ? cx(styles.cover, styles.phoneOnly) : styles.cover}
-                        mb={{ initial: '4', sm: '6' }}
+                        mb={{ initial: '4', sm: '5' }}
                         aria-busy={isCoverLoading}
                     >
-                        {cover}
+                        <GroupCoverSection group={group ?? null} cover={cover} />
                     </Box>
 
                     {children}
@@ -164,7 +165,6 @@ const GroupPage = () => {
             return (
                 <GroupPageLayout
                     side={<GroupsCardsSkeleton />}
-                    cover={<GroupCoverSection group={null} isLoading />}
                     isCoverLoading
                     isDesktop={isDesktop}
                 >
@@ -182,10 +182,7 @@ const GroupPage = () => {
 
         // Nothing to show and the first read did not end: never "not found" (states.md).
         return (
-            <GroupPageLayout
-                cover={<GroupCoverSection group={null} isLoading />}
-                isDesktop={isDesktop}
-            >
+            <GroupPageLayout isDesktop={isDesktop}>
                 {detail.isPaused ? (
                     // The read resumes by itself on reconnect, so no Retry.
                     <EmptyStatePreset name="offline" />
@@ -227,7 +224,6 @@ const GroupPage = () => {
                     />
                 </>
             }
-            cover={<GroupCoverSection group={routeGroup} isLoading={isGroupDataLoading} />}
             isCoverLoading={isGroupDataLoading}
             group={routeGroup}
             isOneMember={isNextStep}

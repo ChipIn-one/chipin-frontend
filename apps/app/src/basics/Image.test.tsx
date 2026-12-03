@@ -62,3 +62,31 @@ test('shows the fallback immediately when src is missing', () => {
     expect(screen.queryByAltText('Cover')).toBeNull();
     expect(screen.getByText('media.noImage')).toBeTruthy();
 });
+
+test('GRP-018 without a skeleton the image is shown at once with its load status, and the fallback content is the caller’s', () => {
+    const { container } = render(
+        <Image src="cover.webp" alt="" hasSkeleton={false} fallback={null} />,
+    );
+
+    const image = getOrThrowImage(container);
+    expect(image.getAttribute('data-status')).toBe('loading');
+    expect(image.getAttribute('aria-hidden')).toBeNull();
+    expect(container.querySelector('.rt-Skeleton')).toBeNull();
+
+    fireEvent.load(image);
+    expect(getOrThrowImage(container).getAttribute('data-status')).toBe('loaded');
+
+    fireEvent.error(getOrThrowImage(container));
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.queryByText('media.noImage')).toBeNull();
+});
+
+const getOrThrowImage = (container: HTMLElement): HTMLImageElement => {
+    const image = container.querySelector('img');
+
+    if (!image) {
+        throw new Error('no img');
+    }
+
+    return image;
+};
