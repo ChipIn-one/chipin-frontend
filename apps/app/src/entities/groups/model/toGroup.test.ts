@@ -41,6 +41,7 @@ const response = (overrides: Partial<GroupResponse> = {}): GroupResponse => ({
     createdAt: 10,
     updatedAt: 20,
     simplifyDebts: true,
+    type: 'TRIP',
     role: 'OWNER',
     status: 'ACTIVE',
     lastUsedCurrency: 'USD',
@@ -75,6 +76,22 @@ test('GRP maps a group to the domain with exact Money member balances, also beyo
             EUR: { net: fromUnits(-255_000n, currencyCode('EUR')) },
         },
     ]);
+});
+
+test('GRP-006 keeps a known group type', () => {
+    expect(toGroup(response({ type: 'COUPLE' })).type).toBe('COUPLE');
+});
+
+test('GRP-006 reads a missing, null or unknown group type as OTHER', () => {
+    const { type: _omitted, ...withoutType } = response();
+    // Wire data the generated type cannot describe: an older backend or a newer type.
+    const readAs = (value: unknown) =>
+        toGroup(JSON.parse(JSON.stringify({ ...withoutType, type: value })) as GroupResponse).type;
+
+    expect(toGroup(JSON.parse(JSON.stringify(withoutType)) as GroupResponse).type).toBe('OTHER');
+    expect(readAs(null)).toBe('OTHER');
+    expect(readAs('ROAD_TRIP')).toBe('OTHER');
+    expect(readAs('trip')).toBe('OTHER');
 });
 
 test('leaves an unreadable member balance out and reports it without user data', () => {

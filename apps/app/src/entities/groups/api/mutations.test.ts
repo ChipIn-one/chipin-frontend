@@ -303,7 +303,7 @@ describe('group mutations', () => {
 
         const result = await write.create({ groupName: created.name });
 
-        expect(createWrite).toHaveBeenCalledWith({ name: created.name });
+        expect(createWrite).toHaveBeenCalledWith({ name: created.name, type: 'OTHER' });
         expect(result).toEqual(toTestGroup(created));
         expect(listGroups()).toEqual(cached([created]));
         expect(detailOf(created.id)).toEqual(toTestGroup(created));
@@ -349,8 +349,33 @@ describe('group mutations', () => {
         await write.create({ groupName: 'Trip', groupDescription: 'Berlin' });
         await write.create({ groupName: 'Trip', groupDescription: '' });
 
-        expect(createWrite).toHaveBeenNthCalledWith(1, { name: 'Trip', description: 'Berlin' });
-        expect(createWrite).toHaveBeenNthCalledWith(2, { name: 'Trip' });
+        expect(createWrite).toHaveBeenNthCalledWith(1, {
+            name: 'Trip',
+            description: 'Berlin',
+            type: 'OTHER',
+        });
+        expect(createWrite).toHaveBeenNthCalledWith(2, { name: 'Trip', type: 'OTHER' });
+    });
+
+    test('GRP-006 a create sends the picked type, and OTHER when none was picked', async () => {
+        createWrite.mockResolvedValue(group);
+
+        await write.create({ groupName: 'Lisbon', groupType: 'TRIP' });
+        await write.create({ groupName: 'Misc' });
+
+        expect(createWrite).toHaveBeenNthCalledWith(1, { name: 'Lisbon', type: 'TRIP' });
+        expect(createWrite).toHaveBeenNthCalledWith(2, { name: 'Misc', type: 'OTHER' });
+    });
+
+    test('GRP-025 an update sends the type only when it is given', async () => {
+        updateWrite.mockResolvedValue(group);
+        readList.mockResolvedValue({ items: [group], nextCursor: null });
+
+        await write.update({ groupId: group.id, groupType: 'FLATMATES' });
+        await write.update({ groupId: group.id, groupName: 'Flat' });
+
+        expect(updateWrite).toHaveBeenNthCalledWith(1, group.id, { type: 'FLATMATES' });
+        expect(updateWrite).toHaveBeenNthCalledWith(2, group.id, { name: 'Flat' });
     });
 
     test('replaces the cached list entry and detail after a cover upload', async () => {

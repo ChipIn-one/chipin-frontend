@@ -36,6 +36,12 @@ export interface GroupActivityPage {
     readonly nextCursor: number | null;
 }
 
+/**
+ * What a group is for (GRP-006, #1057): it sets the name hint and the default cover only, never
+ * the ledger. A missing or unknown value from the API reads as `OTHER` (`toGroupType`).
+ */
+export type GroupType = 'TRIP' | 'FLATMATES' | 'COUPLE' | 'EVENT' | 'TEAMS' | 'OTHER';
+
 /** A group (`GET /groups/{id}`, an item of `GET /groups`) with its members' balances. */
 export interface Group {
     readonly id: string;
@@ -49,6 +55,8 @@ export interface Group {
     /** Unix seconds. */
     readonly updatedAt: number;
     readonly coverUrl: string | null;
+    /** GRP-006: every group has a type; editable like the name (GRP-025). */
+    readonly type: GroupType;
     readonly simplifyDebts: boolean;
     /** The signed-in user's role. */
     readonly role: 'OWNER' | 'MEMBER';

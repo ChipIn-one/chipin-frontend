@@ -11,11 +11,32 @@
             "descriptionOptional": "(optional)",
             "descriptionPlaceholder": "Add a note about this group..."
         },
+        "type": {
+            "label": "What's it for?",
+            "editLabel": "Type",
+            "editNote": "Changing the type keeps every expense as it is.",
+            "hints": {
+                "trip": "e.g. Lisbon trip",
+                "flatmates": "e.g. Flat 4B",
+                "couple": "e.g. Anna and Alex",
+                "event": "e.g. Max's birthday",
+                "teams": "e.g. Design team",
+                "other": "Group name"
+            }
+        },
         "cover": {
             "label": "Group cover",
             "previewLabel": "Group cover preview",
             "retry": "Retry cover upload"
         }
+    },
+    "types": {
+        "trip": "Trip",
+        "flatmates": "Flatmates",
+        "couple": "Couple",
+        "event": "Event",
+        "teams": "Teams",
+        "other": "Other"
     },
     "qr": {
         "shareText": "Join {{groupName}} on ChipIn to share expenses together.",

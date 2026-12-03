@@ -13,8 +13,9 @@ import { isAuthSessionCurrent } from 'helpers/authSession';
 import { api } from 'shared/api/client';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 
+import { DEFAULT_GROUP_TYPE } from '../model/groupType';
 import { toGroup } from '../model/toGroup';
-import type { Group } from '../model/types';
+import type { Group, GroupType } from '../model/types';
 
 import {
     forgetGroup,
@@ -44,12 +45,16 @@ interface SessionBound {
 export interface CreateGroupParams {
     groupName: string;
     groupDescription?: string;
+    /** GRP-006: none picked creates an `OTHER` group. */
+    groupType?: GroupType;
 }
 
 export interface UpdateGroupParams {
     groupId: string;
     groupName?: string;
     groupDescription?: string;
+    /** GRP-025: the type is editable like the name; left out, the stored type is kept. */
+    groupType?: GroupType;
     simplifyDebts?: boolean;
 }
 
@@ -211,11 +216,12 @@ export const createGroupMutationOptions = () =>
     mutationOptions<Group, Error, CreateGroupVariables>({
         ...ONLINE_WRITE,
         mutationKey: groupsMutationKeys.create,
-        mutationFn: ({ groupName, groupDescription }) =>
+        mutationFn: ({ groupName, groupDescription, groupType = DEFAULT_GROUP_TYPE }) =>
             api('post', '/groups', {
                 body: {
                     name: groupName,
                     ...(groupDescription && { description: groupDescription }),
+                    type: groupType,
                 },
             }).then(toGroup),
         onSuccess: (group, variables, _context, { client }) => {
@@ -232,12 +238,13 @@ export const updateGroupMutationOptions = () =>
         ...ONLINE_WRITE,
         mutationKey: groupsMutationKeys.update,
         onMutate: ({ groupId }, { client }) => membershipOf(client, groupId),
-        mutationFn: ({ groupId, groupName, groupDescription, simplifyDebts }) =>
+        mutationFn: ({ groupId, groupName, groupDescription, groupType, simplifyDebts }) =>
             api('patch', '/groups/{id}', {
                 params: { id: groupId },
                 body: {
                     ...(groupName !== undefined && { name: groupName }),
                     ...(groupDescription !== undefined && { description: groupDescription }),
+                    ...(groupType !== undefined && { type: groupType }),
                     ...(simplifyDebts !== undefined && { simplifyDebts }),
                 },
             }).then(toGroup),
