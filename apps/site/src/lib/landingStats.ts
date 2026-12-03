@@ -148,7 +148,8 @@ const formatLandingStats = (stats: LandingStats): Record<StatField, string> => (
 
 /** The numbers: `hidden` until they are in, one `[data-stat="<field>"]` per metric (Stats.astro). */
 interface StatsBlock {
-    hidden: boolean;
+    // The DOM type: TypeScript 6 widens `HTMLElement.hidden` beyond `boolean` ('until-found').
+    hidden: HTMLElement['hidden'];
     querySelector: (selectors: string) => { textContent: string | null } | null;
 }
 

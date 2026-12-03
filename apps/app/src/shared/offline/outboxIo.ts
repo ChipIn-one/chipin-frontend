@@ -71,7 +71,7 @@ const underWriteLock = <T>(userId: string, io: () => Promise<T>): Promise<T> => 
             return io();
         })
         .then(
-            (result: Promise<T>) => result,
+            result => result,
             (error: unknown) => {
                 clear();
                 throw !started && signal.aborted ? new OutboxLockTimeoutError() : error;
