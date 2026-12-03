@@ -193,3 +193,62 @@ describe('DSH-025 InviteSheet from sm (480 dialog)', () => {
         expect(invite.onCopyLink).toHaveBeenCalledOnce();
     });
 });
+
+// #1180 (Q1 A, board o1180-Phone d): the sheet a new group opens with.
+describe('#1180 the new group InviteSheet with Skip for now', () => {
+    afterEach(resetViewport);
+
+    const SkippableHarness = ({ invite }: { invite: UseInviteResult }) => {
+        const [isOpen, setIsOpen] = useState(true);
+
+        return (
+            <Theme>
+                <InviteSheet
+                    invite={invite}
+                    title={TITLE}
+                    open={isOpen}
+                    onOpenChange={setIsOpen}
+                    onSkip={() => setIsOpen(false)}
+                />
+            </Theme>
+        );
+    };
+
+    test('phone: Share invite link is the one primary, Skip for now closes the sheet, no field focused', async () => {
+        emulatePhone();
+        const user = userEvent.setup();
+        const invite = makeInvite({ isNativeShareSupported: true });
+        render(<SkippableHarness invite={invite} />);
+
+        const dialog = screen.getByRole('dialog', { name: TITLE });
+        expect(document.activeElement?.tagName).not.toBe('INPUT');
+        // The Share row moves to the bar's primary.
+        expect(within(dialog).queryByRole('button', { name: 'inviteSheet.share' })).toBeNull();
+        const primary = within(dialog).getByRole('button', { name: 'inviteSheet.shareLink' });
+        expect(primary.dataset.variant).toBe('primary');
+
+        await user.click(primary);
+        expect(invite.onShare).toHaveBeenCalledOnce();
+
+        await user.click(within(dialog).getByRole('button', { name: 'inviteSheet.skip' }));
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    test('from sm: Skip for now under the dialog body closes it', async () => {
+        const user = userEvent.setup();
+        render(<SkippableHarness invite={makeInvite()} />);
+
+        const dialog = screen.getByRole('dialog', { name: TITLE });
+        await user.click(within(dialog).getByRole('button', { name: 'inviteSheet.skip' }));
+
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    test('without onSkip there is no Skip for now and the Share row stays (every other entry point)', async () => {
+        emulatePhone();
+        const { dialog } = await openSheet(makeInvite());
+
+        expect(within(dialog).queryByRole('button', { name: 'inviteSheet.skip' })).toBeNull();
+        expect(within(dialog).getByRole('button', { name: 'inviteSheet.share' })).toBeTruthy();
+    });
+});

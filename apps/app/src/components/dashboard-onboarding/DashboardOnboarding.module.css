@@ -1,0 +1,131 @@
+/*
+ * Home welcome (#1180, boards o1180-Phone b, o1180-Desktop a). Roles and type only, no new token
+ * values. Phone: the hero centred, the guide, then the actions pinned 16 above the tab bar.
+ * Desktop: the art beside the title-1, the actions inline under the guide.
+ */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    width: 100%;
+    max-width: calc(var(--cp-space-9) * 10);
+    margin: 0 auto;
+    padding-top: var(--cp-space-2);
+}
+
+.hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-1);
+    text-align: center;
+}
+
+/* The art at 200 x 150 (the 280 x 210 scene scaled down), never wider than the content. */
+.art {
+    display: block;
+    width: calc(var(--cp-space-9) * 3 + var(--cp-space-2));
+    max-width: 100%;
+    height: auto;
+}
+
+.title {
+    margin: var(--cp-space-1) 0 0;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-title-2);
+}
+
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+}
+
+.explain {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.line {
+    margin: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+}
+
+.friendLine {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-2);
+}
+
+.friendLine > :last-child {
+    flex: none;
+    margin-right: calc(var(--cp-space-3) * -1);
+}
+
+/* The desktop guide footer: a muted tile in the marker column, the text at the step titles. */
+.footerTile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--cp-space-6) - var(--cp-space-1));
+    height: calc(var(--cp-space-6) - var(--cp-space-1));
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-surface-muted);
+    color: var(--cp-text-secondary);
+}
+
+.footerTile > svg {
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+.footerText {
+    flex: 1;
+    min-width: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+}
+
+/* Phone and tablet (the tab bar shows): the actions stick 16 above the tab bar and safe area. */
+@media (max-width: 1023px) {
+    .actions {
+        position: sticky;
+        bottom: calc(var(--cp-bar-height) + env(safe-area-inset-bottom));
+        z-index: var(--cp-z-raised);
+        padding: var(--cp-space-3) 0 var(--cp-space-4);
+        background: var(--cp-surface-page);
+    }
+}
+
+/* Desktop: the art beside the title-1; Create group and the group line in one row. */
+@media (min-width: 1024px) {
+    .root {
+        gap: var(--cp-space-5);
+        padding-top: var(--cp-space-6);
+    }
+
+    .hero {
+        flex-direction: row;
+        gap: var(--cp-space-5);
+        text-align: start;
+    }
+
+    .title {
+        margin: 0;
+        font: var(--cp-type-title-1);
+    }
+
+    .actions {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--cp-space-5);
+    }
+
+    .explain {
+        flex: 1;
+    }
+}

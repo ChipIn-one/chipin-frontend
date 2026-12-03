@@ -7,6 +7,14 @@
     }
 }
 
+/* GRP-018 from `sm`: the group tabs stick under the desktop header's compact bar
+   (basics/tabs/Tabs.module.css reads it; other pages keep the tabs at the top). */
+@media (min-width: 768px) {
+    .column {
+        --_tabs-sticky-top: calc(var(--cp-bar-height) + env(safe-area-inset-top));
+    }
+}
+
 /* From `sm` the desktop header replaces the cover and its on-cover TopBar (Flow-Group-Desktop);
    doubled to beat the TopBar's `display: flex`. */
 @media (min-width: 768px) {

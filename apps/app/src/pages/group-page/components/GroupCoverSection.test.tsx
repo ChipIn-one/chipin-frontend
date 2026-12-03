@@ -1,10 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
+import type { Group as GroupModel } from 'entities/groups';
+import { toTestGroup } from 'test/groupFixtures';
 
 import { GroupCoverSection } from './GroupCoverSection';
+import coverCss from './GroupCoverSection.module.css?raw';
+import { useGroupCover } from './useGroupCover';
 
 import styles from './GroupCoverSection.module.css';
 
@@ -41,95 +45,154 @@ const group = {
     recentActivities: { items: [], nextCursor: null },
 } satisfies Group;
 
-test('#1015 the cover holds the group heading; back and edit are the TopBar controls', () => {
-    const { container } = render(
+// The page owns the cover state (shared with its TopBar); the section renders it.
+const Cover = ({ group: shown }: { group: GroupModel | null }) => (
+    <GroupCoverSection group={shown} cover={useGroupCover(shown)} />
+);
+
+const renderCover = (target: Group | null) =>
+    render(
         <MemoryRouter>
-            <GroupCoverSection group={group} isLoading={false} />
+            <Cover group={target ? toTestGroup(target) : null} />
         </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Vietnam' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'buttons.back' })).toBeNull();
+const root = (container: HTMLElement): HTMLElement | null =>
+    container.querySelector<HTMLElement>('[data-tone]');
+
+// GRP-019: the default cover's band (DefaultGroupCover), its type in `data-cover-type`.
+const defaultCover = (container: HTMLElement): HTMLElement | null =>
+    container.querySelector<HTMLElement>('[data-cover-type]');
+
+test('#1015 the cover holds the group heading; back, invite and more are the TopBar controls', () => {
+    const { container } = renderCover(group);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Vietnam' })).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
     expect(container.querySelector('svg.lucide-pencil')).toBeNull();
 });
 
-test('keeps the group title readable over a cover in the light theme', () => {
-    render(
-        <MemoryRouter>
-            <GroupCoverSection group={group} isLoading={false} />
-        </MemoryRouter>,
-    );
+test('GRP-018 with a cover: the decorative photo fades in under the scrim; name, description and a plain member count, no badge', () => {
+    const { container } = renderCover(group);
 
-    // The heading sits in the cover wrapper marked as having a cover, which sets the
-    // `--cp-media-on` text colour in GroupCoverSection.module.css (jsdom applies no CSS Modules).
-    const heading = screen.getByRole('heading', { name: group.name });
+    const image = container.querySelector('img');
 
-    expect(heading.closest('[data-has-cover]')?.getAttribute('data-has-cover')).toBe('true');
-});
-
-test('keeps group details without member actions inside the hero', () => {
-    render(
-        <MemoryRouter>
-            <GroupCoverSection group={group} isLoading={false} />
-        </MemoryRouter>,
-    );
-
+    expect(image?.getAttribute('src')).toBe(group.coverUrl);
+    // Decorative: the name heading is next to it.
+    expect(image?.getAttribute('alt')).toBe('');
+    expect(image?.getAttribute('data-status')).toBe('loading');
+    expect(container.querySelector('.rt-Skeleton')).toBeNull();
+    // The scrim and the media-on text (GroupCoverMedia/GroupCoverSection.module.css).
+    expect(root(container)?.dataset.tone).toBe('photo');
+    expect(container.querySelector('[class*="scrim"]')).not.toBeNull();
     expect(screen.getByText(group.description)).toBeTruthy();
     expect(screen.getByText('dashboard:groupsCard.members')).toBeTruthy();
-    expect(screen.queryByTestId('group-avatar')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'common:buttons.settleUp' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'common:buttons.addExpense' })).toBeNull();
-    // #1015: back is the on-cover TopBar link, not part of the hero.
-    expect(screen.queryByRole('button', { name: 'buttons.back' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'common:buttons.invitePeople' })).toBeNull();
+    expect(container.querySelector('.rt-Badge')).toBeNull();
+    expect(screen.queryByText('media.noImage')).toBeNull();
+    // GRP-019: an uploaded cover wins, no default cover art.
+    expect(defaultCover(container)).toBeNull();
+
+    fireEvent.load(image ?? document.body);
+    expect(container.querySelector('img')?.getAttribute('data-status')).toBe('loaded');
 });
 
-test('uses the shared image fallback when cover is missing', () => {
-    render(
-        <MemoryRouter>
-            <GroupCoverSection group={{ ...group, coverUrl: null }} isLoading={false} />
-        </MemoryRouter>,
-    );
+test('GRP-018 without a cover: the default cover, no scrim, no image and no "No image" text', () => {
+    const { container } = renderCover({ ...group, coverUrl: null });
 
-    expect(screen.queryByAltText('page.coverAlt')).toBeNull();
-    expect(screen.getByText('media.noImage')).toBeTruthy();
-    expect(
-        screen
-            .getByRole('heading', { name: group.name })
-            .closest('[data-has-cover]')
-            ?.getAttribute('data-has-cover'),
-    ).toBe('false');
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.queryByText('media.noImage')).toBeNull();
+    expect(defaultCover(container)?.dataset.coverType).toBe('OTHER');
+    expect(container.querySelector('[class*="scrim"]')).toBeNull();
+    expect(root(container)?.dataset.tone).toBe('plain');
+    expect(screen.getByRole('heading', { level: 1, name: group.name })).toBeTruthy();
 });
 
-test('shows a skeleton cover, not the image fallback, while no group is loaded yet', () => {
-    render(
-        <MemoryRouter>
-            <GroupCoverSection group={null} isLoading />
-        </MemoryRouter>,
-    );
+test('GRP-018 a cover that fails to load shows the type default cover instead', () => {
+    const { container } = renderCover({ ...group, type: 'TRIP' });
+
+    fireEvent.error(container.querySelector('img') ?? document.body);
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.queryByText('media.noImage')).toBeNull();
+    expect(defaultCover(container)?.dataset.coverType).toBe('TRIP');
+    expect(container.querySelector('[class*="scrim"]')).toBeNull();
+    expect(root(container)?.dataset.tone).toBe('plain');
+});
+
+test('GRP-017 GRP-018 a skeleton only while the group is unknown, never the image fallback', () => {
+    const { container } = renderCover(null);
 
     expect(screen.queryByText('media.noImage')).toBeNull();
-    expect(screen.queryByRole('img')).toBeNull();
-    expect(document.querySelector('.rt-Skeleton')).not.toBeNull();
-    expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('.rt-Skeleton')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
 });
 
-test('truncates a long group name to one line and keeps the full name in the DOM', () => {
+test('GRP-018 a long name without spaces is neither truncated nor clamped: the full text wraps', () => {
     const longName = `QA${'a'.repeat(98)}`;
 
-    render(
-        <MemoryRouter>
-            <GroupCoverSection group={{ ...group, name: longName }} isLoading={false} />
-        </MemoryRouter>,
-    );
+    renderCover({ ...group, name: longName });
 
-    // jsdom has no layout, so the Radix truncate class stands in for the ellipsis.
-    const heading = screen.getByRole('heading', { name: longName });
+    // jsdom has no layout: no Radix truncate, the full name, the wrapping title class.
+    const heading = screen.getByRole('heading', { level: 1, name: longName });
 
     expect(heading.textContent).toBe(longName);
-    expect(heading.classList.contains('rt-truncate')).toBe(true);
-    // The cap and the full-width column are what keep the ellipsis inside the cover.
+    expect(heading.classList.contains('rt-truncate')).toBe(false);
     expect(heading.classList).toContain(styles.title);
-    expect(heading.parentElement?.style.getPropertyValue('--width')).toBe('100%');
+    // jsdom applies no CSS: the title rule wraps inside words and has no clamp or ellipsis.
+    const titleRule = /\.title \{([^}]*)\}/.exec(coverCss)?.[1] ?? '';
+
+    expect(titleRule).toContain('overflow-wrap: anywhere');
+    expect(titleRule).not.toMatch(/line-clamp|text-overflow|nowrap/);
+});
+
+test('GRP-017 GRP-018 from sm the loading skeleton has the members row of the cover card layout', () => {
+    const { container } = renderCover(null);
+
+    expect(container.querySelector(`.${styles.skeletonRow}`)).not.toBeNull();
+    // Only while loading.
+    const loaded = renderCover(group);
+
+    expect(loaded.container.querySelector(`.${styles.skeletonRow}`)).toBeNull();
+});
+
+test('GRP-019 without an uploaded cover the phone header shows the Trip default cover art, plain, no scrim', async () => {
+    const { container } = renderCover({ ...group, coverUrl: null, type: 'TRIP' });
+
+    expect(root(container)?.dataset.tone).toBe('plain');
+    expect(container.querySelector('[class*="scrim"]')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    // The band paints at once; the decorative art (a lazy chunk) loads over it.
+    const band = defaultCover(container);
+
+    expect(band?.dataset.coverType).toBe('TRIP');
+    expect(band?.style.getPropertyValue('--_band')).toBe('var(--cp-avatar-blue-surface)');
+    await waitFor(() => expect(band?.querySelector('svg[aria-hidden="true"]')).not.toBeNull());
+});
+
+test('GRP-019 an empty cover url and no type: the OTHER default cover', () => {
+    const { type: _type, ...untyped } = group;
+    const { container } = renderCover({ ...untyped, coverUrl: '' });
+
+    expect(root(container)?.dataset.tone).toBe('plain');
+    expect(defaultCover(container)?.dataset.coverType).toBe('OTHER');
+});
+
+test('GRP-019 the loading skeleton shows no default cover', () => {
+    const { container } = renderCover(null);
+
+    expect(defaultCover(container)).toBeNull();
+});
+
+test('GRP-019 over the default cover the text starts under the art, so a long name grows the header', () => {
+    const { container } = renderCover({ ...group, coverUrl: null, type: 'TRIP' });
+
+    expect(root(container)?.dataset.tone).toBe('plain');
+    // jsdom applies no CSS: the plain-tone rule pads the text past the safe area and the art box.
+    const plainRule = /\.root\[data-tone='plain'\] \.content \{([^}]*)\}/.exec(coverCss)?.[1] ?? '';
+
+    expect(plainRule).toContain('env(safe-area-inset-top)');
+    expect(plainRule).toContain('min(25%, 120px)');
+    expect(plainRule).toContain('var(--cp-bar-height)');
 });

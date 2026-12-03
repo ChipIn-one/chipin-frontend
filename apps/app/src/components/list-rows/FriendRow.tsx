@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import type { Money } from 'shared/money';
+
 import { Avatar } from 'basics/avatar';
 
 import type { MemberRowUser } from './MemberRow';
@@ -11,7 +13,7 @@ interface FriendRowOwnProps {
     /** Secondary line, such as a shared group. */
     description?: ReactNode;
     /** The viewer's net with this friend; omit for a settled friend. */
-    balance?: { amount: number; currency: string };
+    balance?: { amount: Money; currency: string };
 }
 
 /** `actions` (the row's menu) follow the balance; a row with them has no target. */

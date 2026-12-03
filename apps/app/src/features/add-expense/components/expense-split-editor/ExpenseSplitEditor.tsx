@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { EXPENSE_SPLIT_MODES, type ExpenseSplitMode } from 'constants/chipin';
 import { formatPercentDifference, formatPercentTotal } from 'helpers/decimalDisplay';
+import type { Money } from 'shared/money';
 import {
     selectAllUsersSelected,
     selectAmountPrecision,
@@ -120,7 +121,7 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
             description={isCurrentUser ? t('expenses.modal.currentUser') : undefined}
             share={
                 isShareShown ? (
-                    <Amount value={calculatedAmount} tokenCode={currency} precision={precision} />
+                    <Amount money={calculatedAmount} tokenCode={currency} precision={precision} />
                 ) : undefined
             }
             field={
@@ -167,8 +168,8 @@ const ExpenseSplitProgress = () => {
     );
     const progressState = getSplitProgressState({ splitMode, ...summary });
     // The exact values at precision 4, as the Amounts blocker message beside the primary shows them.
-    const amount = (value: number) => (
-        <Amount value={value} tokenCode={currency} precision={EXACT_PRECISION} />
+    const amount = (money: Money) => (
+        <Amount money={money} tokenCode={currency} precision={EXACT_PRECISION} />
     );
     const amountComponents = {
         assigned: amount(summary.assignedExactAmount),

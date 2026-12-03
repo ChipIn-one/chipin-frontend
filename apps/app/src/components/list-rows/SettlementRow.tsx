@@ -4,6 +4,8 @@ import { ArrowLeftRightIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Money } from 'shared/money';
+
 import { RowAmount } from 'basics/list';
 import { Amount } from 'basics/numbers';
 
@@ -14,7 +16,7 @@ interface SettlementRowOwnProps {
     title: ReactNode;
     /** Secondary line: group and date. */
     description?: ReactNode;
-    amount: number;
+    amount: Money;
     currency: string;
 }
 
@@ -45,7 +47,7 @@ const SettlementRow = ({ title, description, amount, currency, ...target }: Prop
                 <RowAmount
                     tone="neutral"
                     word={t('event.payment')}
-                    amount={<Amount value={amount} tokenCode={currency} precision={2} />}
+                    amount={<Amount money={amount} tokenCode={currency} precision={2} />}
                 />
             }
         />

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { GROUP_NET_CONVERSION_STATES } from 'constants/groups';
 import { ROUTES } from 'constants/routes';
+import { sign } from 'shared/money';
 import type { GroupCardViewModel } from 'store/groupsSelectors';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
@@ -28,20 +29,18 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
     let amountColor: (typeof PROP_COLOR)['debtOwed' | 'debtOwing' | 'debtSettled'] =
         PROP_COLOR.debtSettled;
 
-    if (model.netAmount !== null && model.netAmount > 0) {
+    if (model.netAmount !== null && sign(model.netAmount) > 0) {
         amountColor = PROP_COLOR.debtOwed;
-    } else if (model.netAmount !== null && model.netAmount < 0) {
+    } else if (model.netAmount !== null && sign(model.netAmount) < 0) {
         amountColor = PROP_COLOR.debtOwing;
     }
 
     const directionAmount =
-        model.netAmount ??
-        (model.activeCurrencyCount === 1
-            ? (model.sourceCurrencyBalance?.netBalance ?? null)
-            : null);
+        model.netAmount ?? (model.activeCurrencyCount === 1 ? model.sourceCurrencyBalance : null);
+    const directionSign = directionAmount === null ? 0 : sign(directionAmount);
     const directionLabel =
-        !model.isSettled && directionAmount !== null && directionAmount !== 0
-            ? tCommon(directionAmount > 0 ? 'balances.youAreOwed' : 'balances.youOwe')
+        !model.isSettled && directionSign !== 0
+            ? tCommon(directionSign > 0 ? 'balances.youAreOwed' : 'balances.youOwe')
             : null;
 
     let secondaryBadge = null;
@@ -55,7 +54,7 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
         secondaryBadge = (
             <Badge>
                 <Amount
-                    value={model.sourceCurrencyBalance.netBalance}
+                    money={model.sourceCurrencyBalance}
                     tokenCode={model.sourceCurrencyBalance.currency}
                     precision={2}
                     type="summary"
@@ -115,7 +114,7 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
                                 ) : (
                                     <>
                                         <Amount
-                                            value={model.netAmount}
+                                            money={model.netAmount}
                                             customPrefix={
                                                 model.conversionState ===
                                                 GROUP_NET_CONVERSION_STATES.CONVERTED

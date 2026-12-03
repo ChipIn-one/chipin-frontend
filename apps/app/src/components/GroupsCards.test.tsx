@@ -10,6 +10,7 @@ import { ACTIVITY_ACTIONS } from 'constants/activity';
 import { currencyRatesKeys } from 'entities/currency-rates';
 import type { Group } from 'entities/groups';
 import { groupsKeys } from 'entities/groups';
+import { type Money, moneyLedgerText } from 'shared/money';
 import { useAuthStore } from 'store/authStore';
 import { groupBalancesFromMap } from 'test/groupFixtures';
 import { seedGroupsList } from 'test/groupsList';
@@ -36,11 +37,11 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('./group-card', () => ({
-    GroupCard: ({ model }: { model: { group: Group; netAmount: number | null } }) => (
+    GroupCard: ({ model }: { model: { group: Group; netAmount: Money | null } }) => (
         <div
             data-testid="group-card"
             data-group-id={model.group.id}
-            data-net={model.netAmount ?? 'na'}
+            data-net={model.netAmount ? moneyLedgerText(model.netAmount) : 'na'}
         >
             {model.group.name}
         </div>

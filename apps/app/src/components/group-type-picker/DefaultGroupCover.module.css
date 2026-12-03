@@ -1,0 +1,27 @@
+/*
+ * #1060: the default group cover. The band role (--_band, set per type) fills the whole box at
+ * once; the 4:1 art lies over it, top-aligned (`xMidYMin meet`), so the band continues it on
+ * every side. The parent sizes the box; `artClassName` may place the art box instead.
+ */
+.root {
+    --_band: var(--cp-fill-secondary);
+
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--_band);
+    pointer-events: none;
+}
+
+.art {
+    position: absolute;
+    inset: 0;
+}
+
+.svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}

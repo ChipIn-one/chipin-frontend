@@ -1,7 +1,6 @@
-import type { BalanceEntry } from 'api/chipin.raw.types';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import { expenseBalanceChange } from 'entities/activity';
-import { aggregateByCurrency, legacyEntryFromMoney } from 'entities/balance';
+import { aggregateByCurrency } from 'entities/balance';
 import { getActivityDateKey } from 'helpers/time';
 import type { Money } from 'shared/money';
 import { isZero } from 'shared/money';
@@ -11,7 +10,7 @@ import type { ActivityRow } from './rows';
 export const getDailyExpenseSummary = (
     rows: readonly ActivityRow[],
     userId?: string,
-): Record<string, BalanceEntry[]> => {
+): Record<string, Money[]> => {
     const changesByDate = new Map<string, Money[]>();
 
     if (!userId) {
@@ -52,8 +51,8 @@ export const getDailyExpenseSummary = (
         Array.from(changesByDate, ([dateKey, changes]) => [
             dateKey,
             aggregateByCurrency(changes, change => change)
-                .filter(({ total }) => !isZero(total))
-                .map(({ total }) => legacyEntryFromMoney(total)),
+                .map(({ total }) => total)
+                .filter(total => !isZero(total)),
         ]),
     );
 };

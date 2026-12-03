@@ -110,12 +110,7 @@ test('aggregates payer and debtor balance changes by day and currency', () => {
     ];
 
     expect(getDailyExpenseSummary(events, CURRENT_USER_ID)).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [
-            {
-                currency: 'USD',
-                netBalance: 15,
-            },
-        ],
+        [getActivityDateKey(CREATED_AT)]: [money(15, 'USD')],
     });
 });
 
@@ -197,7 +192,7 @@ test('ACT-021 includes edited 6000 USD debt and unedited 1000 USD debt, excludin
             CURRENT_USER_ID,
         ),
     ).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [{ currency: 'USD', netBalance: -7000 }],
+        [getActivityDateKey(CREATED_AT)]: [money(-7000, 'USD')],
     });
 });
 
@@ -237,7 +232,7 @@ test('ACT-021 uses original activity date rather than later edit or expense busi
     expect(
         getDailyExpenseSummary([createPreview(parent, withBusinessDate)], CURRENT_USER_ID),
     ).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [{ currency: 'USD', netBalance: -75 }],
+        [getActivityDateKey(CREATED_AT)]: [money(-75, 'USD')],
     });
 });
 
@@ -271,7 +266,7 @@ test('ACT-021 includes changed group expense once, including duplicated paginati
     expect(
         getDailyExpenseSummary(getActivityPreviewEvents([item, another, item]), CURRENT_USER_ID),
     ).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [{ currency: 'USD', netBalance: -60 }],
+        [getActivityDateKey(CREATED_AT)]: [money(-60, 'USD')],
     });
 });
 
@@ -299,10 +294,7 @@ test('nets opposite signs per date and currency without mixing currencies', () =
     ].map(event => createPreview(event));
 
     expect(getDailyExpenseSummary(expenses, CURRENT_USER_ID)).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [
-            { currency: 'USD', netBalance: -200 },
-            { currency: 'VND', netBalance: -100000 },
-        ],
+        [getActivityDateKey(CREATED_AT)]: [money(-200, 'USD'), money(-100000, 'VND')],
     });
 });
 
@@ -391,12 +383,12 @@ test('ACT-023 recomputes deterministic daily totals when another preview page ar
     const day = getActivityDateKey(CREATED_AT);
 
     expect(getDailyExpenseSummary([first], CURRENT_USER_ID)).toEqual({
-        [day]: [{ currency: 'USD', netBalance: -10 }],
+        [day]: [money(-10, 'USD')],
     });
     expect(
         getDailyExpenseSummary(getActivityPreviewEvents([first, second, second]), CURRENT_USER_ID),
     ).toEqual({
-        [day]: [{ currency: 'USD', netBalance: -15 }],
+        [day]: [money(-15, 'USD')],
     });
 });
 
@@ -423,7 +415,7 @@ test('ACT-021 normalizes fractional preview totals only after aggregating', () =
     const dateKey = getActivityDateKey(CREATED_AT);
 
     expect(getDailyExpenseSummary([createPreview(paid, edited)], CURRENT_USER_ID)).toEqual({
-        [dateKey]: [{ currency: 'USD', netBalance: 0.2 }],
+        [dateKey]: [money(0.2, 'USD')],
     });
     expect(
         getDailyExpenseSummary(
@@ -441,7 +433,7 @@ test('ACT-021 preserves supported 4-decimal micro amounts after final normalizat
         shareAmount: 0.0001,
     });
     expect(getDailyExpenseSummary([createPreview(small)], CURRENT_USER_ID)).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [{ currency: 'USD', netBalance: -0.0001 }],
+        [getActivityDateKey(CREATED_AT)]: [money(-0.0001, 'USD')],
     });
 });
 
@@ -461,7 +453,7 @@ test('ACT-020 leaves flat history event semantics intact', () => {
     });
 
     expect(getDailyExpenseSummary([original, edited], CURRENT_USER_ID)).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [{ currency: 'USD', netBalance: -10 }],
+        [getActivityDateKey(CREATED_AT)]: [money(-10, 'USD')],
     });
 });
 
@@ -500,7 +492,7 @@ test('ACT-007 does not count a missing edited payer share snapshot as full money
             CURRENT_USER_ID,
         ),
     ).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [{ currency: 'USD', netBalance: -1000 }],
+        [getActivityDateKey(CREATED_AT)]: [money(-1000, 'USD')],
     });
 });
 
@@ -534,7 +526,7 @@ test('ACT-022 removes a previously loaded debt when an overlapping page returns 
 
     expect(currentPreviews).toEqual([createPreview(unaffected)]);
     expect(getDailyExpenseSummary(currentPreviews, CURRENT_USER_ID)).toEqual({
-        [getActivityDateKey(CREATED_AT)]: [{ currency: 'USD', netBalance: -1000 }],
+        [getActivityDateKey(CREATED_AT)]: [money(-1000, 'USD')],
     });
 });
 
@@ -543,10 +535,10 @@ test('summarizes the domain previews of the group feed by their parent day', () 
 
     // user-2 owes the 6 USD share of the 10 USD that user-1 paid.
     expect(summarizeRows(previewRows([preview]), 'user-2')).toEqual({
-        [getActivityDateKey(preview.parent.createdAt)]: [{ currency: 'USD', netBalance: -6 }],
+        [getActivityDateKey(preview.parent.createdAt)]: [money(-6, 'USD')],
     });
     expect(summarizeRows(previewRows([preview]), 'user-1')).toEqual({
-        [getActivityDateKey(preview.parent.createdAt)]: [{ currency: 'USD', netBalance: 6 }],
+        [getActivityDateKey(preview.parent.createdAt)]: [money(6, 'USD')],
     });
 });
 
@@ -560,6 +552,6 @@ test('ACT-020 the domain events of the flat log are rows of their own, summarize
     ]);
     // Flat history counts the creation only (the edit is not a new debt): user-2 owes 6 USD.
     expect(summarizeRows(rows, 'user-2')).toEqual({
-        [getActivityDateKey(parent.createdAt)]: [{ currency: 'USD', netBalance: -6 }],
+        [getActivityDateKey(parent.createdAt)]: [money(-6, 'USD')],
     });
 });
