@@ -2,6 +2,7 @@ import { type FC, type ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cx } from 'helpers/cx';
+import { hasDecimalFraction } from 'shared/money';
 
 import type { BaseProps } from '../duck/types';
 
@@ -22,6 +23,7 @@ interface Props extends BaseProps {
 
 const Amount: FC<Props> = ({
     value,
+    money,
     tokenCode,
     precision,
     symbol,
@@ -35,22 +37,31 @@ const Amount: FC<Props> = ({
     const { t } = useTranslation('common');
     const { isInteger } = getAmountTypesBool(type);
 
-    const { amountPart, amountString, bigAmount, postfix, prefixLess, prefixSymbol, zerosPart } =
-        useMemo(
-            () =>
-                getAmountData({
-                    precision,
-                    symbol,
-                    tokenCode,
-                    type,
-                    isAbsolute,
-                    value,
-                    customPrefixTooSmall,
-                }),
-            [value, precision, symbol, tokenCode, type, isAbsolute, customPrefixTooSmall],
-        );
+    const {
+        amountPart,
+        amountString,
+        bigAmount,
+        decimalText,
+        postfix,
+        prefixLess,
+        prefixSymbol,
+        zerosPart,
+    } = useMemo(
+        () =>
+            getAmountData({
+                precision,
+                symbol,
+                tokenCode,
+                type,
+                isAbsolute,
+                value,
+                money,
+                customPrefixTooSmall,
+            }),
+        [value, money, precision, symbol, tokenCode, type, isAbsolute, customPrefixTooSmall],
+    );
 
-    if (isInteger && !Number.isInteger(value)) {
+    if (isInteger && hasDecimalFraction(decimalText)) {
         return t('amount.notInteger');
     }
 

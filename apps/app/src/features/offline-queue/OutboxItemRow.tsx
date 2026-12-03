@@ -4,7 +4,6 @@ import { Card, Flex, Text } from '@radix-ui/themes';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { legacyAmountFromMoney } from 'entities/balance';
 import {
     discardOutboxItem,
     type FailedOutboxItem,
@@ -24,7 +23,7 @@ type Item = PendingOutboxItem | FailedOutboxItem;
 const isFailed = (item: Item): item is FailedOutboxItem => 'reason' in item;
 
 const MoneyText = ({ money }: { money: Money }) => (
-    <Amount value={legacyAmountFromMoney(money)} tokenCode={money.currency} />
+    <Amount money={money} tokenCode={money.currency} />
 );
 
 // "Cancel operation" (§2.5): confirmed; a create names the edits of its entry, cancelled with it

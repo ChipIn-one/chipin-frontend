@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { legacyAmountFromMoney } from 'entities/balance';
 import { toast } from 'helpers/toast';
 import { toastLedgerWriteError, useIsLedgerEntryCreating } from 'hooks/useLedgerMutations';
 import { useSelfUser } from 'hooks/useSelfUser';
@@ -129,7 +128,7 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
             components={{
                 amount: (
                     <Amount
-                        value={legacyAmountFromMoney(draft.amount)}
+                        money={draft.amount}
                         tokenCode={draft.amount.currency}
                         precision={minorUnits(draft.amount.currency)}
                     />

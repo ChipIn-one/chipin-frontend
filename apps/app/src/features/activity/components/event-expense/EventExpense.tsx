@@ -5,7 +5,6 @@ import { useParams } from 'react-router-dom';
 
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { ExpenseActivityEvent } from 'entities/activity';
-import { legacyAmountFromMoney } from 'entities/balance';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { abs, fromUnits, isZero, negate, sign, sub } from 'shared/money';
 
@@ -73,7 +72,7 @@ const EventExpense = ({ event, to }: Props) => {
                             })}{' '}
                             <Amount
                                 className={reversedClassName}
-                                value={legacyAmountFromMoney(amount)}
+                                money={amount}
                                 tokenCode={amount.currency}
                                 type="summary"
                             />
@@ -98,7 +97,7 @@ const EventExpense = ({ event, to }: Props) => {
                         <Text className={reversedClassName} color={debtColor} size="2">
                             <Amount
                                 className={reversedClassName}
-                                value={legacyAmountFromMoney(abs(userExpenseDebt))}
+                                money={abs(userExpenseDebt)}
                                 tokenCode={amount.currency}
                                 precision={2}
                                 type="summary"

@@ -3,7 +3,6 @@ import { Flex, Text } from '@radix-ui/themes';
 import { ArrowDownLeftIcon, ArrowUpRightIcon, ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { legacyAmountFromMoney } from 'entities/balance';
 import { minorUnits } from 'shared/money';
 
 import { Amount } from 'basics';
@@ -72,7 +71,7 @@ const DebtSection = ({ debts, isExpanded, isUserOwing, onToggle, onSelect }: Pro
                                     tone={isUserOwing ? 'owing' : 'owed'}
                                     amount={
                                         <Amount
-                                            value={legacyAmountFromMoney(debt.balance.net)}
+                                            money={debt.balance.net}
                                             tokenCode={debt.balance.net.currency}
                                             precision={minorUnits(debt.balance.net.currency)}
                                             type="summary"
