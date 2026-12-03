@@ -394,12 +394,15 @@ describe('group mutations', () => {
             expect(isKnownUsersInvalidated()).toBe(true);
         });
 
+        // A macrotask lets a reload started by the failure land (cancel, then invalidate); the
+        // refusal below shows it is long enough, so the last check cannot pass too early.
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
         userCache.client.setQueryData(usersKeys.known(), []);
         refusal('USER.NOT_FOUND', 404);
         await expect(write.create({ groupName: 'Trip', memberIds: ['user-9'] })).rejects.toThrow();
-        await vi.waitFor(() => {
-            expect(isKnownUsersInvalidated()).toBe(true);
-        });
+        await settle();
+        expect(isKnownUsersInvalidated()).toBe(true);
 
         userCache.client.setQueryData(usersKeys.known(), []);
         server.use(
@@ -408,6 +411,7 @@ describe('group mutations', () => {
             ),
         );
         await expect(write.create({ groupName: 'Trip', memberIds: ['user-9'] })).rejects.toThrow();
+        await settle();
         expect(isKnownUsersInvalidated()).toBe(false);
     });
 

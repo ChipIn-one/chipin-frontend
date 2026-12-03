@@ -125,6 +125,12 @@ describe('GRP-007 grid (Q2) and selection', () => {
         expect(ids(grid)).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f12']);
     });
 
+    test('GRP-007 placed picks read left to right in pick order, the earliest first', () => {
+        const grid = composeFrequentGrid(ordered, [], ['f11', 'f13', 'f12']);
+
+        expect(ids(grid)).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f11', 'f13', 'f12']);
+    });
+
     test('GRP-007 10 grid picks and a list pick: the list pick leads, the grid stays 10', () => {
         const gridPicks = ordered.slice(0, 10).map(friend => friend.user.id);
         const grid = composeFrequentGrid(ordered, ['f13'], [...gridPicks, 'f13']);

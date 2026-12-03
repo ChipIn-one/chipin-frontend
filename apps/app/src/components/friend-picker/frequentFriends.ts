@@ -78,13 +78,15 @@ export const sortFriendsByName = (friends: readonly KnownUser[], locale?: string
 /**
  * The grid, at most `size`: the people picked from All friends or search (newest first) at the
  * front, then the frequent order. A picked friend is never pushed out while the grid has an
- * unpicked cell: a picked friend the grid would not show (the order changed on a reload, or a
- * list pick took the front) takes the place of the last unpicked cell, in pick order. With every
- * cell picked, the picks left over are only in All friends and the count.
+ * unpicked cell: the picked friends the grid would not show (the order changed on a reload, or a
+ * list pick took the front) take the places of the last unpicked cells and read left to right in
+ * pick order, the earliest pick first. With every cell picked, the picks left over are only in
+ * All friends and the count.
  */
 export const composeFrequentGrid = (
     ordered: readonly KnownUser[],
     promotedIds: readonly string[],
+    /** The picks in pick order; `FriendPicker` also passes the cells it keeps in place. */
     selectedIds: readonly string[] = [],
     size: number = FREQUENT_GRID_SIZE,
 ): KnownUser[] => {
@@ -100,18 +102,20 @@ export const composeFrequentGrid = (
     const selected = new Set(selectedIds);
     const shown = new Set(grid);
 
-    for (const missing of known(selectedIds).filter(friend => !shown.has(friend))) {
-        let freeIndex = grid.length - 1;
+    const missing = known(selectedIds).filter(friend => !shown.has(friend));
+    const freeIndexes = grid.flatMap((friend, index) =>
+        selected.has(friend.user.id) ? [] : [index],
+    );
+    // The last unpicked cells (the least frequent) make room; the earliest pick takes the leftmost.
+    const taken = freeIndexes.slice(Math.max(freeIndexes.length - missing.length, 0));
 
-        while (freeIndex >= 0 && selected.has(grid[freeIndex]?.user.id ?? '')) {
-            freeIndex -= 1;
-        }
+    taken.forEach((gridIndex, index) => {
+        const friend = missing[index];
 
-        if (freeIndex === -1) {
-            break;
+        if (friend) {
+            grid[gridIndex] = friend;
         }
-        grid[freeIndex] = missing;
-    }
+    });
 
     return grid;
 };

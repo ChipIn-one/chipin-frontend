@@ -41,8 +41,10 @@ Source: [`components/friend-picker/FriendPicker.tsx`](../../../apps/app/src/comp
   balance (a settled zero balance does not count), then the display name. A friend picked in
   search or All friends who is not in the grid joins it at the front, picked. A picked friend is
   never pushed out of the grid while it has an unpicked cell (a reload that reorders, a list
-  pick): it takes the last unpicked cell. With all 10 cells picked, further picks show only in
-  All friends and the count.
+  pick): such picks take the last unpicked cells and read left to right in pick order, the
+  earliest first. With all 10 cells picked, further picks show only in All friends and the count.
+- A cell never moves under a tap: a cell dropped by a grid tap (or by Clear) stays in its place,
+  unpicked, and keeps the focus. The kept cells go when a list pick lays the grid out anew.
 - Search and All friends show only from 11 eligible friends (`SEARCH_THRESHOLD`). Search filters
   by name and keeps the selection; its results are checkbox rows under the box. All friends is a
   [Sheet](overlays.md) (Dialog from `sm`): its own search on top, the count with Clear, the

@@ -159,6 +159,11 @@ const FriendPicker = ({
     // Names sort in the user's language (the app language follows it).
     const locale = self?.settings.language;
     const [promotedIds, setPromotedIds] = useState<string[]>([]);
+    // A cell dropped by a grid tap keeps its place (and the focus) until a list pick re-lays the
+    // grid: it stays in the placement as if picked. `placementOrder` keeps the order the cells were
+    // placed in, so a kept cell never trades places with another one.
+    const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+    const [placementOrder, setPlacementOrder] = useState<string[]>([]);
     const [query, setQuery] = useState('');
     const [sheetQuery, setSheetQuery] = useState('');
     const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -216,7 +221,12 @@ const FriendPicker = ({
         );
     }
 
-    const grid = composeFrequentGrid(ordered, promotedIds, selectedIds);
+    const kept = new Set([...selectedIds, ...pinnedIds]);
+    const placedIds = [
+        ...placementOrder.filter(id => kept.has(id)),
+        ...selectedIds.filter(id => !placementOrder.includes(id)),
+    ];
+    const grid = composeFrequentGrid(ordered, promotedIds, placedIds);
     const gridIds = new Set(grid.map(friend => friend.user.id));
     const selected = new Set(selectedIds);
     const count = selectedIds.length;
@@ -228,15 +238,32 @@ const FriendPicker = ({
         onSelectedIdsChange(toggleSelection(selectedIds, id));
     };
 
-    // A pick from the list or the search that the grid does not show joins it at the front.
-    const toggleFromList = (id: string) => {
-        if (!selected.has(id) && !isAtLimit && !gridIds.has(id)) {
-            setPromotedIds(previous => [id, ...previous.filter(promoted => promoted !== id)]);
+    // A grid tap never moves a cell: a dropped one stays where it is, unpicked.
+    const toggleCell = (id: string) => {
+        if (selected.has(id) && !pinnedIds.includes(id)) {
+            setPinnedIds([...pinnedIds, id]);
+            setPlacementOrder(placedIds);
         }
         toggle(id);
     };
 
-    const clear = () => onSelectedIdsChange([]);
+    // A pick from the list or the search that the grid does not show joins it at the front; the
+    // grid is laid out anew, so the kept cells go.
+    const toggleFromList = (id: string) => {
+        if (!selected.has(id) && !isAtLimit && !gridIds.has(id)) {
+            setPromotedIds(previous => [id, ...previous.filter(promoted => promoted !== id)]);
+            setPinnedIds([]);
+            setPlacementOrder([]);
+        }
+        toggle(id);
+    };
+
+    // Clear keeps every cell in place too.
+    const clear = () => {
+        setPinnedIds([...kept]);
+        setPlacementOrder(placedIds);
+        onSelectedIdsChange([]);
+    };
 
     const filterResults = (text: string): KnownUser[] => {
         const filter = getFilterFunction(text);
@@ -309,7 +336,7 @@ const FriendPicker = ({
                         isSelected={selected.has(friend.user.id)}
                         isBlocked={isBlocked(friend.user.id)}
                         disabled={disabled}
-                        onToggle={toggle}
+                        onToggle={toggleCell}
                     />
                 ))}
             </div>

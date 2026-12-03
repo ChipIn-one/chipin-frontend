@@ -206,6 +206,62 @@ describe('GRP-007 FriendPicker', () => {
         expect(labels).not.toContain('Friend f09');
     });
 
+    test('GRP-007 a placed pick dropped by a tap keeps its cell, its place and the focus', async () => {
+        const user = userEvent.setup();
+
+        seedKnownUsers(friendsOf(12));
+        render(<Harness />);
+
+        await user.click(screen.getByRole('button', { name: 'Friend f09' }));
+        await user.click(screen.getByRole('button', { name: 'Friend f10' }));
+        await user.click(screen.getByRole('button', { name: /All friends/ }));
+        const sheet = await screen.findByRole('dialog', { name: 'All friends' });
+
+        await user.click(within(sheet).getByRole('checkbox', { name: 'Friend f12' }));
+        await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+
+        const labels = () => gridCells().map(cell => cell.getAttribute('aria-label'));
+        const before = labels();
+
+        // f12 leads; f09 is the last cell; f10 is placed in the last unpicked cell before it.
+        expect(before).toEqual([
+            'Friend f12',
+            'Friend f01',
+            'Friend f02',
+            'Friend f03',
+            'Friend f04',
+            'Friend f05',
+            'Friend f06',
+            'Friend f07',
+            'Friend f10',
+            'Friend f09',
+        ]);
+
+        // Drop the placed f10, then f09 whose cell would otherwise free a place for f10.
+        for (const name of ['Friend f10', 'Friend f09']) {
+            const cell = screen.getByRole('button', { name });
+
+            await user.click(cell);
+            expect(cell.isConnected).toBe(true);
+            expect(cell.getAttribute('aria-pressed')).toBe('false');
+            expect(document.activeElement).toBe(cell);
+            expect(labels()).toEqual(before);
+        }
+        expect(selectedOutput()).toBe('f12');
+
+        // A second tap picks it again in the same cell.
+        const placed = screen.getByRole('button', { name: 'Friend f10' });
+
+        await user.click(placed);
+        expect(placed.getAttribute('aria-pressed')).toBe('true');
+        expect(labels()).toEqual(before);
+
+        // Clear keeps every cell in place too.
+        await user.click(screen.getByRole('button', { name: 'Clear' }));
+        expect(selectedOutput()).toBe('');
+        expect(labels()).toEqual(before);
+    });
+
     test('GRP-007 a friend picked in All friends joins the grid at the front, selected', async () => {
         const user = userEvent.setup();
 
