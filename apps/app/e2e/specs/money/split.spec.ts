@@ -3,7 +3,9 @@
 // payer reloads right after the write: the server's balance shows, not a restored one (#724).
 import { expect, test } from '../../support/fixtures';
 import {
+    addExpenseOpener,
     closeExpenseSplitSheet,
+    closeFirstExpenseDone,
     expectBalance,
     expectExpenseDialogMembers,
     openExpenseSplitSheet,
@@ -30,9 +32,7 @@ test.describe('EXP-011 unequal split', () => {
 
         const payerPage = await signIn(payer);
         await openGroupWithGroupsList(payerPage, groupId);
-        await visibleOne(
-            payerPage.getByRole('button', { name: 'Add expense', exact: true }),
-        ).click();
+        await visibleOne(addExpenseOpener(payerPage)).click();
         const dialog = payerPage.getByRole('dialog', { name: 'New expense' });
         await expectExpenseDialogMembers(dialog, friend.displayName);
         await dialog.getByRole('textbox', { name: 'Amount', exact: true }).fill('30');
@@ -52,6 +52,8 @@ test.describe('EXP-011 unequal split', () => {
         await expect(submit).toBeEnabled();
         await submit.click();
         await expect(dialog).toBeHidden();
+        // The group's first expense: the #1180 Done sheet, closed before the page is read again.
+        await closeFirstExpenseDone(payerPage);
         await reloadAndReadGroup(payerPage, groupId);
 
         const expenses = await selectGroupTab(payerPage, 'Expenses');

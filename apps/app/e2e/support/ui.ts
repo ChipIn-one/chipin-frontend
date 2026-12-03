@@ -15,6 +15,26 @@ export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|
 export const exactBalance = (label: string, amount: string, currency = 'USD'): RegExp =>
     new RegExp(`^${escapeRegExp(label)}\\s+${escapeRegExp(amount)}\\s+${currency}$`);
 
+/**
+ * The control that opens the expense editor at this viewport. In a group of two or more without an
+ * expense the phone shows the pinned "Add the first expense" (#1180) and hides the FAB; elsewhere it
+ * is "Add expense" (FAB, header or sidebar). Take it with `visibleOne`.
+ */
+export const addExpenseOpener = (page: Page): Locator =>
+    page.getByRole('button', { name: /^Add (the first )?expense$/ });
+
+/**
+ * After a group's first expense is saved from the page while it showed the Get started guide
+ * (#1180, board g), the "You're all set" sheet opens and the page under it is inert: close it with
+ * Done. Call it only after the first expense of such a group; it waits for the sheet.
+ */
+export const closeFirstExpenseDone = async (page: Page): Promise<void> => {
+    const done = page.getByRole('dialog', { name: "You're all set" });
+    await expect(done).toBeVisible();
+    await done.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(done).toBeHidden();
+};
+
 /** The one control of several layout variants that is shown at this viewport. */
 export const visibleOne = (locator: Locator): Locator => locator.filter({ visible: true }).first();
 

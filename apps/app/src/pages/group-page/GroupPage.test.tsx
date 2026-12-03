@@ -14,6 +14,7 @@ import { clearLocalUserIdentity, resetTabUserId, saveLocalUser } from 'helpers/l
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
 import { useAuthStore } from 'store/authStore';
+import { useExpenseModalStore } from 'store/expenseModalStore';
 import { useUiPrefsStore } from 'store/ui-prefs';
 import { domainPreview, legacyPreview } from 'test/activityFixtures';
 import { getOrThrow } from 'test/getOrThrow';
@@ -259,6 +260,7 @@ beforeEach(() => {
     routeParams.groupId = 'group-1';
     useAuthStore.setState({ status: 'authenticated' });
     useUiPrefsStore.getState().resetUiPrefs();
+    useExpenseModalStore.setState({ isOpened: false });
     seedGroupsList([group]);
 });
 
@@ -834,7 +836,32 @@ test('#1180 a group with an expense shows no guide and no Done sheet on arrival'
     expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
 });
 
-test('#1180 done: the first expense in a group that showed the guide opens the Done sheet and the guide goes', async () => {
+test('#1180 done: the first expense added from the guide opens the Done sheet and the guide goes', async () => {
+    seedDetail(group);
+
+    renderPage();
+    expect(screen.getByTestId('group-first-expense')).toBeTruthy();
+    // The user opens the expense editor while the guide asks for the first expense.
+    act(() => {
+        useExpenseModalStore.setState({ isOpened: true });
+    });
+    act(() => {
+        useExpenseModalStore.setState({ isOpened: false });
+    });
+
+    act(() => {
+        getDefaultTestQueryClient().setQueryData<GroupActivityData>(groupsKeys.activity(group.id), {
+            pages: [{ items: [domainPreview('p1')], nextCursor: null }],
+            pageParams: [null],
+        });
+    });
+
+    const done = await screen.findByRole('dialog', { name: 'done-sheet' });
+    expect(done.dataset.member).toBe('Bob');
+    expect(screen.queryByTestId('group-first-expense')).toBeNull();
+});
+
+test('#1180 no Done sheet when the expense arrives without the editor opened here (a cache restore, a reload, another member)', async () => {
     seedDetail(group);
 
     renderPage();
@@ -847,7 +874,8 @@ test('#1180 done: the first expense in a group that showed the guide opens the D
         });
     });
 
-    const done = await screen.findByRole('dialog', { name: 'done-sheet' });
-    expect(done.dataset.member).toBe('Bob');
-    expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
 });

@@ -4,7 +4,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../support/fixtures';
-import { openGroupWithGroupsList, uniqueSuffix, visibleOne } from '../support/ui';
+import { addExpenseOpener, openGroupWithGroupsList, uniqueSuffix, visibleOne } from '../support/ui';
 
 // `isMobile` is not supported by Firefox: the viewport and touch are enough for the phone layout.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -65,7 +65,8 @@ test.describe('#1123 no auto-focus of text fields on a phone', () => {
         const page = await signIn(payer);
         await openGroupWithGroupsList(page, groupId);
 
-        await visibleOne(page.getByRole('button', { name: 'Add expense', exact: true })).click();
+        // No expense yet: on a phone the pinned "Add the first expense" opens the editor (#1180).
+        await visibleOne(addExpenseOpener(page)).click();
         await expect(page.getByRole('dialog', { name: 'New expense' })).toBeVisible();
 
         await expectNoTextFieldFocused(page);

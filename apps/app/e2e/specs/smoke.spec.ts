@@ -6,7 +6,9 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../support/fixtures';
 import {
+    addExpenseOpener,
     clickAndSaveSettings,
+    closeFirstExpenseDone,
     exactBalance,
     openGroupTab,
     openGroupWithGroupsList,
@@ -67,10 +69,9 @@ test.describe('SMOKE-SHORT', () => {
         await expect(balancesBefore.getByText('Settled', { exact: true })).toBeVisible();
         await expect(balancesBefore.getByRole('button', { name: 'Settle up' })).toHaveCount(0);
 
-        // The button of the layout shown at this viewport (desktop sidebar, floating or mobile bar).
-        const addExpense = page
-            .getByRole('button', { name: 'Add expense', exact: true })
-            .filter({ visible: true });
+        // The button of the layout shown at this viewport (desktop header, or on a phone the pinned
+        // "Add the first expense" of a group without an expense, #1180).
+        const addExpense = addExpenseOpener(page).filter({ visible: true });
         await expect(addExpense).toHaveCount(1);
         await addExpense.click();
         const dialog = page.getByRole('dialog', { name: 'New expense' });
@@ -82,6 +83,8 @@ test.describe('SMOKE-SHORT', () => {
         await expect(submit).toBeEnabled();
         await submit.click();
         await expect(dialog).toBeHidden();
+        // The group's first expense: the #1180 Done sheet makes the page inert until Done.
+        await closeFirstExpenseDone(page);
 
         await page.getByRole('tab', { name: 'Expenses' }).click();
         await expect(

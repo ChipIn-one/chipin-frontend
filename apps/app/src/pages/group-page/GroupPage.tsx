@@ -15,6 +15,7 @@ import { useAppNavigate } from 'hooks/useAppNavigate';
 import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
 import { useSelfUser } from 'hooks/useSelfUser';
+import { useExpenseModalStore } from 'store/expenseModalStore';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
 import { TopBar } from 'basics/top-bar';
@@ -154,8 +155,11 @@ const GroupPage = () => {
     // #1180 Q1 A: Create group arrives here with the InviteSheet to open, once per arrival.
     const [newGroupInviteKey, setNewGroupInviteKey] = useState<string | null>(null);
     const [isNewGroupInviteOpen, setIsNewGroupInviteOpen] = useState(false);
-    // #1180 board g: the group whose Get started guide was shown, so its first expense says Done.
-    const [guideGroupId, setGuideGroupId] = useState<string | null>(null);
+    // #1180 board g: the group where the user opened the expense editor while the guide asked for
+    // the first expense, so the expense they save there says Done. A group restored from the cache
+    // without its expense, then refetched with it (a reload, another member's expense), does not.
+    const [doneArmedGroupId, setDoneArmedGroupId] = useState<string | null>(null);
+    const isExpenseEditorOpen = useExpenseModalStore(state => state.isOpened);
     const [isDoneOpen, setIsDoneOpen] = useState(false);
     const isNewGroupArrival = isNewGroupNavState(location.state);
 
@@ -259,11 +263,11 @@ const GroupPage = () => {
     const isFirstExpenseStep = guideProgress === 2;
     const joinedMember = joinedMemberOf(routeGroup, selfId);
 
-    if (guideProgress !== null && guideGroupId !== routeGroup.id) {
-        setGuideGroupId(routeGroup.id);
-    } else if (guideProgress === null && hasHistory && guideGroupId === routeGroup.id) {
-        // The first expense of a group that showed the guide (this visit): the Done sheet.
-        setGuideGroupId(null);
+    if (isFirstExpenseStep && isExpenseEditorOpen && doneArmedGroupId !== routeGroup.id) {
+        setDoneArmedGroupId(routeGroup.id);
+    } else if (guideProgress === null && hasHistory && doneArmedGroupId === routeGroup.id) {
+        // The first expense, added from this page while it showed the guide: the Done sheet.
+        setDoneArmedGroupId(null);
         setIsDoneOpen(true);
     }
 
