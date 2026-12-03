@@ -101,8 +101,8 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
 
     const onSaveSuccess = (savedGroup: Group) => {
         onClose();
-        // #1180 Q1 A: no "Group created" toast; the new group opens with its InviteSheet (board d).
-        // #1180 Q1 A: the new group opens with the InviteSheet on top.
+        // #1180 Q1 A: the new group opens with its InviteSheet on top, without a "Group created"
+        // toast (board d).
         navigate(`${ROUTES.GROUP}/${savedGroup.id}`, { state: NEW_GROUP_NAV_STATE });
     };
 
@@ -174,7 +174,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         onNameChange={setInputName}
                     />
 
-                    <List>
+                    <List className={styles.list}>
                         <ListRow
                             as="button"
                             height="double"

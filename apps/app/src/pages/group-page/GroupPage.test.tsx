@@ -924,3 +924,64 @@ test("#1180 an expense saved to another group does not open this group's Done sh
     });
     expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
 });
+
+test("#1180 an earlier create for this group, a remount with the guide, then another member's first expense: no Done sheet", async () => {
+    // Recorded before this visit (another visit of the page): it is the baseline, not a new create.
+    useCreatedExpenseStore.getState().recordCreated(group.id);
+    seedDetail(group);
+
+    renderPage();
+    expect(screen.getByTestId('group-first-expense')).toBeTruthy();
+
+    act(() => {
+        seedFirstExpense();
+    });
+
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+});
+
+test("#1180 another member's first expense disarms the Done sheet: the user's later expense opens none", async () => {
+    seedDetail(group);
+
+    renderPage();
+    act(() => {
+        seedFirstExpense();
+    });
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+
+    act(() => {
+        useCreatedExpenseStore.getState().recordCreated(group.id);
+        getDefaultTestQueryClient().setQueryData<GroupActivityData>(groupsKeys.activity(group.id), {
+            pages: [{ items: [domainPreview('p2'), domainPreview('p1')], nextCursor: null }],
+            pageParams: [null],
+        });
+    });
+
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+});
+
+test("#1180 the history arriving while the user's create is in flight waits for it: Done after it is saved", async () => {
+    seedDetail(group);
+
+    renderPage();
+    act(() => {
+        useCreatedExpenseStore.getState().startCreate(group.id);
+        seedFirstExpense();
+    });
+    await waitFor(() => {
+        expect(screen.queryByTestId('group-first-expense')).toBeNull();
+    });
+    expect(screen.queryByRole('dialog', { name: 'done-sheet' })).toBeNull();
+
+    act(() => {
+        useCreatedExpenseStore.getState().recordCreated(group.id);
+    });
+
+    expect(await screen.findByRole('dialog', { name: 'done-sheet' })).toBeTruthy();
+});

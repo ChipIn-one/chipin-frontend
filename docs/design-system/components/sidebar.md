@@ -23,8 +23,6 @@ gradient highlight, the mode switch, the sidebar Add expense and the expanding s
 ## Props
 
 Source: [`basics/sidebar/Sidebar.tsx`](../../../apps/app/src/basics/sidebar/Sidebar.tsx).
-Surface B (#1180): the nav surface keeps its fill and the selected pill; its right edge is a 1px
-`--cp-border-strong` line.
 
 `Sidebar`:
 

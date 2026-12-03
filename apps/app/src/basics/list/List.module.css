@@ -1,5 +1,4 @@
-/* Grouped inset List and SectionHeader (#1008, Comp-Lists board "List + SectionHeader"); surface B
-   (#1180): a 1px --cp-border-default ring around the list, as a shadow (no layout change). */
+/* Grouped inset List and SectionHeader (#1008, Comp-Lists board "List + SectionHeader"). */
 .list {
     display: flex;
     flex-direction: column;
@@ -8,7 +7,6 @@
     padding: 0;
     border-radius: var(--cp-radius-card);
     background: var(--cp-surface-card);
-    box-shadow: 0 0 0 1px var(--cp-border-default);
     --_divider-start: var(--cp-space-4);
 }
 

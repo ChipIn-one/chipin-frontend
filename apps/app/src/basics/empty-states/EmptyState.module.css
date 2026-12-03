@@ -16,8 +16,6 @@
     padding-bottom: var(--cp-space-4);
     background: var(--cp-surface-card);
     border-radius: var(--cp-radius-card);
-    /* Surface B (#1180): the card ring. */
-    box-shadow: 0 0 0 1px var(--cp-border-default);
 }
 
 .art {
@@ -104,8 +102,6 @@
     padding: var(--cp-space-3) var(--cp-space-4);
     background: var(--cp-surface-card);
     border-radius: var(--cp-radius-card);
-    /* Surface B (#1180): the card ring. */
-    box-shadow: 0 0 0 1px var(--cp-border-default);
 }
 
 .tile {

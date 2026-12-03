@@ -412,7 +412,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupWithGroupsList(page, groupId)"]
             },
-            "notes": "#1180 someone joined: success banner naming who joined, Get started 2 of 3; Add the first expense pinned on a phone (the FAB hides), the header Add expense from sm; the noGroupExpenses preset without its own action"
+            "notes": "#1180 someone joined: success banner naming who joined, Get started 2 of 3; Add the first expense pinned on a phone (the FAB hides), the header Add expense from sm; the noGroupExpenses preset with its Add expense"
         },
         {
             "id": "group.loading",

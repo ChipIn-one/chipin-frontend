@@ -33,7 +33,8 @@ memberCount, hasExpenses })` returns 0, 1, 2 or `null` (hide). No flag and no st
 
 Source:
 [`components/get-started-guide/GetStartedGuide.tsx`](../../../apps/app/src/components/get-started-guide/GetStartedGuide.tsx).
-Built on [Card](card.md) (`as="section"`, surface B ring).
+Built on [Card](card.md) (`as="section"`) with its own 1px `--cp-border-default` ring (owner
+decision for #1180: only the onboarding surfaces get the ring, not every card).
 
 ## States
 

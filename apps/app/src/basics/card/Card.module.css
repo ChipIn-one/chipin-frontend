@@ -1,6 +1,4 @@
-/* Card (#1012, Comp-Lists board): card surface, radius-card, padding 16; surface B (#1180): a 1px
-   --cp-border-default ring (elevation 0: flat cards with a border), drawn as a shadow so the size
-   and layout do not change. */
+/* Card (#1012, Comp-Lists board): card surface, radius-card, no border, padding 16. */
 .card {
     box-sizing: border-box;
     position: relative;
@@ -12,7 +10,6 @@
     border: 0;
     border-radius: var(--cp-radius-card);
     background-color: var(--cp-surface-card);
-    box-shadow: 0 0 0 1px var(--cp-border-default);
     color: var(--cp-text-primary);
     font: var(--cp-type-body);
     text-align: start;

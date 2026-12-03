@@ -87,7 +87,7 @@ const GroupNextStep = ({ group, onRefresh, hasRefreshError = false, isDesktop = 
                             <InfoIcon aria-hidden="true" />
                             {t('getStarted.note')}
                         </p>
-                        <List>
+                        <List className={styles.list}>
                             <ListRow
                                 as="button"
                                 leading={

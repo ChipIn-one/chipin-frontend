@@ -158,11 +158,12 @@ const GroupPage = () => {
     const [newGroupInviteKey, setNewGroupInviteKey] = useState<string | null>(null);
     const [isNewGroupInvitePending, setIsNewGroupInvitePending] = useState(false);
     const [isNewGroupInviteOpen, setIsNewGroupInviteOpen] = useState(false);
-    // #1180 board g: the group whose Get started guide this visit showed, and the last create the
-    // Done sheet already answered. Done opens only for the user's own saved expense to this group.
-    const [guideGroupId, setGuideGroupId] = useState<string | null>(null);
-    const [doneSeq, setDoneSeq] = useState<number | null>(null);
+    // #1180 board g: the group whose Get started guide this visit showed, with the last create
+    // recorded when it showed (the baseline). Done opens only for a newer create of the user to
+    // this group; a first expense of someone else (no own create pending) disarms it.
+    const [guide, setGuide] = useState<{ groupId: string; baselineSeq: number } | null>(null);
     const lastCreated = useCreatedExpenseStore(state => state.lastCreated);
+    const pendingCreateGroupId = useCreatedExpenseStore(state => state.pendingGroupId);
     const [isDoneOpen, setIsDoneOpen] = useState(false);
     const isNewGroupArrival = isNewGroupNavState(location.state);
 
@@ -280,23 +281,25 @@ const GroupPage = () => {
     const isFirstExpenseStep = guideProgress === 2;
     const joinedMember = joinedMemberOf(routeGroup, selfId);
     const onlyOtherMember = onlyOtherMemberOf(routeGroup, selfId);
-    const isOwnFirstExpense =
+    const isGuideArmed = guide?.groupId === routeGroup.id;
+    const isOwnNewExpense =
+        isGuideArmed &&
         lastCreated !== null &&
         lastCreated.groupId === routeGroup.id &&
-        lastCreated.seq !== doneSeq;
+        lastCreated.seq > guide.baselineSeq;
 
-    if (guideProgress !== null && guideGroupId !== routeGroup.id) {
-        setGuideGroupId(routeGroup.id);
-    } else if (
-        guideProgress === null &&
-        hasHistory &&
-        guideGroupId === routeGroup.id &&
-        isOwnFirstExpense
-    ) {
-        // The first expense, saved by the user to this group while it showed the guide: Done.
-        setGuideGroupId(null);
-        setDoneSeq(lastCreated.seq);
-        setIsDoneOpen(true);
+    if (guideProgress !== null && !isGuideArmed) {
+        setGuide({ groupId: routeGroup.id, baselineSeq: lastCreated?.seq ?? 0 });
+    } else if (guideProgress === null && hasHistory && isGuideArmed) {
+        if (isOwnNewExpense) {
+            // The first expense, saved by the user to this group while it showed the guide: Done.
+            setGuide(null);
+            setIsDoneOpen(true);
+        } else if (pendingCreateGroupId !== routeGroup.id) {
+            // Someone else's first expense (or a refetch of an older one): no Done, now or later.
+            setGuide(null);
+        }
+        // Else the user's create is still in flight: wait for its answer.
     }
 
     return (
@@ -350,7 +353,6 @@ const GroupPage = () => {
                         onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
                         hasRefreshError={detail.hasRefreshError || activity.hasRefreshError}
                         isOnlyMember={isOnlyMemberWithHistory}
-                        isFirstExpenseGuide={isFirstExpenseStep}
                         isDesktop={isDesktop}
                         aside={
                             isDesktop ? (
