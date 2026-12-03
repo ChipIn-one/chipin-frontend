@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 
 import { i18n } from 'i18n';
+import { currencyCode, fromUnits } from 'shared/money';
 
 import { BalanceText } from './BalanceText';
 
@@ -9,8 +10,11 @@ import 'i18n/index';
 
 afterEach(() => i18n.changeLanguage('en'));
 
+/** Exact money from ledger units (scale 4): 450_000n is 45. */
+const money = (units: bigint, currency = 'USD') => fromUnits(units, currencyCode(currency));
+
 test('owed: the debt words, the amount and the currency code, no sign', () => {
-    const { container } = render(<BalanceText owed={[{ currency: 'USD', netBalance: 45 }]} />);
+    const { container } = render(<BalanceText owed={[money(450_000n)]} />);
 
     const line = screen.getByText(/^You are owed/);
 
@@ -20,7 +24,7 @@ test('owed: the debt words, the amount and the currency code, no sign', () => {
 });
 
 test('owe: a negative net is shown without a minus sign', () => {
-    const { container } = render(<BalanceText owe={[{ currency: 'USD', netBalance: -20.5 }]} />);
+    const { container } = render(<BalanceText owe={[money(-205_000n)]} />);
 
     const line = screen.getByText(/^You owe/);
 
@@ -40,11 +44,8 @@ test('settled: no amount, only the words', () => {
 test('several currencies share one line per direction, each with its code', () => {
     render(
         <BalanceText
-            owed={[
-                { currency: 'USD', netBalance: 10 },
-                { currency: 'EUR', netBalance: 5 },
-            ]}
-            owe={[{ currency: 'VND', netBalance: -123_000 }]}
+            owed={[money(100_000n), money(50_000n, 'EUR')]}
+            owe={[money(-1_230_000_000n, 'VND')]}
         />,
     );
 
@@ -53,21 +54,29 @@ test('several currencies share one line per direction, each with its code', () =
 });
 
 test('rounds beyond two decimals with the existing amount formatter', () => {
-    render(<BalanceText owed={[{ currency: 'USD', netBalance: 2.675 }]} />);
+    render(<BalanceText owed={[money(26_750n)]} />);
 
     expect(screen.getByText('2.68 USD')).toBeTruthy();
+});
+
+// #1191: exact digits from Money, including a JPY amount and a sub-minor debt.
+test('Money entries keep their digits: JPY, two decimals and a sub-minor debt', () => {
+    render(
+        <BalanceText
+            owed={[money(15_000_000n, 'JPY'), money(123_400n)]}
+            owe={[money(-40n, 'EUR')]}
+        />,
+    );
+
+    expect(screen.getByText(/^You are owed/).textContent).toBe('You are owed 1.50K JPY, 12.34 USD');
+    expect(screen.getByText(/^You owe/).textContent).toBe('You owe < 0.01 EUR');
 });
 
 // Issue #727: in Russian both lines start with a capital letter.
 test('the Russian lines start with a capital letter', async () => {
     await act(() => i18n.changeLanguage('ru'));
 
-    render(
-        <BalanceText
-            owed={[{ currency: 'USD', netBalance: 15 }]}
-            owe={[{ currency: 'EUR', netBalance: -15 }]}
-        />,
-    );
+    render(<BalanceText owed={[money(150_000n)]} owe={[money(-150_000n, 'EUR')]} />);
 
     expect(screen.getByText(/^Вам должны/)).toBeTruthy();
     expect(screen.getByText(/^Вы должны/)).toBeTruthy();

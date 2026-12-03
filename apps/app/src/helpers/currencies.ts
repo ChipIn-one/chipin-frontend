@@ -1,4 +1,4 @@
-import { normalizeApiMoneyAmount } from './numbers';
+import { type Money, sign } from 'shared/money';
 
 // The fields these helpers read: the API `BalanceEntry` and `CurrenciesRates` fit them.
 interface CurrencyBalance {
@@ -10,17 +10,16 @@ type CurrencyRates = Record<string, number>;
 
 export type BalanceDirection = 'owed' | 'owe' | 'settled';
 
-// The sign rule of `displaySign` (entities/balance `balanceDirection`) for the number-based
-// basics (`BalanceSummaryCard`), which cannot import entities; settled only at zero after scale-4
-// rounding.
-export const getBalanceDirection = (netBalance: number): BalanceDirection => {
-    const normalized = normalizeApiMoneyAmount(netBalance);
+// The sign rule of `displaySign` (entities/balance `balanceDirection`) for the basics
+// (`BalanceSummaryCard`), which cannot import entities: settled only at exactly zero (scale 4).
+export const getBalanceDirection = (net: Money): BalanceDirection => {
+    const direction = sign(net);
 
-    if (normalized > 0) {
+    if (direction > 0) {
         return 'owed';
     }
 
-    if (normalized < 0) {
+    if (direction < 0) {
         return 'owe';
     }
 

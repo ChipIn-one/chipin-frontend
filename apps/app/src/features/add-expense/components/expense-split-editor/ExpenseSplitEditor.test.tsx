@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import { EXPENSE_SPLIT_MODES, type ExpenseSplitMode } from 'constants/chipin';
 import { i18n } from 'i18n';
+import { currencyCode, fromUnits } from 'shared/money';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { ExpenseButtons } from '../expense-buttons/ExpenseButtons';
@@ -494,11 +495,58 @@ test('#1012 the caption shows the same remainder as the Amounts blocker message'
     expect(screen.getByRole('status').textContent).toContain('0.0045 USD');
 });
 
+const usd = (units: bigint) => fromUnits(units, currencyCode('USD'));
+
+// #1191: a split that floats would sum to 0.30000000000000004 or a 0.01 that floats would lose.
 test.each([
-    { shareCount: 3, totalAmount: 120, isReady: true, status: 'under', expected: 'valid' },
-    { shareCount: 3, totalAmount: 0, isReady: true, status: 'exact', expected: 'idle' },
-    { shareCount: 0, totalAmount: 120, isReady: true, status: 'under', expected: 'under' },
-    { shareCount: 3, totalAmount: 120, isReady: false, status: 'under', expected: 'idle' },
+    {
+        amount: '0.3',
+        shares: ['0.1', '0.2'],
+        state: 'valid',
+        caption: '0.3 USD of 0.3 USD · fully split',
+        status: null,
+    },
+    {
+        amount: '0.31',
+        shares: ['0.1', '0.2'],
+        state: 'under',
+        caption: '0.3 USD of 0.31 USD · 0.01 USD left',
+        status: '0.01 USD',
+    },
+    {
+        amount: '0.3',
+        shares: ['0.11', '0.2'],
+        state: 'over',
+        caption: '0.31 USD of 0.3 USD · 0.01 USD over',
+        status: '0.01 USD',
+    },
+] as const)(
+    '#1191 the Amounts caption and blocker show exact digits: $shares of $amount',
+    ({ amount, shares, state, caption, status }) => {
+        initializeGroupExpense(amount, EXPENSE_SPLIT_MODES.AMOUNTS);
+        act(() => {
+            useExpenseModalStore.setState({
+                amountShares: { [currentUser.id]: shares[0], [friend.id]: shares[1] },
+            });
+            useExpenseModalStore.getState().attemptSubmit();
+        });
+        renderSplitEditor();
+
+        expect(progressState()).toBe(state);
+        expect(progressCaption().textContent).toBe(caption);
+        expect(document.body.textContent).not.toMatch(/0000000|e-/);
+
+        if (status) {
+            expect(screen.getByRole('status').textContent).toContain(status);
+        }
+    },
+);
+
+test.each([
+    { shareCount: 3, totalAmount: 1_200_000n, isReady: true, status: 'under', expected: 'valid' },
+    { shareCount: 3, totalAmount: 0n, isReady: true, status: 'exact', expected: 'idle' },
+    { shareCount: 0, totalAmount: 1_200_000n, isReady: true, status: 'under', expected: 'under' },
+    { shareCount: 3, totalAmount: 1_200_000n, isReady: false, status: 'under', expected: 'idle' },
 ] as const)(
     'EXP-013 the Shares state does not depend on the money status: $shareCount shares, $totalAmount, ready $isReady -> $expected',
     ({ shareCount, totalAmount, isReady, status, expected }) => {
@@ -508,8 +556,8 @@ test.each([
                 status,
                 percentStatus: 'exact',
                 isReady,
-                totalAmount,
-                assignedAmount: 0,
+                totalExactAmount: usd(totalAmount),
+                assignedExactAmount: usd(0n),
                 shareCount,
             }),
         ).toBe(expected);

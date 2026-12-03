@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
 import type { BalanceEntry } from 'api/chipin.raw.types';
-import { normalizeApiMoneyAmount } from 'helpers/numbers';
-import { currencyCode } from 'shared/money';
+import { currencyCode, type Money } from 'shared/money';
 
 import {
     legacyActivityEvent,
@@ -12,12 +11,11 @@ import {
     legacyAmountFromMoney,
     legacyBalanceFromEntry,
     legacyCurrencyOrDefault,
-    legacyPartitionEntries,
     legacyRateLookup,
     legacyRatesFromDecimals,
-    legacySummarizeEntries,
     resetLegacyRejectReports,
 } from './legacy';
+import { summarizeBalances } from './summary';
 
 vi.mock('@sentry/react', () => ({ captureMessage: vi.fn() }));
 
@@ -73,14 +71,18 @@ describe('number → Money bridge', () => {
         }
     });
 
-    test('agrees with normalizeApiMoneyAmount', () => {
-        for (const value of [0.1 + 0.2, 6.666700000000001, -0.30000000000000004, 2.67549, 1e-5]) {
-            expect(
-                legacyAmountFromMoney(
-                    legacyBalanceFromEntry({ currency: 'USD', netBalance: value })?.net ?? usd(0n),
-                ),
-            ).toBe(normalizeApiMoneyAmount(value));
-        }
+    test.each([
+        [0.1 + 0.2, 0.3],
+        [6.666700000000001, 6.6667],
+        [-0.30000000000000004, -0.3],
+        [2.67549, 2.6755],
+        [1e-5, 0],
+    ])('rounds %s half-up to the scale-4 amount %s', (value, expected) => {
+        expect(
+            legacyAmountFromMoney(
+                legacyBalanceFromEntry({ currency: 'USD', netBalance: value })?.net ?? usd(0n),
+            ),
+        ).toBe(expected);
     });
 
     test.each([
@@ -113,19 +115,6 @@ test('Money → number round-trips', () => {
 
         expect(minorOf(legacyAmountFromMoney(money))).toBe(minor);
     }
-});
-
-test('legacyPartitionEntries: zero is settled, sub-minor is a debt', () => {
-    const { owed, owe, settled } = legacyPartitionEntries([
-        { currency: 'USD', netBalance: 0.004 },
-        { currency: 'EUR', netBalance: -0.0001 },
-        { currency: 'GBP', netBalance: 0 },
-        { currency: 'JPY', netBalance: 0.1 + 0.2 - 0.3 },
-    ]);
-
-    expect(owed.map(entry => entry.currency)).toEqual(['USD']);
-    expect(owe.map(entry => entry.currency)).toEqual(['EUR']);
-    expect(settled.map(entry => entry.currency)).toEqual(['GBP', 'JPY']);
 });
 
 const legacyExpense = (amount: number, shareAmount: number, currency = 'USD'): AppEvent => ({
@@ -204,27 +193,43 @@ describe('legacyRateLookup', () => {
     });
 });
 
-describe('legacySummarizeEntries (rate direction end to end)', () => {
+describe('summarizeBalances over legacy entries and rates (rate direction end to end)', () => {
     const rates = { EUR: 0.9, JPY: 150 };
+    const money = (amount: number, currency = 'USD'): Money => ({
+        minor: BigInt(Math.round(amount * 10_000)),
+        currency: currencyCode(currency),
+    });
+    // What the group summary does: valid legacy entries as Money, converted with the legacy rates.
+    const legacySummarizeEntries = (
+        entries: readonly BalanceEntry[],
+        entryRates: Record<string, number>,
+        baseCurrency: string,
+        targetCurrency: string,
+    ) =>
+        summarizeBalances(
+            entries.flatMap(item => legacyBalanceFromEntry(item)?.net ?? []),
+            legacyCurrencyOrDefault(targetCurrency),
+            legacyRateLookup(entryRates, baseCurrency),
+        );
 
     test('EUR → USD divides by the EUR rate', () => {
         // −9 EUR / 0.9 = −10 USD.
-        expect(legacySummarizeEntries([entry(-9, 'EUR')], rates, 'USD', 'USD')).toEqual({
-            netTotalInBase: -10,
-            owedTotalInBase: 0,
-            owingTotalInBase: 10,
+        expect(legacySummarizeEntries([entry(-9, 'EUR')], rates, 'USD', 'USD')).toMatchObject({
+            net: money(-10),
+            owed: money(0),
+            owing: money(10),
         });
     });
 
     test('USD → JPY multiplies by the JPY rate', () => {
-        expect(legacySummarizeEntries([entry(2, 'USD')], rates, 'USD', 'JPY')).toEqual({
-            netTotalInBase: 300,
-            owedTotalInBase: 300,
-            owingTotalInBase: 0,
+        expect(legacySummarizeEntries([entry(2, 'USD')], rates, 'USD', 'JPY')).toMatchObject({
+            net: money(300, 'JPY'),
+            owed: money(300, 'JPY'),
+            owing: money(0, 'JPY'),
         });
     });
 
-    test('keeps the legacy totals shape; no rate → left out, zero → skipped', () => {
+    test('no rate → left out, zero → skipped', () => {
         expect(
             legacySummarizeEntries(
                 [entry(10.5, 'USD'), entry(-3.25, 'EUR'), entry(7, 'SEK'), entry(0, 'GBP')],
@@ -232,14 +237,14 @@ describe('legacySummarizeEntries (rate direction end to end)', () => {
                 'USD',
                 'USD',
             ),
-        ).toEqual({ netTotalInBase: 6.8889, owedTotalInBase: 10.5, owingTotalInBase: 3.6111 });
+        ).toMatchObject({ net: money(6.8889), owed: money(10.5), owing: money(3.6111) });
     });
 
     test('a balance in the target currency counts without any rate', () => {
-        expect(legacySummarizeEntries([entry(4, 'USD')], {}, 'EUR', 'USD')).toEqual({
-            netTotalInBase: 4,
-            owedTotalInBase: 4,
-            owingTotalInBase: 0,
+        expect(legacySummarizeEntries([entry(4, 'USD')], {}, 'EUR', 'USD')).toMatchObject({
+            net: money(4),
+            owed: money(4),
+            owing: money(0),
         });
     });
 
@@ -251,7 +256,7 @@ describe('legacySummarizeEntries (rate direction end to end)', () => {
                 'USD',
                 'EURO',
             ),
-        ).toEqual({ netTotalInBase: 5, owedTotalInBase: 5, owingTotalInBase: 0 });
+        ).toMatchObject({ net: money(5), owed: money(5), owing: money(0) });
     });
 });
 

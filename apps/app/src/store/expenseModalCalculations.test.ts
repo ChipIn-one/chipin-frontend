@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'vitest';
 
 import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
+import { currencyCode, fromUnits, sign } from 'shared/money';
 
 import {
     selectExpensePayload,
@@ -9,6 +10,13 @@ import {
     selectUserAmount,
 } from './expenseModalSelectors';
 import { type ExpenseParticipant, useExpenseModalStore } from './expenseModalStore';
+
+/** Exact money from a non-negative decimal text (ledger scale 4): '90.25' is 902_500n. */
+const money = (text: string, currency = 'USD') => {
+    const [integer = '0', fraction = ''] = text.split('.');
+
+    return fromUnits(BigInt(integer + fraction.padEnd(4, '0')), currencyCode(currency));
+};
 
 const user = {
     id: 'user-1',
@@ -63,8 +71,8 @@ test('calculates equal, percent, amount, and shares splits', () => {
     initializeGroup();
 
     expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
-        assignedAmount: 100,
-        yourShareAmount: 50,
+        assignedAmount: money('100'),
+        yourShareAmount: money('50'),
     });
 
     useExpenseModalStore.getState().setSplitMode(EXPENSE_SPLIT_MODES.PERCENT);
@@ -72,8 +80,8 @@ test('calculates equal, percent, amount, and shares splits', () => {
     useExpenseModalStore.getState().setSplitValue(friend.id, '40');
 
     expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
-        assignedAmount: 100,
-        yourShareAmount: 60,
+        assignedAmount: money('100'),
+        yourShareAmount: money('60'),
     });
 
     useExpenseModalStore.getState().setSplitMode(EXPENSE_SPLIT_MODES.AMOUNTS);
@@ -81,8 +89,8 @@ test('calculates equal, percent, amount, and shares splits', () => {
     useExpenseModalStore.getState().setSplitValue(friend.id, '75');
 
     expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
-        assignedAmount: 100,
-        yourShareAmount: 25,
+        assignedAmount: money('100'),
+        yourShareAmount: money('25'),
     });
 
     useExpenseModalStore.getState().setSplitMode(EXPENSE_SPLIT_MODES.SHARES);
@@ -90,8 +98,8 @@ test('calculates equal, percent, amount, and shares splits', () => {
     useExpenseModalStore.getState().setSplitValue(friend.id, '3');
 
     expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
-        assignedAmount: 100,
-        yourShareAmount: 25,
+        assignedAmount: money('100'),
+        yourShareAmount: money('25'),
     });
 });
 
@@ -103,15 +111,15 @@ test('#1012 the split summary gives the remainder, the percent totals and the sh
     store.setSplitValue(user.id, '30.25');
     store.setSplitValue(friend.id, '60');
     expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
-        assignedAmount: 90.25,
-        totalAmount: 100,
-        remainderAmount: 9.75,
+        assignedAmount: money('90.25'),
+        totalAmount: money('100'),
+        remainderAmount: money('9.75'),
         status: 'under',
     });
 
     store.setSplitValue(friend.id, '80');
     expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
-        remainderAmount: 10.25,
+        remainderAmount: money('10.25'),
         status: 'over',
     });
 
@@ -136,7 +144,7 @@ test('#1012 the split summary gives the remainder, the percent totals and the sh
     store.setSplitValue(friend.id, '3');
     expect(selectSplitSummary(useExpenseModalStore.getState())).toMatchObject({
         shareCount: 5,
-        remainderAmount: 0,
+        remainderAmount: money('0'),
         status: 'exact',
     });
 });
@@ -165,7 +173,7 @@ test('returns zero amount for an excluded user', () => {
     initializeGroup([friend, thirdUser, user]);
     useExpenseModalStore.getState().setParticipantIncluded(thirdUser.id, false);
 
-    expect(selectUserAmount(useExpenseModalStore.getState(), thirdUser.id)).toBe(0);
+    expect(selectUserAmount(useExpenseModalStore.getState(), thirdUser.id)).toEqual(money('0'));
 });
 
 const initializeDirectWithoutPreferredFriend = () => {
@@ -196,8 +204,8 @@ test.each([
             percentStatus: 'under',
             percentCurrent: 90,
             percentDifference: 10,
-            assignedExactAmount: 90,
-            remainderAmount: 10,
+            assignedExactAmount: money('90'),
+            remainderAmount: money('10'),
             status: 'under',
             isReady: true,
         },
@@ -209,9 +217,9 @@ test.each([
             useExpenseModalStore.getState().setAmount('');
         },
         expected: {
-            assignedExactAmount: 0,
-            totalExactAmount: 0,
-            remainderAmount: 0,
+            assignedExactAmount: money('0'),
+            totalExactAmount: money('0'),
+            remainderAmount: money('0'),
             status: 'exact',
             progressPercent: 0,
             isReady: true,
@@ -224,9 +232,9 @@ test.each([
             useExpenseModalStore.getState().toggleAllParticipants();
         },
         expected: {
-            assignedExactAmount: 0,
-            totalExactAmount: 100,
-            remainderAmount: 100,
+            assignedExactAmount: money('0'),
+            totalExactAmount: money('100'),
+            remainderAmount: money('100'),
             status: 'under',
             progressPercent: 0,
             isReady: true,
@@ -245,9 +253,9 @@ test.each([
             });
         },
         expected: {
-            assignedExactAmount: 9.5,
-            totalExactAmount: 10,
-            remainderAmount: 0.5,
+            assignedExactAmount: money('9.5', 'JPY'),
+            totalExactAmount: money('10', 'JPY'),
+            remainderAmount: money('0.5', 'JPY'),
             status: 'under',
             isReady: true,
         },
@@ -263,8 +271,8 @@ test.each([
         },
         expected: {
             shareCount: 0,
-            assignedExactAmount: 0,
-            remainderAmount: 100,
+            assignedExactAmount: money('0'),
+            remainderAmount: money('100'),
             status: 'under',
             isReady: true,
         },
@@ -285,8 +293,8 @@ test.each([
         },
         expected: {
             isReady: false,
-            assignedExactAmount: 0,
-            remainderAmount: 100,
+            assignedExactAmount: money('0'),
+            remainderAmount: money('100'),
             percentStatus: 'exact',
             status: 'under',
         },
@@ -315,9 +323,9 @@ test.each([
         const summary = selectSplitSummary(state);
         const feedback = selectExpenseSubmitFeedback(state);
 
-        expect(feedback?.difference).toBe(summary.remainderAmount);
-        expect(feedback?.current).toBe(summary.assignedExactAmount);
-        expect(feedback?.required).toBe(summary.totalExactAmount);
-        expect(summary.remainderAmount).toBeGreaterThan(0);
+        expect(feedback?.difference).toEqual(summary.remainderAmount);
+        expect(feedback?.current).toEqual(summary.assignedExactAmount);
+        expect(feedback?.required).toEqual(summary.totalExactAmount);
+        expect(sign(summary.remainderAmount)).toBe(1);
     },
 );

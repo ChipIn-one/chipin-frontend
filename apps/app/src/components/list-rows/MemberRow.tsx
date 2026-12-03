@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Money } from 'shared/money';
+
 import { Avatar } from 'basics/avatar';
 import { Badge } from 'basics/badges';
 
@@ -23,7 +25,7 @@ interface MemberRowOwnProps {
     /** Secondary line: e-mail, join date or a balance sentence. */
     description?: ReactNode;
     /** The viewer's net with this member; omit to show no amount. */
-    balance?: { amount: number; currency: string };
+    balance?: { amount: Money; currency: string };
 }
 
 /** `trailing` replaces the balance (a "Settle up" or "Remove" button); a row with it has no target. */

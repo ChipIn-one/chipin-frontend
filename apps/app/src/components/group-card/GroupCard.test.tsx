@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
 import { GROUP_CARD_FILTER_BUCKETS, GROUP_NET_CONVERSION_STATES } from 'constants/groups';
+import { currencyCode, fromUnits } from 'shared/money';
 import type { GroupCardViewModel } from 'store/groupsSelectors';
 
 import { GroupCard } from './GroupCard';
@@ -62,12 +63,15 @@ const group = {
     recentActivities: { items: [], nextCursor: null },
 } satisfies Group;
 
+/** Exact money from ledger units (scale 4): 100_000n is 10. */
+const money = (units: bigint, currency = 'USD') => fromUnits(units, currencyCode(currency));
+
 const createModel = (overrides: Partial<GroupCardViewModel> = {}): GroupCardViewModel => ({
     group,
     isSettled: false,
     activeCurrencyCount: 1,
-    sourceCurrencyBalance: { currency: 'USD', netBalance: 10 },
-    netAmount: 10,
+    sourceCurrencyBalance: money(100_000n),
+    netAmount: money(100_000n),
     netCurrency: 'USD',
     conversionState: GROUP_NET_CONVERSION_STATES.SAME_CURRENCY,
     filterBucket: GROUP_CARD_FILTER_BUCKETS.OWED,
@@ -114,7 +118,7 @@ test('renders the card without cover layers when the API cover is null', () => {
 test('DSH-001 shows approximate marker only when conversion was used', () => {
     const sameCurrency = renderCard(
         createModel({
-            netAmount: 12.5,
+            netAmount: money(125_000n),
             conversionState: GROUP_NET_CONVERSION_STATES.SAME_CURRENCY,
         }),
     );
@@ -124,7 +128,7 @@ test('DSH-001 shows approximate marker only when conversion was used', () => {
 
     const converted = renderCard(
         createModel({
-            netAmount: 12.5,
+            netAmount: money(125_000n),
             conversionState: GROUP_NET_CONVERSION_STATES.CONVERTED,
         }),
     );
@@ -139,7 +143,7 @@ test('DSH-001 shows approximate marker only when conversion was used', () => {
 test('DSH-001 prioritizes the tiny-amount indicator over approximation', () => {
     const converted = renderCard(
         createModel({
-            netAmount: 0.004,
+            netAmount: money(40n),
             conversionState: GROUP_NET_CONVERSION_STATES.CONVERTED,
         }),
     );
@@ -169,7 +173,7 @@ test('DSH-001 announces source direction when conversion is unavailable', () => 
     renderCard(
         createModel({
             netAmount: null,
-            sourceCurrencyBalance: { currency: 'EUR', netBalance: -8 },
+            sourceCurrencyBalance: money(-80_000n, 'EUR'),
             netCurrency: 'USD',
             conversionState: GROUP_NET_CONVERSION_STATES.UNAVAILABLE,
             filterBucket: GROUP_CARD_FILTER_BUCKETS.UNAVAILABLE,
@@ -183,7 +187,7 @@ test('DSH-001 announces source direction when conversion is unavailable', () => 
 test('DSH-001 shows a source-currency badge only for one non-default currency', () => {
     const oneCurrency = renderCard(
         createModel({
-            sourceCurrencyBalance: { currency: 'VND', netBalance: 1_190_000 },
+            sourceCurrencyBalance: money(11_900_000_000n, 'VND'),
             conversionState: GROUP_NET_CONVERSION_STATES.CONVERTED,
         }),
     );
@@ -210,7 +214,7 @@ test('DSH-001 summarizes multiple active currencies with a count badge', () => {
 test('DSH-001 displays debt magnitude without a minus sign and uses summary formatting', () => {
     const rendered = renderCard(
         createModel({
-            netAmount: -1_190_000,
+            netAmount: money(-11_900_000_000n),
             filterBucket: GROUP_CARD_FILTER_BUCKETS.OWES,
         }),
     );
@@ -222,7 +226,7 @@ test('DSH-001 displays debt magnitude without a minus sign and uses summary form
 test('DSH-001 keeps tiny non-zero amounts and exposes debt direction without color', () => {
     const positive = renderCard(
         createModel({
-            netAmount: 0.004,
+            netAmount: money(40n),
             filterBucket: GROUP_CARD_FILTER_BUCKETS.OWED,
         }),
     );
@@ -233,7 +237,7 @@ test('DSH-001 keeps tiny non-zero amounts and exposes debt direction without col
 
     const negative = renderCard(
         createModel({
-            netAmount: -0.004,
+            netAmount: money(-40n),
             filterBucket: GROUP_CARD_FILTER_BUCKETS.OWES,
         }),
     );
@@ -249,11 +253,35 @@ test('DSH-002 shows only the settled badge for groups without non-zero obligatio
             isSettled: true,
             activeCurrencyCount: 0,
             sourceCurrencyBalance: null,
-            netAmount: 0,
+            netAmount: money(0n),
             filterBucket: GROUP_CARD_FILTER_BUCKETS.SETTLED,
         }),
     );
 
     expect(screen.getByText('groupsCard.settled')).toBeTruthy();
     expect(rendered.container.textContent).not.toContain('0 USD');
+});
+
+// #1191: the card shows the Money net and the source badge with the digits of the number path.
+test('a Money net keeps its digits: two decimals, a rounded half and JPY', () => {
+    const twoDecimals = renderCard(createModel({ netAmount: money(123_400n) }));
+
+    expect(twoDecimals.container.textContent).toContain('12.34 USD');
+    twoDecimals.unmount();
+
+    const half = renderCard(createModel({ netAmount: money(-26_750n) }));
+
+    expect(half.container.textContent).toContain('2.68 USD');
+    expect(half.container.textContent).not.toContain('-');
+    half.unmount();
+
+    const yen = renderCard(
+        createModel({
+            netAmount: money(15_000_000n, 'JPY'),
+            netCurrency: 'JPY',
+            sourceCurrencyBalance: money(15_000_000n, 'JPY'),
+        }),
+    );
+
+    expect(yen.container.textContent).toContain('1.50K JPY');
 });

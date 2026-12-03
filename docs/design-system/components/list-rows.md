@@ -74,7 +74,7 @@ import { FriendRow } from 'components/list-rows';
         <FriendRow
             key={friend.user.id}
             user={friend.user}
-            balance={{ amount: legacyAmountFromMoney(balance.net), currency: balance.net.currency }}
+            balance={{ amount: balance.net, currency: balance.net.currency }}
             actions={<FriendActionsDropdown friend={friend} balance={balance} />}
         />
     ))}

@@ -2,11 +2,10 @@ import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
 
-import type { BalanceEntry } from 'api/chipin.raw.types';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { ActivityEvent, ActivityPreview } from 'entities/activity';
 import { getActivityPreviewEvents } from 'helpers/activityEvent';
-import { currencyCode, fromUnits } from 'shared/money';
+import { currencyCode, fromUnits, type Money, moneyLedgerText } from 'shared/money';
 import { getOrThrow } from 'test/getOrThrow';
 
 import { ActivityEventsList } from './ActivityEventsList';
@@ -37,15 +36,9 @@ vi.mock('../activity-event', () => ({
 }));
 
 vi.mock('../ActivityDateDivider', () => ({
-    ActivityDateDivider: ({
-        createdAt,
-        summary,
-    }: {
-        createdAt: number;
-        summary: BalanceEntry[];
-    }) => (
+    ActivityDateDivider: ({ createdAt, summary }: { createdAt: number; summary: Money[] }) => (
         <div data-testid="activity-divider" data-created-at={createdAt}>
-            {JSON.stringify(summary)}
+            {summary.map(net => `${net.currency} ${moneyLedgerText(net)};`).join('')}
         </div>
     ),
 }));
@@ -100,7 +93,7 @@ test('ACT-021 groups by parent date and displays latest edited expense with orig
     expect(screen.getByTestId('activity-divider').getAttribute('data-created-at')).toBe(
         String(DAY_A),
     );
-    expect(screen.getByTestId('activity-divider').textContent).toContain('"netBalance":-7000');
+    expect(screen.getByTestId('activity-divider').textContent).toBe('USD -7000.0000;');
     expect(screen.getByText('edited-child').getAttribute('data-parent-id')).toBe('original-parent');
 });
 
@@ -115,7 +108,7 @@ test('ACT-023 renders each logical preview once across duplicate page entries', 
     render(<ActivityEventsList previews={items} isShowSummary />);
 
     expect(screen.getAllByTestId('activity-card')).toHaveLength(2);
-    expect(screen.getByTestId('activity-divider').textContent).toContain('"netBalance":-5');
+    expect(screen.getByTestId('activity-divider').textContent).toBe('USD -5.0000;');
 });
 
 test('ACT-020 still renders individual flat activity events on their own dates', () => {

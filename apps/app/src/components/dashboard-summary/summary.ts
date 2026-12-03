@@ -1,6 +1,4 @@
-import type { BalanceEntry } from 'api/chipin.raw.types';
 import {
-    legacyAmountFromMoney,
     legacyCurrencyOrDefault,
     legacyEntryFromMoney,
     legacyRatesFromDecimals,
@@ -11,11 +9,11 @@ import type { CurrencyRates } from 'entities/currency-rates';
 import { currencyRateLookup } from 'entities/currency-rates';
 import type { DashboardBalances } from 'entities/dashboard';
 import { sortBalancesByCurrency } from 'helpers/currencies';
+import type { Money } from 'shared/money';
 
 /**
- * The dashboard summary: the totals converted into `defaultCurrency` (exact, from `Money`) and the
- * per-currency balances, largest converted amount first. The display components still take numbers,
- * hence the legacy bridge at the end.
+ * The dashboard summary: the totals converted into `defaultCurrency` and the per-currency
+ * balances, largest converted amount first, all as exact `Money` for `Amount`.
  */
 export const summarizeDashboard = (
     balances: DashboardBalances,
@@ -23,22 +21,27 @@ export const summarizeDashboard = (
     defaultCurrency: string,
 ) => {
     const { base } = currencyRates;
-    // The totals are exact `Money`; only the number-based display reads them as numbers.
     const totals = summarizeBalances(
         balances,
         legacyCurrencyOrDefault(defaultCurrency),
         currencyRateLookup(currencyRates),
     );
-    // The per-currency order still uses the number-based sort of `helpers/currencies`.
+    // Only the per-currency order still uses the number-based sort of `helpers/currencies`; the
+    // balances it orders stay `Money`.
     const rates = legacyRatesFromDecimals(currencyRates.rates);
     const { owed, owe } = partitionBalances(balances, balance => balance);
-    const sorted = (list: DashboardBalances): BalanceEntry[] =>
-        sortBalancesByCurrency(list.map(legacyEntryFromMoney), rates, base, defaultCurrency);
+    const sorted = (list: DashboardBalances): Money[] =>
+        sortBalancesByCurrency(
+            list.map(money => ({ ...legacyEntryFromMoney(money), money })),
+            rates,
+            base,
+            defaultCurrency,
+        ).map(entry => entry.money);
 
     return {
-        netTotalInBase: legacyAmountFromMoney(totals.net),
-        owedTotalInBase: legacyAmountFromMoney(totals.owed),
-        owingTotalInBase: legacyAmountFromMoney(totals.owing),
+        netTotalInBase: totals.net,
+        owedTotalInBase: totals.owed,
+        owingTotalInBase: totals.owing,
         owedEntries: sorted(owed),
         oweEntries: sorted(owe),
     };

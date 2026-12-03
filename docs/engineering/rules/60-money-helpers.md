@@ -8,8 +8,8 @@
   the `entities/*/model` mappers. Arithmetic runs on `bigint` ledger units; currency minor units are used
   only for display and input limits.
 - New code parses, rounds, sums, and formats money only in `apps/app/src/shared/money/`. Legacy code that has not migrated yet keeps its current amounts and the
-  shared helpers in `helpers/numbers.ts` (`parseAmountInput`, `roundHalfUp`, `normalizeApiMoneyAmount`); do
-  not add new money parsing, rounding, or arithmetic anywhere else.
+  shared helpers in `helpers/numbers.ts` (`parseAmountInput`; `tryToNumber` and `toDecimalText` for the
+  `Amount` number path); do not add new money parsing, rounding, or arithmetic anywhere else.
 - Keep the public `Amount` component as the shared display boundary; backend-confirmed values remain the financial source of truth.
 - Backend is the source of confirmed financial results after synchronization.
 - Frontend may validate input, preview splits, convert display summaries, and maintain local pending offline results.

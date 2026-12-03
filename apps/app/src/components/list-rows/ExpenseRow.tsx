@@ -3,6 +3,8 @@ import type { LucideIcon } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { Money } from 'shared/money';
+
 import { RowAmount } from 'basics/list';
 import { Amount } from 'basics/numbers';
 
@@ -18,9 +20,9 @@ interface ExpenseRowOwnProps {
      * The viewer's share: `lent` (owed to the viewer) or `borrowed`. Without it (the viewer is
      * not in the expense) the row shows the total in text colours.
      */
-    share?: { amount: number; currency: string; direction: 'lent' | 'borrowed' };
+    share?: { amount: Money; currency: string; direction: 'lent' | 'borrowed' };
     /** The expense total, shown when the viewer has no share. */
-    total?: { amount: number; currency: string };
+    total?: { amount: Money; currency: string };
 }
 
 type Props = ExpenseRowOwnProps & RecipeTargetProps;
@@ -36,14 +38,14 @@ const ExpenseRow = ({ title, description, category, share, total, ...target }: P
             <RowAmount
                 tone={share.direction === 'lent' ? 'owed' : 'owing'}
                 word={t(share.direction === 'lent' ? 'event.youLent' : 'event.youBorrowed')}
-                amount={<Amount value={share.amount} tokenCode={share.currency} precision={2} />}
+                amount={<Amount money={share.amount} tokenCode={share.currency} precision={2} />}
             />
         );
     } else if (total) {
         trailing = (
             <RowAmount
                 tone="neutral"
-                amount={<Amount value={total.amount} tokenCode={total.currency} precision={2} />}
+                amount={<Amount money={total.amount} tokenCode={total.currency} precision={2} />}
             />
         );
     }
