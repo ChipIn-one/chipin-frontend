@@ -4,6 +4,7 @@ import { ArrowDownLeftIcon, ArrowUpRightIcon, ChevronDownIcon, ChevronUpIcon } f
 import { useTranslation } from 'react-i18next';
 
 import { legacyAmountFromMoney } from 'entities/balance';
+import { minorUnits } from 'shared/money';
 
 import { Amount } from 'basics';
 import { Avatar } from 'basics/avatar';
@@ -73,7 +74,7 @@ const DebtSection = ({ debts, isExpanded, isUserOwing, onToggle, onSelect }: Pro
                                         <Amount
                                             value={legacyAmountFromMoney(debt.balance.net)}
                                             tokenCode={debt.balance.net.currency}
-                                            precision={2}
+                                            precision={minorUnits(debt.balance.net.currency)}
                                             type="summary"
                                         />
                                     }

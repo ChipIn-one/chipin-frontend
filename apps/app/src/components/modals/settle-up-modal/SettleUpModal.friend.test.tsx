@@ -305,6 +305,28 @@ test('shows that the debt will be settled when the full amount is entered', () =
     expect(settledStatus.parentElement?.querySelector('svg')).not.toBeNull();
 });
 
+test('#481 the debt summary and the Full prefill agree for a 0-decimal currency', () => {
+    render(
+        <SettleUpModal
+            source="friend"
+            isOpened
+            onOpenChange={vi.fn()}
+            friend={friend}
+            balances={[balance('-10.4', 'JPY')]}
+            initialCurrency="JPY"
+            onSubmit={vi.fn()}
+        />,
+    );
+
+    const debtSummary = screen
+        .getByText('friends:settleUp.youOwe:Bob Builder')
+        .closest('[data-debt-summary]');
+
+    expect(screen.getByRole('textbox')).toHaveProperty('value', '10');
+    expect(debtSummary?.textContent).toContain('10 JPY');
+    expect(debtSummary?.textContent).not.toMatch(/10[.,]\d/);
+});
+
 test('updates the amount, context, and remaining debt when the currency changes', () => {
     const user = userEvent.setup();
 
