@@ -94,6 +94,7 @@ const group: Group = {
     updatedAt: 1,
     coverUrl: null,
     simplifyDebts: true,
+    type: 'OTHER',
     role: 'OWNER',
     status: 'ACTIVE',
     lastUsedCurrency: null,

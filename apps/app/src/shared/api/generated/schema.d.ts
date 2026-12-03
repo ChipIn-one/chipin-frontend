@@ -2436,6 +2436,11 @@ export interface paths {
          *     first booking is on the nearest such date strictly after today (UTC), due at 12:00 UTC. A shorter month
          *     books on its last day.
          *
+         *     `includeCurrentPeriod: true` also books the current week or month, on its scheduled date, even when that
+         *     date has passed: created on 20 September with `dayOfMonth: 5`, it books 5 September at once and answers
+         *     with that booking counted. A date later in the period is booked on it, as without the flag, and today's
+         *     date is booked at 12:00 UTC. Not allowed for `YEARLY` (400).
+         *
          *     `endDate` or `occurrenceLimit`, not both, ends it: the last booking stops it with `COMPLETED`.
          *
          *     A group, or a pair of users, may have at most 10 active recurring expenses. One stops for good when its
@@ -2740,7 +2745,7 @@ export interface paths {
         };
         /**
          * Get public platform statistics
-         * @description Returns the four public landing metrics: expenses split, debts tracked in USD, active groups in the last 60 days and people sharing. All four come from one consistent read and are cached for up to 300 seconds. The response is shared by every caller and carries no personal data, so it is safe for browsers and CDNs to reuse for the advertised freshness window. When current exchange rates are unavailable the last complete result calculated by the server is returned; without one the endpoint answers 503 rather than a partial USD total.
+         * @description Returns the public landing statistics: four usage metrics (expenses split, debts tracked in USD, active groups in the last 60 days and people sharing) and the number of supported currencies. The four metrics come from one consistent read; the whole response is cached for up to 300 seconds. The response is shared by every caller and carries no personal data, so it is safe for browsers and CDNs to reuse for the advertised freshness window. When current exchange rates are unavailable the last complete result calculated by the server is returned; without one the endpoint answers 503 rather than a partial USD total.
          */
         get: {
             parameters: {
@@ -3116,7 +3121,74 @@ export interface paths {
         };
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or remove the private alias of a known user
+         * @description Sets the requesting user's private alias for one of their known users, or removes it
+         *     with `"alias": null`. The alias is trimmed; after trimming it must be 1 to 64 characters
+         *     without NUL. The `alias` field is required, so a body without it is rejected instead of
+         *     removing the alias. Only the requester's own alias changes: the known user's
+         *     `displayName` and their alias for the requester stay as they are, and no activity is
+         *     recorded. The alias is visible only to the requester, in `GET /users/known-users` and in
+         *     this response. A user who is not the requester's known user (the requester, a stranger,
+         *     a former known user or an unknown id) is not found.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /**
+                     * @description User UUID
+                     * @example a1b2c3d4-e5f6-7890-abcd-ef1234567890
+                     */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateKnownUserRequest"];
+                };
+            };
+            responses: {
+                /** @description The known user with the new alias, as in GET /users/known-users */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["KnownUserResponse"];
+                    };
+                };
+                /** @description Validation failed */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description Missing or invalid JWT token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+                /** @description User not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorResponse"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/users/premium-promo": {
@@ -3128,8 +3200,8 @@ export interface paths {
         };
         /**
          * Get remaining first-user premium promo places
-         * @description Returns the unused places in the first-user premium promo.
-         *     `premiumPromoRemaining` is always between 0 and the configured limit.
+         * @description Returns the unused places in the first-user premium promo and the configured limit.
+         *     `premiumPromoRemaining` is always between 0 and `premiumPromoLimit`.
          *     Authenticated users only; this is not part of the profile payload.
          */
         get: {
@@ -4284,6 +4356,11 @@ export interface components {
              * @example true
              */
             simplifyDebts?: boolean | null;
+            /**
+             * @description Group type (GRP-006). When omitted, OTHER.
+             * @enum {string|null}
+             */
+            type?: "TRIP" | "FLATMATES" | "COUPLE" | "EVENT" | "TEAMS" | "OTHER" | null;
         };
         /** CreateLedgerEntryRequest */
         CreateLedgerEntryRequest: components["schemas"]["CreateLedgerExpenseRequest"] | components["schemas"]["CreateLedgerSettlementRequest"];
@@ -4412,7 +4489,7 @@ export interface components {
         CreateRecurringExpenseRequest: {
             /** @description Amount of every booking as a JSON number, with at most 4 decimal places */
             amount: WireAmount;
-            /** @description Expense category key, as GET /categories lists them */
+            /** @description Expense category key, as GET /categories lists them: a parent key, or a subcategory key, which is stored together with its parent */
             category?: string | null;
             /** @description ISO 4217 currency code of every booking */
             currency: string | null;
@@ -4442,6 +4519,8 @@ export interface components {
              * @description Optional client-generated id, so a repeated create returns the stored recurring expense (REC-008)
              */
             id?: string | null;
+            /** @description True books the current week or month at once, on its scheduled date, even when that date has passed. Not allowed for YEARLY. False when absent: the first booking is in the next period (REC-009) */
+            includeCurrentPeriod?: boolean | null;
             /** @description Required for YEARLY; not allowed otherwise */
             monthOfYear?: number | null;
             /** @description How many occurrences to book in total. Not together with endDate */
@@ -4846,6 +4925,11 @@ export interface components {
             /** @enum {string} */
             status: "ACTIVE";
             /**
+             * @description Group type (GRP-006). Clients read an unknown value as OTHER.
+             * @enum {string}
+             */
+            type: "TRIP" | "FLATMATES" | "COUPLE" | "EVENT" | "TEAMS" | "OTHER";
+            /**
              * Format: int64
              * @description Last group update timestamp in Unix seconds.
              */
@@ -4865,7 +4949,7 @@ export interface components {
             /** @enum {string} */
             status: "UP";
             /**
-             * @description Version of the running backend build; the same value as OpenAPI `info.version`. `X.Y.Z` on a release-tagged commit, `X.Y.Z-N-g<sha>` N commits after release `vX.Y.Z`, `0.0.0-<sha>` for a build before any release tag, `0.0.0-local` for a local build.
+             * @description Version of the running backend; the same value as OpenAPI `info.version`. Production: the release `X.Y.Z` of the deployed commit (HTTP-006). Elsewhere the build version (HTTP-005): `X.Y.Z` on a release-tagged commit, `X.Y.Z-N-g<sha>` N commits after release `vX.Y.Z`, `0.0.0-<sha>` for a build before any release tag, `0.0.0-local` for a local build.
              * @example 1.0.0-12-gabc1234
              */
             version: string;
@@ -4885,6 +4969,11 @@ export interface components {
         };
         /** KnownUserResponse */
         KnownUserResponse: {
+            /**
+             * @description The requesting user's private name for this user, shown to the requester instead of `user.displayName`; null when none is set. Only the requester ever sees it: it never renames the user and appears in no other user's response. Removing the known user deletes it.
+             * @example Bob from Da Lat
+             */
+            alias: string | null;
             /** @description Direct non-zero balances with this user. Empty when no direct balance is outstanding. */
             balances: components["schemas"]["KnownUserBalanceResponse"][];
             /**
@@ -5195,7 +5284,12 @@ export interface components {
         /** PremiumPromoRemainingResponse */
         PremiumPromoRemainingResponse: {
             /**
-             * @description Unused first-user premium promo places. Always between 0 and the configured limit.
+             * @description Configured number of first-user premium promo places (N). Places already granted: premiumPromoLimit - premiumPromoRemaining.
+             * @example 500
+             */
+            premiumPromoLimit: number;
+            /**
+             * @description Unused first-user premium promo places. Always between 0 and premiumPromoLimit.
              * @example 417
              */
             premiumPromoRemaining: number;
@@ -5280,7 +5374,7 @@ export interface components {
              */
             amount: WireAmount;
             /**
-             * @description Expense category key
+             * @description Parent expense category key, also when the request named a subcategory
              * @example digital
              */
             category?: string | null;
@@ -5619,6 +5713,12 @@ export interface components {
              * @example 42000
              */
             peopleSharingCount: number;
+            /**
+             * Format: int32
+             * @description Supported currencies: how many currencies ChipIn accepts for expenses, settlements and the default currency, counted from the same list the API validates currency codes against. Not the number of currencies used in the ledger.
+             * @example 150
+             */
+            supportedCurrenciesCount: number;
         };
         /** TestLoginResponse */
         TestLoginResponse: {
@@ -5811,6 +5911,19 @@ export interface components {
              * @example false
              */
             simplifyDebts?: boolean | null;
+            /**
+             * @description New group type (GRP-025). Null or omitted leaves it unchanged. Any active member may change it.
+             * @enum {string|null}
+             */
+            type?: "TRIP" | "FLATMATES" | "COUPLE" | "EVENT" | "TEAMS" | "OTHER" | null;
+        };
+        /** UpdateKnownUserRequest */
+        UpdateKnownUserRequest: {
+            /**
+             * @description New private name for this known user, trimmed before it is stored; after trimming 1 to 64 characters without NUL. null removes the alias.
+             * @example Bob from Da Lat
+             */
+            alias: string | null;
         };
         /** UpdateLedgerEntryRequest */
         UpdateLedgerEntryRequest: components["schemas"]["UpdateLedgerExpenseRequest"] | components["schemas"]["UpdateLedgerSettlementRequest"];
@@ -5909,7 +6022,7 @@ export interface components {
         UpdateRecurringExpenseRequest: {
             /** @description New amount of every future booking, with at most 4 decimal places */
             amount?: WireAmount;
-            /** @description New expense category key. Null clears it */
+            /** @description New expense category key, a parent or a subcategory as on a create. Sent without subcategory, it resets the subcategory. Null clears both */
             category?: string | null;
             /** @description New ISO 4217 currency code of every future booking */
             currency?: string | null;

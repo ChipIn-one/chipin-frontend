@@ -29,12 +29,14 @@ test('EXP-072 maps the known users to the domain with exact Money (also beyond 2
                     balances: [balance('USD', '899999999999.9997'), balance('EUR', '-25.5')],
                     lastUsedCurrency: 'USD',
                     lastSelectedCurrency: 'VND',
+                    alias: null,
                 },
                 {
                     user: wireUser('friend-2'),
                     balances: [],
                     lastUsedCurrency: null,
                     lastSelectedCurrency: null,
+                    alias: null,
                 },
             ],
         }),
@@ -77,6 +79,7 @@ test('leaves an unreadable balance out, marks the friend and reports it without 
                 ],
                 lastUsedCurrency: null,
                 lastSelectedCurrency: null,
+                alias: null,
             },
         ],
     });
