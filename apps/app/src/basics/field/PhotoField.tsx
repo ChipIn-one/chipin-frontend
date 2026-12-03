@@ -38,6 +38,11 @@ interface PhotoFieldProps {
      * and "Add photo" sits over it on a card pill. Shown only while there is no `previewUrl`.
      */
     emptyArt?: ReactNode;
+    /**
+     * The id of the text that says what `emptyArt` is (the default cover caption): it joins the
+     * picker's description while the art shows; ignored without art.
+     */
+    emptyArtDescriptionId?: string;
     /** The translated alternative text of the preview. */
     previewAlt: string;
     /** The upload runs: the preview dims and the progress shows. */
@@ -77,6 +82,7 @@ const PhotoField = ({
     previewUrl,
     previewAlt,
     emptyArt,
+    emptyArtDescriptionId,
     isUploading = false,
     progress = 0,
     error,
@@ -259,7 +265,11 @@ const PhotoField = ({
                         className={styles.fileInput}
                         aria-labelledby={`${labelId} ${addId}`}
                         aria-describedby={
-                            [unavailableReasonId, hasError ? errorId : hintId]
+                            [
+                                unavailableReasonId,
+                                hasError ? errorId : hintId,
+                                hasEmptyArt ? emptyArtDescriptionId : undefined,
+                            ]
                                 .filter(Boolean)
                                 .join(' ') || undefined
                         }

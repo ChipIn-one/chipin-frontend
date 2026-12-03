@@ -7,7 +7,10 @@ import { toGroupType } from 'entities/groups';
 type GroupCoverTone = 'photo' | 'plain';
 
 interface GroupCover {
-    /** The uploaded cover, else none. */
+    /**
+     * Only the uploaded cover (an empty url is none); the default cover is never a `src`, it is
+     * `defaultType` (GRP-019).
+     */
     src?: string;
     tone: GroupCoverTone;
     /** GRP-019: the type whose default cover shows without a photo (OTHER when missing or unknown). */

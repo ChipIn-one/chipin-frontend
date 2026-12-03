@@ -1,8 +1,10 @@
 import {
+    Component,
     type ComponentType,
     type CSSProperties,
     lazy,
     type LazyExoticComponent,
+    type ReactNode,
     Suspense,
     type SVGProps,
 } from 'react';
@@ -59,6 +61,26 @@ const COVER_ART: Readonly<Record<GroupType, LazyExoticComponent<CoverArt>>> = {
     OTHER: lazy(DEFAULT_GROUP_COVERS.OTHER.load),
 };
 
+interface ArtBoundaryState {
+    hasFailed: boolean;
+}
+
+/**
+ * GRP-019: a cover chunk that fails to load (a 404 after a deploy, offline before the precache)
+ * drops only the art: the band stays and the page or the form around it keeps working.
+ */
+class ArtBoundary extends Component<{ children: ReactNode }, ArtBoundaryState> {
+    state: ArtBoundaryState = { hasFailed: false };
+
+    static getDerivedStateFromError(): ArtBoundaryState {
+        return { hasFailed: true };
+    }
+
+    render() {
+        return this.state.hasFailed ? null : this.props.children;
+    }
+}
+
 interface DefaultGroupCoverProps {
     /** The group type (`GroupType`); a missing or unknown value (a newer server type) reads as OTHER. */
     type?: string | null;
@@ -89,14 +111,16 @@ const DefaultGroupCover = ({ type, className, artClassName }: DefaultGroupCoverP
             aria-hidden
         >
             <span className={[styles.art, artClassName].filter(Boolean).join(' ')}>
-                <Suspense fallback={null}>
-                    <Art
-                        className={styles.svg}
-                        aria-hidden="true"
-                        focusable="false"
-                        preserveAspectRatio="xMidYMin meet"
-                    />
-                </Suspense>
+                <ArtBoundary key={coverType}>
+                    <Suspense fallback={null}>
+                        <Art
+                            className={styles.svg}
+                            aria-hidden="true"
+                            focusable="false"
+                            preserveAspectRatio="xMidYMin meet"
+                        />
+                    </Suspense>
+                </ArtBoundary>
             </span>
         </span>
     );

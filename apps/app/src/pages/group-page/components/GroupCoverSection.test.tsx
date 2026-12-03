@@ -184,3 +184,15 @@ test('GRP-019 the loading skeleton shows no default cover', () => {
 
     expect(defaultCover(container)).toBeNull();
 });
+
+test('GRP-019 over the default cover the text starts under the art, so a long name grows the header', () => {
+    const { container } = renderCover({ ...group, coverUrl: null, type: 'TRIP' });
+
+    expect(root(container)?.dataset.tone).toBe('plain');
+    // jsdom applies no CSS: the plain-tone rule pads the text past the safe area and the art box.
+    const plainRule = /\.root\[data-tone='plain'\] \.content \{([^}]*)\}/.exec(coverCss)?.[1] ?? '';
+
+    expect(plainRule).toContain('env(safe-area-inset-top)');
+    expect(plainRule).toContain('min(25%, 120px)');
+    expect(plainRule).toContain('var(--cp-bar-height)');
+});

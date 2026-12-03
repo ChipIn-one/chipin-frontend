@@ -51,6 +51,7 @@ const GroupCoverField = ({
     const { t } = useTranslation('group');
     const isBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupCover);
     const offlineNoteId = useId();
+    const defaultCaptionId = useId();
     const shownDefaultType = coverUrl ? undefined : defaultCoverType;
 
     return (
@@ -62,6 +63,7 @@ const GroupCoverField = ({
                 label={t('modal.cover.label')}
                 previewUrl={coverUrl}
                 previewAlt={t('modal.cover.previewLabel')}
+                emptyArtDescriptionId={defaultCaptionId}
                 emptyArt={
                     shownDefaultType === undefined ? undefined : (
                         <DefaultGroupCover type={shownDefaultType} />
@@ -77,7 +79,7 @@ const GroupCoverField = ({
                 onRemove={onRemove}
             />
             {shownDefaultType !== undefined && (
-                <p className={styles.caption}>
+                <p id={defaultCaptionId} className={styles.caption}>
                     {t('modal.cover.defaultCaption', {
                         type: t(`types.${GROUP_TYPE_KEYS[shownDefaultType]}`),
                     })}

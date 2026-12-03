@@ -1231,7 +1231,9 @@ test('GRP-019 New group shows the picked type default cover with its caption unt
 
     await user.click(screen.getByRole('radio', { name: 'types.couple' }));
     expect(defaultCoverType()).toBe('COUPLE');
-    expect(screen.getByText('modal.cover.defaultCaption:types.couple')).toBeTruthy();
+    const caption = screen.getByText('modal.cover.defaultCaption:types.couple');
+    // The caption describes the picker, after its hint.
+    expect(coverInput().getAttribute('aria-describedby')?.endsWith(` ${caption.id}`)).toBe(true);
     // The art is decorative; the add-photo control keeps its name over it.
     await waitFor(() => {
         expect(document.querySelector('[data-cover-type] svg[aria-hidden="true"]')).not.toBeNull();

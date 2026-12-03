@@ -723,3 +723,15 @@ test('GRP-018 after the expense dialog closes without returning the focus, the b
     runFrames();
     expectShown(bar, false);
 });
+
+test('GRP-019 over the default cover the card text starts under the art; the photo tone is unchanged', () => {
+    renderDesktop({ ...group, coverUrl: null, type: 'TRIP' });
+
+    expect(card().dataset.tone).toBe('plain');
+    // jsdom applies no CSS: only the plain tone pads the text past the art box.
+    const plainRule =
+        /\.card\[data-tone='plain'\] \.cardText \{([^}]*)\}/.exec(headerCss)?.[1] ?? '';
+
+    expect(plainRule).toContain('min(25%, 120px)');
+    expect(headerCss).not.toMatch(/data-tone='photo'\] \.cardText/);
+});

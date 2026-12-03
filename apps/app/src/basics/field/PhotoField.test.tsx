@@ -262,3 +262,34 @@ test('GRP-019 empty with art: the art fills the box under the picker, which keep
     expect(screen.queryByTestId('cover-art')).toBeNull();
     expect(screen.getByAltText('Cover')).toBeTruthy();
 });
+
+test('GRP-019 the art description joins the picker description only while the art shows', () => {
+    const { container, rerender } = render(
+        <>
+            <PhotoField
+                label="Group cover"
+                previewAlt="Cover"
+                emptyArt={<span data-testid="cover-art" />}
+                emptyArtDescriptionId="cover-caption"
+                onFileSelect={vi.fn()}
+            />
+            <p id="cover-caption" />
+        </>,
+    );
+    const hintId = screen.getByText('JPEG, PNG or WebP up to 5 MB').id;
+
+    expect(fileInput(container).getAttribute('aria-describedby')).toBe(`${hintId} cover-caption`);
+
+    // Without art the field is as before: the hint only.
+    rerender(
+        <PhotoField
+            label="Group cover"
+            previewAlt="Cover"
+            emptyArtDescriptionId="cover-caption"
+            onFileSelect={vi.fn()}
+        />,
+    );
+    expect(fileInput(container).getAttribute('aria-describedby')).toBe(
+        screen.getByText('JPEG, PNG or WebP up to 5 MB').id,
+    );
+});
