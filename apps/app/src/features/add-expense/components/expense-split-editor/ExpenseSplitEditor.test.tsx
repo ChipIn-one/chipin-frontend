@@ -556,8 +556,8 @@ test.each([
                 status,
                 percentStatus: 'exact',
                 isReady,
-                totalAmount: usd(totalAmount),
-                assignedAmount: usd(0n),
+                totalExactAmount: usd(totalAmount),
+                assignedExactAmount: usd(0n),
                 shareCount,
             }),
         ).toBe(expected);

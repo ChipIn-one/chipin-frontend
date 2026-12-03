@@ -200,39 +200,31 @@ const toDisplayMoney = (money: Money): Money => {
     return isZero(rounded) ? money : rounded;
 };
 
-// The last display `Money` per key (a user's share, the summary amounts, the Amounts progress).
-const lastDisplayMoney = new Map<string, Money>();
+const isSameMoney = (a: Money, b: Money): boolean =>
+    a.minor === b.minor && a.currency === b.currency && isApprox(a) === isApprox(b);
 
 /**
- * `money`, or the equal `Money` returned last time for `key`: the display selectors run in
- * `useShallow`, which compares by reference, so an unchanged amount keeps its object and its
- * component does not rerender (a number did this by value).
+ * `next`, or `previous` when it is the same amount: the display selectors run in `useShallow`,
+ * which compares by reference, so an unchanged amount keeps its object from the previous split and
+ * its component does not rerender (a number did this by value). The only memory is the previous
+ * split (`cachedSplit`), replaced on every new state.
  */
-const stableDisplayMoney = (key: string, money: Money): Money => {
-    const last = lastDisplayMoney.get(key);
-
-    if (
-        last &&
-        last.minor === money.minor &&
-        last.currency === money.currency &&
-        isApprox(last) === isApprox(money)
-    ) {
-        return last;
-    }
-
-    lastDisplayMoney.set(key, money);
-
-    return money;
-};
+const reuseMoney = (previous: Money | undefined, next: Money): Money =>
+    previous && isSameMoney(previous, next) ? previous : next;
 
 /**
  * Assigned, total and their difference, exact (shown with `precision={4}`): the one source of the
- * Amounts blocker message and the SplitEditor caption, so both show the same value.
+ * Amounts blocker message and the SplitEditor caption, so both show the same value. Equal values
+ * keep the objects of `previous`.
  */
-const getAmountsProgress = (key: string, assigned: Money, total: Money): AmountsProgress => ({
-    current: stableDisplayMoney(`${key}.current`, assigned),
-    required: stableDisplayMoney(`${key}.required`, total),
-    difference: stableDisplayMoney(`${key}.difference`, abs(sub(assigned, total))),
+const getAmountsProgress = (
+    previous: AmountsProgress | undefined,
+    assigned: Money,
+    total: Money,
+): AmountsProgress => ({
+    current: reuseMoney(previous?.current, assigned),
+    required: reuseMoney(previous?.required, total),
+    difference: reuseMoney(previous?.difference, abs(sub(assigned, total))),
 });
 
 /**
@@ -431,7 +423,19 @@ const isSplitValid = (state: ExpenseModalState, total: Money, values: SplitValue
     }
 };
 
-const calculateSplit = (state: ExpenseModalState) => {
+/** The display `Money` of a split: rounded amounts for `Amount`, exact Amounts progress. */
+interface SplitDisplay {
+    readonly zero: Money;
+    readonly assigned: Money;
+    readonly total: Money;
+    readonly yourShare: Money;
+    readonly shares: ReadonlyMap<string, Money>;
+    readonly amountsProgress: AmountsProgress;
+    readonly enteredAmountsProgress: AmountsProgress;
+}
+
+/** The split of `state`; `previous` is the display of the previous split, for reference reuse. */
+const calculateSplit = (state: ExpenseModalState, previous: SplitDisplay | undefined) => {
     const users = selectUsers(state);
     const includedUsers: ExpenseParticipant[] = [];
     const total = getTotalMoney(state);
@@ -469,22 +473,23 @@ const calculateSplit = (state: ExpenseModalState) => {
         : zero;
     const yourShare =
         isDirectExpenseReady && currentUserId ? (shares.get(currentUserId) ?? zero) : zero;
-    // Display `Money` is made once per split (the split is cached per state), so selectors that
-    // return it keep the same references and `useShallow` sees no change.
-    const display = {
-        zero: stableDisplayMoney('zero', zero),
-        assigned: stableDisplayMoney('assigned', toDisplayMoney(assigned)),
-        total: stableDisplayMoney('total', toDisplayMoney(total)),
-        yourShare: stableDisplayMoney('yourShare', toDisplayMoney(yourShare)),
+    // Display `Money` is made once per split (the split is cached per state) and reuses the equal
+    // objects of the previous split, so selectors that return it keep the same references and
+    // `useShallow` sees no change.
+    const display: SplitDisplay = {
+        zero: reuseMoney(previous?.zero, zero),
+        assigned: reuseMoney(previous?.assigned, toDisplayMoney(assigned)),
+        total: reuseMoney(previous?.total, toDisplayMoney(total)),
+        yourShare: reuseMoney(previous?.yourShare, toDisplayMoney(yourShare)),
         shares: new Map(
             Array.from(shares, ([userId, share]) => [
                 userId,
-                stableDisplayMoney(`share:${userId}`, toDisplayMoney(share)),
+                reuseMoney(previous?.shares.get(userId), toDisplayMoney(share)),
             ]),
         ),
-        amountsProgress: getAmountsProgress('progress', assigned, total),
+        amountsProgress: getAmountsProgress(previous?.amountsProgress, assigned, total),
         enteredAmountsProgress: getAmountsProgress(
-            'entered',
+            previous?.enteredAmountsProgress,
             fromUnits(values.total, total.currency),
             total,
         ),
@@ -519,7 +524,7 @@ const getSplit = (state: ExpenseModalState) => {
     }
 
     cachedSplitState = state;
-    cachedSplit = calculateSplit(state);
+    cachedSplit = calculateSplit(state, cachedSplit?.display);
 
     return cachedSplit;
 };
