@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { FriendUser } from 'api/chipin.types';
 import { legacyAmountFromMoney } from 'entities/balance';
-import type { Money } from 'shared/money';
+import { minorUnits, type Money } from 'shared/money';
 
 import { Amount } from 'basics';
 import { Avatar } from 'basics/avatar';
@@ -15,7 +15,7 @@ interface Props {
     friend: FriendUser;
     summaryUser: SettlementUser;
     isFriendPayer: boolean;
-    /** The exact debt; below one minor unit it shows as "< 0.01". */
+    /** The exact debt, shown in its currency's minor units; below one minor unit it shows as "< 0.01" (USD). */
     amount: Money;
     color: typeof PROP_COLOR.debtOwed | typeof PROP_COLOR.debtOwing;
 }
@@ -47,7 +47,7 @@ const SettlementDebtSummary = ({ friend, summaryUser, isFriendPayer, amount, col
                             <Amount
                                 value={legacyAmountFromMoney(amount)}
                                 tokenCode={amount.currency}
-                                precision={2}
+                                precision={minorUnits(amount.currency)}
                                 type="summary"
                             />
                         }

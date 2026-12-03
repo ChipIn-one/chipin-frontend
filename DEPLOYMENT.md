@@ -362,3 +362,5 @@ deployment.
 - Once the offline-write flag (03-17) is enabled in prod, the outbox lives in
   the IndexedDB of `app.chipin.one`: no change of the app domain without first
   disabling the flag and letting the outbox queues drain.
+
+The Google Play app, a Trusted Web Activity of `app.chipin.one` (#1177), is built by `.github/workflows/android-twa-build.yml`; owner steps: [`android/twa/README.md`](android/twa/README.md).

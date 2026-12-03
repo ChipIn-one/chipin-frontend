@@ -65,6 +65,7 @@ test('waits for confirmation before removing a group', () => {
         updatedAt: 1,
         coverUrl: null,
         simplifyDebts: true,
+        type: 'OTHER',
         role: 'OWNER',
         status: 'ACTIVE',
         lastUsedCurrency: null,
