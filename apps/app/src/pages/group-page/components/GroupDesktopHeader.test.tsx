@@ -1,15 +1,18 @@
-// #1015 Flow-Group-Desktop: the group page header from `sm`; #1098: its desktop (`lg`) form.
+// #1015 Flow-Group-Desktop: the group page header from `sm`; #1098: its desktop (`lg`) form;
+// GRP-018 (#1112): the cover card, the row under it and the sticky compact bar.
 import { Theme } from '@radix-ui/themes';
 import { onlineManager } from '@tanstack/react-query';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
+import type { Group as GroupModel } from 'entities/groups';
 import { toTestGroup } from 'test/groupFixtures';
 
 import { GroupDesktopHeader } from './GroupDesktopHeader';
+import { useGroupCover } from './useGroupCover';
 
 const invite = vi.hoisted(() => ({ onShare: vi.fn(() => Promise.resolve()) }));
 const INVITE_SHEET = 'invite sheet';
@@ -101,10 +104,41 @@ const group = {
     recentActivities: { items: [], nextCursor: null },
 } satisfies Group;
 
-test('DSH-025 back, the title-1 heading with members, Settle up, Add expense primary, invite (opens the InviteSheet) and edit', async () => {
+// The page owns the cover state; the header renders it.
+const Header = ({
+    group: shown,
+    isOneMember,
+    isDesktop,
+}: {
+    group: GroupModel;
+    isOneMember?: boolean;
+    isDesktop?: boolean;
+}) => (
+    <GroupDesktopHeader
+        group={shown}
+        cover={useGroupCover(shown)}
+        isOneMember={isOneMember}
+        isDesktop={isDesktop}
+    />
+);
+
+type ObserverCallback = (entries: Array<Partial<IntersectionObserverEntry>>) => void;
+
+const observers: ObserverCallback[] = [];
+
+// The card scrolls up under the top of the viewport (useIsScrolledPast).
+const scrollPastCard = () => {
+    act(() => {
+        observers.forEach(callback =>
+            callback([{ isIntersecting: false, boundingClientRect: { top: -10 } as DOMRect }]),
+        );
+    });
+};
+
+test('DSH-025 GRP-018 below lg: back, the heading on the card, members under it, Settle up, Add expense primary, invite (opens the InviteSheet) and More', async () => {
     const { container } = render(
         <MemoryRouter>
-            <GroupDesktopHeader group={toTestGroup(group)} />
+            <Header group={toTestGroup(group)} />
         </MemoryRouter>,
     );
 
@@ -120,7 +154,8 @@ test('DSH-025 back, the title-1 heading with members, Settle up, Add expense pri
     expect(
         within(header).getByRole('button', { name: ADD_EXPENSE }).getAttribute('data-type'),
     ).toBe('desktop');
-    expect(within(header).getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+    expect(within(header).getByRole('button', { name: 'group:page.moreActions' })).toBeTruthy();
+    expect(within(header).queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
 
     await userEvent.click(
         within(header).getByRole('button', { name: 'common:buttons.invitePeople' }),
@@ -129,10 +164,10 @@ test('DSH-025 back, the title-1 heading with members, Settle up, Add expense pri
     expect(invite.onShare).not.toHaveBeenCalled();
 });
 
-test('DSH-017 a one-member group has no Settle up in the header; invite and edit stay', () => {
+test('DSH-017 a one-member group has no Settle up in the header; invite and More stay', () => {
     render(
         <MemoryRouter>
-            <GroupDesktopHeader
+            <Header
                 group={toTestGroup({
                     ...group,
                     members: [{ user: creator, balancesByCurrency: {} }],
@@ -144,7 +179,7 @@ test('DSH-017 a one-member group has no Settle up in the header; invite and edit
 
     expect(screen.queryByRole('button', { name: SETTLE_UP })).toBeNull();
     expect(screen.getByRole('button', { name: 'common:buttons.invitePeople' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'group:page.moreActions' })).toBeTruthy();
 });
 
 const MORE = 'group:page.moreActions';
@@ -152,7 +187,7 @@ const MORE = 'group:page.moreActions';
 const renderDesktop = (target: Group = group) =>
     render(
         <MemoryRouter>
-            <GroupDesktopHeader group={toTestGroup(target)} isDesktop />
+            <Header group={toTestGroup(target)} isDesktop />
         </MemoryRouter>,
         { wrapper: Theme },
     );
@@ -174,15 +209,29 @@ const menuItemNames = (menu: HTMLElement): string[] =>
 
 beforeEach(() => {
     invite.onShare.mockClear();
+    observers.length = 0;
+    vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+            constructor(callback: ObserverCallback) {
+                observers.push(callback);
+            }
+
+            observe() {}
+
+            disconnect() {}
+        },
+    );
 });
 
 afterEach(() => {
+    vi.unstubAllGlobals();
     act(() => {
         onlineManager.setOnline(true);
     });
 });
 
-test('DSH-021 from lg: no back link; the avatar leads and the title stays the level-1 heading', () => {
+test('DSH-021 GRP-018 from lg: no back link (#1146); the name on the card stays the level-1 heading', () => {
     renderDesktop();
 
     expect(screen.queryByRole('link', { name: 'buttons.back' })).toBeNull();
@@ -190,7 +239,7 @@ test('DSH-021 from lg: no back link; the avatar leads and the title stays the le
     expect(screen.getByRole('heading', { level: 1, name: 'Lisbon trip' })).toBeTruthy();
 });
 
-test('DSH-021 from lg: Settle up, Add expense and one More group actions button; no invite or edit buttons', () => {
+test('DSH-021 GRP-018 from lg: Settle up, Add expense, and invite and one More group actions button on the card; no edit button', () => {
     renderDesktop();
 
     expect(screen.getByRole('button', { name: SETTLE_UP })).toBeTruthy();
@@ -198,7 +247,7 @@ test('DSH-021 from lg: Settle up, Add expense and one More group actions button;
         'desktop',
     );
     expect(screen.getByRole('button', { name: MORE })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'common:buttons.invitePeople' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'common:buttons.invitePeople' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
 });
 
@@ -282,4 +331,133 @@ test('DSH-021 NET-006 offline: Edit, Leave and Delete are disabled and say why; 
         expect(item(name).getAttribute('aria-disabled')).toBe('true');
         expect(item(name).textContent).toContain('common:outbox.onlineRequired');
     }
+});
+
+const card = (): HTMLElement => {
+    const element = screen.getByRole('heading', { level: 1 }).closest<HTMLElement>('[data-tone]');
+
+    if (!element) {
+        throw new Error('no cover card');
+    }
+
+    return element;
+};
+
+test('GRP-018 the cover card: the photo under the scrim, name and description on it; members and page actions under it', () => {
+    renderDesktop({
+        ...group,
+        coverUrl: 'https://cdn.example.com/group.webp',
+        description: 'Spring trip',
+    });
+
+    const cover = card();
+
+    expect(cover.dataset.tone).toBe('photo');
+    expect(cover.querySelector('img')?.getAttribute('alt')).toBe('');
+    expect(cover.querySelector('[class*="scrim"]')).not.toBeNull();
+    expect(within(cover).getByText('Spring trip')).toBeTruthy();
+    // Only icon buttons on the photo: the member count and the page actions are under the card.
+    expect(within(cover).queryByText('dashboard:groupsCard.members')).toBeNull();
+    expect(within(cover).queryByRole('button', { name: SETTLE_UP })).toBeNull();
+    expect(within(cover).queryByRole('button', { name: ADD_EXPENSE })).toBeNull();
+    expect(
+        within(cover)
+            .getAllByRole('button')
+            .map(button => button.getAttribute('aria-label')),
+    ).toEqual(['common:buttons.invitePeople', MORE]);
+    expect(
+        cover.compareDocumentPosition(screen.getByText('dashboard:groupsCard.members')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+});
+
+test('GRP-018 without a cover, or when it fails to load, the card keeps the gradient fallback without "No image"', () => {
+    const { unmount } = renderDesktop();
+
+    expect(card().dataset.tone).toBe('plain');
+    expect(card().querySelector('img')).toBeNull();
+    expect(card().querySelector('[class*="fallback"]')).not.toBeNull();
+    expect(screen.queryByText('media.noImage')).toBeNull();
+    unmount();
+
+    renderDesktop({ ...group, coverUrl: 'https://cdn.example.com/broken.webp' });
+    fireEvent.error(card().querySelector('img') ?? document.body);
+
+    expect(card().dataset.tone).toBe('plain');
+    expect(card().querySelector('img')).toBeNull();
+    expect(card().querySelector('[class*="scrim"]')).toBeNull();
+    expect(screen.queryByText('media.noImage')).toBeNull();
+});
+
+test('GRP-018 a long name is not truncated: the full text with the wrapping title', () => {
+    const longName = `QA${'a'.repeat(98)}`;
+
+    renderDesktop({ ...group, name: longName });
+
+    const heading = screen.getByRole('heading', { level: 1, name: longName });
+
+    expect(heading.textContent).toBe(longName);
+    expect(heading.classList.contains('rt-truncate')).toBe(false);
+});
+
+test('GRP-018 below lg the back link is on the card; from lg there is none', () => {
+    const { unmount } = render(
+        <MemoryRouter>
+            <Header group={toTestGroup(group)} />
+        </MemoryRouter>,
+    );
+
+    expect(
+        within(card()).getByRole('link', { name: 'buttons.back' }).getAttribute('data-variant'),
+    ).toBe('on-media');
+    unmount();
+
+    renderDesktop();
+    expect(screen.queryByRole('link', { name: 'buttons.back' })).toBeNull();
+});
+
+test('GRP-018 scrolled past the card, the compact bar keeps back below lg, the name, More, Settle up and Add expense', () => {
+    render(
+        <MemoryRouter>
+            <Header group={toTestGroup(group)} />
+        </MemoryRouter>,
+    );
+
+    expect(screen.queryByTestId('group-compact-bar')).toBeNull();
+
+    scrollPastCard();
+
+    const bar = screen.getByTestId('group-compact-bar');
+
+    expect(within(bar).getByRole('link', { name: 'buttons.back' })).toBeTruthy();
+    // The name repeats the card heading, which stays the page heading.
+    expect(within(bar).getByText('Lisbon trip').getAttribute('aria-hidden')).toBe('true');
+    expect(within(bar).queryByRole('heading')).toBeNull();
+    expect(within(bar).getByRole('button', { name: MORE })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: SETTLE_UP })).toBeTruthy();
+    expect(within(bar).getByRole('button', { name: ADD_EXPENSE })).toBeTruthy();
+});
+
+test('GRP-018 from lg the compact bar has no back link; a one-member group has no Settle up in it', () => {
+    render(
+        <MemoryRouter>
+            <Header
+                group={toTestGroup({
+                    ...group,
+                    members: [{ user: creator, balancesByCurrency: {} }],
+                })}
+                isOneMember
+                isDesktop
+            />
+        </MemoryRouter>,
+        { wrapper: Theme },
+    );
+
+    scrollPastCard();
+
+    const bar = screen.getByTestId('group-compact-bar');
+
+    expect(within(bar).queryByRole('link')).toBeNull();
+    expect(within(bar).queryByRole('button', { name: SETTLE_UP })).toBeNull();
+    expect(within(bar).getByRole('button', { name: ADD_EXPENSE })).toBeTruthy();
 });

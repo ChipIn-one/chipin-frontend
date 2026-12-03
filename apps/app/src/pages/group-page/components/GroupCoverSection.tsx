@@ -1,86 +1,50 @@
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Badge, Box, Flex, Heading, Skeleton, Text } from '@radix-ui/themes';
-import type { CSSProperties } from 'react';
+import { Skeleton } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
-import { GROUP_COVER_OBJECT_POSITION, GROUP_COVER_RATIO } from 'constants/groupCover';
 import type { Group } from 'entities/groups';
 
-import { Image } from 'basics/Image';
+import { GroupCoverMedia } from './GroupCoverMedia';
+import type { GroupCover } from './useGroupCover';
 
 import styles from './GroupCoverSection.module.css';
 
-// The cover constants are shared with other covers, so they reach the module as local custom properties.
-const COVER_STYLE: CSSProperties & Record<'--_cover-ratio' | '--_cover-position', string> = {
-    '--_cover-ratio': String(GROUP_COVER_RATIO),
-    '--_cover-position': GROUP_COVER_OBJECT_POSITION,
-};
-
 interface Props {
     group: Group | null;
-    isLoading: boolean;
+    /** The page's cover state (useGroupCover), shared with its on-cover TopBar. */
+    cover: GroupCover;
 }
 
-/** The cover with the group name (the page heading); its back and edit controls are the TopBar's. */
-const GroupCoverSection = ({ group, isLoading }: Props) => {
+/**
+ * GRP-018, below `sm`: the edge-to-edge photo header behind the on-cover TopBar (back, invite and
+ * more are the bar's): at least 252 high with the top safe area, growing only with its text. The
+ * group name (the page heading), the description and the member count on the scrim, or on the
+ * gradient fallback without a photo. GRP-017: a skeleton only while the group is unknown.
+ */
+const GroupCoverSection = ({ group, cover }: Props) => {
     const { t } = useTranslation(['group', 'dashboard']);
-    const members = group?.members ?? [];
 
     return (
-        <Flex
-            className={styles.root}
-            style={COVER_STYLE}
-            data-has-cover={Boolean(group?.coverUrl)}
-            direction="column"
-            position="relative"
-        >
-            {/* No group yet: a skeleton, not the "No image" fallback. */}
-            {isLoading && !group ? (
-                <Skeleton className={styles.image} width="100%" height="100%" />
+        <div className={styles.root} data-tone={cover.tone}>
+            {group ? (
+                <GroupCoverMedia cover={cover} />
             ) : (
-                <Image
-                    className={styles.image}
-                    src={group?.coverUrl ?? undefined}
-                    alt={t('page.coverAlt', { name: group?.name ?? '' })}
-                    width="100%"
-                    height="100%"
-                />
+                <Skeleton className={styles.skeleton} width="100%" height="100%" />
             )}
-            {group?.coverUrl ? <Box className={styles.gradient} aria-hidden /> : null}
 
-            <Flex
-                direction="column"
-                gap="4"
-                align="start"
-                width="100%"
-                mt="auto"
-                px={{ initial: '4', sm: '5' }}
-                pt="9"
-                pb={{ initial: '4', sm: '5' }}
-                position="relative"
-            >
-                <Flex gap="1" direction="column" align="start" width="100%">
-                    <Skeleton loading={isLoading}>
-                        <Badge size="1" color={PROP_COLOR.neutral} variant="solid">
-                            {t('dashboard:groupsCard.members', {
-                                count: members.length,
-                            })}
-                        </Badge>
-                    </Skeleton>
-                    {/* One line with an ellipsis, like the dashboard group card; the full name stays in the DOM. */}
-                    <Heading className={styles.title} size={{ initial: '5', sm: '7' }} truncate>
-                        <Skeleton loading={isLoading}>
-                            {group?.name || t('page.loadingGroup')}
-                        </Skeleton>
-                    </Heading>
-                    {group?.description ? (
-                        <Text color={PROP_COLOR.neutral} size={{ initial: '1', sm: '2' }}>
-                            <Skeleton loading={isLoading}>{group.description}</Skeleton>
-                        </Text>
-                    ) : null}
-                </Flex>
-            </Flex>
-        </Flex>
+            <div className={styles.content}>
+                <h1 className={styles.title}>
+                    <Skeleton loading={!group}>{group?.name || t('page.loadingGroup')}</Skeleton>
+                </h1>
+                {group?.description ? (
+                    <p className={styles.description}>{group.description}</p>
+                ) : null}
+                <Skeleton loading={!group}>
+                    <p className={styles.members}>
+                        {t('dashboard:groupsCard.members', { count: group?.members.length ?? 0 })}
+                    </p>
+                </Skeleton>
+            </div>
+        </div>
     );
 };
 

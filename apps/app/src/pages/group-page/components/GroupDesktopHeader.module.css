@@ -1,17 +1,121 @@
-/* Flow-Group-Desktop "k-dhdr": one row, 16 apart, at least 56 high. */
-.root {
-    display: flex;
-    align-items: center;
-    gap: var(--cp-space-4);
-    min-height: var(--cp-bar-height);
-    margin-bottom: var(--cp-space-5);
+/*
+ * GRP-018 from `sm` (Flow-Group-Desktop): the cover card (full column width, 232 high), the row of
+ * members and page actions under it, and the sticky compact bar once the card has scrolled away.
+ * Below `sm` the phone cover and its on-cover TopBar are the header instead.
+ */
+/* No height of its own: the compact bar overlays the column only once the card has gone. */
+.stickyBar {
+    position: sticky;
+    top: 0;
+    z-index: var(--cp-z-raised);
+    height: 0;
 }
 
-.title {
-    margin: 0;
-    overflow: hidden;
+.compactBar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    min-height: calc(var(--cp-bar-height) + env(safe-area-inset-top));
+    padding-top: env(safe-area-inset-top);
+    background: var(--cp-surface-page);
+    box-shadow: inset 0 -1px 0 var(--cp-border-default);
     color: var(--cp-text-primary);
-    font: var(--cp-type-title-1);
+}
+
+.compactTitle {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-3);
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+
+.card {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-height: 232px;
+    overflow: hidden;
+    border-radius: var(--cp-radius-5);
+    color: var(--cp-media-on);
+}
+
+.card[data-tone='plain'] {
+    color: var(--cp-text-primary);
+}
+
+/* Over the gradient fallback (no photo) the on-media buttons sit on card discs. */
+.card.card[data-tone='plain'] [data-variant='on-media'] {
+    color: var(--cp-text-primary);
+}
+
+.card.card[data-tone='plain'] [data-variant='on-media']::before {
+    background: var(--cp-surface-card);
+}
+
+.cardControls {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: var(--cp-space-2);
+}
+
+.cardActions {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    margin-left: auto;
+}
+
+.cardText {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    margin-top: auto;
+    padding: var(--cp-space-2) var(--cp-space-5) var(--cp-space-5);
+}
+
+/* Up to 2 lines, then an ellipsis; a name without spaces breaks inside the word (#1022). */
+.title {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-1);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.description {
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-body);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-4);
+    margin: var(--cp-space-4) 0 var(--cp-space-5);
+}
+
+/* constants/breakpoints `belowSm`: the phone header takes over. */
+@media (max-width: 767px) {
+    .stickyBar,
+    .card,
+    .row {
+        display: none;
+    }
 }

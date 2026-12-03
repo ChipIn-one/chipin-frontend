@@ -6,7 +6,7 @@ import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import type { Group } from 'entities/groups';
 import { useRequiresOnline } from 'hooks/useRequiresOnline';
 
-import { IconButton } from 'basics/buttons';
+import { IconButton, type IconButtonVariant } from 'basics/buttons';
 import { Menu, type MenuItem } from 'basics/overlays';
 import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
 import { LeaveGroupAlertDialog } from 'components/modals/leave-group-alert-dialog';
@@ -16,6 +16,8 @@ import { GroupInviteSheet } from './GroupInviteSheet';
 
 interface Props {
     group: Group;
+    /** ghost on the page surface, on-media on the cover (GRP-018). */
+    variant?: IconButtonVariant;
 }
 
 /**
@@ -25,7 +27,7 @@ interface Props {
  * focus is back on its trigger, so each dialog (controlled: the item is not its trigger) returns
  * the focus to the More button when it closes.
  */
-const GroupActionsMenu = ({ group }: Props) => {
+const GroupActionsMenu = ({ group, variant = 'ghost' }: Props) => {
     const { t } = useTranslation(['group', 'common']);
     const [isInviteOpened, setIsInviteOpened] = useState(false);
     const [isEditOpened, setIsEditOpened] = useState(false);
@@ -82,7 +84,7 @@ const GroupActionsMenu = ({ group }: Props) => {
                 items={items}
                 align="end"
                 trigger={
-                    <IconButton aria-label={t('group:page.moreActions')}>
+                    <IconButton variant={variant} aria-label={t('group:page.moreActions')}>
                         <EllipsisIcon />
                     </IconButton>
                 }
