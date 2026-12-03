@@ -37,6 +37,7 @@ export { flattenGroupActivity } from './model/groupActivity';
 export type { GroupsListData } from './model/groupsList';
 export { flattenGroupsList } from './model/groupsList';
 export { DEFAULT_GROUP_TYPE, GROUP_TYPES, toGroupType } from './model/groupType';
+export { rejectedMemberIds } from './model/rejectedMemberIds';
 export { toGroup } from './model/toGroup';
 export type {
     Group,

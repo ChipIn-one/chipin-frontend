@@ -1,7 +1,7 @@
 ---
 import { localizedPath, type SupportedLocale } from '../i18n/locales';
 import { interpolate, messages } from '../i18n/ui';
-import { SOCIAL_LINKS } from '../lib/siteLinks';
+import { CONTACT_EMAILS, SOCIAL_LINKS } from '../lib/siteLinks';
 import { COMPARE_SLUG, USE_CASES_SLUG } from '../lib/sitePages';
 
 import Icon from './Icon.astro';
@@ -18,7 +18,7 @@ import '../styles/chrome.css';
 // heading inside `<summary>`. Only pages that exist are linked: the Product column has the use cases
 // and comparison pages in the page language (#147, KB SITE-040) and "How it works" on the home
 // page; the pricing, company and FAQ pages of the mockups are not built, so "Pricing: free" is
-// plain text.
+// plain text. The Contact column lists the public addresses as `mailto:` links (#1152, KB SITE-050).
 interface Props {
     locale: SupportedLocale;
     slug: string;
@@ -48,6 +48,11 @@ const columns = [
             { label: footer.privacy, href: localizedPath(locale, 'privacy') },
             { label: footer.terms, href: localizedPath(locale, 'terms') },
         ],
+    },
+    {
+        id: 'contact',
+        title: footer.contact,
+        items: Object.values(CONTACT_EMAILS).map(email => ({ label: email, href: `mailto:${email}` })),
     },
 ];
 ---

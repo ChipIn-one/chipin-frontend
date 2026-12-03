@@ -10,6 +10,7 @@ import { interpolate, messages } from '../../i18n/ui';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { appCreateGroupUrl, resolveAppOrigin } from '../../lib/appOrigin';
 import { comparisonRows, formatCheckedDate, PRODUCT_NAMES, PRODUCTS } from '../../lib/comparison';
+import { CONTACT_EMAILS } from '../../lib/siteLinks';
 import { COMPARE_SLUG, USE_CASES_SLUG } from '../../lib/sitePages';
 import { isHomeUseCase, USE_CASES } from '../../lib/useCaseScreens';
 import CompareRoute from '../../pages/compare.astro';
@@ -414,6 +415,29 @@ describe.each(SUPPORTED_LOCALES)('%s links and indexing', locale => {
             ]);
             // No FAQ page yet (KB public-site open questions).
             expect(links.filter(([, href]) => /faq/i.test(href ?? ''))).toEqual([]);
+        },
+    );
+
+    test.each(['home', 'privacy', 'useCases', 'compare'] as const)(
+        'SITE-050 the %s footer Contact column lists the public addresses as mailto links',
+        name => {
+            const footer = find(
+                page(locale, name).document,
+                element => element.tagName === 'footer',
+            );
+            const mailto = elements(footer)
+                .filter(element => element.tagName === 'a')
+                .map((link): [string, string] => [normalize(text(link)), attr(link, 'href') ?? ''])
+                .filter(([, href]) => href.startsWith('mailto:'));
+            const expected = Object.values(CONTACT_EMAILS).map(email => [email, `mailto:${email}`]);
+
+            // The desktop columns and the phone accordion: each address twice.
+            expect(mailto).toEqual([...expected, ...expected]);
+            expect(
+                elements(footer)
+                    .filter(element => element.tagName === 'h3')
+                    .map(heading => normalize(text(heading))),
+            ).toContain(shared.footer.contact);
         },
     );
 

@@ -15,6 +15,8 @@
     "inviteJoinError": "Failed to join the group. Please check the invite link and try again.",
     "invalidGroupId": "Invalid group ID for fetching group",
     "created": "Group \"{{name}}\" created successfully!",
+    "createdWithFriends_one": "{{names}} is in the group",
+    "createdWithFriends_other": "{{names}} are in the group",
     "updated": "Group \"{{name}}\" updated successfully!",
     "createError": "Something went wrong while creating the group.",
     "updateError": "Something went wrong while updating the group.",

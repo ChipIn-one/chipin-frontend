@@ -12,6 +12,7 @@ import { resolveAppOrigin } from '../../lib/appOrigin';
 import { COMPARISON_CHECKED, comparisonRows, formatCheckedDate } from '../../lib/comparison';
 import { ICONS } from '../../lib/icons';
 import { STAT_FIELDS } from '../../lib/landingStats';
+import { CONTACT_EMAILS } from '../../lib/siteLinks';
 import { COMPARE_SLUG, USE_CASES_SLUG } from '../../lib/sitePages';
 import { formatAmount, formatMoney, isHomeUseCase, USE_CASES } from '../../lib/useCaseScreens';
 
@@ -303,7 +304,7 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         expect(links.map(link => normalize(text(link)))).toEqual([meta.header.openApp]);
     });
 
-    test('links only to the app, the site pages, its sections and Telegram', () => {
+    test('links only to the app, the site pages, its sections, Telegram and the public addresses', () => {
         const { document } = page(locale);
         const ids = new Set(elements(document).map(element => attr(element, 'id')));
         const hrefs = elements(document)
@@ -319,6 +320,7 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
         );
         const useCasesPage = localizedPath(locale, USE_CASES_SLUG);
         const useCaseIds = new Set<string>(USE_CASES.map(({ id }) => id));
+        const mailto = new Set(Object.values(CONTACT_EMAILS).map(email => `mailto:${email}`));
         const unexpected = hrefs.filter(href => {
             if (href.startsWith('#')) {
                 return !ids.has(href.slice(1));
@@ -332,7 +334,8 @@ describe.each(SUPPORTED_LOCALES)('%s home page', locale => {
             return (
                 !sitePages.has(href) &&
                 !href.startsWith(`${APP_ORIGIN}/login`) &&
-                href !== 'https://t.me/chipin_one'
+                href !== 'https://t.me/chipin_one' &&
+                !mailto.has(href)
             );
         });
 

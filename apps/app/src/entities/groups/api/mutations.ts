@@ -14,6 +14,7 @@ import { api } from 'shared/api/client';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 
 import { DEFAULT_GROUP_TYPE } from '../model/groupType';
+import { rejectedMemberIds } from '../model/rejectedMemberIds';
 import { toGroup } from '../model/toGroup';
 import type { Group, GroupType } from '../model/types';
 
@@ -47,6 +48,11 @@ export interface CreateGroupParams {
     groupDescription?: string;
     /** GRP-006: none picked creates an `OTHER` group. */
     groupType?: GroupType;
+    /**
+     * GRP-003, GRP-007: the friends added as members at creation (up to 50). Sent only when
+     * non-empty: none picked sends the request as before.
+     */
+    memberIds?: readonly string[];
 }
 
 export interface UpdateGroupParams {
@@ -216,18 +222,26 @@ export const createGroupMutationOptions = () =>
     mutationOptions<Group, Error, CreateGroupVariables>({
         ...ONLINE_WRITE,
         mutationKey: groupsMutationKeys.create,
-        mutationFn: ({ groupName, groupDescription, groupType = DEFAULT_GROUP_TYPE }) =>
+        mutationFn: ({ groupName, groupDescription, groupType = DEFAULT_GROUP_TYPE, memberIds }) =>
             api('post', '/groups', {
                 body: {
                     name: groupName,
                     ...(groupDescription && { description: groupDescription }),
                     type: groupType,
+                    ...(memberIds && memberIds.length > 0 && { memberIds: [...memberIds] }),
                 },
             }).then(toGroup),
         onSuccess: (group, variables, _context, { client }) => {
             if (isCurrent(client, variables)) {
                 void writeGroupDetail(client, group);
                 void putGroupInCachedList(client, group);
+            }
+        },
+        // GRP-003, GRP-007: some picked friends are no longer known users (removed, blocked, or
+        // gone): the friends list reloads, so the picker stops offering them.
+        onError: (error, variables, _context, { client }) => {
+            if (rejectedMemberIds(error) && isCurrent(client, variables)) {
+                void reloadKnownUsers(client);
             }
         },
     });
