@@ -37,9 +37,12 @@ Source: [`components/friend-picker/FriendPicker.tsx`](../../../apps/app/src/comp
 - Offered: the known users only (removed and blocked friends are not known users), never the
   signed-in user, never `excludedIds`.
 - Frequent grid: up to 10 (`FREQUENT_GRID_SIZE`), 5 per row. Order (`orderFrequentFriends`): the
-  number of loaded groups the friend is a member of, then friends with a direct balance, then the
-  display name. A friend picked in search or All friends who is not in the grid joins it at the
-  front, picked.
+  number of loaded groups the friend is a member of, then friends with an outstanding direct
+  balance (a settled zero balance does not count), then the display name. A friend picked in
+  search or All friends who is not in the grid joins it at the front, picked. A picked friend is
+  never pushed out of the grid while it has an unpicked cell (a reload that reorders, a list
+  pick): it takes the last unpicked cell. With all 10 cells picked, further picks show only in
+  All friends and the count.
 - Search and All friends show only from 11 eligible friends (`SEARCH_THRESHOLD`). Search filters
   by name and keeps the selection; its results are checkbox rows under the box. All friends is a
   [Sheet](overlays.md) (Dialog from `sm`): its own search on top, the count with Clear, the
@@ -49,17 +52,17 @@ Source: [`components/friend-picker/FriendPicker.tsx`](../../../apps/app/src/comp
 
 ## States
 
-| State     | Look                                                                                           |
-| --------- | ---------------------------------------------------------------------------------------------- |
-| Loading   | A `SkeletonGroup` of 10 cells (52 circle, name bar)                                            |
-| Error     | A `danger` [Banner](banner.md) with Retry (refetches the friends)                              |
-| No friend | `emptyState`, or the default two lines; no grid                                                |
-| One       | One cell; no search, no All friends                                                            |
-| Cell      | 52 avatar, the first name (else the display name) on one line with an ellipsis, 80 tall target |
-| Picked    | 2 px ring `--cp-accent-solid` with a 2 px gap, check badge, name `--cp-accent-text` bold       |
-| Blocked   | At the limit: `--cp-opacity-disabled`, `aria-disabled`, a tap does nothing                     |
-| Disabled  | `disabled`: every cell, row, Clear and search disabled                                         |
-| Focus     | `--cp-focus-ring` 2 px, offset 2 px, on `:focus-visible`                                       |
+| State     | Look                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------- |
+| Loading   | A `SkeletonGroup` of 10 cells (52 circle, name bar)                                                                 |
+| Error     | A `danger` [Banner](banner.md) with Retry (refetches the friends)                                                   |
+| No friend | `emptyState`, or the default two lines; no grid                                                                     |
+| One       | One cell; no search, no All friends                                                                                 |
+| Cell      | 52 avatar (`Avatar size={52}`), the first name (else the display name) on one line with an ellipsis, 80 tall target |
+| Picked    | 2 px ring `--cp-accent-solid` with a 2 px gap, check badge, name `--cp-accent-text` bold                            |
+| Blocked   | At the limit: `--cp-opacity-disabled`, `aria-disabled`, a tap does nothing                                          |
+| Disabled  | `disabled`: every cell, row, Clear and search disabled                                                              |
+| Focus     | `--cp-focus-ring` 2 px, offset 2 px, on `:focus-visible`                                                            |
 
 ## Accessibility and i18n
 

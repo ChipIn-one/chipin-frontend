@@ -380,6 +380,37 @@ describe('group mutations', () => {
         expect(createWrite).toHaveBeenNthCalledWith(3, withoutFriends);
     });
 
+    test('GRP-007 GRP-003 a create refused for some members reloads the friends; another failure does not', async () => {
+        const refusal = (code: string, status: number) =>
+            server.use(
+                http.post('*/groups', () =>
+                    HttpResponse.json({ code, details: { memberIds: ['user-9'] } }, { status }),
+                ),
+            );
+
+        refusal('GROUP.USER_NOT_CONNECTED', 400);
+        await expect(write.create({ groupName: 'Trip', memberIds: ['user-9'] })).rejects.toThrow();
+        await vi.waitFor(() => {
+            expect(isKnownUsersInvalidated()).toBe(true);
+        });
+
+        userCache.client.setQueryData(usersKeys.known(), []);
+        refusal('USER.NOT_FOUND', 404);
+        await expect(write.create({ groupName: 'Trip', memberIds: ['user-9'] })).rejects.toThrow();
+        await vi.waitFor(() => {
+            expect(isKnownUsersInvalidated()).toBe(true);
+        });
+
+        userCache.client.setQueryData(usersKeys.known(), []);
+        server.use(
+            http.post('*/groups', () =>
+                HttpResponse.json({ code: 'VALIDATION.INVALID' }, { status: 400 }),
+            ),
+        );
+        await expect(write.create({ groupName: 'Trip', memberIds: ['user-9'] })).rejects.toThrow();
+        expect(isKnownUsersInvalidated()).toBe(false);
+    });
+
     test('GRP-006 a create sends the picked type, and OTHER when none was picked', async () => {
         createWrite.mockResolvedValue(group);
 

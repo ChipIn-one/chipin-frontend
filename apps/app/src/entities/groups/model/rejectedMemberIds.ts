@@ -1,6 +1,8 @@
-// GRP-003: a create (or an add of members) with initial members is all or nothing. The backend
-// names the users it refused under the `memberIds` details key: `USER.NOT_FOUND` (404) for unknown
-// users, `GROUP.USER_NOT_CONNECTED` (400) for users who are not the creator's known users.
+// GRP-003: a create with initial members (and an add of members, #363) is all or nothing. The
+// backend names the users it refused in the details: `USER.NOT_FOUND` (404) for unknown users,
+// `GROUP.USER_NOT_CONNECTED` (400) for users who are not the caller's known users. The create
+// (`POST /groups`) lists them under `memberIds`, the add (`POST /groups/{id}/members`) under
+// `userIds`.
 import { getApiErrorPayload } from 'shared/lib/apiError';
 
 const MEMBER_REFUSAL_CODES: ReadonlySet<string> = new Set([
@@ -32,7 +34,8 @@ export const rejectedMemberIds = (error: unknown): string[] | undefined => {
     if (!payload?.code || !MEMBER_REFUSAL_CODES.has(payload.code)) {
         return undefined;
     }
-    const ids = readIds(payload.details?.memberIds);
+    const details = payload.details;
+    const ids = readIds(details?.memberIds ?? details?.userIds);
 
     return ids.length > 0 ? ids : undefined;
 };

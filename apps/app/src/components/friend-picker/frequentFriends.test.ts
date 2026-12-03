@@ -55,6 +55,17 @@ describe('GRP-007 friend order (Q1)', () => {
         ]);
     });
 
+    test('GRP-007 a settled zero balance is not an outstanding one', () => {
+        const friends = [
+            named('zero', 'Aaron', [['USD', 0n]]),
+            named('owes', 'Zed', [['EUR', -5_000n]]),
+            named('none', 'Bea'),
+        ];
+
+        // Only Zed has an outstanding balance; Aaron (zero) sorts by name with Bea.
+        expect(ids(orderFrequentFriends(friends, [], 'en'))).toEqual(['owes', 'zero', 'none']);
+    });
+
     test('GRP-007 counts each loaded group once per member', () => {
         const counts = sharedGroupCounts([
             groupWith('g1', ['a', 'a', 'b']),
@@ -104,6 +115,27 @@ describe('GRP-007 grid (Q2) and selection', () => {
         const grid = composeFrequentGrid(ordered, ['f12', 'f11', 'gone']);
 
         expect(ids(grid)).toEqual(['f12', 'f11', 'f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7']);
+    });
+
+    test('GRP-007 a picked friend is never pushed out while the grid has an unpicked cell', () => {
+        // f12 was picked from the grid before a reload moved it to 13th place.
+        const grid = composeFrequentGrid(ordered, [], ['f12', 'f0']);
+
+        expect(grid).toHaveLength(10);
+        expect(ids(grid)).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f12']);
+    });
+
+    test('GRP-007 10 grid picks and a list pick: the list pick leads, the grid stays 10', () => {
+        const gridPicks = ordered.slice(0, 10).map(friend => friend.user.id);
+        const grid = composeFrequentGrid(ordered, ['f13'], [...gridPicks, 'f13']);
+
+        expect(ids(grid)).toEqual(['f13', ...gridPicks.slice(0, 9)]);
+    });
+
+    test('GRP-007 a list pick keeps the other picked cells, dropping an unpicked one', () => {
+        const grid = composeFrequentGrid(ordered, ['f13'], ['f9', 'f13']);
+
+        expect(ids(grid)).toEqual(['f13', 'f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f9']);
     });
 
     test('GRP-007 a tap toggles a friend in and out of the selection', () => {

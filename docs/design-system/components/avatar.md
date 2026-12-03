@@ -20,7 +20,8 @@ square. `AvatarStack` overlaps several people with a "+N" counter. They replaced
   an icon `fallback`, not a person.
 
 Sizes: **40** in list rows (the [ListRow](list-row.md) `leading`), **32** in compact rows and
-select items, **24** in stacks and inline next to text, **64** hero (the profile summary). The photo upload
+select items, **24** in stacks and inline next to text, **52** in the [FriendPicker](friend-picker.md)
+grid (#1101), **64** hero (the profile summary). The photo upload
 preview in `UserAvatarModal` stays **128**, off this scale (no design covers that modal). An avatar that opens something sits inside a 44 target (a link row such as the
 [Sidebar](sidebar.md) profile row, a list row).
 
@@ -28,17 +29,17 @@ preview in `UserAvatarModal` stays **128**, off this scale (no design covers tha
 
 Source: [`basics/avatar/Avatar.tsx`](../../../apps/app/src/basics/avatar/Avatar.tsx).
 
-| Prop         | Type                          | Default  | Description                                                          |
-| ------------ | ----------------------------- | -------- | -------------------------------------------------------------------- |
-| `name`       | `string`                      | `''`     | The display name or group name: the initials and the accessible name |
-| `src`        | `string \| null`              | —        | Photo or cover; the initials show while it loads and if it fails     |
-| `seed`       | `string`                      | `name`   | Seeds the initials colour: pass the user or group id                 |
-| `kind`       | `'user' \| 'group'`           | `'user'` | Circle or rounded square (radius 6 / 9 / 12 / 18 by size)            |
-| `size`       | `24 \| 32 \| 40 \| 64 \| 128` | `40`     | See the sizes above                                                  |
-| `isLoading`  | `boolean`                     | `false`  | A Radix `Skeleton` of the same shape and size, hidden from readers   |
-| `decorative` | `boolean`                     | `false`  | Hides the avatar from assistive technology (the name is next to it)  |
-| `alt`        | `string`                      | `name`   | Replaces the name as the accessible name                             |
-| `className`  | `string`                      | —        | Caller position (the activity actor badge over its tile)             |
+| Prop         | Type                                | Default  | Description                                                          |
+| ------------ | ----------------------------------- | -------- | -------------------------------------------------------------------- |
+| `name`       | `string`                            | `''`     | The display name or group name: the initials and the accessible name |
+| `src`        | `string \| null`                    | —        | Photo or cover; the initials show while it loads and if it fails     |
+| `seed`       | `string`                            | `name`   | Seeds the initials colour: pass the user or group id                 |
+| `kind`       | `'user' \| 'group'`                 | `'user'` | Circle or rounded square (radius 6 / 9 / 12 / 18 by size)            |
+| `size`       | `24 \| 32 \| 40 \| 52 \| 64 \| 128` | `40`     | See the sizes above                                                  |
+| `isLoading`  | `boolean`                           | `false`  | A Radix `Skeleton` of the same shape and size, hidden from readers   |
+| `decorative` | `boolean`                           | `false`  | Hides the avatar from assistive technology (the name is next to it)  |
+| `alt`        | `string`                            | `name`   | Replaces the name as the accessible name                             |
+| `className`  | `string`                            | —        | Caller position (the activity actor badge over its tile)             |
 
 `AvatarStack` ([`AvatarStack.tsx`](../../../apps/app/src/basics/avatar/AvatarStack.tsx)):
 
@@ -62,7 +63,7 @@ Source: [`basics/avatar/Avatar.tsx`](../../../apps/app/src/basics/avatar/Avatar.
 The colour is one of `AVATAR_COLORS` (blue, amber, violet, teal, red, olive) picked by an FNV-1a
 hash of `seed`, so a person keeps the same colour on every screen. The pairs are light step 12
 and dark step 11 on step 4: 6.05:1 or more in both themes ([tokens.md](../tokens.md#values-and-contrast-1034)).
-Initials are bold, 12 px at 24 and 32, 14 px at 40, 20 px at 64, 35 px at 128 (`--cp-font-size-*`).
+Initials are bold, 12 px at 24 and 32, 14 px at 40, 18 px at 52, 20 px at 64, 35 px at 128 (`--cp-font-size-*`).
 
 ## Accessibility and i18n
 

@@ -6,12 +6,14 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
+import { usersKeys } from 'entities/users';
 import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
+import { getDefaultTestQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
 
 import { defaultGroupCover } from 'components/group-type-picker';
@@ -1597,6 +1599,77 @@ describe('GRP-007 Add friends in New group', () => {
         expect(
             screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
         ).toBe('true');
+    });
+
+    const refuseOnce = (status: number, code: string, ids: readonly string[]) => {
+        const bodies: unknown[] = [];
+
+        server.use(
+            http.post('*/groups', async ({ request }) => {
+                bodies.push(await request.json());
+                return HttpResponse.json({ code, details: { memberIds: ids } }, { status });
+            }),
+        );
+        return bodies;
+    };
+
+    test('GRP-007 USER.NOT_FOUND (404) refuses like not connected: the id leaves, the banner names them', async () => {
+        const user = await openWithFriends();
+        const bodies = refuseOnce(404, 'USER.NOT_FOUND', ['sam']);
+
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        const banner = await screen.findByRole('alert');
+
+        expect(banner.textContent).toContain('modal.friends.notConnectedTitle');
+        expect(screen.queryByRole('button', { name: 'Sam Example' })).toBeNull();
+        expect(screen.getByTestId('location').textContent).toBe('/dashboard');
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(bodies).toEqual([{ name: 'Trip', type: 'OTHER', memberIds: ['sam'] }]);
+    });
+
+    test('GRP-007 refused ids that are not among the friends get the generic banner title', async () => {
+        const user = await openWithFriends();
+
+        refuseOnce(400, 'GROUP.USER_NOT_CONNECTED', ['stranger']);
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        const banner = await screen.findByRole('alert');
+
+        expect(banner.textContent).toContain('modal.friends.notConnectedTitleUnknown');
+        expect(
+            screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
+        ).toBe('true');
+    });
+
+    test('GRP-007 a pick the reloaded friends list no longer has is neither shown nor sent', async () => {
+        const user = await openWithFriends();
+
+        createGroup.mockResolvedValue(group);
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'Riley Example' }));
+
+        knownFriends = [wireFriend('riley', 'Riley')];
+        await act(() =>
+            getDefaultTestQueryClient().invalidateQueries({ queryKey: usersKeys.known() }),
+        );
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: 'Sam Example' })).toBeNull();
+        });
+
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+        await waitFor(() => {
+            expect(createGroup).toHaveBeenCalledWith({
+                name: 'Trip',
+                type: 'OTHER',
+                memberIds: ['riley'],
+            });
+        });
     });
 });
 

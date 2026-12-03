@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Theme } from '@radix-ui/themes';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import type { SelfUser } from 'api/chipin.types';
@@ -9,6 +10,7 @@ import type { KnownUser } from 'entities/users';
 import { useAuthStore } from 'store/authStore';
 import { seedGroupsList } from 'test/groupsList';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
+import { setupMswServer } from 'test/mswServer';
 import { seedSelfUser } from 'test/selfUserSeed';
 
 import { FriendPicker } from './FriendPicker';
@@ -40,6 +42,8 @@ const selfUser = {
 } satisfies SelfUser;
 
 const JOIN_HINT = 'They join right away.';
+
+const server = setupMswServer();
 
 /** `count` friends "Friend f01" … in alphabetical order of their names. */
 const friendsOf = (count: number): KnownUser[] =>
@@ -145,31 +149,61 @@ describe('GRP-007 FriendPicker', () => {
     test('GRP-007 at 50 picks the other cells and rows are disabled with the limit hint', async () => {
         const user = userEvent.setup();
         const friends = friendsOf(52);
-        // Picked: f03 … f52; the grid's f01 and f02 are not.
-        const picked = friends.slice(2).map(friend => friend.user.id);
+        // Picked: f02 … f50 and f52; f01 and f51 are not.
+        const picked = friends
+            .map(friend => friend.user.id)
+            .filter(id => id !== 'f01' && id !== 'f51');
 
         seedKnownUsers(friends);
         render(<Harness initial={picked} />);
 
-        const free = screen.getByRole('button', { name: 'Friend f01' });
-
-        expect(free.getAttribute('aria-disabled')).toBe('true');
+        // Picked friends are never pushed out of the grid: all 10 cells are picks.
+        expect(gridCells()).toHaveLength(10);
+        gridCells().forEach(cell => {
+            expect(cell.getAttribute('aria-pressed')).toBe('true');
+        });
+        expect(screen.queryByRole('button', { name: 'Friend f01' })).toBeNull();
         expect(screen.getByText('You can add up to 50 at a time')).toBeTruthy();
-        await user.click(free);
-        expect(free.getAttribute('aria-pressed')).toBe('false');
+
+        // A search result past the limit is disabled and a tap picks nothing.
+        await user.type(screen.getByRole('textbox', { name: 'Search friends' }), 'f01');
+        const blockedResult = screen.getByRole('checkbox', { name: 'Friend f01' });
+
+        expect(blockedResult.hasAttribute('disabled')).toBe(true);
+        await user.click(blockedResult);
         expect(selectedOutput()?.split(',')).toHaveLength(50);
 
-        // A picked one can still be dropped, which frees the rest.
-        await user.click(screen.getByRole('button', { name: 'Friend f03' }));
-        expect(free.getAttribute('aria-disabled')).toBeNull();
+        await user.click(screen.getByRole('button', { name: /All friends/ }));
+        const sheet = await screen.findByRole('dialog', { name: 'All friends' });
+        const blockedRow = within(sheet).getByRole('checkbox', { name: 'Friend f51' });
 
-        await user.click(screen.getByRole('button', { name: 'Friend f03' }));
+        expect(blockedRow.hasAttribute('disabled')).toBe(true);
+
+        // A picked one can still be dropped, which frees the rest.
+        await user.click(within(sheet).getByRole('checkbox', { name: 'Friend f02' }));
+        expect(blockedRow.hasAttribute('disabled')).toBe(false);
+    });
+
+    test('GRP-007 picked cells stay in the grid when a list pick joins the front', async () => {
+        const user = userEvent.setup();
+
+        seedKnownUsers(friendsOf(12));
+        render(<Harness />);
+
+        await user.click(screen.getByRole('button', { name: 'Friend f10' }));
         await user.click(screen.getByRole('button', { name: /All friends/ }));
         const sheet = await screen.findByRole('dialog', { name: 'All friends' });
 
-        expect(
-            within(sheet).getByRole('checkbox', { name: 'Friend f02' }).hasAttribute('disabled'),
-        ).toBe(true);
+        await user.click(within(sheet).getByRole('checkbox', { name: 'Friend f12' }));
+        await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+
+        const labels = gridCells().map(cell => cell.getAttribute('aria-label'));
+
+        expect(labels).toHaveLength(10);
+        expect(labels[0]).toBe('Friend f12');
+        // f10 was the last cell; it stays, f09 (unpicked) makes room.
+        expect(labels).toContain('Friend f10');
+        expect(labels).not.toContain('Friend f09');
     });
 
     test('GRP-007 a friend picked in All friends joins the grid at the front, selected', async () => {
@@ -235,5 +269,48 @@ describe('GRP-007 FriendPicker', () => {
         expect(screen.queryByRole('group', { name: 'Frequent' })).toBeNull();
         expect(screen.getByText('No friends on ChipIn yet')).toBeTruthy();
         expect(screen.getByText('Invite by link after creating')).toBeTruthy();
+    });
+
+    test('GRP-007 a failed friends load shows the inline error; Retry reloads the friends', async () => {
+        const user = userEvent.setup();
+        let requests = 0;
+
+        server.use(
+            http.get('*/users/known-users', () => {
+                requests += 1;
+                return requests === 1
+                    ? HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status: 500 })
+                    : HttpResponse.json({
+                          friends: [
+                              {
+                                  user: friendsOf(1)[0]?.user,
+                                  balances: [],
+                                  lastUsedCurrency: null,
+                                  lastSelectedCurrency: null,
+                              },
+                          ],
+                      });
+            }),
+        );
+        render(<Harness />);
+
+        const banner = await screen.findByRole('alert');
+
+        expect(banner.textContent).toContain("Couldn't load your friends.");
+        expect(screen.queryByRole('group', { name: 'Frequent' })).toBeNull();
+        await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+        expect(await screen.findByRole('button', { name: 'Friend f01' })).toBeTruthy();
+        expect(requests).toBe(2);
+    });
+
+    test('GRP-007 the limit hint is a live region that stays in the tree, empty below 50', () => {
+        seedKnownUsers(friendsOf(3));
+        render(<Harness />);
+
+        const region = document.querySelector('[aria-live="polite"]');
+
+        expect(region).not.toBeNull();
+        expect(region?.textContent).toBe('');
     });
 });

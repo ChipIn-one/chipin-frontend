@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Flex } from '@radix-ui/themes';
 import { ChevronDownIcon, ImageIcon } from 'lucide-react';
@@ -61,7 +61,19 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const [createdGroupForRetry, setCreatedGroupForRetry] = useState<Group>();
     // GRP-007: the friends added at creation, and the ids the server refused (GRP-003): they leave
     // the picker and are named in the banner until the next submit.
-    const [memberIds, setMemberIds] = useState<readonly string[]>(NO_IDS);
+    const [pickedIds, setPickedIds] = useState<readonly string[]>(NO_IDS);
+    // A pick the friends list no longer has (a reload dropped them: removed, blocked) is neither
+    // shown nor sent; the next change of the selection drops it from the state too.
+    const memberIds = useMemo(() => {
+        if (!friends) {
+            return pickedIds;
+        }
+        const known = new Set(friends.map(friend => friend.user.id));
+
+        return pickedIds.every(id => known.has(id))
+            ? pickedIds
+            : pickedIds.filter(id => known.has(id));
+    }, [friends, pickedIds]);
     const [refusedIds, setRefusedIds] = useState<readonly string[]>(NO_IDS);
     const [refusedNames, setRefusedNames] = useState<string[]>();
     // #1180: the cover is an optional row that opens today's cover picker in place.
@@ -147,7 +159,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
             .filter(friend => refused.has(friend.user.id))
             .map(friendShortName);
 
-        setMemberIds(previous => previous.filter(id => !refused.has(id)));
+        setPickedIds(previous => previous.filter(id => !refused.has(id)));
         setRefusedIds(previous => [...previous, ...ids.filter(id => !previous.includes(id))]);
         setRefusedNames(names);
     };
@@ -305,7 +317,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         </p>
                         <FriendPicker
                             selectedIds={memberIds}
-                            onSelectedIdsChange={setMemberIds}
+                            onSelectedIdsChange={setPickedIds}
                             excludedIds={refusedIds}
                             disabled={isSaving || isGroupCreated}
                             selectionHint={t('modal.friends.joinNow')}

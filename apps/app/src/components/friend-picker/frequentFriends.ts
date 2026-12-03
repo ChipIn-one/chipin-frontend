@@ -45,9 +45,6 @@ export const sharedGroupCounts = (groups: readonly Group[]): Map<string, number>
     return counts;
 };
 
-const hasDirectBalance = (friend: KnownUser): boolean =>
-    hasOutstandingDebt(friend) || friend.balances.length > 0;
-
 const compareNames =
     (locale: string | undefined) =>
     (a: KnownUser, b: KnownUser): number =>
@@ -55,8 +52,8 @@ const compareNames =
         a.user.id.localeCompare(b.user.id);
 
 /**
- * Q1 (client side until the backend has a signal): most shared groups first, then friends with a
- * direct balance, then by display name.
+ * Q1 (client side until the backend has a signal): most shared groups first, then friends with an
+ * outstanding direct balance (a settled zero balance does not count), then by display name.
  */
 export const orderFrequentFriends = (
     friends: readonly KnownUser[],
@@ -69,7 +66,7 @@ export const orderFrequentFriends = (
     return [...friends].sort(
         (a, b) =>
             (counts.get(b.user.id) ?? 0) - (counts.get(a.user.id) ?? 0) ||
-            Number(hasDirectBalance(b)) - Number(hasDirectBalance(a)) ||
+            Number(hasOutstandingDebt(b)) - Number(hasOutstandingDebt(a)) ||
             byName(a, b),
     );
 };
@@ -79,23 +76,44 @@ export const sortFriendsByName = (friends: readonly KnownUser[], locale?: string
     [...friends].sort(compareNames(locale));
 
 /**
- * The grid: the people picked from All friends or search (newest first) at the front, then the
- * frequent order; at most `size`.
+ * The grid, at most `size`: the people picked from All friends or search (newest first) at the
+ * front, then the frequent order. A picked friend is never pushed out while the grid has an
+ * unpicked cell: a picked friend the grid would not show (the order changed on a reload, or a
+ * list pick took the front) takes the place of the last unpicked cell, in pick order. With every
+ * cell picked, the picks left over are only in All friends and the count.
  */
 export const composeFrequentGrid = (
     ordered: readonly KnownUser[],
     promotedIds: readonly string[],
+    selectedIds: readonly string[] = [],
     size: number = FREQUENT_GRID_SIZE,
 ): KnownUser[] => {
     const byId = new Map(ordered.map(friend => [friend.user.id, friend]));
-    const promoted = promotedIds.flatMap(id => {
-        const friend = byId.get(id);
+    const known = (ids: readonly string[]): KnownUser[] =>
+        ids.flatMap(id => {
+            const friend = byId.get(id);
 
-        return friend ? [friend] : [];
-    });
-    const promotedSet = new Set(promoted);
+            return friend ? [friend] : [];
+        });
+    const promoted = new Set(known(promotedIds));
+    const grid = [...promoted, ...ordered.filter(friend => !promoted.has(friend))].slice(0, size);
+    const selected = new Set(selectedIds);
+    const shown = new Set(grid);
 
-    return [...promoted, ...ordered.filter(friend => !promotedSet.has(friend))].slice(0, size);
+    for (const missing of known(selectedIds).filter(friend => !shown.has(friend))) {
+        let freeIndex = grid.length - 1;
+
+        while (freeIndex >= 0 && selected.has(grid[freeIndex]?.user.id ?? '')) {
+            freeIndex -= 1;
+        }
+
+        if (freeIndex === -1) {
+            break;
+        }
+        grid[freeIndex] = missing;
+    }
+
+    return grid;
 };
 
 /** Toggles `id` in the selection; a new pick past the limit is ignored. */

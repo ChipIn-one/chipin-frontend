@@ -7,6 +7,7 @@
     /* The surface the grid sits on, cut out around the check badge: the card (Dialog, Sheet). */
     --_ring-bg: var(--cp-surface-card);
 
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--cp-space-2);
@@ -97,13 +98,6 @@
     border-radius: var(--cp-radius-pill);
 }
 
-/* The 52 grid avatar on the 64 avatar's initials (the avatar has no 52 size). */
-.avatarWrap .avatar[data-size] {
-    --_avatar-size: calc(var(--cp-space-8) + var(--cp-space-1));
-
-    font-size: var(--cp-font-size-4);
-}
-
 .cell[data-selected] .avatarWrap {
     box-shadow:
         0 0 0 2px var(--_ring-bg),
@@ -145,8 +139,14 @@
     color: var(--cp-text-secondary);
 }
 
-.hidden {
-    display: none;
+/* The limit live region stays in the accessibility tree; empty, it takes no room (out of flow). */
+.liveHint:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 .empty {

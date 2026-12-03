@@ -14,6 +14,10 @@ describe('GRP-007 GRP-003 refused initial members', () => {
                 apiError(400, 'GROUP.USER_NOT_CONNECTED', { memberIds: ['u2', 'u3'] }),
             ),
         ).toEqual(['u2', 'u3']);
+        // Add people (#363, POST /groups/{id}/members) lists them under `userIds`.
+        expect(
+            rejectedMemberIds(apiError(400, 'GROUP.USER_NOT_CONNECTED', { userIds: ['u6'] })),
+        ).toEqual(['u6']);
         expect(rejectedMemberIds(apiError(404, 'USER.NOT_FOUND', { memberIds: 'u4, u5' }))).toEqual(
             ['u4', 'u5'],
         );

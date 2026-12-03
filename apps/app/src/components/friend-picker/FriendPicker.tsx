@@ -77,11 +77,10 @@ const FriendCell = ({ friend, isSelected, isBlocked, disabled, onToggle }: Frien
     >
         <span className={styles.avatarWrap}>
             <Avatar
-                className={styles.avatar}
                 name={friend.user.displayName}
                 src={friend.user.picture}
                 seed={friend.user.id}
-                size={64}
+                size={52}
                 decorative
             />
             {isSelected ? (
@@ -217,7 +216,7 @@ const FriendPicker = ({
         );
     }
 
-    const grid = composeFrequentGrid(ordered, promotedIds);
+    const grid = composeFrequentGrid(ordered, promotedIds, selectedIds);
     const gridIds = new Set(grid.map(friend => friend.user.id));
     const selected = new Set(selectedIds);
     const count = selectedIds.length;
@@ -316,7 +315,7 @@ const FriendPicker = ({
             </div>
 
             {/* Always mounted: the limit is announced when it is reached. */}
-            <p className={cx(styles.hint, !hint && styles.hidden)} aria-live="polite">
+            <p className={cx(styles.hint, styles.liveHint)} aria-live="polite">
                 {hint}
             </p>
 

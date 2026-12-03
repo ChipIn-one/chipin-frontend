@@ -14,6 +14,7 @@ import { api } from 'shared/api/client';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 
 import { DEFAULT_GROUP_TYPE } from '../model/groupType';
+import { rejectedMemberIds } from '../model/rejectedMemberIds';
 import { toGroup } from '../model/toGroup';
 import type { Group, GroupType } from '../model/types';
 
@@ -234,6 +235,13 @@ export const createGroupMutationOptions = () =>
             if (isCurrent(client, variables)) {
                 void writeGroupDetail(client, group);
                 void putGroupInCachedList(client, group);
+            }
+        },
+        // GRP-003, GRP-007: some picked friends are no longer known users (removed, blocked, or
+        // gone): the friends list reloads, so the picker stops offering them.
+        onError: (error, variables, _context, { client }) => {
+            if (rejectedMemberIds(error) && isCurrent(client, variables)) {
+                void reloadKnownUsers(client);
             }
         },
     });
