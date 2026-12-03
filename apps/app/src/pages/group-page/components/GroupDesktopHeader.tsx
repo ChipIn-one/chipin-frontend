@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,7 @@ import { SettleUpModal } from 'components/modals/settle-up-modal';
 import { GroupActionsMenu } from './GroupActionsMenu';
 import { GroupCoverActions } from './GroupCoverActions';
 import { GroupCoverMedia } from './GroupCoverMedia';
+import { useCompactBarFocus } from './useCompactBarFocus';
 import type { GroupCover } from './useGroupCover';
 
 import styles from './GroupDesktopHeader.module.css';
@@ -45,9 +46,9 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
     const isMobile = useIsMobile();
     // The bar mounts from `sm`: measured again when it does (a rotation into `sm`).
     const isCollapsed = useIsScrolledPast(cardRef, barRef, isMobile);
-    // Focus inside the bar (or a dialog it opened) keeps it shown when the card comes back.
-    const [hasFocusWithin, setHasFocusWithin] = useState(false);
-    const isBarShown = isCollapsed || hasFocusWithin;
+    // Focus inside the bar (or in a dialog it opened) keeps it shown when the card comes back.
+    const barFocus = useCompactBarFocus(barRef);
+    const isBarShown = isCollapsed || barFocus.isHoldingFocus;
     const members = group.members.map(member => member.user);
     const pageActions = (
         <>
@@ -61,7 +62,8 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
             {isMobile ? null : (
                 <div className={styles.stickyBar}>
                     {/* Always mounted, so a dialog opened from it outlives the card scrolling
-                        back; hidden (and inert) until the card has gone, unless it holds focus. */}
+                        back; hidden (and inert) until the card has gone, unless the focus is in it
+                        or in a dialog it opened (useCompactBarFocus). */}
                     <div
                         ref={barRef}
                         role="group"
@@ -71,10 +73,8 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
                         data-collapsed={isBarShown}
                         aria-hidden={isBarShown ? undefined : true}
                         inert={!isBarShown}
-                        // React focus events bubble through portals: a dialog opened from the bar
-                        // keeps it shown until the focus leaves both (blur, then focus, on a move).
-                        onFocus={() => setHasFocusWithin(true)}
-                        onBlur={() => setHasFocusWithin(false)}
+                        onFocus={barFocus.onFocus}
+                        onBlur={barFocus.onBlur}
                     >
                         {isDesktop ? null : <BackLink to={ROUTES.DASHBOARD} />}
                         {/* Repeats the card heading, which stays in the page. */}

@@ -45,6 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 const scrollPast = (isPast: boolean) => {
@@ -327,5 +328,4 @@ test('GRP-018 a bar that mounts later is measured again through remeasureKey', (
     rerender(<LateBar isBarMounted />);
 
     expect(rootMargins[rootMargins.length - 1]).toBe('-103px 0px 0px 0px');
-    vi.restoreAllMocks();
 });

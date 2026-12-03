@@ -9,6 +9,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
 import type { Group as GroupModel } from 'entities/groups';
+import { useExpenseModalStore } from 'store/expenseModalStore';
 import { toTestGroup } from 'test/groupFixtures';
 
 import { TopBar } from 'basics/top-bar';
@@ -237,6 +238,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
     act(() => {
         onlineManager.setOnline(true);
+        useExpenseModalStore.getState().close();
     });
 });
 
@@ -557,29 +559,144 @@ test('GRP-018 a cover that fails to load turns the phone header, its TopBar and 
     expect(screen.queryByText('media.noImage')).toBeNull();
 });
 
-test('GRP-018 the compact bar stays shown while it holds focus when the card comes back, then hides', () => {
-    renderDesktop();
+// useCompactBarFocus: a blur clears the bar's focus hold a frame later (a manual frame queue).
+const frames = new Map<number, FrameRequestCallback>();
 
+const runFrames = () => {
+    act(() => {
+        const queued = [...frames.values()];
+
+        frames.clear();
+        queued.forEach(callback => callback(0));
+    });
+};
+
+const stubFrames = () => {
+    frames.clear();
+    let nextId = 0;
+
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+        nextId += 1;
+        frames.set(nextId, callback);
+
+        return nextId;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+};
+
+const expectShown = (bar: HTMLElement, isShown: boolean) => {
+    expect(bar.dataset.collapsed).toBe(String(isShown));
+    expect(bar.hasAttribute('inert')).toBe(!isShown);
+    expect(bar.getAttribute('aria-hidden')).toBe(isShown ? null : 'true');
+};
+
+// The card scrolled away, the focus on a bar button, then the card back in view.
+const focusBarThenScrollBack = (name: string) => {
+    stubFrames();
+    renderDesktop();
     scrollPastCard();
     const bar = screen.getByTestId('group-compact-bar');
-    const addExpense = within(bar).getByRole('button', { name: ADD_EXPENSE });
+    const button = within(bar).getByRole('button', { name });
 
     act(() => {
-        addExpense.focus();
+        button.focus();
     });
     scrollPastCard(false);
 
+    return { bar, button };
+};
+
+test('GRP-018 the compact bar stays shown while it holds focus when the card comes back, then hides a frame after the focus left', () => {
+    const { bar, button } = focusBarThenScrollBack(ADD_EXPENSE);
+
     // Not inert or hidden under the focus: the focus stays on its button.
-    expect(bar.dataset.collapsed).toBe('true');
-    expect(bar.hasAttribute('inert')).toBe(false);
-    expect(bar.getAttribute('aria-hidden')).toBeNull();
-    expect(document.activeElement).toBe(addExpense);
+    expectShown(bar, true);
+    expect(document.activeElement).toBe(button);
 
     act(() => {
-        addExpense.blur();
+        button.blur();
     });
+    // The focus may still come back within the frame.
+    expectShown(bar, true);
 
-    expect(bar.dataset.collapsed).toBe('false');
-    expect(bar.hasAttribute('inert')).toBe(true);
-    expect(bar.getAttribute('aria-hidden')).toBe('true');
+    runFrames();
+    expectShown(bar, false);
+});
+
+test('GRP-018 moving the focus between two bar buttons keeps the bar shown', () => {
+    const { bar, button } = focusBarThenScrollBack(MORE);
+    const settleUp = within(bar).getByRole('button', { name: SETTLE_UP });
+
+    fireEvent.blur(button, { relatedTarget: settleUp });
+    expect(frames.size).toBe(0);
+    act(() => {
+        settleUp.focus();
+    });
+    runFrames();
+
+    expectShown(bar, true);
+    expect(document.activeElement).toBe(settleUp);
+});
+
+test('GRP-018 switching to another window keeps the bar shown under its focused button', () => {
+    const { bar, button } = focusBarThenScrollBack(ADD_EXPENSE);
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+    // The window lost the focus: focusout without a related target, the button stays active.
+    fireEvent.blur(button, { relatedTarget: null });
+    runFrames();
+
+    expectShown(bar, true);
+    hasFocus.mockRestore();
+});
+
+test('GRP-018 the expense dialog opened from the bar keeps it shown until the dialog closes', () => {
+    const { bar, button } = focusBarThenScrollBack(ADD_EXPENSE);
+
+    act(() => {
+        useExpenseModalStore.getState().open();
+    });
+    // The dialog (outside the bar) takes the focus.
+    act(() => {
+        button.blur();
+    });
+    runFrames();
+    expectShown(bar, true);
+
+    act(() => {
+        useExpenseModalStore.getState().close();
+    });
+    // The dialog returns the focus to the button: the bar is still there to take it.
+    expectShown(bar, true);
+    act(() => {
+        button.focus();
+    });
+    runFrames();
+    expectShown(bar, true);
+    expect(document.activeElement).toBe(button);
+
+    act(() => {
+        button.blur();
+    });
+    runFrames();
+    expectShown(bar, false);
+});
+
+test('GRP-018 after the expense dialog closes without returning the focus, the bar hides a frame later', () => {
+    const { bar, button } = focusBarThenScrollBack(ADD_EXPENSE);
+
+    act(() => {
+        useExpenseModalStore.getState().open();
+    });
+    act(() => {
+        button.blur();
+    });
+    runFrames();
+    act(() => {
+        useExpenseModalStore.getState().close();
+    });
+    expectShown(bar, true);
+
+    runFrames();
+    expectShown(bar, false);
 });
