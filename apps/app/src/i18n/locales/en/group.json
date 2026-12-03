@@ -28,6 +28,14 @@
             "label": "Group cover",
             "previewLabel": "Group cover preview",
             "retry": "Retry cover upload"
+        },
+        "friends": {
+            "label": "Add friends",
+            "optional": "optional",
+            "joinNow": "They join right away.",
+            "notConnectedTitle": "{{names}} can't be added",
+            "notConnectedTitleUnknown": "Some friends can't be added",
+            "notConnectedBody": "No longer connected — removed from the list."
         }
     },
     "types": {
@@ -411,5 +419,22 @@
         "qrCaption": "Scan with a phone camera to join",
         "trust": "Share the link only with people you trust.",
         "email": "Share via email"
+    },
+    "friendPicker": {
+        "frequent": "Frequent",
+        "selected_one": "{{count}} selected",
+        "selected_other": "{{count}} selected",
+        "clear": "Clear",
+        "search": "Search friends",
+        "allFriends": "All friends",
+        "done": "Done",
+        "limit": "You can add up to {{limit}} at a time",
+        "noResults": "No friends match \"{{query}}\"",
+        "loading": "Loading friends",
+        "loadError": "Couldn't load your friends.",
+        "retry": "Retry",
+        "emptyTitle": "No friends on ChipIn yet",
+        "emptyDescription": "Invite by link after creating",
+        "namesAnd": "{{rest}} and {{last}}"
     }
 }

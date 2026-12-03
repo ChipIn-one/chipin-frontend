@@ -28,6 +28,14 @@
             "label": "Обложка группы",
             "previewLabel": "Предпросмотр обложки группы",
             "retry": "Повторить загрузку обложки"
+        },
+        "friends": {
+            "label": "Добавить друзей",
+            "optional": "необязательно",
+            "joinNow": "Сразу попадут в группу.",
+            "notConnectedTitle": "Не удалось добавить: {{names}}",
+            "notConnectedTitleUnknown": "Не удалось добавить некоторых друзей",
+            "notConnectedBody": "Больше не в друзьях — убрали из списка."
         }
     },
     "types": {
@@ -417,5 +425,24 @@
         "qrCaption": "Наведите камеру телефона, чтобы вступить",
         "trust": "Делитесь ссылкой только с теми, кому доверяете.",
         "email": "Отправить по почте"
+    },
+    "friendPicker": {
+        "frequent": "Частые",
+        "selected_one": "Выбрано: {{count}}",
+        "selected_few": "Выбрано: {{count}}",
+        "selected_many": "Выбрано: {{count}}",
+        "selected_other": "Выбрано: {{count}}",
+        "clear": "Сбросить",
+        "search": "Поиск друзей",
+        "allFriends": "Все друзья",
+        "done": "Готово",
+        "limit": "За раз можно добавить до {{limit}}",
+        "noResults": "Нет друзей по запросу «{{query}}»",
+        "loading": "Загружаем друзей",
+        "loadError": "Не удалось загрузить друзей.",
+        "retry": "Повторить",
+        "emptyTitle": "Пока нет друзей в ChipIn",
+        "emptyDescription": "Пригласите по ссылке после создания",
+        "namesAnd": "{{rest}} и {{last}}"
     }
 }

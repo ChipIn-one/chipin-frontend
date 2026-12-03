@@ -12,6 +12,7 @@ import type { ApiGroupsResponse, Group as WireGroup } from 'api/chipin.types';
 import { usersKeys } from 'entities/users';
 import { getAuthSessionVersion, invalidateAuthSession } from 'helpers/authSession';
 import { InvalidPathSegmentError } from 'shared/api/client';
+import type { components } from 'shared/api/generated/schema';
 import { apiInstance } from 'shared/api/http';
 import { PAGE_LOADED_AT } from 'shared/api/queryClient';
 import { clearUserData } from 'shared/offline/clearUserData';
@@ -46,6 +47,8 @@ import {
     groupsKeys,
     groupsListQueryOptions,
 } from './queries';
+
+type CreateGroupRequest = components['schemas']['CreateGroupRequest'];
 
 const server = setupMswServer();
 
@@ -355,6 +358,26 @@ describe('group mutations', () => {
             type: 'OTHER',
         });
         expect(createWrite).toHaveBeenNthCalledWith(2, { name: 'Trip', type: 'OTHER' });
+    });
+
+    test('GRP-007 a create sends memberIds only when friends were picked, as a CreateGroupRequest', async () => {
+        createWrite.mockResolvedValue(group);
+
+        await write.create({ groupName: 'Trip', memberIds: ['user-2', 'user-3'] });
+        await write.create({ groupName: 'Trip', memberIds: [] });
+        await write.create({ groupName: 'Trip' });
+
+        // The contract: the bodies are `CreateGroupRequest`s of the generated schema.
+        const withFriends = {
+            name: 'Trip',
+            type: 'OTHER',
+            memberIds: ['user-2', 'user-3'],
+        } satisfies CreateGroupRequest;
+        const withoutFriends = { name: 'Trip', type: 'OTHER' } satisfies CreateGroupRequest;
+
+        expect(createWrite).toHaveBeenNthCalledWith(1, withFriends);
+        expect(createWrite).toHaveBeenNthCalledWith(2, withoutFriends);
+        expect(createWrite).toHaveBeenNthCalledWith(3, withoutFriends);
     });
 
     test('GRP-006 a create sends the picked type, and OTHER when none was picked', async () => {

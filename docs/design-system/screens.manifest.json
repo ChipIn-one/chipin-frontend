@@ -1377,6 +1377,21 @@
             }
         },
         {
+            "id": "modal.create-group.friends",
+            "app": "app",
+            "routeId": "dashboard",
+            "path": "/dashboard",
+            "kind": "modal",
+            "parent": "modal.create-group",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "friends-pair",
+                "fixture": "signIn(A)",
+                "steps": ["click Create group"]
+            },
+            "notes": "GRP-007 (#1101): the Add friends section with the Frequent grid (one friend, B)"
+        },
+        {
             "id": "modal.edit-group",
             "app": "app",
             "routeId": "group",

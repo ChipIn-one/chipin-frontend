@@ -1,0 +1,19 @@
+/* #1101 board 1 a: the Add friends section, labelled like a Field ("Add friends optional"). */
+.friends {
+    display: flex;
+    flex-direction: column;
+    /* The Field family gap (6) */
+    gap: calc(var(--cp-space-1) + var(--cp-space-1) / 2);
+    min-width: 0;
+}
+
+.friendsLabel {
+    margin: 0;
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.optional {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}

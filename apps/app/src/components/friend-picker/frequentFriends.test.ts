@@ -1,0 +1,132 @@
+import { describe, expect, test } from 'vitest';
+
+import { groupUser, testGroup } from 'test/groupFixtures';
+import { createKnownUser } from 'test/knownUsers';
+
+import {
+    composeFrequentGrid,
+    eligibleFriends,
+    FRIEND_PICK_LIMIT,
+    friendShortName,
+    joinFriendNames,
+    orderFrequentFriends,
+    sharedGroupCounts,
+    sortFriendsByName,
+    toggleSelection,
+} from './frequentFriends';
+
+const named = (id: string, displayName: string, balances: readonly [string, bigint][] = []) => {
+    const friend = createKnownUser(id, balances);
+
+    return { ...friend, user: { ...friend.user, displayName } };
+};
+
+/** A group of `memberIds` (and its own owner). */
+const groupWith = (id: string, memberIds: readonly string[]) =>
+    testGroup(id, {
+        members: memberIds.map(memberId => ({ user: groupUser(memberId), balancesByCurrency: {} })),
+    });
+
+const ids = (friends: readonly { user: { id: string } }[]) => friends.map(friend => friend.user.id);
+
+describe('GRP-007 friend order (Q1)', () => {
+    test('GRP-007 orders by shared groups, then a direct balance, then display name', () => {
+        const friends = [
+            named('zoe', 'Zoe'),
+            named('amy', 'Amy'),
+            named('bob', 'Bob', [['USD', 10_000n]]),
+            named('cat', 'Cat'),
+            named('dan', 'Dan'),
+        ];
+        const groups = [
+            groupWith('g1', ['self', 'cat', 'dan']),
+            groupWith('g2', ['self', 'cat']),
+            groupWith('g3', ['self', 'dan', 'zoe']),
+            groupWith('g4', ['self', 'dan']),
+        ];
+
+        // dan 3 groups, cat 2, zoe 1; then bob (balance); then amy by name.
+        expect(ids(orderFrequentFriends(friends, groups, 'en'))).toEqual([
+            'dan',
+            'cat',
+            'zoe',
+            'bob',
+            'amy',
+        ]);
+    });
+
+    test('GRP-007 counts each loaded group once per member', () => {
+        const counts = sharedGroupCounts([
+            groupWith('g1', ['a', 'a', 'b']),
+            groupWith('g2', ['a']),
+        ]);
+
+        expect(counts.get('a')).toBe(2);
+        expect(counts.get('b')).toBe(1);
+        expect(counts.get('c')).toBeUndefined();
+    });
+
+    test('GRP-007 All friends is alphabetical by display name', () => {
+        const friends = [named('1', 'charlie'), named('2', 'Alice'), named('3', 'bob')];
+
+        expect(sortFriendsByName(friends, 'en').map(friend => friend.user.displayName)).toEqual([
+            'Alice',
+            'bob',
+            'charlie',
+        ]);
+    });
+});
+
+describe('GRP-007 who is offered', () => {
+    test('GRP-007 never offers the signed-in user or an excluded id', () => {
+        const friends = [named('self', 'Me'), named('a', 'A'), named('b', 'B'), named('c', 'C')];
+
+        expect(ids(eligibleFriends(friends, 'self', ['b']))).toEqual(['a', 'c']);
+    });
+
+    test('GRP-007 the grid name is the first name, else the display name', () => {
+        const withFirst = createKnownUser('a');
+        const friend = { ...withFirst, user: { ...withFirst.user, firstName: ' Sam ' } };
+
+        expect(friendShortName(friend)).toBe('Sam');
+        expect(friendShortName(createKnownUser('b'))).toBe('Friend b');
+    });
+});
+
+describe('GRP-007 grid (Q2) and selection', () => {
+    const ordered = Array.from({ length: 14 }, (_, index) => named(`f${index}`, `F${index}`));
+
+    test('GRP-007 the grid holds at most 10 people in the frequent order', () => {
+        expect(ids(composeFrequentGrid(ordered, []))).toEqual(ids(ordered.slice(0, 10)));
+    });
+
+    test('GRP-007 a person picked from the list joins the grid at the front, still 10', () => {
+        const grid = composeFrequentGrid(ordered, ['f12', 'f11', 'gone']);
+
+        expect(ids(grid)).toEqual(['f12', 'f11', 'f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7']);
+    });
+
+    test('GRP-007 a tap toggles a friend in and out of the selection', () => {
+        const picked = toggleSelection([], 'a');
+
+        expect(picked).toEqual(['a']);
+        expect(toggleSelection(picked, 'b')).toEqual(['a', 'b']);
+        expect(toggleSelection(['a', 'b'], 'a')).toEqual(['b']);
+    });
+
+    test('GRP-007 no more than 50 friends can be picked; one can still be dropped', () => {
+        const full = Array.from({ length: FRIEND_PICK_LIMIT }, (_, index) => `u${index}`);
+
+        expect(toggleSelection(full, 'extra')).toEqual(full);
+        expect(toggleSelection(full, 'u0')).toHaveLength(FRIEND_PICK_LIMIT - 1);
+    });
+
+    test('GRP-007 names join with the localized last "and"', () => {
+        const and = ({ rest, last }: { rest: string; last: string }) => `${rest} and ${last}`;
+
+        expect(joinFriendNames([], and)).toBe('');
+        expect(joinFriendNames(['Sam'], and)).toBe('Sam');
+        expect(joinFriendNames(['Sam', 'Riley'], and)).toBe('Sam and Riley');
+        expect(joinFriendNames(['Sam', 'Riley', 'Noor'], and)).toBe('Sam, Riley and Noor');
+    });
+});
