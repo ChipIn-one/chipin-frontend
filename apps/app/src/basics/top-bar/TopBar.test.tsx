@@ -1,6 +1,6 @@
 // #1015: TopBar (large, compact, on-cover): the title is a heading, back is a labelled link to the
 // parent that prefers the history, icon actions, collapse on scroll.
-import { createRef } from 'react';
+import { createRef, useRef } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { TopBar } from './TopBar';
+import { useIsScrolledPast } from './useIsScrolledPast';
 
 import 'i18n/index';
 
@@ -44,6 +45,7 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
 });
 
 const scrollPast = (isPast: boolean) => {
@@ -241,4 +243,89 @@ test('the collapse line is the measured bar height (safe area, cover +2), not a 
 
     expect(rootMargins).toEqual(['-105px 0px 0px 0px']);
     vi.restoreAllMocks();
+});
+
+test('GRP-018 on-cover marks the cover tone (photo by default, plain over the gradient fallback); other variants none', () => {
+    const { container, rerender } = render(
+        <MemoryRouter>
+            <TopBar variant="on-cover" title={GROUP} backTo="/dashboard" />
+        </MemoryRouter>,
+    );
+
+    const bar = () => container.querySelector<HTMLElement>('[data-variant]');
+
+    expect(bar()?.dataset.coverTone).toBe('photo');
+
+    rerender(
+        <MemoryRouter>
+            <TopBar variant="on-cover" title={GROUP} backTo="/dashboard" coverTone="plain" />
+        </MemoryRouter>,
+    );
+    expect(bar()?.dataset.coverTone).toBe('plain');
+
+    rerender(
+        <MemoryRouter>
+            <TopBar variant="compact" title={GROUP} />
+        </MemoryRouter>,
+    );
+    expect(bar()?.dataset.coverTone).toBeUndefined();
+});
+
+test('GRP-018 a hidden collapse target (an empty box, display: none) never counts as scrolled past', () => {
+    const target = createRef<HTMLDivElement>();
+
+    const { container } = render(
+        <MemoryRouter>
+            <TopBar
+                variant="on-cover"
+                title={GROUP}
+                backTo="/dashboard"
+                collapseTargetRef={target}
+            />
+            <div ref={target} />
+        </MemoryRouter>,
+    );
+
+    act(() => {
+        observers.forEach(callback =>
+            callback([
+                {
+                    isIntersecting: false,
+                    boundingClientRect: DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 }),
+                },
+            ]),
+        );
+    });
+
+    expect(
+        container.querySelector('[data-variant="on-cover"]')?.getAttribute('data-collapsed'),
+    ).toBe('false');
+});
+
+// A bar that mounts later (GroupDesktopHeader from `sm`), measured again through `remeasureKey`.
+const LateBar = ({ isBarMounted }: { isBarMounted: boolean }) => {
+    const target = useRef<HTMLDivElement>(null);
+    const bar = useRef<HTMLDivElement>(null);
+
+    useIsScrolledPast(target, bar, isBarMounted);
+
+    return (
+        <>
+            {isBarMounted ? <div ref={bar} /> : null}
+            <div ref={target} />
+        </>
+    );
+};
+
+test('GRP-018 a bar that mounts later is measured again through remeasureKey', () => {
+    const { rerender } = render(<LateBar isBarMounted={false} />);
+
+    expect(rootMargins).toEqual(['-56px 0px 0px 0px']);
+
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 0, width: 768, height: 103 }),
+    );
+    rerender(<LateBar isBarMounted />);
+
+    expect(rootMargins[rootMargins.length - 1]).toBe('-103px 0px 0px 0px');
 });

@@ -312,7 +312,6 @@
         }
     },
     "page": {
-        "coverAlt": "Обложка группы {{name}}",
         "members": "участников",
         "loadingGroup": "Загрузка группы...",
         "notFoundTitle": "Группа не найдена",

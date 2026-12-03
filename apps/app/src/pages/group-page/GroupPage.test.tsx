@@ -25,7 +25,10 @@ import { setupMswServer } from 'test/mswServer';
 import { getDefaultTestQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
 
+import tabsCss from 'basics/tabs/Tabs.module.css?raw';
+
 import { GroupPage } from './GroupPage';
+import pageCss from './GroupPage.module.css?raw';
 
 const server = setupMswServer();
 
@@ -50,9 +53,11 @@ const MockInviteSheet = ({ onSkip }: { onSkip?: () => void }) => {
 
     return (
         <div role="dialog" aria-label="invite-sheet" data-entry-state={entryState}>
-            <button type="button" onClick={onSkip}>
-                {SKIP_LABEL}
-            </button>
+            {onSkip ? (
+                <button type="button" onClick={onSkip}>
+                    {SKIP_LABEL}
+                </button>
+            ) : null}
         </div>
     );
 };
@@ -77,18 +82,25 @@ vi.mock('components/GroupsCards', () => ({
 // The sections render what the page hands them: the page's own readers (the detail and activity
 // queries) run for real, and so does the not-found state.
 vi.mock('./components', async () => ({
-    GroupCoverSection: ({ group, isLoading }: { group: Group | null; isLoading: boolean }) => (
+    // GRP-017: the section shows its skeleton while the group is unknown (null).
+    GroupCoverSection: ({ group, cover }: { group: Group | null; cover: { tone: string } }) => (
         <div
             data-testid="group-cover-hero"
             data-name={group?.name}
-            data-loading={String(isLoading)}
+            data-loading={String(!group)}
+            data-tone={cover.tone}
         />
     ),
-    EditGroupAction: (
-        await vi.importActual<typeof import('./components/EditGroupAction')>(
-            './components/EditGroupAction',
+    GroupCoverActions: (
+        await vi.importActual<typeof import('./components/GroupCoverActions')>(
+            './components/GroupCoverActions',
         )
-    ).EditGroupAction,
+    ).GroupCoverActions,
+    useGroupCover: (
+        await vi.importActual<typeof import('./components/useGroupCover')>(
+            './components/useGroupCover',
+        )
+    ).useGroupCover,
     GroupBalanceRail: ({ group, isLoading }: { group?: Group; isLoading: boolean }) => (
         <aside
             data-testid="group-balance-rail"
@@ -103,16 +115,19 @@ vi.mock('./components', async () => ({
     ).GroupDesktopColumns,
     GroupDesktopHeader: ({
         group,
+        cover,
         isOneMember,
         isDesktop,
     }: {
         group: Group;
+        cover: { tone: string };
         isOneMember?: boolean;
         isDesktop?: boolean;
     }) => (
         <div
             data-testid="group-desktop-header"
             data-name={group.name}
+            data-tone={cover.tone}
             data-one-member={String(Boolean(isOneMember))}
             data-desktop={String(Boolean(isDesktop))}
         />
@@ -121,6 +136,8 @@ vi.mock('./components', async () => ({
         <div data-testid="group-first-expense" data-joined={joinedMember?.displayName ?? ''} />
     ),
     GroupFirstExpenseBar: () => <div data-testid="group-first-expense-bar" />,
+    // #1180: the page's one InviteSheet (the cover's Invite people, the waiting state, and with
+    // Skip for now right after Create group).
     GroupInviteSheet: ({ open, onSkip }: { open: boolean; onSkip?: () => void }) =>
         open ? <MockInviteSheet onSkip={onSkip} /> : null,
     GroupDoneSheet: ({ open, memberName }: { open: boolean; memberName: string | null }) =>
@@ -299,7 +316,7 @@ test('renders the seeded group detail and its activity without a request', () =>
     expect(useUiPrefsStore.getState().lastGroupId).toBe(group.id);
 });
 
-test('#1015 the on-cover TopBar: the back link to Home and the edit action, before the cover', () => {
+test('#1015 GRP-018 the on-cover TopBar: the back link to Home, invite and More group actions, before the cover', () => {
     seedDetail(detail);
 
     renderPage();
@@ -308,7 +325,13 @@ test('#1015 the on-cover TopBar: the back link to Home and the edit action, befo
 
     expect(back.getAttribute('href')).toBe('/dashboard');
     expect(back.getAttribute('data-variant')).toBe('on-media');
-    expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+    expect(
+        screen.getByRole('button', { name: 'common:buttons.invitePeople' }).dataset.variant,
+    ).toBe('on-media');
+    expect(screen.getByRole('button', { name: 'group:page.moreActions' }).dataset.variant).toBe(
+        'on-media',
+    );
+    expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
     expect(
         back.compareDocumentPosition(screen.getByTestId('group-cover-hero')) &
             Node.DOCUMENT_POSITION_FOLLOWING,
@@ -564,10 +587,10 @@ test('DSH-017 a resolved one-member group shows the next step, no balance card a
     expect(screen.getByTestId('group-next-step').dataset.name).toBe(soloGroup.name);
     expect(screen.queryByTestId('group-summary')).toBeNull();
     expect(screen.queryByTestId('group-tabs')).toBeNull();
-    // The header (cover, name, back and edit) stays; the desktop header drops Settle up.
+    // The header (cover, name, back, invite and more) stays; the desktop header drops Settle up.
     expect(screen.getByTestId('group-cover-hero').dataset.name).toBe(soloGroup.name);
     expect(screen.getByTestId('group-desktop-header').dataset.oneMember).toBe('true');
-    expect(screen.getByRole('button', { name: 'modal.titleEdit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'group:page.moreActions' })).toBeTruthy();
     // The next step sits under the header.
     expect(
         screen
@@ -795,6 +818,91 @@ test('DSH-020 from lg a listed group whose detail is pending shows the rail plac
     expect(rail.dataset.name).toBe(group.name);
 });
 
+const onCoverBar = (): HTMLElement => {
+    const bar = screen
+        .getByRole('link', { name: 'buttons.back' })
+        .closest<HTMLElement>('[data-variant="on-cover"]');
+
+    if (!bar) {
+        throw new Error('no on-cover bar');
+    }
+
+    return bar;
+};
+
+test('GRP-018 the cover tone is one for the phone header, its bar and the desktop card', () => {
+    seedDetail(detail);
+
+    renderPage();
+
+    expect(screen.getByTestId('group-cover-hero').dataset.tone).toBe('photo');
+    expect(screen.getByTestId('group-desktop-header').dataset.tone).toBe('photo');
+    expect(onCoverBar().dataset.coverTone).toBe('photo');
+});
+
+test('GRP-018 a group without a cover: the fallback tone, the bar controls on card discs', () => {
+    seedGroupsList([{ ...group, coverUrl: null }]);
+    seedDetail({ ...detail, coverUrl: null });
+
+    renderPage();
+
+    expect(screen.getByTestId('group-cover-hero').dataset.tone).toBe('plain');
+    expect(screen.getByTestId('group-desktop-header').dataset.tone).toBe('plain');
+    expect(onCoverBar().dataset.coverTone).toBe('plain');
+});
+
+test('GRP-018 scrolled past the phone cover, the compact bar shows the name with back, invite and More', () => {
+    const observers: Array<(entries: Array<Partial<IntersectionObserverEntry>>) => void> = [];
+
+    vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+            constructor(callback: (entries: Array<Partial<IntersectionObserverEntry>>) => void) {
+                observers.push(callback);
+            }
+
+            observe() {}
+
+            disconnect() {}
+        },
+    );
+    seedDetail(detail);
+
+    renderPage();
+
+    expect(onCoverBar().dataset.collapsed).toBe('false');
+    act(() => {
+        observers.forEach(callback =>
+            callback([{ isIntersecting: false, boundingClientRect: { top: -10 } as DOMRect }]),
+        );
+    });
+
+    const bar = onCoverBar();
+
+    expect(bar.dataset.collapsed).toBe('true');
+    expect(bar.textContent).toContain(detail.name);
+    expect(
+        within(bar)
+            .getAllByRole('button')
+            .map(button => button.getAttribute('aria-label')),
+    ).toEqual(['common:buttons.invitePeople', 'group:page.moreActions']);
+    vi.unstubAllGlobals();
+});
+
+test('GRP-018 from sm the group tabs stick under the compact bar; other pages keep them at the top', () => {
+    // jsdom applies no CSS: the tabs read the page's offset with a 0 default.
+    const tabsFromSm = /@media \(min-width: 768px\) \{([\s\S]*?)\n\}/.exec(tabsCss)?.[1] ?? '';
+
+    expect(tabsFromSm).toContain('top: var(--_tabs-sticky-top, 0)');
+
+    const pageFromSm =
+        /@media \(min-width: 768px\) \{\s*\.column \{([^}]*)\}/.exec(pageCss)?.[1] ?? '';
+
+    expect(pageFromSm).toContain(
+        '--_tabs-sticky-top: calc(var(--cp-bar-height) + env(safe-area-inset-top))',
+    );
+});
+
 // #1180: the Get started guide inside the group, the new group's InviteSheet and the Done sheet.
 const seedFirstExpense = (): void => {
     getDefaultTestQueryClient().setQueryData<GroupActivityData>(groupsKeys.activity(group.id), {
@@ -984,4 +1092,22 @@ test("#1180 the history arriving while the user's create is in flight waits for 
     });
 
     expect(await screen.findByRole('dialog', { name: 'done-sheet' })).toBeTruthy();
+});
+
+test("#1180 the cover's Invite people opens the page's one InviteSheet, without Skip for now", () => {
+    seedDetail(detail);
+
+    renderPage();
+
+    fireEvent.click(
+        within(
+            screen
+                .getByRole('link', { name: 'buttons.back' })
+                .closest<HTMLElement>('[data-variant="on-cover"]') ?? document.body,
+        ).getByRole('button', { name: 'common:buttons.invitePeople' }),
+    );
+
+    const sheets = screen.getAllByRole('dialog', { name: 'invite-sheet' });
+    expect(sheets).toHaveLength(1);
+    expect(within(getOrThrow(sheets, 0)).queryByRole('button', { name: SKIP_LABEL })).toBeNull();
 });

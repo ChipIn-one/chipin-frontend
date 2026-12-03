@@ -49,6 +49,8 @@ interface Props {
     hasRefreshError?: boolean;
     /** From `lg`: the Invite people rail card instead of the pinned Share invite link. */
     isDesktop?: boolean;
+    /** Opens the group page's one InviteSheet; without it the waiting state mounts its own. */
+    onInvite?: () => void;
 }
 
 /**
@@ -60,12 +62,18 @@ interface Props {
  * rail has the Invite people card. M3: vertical stepper + list + filled button; iOS: inset
  * grouped list with leading status icons + borderedProminent.
  */
-const GroupNextStep = ({ group, onRefresh, hasRefreshError = false, isDesktop = false }: Props) => {
+const GroupNextStep = ({
+    group,
+    onRefresh,
+    hasRefreshError = false,
+    isDesktop = false,
+    onInvite,
+}: Props) => {
     const { t } = useTranslation(['group']);
     const [isInviteOpen, setIsInviteOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const pullToRefresh = usePullToRefresh(onRefresh);
-    const openInvite = () => setIsInviteOpen(true);
+    const openInvite = onInvite ?? (() => setIsInviteOpen(true));
 
     return (
         <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
@@ -110,7 +118,13 @@ const GroupNextStep = ({ group, onRefresh, hasRefreshError = false, isDesktop = 
                 </GroupDesktopColumns>
                 {isDesktop ? null : <ShareInviteBar onShare={openInvite} />}
             </div>
-            <GroupInviteSheet group={group} open={isInviteOpen} onOpenChange={setIsInviteOpen} />
+            {onInvite ? null : (
+                <GroupInviteSheet
+                    group={group}
+                    open={isInviteOpen}
+                    onOpenChange={setIsInviteOpen}
+                />
+            )}
             <Sheet
                 title={t('getStarted.settings')}
                 open={isSettingsOpen}

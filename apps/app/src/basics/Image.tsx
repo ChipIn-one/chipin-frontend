@@ -2,6 +2,7 @@ import {
     type CSSProperties,
     type ImgHTMLAttributes,
     type ReactEventHandler,
+    type ReactNode,
     useState,
 } from 'react';
 import { Skeleton } from '@radix-ui/themes';
@@ -24,6 +25,13 @@ interface ImageProps extends ImgHTMLAttributes<HTMLImageElement> {
     src?: string;
     alt?: string;
     fallbackLetters?: number;
+    /** The content of the box shown without a source or after an error (default "No image"). */
+    fallback?: ReactNode;
+    /**
+     * A skeleton over the image while it loads (default). Without it the image is in the DOM at
+     * once with `data-status` (loading, loaded), so its owner can fade it in over its own backdrop.
+     */
+    hasSkeleton?: boolean;
 }
 
 // The size props are any CSS length, so they reach the module as local custom properties.
@@ -38,6 +46,8 @@ const Image = ({
     style,
     onLoad,
     onError,
+    fallback,
+    hasSkeleton = true,
     ...props
 }: ImageProps) => {
     const { t } = useTranslation('common');
@@ -56,7 +66,7 @@ const Image = ({
     if (!src || status === 'error') {
         return (
             <div className={cx(styles.empty, className)} style={sizeStyle} {...props}>
-                {t('media.noImage')}
+                {fallback === undefined ? t('media.noImage') : fallback}
             </div>
         );
     }
@@ -71,21 +81,22 @@ const Image = ({
         onError?.(event);
     };
 
-    return (
-        <Skeleton loading={status === 'loading'}>
-            <img
-                {...props}
-                style={sizeStyle}
-                width={width}
-                height={height}
-                src={src}
-                alt={alt}
-                onLoad={onImageLoad}
-                onError={onImageError}
-                className={cx(styles.root, className)}
-            />
-        </Skeleton>
+    const image = (
+        <img
+            {...props}
+            style={sizeStyle}
+            width={width}
+            height={height}
+            src={src}
+            alt={alt}
+            onLoad={onImageLoad}
+            onError={onImageError}
+            className={cx(styles.root, className)}
+            data-status={status}
+        />
     );
+
+    return hasSkeleton ? <Skeleton loading={status === 'loading'}>{image}</Skeleton> : image;
 };
 
 export { Image };

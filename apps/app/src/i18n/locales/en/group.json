@@ -308,7 +308,6 @@
         }
     },
     "page": {
-        "coverAlt": "{{name}} group cover",
         "members": "members",
         "loadingGroup": "Loading group...",
         "notFoundTitle": "Group not found",
