@@ -1,5 +1,5 @@
 import { AlertDialog, Dialog, Popover, Theme } from '@radix-ui/themes';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { resetUpdateRequiredForTests, showUpdateRequired } from 'app/pwa/updateRequired';
@@ -7,6 +7,7 @@ import { toast } from 'helpers/toast';
 import { i18n } from 'i18n';
 import { useConnectivityStore } from 'store/connectivityStore';
 
+import { press } from 'basics/overlays/overlayTestUtils';
 import { BackendUnavailableGate } from 'components/backend-unavailable-page';
 import { BaseModal } from 'components/modals/base-modal';
 
@@ -213,7 +214,7 @@ test('NET-003 a pointerdown on a toast or the update screen does not close an op
     await act(() => new Promise(resolve => setTimeout(resolve, 0)));
 
     if (toastElement) {
-        fireEvent.pointerDown(toastElement);
+        press(toastElement);
     }
     expect(setIsOpened).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: DIALOG_TITLE })).toBeTruthy();
@@ -221,11 +222,11 @@ test('NET-003 a pointerdown on a toast or the update screen does not close an op
     act(() => {
         showUpdateRequired();
     });
-    fireEvent.pointerDown(screen.getByRole('alertdialog'));
+    press(screen.getByRole('alertdialog'));
     expect(setIsOpened).not.toHaveBeenCalled();
 
-    // Control: a pointerdown elsewhere outside the modal still closes it.
-    fireEvent.pointerDown(document.body);
+    // Control: a press elsewhere outside the modal still closes it.
+    press(document.body);
     expect(setIsOpened).toHaveBeenCalledWith(false);
 });
 

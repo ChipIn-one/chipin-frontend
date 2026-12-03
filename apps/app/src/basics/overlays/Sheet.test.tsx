@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { OverlayScroll, OverlayTitle } from './OverlayShell';
-import { emulatePhone, nextTick, resetViewport } from './overlayTestUtils';
+import { emulatePhone, nextTick, press, resetViewport } from './overlayTestUtils';
 import { Sheet } from './Sheet';
 import { StickyActionBar } from './StickyActionBar';
 
@@ -236,7 +236,7 @@ test('discard asked from a scrim press (nothing focused): Cancel returns the foc
     if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
     }
-    fireEvent.pointerDown(scrim);
+    press(scrim);
     expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));

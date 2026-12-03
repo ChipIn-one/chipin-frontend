@@ -1,4 +1,4 @@
-import { act } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 
 import { MEDIA_QUERIES } from 'constants/breakpoints';
 
@@ -23,6 +23,16 @@ const resetViewport = (): void => {
 const nextTick = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0));
 
 /**
+ * A press (tap or left click) on `target`: pointerdown, then the click that ends it. Radix 1.8
+ * dismisses a modal overlay on the click of an outside press, not on its pointerdown, so a test
+ * of an outside press (the scrim, the top layer) fires both, as a real tap does.
+ */
+const press = (target: Element): void => {
+    fireEvent.pointerDown(target);
+    fireEvent.click(target);
+};
+
+/**
  * jsdom traverses history in queued tasks, and a Back may chain more traversals (an overlay closing,
  * an orphan entry skipped): let them all land.
  */
@@ -39,4 +49,4 @@ const pressBack = async (): Promise<void> => {
     await settleHistory();
 };
 
-export { emulatePhone, nextTick, pressBack, resetViewport, settleHistory };
+export { emulatePhone, nextTick, press, pressBack, resetViewport, settleHistory };

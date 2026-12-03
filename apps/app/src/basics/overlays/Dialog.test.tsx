@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import { Dialog } from './Dialog';
-import { nextTick } from './overlayTestUtils';
+import { nextTick, press } from './overlayTestUtils';
 
 const OPEN = 'Open';
 const BODY = 'Body';
@@ -69,7 +69,7 @@ test('Escape and a press on the scrim close it', async () => {
 
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await nextTick();
-    fireEvent.pointerDown(scrimOf(screen.getByRole('dialog')));
+    press(scrimOf(screen.getByRole('dialog')));
     expect(screen.queryByRole('dialog')).toBeNull();
 });
 
@@ -85,7 +85,7 @@ test('busy: the close control is disabled and Escape and the scrim do not close 
     expect(screen.getByRole('button', { name: 'Close' })).toHaveProperty('disabled', true);
     await user.keyboard('{Escape}');
     await nextTick();
-    fireEvent.pointerDown(scrimOf(screen.getByRole('dialog')));
+    press(scrimOf(screen.getByRole('dialog')));
 
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'New group' })).toBeTruthy();
@@ -106,7 +106,7 @@ test('NET-003: a press on the top layer is not an outside press', async () => {
 
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await nextTick();
-    fireEvent.pointerDown(screen.getByText('Toast action'));
+    press(screen.getByText('Toast action'));
 
     expect(screen.getByRole('dialog', { name: 'New group' })).toBeTruthy();
 });
