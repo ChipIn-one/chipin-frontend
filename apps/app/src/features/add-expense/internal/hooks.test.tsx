@@ -25,6 +25,7 @@ import {
 import { currencyCode, fromUnits } from 'shared/money';
 import { onAccessTokenRefreshed, useAuthStore } from 'store/authStore';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
+import { useCreatedExpenseStore } from 'store/createdExpenseStore';
 import type { ExpenseModalEditInitialization, ExpenseModalSource } from 'store/expenseModalStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { fakeAccessToken } from 'test/fakeAccessToken';
@@ -260,6 +261,7 @@ const submit = (onClose: () => void = vi.fn()) => {
 };
 
 beforeEach(() => {
+    useCreatedExpenseStore.getState().reset();
     useExpenseModalStore.getState().reset();
     vi.clearAllMocks();
 });
@@ -353,6 +355,8 @@ test('creates an expense from a group page in that group', async () => {
         { type: 'EXPENSE', groupId: 'group-1', expense: createdExpense },
     ]);
     expect(toast.success).toHaveBeenCalledWith('Expense added successfully!');
+    // #1180: the saved create names its group for that group page's Done sheet.
+    expect(useCreatedExpenseStore.getState().lastCreated?.groupId).toBe('group-1');
 });
 
 test('creates an expense with a friend from the friends page: no group in the request', async () => {
@@ -368,6 +372,8 @@ test('creates an expense with a friend from the friends page: no group in the re
     });
     expect(sent.map(({ body }) => body)).toEqual([{ type: 'EXPENSE', expense: createdExpense }]);
     expect(toast.success).toHaveBeenCalledWith('Expense added successfully!');
+    // #1180: no group, nothing for a group page's Done sheet.
+    expect(useCreatedExpenseStore.getState().lastCreated).toBeNull();
 });
 
 test('edits an expense from the activity history: a patch of the changed fields, the modal closes with a toast, the history reloads', async () => {

@@ -8,7 +8,6 @@ import { ROUTES } from 'constants/routes';
 import type { Group, GroupType } from 'entities/groups';
 import { DEFAULT_GROUP_TYPE } from 'entities/groups';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
-import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
 import {
     GroupWriteRefusedError,
@@ -102,7 +101,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
 
     const onSaveSuccess = (savedGroup: Group) => {
         onClose();
-        toast.success(t('toasts:group.created', { name: savedGroup.name }));
+        // #1180 Q1 A: no "Group created" toast; the new group opens with its InviteSheet (board d).
         // #1180 Q1 A: the new group opens with the InviteSheet on top.
         navigate(`${ROUTES.GROUP}/${savedGroup.id}`, { state: NEW_GROUP_NAV_STATE });
     };

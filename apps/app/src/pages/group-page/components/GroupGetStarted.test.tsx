@@ -13,7 +13,7 @@ import { groupUser, testGroup } from 'test/groupFixtures';
 
 import { GroupDoneSheet } from './GroupDoneSheet';
 import { GroupFirstExpense, GroupFirstExpenseBar } from './GroupFirstExpense';
-import { joinedMemberOf } from './groupGetStarted';
+import { joinedMemberOf, onlyOtherMemberOf } from './groupGetStarted';
 import { useGroupMeta } from './useGroupMeta';
 
 const alex = groupUser('alex', 'Alex');
@@ -46,8 +46,32 @@ describe('#1180 joinedMemberOf', () => {
         });
 
         expect(joinedMemberOf(three, alex.id)?.displayName).toBe('Riley');
-        // The user is never the one who joined.
-        expect(joinedMemberOf(three, riley.id)?.displayName).toBe('Sam');
+    });
+
+    test('an invitee (not the creator) gets nobody: no false "<creator> joined"', () => {
+        const asInvitee = testGroup('invitee', {
+            creator: alex,
+            role: 'MEMBER',
+            members: [
+                { user: alex, balancesByCurrency: {} },
+                { user: sam, balancesByCurrency: {} },
+            ],
+        });
+
+        expect(joinedMemberOf(asInvitee, sam.id)).toBeNull();
+    });
+
+    test('the creator is never named, even for an owner who is not the creator', () => {
+        const ownedByRiley = testGroup('owned', {
+            creator: alex,
+            role: 'OWNER',
+            members: [
+                { user: alex, balancesByCurrency: {} },
+                { user: riley, balancesByCurrency: {} },
+            ],
+        });
+
+        expect(joinedMemberOf(ownedByRiley, riley.id)).toBeNull();
     });
 
     test('nobody while the user is alone', () => {
@@ -60,7 +84,36 @@ describe('#1180 joinedMemberOf', () => {
     });
 });
 
+describe('#1180 onlyOtherMemberOf (the Done sheet name)', () => {
+    test('one other member is named; several others give the generic body', () => {
+        expect(onlyOtherMemberOf(lisbon, alex.id)?.displayName).toBe('Sam');
+        const three = testGroup('three-done', {
+            creator: alex,
+            members: [
+                { user: alex, balancesByCurrency: {} },
+                { user: sam, balancesByCurrency: {} },
+                { user: riley, balancesByCurrency: {} },
+            ],
+        });
+        expect(onlyOtherMemberOf(three, alex.id)).toBeNull();
+    });
+});
+
 describe('#1180 someone joined', () => {
+    test('an invitee sees the guide at 2 of 3 without a joined banner or joined line', () => {
+        render(
+            <Theme>
+                <GroupFirstExpense group={lisbon} joinedMember={null} canAddExpense />
+            </Theme>,
+        );
+
+        expect(screen.queryByRole('status')).toBeNull();
+        const guide = screen.getByRole('region', { name: 'Get started' });
+        expect(within(guide).getByText('2 of 3')).toBeTruthy();
+        expect(within(guide).queryByText(/joined/)).toBeNull();
+        expect(within(guide).getByText('Split it with everyone in the group')).toBeTruthy();
+    });
+
     test('a success banner names who joined; the guide is at 2 of 3 and step 3 opens the expense editor', async () => {
         const user = userEvent.setup();
         render(
@@ -140,6 +193,22 @@ describe('#1180 Done', () => {
 
         await user.click(within(dialog).getByRole('button', { name: 'Done' }));
         expect(screen.queryByRole('dialog')).toBeNull();
+    });
+});
+
+describe('#1180 Done with several other members', () => {
+    test('the generic body names nobody', () => {
+        render(
+            <Theme>
+                <GroupDoneSheet open onOpenChange={() => undefined} memberName={null} />
+            </Theme>,
+        );
+
+        expect(
+            screen.getByText(
+                'Everyone in the group sees the expense. Balances update as you add more.',
+            ),
+        ).toBeTruthy();
     });
 });
 

@@ -9,7 +9,7 @@ import styles from './GroupDoneSheet.module.css';
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** The other member who now sees the expense; none: the generic body. */
+    /** The one other member who now sees the expense; none (several others): the generic body. */
     memberName: string | null;
 }
 
@@ -40,9 +40,11 @@ const GroupDoneSheet = ({ open, onOpenChange, memberName }: Props) => {
             <div className={styles.root} data-testid="group-done-sheet">
                 <SuccessScene className={styles.art} />
                 <OverlayTitle className={styles.title}>{t('getStarted.doneTitle')}</OverlayTitle>
-                {memberName ? (
-                    <p className={styles.body}>{t('getStarted.doneBody', { name: memberName })}</p>
-                ) : null}
+                <p className={styles.body}>
+                    {memberName
+                        ? t('getStarted.doneBody', { name: memberName })
+                        : t('getStarted.doneBodyAll')}
+                </p>
             </div>
         </Sheet>
     );

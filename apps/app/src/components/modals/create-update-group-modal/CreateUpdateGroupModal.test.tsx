@@ -1487,5 +1487,7 @@ test('#1180 Q1 A: a created group opens with the new-group state, so its InviteS
         expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
     });
     expect(createGroup).toHaveBeenCalledWith({ name: 'Lisbon trip', type: 'TRIP' });
+    // Board d: no "Group created" toast together with the InviteSheet.
+    expect(toast.success).not.toHaveBeenCalled();
     expect(screen.getByTestId('location').dataset.state).toBe(JSON.stringify(NEW_GROUP_NAV_STATE));
 });

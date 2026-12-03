@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Box, Container, Flex, Grid } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
@@ -11,11 +11,10 @@ import { isGroupExpenseTarget } from 'helpers/expenseTargets';
 import { isNewGroupNavState } from 'helpers/newGroupInvite';
 import { useIsDesktop } from 'hooks/common';
 import { useAddExpenseAvailability } from 'hooks/useAddExpenseAvailability';
-import { useAppNavigate } from 'hooks/useAppNavigate';
 import { useGroupActivity, useGroupDetail } from 'hooks/useGroupDetail';
 import { useGroups } from 'hooks/useGroupsList';
 import { useSelfUser } from 'hooks/useSelfUser';
-import { useExpenseModalStore } from 'store/expenseModalStore';
+import { useCreatedExpenseStore } from 'store/createdExpenseStore';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
 import { TopBar } from 'basics/top-bar';
@@ -39,7 +38,7 @@ import {
     GroupSummary,
     GroupTabsContent,
 } from './components';
-import { joinedMemberOf } from './components/groupGetStarted';
+import { joinedMemberOf, onlyOtherMemberOf } from './components/groupGetStarted';
 
 import styles from './GroupPage.module.css';
 
@@ -150,33 +149,51 @@ const GroupPage = () => {
     const isDesktop = useIsDesktop();
     const selfId = useSelfUser()?.id;
     const location = useLocation();
-    const navigate = useAppNavigate();
+    const navigate = useNavigate();
     const { isVisible: canAddExpense } = useAddExpenseAvailability(location.pathname);
-    // #1180 Q1 A: Create group arrives here with the InviteSheet to open, once per arrival.
+    // #1180 Q1 A: Create group arrives here with the InviteSheet to open, once per arrival. The
+    // arrival state is first replaced away on the page entry; the sheet opens only after that
+    // replace, so its overlay history entry never sits above an entry that still says "new group"
+    // (a reload then Back would reopen it).
     const [newGroupInviteKey, setNewGroupInviteKey] = useState<string | null>(null);
+    const [isNewGroupInvitePending, setIsNewGroupInvitePending] = useState(false);
     const [isNewGroupInviteOpen, setIsNewGroupInviteOpen] = useState(false);
-    // #1180 board g: the group where the user opened the expense editor while the guide asked for
-    // the first expense, so the expense they save there says Done. A group restored from the cache
-    // without its expense, then refetched with it (a reload, another member's expense), does not.
-    const [doneArmedGroupId, setDoneArmedGroupId] = useState<string | null>(null);
-    const isExpenseEditorOpen = useExpenseModalStore(state => state.isOpened);
+    // #1180 board g: the group whose Get started guide this visit showed, and the last create the
+    // Done sheet already answered. Done opens only for the user's own saved expense to this group.
+    const [guideGroupId, setGuideGroupId] = useState<string | null>(null);
+    const [doneSeq, setDoneSeq] = useState<number | null>(null);
+    const lastCreated = useCreatedExpenseStore(state => state.lastCreated);
     const [isDoneOpen, setIsDoneOpen] = useState(false);
     const isNewGroupArrival = isNewGroupNavState(location.state);
 
     if (isNewGroupArrival && newGroupInviteKey !== location.key) {
         setNewGroupInviteKey(location.key);
+        setIsNewGroupInvitePending(true);
+    } else if (isNewGroupInvitePending && !isNewGroupArrival) {
+        setIsNewGroupInvitePending(false);
         setIsNewGroupInviteOpen(true);
     }
 
-    // The arrival state is used once: replaced away, so Back and reload do not reopen the sheet.
+    // The arrival state is used once: replaced away on this entry (once per arrival).
+    const replacedArrivalKeyRef = useRef<string | null>(null);
+
     useEffect(() => {
-        if (isNewGroupArrival) {
-            navigate(
-                { pathname: location.pathname, search: location.search, hash: location.hash },
-                { replace: true, state: null },
-            );
+        if (!isNewGroupArrival || replacedArrivalKeyRef.current === location.key) {
+            return;
         }
-    }, [isNewGroupArrival, location.hash, location.pathname, location.search, navigate]);
+        replacedArrivalKeyRef.current = location.key;
+        void navigate(
+            { pathname: location.pathname, search: location.search, hash: location.hash },
+            { replace: true, state: null },
+        );
+    }, [
+        isNewGroupArrival,
+        location.hash,
+        location.key,
+        location.pathname,
+        location.search,
+        navigate,
+    ]);
 
     // The opened group is the expense editor's default; a group the user may not read is not.
     useEffect(() => {
@@ -262,12 +279,23 @@ const GroupPage = () => {
           });
     const isFirstExpenseStep = guideProgress === 2;
     const joinedMember = joinedMemberOf(routeGroup, selfId);
+    const onlyOtherMember = onlyOtherMemberOf(routeGroup, selfId);
+    const isOwnFirstExpense =
+        lastCreated !== null &&
+        lastCreated.groupId === routeGroup.id &&
+        lastCreated.seq !== doneSeq;
 
-    if (isFirstExpenseStep && isExpenseEditorOpen && doneArmedGroupId !== routeGroup.id) {
-        setDoneArmedGroupId(routeGroup.id);
-    } else if (guideProgress === null && hasHistory && doneArmedGroupId === routeGroup.id) {
-        // The first expense, added from this page while it showed the guide: the Done sheet.
-        setDoneArmedGroupId(null);
+    if (guideProgress !== null && guideGroupId !== routeGroup.id) {
+        setGuideGroupId(routeGroup.id);
+    } else if (
+        guideProgress === null &&
+        hasHistory &&
+        guideGroupId === routeGroup.id &&
+        isOwnFirstExpense
+    ) {
+        // The first expense, saved by the user to this group while it showed the guide: Done.
+        setGuideGroupId(null);
+        setDoneSeq(lastCreated.seq);
         setIsDoneOpen(true);
     }
 
@@ -345,7 +373,7 @@ const GroupPage = () => {
             <GroupDoneSheet
                 open={isDoneOpen}
                 onOpenChange={setIsDoneOpen}
-                memberName={joinedMember?.displayName ?? null}
+                memberName={onlyOtherMember?.displayName ?? null}
             />
         </GroupPageLayout>
     );

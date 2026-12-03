@@ -427,6 +427,7 @@
         "addFirst": "Add the first expense",
         "doneTitle": "You're all set",
         "doneBody": "{{name}} sees the expense. Balances update as you add more.",
+        "doneBodyAll": "Everyone in the group sees the expense. Balances update as you add more.",
         "done": "Done"
     }
 }

@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
 import enGroup from 'i18n/locales/en/group.json';
+import ruDashboard from 'i18n/locales/ru/dashboard.json';
 import ruGroup from 'i18n/locales/ru/group.json';
 import { usePinnedPrimaryStore } from 'store/pinnedPrimaryStore';
 import { toTestGroup } from 'test/groupFixtures';
@@ -152,7 +153,11 @@ test('DSH-017 #1180 from lg the rail has Invite people with Copy invite link as 
     const user = userEvent.setup();
     render(<GroupNextStep group={toTestGroup(group)} onRefresh={onRefresh} isDesktop />);
 
-    const rail = screen.getByRole('complementary', { name: 'solo.invite' });
+    // The rail title is the guide's step 2 (RU "Пригласите людей"), not the old solo.invite.
+    const rail = screen.getByRole('complementary', {
+        name: 'dashboard:getStarted.steps.invite.title',
+    });
+    expect(ruDashboard.getStarted.steps.invite.title).toBe('Пригласите людей');
     const link = within(rail).getByRole('textbox', { name: 'inviteSheet.linkLabel' });
     expect(link.getAttribute('readonly')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'inviteSheet.shareLink' })).toBeNull();

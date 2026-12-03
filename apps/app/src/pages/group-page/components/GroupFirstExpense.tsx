@@ -58,7 +58,8 @@ const GroupFirstExpense = ({ group, joinedMember, canAddExpense }: Props) => {
 };
 
 /**
- * The phone's pinned primary of board f, "Add the first expense", 16 above the tab bar; from `sm`
+ * The phone's pinned primary of board f, "Add the first expense", fixed 16 above the tab bar (at the
+ * bottom of a short page too); from `sm`
  * the desktop header's Add expense is the primary, so it is hidden there. Rendered last in the
  * page column so it stays pinned while the expenses scroll. While it is mounted the tab-bar Add
  * expense FAB hides (`usePinnedPrimary`).
@@ -70,15 +71,17 @@ const GroupFirstExpenseBar = () => {
     usePinnedPrimary();
 
     return (
-        <div className={styles.bar} data-onboarding-actions>
-            <Button
-                variant="primary"
-                fullWidth
-                leadingIcon={<CirclePlusIcon aria-hidden="true" />}
-                onClick={() => openExpenseModal()}
-            >
-                {t('getStarted.addFirst')}
-            </Button>
+        <div className={styles.slot}>
+            <div className={styles.bar} data-onboarding-actions>
+                <Button
+                    variant="primary"
+                    fullWidth
+                    leadingIcon={<CirclePlusIcon aria-hidden="true" />}
+                    onClick={() => openExpenseModal()}
+                >
+                    {t('getStarted.addFirst')}
+                </Button>
+            </div>
         </div>
     );
 };

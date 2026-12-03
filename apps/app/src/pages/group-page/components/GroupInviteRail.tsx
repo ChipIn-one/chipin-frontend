@@ -26,7 +26,7 @@ interface Props {
  * trust line. M3: supporting pane card; iPadOS: inspector-style card.
  */
 const GroupInviteRail = ({ group }: Props) => {
-    const { t } = useTranslation('group');
+    const { t } = useTranslation(['group', 'dashboard']);
     const titleId = useId();
     const qrId = useId();
     const [isQrShown, setIsQrShown] = useState(false);
@@ -36,7 +36,7 @@ const GroupInviteRail = ({ group }: Props) => {
         <aside aria-labelledby={titleId}>
             <Card as="section" className={styles.card}>
                 <h2 id={titleId} className={styles.title}>
-                    {t('solo.invite')}
+                    {t('dashboard:getStarted.steps.invite.title')}
                 </h2>
                 <Field label={t('inviteSheet.linkLabel')}>
                     {control => (

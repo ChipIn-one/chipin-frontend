@@ -16,6 +16,7 @@ import {
 } from 'hooks/useLedgerMutations';
 import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
+import { useCreatedExpenseStore } from 'store/createdExpenseStore';
 import { selectExpensePayload, selectExpenseSubmitFeedback } from 'store/expenseModalSelectors';
 import { type ExpenseModalSource, useExpenseModalStore } from 'store/expenseModalStore';
 import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
@@ -227,6 +228,10 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                 // A queued expense is not on the server yet: its toast is the outbox's (L5).
                 if (!queued) {
                     toast.success(t('toasts:expense.created'));
+                    // #1180: the group page's Done sheet follows the user's own saved expense.
+                    if (params.groupId) {
+                        useCreatedExpenseStore.getState().recordCreated(params.groupId);
+                    }
                 }
             })
             .catch(onMutationError);
