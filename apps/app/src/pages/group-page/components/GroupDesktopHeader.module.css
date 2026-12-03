@@ -57,7 +57,7 @@
     color: var(--cp-text-primary);
 }
 
-/* Over the gradient fallback (no photo) the on-media buttons sit on card discs. */
+/* Over the type's default cover (no photo, GRP-019) the on-media buttons sit on card discs. */
 .card.card[data-tone='plain'] [data-variant='on-media'] {
     color: var(--cp-text-primary);
 }
@@ -87,6 +87,18 @@
     gap: var(--cp-space-1);
     margin-top: auto;
     padding: var(--cp-space-2) var(--cp-space-5) var(--cp-space-5);
+}
+
+/*
+ * GRP-019: over the default cover the text never starts above its art (the GroupCoverMedia art
+ * box: top 0, full width, 4:1, at most 120 high; a padding % is of the width). The controls row
+ * above is the touch target plus space-2 on each side, so the text starts space-2 under the art.
+ */
+.card[data-tone='plain'] .cardText {
+    padding-top: max(
+        var(--cp-space-2),
+        calc(min(25%, 120px) - var(--cp-touch-target) - var(--cp-space-2))
+    );
 }
 
 /* The whole name wraps (the card grows); a name without spaces breaks inside the word (#1022). */

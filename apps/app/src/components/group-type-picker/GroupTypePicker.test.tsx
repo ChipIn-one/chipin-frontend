@@ -9,7 +9,6 @@ import type { GroupType } from 'entities/groups';
 import enGroup from 'i18n/locales/en/group.json';
 import ruGroup from 'i18n/locales/ru/group.json';
 
-import { defaultGroupCover } from './defaultGroupCover';
 import { GroupTypePicker } from './GroupTypePicker';
 
 import styles from './GroupTypePicker.module.css';
@@ -105,11 +104,6 @@ test('disabled: no chip can be picked', async () => {
 
     await user.click(screen.getByRole('radio', { name: 'types.trip' }));
     expect(onValueChange).not.toHaveBeenCalled();
-});
-
-test('GRP-006 no default cover art yet (#1060 plugs the six covers in)', () => {
-    expect(defaultGroupCover('TRIP')).toBeUndefined();
-    expect(defaultGroupCover('OTHER')).toBeUndefined();
 });
 
 test('#1067 EN and RU copy: the label, the six names and the name hints', () => {

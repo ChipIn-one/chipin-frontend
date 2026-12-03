@@ -245,7 +245,7 @@ test('the collapse line is the measured bar height (safe area, cover +2), not a 
     vi.restoreAllMocks();
 });
 
-test('GRP-018 on-cover marks the cover tone (photo by default, plain over the gradient fallback); other variants none', () => {
+test('GRP-018 on-cover marks the cover tone (photo by default, plain over the default cover); other variants none', () => {
     const { container, rerender } = render(
         <MemoryRouter>
             <TopBar variant="on-cover" title={GROUP} backTo="/dashboard" />

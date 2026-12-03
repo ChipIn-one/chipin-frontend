@@ -40,6 +40,14 @@
     outline-offset: var(--cp-focus-ring-offset);
 }
 
+/* With art (a default cover, GRP-019): the art fills the box, "Add photo" sits at its foot. */
+.empty[data-art] {
+    justify-content: flex-end;
+    padding: var(--cp-space-3);
+    border-style: solid;
+    border-color: var(--cp-border-default);
+}
+
 .empty[data-invalid] {
     border: 1.5px solid var(--cp-field-invalid-border);
 }
@@ -86,6 +94,31 @@
 
 .preview[data-busy] .image {
     opacity: 0.5;
+}
+
+/* Under the file input's hits: the input stays the target of the whole box. */
+.emptyArt {
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+}
+
+/* "Add photo" and its hint on a card pill over the art, so they stay legible on any band. */
+.addPill {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    column-gap: var(--cp-space-2);
+    padding: var(--cp-space-1) var(--cp-space-4) var(--cp-space-1) var(--cp-space-1);
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-surface-card);
+    pointer-events: none;
+}
+
+.addPill > .cameraTile {
+    grid-row: span 2;
 }
 
 /* The file input covers the empty box: the whole box is the target. */
