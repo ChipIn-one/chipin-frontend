@@ -586,6 +586,12 @@ html:has(.g-lsheet[open]) {
     text-decoration: none;
 }
 
+/* The Contact column addresses (#1152) may be wider than a 1fr column near 1024 px. */
+.vx-fcol a[href^='mailto:'],
+.vx-acc a[href^='mailto:'] {
+    overflow-wrap: anywhere;
+}
+
 .vx-fcol a:hover,
 .vx-acc a:hover {
     text-decoration: underline;
@@ -715,7 +721,7 @@ html:has(.g-lsheet[open]) {
     }
 
     .vx-fgrid {
-        grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
         gap: var(--cp-space-6);
         padding-block: 72px var(--cp-space-8);
     }
