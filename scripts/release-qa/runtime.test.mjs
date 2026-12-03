@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
+import { summarizeMatrix } from './core.mjs';
 import {
     assertAncestry,
     assertRetrySafe,
@@ -25,6 +26,7 @@ import {
     resolveReleaseCandidate,
     emitResult,
     loggedResult,
+    MATRIX_CONCLUSION_RETRY_DELAYS_MS,
     slackMasks,
     slackOutputs,
     validateResultEvent,
@@ -36,7 +38,9 @@ const recordSlack = sink => value => {
     return value;
 };
 const readAndRecord = ({ post = value => value, ...args }) => readResultAndNotify(args).then(post);
-const prepareAndRecord = ({ post = value => value, ...args }) => prepareReleaseQa(args).then(post);
+// An instant wait between jobs-list re-reads, so an incomplete list does not slow the suite.
+const prepareAndRecord = ({ post = value => value, ...args }) =>
+    prepareReleaseQa({ matrixWait: () => Promise.resolve(), ...args }).then(post);
 
 const SHA = 'a'.repeat(40);
 const BASE = 'b'.repeat(40);
@@ -2362,6 +2366,11 @@ test('matrix results are read only from the fixed path of each known profile, st
 
 test('job conclusions come from the latest attempt of each job of this run; duplicates, unfinished or unreadable jobs are unknown', () => {
     const api = jobs => withJobs({}, jobs);
+    const waits = [];
+    const wait = ms => {
+        waits.push(ms);
+        return Promise.resolve();
+    };
     return readMatrixConclusions(
         api([
             ...matrixJobs({ firefox: 'failure' }).filter(job => job.name !== 'e2e iphone / run'),
@@ -2373,6 +2382,7 @@ test('job conclusions come from the latest attempt of each job of this run; dupl
             { name: 'e2e chromium / run extra', status: 'completed', conclusion: 'failure' },
         ]),
         777,
+        { wait },
     )
         .then(conclusions => {
             expect(conclusions).toEqual({
@@ -2382,9 +2392,83 @@ test('job conclusions come from the latest attempt of each job of this run; dupl
                 pixel: null,
                 iphone: null,
             });
-            return readMatrixConclusions(api(new Error('HTTP 403')), 777);
+            // A list that stays incomplete is re-read a bounded number of times; the last read stands.
+            expect(waits).toEqual([...MATRIX_CONCLUSION_RETRY_DELAYS_MS]);
+            waits.length = 0;
+            const notices = [];
+            return readMatrixConclusions(api(new Error('HTTP 403')), 777, {
+                wait,
+                notice: message => notices.push(message),
+            }).then(conclusions => ({ conclusions, notices }));
         })
-        .then(conclusions => expect(conclusions).toEqual({}));
+        .then(({ conclusions, notices }) => {
+            expect(conclusions).toEqual({});
+            expect(waits).toEqual([...MATRIX_CONCLUSION_RETRY_DELAYS_MS]);
+            expect(notices).toHaveLength(4);
+            expect(notices[3]).toBe(
+                'Browser matrix job conclusions, read 4/4, incomplete (jobs list unreadable: HTTP 403); this last read stands.',
+            );
+        });
+});
+
+test('a finished job that a read still shows as running is read again (chipin-frontend#1187, run 46949267563)', () => {
+    const reads = [
+        // The first read misses the finished Firefox job; the second one has it.
+        matrixJobs().map(job =>
+            job.name === 'e2e firefox / run'
+                ? { ...job, status: 'in_progress', conclusion: null }
+                : job,
+        ),
+        matrixJobs(),
+    ];
+    let index = 0;
+    const waits = [];
+    const notices = [];
+    const api = {
+        listObject: () => Promise.resolve(reads[Math.min(index++, reads.length - 1)]),
+    };
+    return readMatrixConclusions(api, 777, {
+        wait: ms => {
+            waits.push(ms);
+            return Promise.resolve();
+        },
+        notice: message => notices.push(message),
+    }).then(conclusions => {
+        expect(index).toBe(2);
+        // The incomplete read is named, so a repeat shows whether the job was stale, missing or doubled.
+        expect(notices).toEqual([
+            'Browser matrix job conclusions, read 1/4, incomplete (firefox: status in_progress, conclusion null); reading again in 5 s.',
+        ]);
+        expect(waits).toEqual([MATRIX_CONCLUSION_RETRY_DELAYS_MS[0]]);
+        expect(conclusions.firefox).toBe('success');
+        const matrix = summarizeMatrix({
+            results: Object.fromEntries(
+                PROFILE_IDS.map(id => [
+                    id,
+                    { status: 'passed', passed: 18, failed: 0, flaky: 0, skipped: 0 },
+                ]),
+            ),
+            conclusions,
+            runId: 46949267563,
+        });
+        expect(matrix.passed).toBe(true);
+    });
+});
+
+test('a complete jobs list is read once, without waiting', () => {
+    let reads = 0;
+    const api = {
+        listObject: () => {
+            reads += 1;
+            return Promise.resolve(matrixJobs({ webkit: 'failure' }));
+        },
+    };
+    return readMatrixConclusions(api, 777, {
+        wait: () => Promise.reject(new Error('No wait expected.')),
+    }).then(conclusions => {
+        expect(reads).toBe(1);
+        expect(conclusions.webkit).toBe('failure');
+    });
 });
 
 test('no matrix directory means no matrix; a matrix needs a valid run id', () =>

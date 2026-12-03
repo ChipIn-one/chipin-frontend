@@ -16,7 +16,7 @@ test('candidate preparation can only start manually from owner-controlled master
     expect(checkouts[0].with.ref).toBe('${{ github.sha }}');
     expect(checkouts[1].with).toMatchObject({
         repository: 'ChipIn-one/.github',
-        ref: '7dbcfb2b72fca2d477c14f4d242261d72a103dbd',
+        ref: '2a0eaa42f272d2bf707343a14e882391224ef0c5',
         'persist-credentials': false,
     });
     expect(prepare.concurrency['cancel-in-progress']).toBe(false);

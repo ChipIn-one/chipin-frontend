@@ -3,7 +3,8 @@ import { Flex } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
-import type { Group } from 'entities/groups';
+import type { Group, GroupType } from 'entities/groups';
+import { DEFAULT_GROUP_TYPE } from 'entities/groups';
 import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
 import {
@@ -15,6 +16,7 @@ import {
 
 import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
+import { defaultGroupCover, GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
 
 import { useGroupCoverDraft } from '../../internal';
 import { GroupCoverField } from '../group-cover-field';
@@ -22,7 +24,10 @@ import { GroupDetailsFields } from '../group-details-fields';
 
 interface Props {
     onClose: () => void;
-    /** Unsaved input (#1010): any field filled in or a cover picked; the task asks to discard. */
+    /**
+     * Unsaved input (#1010): any field filled in, a type or a cover picked; the task asks to
+     * discard.
+     */
     onDirtyChange: (isDirty: boolean) => void;
 }
 
@@ -34,6 +39,8 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const isSaving = isCreatingGroup || isUploadingCover;
     const [inputName, setInputName] = useState('');
     const [inputDescription, setInputDescription] = useState('');
+    // GRP-006: none picked until the person picks one; saved as OTHER when skipped.
+    const [groupType, setGroupType] = useState<GroupType>();
     const [createdGroupForRetry, setCreatedGroupForRetry] = useState<Group>();
     const isGroupCreated = Boolean(createdGroupForRetry);
     const {
@@ -49,7 +56,10 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const isDirty =
         inputName.trim() !== '' ||
         inputDescription.trim() !== '' ||
+        groupType !== undefined ||
         selectedCoverFile !== undefined;
+    // The picked type's default cover shows only while no file is picked: a picked file wins.
+    const defaultCoverUrl = groupType === undefined ? undefined : defaultGroupCover(groupType);
 
     useEffect(() => {
         onDirtyChange(isDirty);
@@ -100,6 +110,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
             : createGroup({
                   groupName: normalizedGroupName,
                   groupDescription: normalizedDescription || undefined,
+                  groupType: groupType ?? DEFAULT_GROUP_TYPE,
               })
                   .then(group => {
                       setCreatedGroupForRetry(group);
@@ -126,17 +137,13 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     return (
         <>
             <OverlayScroll>
+                {/* Board 2 b: the type chips, then the name, then the cover (#1067). */}
                 <Flex direction="column" gap="4">
-                    <GroupCoverField
-                        coverUrl={coverPreviewUrl}
-                        isSaving={isSaving}
-                        isUploadingCover={isUploadingCover}
-                        uploadProgress={uploadProgress}
-                        uploadError={uploadError}
-                        onRetryUpload={onClickSave}
-                        onFileSelect={selectCoverFile}
-                        // Once the group exists its cover is retried or replaced: nothing to remove.
-                        onRemove={isGroupCreated ? undefined : clearCoverFile}
+                    <GroupTypePicker
+                        label={t('modal.type.label')}
+                        value={groupType}
+                        disabled={isSaving || isGroupCreated}
+                        onValueChange={setGroupType}
                     />
 
                     <GroupDetailsFields
@@ -144,8 +151,31 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         isDescriptionCollapsible
                         isSaving={isSaving || isGroupCreated}
                         name={inputName}
+                        // The picked type's hint; the typed name is never changed by a pick.
+                        namePlaceholder={
+                            groupType === undefined
+                                ? undefined
+                                : t(`modal.type.hints.${GROUP_TYPE_KEYS[groupType]}`)
+                        }
                         onDescriptionChange={setInputDescription}
                         onNameChange={setInputName}
+                    />
+
+                    <GroupCoverField
+                        coverUrl={coverPreviewUrl ?? defaultCoverUrl}
+                        isSaving={isSaving}
+                        isUploadingCover={isUploadingCover}
+                        uploadProgress={uploadProgress}
+                        uploadError={uploadError}
+                        onRetryUpload={onClickSave}
+                        onFileSelect={selectCoverFile}
+                        // Only a picked file can be dropped (a default cover is not one); once the
+                        // group exists its cover is retried or replaced: nothing to remove.
+                        onRemove={
+                            isGroupCreated || selectedCoverFile === undefined
+                                ? undefined
+                                : clearCoverFile
+                        }
                     />
                 </Flex>
             </OverlayScroll>

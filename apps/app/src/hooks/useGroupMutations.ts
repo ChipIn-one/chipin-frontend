@@ -138,8 +138,18 @@ const chainedUpdatesOf = (client: QueryClient): Map<string, ChainedUpdate> => {
 };
 
 // The identity of an update's values: a field left out differs from one set.
-const updateValues = ({ groupName, groupDescription, simplifyDebts }: UpdateGroupParams): string =>
-    JSON.stringify([groupName ?? null, groupDescription ?? null, simplifyDebts ?? null]);
+const updateValues = ({
+    groupName,
+    groupDescription,
+    groupType,
+    simplifyDebts,
+}: UpdateGroupParams): string =>
+    JSON.stringify([
+        groupName ?? null,
+        groupDescription ?? null,
+        groupType ?? null,
+        simplifyDebts ?? null,
+    ]);
 
 // The leave and remove writes of a group on a client: the ones made after an update was queued end
 // its turn unless they failed (the group is gone for the user, or going).

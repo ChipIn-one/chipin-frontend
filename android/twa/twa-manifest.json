@@ -1,0 +1,33 @@
+{
+    "packageId": "one.chipin.app",
+    "host": "app.chipin.one",
+    "name": "ChipIn",
+    "launcherName": "ChipIn",
+    "display": "standalone",
+    "themeColor": "#3e9b4f",
+    "navigationColor": "#ffffff",
+    "backgroundColor": "#ffffff",
+    "enableNotifications": true,
+    "startUrl": "/",
+    "iconUrl": "https://app.chipin.one/pwa-512x512.png?v=2",
+    "maskableIconUrl": "https://app.chipin.one/maskable-icon-512x512.png?v=2",
+    "splashScreenFadeOutDuration": 300,
+    "signingKey": {
+        "path": "./android.keystore",
+        "alias": "upload"
+    },
+    "appVersionCode": 1,
+    "appVersion": "1.0.0",
+    "shortcuts": [],
+    "generatorApp": "bubblewrap-cli",
+    "webManifestUrl": "https://app.chipin.one/manifest.webmanifest",
+    "fallbackType": "customtabs",
+    "features": {},
+    "alphaDependencies": {
+        "enabled": false
+    },
+    "enableSiteSettingsShortcut": true,
+    "isChromeOSOnly": false,
+    "minSdkVersion": 24,
+    "fingerprints": []
+}
