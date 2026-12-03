@@ -17,7 +17,9 @@ callout and the `InAppBrowserNotice` callout.
   for "check this", `danger` only for a failure, `success` for a settled or finished state.
 - Every `danger` or offline banner has a visible Retry action (`BannerAction`): no gesture-only
   recovery such as "pull down to refresh" alone. A validation message in a form field is the one
-  exception (the next step is to pick another value, the field itself is the action).
+  exception (the next step is to pick another value, the field itself is the action), and so is
+  a form-level refusal whose retry is the form's own primary button (e.g. the GRP-007 New group
+  not-connected banner): it has no `BannerAction`.
 - Not for the result of an action the person just took: that is a [toast](toast.md). Not for a
   page that cannot be shown at all: that is a [ResultScreen](result-screen.md).
 - Not over dialogs: the offline status above dialogs and sheets stays the compact pill of

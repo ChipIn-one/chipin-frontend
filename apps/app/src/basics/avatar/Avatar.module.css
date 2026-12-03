@@ -38,6 +38,13 @@
     font-size: var(--cp-font-size-1);
 }
 
+.root[data-size='52'] {
+    --_avatar-size: calc(var(--cp-space-8) + var(--cp-space-1));
+    --_avatar-radius: var(--cp-radius-5);
+
+    font-size: var(--cp-font-size-4);
+}
+
 .root[data-size='64'] {
     --_avatar-size: var(--cp-space-9);
     --_avatar-radius: var(--cp-radius-5);

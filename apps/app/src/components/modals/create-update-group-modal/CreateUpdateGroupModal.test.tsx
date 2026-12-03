@@ -1,17 +1,19 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
+import { usersKeys } from 'entities/users';
 import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import { toast } from 'helpers/toast';
 import { useAuthStore } from 'store/authStore';
 import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
+import { getDefaultTestQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
 
 import { CreateUpdateGroupModal } from './CreateUpdateGroupModal';
@@ -63,6 +65,30 @@ const group = {
 } satisfies Group;
 
 const server = setupMswServer();
+
+// The friends `GET /users/known-users` answers (GRP-007); none unless a test sets them.
+let knownFriends: unknown[] = [];
+
+const wireFriend = (id: string, firstName: string) => ({
+    user: {
+        id,
+        email: `${id}@example.com`,
+        displayName: `${firstName} Example`,
+        firstName,
+        lastName: 'Example',
+        picture: null,
+        createdAt: 1,
+        updatedAt: 1,
+    },
+    balances: [],
+    lastUsedCurrency: null,
+    lastSelectedCurrency: null,
+});
+
+const memberOf = (id: string, firstName: string) => ({
+    user: wireFriend(id, firstName).user,
+    balancesByCurrency: {},
+});
 
 // The server's group writes, as the test answers them (a rejection fails the request).
 const createGroup = vi.fn<(body: unknown) => Promise<Group>>();
@@ -123,6 +149,7 @@ beforeEach(() => {
     createGroup.mockReset();
     updateGroup.mockReset();
     uploadGroupCover.mockReset();
+    knownFriends = [];
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
     mountAsUserClient();
     server.use(
@@ -136,6 +163,7 @@ beforeEach(() => {
             answer(() => uploadGroupCover(String(params.groupId))),
         ),
         http.get('*/groups', () => HttpResponse.json({ items: [], nextCursor: null })),
+        http.get('*/users/known-users', () => HttpResponse.json({ friends: knownFriends })),
     );
 
     Object.defineProperties(URL, {
@@ -1457,6 +1485,223 @@ test('GRP-025 Edit group shows the type note under the chips; New group does not
     expect(
         screen.getByRole('radiogroup', { name: TYPE_LABEL }).hasAttribute('aria-describedby'),
     ).toBe(false);
+});
+
+describe('GRP-007 Add friends in New group', () => {
+    const openWithFriends = async () => {
+        knownFriends = [wireFriend('sam', 'Sam'), wireFriend('riley', 'Riley')];
+        const user = userEvent.setup();
+
+        renderModal('create');
+        await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+        await screen.findByRole('group', { name: 'friendPicker.frequent' });
+        return user;
+    };
+
+    test('GRP-007 the Add friends section follows the fields and nothing is focused on open', async () => {
+        await openWithFriends();
+
+        const section = screen.getByRole('region', {
+            name: 'modal.friends.label modal.friends.optional',
+        });
+        const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+
+        expect(
+            nameInput.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).not.toBe(0);
+        expect(within(section).getAllByRole('button', { pressed: false })).toHaveLength(2);
+        expect(document.activeElement?.tagName).not.toBe('INPUT');
+        expect(document.activeElement?.tagName).not.toBe('TEXTAREA');
+    });
+
+    test('GRP-007 picks are sent as memberIds; the toast names who is in the group, no invite step', async () => {
+        const user = await openWithFriends();
+
+        createGroup.mockResolvedValue({
+            ...group,
+            members: [{ user: group.creator, balancesByCurrency: {} }, memberOf('sam', 'Sam')],
+        });
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        expect(screen.getByText('modal.friends.joinNow')).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        await waitFor(() => {
+            expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+        });
+        expect(createGroup).toHaveBeenCalledWith({
+            name: 'Trip',
+            type: 'OTHER',
+            memberIds: ['sam'],
+        });
+        expect(toast.success).toHaveBeenCalledWith('toasts:group.createdWithFriends');
+        expect(toast.success).not.toHaveBeenCalledWith('toasts:group.created');
+        // Board 4 a: friends were added, so the group opens without the InviteSheet.
+        expect(screen.getByTestId('location').dataset.state).not.toBe(
+            JSON.stringify(NEW_GROUP_NAV_STATE),
+        );
+    });
+
+    test('GRP-007 a pick makes New group ask to discard', async () => {
+        const user = await openWithFriends();
+
+        await user.click(screen.getByRole('button', { name: 'Riley Example' }));
+        await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+
+        expect(await screen.findByRole('alertdialog')).toBeTruthy();
+    });
+
+    test('GRP-007 GRP-003 a refused friend leaves the selection, is named above the form, and one tap retries', async () => {
+        const user = await openWithFriends();
+        const bodies: unknown[] = [];
+        let refuse = true;
+
+        server.use(
+            http.post('*/groups', async ({ request }) => {
+                bodies.push(await request.json());
+                if (refuse) {
+                    refuse = false;
+                    return HttpResponse.json(
+                        { code: 'GROUP.USER_NOT_CONNECTED', details: { memberIds: ['sam'] } },
+                        { status: 400 },
+                    );
+                }
+                return HttpResponse.json({
+                    ...group,
+                    members: [
+                        { user: group.creator, balancesByCurrency: {} },
+                        memberOf('riley', 'Riley'),
+                    ],
+                });
+            }),
+        );
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'Riley Example' }));
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        const banner = await screen.findByRole('alert');
+
+        expect(banner.textContent).toContain('modal.friends.notConnectedTitle');
+        expect(banner.textContent).toContain('modal.friends.notConnectedBody');
+        // The banner is above the form; the group is not created and the form stays.
+        expect(
+            banner.compareDocumentPosition(
+                screen.getByRole('textbox', { name: 'common:fields.groupName' }),
+            ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).not.toBe(0);
+        expect(screen.getByTestId('location').textContent).toBe('/dashboard');
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(screen.queryByRole('button', { name: 'Sam Example' })).toBeNull();
+        expect(
+            screen.getByRole('button', { name: 'Riley Example' }).getAttribute('aria-pressed'),
+        ).toBe('true');
+        expect(screen.getByRole('textbox', { name: 'common:fields.groupName' })).toHaveProperty(
+            'value',
+            'Trip',
+        );
+
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        await waitFor(() => {
+            expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+        });
+        expect(bodies).toEqual([
+            { name: 'Trip', type: 'OTHER', memberIds: ['sam', 'riley'] },
+            { name: 'Trip', type: 'OTHER', memberIds: ['riley'] },
+        ]);
+    });
+
+    test('GRP-007 another create failure keeps the toast and the picks', async () => {
+        const user = await openWithFriends();
+
+        server.use(
+            // No response at all (a network error): the toast, as before #1101.
+            http.post('*/groups', () => HttpResponse.error()),
+        );
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        await waitFor(() => {
+            expect(toast.error).toHaveBeenCalled();
+        });
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
+        ).toBe('true');
+    });
+
+    const refuseOnce = (status: number, code: string, ids: readonly string[]) => {
+        const bodies: unknown[] = [];
+
+        server.use(
+            http.post('*/groups', async ({ request }) => {
+                bodies.push(await request.json());
+                return HttpResponse.json({ code, details: { memberIds: ids } }, { status });
+            }),
+        );
+        return bodies;
+    };
+
+    test('GRP-007 USER.NOT_FOUND (404) refuses like not connected: the id leaves, the banner names them', async () => {
+        const user = await openWithFriends();
+        const bodies = refuseOnce(404, 'USER.NOT_FOUND', ['sam']);
+
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        const banner = await screen.findByRole('alert');
+
+        expect(banner.textContent).toContain('modal.friends.notConnectedTitle');
+        expect(screen.queryByRole('button', { name: 'Sam Example' })).toBeNull();
+        expect(screen.getByTestId('location').textContent).toBe('/dashboard');
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(bodies).toEqual([{ name: 'Trip', type: 'OTHER', memberIds: ['sam'] }]);
+    });
+
+    test('GRP-007 refused ids that are not among the friends get the generic banner title', async () => {
+        const user = await openWithFriends();
+
+        refuseOnce(400, 'GROUP.USER_NOT_CONNECTED', ['stranger']);
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        const banner = await screen.findByRole('alert');
+
+        expect(banner.textContent).toContain('modal.friends.notConnectedTitleUnknown');
+        expect(
+            screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
+        ).toBe('true');
+    });
+
+    test('GRP-007 a pick the reloaded friends list no longer has is neither shown nor sent', async () => {
+        const user = await openWithFriends();
+
+        createGroup.mockResolvedValue(group);
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'Riley Example' }));
+
+        knownFriends = [wireFriend('riley', 'Riley')];
+        await act(() =>
+            getDefaultTestQueryClient().invalidateQueries({ queryKey: usersKeys.known() }),
+        );
+        await waitFor(() => {
+            expect(screen.queryByRole('button', { name: 'Sam Example' })).toBeNull();
+        });
+
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+        await waitFor(() => {
+            expect(createGroup).toHaveBeenCalledWith({
+                name: 'Trip',
+                type: 'OTHER',
+                memberIds: ['riley'],
+            });
+        });
+    });
 });
 
 // #1180 board c: New group as a full-screen task, then the new group with its InviteSheet.

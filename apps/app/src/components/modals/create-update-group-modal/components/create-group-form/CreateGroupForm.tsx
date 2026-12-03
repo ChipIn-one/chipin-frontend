@@ -1,13 +1,14 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Flex } from '@radix-ui/themes';
 import { ChevronDownIcon, ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
-import type { Group, GroupType } from 'entities/groups';
-import { DEFAULT_GROUP_TYPE } from 'entities/groups';
+import type { Group, GroupType, GroupUser } from 'entities/groups';
+import { DEFAULT_GROUP_TYPE, rejectedMemberIds } from 'entities/groups';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
+import { toast } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
 import {
     GroupWriteRefusedError,
@@ -15,10 +16,13 @@ import {
     useCreateGroup,
     useUploadGroupCover,
 } from 'hooks/useGroupMutations';
+import { useKnownUsers } from 'hooks/useKnownUsers';
 
+import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
 import { List, ListRow } from 'basics/list';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
+import { FriendPicker, friendShortName, joinFriendNames } from 'components/friend-picker';
 import { GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
 
 import { useGroupCoverDraft } from '../../internal';
@@ -36,8 +40,16 @@ interface Props {
     onDirtyChange: (isDirty: boolean) => void;
 }
 
+const NO_IDS: readonly string[] = [];
+
+const memberShortName = (user: GroupUser): string => user.firstName?.trim() || user.displayName;
+
 const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const { t } = useTranslation('group');
+    const friendsLabelId = useId();
+    const joinNames = (names: readonly string[]): string =>
+        joinFriendNames(names, parts => t('friendPicker.namesAnd', parts));
+    const { friends } = useKnownUsers();
     const navigate = useAppNavigate();
     const { createGroup, isPending: isCreatingGroup } = useCreateGroup();
     const { uploadGroupCover, isPending: isUploadingCover } = useUploadGroupCover();
@@ -47,6 +59,23 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     // GRP-006: none picked until the person picks one; saved as OTHER when skipped.
     const [groupType, setGroupType] = useState<GroupType>();
     const [createdGroupForRetry, setCreatedGroupForRetry] = useState<Group>();
+    // GRP-007: the friends added at creation, and the ids the server refused (GRP-003): they leave
+    // the picker and are named in the banner until the next submit.
+    const [pickedIds, setPickedIds] = useState<readonly string[]>(NO_IDS);
+    // A pick the friends list no longer has (a reload dropped them: removed, blocked) is neither
+    // shown nor sent; the next change of the selection drops it from the state too.
+    const memberIds = useMemo(() => {
+        if (!friends) {
+            return pickedIds;
+        }
+        const known = new Set(friends.map(friend => friend.user.id));
+
+        return pickedIds.every(id => known.has(id))
+            ? pickedIds
+            : pickedIds.filter(id => known.has(id));
+    }, [friends, pickedIds]);
+    const [refusedIds, setRefusedIds] = useState<readonly string[]>(NO_IDS);
+    const [refusedNames, setRefusedNames] = useState<string[]>();
     // #1180: the cover is an optional row that opens today's cover picker in place.
     const [isCoverOpen, setIsCoverOpen] = useState(false);
     const coverFieldId = useId();
@@ -65,7 +94,8 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         inputName.trim() !== '' ||
         inputDescription.trim() !== '' ||
         groupType !== undefined ||
-        selectedCoverFile !== undefined;
+        selectedCoverFile !== undefined ||
+        memberIds.length > 0;
 
     useEffect(() => {
         onDirtyChange(isDirty);
@@ -98,10 +128,38 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     };
 
     const onSaveSuccess = (savedGroup: Group) => {
+        // The members the server added with the group (its response), never a local list.
+        const addedNames = savedGroup.members
+            .filter(member => member.user.id !== savedGroup.creator.id)
+            .map(member => memberShortName(member.user));
+
         onClose();
+        if (addedNames.length > 0) {
+            // GRP-007, #1101 board 4 a: friends were added, so no InviteSheet; a toast names them.
+            toast.success(
+                t('toasts:group.createdWithFriends', {
+                    names: joinNames(addedNames),
+                    count: addedNames.length,
+                }),
+            );
+            navigate(`${ROUTES.GROUP}/${savedGroup.id}`);
+            return;
+        }
         // #1180 Q1 A: the new group opens with its InviteSheet on top, without a "Group created"
         // toast (board d).
         navigate(`${ROUTES.GROUP}/${savedGroup.id}`, { state: NEW_GROUP_NAV_STATE });
+    };
+
+    // GRP-003: the whole create was refused for these ids; the form and the other picks stay.
+    const onMembersRefused = (ids: readonly string[]) => {
+        const refused = new Set(ids);
+        const names = (friends ?? [])
+            .filter(friend => refused.has(friend.user.id))
+            .map(friendShortName);
+
+        setPickedIds(previous => previous.filter(id => !refused.has(id)));
+        setRefusedIds(previous => [...previous, ...ids.filter(id => !previous.includes(id))]);
+        setRefusedNames(names);
     };
 
     const onClickSave = () => {
@@ -111,6 +169,8 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         if (!normalizedGroupName) {
             return;
         }
+        // The refusal banner stays until the next submit.
+        setRefusedNames(undefined);
 
         const createRequest = createdGroupForRetry
             ? Promise.resolve(createdGroupForRetry)
@@ -118,13 +178,20 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                   groupName: normalizedGroupName,
                   groupDescription: normalizedDescription || undefined,
                   groupType: groupType ?? DEFAULT_GROUP_TYPE,
+                  memberIds,
               })
                   .then(group => {
                       setCreatedGroupForRetry(group);
                       return group;
                   })
                   .catch((error: unknown) => {
-                      toastGroupWriteError(error, t('toasts:group.createError'));
+                      const refused = rejectedMemberIds(error);
+
+                      if (refused) {
+                          onMembersRefused(refused);
+                      } else {
+                          toastGroupWriteError(error, t('toasts:group.createError'));
+                      }
                       console.error('Error creating group:', error);
                       return Promise.reject(error);
                   });
@@ -147,8 +214,25 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     return (
         <>
             <OverlayScroll>
-                {/* #1180 board c: the type chips, the name with its helper, the optional cover row. */}
+                {/* #1180 board c: the type chips, the name with its helper, the optional cover row;
+                    #1101 board 1 a: Add friends after them, board 3 a: a refusal banner above. */}
                 <Flex direction="column" gap="4">
+                    {refusedNames === undefined ? null : (
+                        <Banner
+                            variant="danger"
+                            long
+                            title={
+                                refusedNames.length > 0
+                                    ? t('modal.friends.notConnectedTitle', {
+                                          names: joinNames(refusedNames),
+                                      })
+                                    : t('modal.friends.notConnectedTitleUnknown')
+                            }
+                        >
+                            {t('modal.friends.notConnectedBody')}
+                        </Banner>
+                    )}
+
                     <GroupTypePicker
                         label={t('modal.type.label')}
                         value={groupType}
@@ -226,6 +310,20 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                             />
                         ) : null}
                     </div>
+
+                    <section className={styles.friends} aria-labelledby={friendsLabelId}>
+                        <p id={friendsLabelId} className={styles.friendsLabel}>
+                            {t('modal.friends.label')}{' '}
+                            <span className={styles.optional}>{t('modal.friends.optional')}</span>
+                        </p>
+                        <FriendPicker
+                            selectedIds={memberIds}
+                            onSelectedIdsChange={setPickedIds}
+                            excludedIds={refusedIds}
+                            disabled={isSaving || isGroupCreated}
+                            selectionHint={t('modal.friends.joinNow')}
+                        />
+                    </section>
                 </Flex>
             </OverlayScroll>
 

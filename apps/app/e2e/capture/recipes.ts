@@ -514,6 +514,13 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         await name.blur();
         await expect(form.getByText('Enter a group name.')).toBeVisible();
     }),
+    'modal.create-group.friends': recipe(async context => {
+        await visitSignedIn(context);
+        await clickButton(context.page, /^Create group\b/);
+        const form = dialog(context.page, 'New group');
+        // GRP-007: the Frequent grid with the friend (B), nothing picked.
+        await expect(form.getByRole('group', { name: 'Frequent' })).toBeVisible();
+    }),
     'modal.edit-group': recipe(async context => {
         await openGroupWithGroupsList(context.page, groupId(context));
         await clickButton(context.page, 'Edit group');
