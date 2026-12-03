@@ -3,6 +3,7 @@ import {
     EXPENSE_SPLIT_STATUSES,
     type ExpenseSplitMode,
 } from 'constants/chipin';
+import { isZero, type Money, sign } from 'shared/money';
 
 import type { SplitProgressState } from 'basics/split-editor';
 
@@ -81,8 +82,10 @@ interface SplitProgressParams {
     status: keyof typeof PROGRESS_STATES;
     percentStatus: keyof typeof PROGRESS_STATES;
     isReady: boolean;
-    totalAmount: number;
-    assignedAmount: number;
+    /** The exact total, not the display-rounded one. */
+    totalExactAmount: Money;
+    /** The exact assigned money, not the display-rounded one. */
+    assignedExactAmount: Money;
     shareCount: number;
 }
 
@@ -91,15 +94,15 @@ interface SplitProgressParams {
  * friend) assigns nothing: idle. Percent follows the entered percentages; Shares is valid with any
  * positive share total and a positive amount (it always splits the full amount) and "under" while
  * every share is 0; Equal and Amounts follow the assigned money. With no amount and nothing
- * assigned the line is idle.
+ * assigned the line is idle. Signs and zeros come from the exact amounts, never from rounded ones.
  */
 export const getSplitProgressState = ({
     splitMode,
     status,
     percentStatus,
     isReady,
-    totalAmount,
-    assignedAmount,
+    totalExactAmount,
+    assignedExactAmount,
     shareCount,
 }: SplitProgressParams): SplitProgressState => {
     if (!isReady) {
@@ -115,10 +118,10 @@ export const getSplitProgressState = ({
             return 'under';
         }
 
-        return totalAmount > 0 ? 'valid' : 'idle';
+        return sign(totalExactAmount) > 0 ? 'valid' : 'idle';
     }
 
-    if (totalAmount === 0 && assignedAmount === 0) {
+    if (isZero(totalExactAmount) && isZero(assignedExactAmount)) {
         return 'idle';
     }
 

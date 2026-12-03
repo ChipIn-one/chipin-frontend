@@ -3,12 +3,17 @@ import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 
+import { currencyCode, fromUnits } from 'shared/money';
+
 import { BalanceSummaryCard } from './BalanceSummaryCard';
 
 import 'i18n/index';
 
 const SETTLE_UP = 'Settle up';
 const GROUP_LINE = 'Lisbon trip: Sam owes you 30.00 USD';
+
+/** Exact money from ledger units (scale 4): 250_000n is 25. */
+const money = (units: bigint, currency = 'USD') => fromUnits(units, currencyCode(currency));
 
 const renderInTheme = (node: ReactNode) => render(<Theme>{node}</Theme>);
 
@@ -17,8 +22,8 @@ test('dashboard: label, a "+" hero with the code, its words and the neutral spli
         <BalanceSummaryCard
             aria-label="Total balance"
             label="Total balance"
-            balance={{ amount: 25, currency: 'USD' }}
-            split={{ owed: 45, owing: 20, currency: 'USD' }}
+            balance={{ amount: money(250000n), currency: 'USD' }}
+            split={{ owed: money(450000n), owing: money(200000n), currency: 'USD' }}
         />,
     );
 
@@ -39,7 +44,7 @@ test('dashboard: label, a "+" hero with the code, its words and the neutral spli
 
 test('a negative net is shown without a sign, with "you owe" words', () => {
     const { container } = renderInTheme(
-        <BalanceSummaryCard balance={{ amount: -15, currency: 'EUR' }} />,
+        <BalanceSummaryCard balance={{ amount: money(-150000n, 'EUR'), currency: 'EUR' }} />,
     );
 
     const hero = container.querySelector('[data-kind]');
@@ -52,7 +57,10 @@ test('a negative net is shown without a sign, with "you owe" words', () => {
 
 test('settled: a zero hero in the settled role with its words', () => {
     const { container } = renderInTheme(
-        <BalanceSummaryCard label="In Lisbon trip" balance={{ amount: 0, currency: 'USD' }} />,
+        <BalanceSummaryCard
+            label="In Lisbon trip"
+            balance={{ amount: money(0n), currency: 'USD' }}
+        />,
     );
 
     const hero = container.querySelector('[data-kind]');
@@ -68,7 +76,7 @@ test('DSH-023 loading: the balance header skeleton in a busy labelled group, no 
         <BalanceSummaryCard
             isLoading
             aria-label="Your balance"
-            balance={{ amount: 25, currency: 'USD' }}
+            balance={{ amount: money(250000n), currency: 'USD' }}
         />,
     );
 
@@ -101,7 +109,7 @@ test('friend: avatar and name, a caption override, per-group lines and one actio
         <BalanceSummaryCard
             label="Sam"
             labelLeading={<span data-testid="avatar" />}
-            balance={{ amount: -15, currency: 'USD' }}
+            balance={{ amount: money(-150000n), currency: 'USD' }}
             caption="you owe, across both groups"
             action={<button type="button">{SETTLE_UP}</button>}
         >
@@ -122,8 +130,8 @@ test('header: hero and caption beside the action, without the label and the spli
         <BalanceSummaryCard
             layout="header"
             label="In Lisbon trip"
-            balance={{ amount: 45, currency: 'USD' }}
-            split={{ owed: 55, owing: 10, currency: 'USD' }}
+            balance={{ amount: money(450000n), currency: 'USD' }}
+            split={{ owed: money(550000n), owing: money(100000n), currency: 'USD' }}
             action={<button type="button">{SETTLE_UP}</button>}
         />,
     );
@@ -137,10 +145,30 @@ test('header: hero and caption beside the action, without the label and the spli
 
 test('without a hero only the split is shown (a dashboard net of zero)', () => {
     const { container } = renderInTheme(
-        <BalanceSummaryCard split={{ owed: 20, owing: 20, currency: 'USD' }} />,
+        <BalanceSummaryCard
+            split={{ owed: money(200000n), owing: money(200000n), currency: 'USD' }}
+        />,
     );
 
     expect(container.querySelector('[data-kind]')).toBeNull();
     expect(screen.getByText('You are owed')).toBeTruthy();
     expect(screen.getByText('You owe')).toBeTruthy();
+});
+
+// #1191: the Money hero and split render the same text as the number path did.
+test.each([
+    { units: 123_400n, currency: 'USD', hero: '+12.34 USD' },
+    { units: 26_750n, currency: 'USD', hero: '+2.68 USD' },
+    { units: 15_000_000n, currency: 'JPY', hero: '+1,500 JPY' },
+    { units: -205_000n, currency: 'EUR', hero: '20.5 EUR' },
+    { units: 40n, currency: 'USD', hero: '< 0.01 USD' },
+])('a Money hero of $units ledger units shows "$hero"', ({ units, currency, hero }) => {
+    const { container } = renderInTheme(
+        <BalanceSummaryCard
+            balance={{ amount: money(units, currency), currency }}
+            split={{ owed: money(units, currency), owing: money(0n, currency), currency }}
+        />,
+    );
+
+    expect(container.querySelector('[data-kind]')?.textContent).toBe(hero);
 });

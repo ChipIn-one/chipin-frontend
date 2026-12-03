@@ -55,8 +55,8 @@ test('aggregates group member balances by currency and direction', () => {
     };
 
     expect(selectGroupBalances(group)).toEqual({
-        owedEntries: [{ currency: 'USD', netBalance: 42.75 }],
-        oweEntries: [{ currency: 'EUR', netBalance: -10 }],
+        owedEntries: [balance(427_500n, 'USD').net],
+        oweEntries: [balance(-100_000n, 'EUR').net],
     });
 });
 
@@ -103,8 +103,8 @@ test('keeps opposite balances in the same currency as separate debts', () => {
     };
 
     expect(selectGroupBalances(group)).toEqual({
-        owedEntries: [{ currency: 'USD', netBalance: 20 }],
-        oweEntries: [{ currency: 'USD', netBalance: -20 }],
+        owedEntries: [balance(200_000n, 'USD').net],
+        oweEntries: [balance(-200_000n, 'USD').net],
     });
 });
 
@@ -288,8 +288,8 @@ test('keeps non-zero group balances and skips float-noise zero balances', () => 
     };
 
     expect(selectGroupBalances(group)).toEqual({
-        owedEntries: [{ currency: 'USD', netBalance: 0.3 }],
-        oweEntries: [{ currency: 'EUR', netBalance: -10 }],
+        owedEntries: [balance(3_000n, 'USD').net],
+        oweEntries: [balance(-100_000n, 'EUR').net],
     });
 
     const settlementOptions = selectGroupSettlementOptions(group, 'user-1');

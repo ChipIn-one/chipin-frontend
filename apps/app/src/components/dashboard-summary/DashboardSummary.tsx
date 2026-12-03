@@ -7,6 +7,7 @@ import type { DashboardBalances } from 'entities/dashboard';
 import { useDashboardBalancesQuery } from 'entities/dashboard';
 import { userCurrency } from 'entities/users';
 import { useUserSetting } from 'hooks/useSelfUser';
+import { isZero } from 'shared/money';
 
 import { BalanceSummaryCard } from 'basics/balance-summary-card';
 import { BalanceText } from 'basics/balance-text';
@@ -46,7 +47,7 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
     }
 
     // §3: the caption is a sibling of the card, shown only with unsent operations.
-    if (netTotalInBase === 0 && !hasDetails) {
+    if (isZero(netTotalInBase) && !hasDetails) {
         return (
             <>
                 {hasExpenseHistory ? <EmptyStatePreset name="noDebts" /> : null}
@@ -56,10 +57,10 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
     }
 
     // DSH-012: opposing debts that net to zero keep the split and the details, not the total.
-    const isNetZero = netTotalInBase === 0;
+    const isNetZero = isZero(netTotalInBase);
     // No converted total at all (rates loading, or no rate for any debt): no "0 USD" split; the
     // per-currency balances are the summary, shown open.
-    const isUnconverted = owedTotalInBase === 0 && owingTotalInBase === 0;
+    const isUnconverted = isZero(owedTotalInBase) && isZero(owingTotalInBase);
     const isDetailsShown = isUnconverted || isExpanded;
 
     return (

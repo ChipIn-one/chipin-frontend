@@ -1,4 +1,4 @@
-import type { BalanceEntry, CurrenciesRates } from 'api/chipin.raw.types';
+import type { CurrenciesRates } from 'api/chipin.raw.types';
 import {
     GROUP_CARD_FILTER_BUCKETS,
     GROUP_DEBT_FILTERS,
@@ -13,11 +13,9 @@ import {
     aggregateByCurrency,
     type Balance,
     type BalancePartition,
-    legacyAmountFromMoney,
     legacyCurrencyOrDefault,
     legacyEntryFromMoney,
     legacyRateLookup,
-    legacySummarizeEntries,
     partitionBalances,
     summarizeBalances,
 } from 'entities/balance';
@@ -44,15 +42,11 @@ const netOf = (balance: Balance): Money => balance.net;
 const sumByCurrency = (balances: readonly Balance[]): Money[] =>
     aggregateByCurrency(balances, netOf).map(({ total }) => total);
 
-/** A member's balances split by `displaySign`, as legacy entries for the number-based display. */
-export const selectMemberBalancePartition = (
-    member: GroupMember,
-): BalancePartition<BalanceEntry> => {
+/** A member's exact nets split by `displaySign`. */
+export const selectMemberBalancePartition = (member: GroupMember): BalancePartition<Money> => {
     const { owed, owe, settled } = partitionBalances(memberBalances(member), netOf);
-    const toEntries = (balances: readonly Balance[]) =>
-        balances.map(balance => legacyEntryFromMoney(balance.net));
 
-    return { owed: toEntries(owed), owe: toEntries(owe), settled: toEntries(settled) };
+    return { owed: owed.map(netOf), owe: owe.map(netOf), settled: settled.map(netOf) };
 };
 
 export const selectGroupSettlementOptions = (
@@ -90,8 +84,8 @@ export const selectGroupSettlementOptions = (
 };
 
 export interface GroupBalances {
-    owedEntries: BalanceEntry[];
-    oweEntries: BalanceEntry[];
+    owedEntries: Money[];
+    oweEntries: Money[];
 }
 
 const groupMemberBalances = (group: Group): Balance[] => group.members.flatMap(memberBalances);
@@ -100,25 +94,24 @@ export const selectGroupBalances = (group: Group): GroupBalances => {
     const { owed, owe } = partitionBalances(groupMemberBalances(group), netOf);
 
     return {
-        owedEntries: sumByCurrency(owed).map(legacyEntryFromMoney),
-        oweEntries: sumByCurrency(owe).map(legacyEntryFromMoney),
+        owedEntries: sumByCurrency(owed),
+        oweEntries: sumByCurrency(owe),
     };
 };
 
-export const sortGroupBalances = (
-    balances: GroupBalances,
+/** `sortBalancesByCurrency` (number-based order only) over exact balances, which stay `Money`. */
+const sortMoneyByCurrency = (
+    balances: readonly Money[],
     rates: CurrenciesRates,
     baseCurrency: string,
-): BalanceEntry[] => {
-    const { owedEntries, oweEntries } = balances;
-
-    return sortBalancesByCurrency(
-        [...owedEntries, ...oweEntries],
+    targetCurrency: string,
+): Money[] =>
+    sortBalancesByCurrency(
+        balances.map(money => ({ ...legacyEntryFromMoney(money), money })),
         rates,
         baseCurrency,
-        baseCurrency,
-    );
-};
+        targetCurrency,
+    ).map(entry => entry.money);
 
 export const calcGroupSummary = (
     balances: GroupBalances,
@@ -127,19 +120,18 @@ export const calcGroupSummary = (
     defaultCurrency = base,
 ) => {
     const { owedEntries, oweEntries } = balances;
-    const { netTotalInBase, owedTotalInBase, owingTotalInBase } = legacySummarizeEntries(
+    const summary = summarizeBalances(
         [...owedEntries, ...oweEntries],
-        rates,
-        base,
-        defaultCurrency,
+        legacyCurrencyOrDefault(defaultCurrency),
+        legacyRateLookup(rates, base),
     );
 
     return {
-        oweEntries: sortBalancesByCurrency(oweEntries, rates, base, defaultCurrency),
-        owedEntries: sortBalancesByCurrency(owedEntries, rates, base, defaultCurrency),
-        netTotalInBase,
-        owedTotalInBase,
-        owingTotalInBase,
+        oweEntries: sortMoneyByCurrency(oweEntries, rates, base, defaultCurrency),
+        owedEntries: sortMoneyByCurrency(owedEntries, rates, base, defaultCurrency),
+        netTotalInBase: summary.net,
+        owedTotalInBase: summary.owed,
+        owingTotalInBase: summary.owing,
     };
 };
 
@@ -147,8 +139,8 @@ export interface GroupCardViewModel {
     group: Group;
     isSettled: boolean;
     activeCurrencyCount: number;
-    sourceCurrencyBalance: BalanceEntry | null;
-    netAmount: number | null;
+    sourceCurrencyBalance: Money | null;
+    netAmount: Money | null;
     netCurrency: string;
     conversionState: GroupNetConversionState;
     filterBucket: GroupCardFilterBucket;
@@ -199,8 +191,7 @@ export const selectGroupCardViewModel = (
     const activeCurrencyCount = totals.length;
     const isSettled = activeCurrencyCount === 0;
     const [singleTotal] = totals;
-    const sourceCurrencyBalance =
-        activeCurrencyCount === 1 && singleTotal ? legacyEntryFromMoney(singleTotal) : null;
+    const sourceCurrencyBalance = activeCurrencyCount === 1 && singleTotal ? singleTotal : null;
     const netCurrency = legacyCurrencyOrDefault(defaultCurrency);
     const summary = summarizeBalances(totals, netCurrency, legacyRateLookup(rates, baseCurrency));
     let conversionState: GroupNetConversionState = GROUP_NET_CONVERSION_STATES.SAME_CURRENCY;
@@ -247,7 +238,7 @@ export const selectGroupCardViewModel = (
         isSettled,
         activeCurrencyCount,
         sourceCurrencyBalance,
-        netAmount: legacyAmountFromMoney(summary.net),
+        netAmount: summary.net,
         netCurrency,
         conversionState,
         filterBucket,

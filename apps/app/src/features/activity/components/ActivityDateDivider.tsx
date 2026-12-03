@@ -2,15 +2,15 @@ import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Flex, Separator, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
-import type { BalanceEntry } from 'api/chipin.raw.types';
-import { legacyPartitionEntries } from 'entities/balance';
+import { partitionBalances } from 'entities/balance';
 import { formatActivityDateDivider } from 'helpers/time';
+import type { Money } from 'shared/money';
 
 import { BalanceText } from 'basics/balance-text';
 
 interface Props {
     createdAt: number;
-    summary: BalanceEntry[];
+    summary: Money[];
 }
 
 const ActivityDateDivider = ({ createdAt, summary }: Props) => {
@@ -32,7 +32,11 @@ const ActivityDateDivider = ({ createdAt, summary }: Props) => {
             </Box>
 
             {summary.length > 0 && (
-                <BalanceText {...legacyPartitionEntries(summary)} size="caption" align="end" />
+                <BalanceText
+                    {...partitionBalances(summary, net => net)}
+                    size="caption"
+                    align="end"
+                />
             )}
         </Flex>
     );

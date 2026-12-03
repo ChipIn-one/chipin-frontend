@@ -261,8 +261,10 @@ test('replaces the selected dashboard friend and clears progress when none is se
     const state = useExpenseModalStore.getState();
 
     expect(selectIncludedUsers(state).map(user => user.id)).toEqual([currentUser.id]);
-    expect(selectSplitSummary(state).assignedAmount).toBe(0);
-    expect(selectSplitSummary(state).totalAmount).toBe(100);
+    expect(selectSplitSummary(state).assignedAmount).toEqual(fromUnits(0n, currencyCode('USD')));
+    expect(selectSplitSummary(state).totalAmount).toEqual(
+        fromUnits(1_000_000n, currencyCode('USD')),
+    );
     expect(selectIsSubmitDisabled(state)).toBe(true);
 });
 
@@ -286,7 +288,7 @@ test('allows a group payer to be excluded from the expense participants', () => 
     const payload = selectExpensePayload(state, 1_717_200_000);
 
     expect(selectPayerId(state)).toBe(currentUser.id);
-    expect(selectSplitSummary(state).yourShareAmount).toBe(0);
+    expect(selectSplitSummary(state).yourShareAmount).toEqual(fromUnits(0n, currencyCode('USD')));
     expect(payload?.participantIds).toEqual([groupMember.id]);
 });
 

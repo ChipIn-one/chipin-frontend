@@ -3,7 +3,7 @@
 // `amount`/`shareAmount`) and rates as numbers. Until a
 // store is migrated to the generated types (`WireAmount` → `moneyFromWire`, 03-4a/03-4b and the
 // store PRs of §6), these adapters carry those numbers into `Money` and back for the
-// number-based display components.
+// number-based currency sort (`sortBalancesByCurrency`); display takes `Money`.
 //
 // Restrictions: every export is named `legacy*` and takes or returns a legacy DTO shape only; the
 // raw number → Money conversion is not exported. ESLint (`money-legacy-bridge`) forbids importing
@@ -24,10 +24,7 @@ import { toActivityEventWith } from 'entities/activity';
 import type { CurrencyCode, Money } from 'shared/money';
 import { abs, currencyCode, fromUnits, LEDGER_SCALE, MoneyWireError, sign } from 'shared/money';
 
-import type { BalancePartition } from './partition';
-import { partitionBalances } from './partition';
 import type { RateLookup } from './summary';
-import { summarizeBalances } from './summary';
 import type { Balance } from './types';
 
 type RejectReason = 'currency' | 'amount';
@@ -66,7 +63,7 @@ const SCALE = BigInt(LEDGER_SCALE);
 
 /**
  * A legacy number amount as `Money`: its shortest decimal text rounded half-up (away from zero)
- * to scale 4, the same value `normalizeApiMoneyAmount` gives today; `null` (reported) for an
+ * to scale 4 (the value the removed float `normalizeApiMoneyAmount` gave); `null` (reported) for an
  * invalid currency or a non-finite / non-number amount.
  *
  * Exactness: a wire literal of scale ≤ 4 with |v| < 1e11 has ≤ 15 significant digits, so
@@ -103,7 +100,7 @@ const moneyFromLegacyNumber = (value: unknown, currency: unknown): Money | null 
     return fromUnits(negative ? -units : units, code);
 };
 
-/** A legacy amount number for the number-based display components (`Amount`, `BalanceText`). */
+/** A legacy amount number for the number-based order of `sortBalancesByCurrency` (not display). */
 export const legacyAmountFromMoney = (money: Money): number => {
     const magnitude = abs(money).minor;
     const unit = 10n ** SCALE;
@@ -124,28 +121,6 @@ export const legacyEntryFromMoney = (money: Money): BalanceEntry => ({
     currency: money.currency,
     netBalance: legacyAmountFromMoney(money),
 });
-
-interface ValidEntry {
-    readonly entry: BalanceEntry;
-    readonly net: Money;
-}
-
-const validEntries = (entries: readonly BalanceEntry[]): ValidEntry[] =>
-    entries.flatMap(entry => {
-        const balance = legacyBalanceFromEntry(entry);
-
-        return balance ? [{ entry, net: balance.net }] : [];
-    });
-
-/** Splits legacy entries by `displaySign` of their exact balance; invalid entries are skipped. */
-export const legacyPartitionEntries = (
-    entries: readonly BalanceEntry[],
-): BalancePartition<BalanceEntry> => {
-    const { owed, owe, settled } = partitionBalances(validEntries(entries), item => item.net);
-    const toEntries = (items: readonly ValidEntry[]) => items.map(item => item.entry);
-
-    return { owed: toEntries(owed), owe: toEntries(owe), settled: toEntries(settled) };
-};
 
 // A legacy amount that cannot be read makes its event an unknown event (reported once per reason).
 const readLegacyAmount: MoneyReader<number> = (amount, currency) => {
@@ -205,29 +180,3 @@ export const legacyRatesFromDecimals = (rates: Readonly<Record<string, string>>)
             return Number.isFinite(rate) && rate > 0 ? [[currency, rate]] : [];
         }),
     );
-
-export interface LegacyBalanceTotals {
-    readonly netTotalInBase: number;
-    readonly owedTotalInBase: number;
-    readonly owingTotalInBase: number;
-}
-
-/** `summarizeBalances` over legacy entries, with the totals as legacy numbers. */
-export const legacySummarizeEntries = (
-    entries: readonly BalanceEntry[],
-    rates: CurrenciesRates,
-    baseCurrency: string,
-    targetCurrency: string,
-): LegacyBalanceTotals => {
-    const summary = summarizeBalances(
-        validEntries(entries).map(item => item.net),
-        legacyCurrencyOrDefault(targetCurrency),
-        legacyRateLookup(rates, baseCurrency),
-    );
-
-    return {
-        netTotalInBase: legacyAmountFromMoney(summary.net),
-        owedTotalInBase: legacyAmountFromMoney(summary.owed),
-        owingTotalInBase: legacyAmountFromMoney(summary.owing),
-    };
-};
