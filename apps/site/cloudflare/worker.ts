@@ -126,6 +126,11 @@ const notFoundPage = async (request: Request, url: URL, env: Env): Promise<Respo
     }
     const page = await env.ASSETS.fetch(assetRequest(request, url, url.pathname));
 
+    // A 3xx of the asset binding (html_handling, `_redirects`) must not become a 404 that keeps
+    // its Location.
+    if (page.status >= 300 && page.status < 400) {
+        return plainNotFound();
+    }
     return withHeaders(page, { status: 404 });
 };
 

@@ -83,7 +83,7 @@ await check('shell /', appOrigin, '/', { navigate: true }, (r, b) => [
     ...expectSecurity(r, appSecurity),
 ]);
 await check(
-    'deep link (navigation, asset SPA)',
+    'deep link (navigation, Worker fallback)',
     appOrigin,
     '/dashboard',
     { navigate: true },
@@ -98,9 +98,10 @@ await check('missing asset', appOrigin, '/assets/does-not-exist.js', {}, r => [
     ...expectStatus(r, 404),
     ...expectSecurity(r, appSecurity),
 ]);
-await check('missing file with extension', appOrigin, '/missing.png', {}, r =>
-    expectStatus(r, 404),
-);
+await check('missing file with extension', appOrigin, '/missing.png', {}, r => [
+    ...expectStatus(r, 404),
+    ...expectSecurity(r, appSecurity),
+]);
 await check(
     'missing asset (navigation)',
     appOrigin,
@@ -214,7 +215,8 @@ await check(
     r => expectStatus(r, 404),
 );
 
-// Browser revalidation (R1 B1): a matching If-None-Match is a 304 (or 200), never a 404.
+// Browser revalidation (R1 B1): a matching If-None-Match is a 304 (or 200), never a 404. The
+// status is recorded in the notes so the summary shows whether a 304 was seen.
 const revalidate = async (name, origin, path) => {
     const first = await fetch(`${origin}${path}`, { headers: { 'Sec-Fetch-Mode': 'navigate' } });
     const etag = first.headers.get('ETag');
@@ -226,6 +228,12 @@ const revalidate = async (name, origin, path) => {
     await check(name, origin, path, { navigate: true, headers: { 'If-None-Match': etag } }, r =>
         r.status === 304 || r.status === 200 ? [] : [`status ${r.status}, expected 304`],
     );
+    const row = results.at(-1);
+
+    if (row?.ok) {
+        row.notes =
+            row.status === 304 ? ['revalidated: 304'] : [`revalidated: ${row.status}, no 304`];
+    }
 };
 await revalidate('app deep link revalidation', appOrigin, '/groups/1');
 await revalidate('site join revalidation', siteOrigin, '/join/group/pilot-fake-token');

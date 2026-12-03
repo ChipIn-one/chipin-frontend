@@ -177,11 +177,46 @@ jobs:
             apps/site/wrangler.jsonc
             apps/site/cloudflare
           sparse-checkout-cone-mode: false
+      # The artifact comes from the secret-free build job, so it is untrusted: it is downloaded
+      # outside the checkout, must hold only app/dist and site/dist (no symlink anywhere), and only
+      # those two directories are copied in. A wrangler.json, wrangler.jsonc or
+      # .wrangler/deploy/config.json in it could otherwise reach wrangler next to the token.
       - name: Download the built files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pilot-dist
-          path: apps
+          path: ${{ runner.temp }}/pilot-dist
+      - name: Check and place the built files
+        env:
+          DIST: ${{ runner.temp }}/pilot-dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$DIST"
+          unexpected="$(find . -mindepth 1 -maxdepth 2 ! -path ./app ! -path ./site ! -path ./app/dist ! -path ./site/dist)"
+          if [[ -n "$unexpected" ]]; then
+            echo "::error::The build artifact holds entries other than app/dist and site/dist"
+            printf '%s\n' "$unexpected"
+            exit 1
+          fi
+          links="$(find . -type l)"
+          if [[ -n "$links" ]]; then
+            echo "::error::The build artifact holds symlinks"
+            printf '%s\n' "$links"
+            exit 1
+          fi
+          for app in app site; do
+            if [[ ! -d "$app/dist" || -L "$app/dist" ]]; then
+              echo "::error::The build artifact has no $app/dist directory"
+              exit 1
+            fi
+            target="$GITHUB_WORKSPACE/apps/$app/dist"
+            if [[ -e "$target" || -L "$target" ]]; then
+              echo "::error::apps/$app/dist already exists in the checkout"
+              exit 1
+            fi
+            cp -R "$app/dist" "$target"
+          done
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -205,7 +240,7 @@ jobs:
         run: |
           set -euo pipefail
           start=$(date +%s)
-          wrangler deploy --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
+          wrangler deploy --config wrangler.jsonc --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
           echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
       - name: Deploy the site Worker
         id: deploy_site
@@ -218,7 +253,7 @@ jobs:
         run: |
           set -euo pipefail
           start=$(date +%s)
-          wrangler deploy --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
+          wrangler deploy --config wrangler.jsonc --var "ALLOWED_HOSTS:${ALLOWED_HOST}"
           echo "seconds=$(( $(date +%s) - start ))" >> "$GITHUB_OUTPUT"
       - name: Timings
         env:

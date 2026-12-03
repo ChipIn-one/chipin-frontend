@@ -1,8 +1,9 @@
 # Cloudflare Workers pilot (ChipIn-one/chipin-frontend#1054, branch pilot/cf-dev-next only).
 # The static redirects of `apps/site/vercel.json`, in its order (cloudflare/worker.test.ts compares
 # them). Not here, in the Worker: the www host rule, the locale rule (a splat could produce `//host`),
-# the `/join/:kind/:token` rewrite and `/ru` -> `/ru/` (the Worker serves `/ru/` from `/ru`). `/:path/index.html` -> `/:path` (302 on Vercel) is answered by
-# html_handling `drop-trailing-slash` with a 307 to the same target.
+# the `/join/:kind/:token` rewrite and `/ru` -> `/ru/` (the Worker serves `/ru/` from `/ru`).
+# `/:path/index.html` -> `/:path` (302 on Vercel) is answered by html_handling
+# `drop-trailing-slash` with a 307 to the same target.
 /sitemap.xml /sitemap-index.xml 302
 /index.html / 302
 /compare/ /compare 301

@@ -328,3 +328,37 @@ describe('R1 fixes', () => {
         expect(response.headers.get('Location')).toBe('/ru');
     });
 });
+
+describe('R2 fixes', () => {
+    it.each([301, 302, 304, 307, 308])(
+        'answers a plain 404 without Location when the 404 page lookup returns %i',
+        async status => {
+            const assetsFetch = vi.fn(
+                async (_request: Request) =>
+                    new Response(null, { status, headers: { Location: '/elsewhere' } }),
+            );
+            const env: Env = { ASSETS: { fetch: assetsFetch }, ALLOWED_HOSTS: HOST };
+
+            const response = await handleRequest(request('/does-not-exist'), env);
+
+            expect(response.status).toBe(404);
+            expect(response.headers.get('Location')).toBeNull();
+            expect(await response.text()).toBe('Not Found');
+            expectPilotHeaders(response);
+        },
+    );
+
+    it('keeps no-referrer on the plain 404 of an unmatched /join/ path', async () => {
+        const assetsFetch = vi.fn(
+            async (_request: Request) =>
+                new Response(null, { status: 307, headers: { Location: '/join' } }),
+        );
+        const env: Env = { ASSETS: { fetch: assetsFetch }, ALLOWED_HOSTS: HOST };
+
+        const response = await handleRequest(request('/join/'), env);
+
+        expect(response.status).toBe(404);
+        expect(response.headers.get('Location')).toBeNull();
+        expectPilotHeaders(response, JOIN_REFERRER_POLICY);
+    });
+});
