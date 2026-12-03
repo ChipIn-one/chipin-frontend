@@ -22,7 +22,10 @@ import { setupMswServer } from 'test/mswServer';
 import { getDefaultTestQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
 
+import tabsCss from 'basics/tabs/Tabs.module.css?raw';
+
 import { GroupPage } from './GroupPage';
+import pageCss from './GroupPage.module.css?raw';
 
 const server = setupMswServer();
 
@@ -851,4 +854,18 @@ test('GRP-018 scrolled past the phone cover, the compact bar shows the name with
             .map(button => button.getAttribute('aria-label')),
     ).toEqual(['common:buttons.invitePeople', 'group:page.moreActions']);
     vi.unstubAllGlobals();
+});
+
+test('GRP-018 from sm the group tabs stick under the compact bar; other pages keep them at the top', () => {
+    // jsdom applies no CSS: the tabs read the page's offset with a 0 default.
+    const tabsFromSm = /@media \(min-width: 768px\) \{([\s\S]*?)\n\}/.exec(tabsCss)?.[1] ?? '';
+
+    expect(tabsFromSm).toContain('top: var(--_tabs-sticky-top, 0)');
+
+    const pageFromSm =
+        /@media \(min-width: 768px\) \{\s*\.column \{([^}]*)\}/.exec(pageCss)?.[1] ?? '';
+
+    expect(pageFromSm).toContain(
+        '--_tabs-sticky-top: calc(var(--cp-bar-height) + env(safe-area-inset-top))',
+    );
 });

@@ -1,6 +1,7 @@
 /*
- * GRP-018 from `sm` (Flow-Group-Desktop): the cover card (full column width, at least 232 high), the row of
- * members and page actions under it, and the sticky compact bar once the card has scrolled away.
+ * GRP-018 from `sm` (Flow-Group-Desktop): the cover card (full column width, at least 232 high),
+ * the row of members and page actions under it, and the sticky compact bar once the card has
+ * scrolled away (or while it holds focus).
  * Below `sm` the phone cover and its on-cover TopBar are the header instead.
  */
 /* No height of its own: the compact bar overlays the column only once the card has gone. */
@@ -27,7 +28,7 @@
     color: var(--cp-text-primary);
 }
 
-/* The card is in view: the bar keeps its box (measured for the collapse line) but is not shown. */
+/* Card in view, no focus inside: the bar keeps its box (measured for the collapse line), unseen. */
 .compactBar[data-collapsed='false'] {
     visibility: hidden;
 }

@@ -130,11 +130,16 @@ type ObserverCallback = (entries: Array<Partial<IntersectionObserverEntry>>) => 
 
 const observers: ObserverCallback[] = [];
 
-// The card scrolls up under the top of the viewport (useIsScrolledPast).
-const scrollPastCard = () => {
+// The card scrolls up under the top of the viewport (useIsScrolledPast), or back into view.
+const scrollPastCard = (isPast = true) => {
     act(() => {
         observers.forEach(callback =>
-            callback([{ isIntersecting: false, boundingClientRect: { top: -10 } as DOMRect }]),
+            callback([
+                {
+                    isIntersecting: !isPast,
+                    boundingClientRect: { top: isPast ? -10 : 200 } as DOMRect,
+                },
+            ]),
         );
     });
 };
@@ -550,4 +555,31 @@ test('GRP-018 a cover that fails to load turns the phone header, its TopBar and 
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('[class*="scrim"]')).toBeNull();
     expect(screen.queryByText('media.noImage')).toBeNull();
+});
+
+test('GRP-018 the compact bar stays shown while it holds focus when the card comes back, then hides', () => {
+    renderDesktop();
+
+    scrollPastCard();
+    const bar = screen.getByTestId('group-compact-bar');
+    const addExpense = within(bar).getByRole('button', { name: ADD_EXPENSE });
+
+    act(() => {
+        addExpense.focus();
+    });
+    scrollPastCard(false);
+
+    // Not inert or hidden under the focus: the focus stays on its button.
+    expect(bar.dataset.collapsed).toBe('true');
+    expect(bar.hasAttribute('inert')).toBe(false);
+    expect(bar.getAttribute('aria-hidden')).toBeNull();
+    expect(document.activeElement).toBe(addExpense);
+
+    act(() => {
+        addExpense.blur();
+    });
+
+    expect(bar.dataset.collapsed).toBe('false');
+    expect(bar.hasAttribute('inert')).toBe(true);
+    expect(bar.getAttribute('aria-hidden')).toBe('true');
 });

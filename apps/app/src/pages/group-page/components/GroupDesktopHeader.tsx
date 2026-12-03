@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
@@ -41,9 +41,13 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
     const { t } = useTranslation(['dashboard']);
     const cardRef = useRef<HTMLDivElement>(null);
     const barRef = useRef<HTMLDivElement>(null);
-    const isCollapsed = useIsScrolledPast(cardRef, barRef);
     // Below `sm` the phone header and its TopBar are the page's; no second bar there.
     const isMobile = useIsMobile();
+    // The bar mounts from `sm`: measured again when it does (a rotation into `sm`).
+    const isCollapsed = useIsScrolledPast(cardRef, barRef, isMobile);
+    // Focus inside the bar (or a dialog it opened) keeps it shown when the card comes back.
+    const [hasFocusWithin, setHasFocusWithin] = useState(false);
+    const isBarShown = isCollapsed || hasFocusWithin;
     const members = group.members.map(member => member.user);
     const pageActions = (
         <>
@@ -57,14 +61,20 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
             {isMobile ? null : (
                 <div className={styles.stickyBar}>
                     {/* Always mounted, so a dialog opened from it outlives the card scrolling
-                        back; hidden (and inert) until the card has gone. */}
+                        back; hidden (and inert) until the card has gone, unless it holds focus. */}
                     <div
                         ref={barRef}
+                        role="group"
+                        aria-label={group.name}
                         className={styles.compactBar}
                         data-testid="group-compact-bar"
-                        data-collapsed={isCollapsed}
-                        aria-hidden={isCollapsed ? undefined : true}
-                        inert={!isCollapsed}
+                        data-collapsed={isBarShown}
+                        aria-hidden={isBarShown ? undefined : true}
+                        inert={!isBarShown}
+                        // React focus events bubble through portals: a dialog opened from the bar
+                        // keeps it shown until the focus leaves both (blur, then focus, on a move).
+                        onFocus={() => setHasFocusWithin(true)}
+                        onBlur={() => setHasFocusWithin(false)}
                     >
                         {isDesktop ? null : <BackLink to={ROUTES.DASHBOARD} />}
                         {/* Repeats the card heading, which stays in the page. */}
