@@ -12,6 +12,7 @@ import type { ApiGroupsResponse, Group as WireGroup } from 'api/chipin.types';
 import { usersKeys } from 'entities/users';
 import { getAuthSessionVersion, invalidateAuthSession } from 'helpers/authSession';
 import { InvalidPathSegmentError } from 'shared/api/client';
+import type { components } from 'shared/api/generated/schema';
 import { apiInstance } from 'shared/api/http';
 import { PAGE_LOADED_AT } from 'shared/api/queryClient';
 import { clearUserData } from 'shared/offline/clearUserData';
@@ -46,6 +47,8 @@ import {
     groupsKeys,
     groupsListQueryOptions,
 } from './queries';
+
+type CreateGroupRequest = components['schemas']['CreateGroupRequest'];
 
 const server = setupMswServer();
 
@@ -355,6 +358,61 @@ describe('group mutations', () => {
             type: 'OTHER',
         });
         expect(createWrite).toHaveBeenNthCalledWith(2, { name: 'Trip', type: 'OTHER' });
+    });
+
+    test('GRP-007 a create sends memberIds only when friends were picked, as a CreateGroupRequest', async () => {
+        createWrite.mockResolvedValue(group);
+
+        await write.create({ groupName: 'Trip', memberIds: ['user-2', 'user-3'] });
+        await write.create({ groupName: 'Trip', memberIds: [] });
+        await write.create({ groupName: 'Trip' });
+
+        // The contract: the bodies are `CreateGroupRequest`s of the generated schema.
+        const withFriends = {
+            name: 'Trip',
+            type: 'OTHER',
+            memberIds: ['user-2', 'user-3'],
+        } satisfies CreateGroupRequest;
+        const withoutFriends = { name: 'Trip', type: 'OTHER' } satisfies CreateGroupRequest;
+
+        expect(createWrite).toHaveBeenNthCalledWith(1, withFriends);
+        expect(createWrite).toHaveBeenNthCalledWith(2, withoutFriends);
+        expect(createWrite).toHaveBeenNthCalledWith(3, withoutFriends);
+    });
+
+    test('GRP-007 GRP-003 a create refused for some members reloads the friends; another failure does not', async () => {
+        const refusal = (code: string, status: number) =>
+            server.use(
+                http.post('*/groups', () =>
+                    HttpResponse.json({ code, details: { memberIds: ['user-9'] } }, { status }),
+                ),
+            );
+
+        refusal('GROUP.USER_NOT_CONNECTED', 400);
+        await expect(write.create({ groupName: 'Trip', memberIds: ['user-9'] })).rejects.toThrow();
+        await vi.waitFor(() => {
+            expect(isKnownUsersInvalidated()).toBe(true);
+        });
+
+        // A macrotask lets a reload started by the failure land (cancel, then invalidate); the
+        // refusal below shows it is long enough, so the last check cannot pass too early.
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+        userCache.client.setQueryData(usersKeys.known(), []);
+        refusal('USER.NOT_FOUND', 404);
+        await expect(write.create({ groupName: 'Trip', memberIds: ['user-9'] })).rejects.toThrow();
+        await settle();
+        expect(isKnownUsersInvalidated()).toBe(true);
+
+        userCache.client.setQueryData(usersKeys.known(), []);
+        server.use(
+            http.post('*/groups', () =>
+                HttpResponse.json({ code: 'VALIDATION.INVALID' }, { status: 400 }),
+            ),
+        );
+        await expect(write.create({ groupName: 'Trip', memberIds: ['user-9'] })).rejects.toThrow();
+        await settle();
+        expect(isKnownUsersInvalidated()).toBe(false);
     });
 
     test('GRP-006 a create sends the picked type, and OTHER when none was picked', async () => {

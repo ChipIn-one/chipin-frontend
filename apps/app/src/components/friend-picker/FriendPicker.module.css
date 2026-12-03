@@ -1,0 +1,198 @@
+/*
+ * FriendPicker (#1101 boards 1 a-f, 3 a, 5 a; #363): the Frequent grid, 5 per row, 52 avatar, the
+ * first name on one line, an 80 tall target. Picked: an accent ring around the avatar, a check
+ * badge and the name in accent, bold (never colour alone; `aria-pressed`).
+ */
+.root {
+    /* The surface the grid sits on, cut out around the check badge: the card (Dialog, Sheet). */
+    --_ring-bg: var(--cp-surface-card);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+/* Below sm the create form is a FullScreenTask on the page surface. */
+@media (max-width: 767px) {
+    :global([data-kind='task']) .root {
+        --_ring-bg: var(--cp-surface-page);
+    }
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-2);
+    min-height: var(--cp-space-6);
+    padding-inline-start: var(--cp-space-1);
+}
+
+.sectionTitle {
+    margin: 0;
+    font: var(--cp-type-label);
+    color: var(--cp-text-secondary);
+}
+
+.countControls {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+}
+
+.count {
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--cp-space-3) var(--cp-space-1);
+}
+
+@media (min-width: 768px) {
+    .grid {
+        gap: var(--cp-space-4) var(--cp-space-2);
+    }
+}
+
+.cell {
+    appearance: none;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(var(--cp-space-1) + var(--cp-space-1) / 2);
+    min-width: 0;
+    min-height: calc(var(--cp-space-9) + var(--cp-space-4));
+    margin: 0;
+    padding: var(--cp-space-1) 0 calc(var(--cp-space-1) / 2);
+    border: 0;
+    border-radius: var(--cp-radius-control);
+    background: transparent;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-caption);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cell:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.cell:disabled,
+.cell[aria-disabled='true'] {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.avatarWrap {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    border-radius: var(--cp-radius-pill);
+}
+
+.cell[data-selected] .avatarWrap {
+    box-shadow:
+        0 0 0 2px var(--_ring-bg),
+        0 0 0 4px var(--cp-accent-solid);
+}
+
+.badge {
+    position: absolute;
+    right: calc(-1 * var(--cp-space-1));
+    bottom: calc(-1 * var(--cp-space-1));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(var(--cp-space-5) - 2px);
+    height: calc(var(--cp-space-5) - 2px);
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-accent-solid);
+    color: var(--cp-accent-on-solid);
+    box-shadow: 0 0 0 2px var(--_ring-bg);
+}
+
+.name {
+    max-width: 100%;
+    padding: 0 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cell[data-selected] .name {
+    color: var(--cp-accent-text);
+    font-weight: var(--cp-font-weight-bold);
+}
+
+.hint {
+    margin: 0;
+    padding: 0 var(--cp-space-1);
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+/* The limit live region stays in the accessibility tree; empty, it takes no room (out of flow). */
+.liveHint:empty {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+}
+
+.emptyTitle {
+    margin: 0;
+    padding: 0 var(--cp-space-1);
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.skeletonCell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-2);
+    min-height: calc(var(--cp-space-9) + var(--cp-space-4));
+    padding: var(--cp-space-1) 0 calc(var(--cp-space-1) / 2);
+}
+
+.skeletonCell .skeletonAvatar[data-shape] {
+    width: calc(var(--cp-space-8) + var(--cp-space-1));
+    height: calc(var(--cp-space-8) + var(--cp-space-1));
+}
+
+.skeletonCell .skeletonName[data-shape] {
+    width: var(--cp-space-7);
+}
+
+/* All friends sheet: the search on top, then the count and the rows. */
+.sheetSearch {
+    flex: none;
+    padding: 0 var(--cp-space-5) var(--cp-space-2);
+}
+
+.sheetBody {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+}
+
+.sheetCount {
+    display: flex;
+    justify-content: flex-end;
+}
