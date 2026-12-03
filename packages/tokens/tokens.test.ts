@@ -1730,7 +1730,10 @@ describe('6. #1034 layout, type and removed tokens', () => {
 describe('7. #763 mascot illustrations (#1059)', () => {
     const ILLUSTRATIONS_DIR = join(ASSETS_DIR, 'illustrations');
     const MAX_BYTES = 6144;
+    // #1060: the default group covers are 4:1 bands with a tighter budget.
+    const COVER_MAX_BYTES = 4096;
     const files = readdirSync(ILLUSTRATIONS_DIR).filter(file => file.endsWith('.svg'));
+    const isCover = (file: string): boolean => file.startsWith('cover-');
     const declared = mainDeclarations(TOKENS_CSS);
 
     test('the folder holds the shipped files', () => {
@@ -1743,11 +1746,27 @@ describe('7. #763 mascot illustrations (#1059)', () => {
         );
     });
 
+    test('#1060 the six default group covers, one per group type', () => {
+        expect(files.filter(isCover).sort()).toEqual([
+            'cover-couple.svg',
+            'cover-event.svg',
+            'cover-flatmates.svg',
+            'cover-other.svg',
+            'cover-teams.svg',
+            'cover-trip.svg',
+        ]);
+    });
+
     test.each(files)('%s: small, decorative, tokens only, no heavy elements', file => {
         const source = read(join(ILLUSTRATIONS_DIR, file));
-        expect(Buffer.byteLength(source, 'utf8')).toBeLessThanOrEqual(MAX_BYTES);
+        const cover = isCover(file);
+        expect(Buffer.byteLength(source, 'utf8')).toBeLessThanOrEqual(
+            cover ? COVER_MAX_BYTES : MAX_BYTES,
+        );
         expect(source).toMatch(/<svg\b[^>]*\saria-hidden="true"/);
-        expect(source).toMatch(/<svg\b[^>]*\sviewBox="0 0 240 180"/);
+        expect(source).toMatch(
+            cover ? /<svg\b[^>]*\sviewBox="0 0 480 120"/ : /<svg\b[^>]*\sviewBox="0 0 240 180"/,
+        );
         expect(source.match(/#[0-9a-f]{3,8}\b/gi) ?? []).toEqual([]);
         expect(source.match(/\b(?:rgba?|hsla?)\(/gi) ?? []).toEqual([]);
         expect(source).toMatch(/<svg\b[^>]*\sfocusable="false"/);

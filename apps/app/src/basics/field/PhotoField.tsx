@@ -33,6 +33,16 @@ interface PhotoFieldProps {
     label: ReactNode;
     /** The current photo; none: the empty box with "Add photo". */
     previewUrl?: string | null;
+    /**
+     * Decorative art for the empty box (a group type's default cover, GRP-019): it fills the box
+     * and "Add photo" sits over it on a card pill. Shown only while there is no `previewUrl`.
+     */
+    emptyArt?: ReactNode;
+    /**
+     * The id of the text that says what `emptyArt` is (the default cover caption): it joins the
+     * picker's description while the art shows; ignored without art.
+     */
+    emptyArtDescriptionId?: string;
     /** The translated alternative text of the preview. */
     previewAlt: string;
     /** The upload runs: the preview dims and the progress shows. */
@@ -71,6 +81,8 @@ const PhotoField = ({
     label,
     previewUrl,
     previewAlt,
+    emptyArt,
+    emptyArtDescriptionId,
     isUploading = false,
     progress = 0,
     error,
@@ -168,6 +180,19 @@ const PhotoField = ({
         }
     };
 
+    const addControl = (
+        <>
+            <span className={styles.cameraTile} aria-hidden>
+                <CameraIcon className={styles.cameraIcon} />
+            </span>
+            <span id={addId}>{t('field.photo.add')}</span>
+            <span id={hintId} className={styles.caption}>
+                {t('field.photo.hint', { size: MAX_FILE_SIZE_MB })}
+            </span>
+        </>
+    );
+    const hasEmptyArt = emptyArt !== undefined && emptyArt !== null && emptyArt !== false;
+
     const fileInputProps = {
         ref: inputRef,
         type: 'file',
@@ -233,26 +258,34 @@ const PhotoField = ({
                     style={ratioStyle}
                     data-invalid={hasError || undefined}
                     data-disabled={isLocked || isUnavailable || undefined}
+                    data-art={hasEmptyArt || undefined}
                 >
                     <input
                         {...fileInputProps}
                         className={styles.fileInput}
                         aria-labelledby={`${labelId} ${addId}`}
                         aria-describedby={
-                            [unavailableReasonId, hasError ? errorId : hintId]
+                            [
+                                unavailableReasonId,
+                                hasError ? errorId : hintId,
+                                hasEmptyArt ? emptyArtDescriptionId : undefined,
+                            ]
                                 .filter(Boolean)
                                 .join(' ') || undefined
                         }
                         aria-invalid={hasError || undefined}
                         aria-disabled={isUnavailable || undefined}
                     />
-                    <span className={styles.cameraTile} aria-hidden>
-                        <CameraIcon className={styles.cameraIcon} />
-                    </span>
-                    <span id={addId}>{t('field.photo.add')}</span>
-                    <span id={hintId} className={styles.caption}>
-                        {t('field.photo.hint', { size: MAX_FILE_SIZE_MB })}
-                    </span>
+                    {hasEmptyArt ? (
+                        <>
+                            <span className={styles.emptyArt} aria-hidden>
+                                {emptyArt}
+                            </span>
+                            <span className={styles.addPill}>{addControl}</span>
+                        </>
+                    ) : (
+                        addControl
+                    )}
                 </label>
             )}
 

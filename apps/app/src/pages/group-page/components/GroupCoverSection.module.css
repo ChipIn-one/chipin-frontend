@@ -19,6 +19,17 @@
     color: var(--cp-media-on);
 }
 
+/*
+ * GRP-019: over the default cover the text never starts above its art (the GroupCoverMedia art
+ * box: below the safe area, full width, 4:1, at most 120 high; a padding % is of the width), so a
+ * long name grows the header instead of lying on the mascot without a scrim.
+ */
+.root[data-tone='plain'] .content {
+    padding-top: calc(
+        env(safe-area-inset-top) + max(var(--cp-bar-height), min(25%, 120px)) + var(--cp-space-2)
+    );
+}
+
 .skeleton {
     position: absolute;
     inset: 0;

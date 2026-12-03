@@ -99,7 +99,7 @@ const GroupDesktopHeader = ({
             )}
 
             <div ref={cardRef} className={styles.card} data-tone={cover.tone}>
-                <GroupCoverMedia cover={cover} />
+                <GroupCoverMedia cover={cover} placement="card" />
                 <div className={styles.cardControls}>
                     {isDesktop ? null : <BackLink to={ROUTES.DASHBOARD} variant="on-media" />}
                     <div className={styles.cardActions}>

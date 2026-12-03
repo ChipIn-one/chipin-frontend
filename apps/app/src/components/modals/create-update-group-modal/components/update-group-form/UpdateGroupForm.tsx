@@ -13,7 +13,7 @@ import {
 
 import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
-import { defaultGroupCover, GroupTypePicker } from 'components/group-type-picker';
+import { GroupTypePicker } from 'components/group-type-picker';
 
 import { useGroupCoverDraft } from '../../internal';
 import { GroupCoverField } from '../group-cover-field';
@@ -173,8 +173,9 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
         );
     };
 
-    // The type's default cover only while the group has no uploaded cover and no file is picked.
-    const coverUrl = coverPreviewUrl ?? editedGroup.coverUrl ?? defaultGroupCover(inputType);
+    // A picked file, else the saved cover (an empty url is none); without both GRP-019 shows the
+    // edited type's default cover, display only.
+    const coverUrl = coverPreviewUrl ?? (editedGroup.coverUrl || undefined);
 
     return (
         <>
@@ -182,6 +183,7 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                 <Flex direction="column" gap="4">
                     <GroupCoverField
                         coverUrl={coverUrl}
+                        defaultCoverType={inputType}
                         isSaving={isSaving}
                         isUploadingCover={isUploadingCover}
                         uploadProgress={uploadProgress}
