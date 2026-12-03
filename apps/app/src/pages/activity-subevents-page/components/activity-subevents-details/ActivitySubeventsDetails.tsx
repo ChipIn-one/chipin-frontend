@@ -10,7 +10,6 @@ import type {
     ExpenseActivityEvent,
     SettlementActivityEvent,
 } from 'entities/activity';
-import { legacyAmountFromMoney } from 'entities/balance';
 import type { ActivitySubeventsView } from 'helpers/activityEvent';
 import { formatActivityAbsoluteDate } from 'helpers/time';
 
@@ -107,7 +106,7 @@ const ActivitySubeventsDetails = ({
 
             <Text size="6" weight="bold">
                 <Amount
-                    value={legacyAmountFromMoney(expenseEvent.metadata.amount)}
+                    money={expenseEvent.metadata.amount}
                     tokenCode={expenseEvent.metadata.amount.currency}
                     type="summary"
                 />
@@ -182,7 +181,7 @@ const ActivitySubeventsDetails = ({
                     >
                         <Text size="2">{share.displayName}</Text>
                         <Amount
-                            value={legacyAmountFromMoney(share.shareAmount)}
+                            money={share.shareAmount}
                             tokenCode={share.shareAmount.currency}
                             type="summary"
                         />
@@ -203,7 +202,7 @@ const ActivitySubeventsDetails = ({
             <Heading size="4">{t('subeventsCurrentStateTitle')}</Heading>
             <Text size="6" weight="bold">
                 <Amount
-                    value={legacyAmountFromMoney(settlementEvent.metadata.amount)}
+                    money={settlementEvent.metadata.amount}
                     tokenCode={settlementEvent.metadata.amount.currency}
                     type="summary"
                 />
@@ -261,7 +260,7 @@ const ActivitySubeventsDetails = ({
                 </Text>
                 <Text size="3" weight="bold">
                     <Amount
-                        value={legacyAmountFromMoney(expenseEvent.metadata.amount)}
+                        money={expenseEvent.metadata.amount}
                         tokenCode={expenseEvent.metadata.amount.currency}
                         type="summary"
                     />
@@ -285,15 +284,15 @@ const ActivitySubeventsDetails = ({
                     {settlementEvent?.metadata.toDisplayName}
                 </Text>
                 <Text size="3" weight="bold">
-                    <Amount
-                        value={
-                            settlementEvent
-                                ? legacyAmountFromMoney(settlementEvent.metadata.amount)
-                                : 0
-                        }
-                        tokenCode={settlementEvent?.metadata.amount.currency ?? ''}
-                        type="summary"
-                    />
+                    {settlementEvent ? (
+                        <Amount
+                            money={settlementEvent.metadata.amount}
+                            tokenCode={settlementEvent.metadata.amount.currency}
+                            type="summary"
+                        />
+                    ) : (
+                        <Amount value={0} tokenCode="" type="summary" />
+                    )}
                 </Text>
             </Flex>
             <Text size="1" color={PROP_COLOR.neutral}>
