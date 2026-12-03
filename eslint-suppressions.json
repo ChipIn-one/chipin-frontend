@@ -34,11 +34,6 @@
       "count": 1
     }
   },
-  "apps/app/src/helpers/numbers.ts": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
   "apps/app/src/i18n/index.ts": {
     "boundaries/dependencies": {
       "count": 1

@@ -6,6 +6,7 @@ import type { AppEvent } from 'api/activity.types';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { ActivityEvent } from 'entities/activity';
 import type { ActivitySubeventsView } from 'helpers/activityEvent';
+import { type Money, moneyInputText } from 'shared/money';
 import { domainExpenseEvent, domainSettlementEvent } from 'test/activityFixtures';
 
 import { ActivitySubeventsDetails } from './ActivitySubeventsDetails';
@@ -18,9 +19,9 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('basics', () => ({
-    Amount: ({ value, tokenCode }: { value: number; tokenCode: string }) => (
+    Amount: ({ value, money, tokenCode }: { value?: number; money?: Money; tokenCode: string }) => (
         <span>
-            {value} {tokenCode}
+            {money ? moneyInputText(money) : value} {tokenCode}
         </span>
     ),
     LedgerScopeBadge: ({ groupName }: { groupName?: string | null }) => (
