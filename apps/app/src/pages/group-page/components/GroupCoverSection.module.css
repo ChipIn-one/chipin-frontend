@@ -33,16 +33,11 @@
         var(--cp-space-4) var(--cp-space-4);
 }
 
-/* Up to 3 lines, then an ellipsis; a name without spaces breaks inside the word (#1022). */
+/* The whole name wraps (the header grows); a name without spaces breaks inside the word (#1022). */
 .title {
-    display: -webkit-box;
     margin: 0;
-    overflow: hidden;
     font: var(--cp-type-title-1);
     overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
 }
 
 .description {
@@ -58,8 +53,31 @@
     font: var(--cp-type-body-sm);
 }
 
+/* The members row placeholder of the loading layout, from `sm` only. */
+.skeletonRow {
+    display: none;
+}
+
 @media (max-width: 767px) {
     .root {
         border-radius: 0;
+    }
+}
+
+/*
+ * From `sm` (loading only, GRP-017): the size of the cover card (232) and the members row under it
+ * (16 + 48 control height; the page gives the 24 after it), so nothing jumps when the group arrives.
+ */
+@media (min-width: 768px) {
+    .root {
+        min-height: 232px;
+    }
+
+    .skeletonRow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: var(--cp-control-height);
+        margin-top: var(--cp-space-4);
     }
 }

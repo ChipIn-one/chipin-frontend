@@ -268,3 +268,34 @@ test('GRP-018 on-cover marks the cover tone (photo by default, plain over the gr
     );
     expect(bar()?.dataset.coverTone).toBeUndefined();
 });
+
+test('GRP-018 a hidden collapse target (an empty box, display: none) never counts as scrolled past', () => {
+    const target = createRef<HTMLDivElement>();
+
+    const { container } = render(
+        <MemoryRouter>
+            <TopBar
+                variant="on-cover"
+                title={GROUP}
+                backTo="/dashboard"
+                collapseTargetRef={target}
+            />
+            <div ref={target} />
+        </MemoryRouter>,
+    );
+
+    act(() => {
+        observers.forEach(callback =>
+            callback([
+                {
+                    isIntersecting: false,
+                    boundingClientRect: DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 }),
+                },
+            ]),
+        );
+    });
+
+    expect(
+        container.querySelector('[data-variant="on-cover"]')?.getAttribute('data-collapsed'),
+    ).toBe('false');
+});

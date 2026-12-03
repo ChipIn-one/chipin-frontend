@@ -16,7 +16,8 @@ interface Props {
 const GroupCoverMedia = ({ cover }: Props) => (
     <>
         <div className={styles.fallback} aria-hidden />
-        {cover.src ? (
+        {/* A failed photo (here or in another view of the same cover) is gone everywhere. */}
+        {cover.src && cover.tone === 'photo' ? (
             <Image
                 className={styles.image}
                 src={cover.src}

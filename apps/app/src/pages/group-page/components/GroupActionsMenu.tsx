@@ -18,6 +18,8 @@ interface Props {
     group: Group;
     /** ghost on the page surface, on-media on the cover (GRP-018). */
     variant?: IconButtonVariant;
+    /** Invite people as an item; off where an Invite button sits next to the menu (GRP-018). */
+    hasInvite?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * focus is back on its trigger, so each dialog (controlled: the item is not its trigger) returns
  * the focus to the More button when it closes.
  */
-const GroupActionsMenu = ({ group, variant = 'ghost' }: Props) => {
+const GroupActionsMenu = ({ group, variant = 'ghost', hasInvite = true }: Props) => {
     const { t } = useTranslation(['group', 'common']);
     const [isInviteOpened, setIsInviteOpened] = useState(false);
     const [isEditOpened, setIsEditOpened] = useState(false);
@@ -49,13 +51,14 @@ const GroupActionsMenu = ({ group, variant = 'ghost' }: Props) => {
         hint: isDeleteBlocked ? onlineRequired : undefined,
         onSelect: () => setIsDeleteOpened(true),
     };
+    const inviteItem: MenuItem = {
+        value: 'invite',
+        label: t('common:buttons.invitePeople'),
+        icon: <UserPlusIcon size={16} />,
+        onSelect: () => setIsInviteOpened(true),
+    };
     const items: MenuItem[] = [
-        {
-            value: 'invite',
-            label: t('common:buttons.invitePeople'),
-            icon: <UserPlusIcon size={16} />,
-            onSelect: () => setIsInviteOpened(true),
-        },
+        ...(hasInvite ? [inviteItem] : []),
         {
             value: 'edit',
             label: t('group:modal.titleEdit'),
@@ -89,11 +92,13 @@ const GroupActionsMenu = ({ group, variant = 'ghost' }: Props) => {
                     </IconButton>
                 }
             />
-            <GroupInviteSheet
-                group={group}
-                open={isInviteOpened}
-                onOpenChange={setIsInviteOpened}
-            />
+            {hasInvite ? (
+                <GroupInviteSheet
+                    group={group}
+                    open={isInviteOpened}
+                    onOpenChange={setIsInviteOpened}
+                />
+            ) : null}
             <CreateUpdateGroupModal
                 type="update"
                 group={group}

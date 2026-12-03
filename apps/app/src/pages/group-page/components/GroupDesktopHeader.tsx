@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
+import { useIsMobile } from 'hooks/common';
 
 import { AvatarStack } from 'basics/avatar';
 import { BackLink, useIsScrolledPast } from 'basics/top-bar';
@@ -41,6 +42,8 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
     const cardRef = useRef<HTMLDivElement>(null);
     const barRef = useRef<HTMLDivElement>(null);
     const isCollapsed = useIsScrolledPast(cardRef, barRef);
+    // Below `sm` the phone header and its TopBar are the page's; no second bar there.
+    const isMobile = useIsMobile();
     const members = group.members.map(member => member.user);
     const pageActions = (
         <>
@@ -51,9 +54,18 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
 
     return (
         <>
-            <div ref={barRef} className={styles.stickyBar} data-collapsed={isCollapsed}>
-                {isCollapsed ? (
-                    <div className={styles.compactBar} data-testid="group-compact-bar">
+            {isMobile ? null : (
+                <div className={styles.stickyBar}>
+                    {/* Always mounted, so a dialog opened from it outlives the card scrolling
+                        back; hidden (and inert) until the card has gone. */}
+                    <div
+                        ref={barRef}
+                        className={styles.compactBar}
+                        data-testid="group-compact-bar"
+                        data-collapsed={isCollapsed}
+                        aria-hidden={isCollapsed ? undefined : true}
+                        inert={!isCollapsed}
+                    >
                         {isDesktop ? null : <BackLink to={ROUTES.DASHBOARD} />}
                         {/* Repeats the card heading, which stays in the page. */}
                         <span className={styles.compactTitle} aria-hidden>
@@ -64,8 +76,8 @@ const GroupDesktopHeader = ({ group, cover, isOneMember = false, isDesktop = fal
                             {pageActions}
                         </Flex>
                     </div>
-                ) : null}
-            </div>
+                </div>
+            )}
 
             <div ref={cardRef} className={styles.card} data-tone={cover.tone}>
                 <GroupCoverMedia cover={cover} />

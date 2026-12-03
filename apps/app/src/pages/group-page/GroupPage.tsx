@@ -82,7 +82,7 @@ const GroupPageLayout = ({
                 <Box
                     gridColumn={isDesktop ? '1 / -1' : { initial: 'span 3', sm: '1 / span 2' }}
                     gridRow={{ sm: '1' }}
-                    className={isDesktop ? styles.desktopColumn : undefined}
+                    className={cx(styles.column, isDesktop && styles.desktopColumn)}
                 >
                     {/* Phone: the cover under its on-cover TopBar; a pushed page, so back is always
                         shown (an installed iOS PWA has no edge swipe). From `sm`: the desktop
@@ -111,7 +111,7 @@ const GroupPageLayout = ({
                     <Box
                         ref={coverRef}
                         className={group ? cx(styles.cover, styles.phoneOnly) : styles.cover}
-                        mb={{ initial: '4', sm: '6' }}
+                        mb={{ initial: '4', sm: '5' }}
                         aria-busy={isCoverLoading}
                     >
                         <GroupCoverSection group={group ?? null} cover={cover} />

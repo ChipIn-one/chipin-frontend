@@ -1,5 +1,5 @@
 /*
- * GRP-018 from `sm` (Flow-Group-Desktop): the cover card (full column width, 232 high), the row of
+ * GRP-018 from `sm` (Flow-Group-Desktop): the cover card (full column width, at least 232 high), the row of
  * members and page actions under it, and the sticky compact bar once the card has scrolled away.
  * Below `sm` the phone cover and its on-cover TopBar are the header instead.
  */
@@ -22,9 +22,14 @@
     gap: var(--cp-space-2);
     min-height: calc(var(--cp-bar-height) + env(safe-area-inset-top));
     padding-top: env(safe-area-inset-top);
-    background: var(--cp-surface-page);
+    background: var(--cp-surface-card);
     box-shadow: inset 0 -1px 0 var(--cp-border-default);
     color: var(--cp-text-primary);
+}
+
+/* The card is in view: the bar keeps its box (measured for the collapse line) but is not shown. */
+.compactBar[data-collapsed='false'] {
+    visibility: hidden;
 }
 
 .compactTitle {
@@ -83,16 +88,11 @@
     padding: var(--cp-space-2) var(--cp-space-5) var(--cp-space-5);
 }
 
-/* Up to 2 lines, then an ellipsis; a name without spaces breaks inside the word (#1022). */
+/* The whole name wraps (the card grows); a name without spaces breaks inside the word (#1022). */
 .title {
-    display: -webkit-box;
     margin: 0;
-    overflow: hidden;
     font: var(--cp-type-title-1);
     overflow-wrap: anywhere;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
 }
 
 .description {

@@ -34,10 +34,13 @@ const useIsScrolledPast = (
                     const entry = entries[entries.length - 1];
 
                     if (entry) {
+                        const { top, width, height } = entry.boundingClientRect;
+                        // A hidden target (display: none, e.g. a header of another breakpoint)
+                        // has an empty box: it never scrolled past.
+                        const isHidden = width === 0 && height === 0;
+
                         // Out of view below the fold is not "scrolled past": only above the bar.
-                        setIsScrolledPast(
-                            !entry.isIntersecting && entry.boundingClientRect.top < offset,
-                        );
+                        setIsScrolledPast(!entry.isIntersecting && !isHidden && top < offset);
                     }
                 },
                 { rootMargin: `-${offset}px 0px 0px 0px`, threshold: 0 },

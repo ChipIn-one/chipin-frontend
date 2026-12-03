@@ -7,6 +7,7 @@ import type { Group as GroupModel } from 'entities/groups';
 import { toTestGroup } from 'test/groupFixtures';
 
 import { GroupCoverSection } from './GroupCoverSection';
+import coverCss from './GroupCoverSection.module.css?raw';
 import { useGroupCover } from './useGroupCover';
 
 import styles from './GroupCoverSection.module.css';
@@ -132,7 +133,7 @@ test('GRP-017 GRP-018 a skeleton only while the group is unknown, never the imag
     expect(screen.queryByRole('button')).toBeNull();
 });
 
-test('GRP-018 a long name without spaces is not truncated: the full text wraps (clamped by CSS)', () => {
+test('GRP-018 a long name without spaces is neither truncated nor clamped: the full text wraps', () => {
     const longName = `QA${'a'.repeat(98)}`;
 
     renderCover({ ...group, name: longName });
@@ -143,6 +144,21 @@ test('GRP-018 a long name without spaces is not truncated: the full text wraps (
     expect(heading.textContent).toBe(longName);
     expect(heading.classList.contains('rt-truncate')).toBe(false);
     expect(heading.classList).toContain(styles.title);
+    // jsdom applies no CSS: the title rule wraps inside words and has no clamp or ellipsis.
+    const titleRule = /\.title \{([^}]*)\}/.exec(coverCss)?.[1] ?? '';
+
+    expect(titleRule).toContain('overflow-wrap: anywhere');
+    expect(titleRule).not.toMatch(/line-clamp|text-overflow|nowrap/);
+});
+
+test('GRP-017 GRP-018 from sm the loading skeleton has the members row of the cover card layout', () => {
+    const { container } = renderCover(null);
+
+    expect(container.querySelector(`.${styles.skeletonRow}`)).not.toBeNull();
+    // Only while loading.
+    const loaded = renderCover(group);
+
+    expect(loaded.container.querySelector(`.${styles.skeletonRow}`)).toBeNull();
 });
 
 test('GRP-018 without an uploaded cover the type default cover (#1067) is the photo; an uploaded one wins', () => {
