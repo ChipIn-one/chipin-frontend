@@ -76,6 +76,21 @@
     color: var(--cp-media-on);
 }
 
+.bar[data-variant='on-cover'][data-cover-tone='plain'] {
+    color: var(--cp-text-primary);
+}
+
+/* GRP-018: over the gradient fallback (no photo) the on-media controls sit on card discs. */
+.bar.bar[data-variant='on-cover'][data-cover-tone='plain'][data-collapsed='false']
+    [data-variant='on-media'] {
+    color: var(--cp-text-primary);
+}
+
+.bar.bar[data-variant='on-cover'][data-cover-tone='plain'][data-collapsed='false']
+    [data-variant='on-media']::before {
+    background: var(--cp-surface-card);
+}
+
 .bar[data-variant='on-cover'] > .title {
     font: var(--cp-type-title-3);
 }

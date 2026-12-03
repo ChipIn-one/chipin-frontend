@@ -72,11 +72,11 @@ const group = {
     recentActivities: { items: [], nextCursor: null },
 } satisfies Group;
 
-const renderMenu = () =>
+const renderMenu = (hasInvite?: boolean) =>
     renderWithQueryClient(
         <Theme>
             <MemoryRouter>
-                <GroupActionsMenu group={toTestGroup(group)} />
+                <GroupActionsMenu group={toTestGroup(group)} hasInvite={hasInvite} />
             </MemoryRouter>
         </Theme>,
         createTestQueryClient(),
@@ -131,4 +131,16 @@ test('DSH-021 DSH-025 Invite people opens the InviteSheet instead of sharing at 
     expect(document.activeElement?.tagName).not.toBe('INPUT');
     expect(invite.onShare).not.toHaveBeenCalled();
     expect(invite.onCopyLink).not.toHaveBeenCalled();
+});
+
+test('GRP-018 next to an Invite button the menu has no Invite people item', async () => {
+    const user = userEvent.setup();
+    renderMenu(false);
+
+    const menu = await openMenuByKeyboard(user);
+
+    expect(
+        within(menu).queryByRole('menuitem', { name: 'common:buttons.invitePeople' }),
+    ).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: 'group:modal.titleEdit' })).toBeTruthy();
 });

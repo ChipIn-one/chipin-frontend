@@ -34,6 +34,11 @@ interface TopBarProps {
     actions?: ReactNode;
     /** on-cover: the element the bar collapses after (the cover). */
     collapseTargetRef?: RefObject<HTMLElement | null>;
+    /**
+     * on-cover: photo (default) keeps the on-media controls; plain is a cover without a photo (its
+     * gradient fallback, GRP-018): primary icons on card discs until the bar collapses.
+     */
+    coverTone?: 'photo' | 'plain';
     className?: string;
 }
 
@@ -101,6 +106,7 @@ const TopBar = ({
     backTo,
     actions,
     collapseTargetRef,
+    coverTone = 'photo',
     className,
 }: TopBarProps) => {
     // large: its own title; on-cover: the caller's cover; compact never collapses (no target).
@@ -132,6 +138,7 @@ const TopBar = ({
                 className={cx(styles.bar, className)}
                 data-variant={variant}
                 data-collapsed={variant === 'compact' ? undefined : isCollapsed}
+                data-cover-tone={isOnCover ? coverTone : undefined}
             >
                 {back}
                 {barTitle}

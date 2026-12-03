@@ -1,0 +1,39 @@
+/* GRP-018: the fallback gradient, the photo over it and the scrim, each covering the header. */
+.fallback,
+.image,
+.scrim {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.fallback {
+    background: linear-gradient(
+        135deg,
+        var(--cp-avatar-placeholder-from),
+        var(--cp-avatar-placeholder-to)
+    );
+}
+
+/* Doubled to beat the `object-fit` of Image.module.css. The photo fades in once loaded. */
+.image.image {
+    object-fit: cover;
+    object-position: center;
+    opacity: 0;
+    transition: opacity var(--cp-duration-slow) var(--cp-easing-standard);
+}
+
+.image.image[data-status='loaded'] {
+    opacity: 1;
+}
+
+/* ~50% under the top bar, ~72% under the text (WCAG AA for the media-on text on any photo). */
+.scrim {
+    background: linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--cp-media-scrim) 50%, transparent) 0%,
+        color-mix(in srgb, var(--cp-media-scrim) 50%, transparent) 30%,
+        color-mix(in srgb, var(--cp-media-scrim) 72%, transparent) 60%,
+        color-mix(in srgb, var(--cp-media-scrim) 72%, transparent) 100%
+    );
+}
