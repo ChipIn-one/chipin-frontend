@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { getBalanceDirection } from 'helpers/currencies';
 import { cx } from 'helpers/cx';
+import type { Money } from 'shared/money';
 
 import { Card } from '../card';
 import { Amount } from '../numbers';
@@ -12,15 +13,15 @@ import styles from './BalanceSummaryCard.module.css';
 
 interface BalanceSummaryAmount {
     /** The viewer's net: positive is owed to the viewer. */
-    amount: number;
+    amount: Money;
     currency: string;
 }
 
 interface BalanceSummarySplit {
     /** What others owe the viewer, as a positive total. */
-    owed: number;
+    owed: Money;
     /** What the viewer owes, as a positive total (a negative one is shown without the sign). */
-    owing: number;
+    owing: Money;
     currency: string;
 }
 
@@ -95,7 +96,7 @@ const BalanceSummaryCard = ({
             <span className={cx(styles.hero, styles[direction])} data-hero="" data-kind={direction}>
                 <Amount
                     className={styles.heroAmount}
-                    value={balance.amount}
+                    money={balance.amount}
                     tokenCode={balance.currency}
                     precision={2}
                     customPrefix={direction === 'owed' ? '+' : undefined}
@@ -137,13 +138,13 @@ const BalanceSummaryCard = ({
                     <div className={styles.splitPart}>
                         <span className={styles.splitCaption}>{t('balances.youAreOwed')}</span>
                         <span className={styles.splitAmount}>
-                            <Amount value={split.owed} tokenCode={split.currency} precision={2} />
+                            <Amount money={split.owed} tokenCode={split.currency} precision={2} />
                         </span>
                     </div>
                     <div className={styles.splitPart}>
                         <span className={styles.splitCaption}>{t('balances.youOwe')}</span>
                         <span className={styles.splitAmount}>
-                            <Amount value={split.owing} tokenCode={split.currency} precision={2} />
+                            <Amount money={split.owing} tokenCode={split.currency} precision={2} />
                         </span>
                     </div>
                 </div>

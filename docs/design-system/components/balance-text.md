@@ -25,17 +25,17 @@ sign. The amounts go through [Amount](amount.md). It replaced `DebtAmount`, `Owe
 
 Source: [`basics/balance-text/BalanceText.tsx`](../../../apps/app/src/basics/balance-text/BalanceText.tsx).
 
-| Prop        | Type                                  | Default     | Description                                                  |
-| ----------- | ------------------------------------- | ----------- | ------------------------------------------------------------ |
-| `owed`      | `readonly { currency, netBalance }[]` | `[]`        | Nets owed to the viewer, one per currency                    |
-| `owe`       | `readonly { currency, netBalance }[]` | `[]`        | Nets the viewer owes, one per currency; shown without a sign |
-| `size`      | `'caption' \| 'body-sm' \| 'body'`    | `'caption'` | `--cp-type-caption`, `--cp-type-body-sm` or `--cp-type-body` |
-| `align`     | `'start' \| 'end'`                    | `'start'`   | `end` in a right-hand slot (the date divider)                |
-| `id`        | `string`                              | —           | Target of an `aria-controls` (the dashboard details)         |
-| `className` | `string`                              | —           | Layout from the caller                                       |
+| Prop        | Type                               | Default     | Description                                                  |
+| ----------- | ---------------------------------- | ----------- | ------------------------------------------------------------ |
+| `owed`      | `readonly Money[]`                 | `[]`        | Nets owed to the viewer, one per currency                    |
+| `owe`       | `readonly Money[]`                 | `[]`        | Nets the viewer owes, one per currency; shown without a sign |
+| `size`      | `'caption' \| 'body-sm' \| 'body'` | `'caption'` | `--cp-type-caption`, `--cp-type-body-sm` or `--cp-type-body` |
+| `align`     | `'start' \| 'end'`                 | `'start'`   | `end` in a right-hand slot (the date divider)                |
+| `id`        | `string`                           | —           | Target of an `aria-controls` (the dashboard details)         |
+| `className` | `string`                           | —           | Layout from the caller                                       |
 
-Pass the partition of `entities/balance` (`legacyPartitionEntries`,
-`selectMemberBalancePartition`); the component does no sign arithmetic. Amounts: `Amount
+Pass a partition from `partitionBalances` (`entities/balance`) or, for a group member,
+`selectMemberBalancePartition` (`store/groupsSelectors`); the component does no sign arithmetic. Amounts: `Amount
 type="summary" precision={2}`, tabular numbers, the code after the number.
 
 ## States

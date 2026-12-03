@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { Group } from 'entities/groups';
+import type { Money } from 'shared/money';
 
 import { Avatar } from 'basics/avatar';
 
@@ -12,7 +13,7 @@ interface GroupRowOwnProps {
     /** Secondary line, such as the member count. */
     description?: ReactNode;
     /** The viewer's net in this group; omit to show no amount. */
-    balance?: { amount: number; currency: string };
+    balance?: { amount: Money; currency: string };
     isSelected?: boolean;
 }
 

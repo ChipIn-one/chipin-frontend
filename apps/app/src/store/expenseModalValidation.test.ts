@@ -19,6 +19,13 @@ import {
     useExpenseModalStore,
 } from './expenseModalStore';
 
+/** Exact money from a non-negative decimal text (ledger scale 4): '90.25' is 902_500n. */
+const money = (text: string, currency = 'USD') => {
+    const [integer = '0', fraction = ''] = text.split('.');
+
+    return fromUnits(BigInt(integer + fraction.padEnd(4, '0')), currencyCode(currency));
+};
+
 const currentUser = {
     id: 'user-1',
     displayName: 'You',
@@ -164,7 +171,7 @@ test.each([
         store.setSplitValue(friend.id, '50');
         const state = useExpenseModalStore.getState();
 
-        expect(selectSplitSummary(state).assignedAmount).toBe(0.01);
+        expect(selectSplitSummary(state).assignedAmount).toEqual(money('0.01'));
         expect(selectExpenseSubmitFeedback(state)).toEqual({
             reason,
             current,
@@ -176,8 +183,8 @@ test.each([
 );
 
 test.each([
-    { self: '20', friend: '30', current: 50, difference: 50, reason: 'amountsUnder' },
-    { self: '80', friend: '30', current: 110, difference: 10, reason: 'amountsOver' },
+    { self: '20', friend: '30', current: '50', difference: '50', reason: 'amountsUnder' },
+    { self: '80', friend: '30', current: '110', difference: '10', reason: 'amountsOver' },
 ])(
     'EXP-064 / EXP-011 reports exact amount $reason',
     ({ self, friend: friendValue, current, difference, reason }) => {
@@ -191,17 +198,17 @@ test.each([
 
         expect(selectExpenseSubmitFeedback(state)).toEqual({
             reason,
-            current,
-            required: 100,
-            difference,
+            current: money(current),
+            required: money('100'),
+            difference: money(difference),
         });
         expectBlocked(state);
     },
 );
 
 test.each([
-    { value: '0.999', reason: 'amountsUnder', difference: 0.001 },
-    { value: '1.0011', reason: 'amountsOver', difference: 0.0011 },
+    { value: '0.999', reason: 'amountsUnder', difference: '0.001' },
+    { value: '1.0011', reason: 'amountsOver', difference: '0.0011' },
 ])(
     'EXP-064 / EXP-011 keeps the existing exact total tolerance for $reason',
     ({ value, reason, difference }) => {
@@ -215,12 +222,12 @@ test.each([
             amountShares: { [currentUser.id]: value },
         };
 
-        expect(selectExpenseSubmitFeedback(state)).toMatchObject({
+        expect(selectExpenseSubmitFeedback(state)).toEqual({
             reason,
-            current: Number(value),
-            required: 1,
+            current: money(value),
+            required: money('1'),
+            difference: money(difference),
         });
-        expect(selectExpenseSubmitFeedback(state)?.difference).toBeCloseTo(difference, 8);
         expectBlocked(state);
     },
 );
@@ -244,13 +251,55 @@ test.each([
 
         expect(selectExpenseSubmitFeedback(state)).toEqual({
             reason,
-            current: Number(value),
-            required: 1,
-            difference: 0.0009,
+            current: money(value),
+            required: money('1'),
+            difference: money('0.0009'),
         });
         expectBlocked(state);
     },
 );
+
+// #1191: shares that doubles would sum to 0.30000000000000004, and a 0.01 they would lose.
+test.each([
+    { amount: '0.31', values: ['0.1', '0.2'], reason: 'amountsUnder', current: '0.3' },
+    { amount: '0.29', values: ['0.1', '0.2'], reason: 'amountsOver', current: '0.3' },
+])(
+    '#1191 the Amounts blocker difference is exactly 0.01: $values of $amount',
+    ({ amount, values: [mine = '0', theirs = '0'], reason, current }) => {
+        initialize();
+        const store = useExpenseModalStore.getState();
+        store.setAmount(amount);
+        store.setParticipantIncluded(other.id, false);
+        store.setSplitMode(EXPENSE_SPLIT_MODES.AMOUNTS);
+        store.setSplitValue(currentUser.id, mine);
+        store.setSplitValue(friend.id, theirs);
+
+        expect(selectExpenseSubmitFeedback(useExpenseModalStore.getState())).toEqual({
+            reason,
+            current: money(current),
+            required: money(amount),
+            difference: money('0.01'),
+        });
+    },
+);
+
+test('#1191 shares of 0.1 and 0.2 cover a total of 0.3 exactly', () => {
+    initialize();
+    const store = useExpenseModalStore.getState();
+    store.setAmount('0.3');
+    store.setParticipantIncluded(other.id, false);
+    store.setSplitMode(EXPENSE_SPLIT_MODES.AMOUNTS);
+    store.setSplitValue(currentUser.id, '0.1');
+    store.setSplitValue(friend.id, '0.2');
+    const state = useExpenseModalStore.getState();
+
+    expect(selectExpenseSubmitFeedback(state)).toBeNull();
+    expect(selectSplitSummary(state)).toMatchObject({
+        status: 'exact',
+        assignedExactAmount: money('0.3'),
+        remainderAmount: money('0'),
+    });
+});
 
 test('EXP-064 / EXP-013 identifies zero total share weight', () => {
     initialize();
@@ -278,7 +327,7 @@ test.each([
         included: '70',
         excluded: '30',
         reason: 'amountsUnder',
-        current: 70,
+        current: money('70'),
     },
     {
         mode: EXPENSE_SPLIT_MODES.SHARES,
