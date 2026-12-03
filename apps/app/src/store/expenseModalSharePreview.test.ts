@@ -13,7 +13,14 @@ import { EXPENSE_SPLIT_MODES, type ExpenseSplitMode } from 'constants/chipin';
 import type { ExpenseActivityEvent, ExpenseSharingMode } from 'entities/activity';
 import { canonicalDecimal, toCreateLedgerEntryWire } from 'entities/ledger';
 import { stringifyWireJson } from 'shared/api/wireJson';
-import { currencyCode, fromUnits, type Money, toUnits, wireAmountText } from 'shared/money';
+import {
+    currencyCode,
+    fromUnits,
+    type Money,
+    moneyInputText,
+    toUnits,
+    wireAmountText,
+} from 'shared/money';
 
 import { mapActivityExpenseToModalState } from './expenseModalEditMapping';
 import {
@@ -656,6 +663,25 @@ const toDecimal = (money: Money): string => {
     return `${units / 10_000n}.${(units % 10_000n).toString().padStart(4, '0')}`;
 };
 
+const isMoney = (value: unknown): value is Money =>
+    typeof value === 'object' && value !== null && 'minor' in value && 'currency' in value;
+
+/**
+ * A value as its digits: `Money` (the display path, #1191) as its exact decimal text, a number
+ * of the frozen expectations as `String`, so the two compare digit for digit.
+ */
+const digitsOf = (value: unknown): unknown => {
+    if (isMoney(value)) {
+        return moneyInputText(value);
+    }
+
+    return typeof value === 'number' ? String(value) : value;
+};
+
+const feedbackDigits = (feedback: object | null) =>
+    feedback &&
+    Object.fromEntries(Object.entries(feedback).map(([key, value]) => [key, digitsOf(value)]));
+
 beforeEach(() => {
     useExpenseModalStore.getState().reset();
 });
@@ -668,24 +694,34 @@ test.each(CASES)('share preview: $name', item => {
     expect(selectSharePreview(state).shares.map(({ share }) => toDecimal(share))).toEqual(
         item.shares,
     );
-    expect(selectExpenseSubmitFeedback(state)).toEqual(item.feedback);
+    expect(feedbackDigits(selectExpenseSubmitFeedback(state))).toEqual(
+        feedbackDigits(item.feedback),
+    );
 });
 
-// DISPLAY: the numbers the legacy `Amount` renders. Adaptable when `Amount` moves to
-// `formatMoneyParts` (spec 03 §4.4); the frozen block above does not depend on them.
+// DISPLAY: the money `Amount` renders, compared digit for digit with the table. Adaptable when
+// `Amount` moves to `formatMoneyParts` (spec 03 §4.4); the frozen block above does not depend on
+// them.
 test.each(CASES)('share preview display: $name', item => {
     const members = setUp(item);
     const state = useExpenseModalStore.getState();
     const summary = selectSplitSummary(state);
 
-    expect(members.map(user => selectUserAmount(state, user.id))).toEqual(item.display);
+    expect(members.map(user => digitsOf(selectUserAmount(state, user.id)))).toEqual(
+        item.display.map(digitsOf),
+    );
     expect({
-        assigned: summary.assignedAmount,
-        total: summary.totalAmount,
-        yourShare: summary.yourShareAmount,
+        assigned: digitsOf(summary.assignedAmount),
+        total: digitsOf(summary.totalAmount),
+        yourShare: digitsOf(summary.yourShareAmount),
         status: summary.status,
         progress: summary.progressPercent,
-    }).toEqual(item.summary);
+    }).toEqual({
+        ...item.summary,
+        assigned: digitsOf(item.summary.assigned),
+        total: digitsOf(item.summary.total),
+        yourShare: digitsOf(item.summary.yourShare),
+    });
 });
 
 test('a valid preview distributes exactly the total', () => {

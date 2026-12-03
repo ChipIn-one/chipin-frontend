@@ -29,18 +29,18 @@ owe Y" as neutral amounts under secondary captions. A [Card](card.md). It replac
 Source:
 [`basics/balance-summary-card/BalanceSummaryCard.tsx`](../../../apps/app/src/basics/balance-summary-card/BalanceSummaryCard.tsx).
 
-| Prop           | Type                                        | Default  | Description                                                                                                     |
-| -------------- | ------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `layout`       | `'card' \| 'header'`                        | `'card'` | `header`: the phone group row, hero + caption beside `action`                                                   |
-| `label`        | `ReactNode`                                 | —        | Secondary caption above the hero ("Total balance")                                                              |
-| `labelLeading` | `ReactNode`                                 | —        | Before the label: a friend's 24 avatar                                                                          |
-| `balance`      | `{ amount: number; currency: string }`      | —        | The hero; positive is owed to the viewer. Omit: split only                                                      |
-| `caption`      | `ReactNode`                                 | by kind  | Replaces "you're owed overall" / "you owe overall" / "settled up"                                               |
-| `split`        | `{ owed: number; owing: number; currency }` | —        | The neutral split; not shown in `header`                                                                        |
-| `children`     | `ReactNode`                                 | —        | Lines under the split (per-group lines, per-currency `BalanceText`); in `header` under the hero or in its place |
-| `action`       | `ReactNode`                                 | —        | One secondary sm action (Settle up)                                                                             |
-| `isLoading`    | `boolean`                                   | `false`  | Skeletons, `aria-busy`                                                                                          |
-| `aria-label`   | `string`                                    | —        | Names the card region ("Your balance in Lisbon trip")                                                           |
+| Prop           | Type                                      | Default  | Description                                                                                                     |
+| -------------- | ----------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `layout`       | `'card' \| 'header'`                      | `'card'` | `header`: the phone group row, hero + caption beside `action`                                                   |
+| `label`        | `ReactNode`                               | —        | Secondary caption above the hero ("Total balance")                                                              |
+| `labelLeading` | `ReactNode`                               | —        | Before the label: a friend's 24 avatar                                                                          |
+| `balance`      | `{ amount: Money; currency: string }`     | —        | The hero; positive is owed to the viewer. Omit: split only                                                      |
+| `caption`      | `ReactNode`                               | by kind  | Replaces "you're owed overall" / "you owe overall" / "settled up"                                               |
+| `split`        | `{ owed: Money; owing: Money; currency }` | —        | The neutral split; not shown in `header`                                                                        |
+| `children`     | `ReactNode`                               | —        | Lines under the split (per-group lines, per-currency `BalanceText`); in `header` under the hero or in its place |
+| `action`       | `ReactNode`                               | —        | One secondary sm action (Settle up)                                                                             |
+| `isLoading`    | `boolean`                                 | `false`  | Skeletons, `aria-busy`                                                                                          |
+| `aria-label`   | `string`                                  | —        | Names the card region ("Your balance in Lisbon trip")                                                           |
 
 Hero: `Amount precision={2}`, `+` before an owed hero only, never a minus. Spacing from the board:
 padding 20 16 16, gap 4; the split 12 above a 1 px `--cp-border-default` line, 12 below, columns
