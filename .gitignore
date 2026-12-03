@@ -43,3 +43,18 @@ screen-captures/
 
 # Astro generated types and content cache (apps/site)
 .astro/
+
+# Android TWA (android/twa, #1177): signing keys and certificates never enter the repo, and a local Bubblewrap run
+# leaves its generated Gradle project and outputs untracked; only the config, script and docs are kept.
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+/android/twa/*
+!/android/twa/twa-manifest.json
+!/android/twa/build.sh
+!/android/twa/README.md
+# The pinned Bubblewrap CLI (build.sh installs it with `npm ci`); android/twa/node_modules stays ignored.
+!/android/twa/package.json
+!/android/twa/package-lock.json
