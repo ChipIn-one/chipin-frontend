@@ -475,7 +475,7 @@ test('#1009 Full is the default preset of Full, Half and Other amount; the field
     renderFriendSettleUp();
 
     const input = screen.getByRole('textbox', { name: 'friends:settleUp.paymentAmount' });
-    const presets = screen.getByRole('group', { name: 'friends:settleUp.amountPresets' });
+    const presets = screen.getByRole('radiogroup', { name: 'friends:settleUp.amountPresets' });
 
     expect(input).toHaveProperty('value', '24.57');
     expect(input.getAttribute('inputmode')).toBe('decimal');
