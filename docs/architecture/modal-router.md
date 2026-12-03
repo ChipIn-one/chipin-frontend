@@ -1,6 +1,6 @@
 # Modal Router — frontend architecture
 
-Issue: ChipIn-one/chipin-frontend#314. Integration target: `dev`.
+Issue: ChipIn-one/chipin-frontend#314.
 
 ## Ownership
 
