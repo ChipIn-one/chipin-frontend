@@ -83,7 +83,10 @@ day), `min` and `max` (inclusive; days outside are `aria-disabled`, the chips di
 `placeholder`, `hint`, `error`, `isSubmitAttempted`, `isErrorVisible`, `isDisabled`,
 `className`.
 
-`PhotoField`: `label`, `previewUrl`, `previewAlt` (translated), `isUploading`, `progress` (0-100),
+`PhotoField`: `label`, `previewUrl`, `previewAlt` (translated), `emptyArt` (decorative art that
+fills the empty box, a group type's default cover, GRP-019; "Add photo" and its hint then sit on a
+card pill at its foot, the picker keeps its name and hint; ignored while there is a `previewUrl`),
+`isUploading`, `progress` (0-100),
 `error` (an upload error from outside), `onRetry` (Try again re-runs the failed upload; without it
 Try again opens the picker), `isDisabled`, `unavailableReasonId` (offline: the actions stay focusable,
 `aria-disabled` and described by that note, and do nothing), `ratio` (default `GROUP_COVER_RATIO`,

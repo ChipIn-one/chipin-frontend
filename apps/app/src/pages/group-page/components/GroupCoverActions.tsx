@@ -16,8 +16,8 @@ interface Props {
 /**
  * GRP-018: the group actions on the cover, on the phone's on-cover TopBar and on the desktop
  * cover card: Invite people (the InviteSheet, DSH-025) and More group actions (edit, leave,
- * delete; no second Invite). On-media buttons; the cover draws them on card discs over its
- * gradient fallback.
+ * delete; no second Invite). On-media buttons; the cover draws them on card discs over the
+ * type's default cover (GRP-019).
  */
 const GroupCoverActions = ({ group }: Props) => {
     const { t } = useTranslation(['common']);

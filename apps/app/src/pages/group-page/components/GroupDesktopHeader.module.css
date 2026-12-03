@@ -57,7 +57,7 @@
     color: var(--cp-text-primary);
 }
 
-/* Over the gradient fallback (no photo) the on-media buttons sit on card discs. */
+/* Over the type's default cover (no photo, GRP-019) the on-media buttons sit on card discs. */
 .card.card[data-tone='plain'] [data-variant='on-media'] {
     color: var(--cp-text-primary);
 }

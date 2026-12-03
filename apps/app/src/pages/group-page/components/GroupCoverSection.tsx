@@ -18,7 +18,7 @@ interface Props {
  * GRP-018, below `sm`: the edge-to-edge photo header behind the on-cover TopBar (back, invite and
  * more are the bar's): at least 252 high with the top safe area, growing only with its text. The
  * group name (the page heading), the description and the member count on the scrim, or on the
- * gradient fallback without a photo. GRP-017: a skeleton only while the group is unknown; from
+ * type's default cover without a photo (GRP-019; its art below the top safe area, under the bar). GRP-017: a skeleton only while the group is unknown; from
  * `sm` it takes the size of the cover card and its members row.
  */
 const GroupCoverSection = ({ group, cover }: Props) => {
@@ -28,7 +28,7 @@ const GroupCoverSection = ({ group, cover }: Props) => {
         <>
             <div className={styles.root} data-tone={cover.tone}>
                 {group ? (
-                    <GroupCoverMedia cover={cover} />
+                    <GroupCoverMedia cover={cover} placement="header" />
                 ) : (
                     <Skeleton className={styles.skeleton} width="100%" height="100%" />
                 )}

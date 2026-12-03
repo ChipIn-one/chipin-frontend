@@ -126,8 +126,14 @@ Sizes are for a 390 px phone unless noted.
   - `illus-cast-success.svg`, `illus-duo-settle.svg`: drawn, not used yet.
 - Shipped spots (Plain background, no bars, for 120 x 90): `illus-cast-empty-spot.svg`,
   `illus-duo-error-spot.svg` (`EmptyScene` and `ErrorScene` with `plain`).
+- Shipped (#1060), the default group covers at `viewBox` 480 x 120, one per type:
+  `cover-trip.svg`, `cover-flatmates.svg`, `cover-couple.svg`, `cover-event.svg`,
+  `cover-teams.svg`, `cover-other.svg` (`DefaultGroupCover` in `components/group-type-picker`,
+  each file a lazy chunk). They render while a group has no uploaded cover (or its photo fails to
+  load): the group page header on the phone and the desktop header card, and the cover field of
+  New group (after a type is picked) and Edit group. Never in group rows, cards or avatars.
 - The app imports a file with svgr (`illus-<name>.svg?react`), the only svgr use besides the brand
-  marks and the Google icon; `tokens.test.ts` checks every file: at most 6 KB, `aria-hidden="true"`, no hex, no masks,
+  marks and the Google icon; `tokens.test.ts` checks every file: at most 6 KB (4 KB and `viewBox` 480 x 120 for a `cover-*.svg`), `aria-hidden="true"`, no hex, no masks,
   filters, text, images or `<use>`, and every `var(--cp-*)` defined in `tokens.css`.
 - Keep shapes simple: no masks, filters, text or embedded images. Then the same SVG converts
   cleanly to an Android VectorDrawable and an iOS vector asset, where each role becomes a named

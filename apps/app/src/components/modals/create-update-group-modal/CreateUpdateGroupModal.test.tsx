@@ -13,21 +13,17 @@ import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
-import { defaultGroupCover } from 'components/group-type-picker';
-
 import { CreateUpdateGroupModal } from './CreateUpdateGroupModal';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string, options?: { progress?: number }) =>
-            options?.progress === undefined ? key : `${key}:${options.progress}`,
+        t: (key: string, options?: { progress?: number; type?: string }) => {
+            if (options?.progress !== undefined) {
+                return `${key}:${options.progress}`;
+            }
+            return options?.type === undefined ? key : `${key}:${options.type}`;
+        },
     }),
-}));
-
-// The type to default cover hook (#1067): no covers yet (#1060); a test may give one.
-vi.mock('components/group-type-picker', async importOriginal => ({
-    ...(await importOriginal<typeof import('components/group-type-picker')>()),
-    defaultGroupCover: vi.fn(() => undefined),
 }));
 
 vi.mock('helpers/toast', () => ({
@@ -118,7 +114,6 @@ beforeEach(() => {
     createGroup.mockReset();
     updateGroup.mockReset();
     uploadGroupCover.mockReset();
-    vi.mocked(defaultGroupCover).mockImplementation(() => undefined);
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
     mountAsUserClient();
     server.use(
@@ -1137,7 +1132,9 @@ test('AUTH-080 defaultOpen opens New group without a trigger; the close control 
     });
 });
 
-const DEFAULT_COUPLE_COVER = 'https://app.example.com/covers/couple.webp';
+// GRP-019: the default cover in the cover field (DefaultGroupCover), its type in `data-cover-type`.
+const defaultCoverType = (): string | undefined =>
+    document.querySelector<HTMLElement>('[data-cover-type]')?.dataset.coverType;
 const TYPE_LABEL = 'modal.type.label';
 const EDIT_TYPE_LABEL = 'modal.type.editLabel';
 const TYPE_NAMES = [
@@ -1161,9 +1158,11 @@ test('GRP-006 New group shows the six type chips above the name, none picked', a
     expect(chips.map(chip => chip.textContent)).toEqual(TYPE_NAMES);
     expect(chips.every(chip => chip.getAttribute('aria-checked') === 'false')).toBe(true);
     expect(types.compareDocumentPosition(nameInput) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    // No pick: the generic name hint and no default cover asked for.
+    // No pick: the generic name hint and today's empty "Add photo" box, no default cover.
     expect(nameInput.getAttribute('placeholder')).toBe('modal.fields.namePlaceholder');
-    expect(defaultGroupCover).not.toHaveBeenCalled();
+    expect(defaultCoverType()).toBeUndefined();
+    expect(screen.queryByText(/modal\.cover\.defaultCaption/)).toBeNull();
+    expect(screen.getByLabelText(COVER_INPUT_NAME)).toBe(coverInput());
 });
 
 test('GRP-006 a group created without a type pick is sent as OTHER', async () => {
@@ -1180,7 +1179,7 @@ test('GRP-006 a group created without a type pick is sent as OTHER', async () =>
     });
 });
 
-test('GRP-006 picking a type sets the name hint and asks for its default cover; the typed name is kept', async () => {
+test('GRP-006 picking a type sets the name hint and its default cover; the typed name is kept', async () => {
     const user = userEvent.setup();
     createGroup.mockResolvedValue({ ...group, type: 'COUPLE' });
     renderModal('create');
@@ -1189,14 +1188,14 @@ test('GRP-006 picking a type sets the name hint and asks for its default cover; 
 
     await user.click(screen.getByRole('radio', { name: 'types.trip' }));
     expect(nameInput.getAttribute('placeholder')).toBe('modal.type.hints.trip');
-    expect(defaultGroupCover).toHaveBeenLastCalledWith('TRIP');
+    expect(defaultCoverType()).toBe('TRIP');
 
     await user.type(nameInput, 'Us');
     await user.click(screen.getByRole('radio', { name: 'types.couple' }));
 
     expect(nameInput).toHaveProperty('value', 'Us');
     expect(nameInput.getAttribute('placeholder')).toBe('modal.type.hints.couple');
-    expect(defaultGroupCover).toHaveBeenLastCalledWith('COUPLE');
+    expect(defaultCoverType()).toBe('COUPLE');
     expect(screen.getByRole('radio', { name: 'types.couple' }).getAttribute('aria-checked')).toBe(
         'true',
     );
@@ -1221,25 +1220,28 @@ test('GRP-006 a type pick alone makes New group ask to discard', async () => {
     expect(screen.getByRole('alertdialog', { name: 'overlays.discardTitle' })).toBeTruthy();
 });
 
-test('GRP-006 the default cover of the picked type shows until a cover file is picked', async () => {
+test('GRP-019 New group shows the picked type default cover with its caption until a cover file is picked', async () => {
     const user = userEvent.setup();
     const file = new File(['cover'], 'cover.png', { type: 'image/png' });
 
-    vi.mocked(defaultGroupCover).mockImplementation(type =>
-        type === 'COUPLE' ? DEFAULT_COUPLE_COVER : undefined,
-    );
+    createGroup.mockResolvedValue({ ...group, name: 'Us', type: 'COUPLE', coverUrl: null });
+    uploadGroupCover.mockResolvedValue({ ...group, type: 'COUPLE' });
     renderModal('create');
     await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
 
     await user.click(screen.getByRole('radio', { name: 'types.couple' }));
-    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
-    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
-        'src',
-        DEFAULT_COUPLE_COVER,
-    );
+    expect(defaultCoverType()).toBe('COUPLE');
+    expect(screen.getByText('modal.cover.defaultCaption:types.couple')).toBeTruthy();
+    // The art is decorative; the add-photo control keeps its name over it.
+    await waitFor(() => {
+        expect(document.querySelector('[data-cover-type] svg[aria-hidden="true"]')).not.toBeNull();
+    });
+    expect(screen.getByLabelText(COVER_INPUT_NAME)).toBe(coverInput());
+    expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
     // A default cover is not a picked file: nothing to remove.
     expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
 
+    // A picked file wins over the default cover, whatever type is picked after it.
     await user.upload(coverInput(), file);
     await user.click(screen.getByRole('radio', { name: 'types.trip' }));
     fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
@@ -1247,6 +1249,24 @@ test('GRP-006 the default cover of the picked type shows until a cover file is p
         'src',
         'blob:group-cover-preview',
     );
+    expect(defaultCoverType()).toBeUndefined();
+    expect(screen.queryByText(/modal\.cover\.defaultCaption/)).toBeNull();
+});
+
+test('GRP-019 New group sends no default cover: no cover url in the create request, no upload', async () => {
+    const user = userEvent.setup();
+    createGroup.mockResolvedValue({ ...group, name: 'Lisbon', type: 'TRIP', coverUrl: null });
+    renderModal('create');
+    await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+
+    await user.click(screen.getByRole('radio', { name: 'types.trip' }));
+    await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Lisbon');
+    await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+    await waitFor(() => {
+        expect(createGroup).toHaveBeenCalledWith({ name: 'Lisbon', type: 'TRIP' });
+    });
+    expect(uploadGroupCover).not.toHaveBeenCalled();
 });
 
 test('GRP-025 Edit group opens with the group type picked and sends a changed type', async () => {
@@ -1308,12 +1328,9 @@ test('GRP-025 Edit group keeps the type unsent when unchanged (an unknown server
     });
 });
 
-test('GRP-025 Edit group: an uploaded cover is kept on a type change; no cover takes the type default', async () => {
+test('GRP-019 Edit group: an uploaded cover is kept on a type change, no default cover', async () => {
     const user = userEvent.setup();
 
-    vi.mocked(defaultGroupCover).mockImplementation(type =>
-        type === 'COUPLE' ? DEFAULT_COUPLE_COVER : undefined,
-    );
     renderModal('update');
     await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
     await user.click(screen.getByRole('radio', { name: 'types.couple' }));
@@ -1323,24 +1340,33 @@ test('GRP-025 Edit group: an uploaded cover is kept on a type change; no cover t
         'src',
         group.coverUrl,
     );
+    expect(defaultCoverType()).toBeUndefined();
+    expect(screen.queryByText(/modal\.cover\.defaultCaption/)).toBeNull();
 });
 
-test('GRP-025 Edit group without an uploaded cover shows the picked type default cover', async () => {
+test('GRP-019 Edit group without an uploaded cover shows the group type default cover, then the picked one; none is sent', async () => {
     const user = userEvent.setup();
+    updateGroup.mockResolvedValue({ ...group, coverUrl: null, type: 'COUPLE' });
 
-    vi.mocked(defaultGroupCover).mockImplementation(type =>
-        type === 'COUPLE' ? DEFAULT_COUPLE_COVER : undefined,
-    );
     renderModal('update', { ...group, coverUrl: null });
     await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
     expect(screen.queryByRole('img', { name: 'modal.cover.previewLabel' })).toBeNull();
+    expect(defaultCoverType()).toBe('TRIP');
+    expect(screen.getByText('modal.cover.defaultCaption:types.trip')).toBeTruthy();
 
     await user.click(screen.getByRole('radio', { name: 'types.couple' }));
-    fireEvent.load(screen.getByAltText('modal.cover.previewLabel'));
-    expect(screen.getByRole('img', { name: 'modal.cover.previewLabel' })).toHaveProperty(
-        'src',
-        DEFAULT_COUPLE_COVER,
-    );
+    expect(defaultCoverType()).toBe('COUPLE');
+    expect(screen.getByText('modal.cover.defaultCaption:types.couple')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
+    await waitFor(() => {
+        expect(updateGroup).toHaveBeenCalledWith(group.id, {
+            name: group.name,
+            description: group.description,
+            type: 'COUPLE',
+        });
+    });
+    expect(uploadGroupCover).not.toHaveBeenCalled();
 });
 
 test('GRP-025 Edit group: a type change, then a failed cover upload; Try again closes the form with one update', async () => {

@@ -2,7 +2,7 @@
 // GRP-018 (#1112): the cover card, the row under it and the sticky compact bar.
 import { Theme } from '@radix-ui/themes';
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -374,22 +374,43 @@ test('GRP-018 the cover card: the photo under the scrim, name and description on
     ).toBeTruthy();
 });
 
-test('GRP-018 without a cover, or when it fails to load, the card keeps the gradient fallback without "No image"', () => {
+// GRP-019: the default cover's band (DefaultGroupCover), its type in `data-cover-type`.
+const defaultCoverType = (): string | undefined =>
+    card().querySelector<HTMLElement>('[data-cover-type]')?.dataset.coverType;
+
+test('GRP-018 without a cover, or when it fails to load, the card shows the type default cover without "No image"', () => {
     const { unmount } = renderDesktop();
 
     expect(card().dataset.tone).toBe('plain');
     expect(card().querySelector('img')).toBeNull();
-    expect(card().querySelector('[class*="fallback"]')).not.toBeNull();
+    expect(defaultCoverType()).toBe(toTestGroup(group).type);
     expect(screen.queryByText('media.noImage')).toBeNull();
     unmount();
 
     renderDesktop({ ...group, coverUrl: 'https://cdn.example.com/broken.webp' });
+    expect(defaultCoverType()).toBeUndefined();
     fireEvent.error(card().querySelector('img') ?? document.body);
 
     expect(card().dataset.tone).toBe('plain');
     expect(card().querySelector('img')).toBeNull();
     expect(card().querySelector('[class*="scrim"]')).toBeNull();
+    expect(defaultCoverType()).toBe(toTestGroup(group).type);
     expect(screen.queryByText('media.noImage')).toBeNull();
+});
+
+test('GRP-019 the desktop card without an uploaded cover shows the default cover of its type, OTHER without one', async () => {
+    const { unmount } = renderDesktop({ ...group, coverUrl: null, type: 'COUPLE' });
+
+    expect(card().dataset.tone).toBe('plain');
+    expect(card().querySelector('[class*="scrim"]')).toBeNull();
+    expect(defaultCoverType()).toBe('COUPLE');
+    await waitFor(() =>
+        expect(card().querySelector('[data-cover-type] svg[aria-hidden="true"]')).not.toBeNull(),
+    );
+    unmount();
+
+    renderDesktop({ ...group, coverUrl: null });
+    expect(defaultCoverType()).toBe('OTHER');
 });
 
 test('GRP-018 a long name without spaces is neither truncated nor clamped: the full text wraps', () => {
@@ -557,6 +578,8 @@ test('GRP-018 a cover that fails to load turns the phone header, its TopBar and 
     expect(container.querySelector('img')).toBeNull();
     expect(container.querySelector('[class*="scrim"]')).toBeNull();
     expect(screen.queryByText('media.noImage')).toBeNull();
+    // GRP-019: both views show the type's default cover instead.
+    expect(container.querySelectorAll('[data-cover-type]')).toHaveLength(2);
 });
 
 // useCompactBarFocus: a blur clears the bar's focus hold a frame later (a manual frame queue).

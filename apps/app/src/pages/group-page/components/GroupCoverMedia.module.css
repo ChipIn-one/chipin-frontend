@@ -1,5 +1,8 @@
-/* GRP-018: the fallback gradient, the photo over it and the scrim, each covering the header. */
-.fallback,
+/*
+ * GRP-018: the backdrop, the photo over it and the scrim, each covering the header.
+ * GRP-019: or the type's default cover, its band covering the header.
+ */
+.backdrop,
 .image,
 .scrim {
     position: absolute;
@@ -7,12 +10,37 @@
     pointer-events: none;
 }
 
-.fallback {
+/* Behind an uploaded photo while it loads. */
+.backdrop {
     background: linear-gradient(
         135deg,
         var(--cp-avatar-placeholder-from),
         var(--cp-avatar-placeholder-to)
     );
+}
+
+/* Doubled to beat the box of DefaultGroupCover.module.css: the band covers the header. */
+.defaultCover.defaultCover {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    height: auto;
+}
+
+/*
+ * The 4:1 art box at the top, full width, at most 120 high (the art keeps its ratio, centred; the
+ * band continues it). The header's starts below the top safe area, under the on-cover TopBar.
+ */
+.artHeader.artHeader,
+.artCard.artCard {
+    inset: 0 0 auto;
+    width: 100%;
+    max-height: 120px;
+    aspect-ratio: 4 / 1;
+}
+
+.artHeader.artHeader {
+    top: env(safe-area-inset-top);
 }
 
 /* Doubled to beat the `object-fit` of Image.module.css. The photo fades in once loaded. */

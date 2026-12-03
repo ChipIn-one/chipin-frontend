@@ -222,3 +222,43 @@ test('NET-006 unavailable: focusable, named and described by the reason; it does
     await user.upload(input, image('cover.png', 'image/png'));
     expect(onFileSelect).not.toHaveBeenCalled();
 });
+
+test('GRP-019 empty with art: the art fills the box under the picker, which keeps its name and hint', async () => {
+    const user = userEvent.setup();
+    const onFileSelect = vi.fn();
+    const { container, rerender } = render(
+        <PhotoField
+            label="Group cover"
+            previewAlt="Cover"
+            emptyArt={<span data-testid="cover-art" />}
+            onFileSelect={onFileSelect}
+        />,
+    );
+
+    const input = fileInput(container);
+    const art = screen.getByTestId('cover-art');
+    expect(screen.getByLabelText(`Group cover ${t('field.photo.add')}`)).toBe(input);
+    expect(input.getAttribute('aria-describedby')).toBe(
+        screen.getByText('JPEG, PNG or WebP up to 5 MB').id,
+    );
+    // Decorative, inside the picker's box.
+    expect(art.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(art.closest('label')).toBe(input.closest('label'));
+
+    const valid = image('cover.png', 'image/png');
+    await user.upload(input, valid);
+    expect(onFileSelect).toHaveBeenCalledWith(valid);
+
+    // A preview wins over the art.
+    rerender(
+        <PhotoField
+            label="Group cover"
+            previewUrl="blob:cover"
+            previewAlt="Cover"
+            emptyArt={<span data-testid="cover-art" />}
+            onFileSelect={onFileSelect}
+        />,
+    );
+    expect(screen.queryByTestId('cover-art')).toBeNull();
+    expect(screen.getByAltText('Cover')).toBeTruthy();
+});

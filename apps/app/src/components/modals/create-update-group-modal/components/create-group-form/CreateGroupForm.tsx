@@ -16,7 +16,7 @@ import {
 
 import { Button } from 'basics/buttons';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
-import { defaultGroupCover, GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
+import { GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
 
 import { useGroupCoverDraft } from '../../internal';
 import { GroupCoverField } from '../group-cover-field';
@@ -58,8 +58,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         inputDescription.trim() !== '' ||
         groupType !== undefined ||
         selectedCoverFile !== undefined;
-    // The picked type's default cover shows only while no file is picked: a picked file wins.
-    const defaultCoverUrl = groupType === undefined ? undefined : defaultGroupCover(groupType);
 
     useEffect(() => {
         onDirtyChange(isDirty);
@@ -162,7 +160,10 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                     />
 
                     <GroupCoverField
-                        coverUrl={coverPreviewUrl ?? defaultCoverUrl}
+                        coverUrl={coverPreviewUrl}
+                        // GRP-019: the picked type's default cover while no file is picked (a
+                        // picked file wins); none picked: the empty field. Never sent.
+                        defaultCoverType={groupType}
                         isSaving={isSaving}
                         isUploadingCover={isUploadingCover}
                         uploadProgress={uploadProgress}

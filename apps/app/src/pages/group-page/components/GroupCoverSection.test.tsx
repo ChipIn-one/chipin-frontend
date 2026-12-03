@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
 import type { Group as GroupModel } from 'entities/groups';
@@ -15,16 +15,6 @@ import styles from './GroupCoverSection.module.css';
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
-
-const typeCovers = vi.hoisted(() => ({ url: undefined as string | undefined }));
-
-vi.mock('components/group-type-picker', () => ({
-    defaultGroupCover: () => typeCovers.url,
-}));
-
-beforeEach(() => {
-    typeCovers.url = undefined;
-});
 
 const creator = {
     id: 'user-1',
@@ -70,6 +60,10 @@ const renderCover = (target: Group | null) =>
 const root = (container: HTMLElement): HTMLElement | null =>
     container.querySelector<HTMLElement>('[data-tone]');
 
+// GRP-019: the default cover's band (DefaultGroupCover), its type in `data-cover-type`.
+const defaultCover = (container: HTMLElement): HTMLElement | null =>
+    container.querySelector<HTMLElement>('[data-cover-type]');
+
 test('#1015 the cover holds the group heading; back, invite and more are the TopBar controls', () => {
     const { container } = renderCover(group);
 
@@ -96,30 +90,32 @@ test('GRP-018 with a cover: the decorative photo fades in under the scrim; name,
     expect(screen.getByText('dashboard:groupsCard.members')).toBeTruthy();
     expect(container.querySelector('.rt-Badge')).toBeNull();
     expect(screen.queryByText('media.noImage')).toBeNull();
+    // GRP-019: an uploaded cover wins, no default cover art.
+    expect(defaultCover(container)).toBeNull();
 
     fireEvent.load(image ?? document.body);
     expect(container.querySelector('img')?.getAttribute('data-status')).toBe('loaded');
 });
 
-test('GRP-018 without a cover: the gradient fallback, no scrim, no image and no "No image" text', () => {
+test('GRP-018 without a cover: the default cover, no scrim, no image and no "No image" text', () => {
     const { container } = renderCover({ ...group, coverUrl: null });
 
     expect(container.querySelector('img')).toBeNull();
     expect(screen.queryByText('media.noImage')).toBeNull();
-    expect(container.querySelector('[class*="fallback"]')).not.toBeNull();
+    expect(defaultCover(container)?.dataset.coverType).toBe('OTHER');
     expect(container.querySelector('[class*="scrim"]')).toBeNull();
     expect(root(container)?.dataset.tone).toBe('plain');
     expect(screen.getByRole('heading', { level: 1, name: group.name })).toBeTruthy();
 });
 
-test('GRP-018 a cover that fails to load keeps the fallback', () => {
-    const { container } = renderCover(group);
+test('GRP-018 a cover that fails to load shows the type default cover instead', () => {
+    const { container } = renderCover({ ...group, type: 'TRIP' });
 
     fireEvent.error(container.querySelector('img') ?? document.body);
 
     expect(container.querySelector('img')).toBeNull();
     expect(screen.queryByText('media.noImage')).toBeNull();
-    expect(container.querySelector('[class*="fallback"]')).not.toBeNull();
+    expect(defaultCover(container)?.dataset.coverType).toBe('TRIP');
     expect(container.querySelector('[class*="scrim"]')).toBeNull();
     expect(root(container)?.dataset.tone).toBe('plain');
 });
@@ -161,16 +157,30 @@ test('GRP-017 GRP-018 from sm the loading skeleton has the members row of the co
     expect(loaded.container.querySelector(`.${styles.skeletonRow}`)).toBeNull();
 });
 
-test('GRP-018 without an uploaded cover the type default cover (#1067) is the photo; an uploaded one wins', () => {
-    typeCovers.url = '/covers/trip.webp';
+test('GRP-019 without an uploaded cover the phone header shows the Trip default cover art, plain, no scrim', async () => {
+    const { container } = renderCover({ ...group, coverUrl: null, type: 'TRIP' });
 
-    const { container, unmount } = renderCover({ ...group, coverUrl: null });
+    expect(root(container)?.dataset.tone).toBe('plain');
+    expect(container.querySelector('[class*="scrim"]')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    // The band paints at once; the decorative art (a lazy chunk) loads over it.
+    const band = defaultCover(container);
 
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('/covers/trip.webp');
-    expect(root(container)?.dataset.tone).toBe('photo');
-    unmount();
+    expect(band?.dataset.coverType).toBe('TRIP');
+    expect(band?.style.getPropertyValue('--_band')).toBe('var(--cp-avatar-blue-surface)');
+    await waitFor(() => expect(band?.querySelector('svg[aria-hidden="true"]')).not.toBeNull());
+});
 
-    const uploaded = renderCover(group);
+test('GRP-019 an empty cover url and no type: the OTHER default cover', () => {
+    const { type: _type, ...untyped } = group;
+    const { container } = renderCover({ ...untyped, coverUrl: '' });
 
-    expect(uploaded.container.querySelector('img')?.getAttribute('src')).toBe(group.coverUrl);
+    expect(root(container)?.dataset.tone).toBe('plain');
+    expect(defaultCover(container)?.dataset.coverType).toBe('OTHER');
+});
+
+test('GRP-019 the loading skeleton shows no default cover', () => {
+    const { container } = renderCover(null);
+
+    expect(defaultCover(container)).toBeNull();
 });
