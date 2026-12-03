@@ -1,4 +1,4 @@
-import { type Balance, legacyAmountFromMoney } from 'entities/balance';
+import type { Balance } from 'entities/balance';
 import type { KnownUser } from 'entities/users';
 
 import { FriendRow } from 'components/list-rows';
@@ -14,7 +14,7 @@ interface Props {
 const FriendListItem = ({ friend, balance }: Props) => (
     <FriendRow
         user={friend.user}
-        balance={{ amount: legacyAmountFromMoney(balance.net), currency: balance.net.currency }}
+        balance={{ amount: balance.net, currency: balance.net.currency }}
         actions={<FriendActionsDropdown friend={friend} balance={balance} />}
     />
 );

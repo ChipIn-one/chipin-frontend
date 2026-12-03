@@ -22,15 +22,12 @@ test('DSH-001 converts the totals into the default currency and sorts the per-cu
             ratesOf({ USD: '1', EUR: '0.9', GBP: '0.5' }),
             'USD',
         ),
-    ).toEqual({
-        netTotalInBase: 20,
-        owedTotalInBase: 30,
-        owingTotalInBase: 10,
-        owedEntries: [
-            { currency: 'USD', netBalance: 20 },
-            { currency: 'GBP', netBalance: 5 },
-        ],
-        oweEntries: [{ currency: 'EUR', netBalance: -9 }],
+    ).toMatchObject({
+        netTotalInBase: money(200_000n, 'USD'),
+        owedTotalInBase: money(300_000n, 'USD'),
+        owingTotalInBase: money(100_000n, 'USD'),
+        owedEntries: [money(200_000n, 'USD'), money(50_000n, 'GBP')],
+        oweEntries: [money(-90_000n, 'EUR')],
     });
 });
 
@@ -41,8 +38,8 @@ test('keeps a debt below one minor unit and drops an exact zero', () => {
         'USD',
     );
 
-    expect(summary.owedEntries).toEqual([{ currency: 'CHF', netBalance: 0.004 }]);
-    expect(summary.oweEntries).toEqual([{ currency: 'USD', netBalance: -20.5 }]);
+    expect(summary.owedEntries).toEqual([money(40n, 'CHF')]);
+    expect(summary.oweEntries).toEqual([money(-205_000n, 'USD')]);
 });
 
 test('leaves out a currency without a usable rate and an invalid default currency', () => {
@@ -52,5 +49,9 @@ test('leaves out a currency without a usable rate and an invalid default currenc
             ratesOf({ EUR: 'oops' }),
             'nope',
         ),
-    ).toMatchObject({ netTotalInBase: 3, owedTotalInBase: 3, owingTotalInBase: 0 });
+    ).toMatchObject({
+        netTotalInBase: money(30_000n, 'USD'),
+        owedTotalInBase: money(30_000n, 'USD'),
+        owingTotalInBase: money(0n, 'USD'),
+    });
 });

@@ -6,7 +6,6 @@ import {
     type ExpenseSubmitBlocker,
     MIN_GROUP_EXPENSE_PARTICIPANTS,
 } from 'constants/chipin';
-import { legacyAmountFromMoney } from 'entities/balance';
 import type { ExpenseDraft, ExpenseDraftSharingMode } from 'entities/ledger';
 import { canonicalDecimal } from 'entities/ledger';
 import {
@@ -15,6 +14,7 @@ import {
     type CurrencyCode,
     currencyCode,
     fromUnits,
+    isApprox,
     isZero,
     LEDGER_SCALE,
     type MinorUnits,
@@ -31,12 +31,28 @@ import { resolveExpenseModalCurrency } from './expenseModalCurrency';
 import type { ExpenseModalState, ExpenseParticipant } from './expenseModalTypes';
 import { buildExpenseUpdateParams } from './expenseModalUpdate';
 
-export interface ExpenseSubmitFeedback {
-    reason: ExpenseSubmitBlocker;
-    current?: number;
-    required?: number;
-    difference?: number;
+type AmountsBlocker =
+    typeof EXPENSE_SUBMIT_BLOCKERS.AMOUNTS_UNDER | typeof EXPENSE_SUBMIT_BLOCKERS.AMOUNTS_OVER;
+
+/** Assigned, total and |assigned − total| as exact `Money` (the Amounts blocker, the caption). */
+export interface AmountsProgress {
+    current: Money;
+    required: Money;
+    difference: Money;
 }
+
+/**
+ * The first blocker of the submit. The Amounts blockers carry exact `Money`; the percent and
+ * shares blockers carry their entered values (not money) as numbers.
+ */
+export type ExpenseSubmitFeedback =
+    | ({ reason: AmountsBlocker } & AmountsProgress)
+    | {
+          reason: Exclude<ExpenseSubmitBlocker, AmountsBlocker>;
+          current?: number;
+          required?: number;
+          difference?: number;
+      };
 
 const putCurrentUserFirst = (users: ExpenseParticipant[], currentUserId?: string) => {
     const otherUsers: ExpenseParticipant[] = [];
@@ -160,9 +176,9 @@ const scaledToText = (value: bigint, scale: number): string => {
 
 /**
  * Not money: a percent or weight split value (an integer at `scale`) as a display number for the
- * validation feedback, one rounding from its plain decimal text (spec 03 §4.3). Money goes
- * through `legacyAmountFromMoney` (entities/balance). Never on the write path: the payload is
- * `Money` and decimal text (`selectExpensePayload`).
+ * validation feedback, one rounding from its plain decimal text (spec 03 §4.3). Money stays
+ * `Money` for `Amount`. Never on the write path: the payload is `Money` and decimal text
+ * (`selectExpensePayload`).
  */
 const splitValueToNumber = (value: bigint, scale: number): number =>
     Number(scaledToText(value, scale));
@@ -172,16 +188,53 @@ const percentTotal = (scale: number): bigint => 100n * 10n ** BigInt(scale);
 const absValue = (value: bigint): bigint => (value < 0n ? -value : value);
 
 /**
- * A number for the legacy number-based `Amount` (rendered with `precision = minorUnits`): the
- * amount rounded to the currency minor units (`roundToMinor`). A non-zero amount that rounds to
- * zero is passed exactly, so it is not shown as a settled 0: `Amount` renders it as "< 0.01 USD"
- * ("< 1 JPY"), its own too-small notation. Display only; `formatMoney`'s "< $0.01" comes when
- * `Amount` moves to `formatMoneyParts` (spec 03 §4.4).
+ * The money `Amount` renders with `precision = minorUnits`: the amount rounded to the currency
+ * minor units (`roundToMinor`). A non-zero amount that rounds to zero is passed exactly, so it is
+ * not shown as a settled 0: `Amount` renders it as "< 0.01 USD" ("< 1 JPY"), its own too-small
+ * notation. Display only; `formatMoney`'s "< $0.01" comes when `Amount` moves to
+ * `formatMoneyParts` (spec 03 §4.4).
  */
-const toDisplayNumber = (money: Money): number => {
+const toDisplayMoney = (money: Money): Money => {
     const rounded = roundToMinor(money);
 
-    return legacyAmountFromMoney(isZero(rounded) ? money : rounded);
+    return isZero(rounded) ? money : rounded;
+};
+
+const isSameMoney = (a: Money, b: Money): boolean =>
+    a.minor === b.minor && a.currency === b.currency && isApprox(a) === isApprox(b);
+
+/**
+ * `next`, or `previous` when it is the same amount: the display selectors run in `useShallow`,
+ * which compares by reference, so an unchanged amount keeps its object from the previous split and
+ * its component does not rerender (a number did this by value). The only memory is the previous
+ * split (`cachedSplit`), replaced on every new state.
+ */
+const reuseMoney = (previous: Money | undefined, next: Money): Money =>
+    previous && isSameMoney(previous, next) ? previous : next;
+
+/**
+ * Assigned, total and their difference, exact (shown with `precision={4}`): the one source of the
+ * Amounts blocker message and the SplitEditor caption, so both show the same value. Equal values
+ * keep the objects of `previous`.
+ */
+const getAmountsProgress = (
+    previous: AmountsProgress | undefined,
+    assigned: Money,
+    total: Money,
+): AmountsProgress => ({
+    current: reuseMoney(previous?.current, assigned),
+    required: reuseMoney(previous?.required, total),
+    difference: reuseMoney(previous?.difference, abs(sub(assigned, total))),
+});
+
+/**
+ * Not money: the progress bar ratio assigned / total in percent, the same double as the legacy
+ * amounts gave (`units / 10⁴` is the correctly rounded decimal amount below 2^53 units).
+ */
+const progressPercentOf = (assigned: Money, total: Money): number => {
+    const unit = 10 ** LEDGER_SCALE;
+
+    return (Number(toUnits(assigned)) / unit / (Number(toUnits(total)) / unit)) * 100;
 };
 
 /** The expense currency; before one is chosen, 'XXX' (shares do not depend on it, only rounding). */
@@ -193,7 +246,7 @@ export const selectCurrencyCode = (state: ExpenseModalState): CurrencyCode => {
     }
 };
 
-/** `precision` for the legacy `Amount` that renders preview numbers: the currency minor units. */
+/** `precision` for the `Amount` that renders preview money: the currency minor units. */
 export const selectAmountPrecision = (state: ExpenseModalState): MinorUnits =>
     minorUnits(selectCurrencyCode(state));
 
@@ -370,7 +423,19 @@ const isSplitValid = (state: ExpenseModalState, total: Money, values: SplitValue
     }
 };
 
-const calculateSplit = (state: ExpenseModalState) => {
+/** The display `Money` of a split: rounded amounts for `Amount`, exact Amounts progress. */
+interface SplitDisplay {
+    readonly zero: Money;
+    readonly assigned: Money;
+    readonly total: Money;
+    readonly yourShare: Money;
+    readonly shares: ReadonlyMap<string, Money>;
+    readonly amountsProgress: AmountsProgress;
+    readonly enteredAmountsProgress: AmountsProgress;
+}
+
+/** The split of `state`; `previous` is the display of the previous split, for reference reuse. */
+const calculateSplit = (state: ExpenseModalState, previous: SplitDisplay | undefined) => {
     const users = selectUsers(state);
     const includedUsers: ExpenseParticipant[] = [];
     const total = getTotalMoney(state);
@@ -408,20 +473,39 @@ const calculateSplit = (state: ExpenseModalState) => {
         : zero;
     const yourShare =
         isDirectExpenseReady && currentUserId ? (shares.get(currentUserId) ?? zero) : zero;
-    const totalAmount = legacyAmountFromMoney(total);
+    // Display `Money` is made once per split (the split is cached per state) and reuses the equal
+    // objects of the previous split, so selectors that return it keep the same references and
+    // `useShallow` sees no change.
+    const display: SplitDisplay = {
+        zero: reuseMoney(previous?.zero, zero),
+        assigned: reuseMoney(previous?.assigned, toDisplayMoney(assigned)),
+        total: reuseMoney(previous?.total, toDisplayMoney(total)),
+        yourShare: reuseMoney(previous?.yourShare, toDisplayMoney(yourShare)),
+        shares: new Map(
+            Array.from(shares, ([userId, share]) => [
+                userId,
+                reuseMoney(previous?.shares.get(userId), toDisplayMoney(share)),
+            ]),
+        ),
+        amountsProgress: getAmountsProgress(previous?.amountsProgress, assigned, total),
+        enteredAmountsProgress: getAmountsProgress(
+            previous?.enteredAmountsProgress,
+            fromUnits(values.total, total.currency),
+            total,
+        ),
+    };
 
     return {
         includedUsers,
         total,
-        totalAmount,
+        display,
         assigned,
         shares,
         yourShare,
         values,
         status: getSplitStatus(assigned, total),
         isReady: isDirectExpenseReady,
-        progressPercent:
-            sign(total) > 0 ? (legacyAmountFromMoney(assigned) / totalAmount) * 100 : 0,
+        progressPercent: sign(total) > 0 ? progressPercentOf(assigned, total) : 0,
         isValid: isSplitValid(state, total, values),
         includedUserIds,
         directFriend,
@@ -440,7 +524,7 @@ const getSplit = (state: ExpenseModalState) => {
     }
 
     cachedSplitState = state;
-    cachedSplit = calculateSplit(state);
+    cachedSplit = calculateSplit(state, cachedSplit?.display);
 
     return cachedSplit;
 };
@@ -456,11 +540,10 @@ export const selectAllUsersSelected = (state: ExpenseModalState) => {
     return users.length > 0 && users.every(user => state.includedParticipantIds[user.id] !== false);
 };
 
-export const selectUserAmount = (state: ExpenseModalState, userId: string) => {
-    const split = getSplit(state);
-    const share = split.shares.get(userId);
+export const selectUserAmount = (state: ExpenseModalState, userId: string): Money => {
+    const { display } = getSplit(state);
 
-    return share ? toDisplayNumber(share) : 0;
+    return display.shares.get(userId) ?? display.zero;
 };
 
 /** One previewed share, in the order of the request body's `participantIds`. */
@@ -694,14 +777,14 @@ export const selectExpenseSubmitFeedback = (
         }
 
         if (state.splitMode === EXPENSE_SPLIT_MODES.AMOUNTS) {
-            const assigned = fromUnits(total, split.total.currency);
+            const progress = split.display.enteredAmountsProgress;
 
             return {
                 reason:
-                    compare(assigned, split.total) < 0
+                    compare(progress.current, progress.required) < 0
                         ? EXPENSE_SUBMIT_BLOCKERS.AMOUNTS_UNDER
                         : EXPENSE_SUBMIT_BLOCKERS.AMOUNTS_OVER,
-                ...getAmountsProgress(assigned, split.total),
+                ...progress,
             };
         }
 
@@ -795,16 +878,6 @@ export const selectExpensePayload = (
     };
 };
 
-/**
- * Assigned, total and their difference as exact legacy numbers (shown with `precision={4}`): the one
- * source of the Amounts blocker message and the SplitEditor caption, so both show the same value.
- */
-const getAmountsProgress = (assigned: Money, total: Money) => ({
-    current: legacyAmountFromMoney(assigned),
-    required: legacyAmountFromMoney(total),
-    difference: legacyAmountFromMoney(abs(sub(assigned, total))),
-});
-
 const getValueStatus = (value: bigint, required: bigint): ExpenseSplitStatus => {
     if (value === required) {
         return EXPENSE_SPLIT_STATUSES.EXACT;
@@ -824,18 +897,18 @@ export const selectSplitSummary = (state: ExpenseModalState) => {
     const split = getSplit(state);
     const { scale, total } = split.values;
     const requiredPercent = percentTotal(scale);
-    const amountsProgress = getAmountsProgress(split.assigned, split.total);
+    const { display } = split;
 
     return {
-        assignedAmount: toDisplayNumber(split.assigned),
-        totalAmount: toDisplayNumber(split.total),
-        assignedExactAmount: amountsProgress.current,
-        totalExactAmount: amountsProgress.required,
-        remainderAmount: amountsProgress.difference,
+        assignedAmount: display.assigned,
+        totalAmount: display.total,
+        assignedExactAmount: display.amountsProgress.current,
+        totalExactAmount: display.amountsProgress.required,
+        remainderAmount: display.amountsProgress.difference,
         status: split.status,
         isReady: split.isReady,
         progressPercent: split.progressPercent,
-        yourShareAmount: toDisplayNumber(split.yourShare),
+        yourShareAmount: display.yourShare,
         percentStatus: getValueStatus(total, requiredPercent),
         percentCurrent: splitValueToNumber(total, scale),
         percentDifference: splitValueToNumber(absValue(total - requiredPercent), scale),

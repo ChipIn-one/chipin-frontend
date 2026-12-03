@@ -2,16 +2,14 @@ import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cx } from 'helpers/cx';
+import type { Money } from 'shared/money';
 
 import { Amount } from '../numbers';
 
 import styles from './BalanceText.module.css';
 
-/** One currency's net, structurally the API `BalanceEntry` (basics may not import `api`). */
-interface BalanceTextEntry {
-    readonly currency: string;
-    readonly netBalance: number;
-}
+/** One currency's exact net. */
+type BalanceTextEntry = Money;
 
 type BalanceTextKind = 'owed' | 'owe' | 'settled';
 
@@ -70,7 +68,7 @@ const BalanceText = ({
                         <span className={styles.amount}>
                             <Amount
                                 type="summary"
-                                value={entry.netBalance}
+                                money={entry}
                                 tokenCode={entry.currency}
                                 precision={2}
                             />
