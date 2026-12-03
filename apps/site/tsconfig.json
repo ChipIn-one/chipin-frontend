@@ -10,6 +10,10 @@
         "erasableSyntaxOnly": true,
         "noFallthroughCasesInSwitch": true,
         "noUncheckedSideEffectImports": true,
-        "noUncheckedIndexedAccess": true
+        "noUncheckedIndexedAccess": true,
+        // TypeScript 6 no longer loads every @types package by default (`types` defaults to []).
+        // Type-aware ESLint on `.astro` markup resolves JSX through the global JSX namespace of
+        // @types/react, which TypeScript 5 loaded implicitly; keep it explicit (#1194).
+        "types": ["react"]
     }
 }

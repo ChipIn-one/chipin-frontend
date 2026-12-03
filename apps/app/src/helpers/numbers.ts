@@ -1,3 +1,5 @@
+import { formatDecimalAmount } from 'shared/money';
+
 interface GetNumberDataArgs {
     value?: number;
     precision?: Precisions;
@@ -7,15 +9,6 @@ interface GetNumberDataArgs {
     isPrice?: boolean;
     isInteractive?: boolean;
     isZeros?: boolean;
-}
-
-interface GetNumberPrecisionData {
-    value: number;
-    precision?: Precisions;
-    isExternal?: boolean;
-    isInteger?: boolean;
-    isPrice?: boolean;
-    isInteractive?: boolean;
 }
 
 const API_MONEY_PRECISION = 4;
@@ -42,15 +35,6 @@ export const tryToNumber = (value?: NumericValue): number | null => {
     const numberValue = typeof value === 'number' ? value : Number(value);
 
     return Number.isFinite(numberValue) ? numberValue : null;
-};
-
-export const getIsTooSmallForPrecision = (
-    value: number,
-    precision: number,
-): Pick<NumberData, 'minPrecisionAmount' | 'isValueTooSmall'> => {
-    const minPrecisionAmount = 1 / 10 ** precision;
-    const isValueTooSmall = value < minPrecisionAmount && value > 0;
-    return { minPrecisionAmount, isValueTooSmall };
 };
 
 const getExpandedDecimalParts = (value: number) => {
@@ -121,167 +105,59 @@ export const normalizeApiMoneyAmount = (value: number): number => {
     return Object.is(normalizedValue, -0) ? 0 : normalizedValue;
 };
 
-const getSplittedNumber = (formattedString: string) => {
-    if (!formattedString.includes('.')) {
-        return { numberPart: formattedString, zerosPart: '' };
+/**
+ * The plain decimal text of a finite number: its shortest round-trip `String(value)`, with an
+ * exponent form (`1.4210854715202004e-14`, `1e+21`) expanded by moving the point in the digit
+ * string, so no digit is added or lost. Returns `null` for a non-finite value.
+ */
+export const toDecimalText = (value: number): string | null => {
+    if (!Number.isFinite(value)) {
+        return null;
     }
 
-    let zerosPart = '';
-    for (let i = formattedString.length - 1; formattedString[i] === '0'; i--) {
-        zerosPart += formattedString[i];
+    const text = String(value);
+    const match = /^(-?)(\d+)(?:\.(\d+))?e([+-]\d+)$/.exec(text);
+
+    if (!match) {
+        return text;
+    }
+
+    const [, sign = '', integer = '', fraction = '', exponent = '0'] = match;
+    const digits = integer + fraction;
+    const point = integer.length + Number.parseInt(exponent, 10);
+
+    if (point <= 0) {
+        return `${sign}0.${'0'.repeat(-point)}${digits}`;
+    }
+
+    if (point >= digits.length) {
+        return `${sign}${digits}${'0'.repeat(point - digits.length)}`;
+    }
+
+    return `${sign}${digits.slice(0, point)}.${digits.slice(point)}`;
+};
+
+/**
+ * Legacy number entry of the `Amount` display engine (`formatDecimalAmount` in `shared/money`):
+ * the number becomes a plain decimal string once, and every rounding, grouping and K/M/B step
+ * runs on that string.
+ */
+export const getNumberData = ({ value = 0, ...options }: GetNumberDataArgs = {}): NumberData => {
+    const text = toDecimalText(value);
+    const data = text === null ? null : formatDecimalAmount(text, options);
+
+    if (!data) {
+        throw new RangeError(`Cannot display the amount ${String(value)}`);
     }
 
     return {
-        numberPart: formattedString.slice(0, formattedString.length - zerosPart.length),
-        zerosPart,
-    };
-};
-
-const getNumberPrecisionData = ({
-    value,
-    precision,
-    isExternal = false,
-    isInteger = false,
-    isPrice = false,
-    isInteractive = false,
-}: GetNumberPrecisionData) => {
-    const MAX_THOUSANDS_PRECISION_NUMBER = 1000;
-    const MAX_HUNDREDS_PRECISION_NUMBER = 100;
-    const MAX_FLOATS_PRECISION_NUMBER = 0.01;
-
-    let precisionToUse = precision;
-
-    if (precisionToUse === undefined) {
-        // values also can be negative
-        const positiveValue = Math.abs(value);
-        const isZero = positiveValue === 0;
-
-        switch (true) {
-            case isInteger:
-            case isZero && !isExternal:
-            case positiveValue >= MAX_THOUSANDS_PRECISION_NUMBER: {
-                precisionToUse = 0;
-                break;
-            }
-
-            case isInteractive: {
-                precisionToUse = 7;
-                break;
-            }
-
-            case isExternal && !isPrice:
-            case isExternal && isZero:
-            case positiveValue >= MAX_HUNDREDS_PRECISION_NUMBER: {
-                precisionToUse = 2;
-                break;
-            }
-
-            case positiveValue < MAX_HUNDREDS_PRECISION_NUMBER &&
-                positiveValue >= MAX_FLOATS_PRECISION_NUMBER: {
-                precisionToUse = 4;
-                break;
-            }
-
-            default: {
-                precisionToUse = 7;
-            }
-        }
-    }
-
-    const { minPrecisionAmount, isValueTooSmall } = getIsTooSmallForPrecision(
-        value,
-        precisionToUse,
-    );
-
-    return { precisionToUse, minPrecisionAmount, isValueTooSmall };
-};
-
-const getKMB = (value: number) => {
-    let kmbValue: number;
-    let postfix: string;
-
-    switch (true) {
-        case value >= 1e15:
-            kmbValue = value / 1e15;
-            postfix = 'Q';
-            break;
-        case value >= 1e12:
-            kmbValue = value / 1e12;
-            postfix = 'T';
-            break;
-        case value >= 1e9:
-            kmbValue = value / 1e9;
-            postfix = 'B';
-            break;
-        case value >= 1e6:
-            kmbValue = value / 1e6;
-            postfix = 'M';
-            break;
-        case value >= 1e3:
-            kmbValue = value / 1e3;
-            postfix = 'K';
-            break;
-        default:
-            kmbValue = value;
-            postfix = '';
-    }
-
-    return {
-        kmbValue: roundHalfUp(kmbValue, 2).toFixed(2),
-        postfix,
-    };
-};
-
-export const getNumberData = ({
-    value = 0,
-    precision,
-    isKMB = false,
-    isExternal = false,
-    isInteger = false,
-    isPrice = false,
-    isInteractive = false,
-    isZeros = false,
-}: GetNumberDataArgs = {}): NumberData => {
-    const { precisionToUse, minPrecisionAmount, isValueTooSmall } = getNumberPrecisionData({
-        value,
-        precision,
-        isExternal,
-        isInteger,
-        isPrice,
-        isInteractive,
-    });
-    const valueToFormat = isValueTooSmall ? minPrecisionAmount : value;
-
-    const roundedValue = roundHalfUp(valueToFormat, precisionToUse);
-
-    const { kmbValue, postfix } =
-        !isKMB || roundedValue < 1000
-            ? {
-                  postfix: '',
-                  kmbValue: isZeros
-                      ? roundedValue.toFixed(precisionToUse)
-                      : roundedValue.toString(),
-              }
-            : getKMB(roundedValue);
-
-    const [left = '', right = ''] = kmbValue.split('.');
-
-    // Split big numbers with, or leave it as is
-    const leftPart = postfix ? left : left.replace(/(\d)(?=(\d{3})+$)/g, '$1,');
-    const rightPart = postfix ? right : right.slice(0, precisionToUse);
-
-    const numberFormatted = leftPart && rightPart ? `${leftPart}.${rightPart}${postfix}` : leftPart;
-
-    const { numberPart, zerosPart } = getSplittedNumber(numberFormatted);
-
-    return {
-        numberValue: isValueTooSmall ? minPrecisionAmount : roundedValue,
-        numberString: roundedValue.toFixed(precisionToUse),
-        numberFormatted,
-        numberPart,
-        zerosPart,
-        minPrecisionAmount,
-        isValueTooSmall,
+        numberValue: Number(data.numberString),
+        numberString: data.numberString,
+        numberFormatted: data.numberFormatted,
+        numberPart: data.numberPart,
+        zerosPart: data.zerosPart,
+        minPrecisionAmount: Number(data.minPrecisionAmount),
+        isValueTooSmall: data.isValueTooSmall,
     };
 };
 
