@@ -19,6 +19,8 @@ interface Props {
     name: string;
     /** The name hint; defaults to the generic one (a picked group type sets its own, #1067). */
     namePlaceholder?: string;
+    /** The helper under the name (New group: "Everyone in the group sees this", #1180). */
+    nameHint?: string;
     onDescriptionChange: (description: string) => void;
     onNameChange: (name: string) => void;
 }
@@ -30,6 +32,7 @@ const GroupDetailsFields = ({
     isSaving,
     name,
     namePlaceholder,
+    nameHint,
     onDescriptionChange,
     onNameChange,
 }: Props) => {
@@ -43,6 +46,7 @@ const GroupDetailsFields = ({
                 label={t('common:fields.groupName')}
                 value={name}
                 maxLength={GROUP_NAME_MAX_LENGTH}
+                hint={nameHint}
                 required
                 // The native maxLength stops typing past the limit, so the failing check a user
                 // can reach is the empty name; it shows after blur (#1025).

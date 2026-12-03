@@ -15,6 +15,45 @@ export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|
 export const exactBalance = (label: string, amount: string, currency = 'USD'): RegExp =>
     new RegExp(`^${escapeRegExp(label)}\\s+${escapeRegExp(amount)}\\s+${currency}$`);
 
+/**
+ * Not the empty Expenses list's own "Add expense" (inside its tab panel) and not the group page's
+ * sticky compact bar, which repeats the header's actions once the cover has scrolled away (#1112).
+ */
+const OUTSIDE_LIST_AND_COMPACT_BAR =
+    ':not([role="tabpanel"] *):not([data-testid="group-compact-bar"] *)';
+
+/**
+ * The layout's control that opens the expense editor at this viewport. In a group of two or more
+ * without an expense the phone shows the pinned "Add the first expense" (#1180) and hides the FAB;
+ * elsewhere it is "Add expense" (FAB or page header). The empty list's own Add expense and the
+ * compact bar's repeat are left out, so one layout opener is shown: take it with
+ * `visibleAddExpenseOpener`.
+ */
+export const addExpenseOpener = (page: Page): Locator =>
+    page
+        .getByRole('button', { name: /^Add (the first )?expense$/ })
+        .and(page.locator(OUTSIDE_LIST_AND_COMPACT_BAR));
+
+/** The one layout opener of the expense editor shown at this viewport (`addExpenseOpener`). */
+export const visibleAddExpenseOpener = async (page: Page): Promise<Locator> => {
+    const opener = addExpenseOpener(page).filter({ visible: true });
+    await expect(opener).toHaveCount(1);
+
+    return opener;
+};
+
+/**
+ * After a group's first expense is saved from the page while it showed the Get started guide
+ * (#1180, board g), the "You're all set" sheet opens and the page under it is inert: close it with
+ * Done. Call it only after the first expense of such a group; it waits for the sheet.
+ */
+export const closeFirstExpenseDone = async (page: Page): Promise<void> => {
+    const done = page.getByRole('dialog', { name: "You're all set" });
+    await expect(done).toBeVisible();
+    await done.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(done).toBeHidden();
+};
+
 /** The one control of several layout variants that is shown at this viewport. */
 export const visibleOne = (locator: Locator): Locator => locator.filter({ visible: true }).first();
 
