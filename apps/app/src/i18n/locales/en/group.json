@@ -27,6 +27,7 @@
         },
         "cover": {
             "label": "Group cover",
+            "defaultCaption": "Default cover for {{type}}. Replace it with a photo any time.",
             "previewLabel": "Group cover preview",
             "retry": "Retry cover upload",
             "add": "Add a cover (optional)",

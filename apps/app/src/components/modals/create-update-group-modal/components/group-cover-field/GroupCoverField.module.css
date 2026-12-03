@@ -4,7 +4,9 @@
     gap: var(--cp-space-2);
 }
 
-/* The online-only note under the cover field while the upload is blocked (NET-006). */
+/* GRP-019: what the default cover is, under the field; the online-only note while the upload is
+   blocked (NET-006). */
+.caption,
 .offlineNote {
     margin: 0;
     font: var(--cp-type-caption);

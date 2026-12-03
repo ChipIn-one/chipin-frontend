@@ -1,7 +1,7 @@
 # GroupTypePicker
 
-`import { defaultGroupCover, GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';`
-(named exports; also the type `GroupTypePickerProps`).
+`import { DEFAULT_GROUP_COVERS, DefaultGroupCover, GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';`
+(named exports; also the types `GroupTypePickerProps` and `DefaultGroupCoverProps`).
 
 ## Purpose
 
@@ -10,9 +10,15 @@ first-Flow-FirstGroup-Phone 2 b, b2 and 2 d; types table of #1057): six single-s
 icons, in a fixed order, that say what a group is for. A type sets only the name hint and the
 default cover; it never changes expenses or balances (GRP-006, GRP-025).
 
-`defaultGroupCover(type)` is the one function from a type to its default cover (a static client
-asset URL). It returns `undefined` for every type until ChipIn-one/chipin-frontend#1060 plugs the
-six covers in.
+`DefaultGroupCover` (ChipIn-one/chipin-frontend#1060, GRP-019) renders the default cover of a
+type: its band role (`DEFAULT_GROUP_COVERS[type].band`) fills the box at once, and the 4:1
+`cover-<type>.svg` art (inline svgr, a lazy chunk per type, `preserveAspectRatio="xMidYMin meet"`,
+`aria-hidden`) loads over it, with the band as the Suspense fallback so nothing shifts. Props:
+`type` (a missing or unknown value renders OTHER), `className` (the band box, it fills its parent
+by default) and `artClassName` (places the art box, it fills the band by default). It shows only
+while a group has no uploaded cover: the group page header and card, and the cover field of New
+group (once a type is picked) and Edit group. Never in group rows, cards or avatars; nothing is
+sent to the server for it.
 
 ## When to use
 

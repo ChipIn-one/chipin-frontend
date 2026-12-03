@@ -23,7 +23,7 @@ import { Button } from 'basics/buttons';
 import { List, ListRow } from 'basics/list';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
 import { FriendPicker, friendShortName, joinFriendNames } from 'components/friend-picker';
-import { defaultGroupCover, GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
+import { GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
 
 import { useGroupCoverDraft } from '../../internal';
 import { GroupCoverField } from '../group-cover-field';
@@ -96,8 +96,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         groupType !== undefined ||
         selectedCoverFile !== undefined ||
         memberIds.length > 0;
-    // The picked type's default cover shows only while no file is picked: a picked file wins.
-    const defaultCoverUrl = groupType === undefined ? undefined : defaultGroupCover(groupType);
 
     useEffect(() => {
         onDirtyChange(isDirty);
@@ -292,7 +290,10 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                     <div id={coverFieldId} hidden={!isCoverShown}>
                         {isCoverShown ? (
                             <GroupCoverField
-                                coverUrl={coverPreviewUrl ?? defaultCoverUrl}
+                                coverUrl={coverPreviewUrl}
+                                // GRP-019: the picked type's default cover while no file is picked (a
+                                // picked file wins); none picked: the empty field. Never sent.
+                                defaultCoverType={groupType}
                                 isSaving={isSaving}
                                 isUploadingCover={isUploadingCover}
                                 uploadProgress={uploadProgress}

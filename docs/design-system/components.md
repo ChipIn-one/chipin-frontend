@@ -23,7 +23,7 @@ states, accessibility and i18n, example.
 - [ChipInLoader](components/chipin-loader.md) (with `PageLoader`)
 - [Skeletons](components/skeletons.md) (`basics/skeleton` primitives, `components/skeletons`)
 - [FilterChip](components/filter-chip.md) (with `FilterChipGroup`)
-- [GroupTypePicker](components/group-type-picker.md) (with `defaultGroupCover`)
+- [GroupTypePicker](components/group-type-picker.md) (with `DefaultGroupCover`)
 - [FriendPicker](components/friend-picker.md) (Add friends in New group, Add people)
 - [SegmentedControl](components/segmented-control.md)
 - [Select](components/select.md)
@@ -150,7 +150,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `GlobalErrorBoundary`                                                                               | `components/global-error-boundary`                                               | Top-level crash fallback (renders without the app CSS)                                                                       |
 | `GroupCard`                                                                                         | `components/group-card`                                                          | One group as an interactive `Card` (a link) with its balance ([card](components/card.md))                                    |
 | `FriendPicker`                                                                                      | `components/friend-picker`                                                       | Friends to add to a group: avatar grid, search from 11, limit 50 ([card](components/friend-picker.md))                       |
-| `GroupTypePicker`, `defaultGroupCover`                                                              | `components/group-type-picker`                                                   | Group type chips (single select, icons) and the type to cover hook ([card](components/group-type-picker.md))                 |
+| `GroupTypePicker`, `DefaultGroupCover`                                                              | `components/group-type-picker`                                                   | Group type chips (single select, icons) and the default cover of each type ([card](components/group-type-picker.md))         |
 | `InAppBrowserNotice`, `InAppBrowserActions`                                                         | `components/in-app-browser-notice/InAppBrowserNotice`, `.../InAppBrowserActions` | One-line in-app-browser notice and its way-out actions instead of Google ([card](components/in-app-browser-notice.md))       |
 | `LandingNav`, `LandingMobileMenu`                                                                   | `components/header/LandingNav`, `components/header/LandingMobileMenu`            | Public header navigation, desktop and mobile                                                                                 |
 | `GroupRow`, `MemberRow`, `FriendRow`, `ExpenseRow`, `SettlementRow`, `OwnDebtAmount`                | `components/list-rows`                                                           | Row recipes on `ListRow`; debt colours only for the viewer's own debts ([card](components/list-rows.md))                     |

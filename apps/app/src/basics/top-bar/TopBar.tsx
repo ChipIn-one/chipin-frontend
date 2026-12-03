@@ -35,8 +35,8 @@ interface TopBarProps {
     /** on-cover: the element the bar collapses after (the cover). */
     collapseTargetRef?: RefObject<HTMLElement | null>;
     /**
-     * on-cover: photo (default) keeps the on-media controls; plain is a cover without a photo (its
-     * gradient fallback, GRP-018): primary icons on card discs until the bar collapses.
+     * on-cover: photo (default) keeps the on-media controls; plain is a cover without a photo (the
+     * type's default cover, GRP-018, GRP-019): primary icons on card discs until the bar collapses.
      */
     coverTone?: 'photo' | 'plain';
     className?: string;
