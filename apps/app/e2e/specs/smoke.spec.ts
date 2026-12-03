@@ -6,7 +6,6 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from '../support/fixtures';
 import {
-    addExpenseOpener,
     clickAndSaveSettings,
     closeFirstExpenseDone,
     exactBalance,
@@ -14,6 +13,7 @@ import {
     openGroupWithGroupsList,
     selectGroupTab,
     uniqueSuffix,
+    visibleAddExpenseOpener,
 } from '../support/ui';
 
 /**
@@ -71,9 +71,7 @@ test.describe('SMOKE-SHORT', () => {
 
         // The button of the layout shown at this viewport (desktop header, or on a phone the pinned
         // "Add the first expense" of a group without an expense, #1180).
-        const addExpense = addExpenseOpener(page).filter({ visible: true });
-        await expect(addExpense).toHaveCount(1);
-        await addExpense.click();
+        await (await visibleAddExpenseOpener(page)).click();
         const dialog = page.getByRole('dialog', { name: 'New expense' });
         // Neither field has an accessible label (the "Amount" text is not bound to the input), so
         // the placeholders are their only stable handles.
