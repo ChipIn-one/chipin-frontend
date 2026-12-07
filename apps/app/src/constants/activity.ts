@@ -19,6 +19,9 @@ const ACTIVITY_ACTIONS = {
     MEMBER_KICKED: 'MEMBER_KICKED',
     MEMBER_LEFT: 'MEMBER_LEFT',
     MEMBERS_ADDED: 'MEMBERS_ADDED',
+    RECURRING_EXPENSE_CREATED: 'RECURRING_EXPENSE_CREATED',
+    RECURRING_EXPENSE_UPDATED: 'RECURRING_EXPENSE_UPDATED',
+    RECURRING_EXPENSE_STOPPED: 'RECURRING_EXPENSE_STOPPED',
 } as const;
 
 const ACTIVITY_CATEGORIES = {
@@ -45,6 +48,10 @@ type MemberJoinedAction = typeof ACTIVITY_ACTIONS.MEMBER_JOINED;
 type MemberKickedAction = typeof ACTIVITY_ACTIONS.MEMBER_KICKED;
 type MemberLeftAction = typeof ACTIVITY_ACTIONS.MEMBER_LEFT;
 type MembersAddedAction = typeof ACTIVITY_ACTIONS.MEMBERS_ADDED;
+type RecurringExpenseAction =
+    | typeof ACTIVITY_ACTIONS.RECURRING_EXPENSE_CREATED
+    | typeof ACTIVITY_ACTIONS.RECURRING_EXPENSE_UPDATED
+    | typeof ACTIVITY_ACTIONS.RECURRING_EXPENSE_STOPPED;
 
 export { ACTIVITY_ACTIONS, ACTIVITY_API_LIMIT, ACTIVITY_CATEGORIES };
 export type {
@@ -64,6 +71,7 @@ export type {
     MemberLeftAction,
     MembersAddedAction,
     OwnershipTransferredAction,
+    RecurringExpenseAction,
     SettlementCreatedAction,
     SettlementReversedAction,
     SettlementUpdatedAction,

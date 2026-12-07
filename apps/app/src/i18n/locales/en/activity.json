@@ -70,6 +70,7 @@
         "expenseTransferCount": "Transferred debts: {{count}}",
         "settlementCreatedDescription": "{{from}} paid {{to}} in {{group}}",
         "settlementReversedDescription": "{{actor}} deleted this settlement",
+        "settlementUpdatedDescription": "{{actor}} edited this settlement",
         "paidTo": "paid to",
         "payment": "payment",
         "friendExpense": "friend expense",
@@ -79,8 +80,17 @@
         "memberJoinedMiddleText": "joined the group",
         "memberKickedDescription": "{{actor}} removed {{member}} from {{group}}",
         "memberLeftMiddleText": "left the group",
+        "groupDeactivatedDescription": "The group {{group}} is no longer active",
+        "ownershipTransferredDescription": "{{actor}} handed over ownership of {{group}}",
+        "membersAddedDescription": "{{actor}} added {{members}} to {{group}}",
+        "membersAddedUnnamedDescription": "{{actor}} added new members to {{group}}",
+        "recurringExpenseTitle": "Recurring expense",
+        "recurringExpenseCreatedDescription": "{{actor}} set up a recurring expense",
+        "recurringExpenseUpdatedDescription": "{{actor}} changed a recurring expense",
+        "recurringExpenseStoppedDescription": "{{actor}} stopped a recurring expense",
         "unknownMember": "Unknown member",
-        "unknownDescription": "Unhandled event type",
+        "unknownGroupEventDescription": "Something changed in this group",
+        "unknownEventDescription": "Something changed",
         "actorAvatarLabel": "Performed by {{actor}}"
     }
 }

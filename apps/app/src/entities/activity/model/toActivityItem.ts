@@ -14,6 +14,7 @@ import type {
     ExpenseSharingMode,
     ExpenseTransferActivityDetails,
     GroupActivityDetails,
+    RecurringExpenseActivityDetails,
     SettlementActivityDetails,
 } from './types';
 
@@ -67,9 +68,10 @@ interface SourceSettlement<A> extends Omit<SettlementActivityDetails, 'amount'> 
     readonly currency: string;
 }
 
-/** Details of a kind the app does not show yet (recurring expenses): the event maps to unknown. */
-interface SourceUnshownDetails {
-    readonly type: 'recurring_expense';
+// The wire adds fields the row does not read (schedule, payer, diffs, stop reason).
+interface SourceRecurringExpense<A> extends Omit<RecurringExpenseActivityDetails, 'amount'> {
+    readonly amount: A;
+    readonly currency: string;
 }
 
 type SourceMetadata<A> =
@@ -77,7 +79,7 @@ type SourceMetadata<A> =
     | SourceExpenseTransfer<A>
     | SourceSettlement<A>
     | GroupActivityDetails
-    | SourceUnshownDetails;
+    | SourceRecurringExpense<A>;
 
 /**
  * An activity event as the wire or the legacy layer gives it: the same fields, amounts of type
@@ -90,14 +92,26 @@ export interface SourceActivityEvent<A> extends Omit<ActivityEvent, 'action' | '
 
 const EXPENSE_ACTIONS = ['EXPENSE_CREATED', 'EXPENSE_UPDATED', 'EXPENSE_REVERSED'] as const;
 const TRANSFER_ACTIONS = ['EXPENSE_TRANSFERRED_TO', 'EXPENSE_TRANSFERRED_FROM'] as const;
-const SETTLEMENT_ACTIONS = ['SETTLEMENT_CREATED', 'SETTLEMENT_REVERSED'] as const;
+const SETTLEMENT_ACTIONS = [
+    'SETTLEMENT_CREATED',
+    'SETTLEMENT_UPDATED',
+    'SETTLEMENT_REVERSED',
+] as const;
+const RECURRING_EXPENSE_ACTIONS = [
+    'RECURRING_EXPENSE_CREATED',
+    'RECURRING_EXPENSE_UPDATED',
+    'RECURRING_EXPENSE_STOPPED',
+] as const;
 const GROUP_ACTIONS = [
     'GROUP_CREATED',
     'GROUP_UPDATED',
     'GROUP_DELETED',
+    'GROUP_DEACTIVATED',
+    'OWNERSHIP_TRANSFERRED',
     'MEMBER_JOINED',
     'MEMBER_KICKED',
     'MEMBER_LEFT',
+    'MEMBERS_ADDED',
 ] as const;
 
 const isOneOf = <T extends string>(actions: readonly T[], action: string): action is T =>
@@ -200,6 +214,18 @@ const toSettlement = <A>(
     toDisplayName: source.toDisplayName,
 });
 
+const toRecurringExpense = <A>(
+    source: SourceRecurringExpense<A>,
+    read: MoneyReader<A>,
+): RecurringExpenseActivityDetails => ({
+    type: 'recurring_expense',
+    recurringExpenseId: source.recurringExpenseId,
+    groupId: source.groupId,
+    groupName: source.groupName,
+    description: source.description,
+    amount: read(source.amount, source.currency),
+});
+
 // Only the fields of the domain: the wire adds others (diffs, image) the app does not read.
 const toGroupDetails = (source: GroupActivityDetails): GroupActivityDetails => ({
     type: 'group',
@@ -243,6 +269,9 @@ export const toActivityEventWith = <A>(
     }
     if (metadata?.type === 'settlement' && isOneOf(SETTLEMENT_ACTIONS, action)) {
         return { ...base, action, metadata: toSettlement(metadata, read) };
+    }
+    if (metadata?.type === 'recurring_expense' && isOneOf(RECURRING_EXPENSE_ACTIONS, action)) {
+        return { ...base, action, metadata: toRecurringExpense(metadata, read) };
     }
     if (metadata?.type === 'group' && isOneOf(GROUP_ACTIONS, action)) {
         return { ...base, action, metadata: toGroupDetails(metadata) };
