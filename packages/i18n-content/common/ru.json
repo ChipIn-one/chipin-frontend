@@ -50,7 +50,8 @@
         "settledUp": "Долгов нет",
         "owedOverall": "вам должны в сумме",
         "oweOverall": "вы должны в сумме",
-        "settledOverall": "долгов нет"
+        "settledOverall": "долгов нет",
+        "netZeroOverall": "долги взаимно погашаются"
     },
     "header": {
         "signIn": "Войти",

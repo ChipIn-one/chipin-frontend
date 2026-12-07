@@ -74,12 +74,14 @@ test('shows one busy summary card with skeletons and no amounts while loading', 
     expect(card?.textContent).not.toContain('USD');
 });
 
-test('shows the net as the one hero with words and the converted split (#1012)', () => {
+test('DSH-028 shows the net as the one hero with words and the converted split (#1012)', () => {
     balances = [money(45, 'USD'), money(-20, 'USD')];
 
     const { container } = renderSummary();
 
-    expect(screen.getByText('Total balance')).toBeTruthy();
+    // #437: the label names the scope, not a bank balance.
+    expect(screen.getByText('Across all groups')).toBeTruthy();
+    expect(screen.queryByText('Total balance')).toBeNull();
     expect(container.querySelectorAll('[data-kind]')).toHaveLength(1);
     expect(container.querySelector('[data-kind]')?.textContent).toBe('+25 USD');
     expect(screen.getByText("you're owed overall")).toBeTruthy();
@@ -151,7 +153,7 @@ test('DSH-012 hides a resolved zero Total balance without groups', () => {
 
     renderSummary();
 
-    expect(screen.queryByText('Total balance')).toBeNull();
+    expect(screen.queryByText('Across all groups')).toBeNull();
     expect(screen.queryByText('All settled')).toBeNull();
 });
 
@@ -160,7 +162,7 @@ test('DSH-012 shows All settled for a zero balance when groups exist', () => {
 
     renderSummary(false, true);
 
-    expect(screen.queryByText('Total balance')).toBeNull();
+    expect(screen.queryByText('Across all groups')).toBeNull();
     expect(screen.getByText('All settled')).toBeTruthy();
     // DSH-022: next to money it is one inline line without a picture.
     expect(screen.queryByText('Nothing to settle right now.')).toBeNull();
@@ -172,16 +174,58 @@ test('DSH-012 shows All settled for a zero balance when groups exist', () => {
     ).toBe('inline');
 });
 
-test('DSH-012 preserves debt detail when opposing balances net to zero', () => {
+test('DSH-012 opposing balances that net to zero show a neutral zero hero, never settled', () => {
     balances = [money(20, 'USD'), money(-40, 'EUR')];
     rates = { USD: '1', EUR: '2' };
 
-    renderSummary();
+    const { container } = renderSummary();
+    const hero = container.querySelector('[data-hero]');
 
-    expect(screen.queryByText('Total balance')).toBeNull();
-    expect(document.querySelector('[data-kind]')).toBeNull();
+    expect(screen.getByText('Across all groups')).toBeTruthy();
+    expect(hero?.textContent).toBe('0 USD');
+    expect(hero?.getAttribute('data-kind')).toBe('settled');
+    expect(screen.getByText('debts cancel out overall')).toBeTruthy();
+    expect(screen.queryByText('settled up')).toBeNull();
+    expect(screen.queryByText('All settled')).toBeNull();
+    // The split and the details toggle stay.
     expect(screen.getByText('You owe')).toBeTruthy();
     expect(screen.getByText('You are owed')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show balance details' })).toBeTruthy();
+});
+
+test('DSH-028 the split shows visible direction labels with amounts in the debt tones', () => {
+    balances = [money(71, 'USD'), money(-9050, 'USD')];
+
+    const { container } = renderSummary();
+    const owed = container.querySelector('[data-split="owed"]');
+    const owing = container.querySelector('[data-split="owing"]');
+
+    expect(screen.getByText('You are owed')).toBeTruthy();
+    expect(screen.getByText('You owe')).toBeTruthy();
+    expect(owed?.textContent).toBe('71 USD');
+    expect(owed?.getAttribute('data-tone')).toBe('owed');
+    expect(owing?.textContent).toBe('9.05K USD');
+    expect(owing?.getAttribute('data-tone')).toBe('owe');
+    expect(container.querySelector('[data-hero]')?.textContent).toBe('8.98K USD');
+    expect(screen.getByText('you owe overall')).toBeTruthy();
+});
+
+test('DSH-028 the details toggle is one native button with its expanded state, not nested', () => {
+    balances = [money(25, 'USD'), money(-10, 'EUR')];
+    rates = { USD: '1', EUR: '2' };
+
+    const { container } = renderSummary();
+    // getByRole fails on more than one button: the toggle is the only control in the card.
+    const toggle = screen.getByRole('button');
+
+    expect(toggle.tagName).toBe('BUTTON');
+    expect(toggle.querySelector('button')).toBeNull();
+    expect(container.querySelector('section')?.closest('button')).toBeNull();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
 });
 
 test('#1012 debts in currencies without a rate show their balances, not a "0 USD" split', () => {
@@ -190,7 +234,7 @@ test('#1012 debts in currencies without a rate show their balances, not a "0 USD
 
     const { container } = renderSummary();
 
-    expect(screen.queryByText('Total balance')).toBeNull();
+    expect(screen.queryByText('Across all groups')).toBeNull();
     expect(container.querySelector('[data-hero]')).toBeNull();
     expect(container.textContent).not.toContain('0 USD');
     expect(screen.queryByRole('button', { name: /balance details/ })).toBeNull();

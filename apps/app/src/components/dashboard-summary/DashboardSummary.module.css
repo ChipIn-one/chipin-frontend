@@ -1,0 +1,5 @@
+/* #437 (owner 2026-12-08): the details toggle is neutral here, a local exception; the DS tertiary
+   button keeps its accent elsewhere. The chevron icon follows `currentColor`. */
+.detailsToggle.detailsToggle[data-variant='tertiary'] {
+    color: var(--cp-text-secondary);
+}

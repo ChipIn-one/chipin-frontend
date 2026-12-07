@@ -33,7 +33,7 @@
         "unavailable": "Н/Д"
     },
     "summary": {
-        "totalBalance": "Общий баланс",
+        "totalBalance": "По всем группам",
         "owedToYou": "Вам должны",
         "youOwe": "Вы должны",
         "showBalanceDetails": "Показать детали баланса",

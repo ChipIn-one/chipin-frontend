@@ -1,10 +1,12 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Flex, Text, VisuallyHidden } from '@radix-ui/themes';
+import { Flex, Text } from '@radix-ui/themes';
+import { ChevronRightIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { GROUP_NET_CONVERSION_STATES } from 'constants/groups';
 import { ROUTES } from 'constants/routes';
-import { sign } from 'shared/money';
+import { getBalanceDirection } from 'helpers/currencies';
+import { cx } from 'helpers/cx';
 import type { GroupCardViewModel } from 'store/groupsSelectors';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
@@ -26,22 +28,14 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
     const { t: tCommon } = useTranslation('common');
     const { group } = model;
 
-    let amountColor: (typeof PROP_COLOR)['debtOwed' | 'debtOwing' | 'debtSettled'] =
-        PROP_COLOR.debtSettled;
-
-    if (model.netAmount !== null && sign(model.netAmount) > 0) {
-        amountColor = PROP_COLOR.debtOwed;
-    } else if (model.netAmount !== null && sign(model.netAmount) < 0) {
-        amountColor = PROP_COLOR.debtOwing;
-    }
-
+    // #437: the net takes the same debt tokens as the dashboard summary (one red, one green, a
+    // neutral zero) and shows its direction words under it, not only to a screen reader.
+    const amountTone = model.netAmount === null ? 'settled' : getBalanceDirection(model.netAmount);
     const directionAmount =
         model.netAmount ?? (model.activeCurrencyCount === 1 ? model.sourceCurrencyBalance : null);
-    const directionSign = directionAmount === null ? 0 : sign(directionAmount);
-    const directionLabel =
-        !model.isSettled && directionSign !== 0
-            ? tCommon(directionSign > 0 ? 'balances.youAreOwed' : 'balances.youOwe')
-            : null;
+    const directionKind =
+        directionAmount === null ? 'settled' : getBalanceDirection(directionAmount);
+    const direction = !model.isSettled && directionKind !== 'settled' ? directionKind : null;
 
     let secondaryBadge = null;
 
@@ -96,43 +90,40 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
                         <Badge>{t('groupsCard.settled')}</Badge>
                     ) : (
                         <>
-                            <Text
-                                size="3"
-                                weight="bold"
-                                color={amountColor}
-                                as="span"
-                                align="right"
+                            <span
+                                className={cx(styles.amount, styles[amountTone])}
+                                data-tone={amountTone}
                             >
                                 {model.netAmount === null ? (
-                                    <>
-                                        {t('groupsCard.unavailable')}
-                                        {directionLabel && (
-                                            <VisuallyHidden>{directionLabel}</VisuallyHidden>
-                                        )}
-                                    </>
+                                    t('groupsCard.unavailable')
                                 ) : (
-                                    <>
-                                        <Amount
-                                            money={model.netAmount}
-                                            customPrefix={
-                                                model.conversionState ===
-                                                GROUP_NET_CONVERSION_STATES.CONVERTED
-                                                    ? '~'
-                                                    : undefined
-                                            }
-                                            tokenCode={model.netCurrency}
-                                            type="summary"
-                                        />
-                                        {directionLabel && (
-                                            <VisuallyHidden>{directionLabel}</VisuallyHidden>
-                                        )}
-                                    </>
+                                    <Amount
+                                        money={model.netAmount}
+                                        customPrefix={
+                                            model.conversionState ===
+                                            GROUP_NET_CONVERSION_STATES.CONVERTED
+                                                ? '~'
+                                                : undefined
+                                        }
+                                        tokenCode={model.netCurrency}
+                                        type="summary"
+                                    />
                                 )}
-                            </Text>
+                            </span>
+                            {direction ? (
+                                <span className={cx(styles.direction, styles[direction])}>
+                                    {tCommon(
+                                        direction === 'owed'
+                                            ? 'balances.youAreOwed'
+                                            : 'balances.youOwe',
+                                    )}
+                                </span>
+                            ) : null}
                             {secondaryBadge}
                         </>
                     )}
                 </Flex>
+                <ChevronRightIcon className={styles.chevron} aria-hidden />
             </Flex>
         </Card>
     );

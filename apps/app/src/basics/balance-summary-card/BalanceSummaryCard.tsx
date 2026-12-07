@@ -39,8 +39,18 @@ interface BalanceSummaryCardProps {
     balance?: BalanceSummaryAmount;
     /** Replaces the caption under the hero ("you owe, across both groups"). */
     caption?: ReactNode;
-    /** "You are owed X / You owe Y": neutral amounts under secondary captions. */
+    /** "You are owed X / You owe Y": amounts under secondary captions. */
     split?: BalanceSummarySplit;
+    /**
+     * `neutral` (default): split amounts in primary text. `debt` (#437, dashboard): a non-zero
+     * split amount takes its debt colour, the same token as the hero; a zero one stays neutral.
+     */
+    splitTone?: 'neutral' | 'debt';
+    /**
+     * The `Amount` type of the hero and the split: `default` (full digits) or `summary` (#437,
+     * dashboard: K/M/B, the same path as the dashboard GroupCard net).
+     */
+    amountType?: 'default' | 'summary';
     /**
      * Lines under the hero or the split: a friend's per-group lines, per-currency details. In
      * `header` they sit in the column under the hero (or instead of it).
@@ -72,6 +82,8 @@ const BalanceSummaryCard = ({
     balance,
     caption,
     split,
+    splitTone = 'neutral',
+    amountType = 'default',
     children,
     action,
     isLoading = false,
@@ -80,6 +92,11 @@ const BalanceSummaryCard = ({
 }: BalanceSummaryCardProps) => {
     const { t } = useTranslation(['common', 'skeletons']);
     const isHeader = layout === 'header';
+    /** `owed`/`owe` for a non-zero split amount in the `debt` tone, otherwise neutral. */
+    const splitKind = (money: Money, kind: 'owed' | 'owe') =>
+        splitTone === 'debt' && getBalanceDirection(money) !== 'settled' ? kind : 'neutral';
+    const owedKind = split ? splitKind(split.owed, 'owed') : 'neutral';
+    const owingKind = split ? splitKind(split.owing, 'owe') : 'neutral';
 
     // DSH-023: the balance header skeleton in a busy group named for what loads; no amounts yet.
     if (isLoading) {
@@ -99,6 +116,7 @@ const BalanceSummaryCard = ({
                     money={balance.amount}
                     tokenCode={balance.currency}
                     customPrefix={direction === 'owed' ? '+' : undefined}
+                    type={amountType}
                 />
             </span>
             <span className={cx(styles.caption, styles[direction])}>
@@ -136,14 +154,30 @@ const BalanceSummaryCard = ({
                 <div className={styles.split}>
                     <div className={styles.splitPart}>
                         <span className={styles.splitCaption}>{t('balances.youAreOwed')}</span>
-                        <span className={styles.splitAmount}>
-                            <Amount money={split.owed} tokenCode={split.currency} />
+                        <span
+                            className={cx(styles.splitAmount, owedKind === 'owed' && styles.owed)}
+                            data-split="owed"
+                            data-tone={owedKind}
+                        >
+                            <Amount
+                                money={split.owed}
+                                tokenCode={split.currency}
+                                type={amountType}
+                            />
                         </span>
                     </div>
                     <div className={styles.splitPart}>
                         <span className={styles.splitCaption}>{t('balances.youOwe')}</span>
-                        <span className={styles.splitAmount}>
-                            <Amount money={split.owing} tokenCode={split.currency} />
+                        <span
+                            className={cx(styles.splitAmount, owingKind === 'owe' && styles.owe)}
+                            data-split="owing"
+                            data-tone={owingKind}
+                        >
+                            <Amount
+                                money={split.owing}
+                                tokenCode={split.currency}
+                                type={amountType}
+                            />
                         </span>
                     </div>
                 </div>

@@ -155,6 +155,37 @@ test('without a hero only the split is shown (a dashboard net of zero)', () => {
     expect(screen.getByText('You owe')).toBeTruthy();
 });
 
+test('DSH-028 split amounts stay neutral by default and take the debt tones with splitTone="debt"', () => {
+    const split = { owed: money(710000n), owing: money(0n), currency: 'USD' };
+    const neutral = renderInTheme(<BalanceSummaryCard split={split} />);
+
+    expect(neutral.container.querySelector('[data-split="owed"]')?.getAttribute('data-tone')).toBe(
+        'neutral',
+    );
+    neutral.unmount();
+
+    const { container } = renderInTheme(
+        <BalanceSummaryCard split={{ ...split, owing: money(90500000n) }} splitTone="debt" />,
+    );
+
+    expect(container.querySelector('[data-split="owed"]')?.getAttribute('data-tone')).toBe('owed');
+    expect(container.querySelector('[data-split="owing"]')?.getAttribute('data-tone')).toBe('owe');
+});
+
+test('DSH-028 a zero split amount stays neutral in the debt tone', () => {
+    const { container } = renderInTheme(
+        <BalanceSummaryCard
+            split={{ owed: money(0n), owing: money(200000n), currency: 'USD' }}
+            splitTone="debt"
+        />,
+    );
+
+    expect(container.querySelector('[data-split="owed"]')?.getAttribute('data-tone')).toBe(
+        'neutral',
+    );
+    expect(container.querySelector('[data-split="owing"]')?.getAttribute('data-tone')).toBe('owe');
+});
+
 // #1191: the Money hero and split render the same text as the number path did.
 test.each([
     { units: 123_400n, currency: 'USD', hero: '+12.34 USD' },
