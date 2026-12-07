@@ -47,6 +47,7 @@ const makeInvite = (overrides: Partial<UseInviteResult> = {}): UseInviteResult =
     shareContent: { title: 'Join Lisbon trip on ChipIn', text: 'Join Lisbon trip.' },
     onShare: vi.fn(() => Promise.resolve()),
     onCopyLink: vi.fn(() => Promise.resolve()),
+    onEmailShare: vi.fn(),
     ...overrides,
 });
 
@@ -191,6 +192,26 @@ describe('DSH-025 InviteSheet from sm (480 dialog)', () => {
         expect(copy.getAttribute('data-variant')).toBe('primary');
         await user.click(copy);
         expect(invite.onCopyLink).toHaveBeenCalledOnce();
+    });
+
+    test('DSH-026 Share via email marks the link shared and still opens the mail client', async () => {
+        const invite = makeInvite();
+        const { user, dialog } = await openSheet(invite);
+        let isNavigationPrevented: boolean | null = null;
+        // After React's handler: read whether the row kept its navigation, then stop jsdom from
+        // navigating to `mailto:`.
+        const onWindowClick = (event: MouseEvent) => {
+            isNavigationPrevented = event.defaultPrevented;
+            event.preventDefault();
+        };
+        window.addEventListener('click', onWindowClick);
+
+        await user.click(within(dialog).getByRole('link', { name: 'inviteSheet.email' }));
+        window.removeEventListener('click', onWindowClick);
+
+        expect(invite.onEmailShare).toHaveBeenCalledOnce();
+        expect(isNavigationPrevented).toBe(false);
+        expect(invite.onCopyLink).not.toHaveBeenCalled();
     });
 });
 

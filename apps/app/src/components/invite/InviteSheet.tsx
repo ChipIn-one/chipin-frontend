@@ -74,8 +74,16 @@ const InviteSheet = ({ invite, title, open, onOpenChange, onSkip }: InviteSheetP
     const isPhone = useIsMobile();
     const qrId = useId();
     const [isQrShown, setIsQrShown] = useState(false);
-    const { inviteLink, isCopied, copyError, isNativeShareSupported, qr, onShare, onCopyLink } =
-        invite;
+    const {
+        inviteLink,
+        isCopied,
+        copyError,
+        isNativeShareSupported,
+        qr,
+        onShare,
+        onCopyLink,
+        onEmailShare,
+    } = invite;
 
     const copyLabel = isCopied ? t('inviteSheet.copied') : t('inviteSheet.copy');
     const copyIcon = isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />;
@@ -209,6 +217,8 @@ const InviteSheet = ({ invite, title, open, onOpenChange, onSkip }: InviteSheetP
                         <ListRow
                             as="a"
                             href={buildMailto(invite)}
+                            // #1213: marks the link shared; the default navigation opens the mail client.
+                            onClick={onEmailShare}
                             leading={<RowTile icon={<MailIcon size={20} />} />}
                             title={t('inviteSheet.email')}
                             titleWeight="regular"

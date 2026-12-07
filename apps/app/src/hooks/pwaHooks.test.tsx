@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { SECOND } from 'constants/time';
 import type { Group } from 'entities/groups';
 import { toast } from 'helpers/toast';
+import { useInviteSharedStore } from 'store/inviteSharedStore';
 import { usePwaStore } from 'store/pwaStore';
 
 import { useCheckPwa, useFriendInvite, useGroupInvite } from './pwaHooks';
@@ -74,6 +75,7 @@ const group: Group = {
 beforeEach(() => {
     vi.clearAllMocks();
     hookMocks.copyTextToClipboard.mockResolvedValue('copied');
+    useInviteSharedStore.getState().reset();
 });
 
 test('DSH-025 a failed copy exposes the copy error text; the next successful copy clears it', () => {
@@ -261,6 +263,119 @@ test('DSH-015 shows the copied toast when the toast action copies after the invi
 
             expect(vi.mocked(toast.success)).toHaveBeenCalledWith('toasts:friend.inviteLinkCopied');
             expect(consoleErrorCalls).toEqual([]);
+        });
+});
+
+const isGroupMarkedShared = (): boolean =>
+    useInviteSharedStore.getState().groupIds.includes(group.id);
+
+test.each(['shared', 'copied'] as const)(
+    'DSH-026 a share that ends %s marks the group invite link shared',
+    shareResult => {
+        hookMocks.shareInvite.mockResolvedValueOnce(shareResult);
+        const { result } = renderHook(() => useGroupInvite(group));
+
+        return Promise.resolve(act(() => result.current.onShare())).then(() => {
+            expect(isGroupMarkedShared()).toBe(true);
+        });
+    },
+);
+
+test.each(['cancelled', 'unsupported'] as const)(
+    'DSH-026 a share that ends %s does not mark the group invite link shared',
+    shareResult => {
+        hookMocks.shareInvite.mockResolvedValueOnce(shareResult);
+        const { result } = renderHook(() => useGroupInvite(group));
+
+        return Promise.resolve(act(() => result.current.onShare())).then(() => {
+            expect(isGroupMarkedShared()).toBe(false);
+        });
+    },
+);
+
+test('DSH-026 a successful copy marks the group invite link shared, a failed one does not', () => {
+    hookMocks.copyTextToClipboard.mockResolvedValueOnce('unsupported');
+    const { result } = renderHook(() => useGroupInvite(group));
+
+    return Promise.resolve(act(() => result.current.onCopyLink()))
+        .then(() => {
+            expect(isGroupMarkedShared()).toBe(false);
+
+            return Promise.resolve(act(() => result.current.onCopyLink()));
+        })
+        .then(() => {
+            expect(isGroupMarkedShared()).toBe(true);
+        });
+});
+
+test('DSH-026 the copy retry from the toast marks the group invite link shared only when it copies', () => {
+    hookMocks.copyTextToClipboard.mockResolvedValueOnce('unsupported');
+    const { result } = renderHook(() => useGroupInvite(group));
+
+    return Promise.resolve(act(() => result.current.onCopyLink()))
+        .then(() => {
+            expect(isGroupMarkedShared()).toBe(false);
+            hookMocks.copyTextToClipboard.mockResolvedValueOnce('unsupported');
+
+            return act(() => {
+                readCopyRetryAction().onClick();
+
+                return Promise.resolve();
+            });
+        })
+        .then(() => {
+            expect(isGroupMarkedShared()).toBe(false);
+
+            return act(() => {
+                readCopyRetryAction().onClick();
+
+                return Promise.resolve();
+            });
+        })
+        .then(() => {
+            expect(isGroupMarkedShared()).toBe(true);
+        });
+});
+
+test('DSH-026 a share that completes after the invite surface unmounted still marks the link shared', () => {
+    let resolveShare: (value: 'shared') => void = () => undefined;
+    hookMocks.shareInvite.mockReturnValueOnce(
+        new Promise(resolve => {
+            resolveShare = resolve;
+        }),
+    );
+    const { result, unmount } = renderHook(() => useGroupInvite(group));
+
+    const sharing = result.current.onShare();
+    unmount();
+    resolveShare('shared');
+
+    return sharing.then(() => {
+        expect(isGroupMarkedShared()).toBe(true);
+    });
+});
+
+test('DSH-026 opening Share via email marks the group invite link shared; a friend invite marks no group', () => {
+    const { result } = renderHook(() => useFriendInvite('friend-invite-token'));
+    act(() => {
+        result.current.onEmailShare();
+    });
+    expect(useInviteSharedStore.getState().groupIds).toEqual([]);
+
+    const { result: groupResult } = renderHook(() => useGroupInvite(group));
+    act(() => {
+        groupResult.current.onEmailShare();
+    });
+    expect(isGroupMarkedShared()).toBe(true);
+});
+
+test('DSH-026 a friend invite share or copy marks no group', () => {
+    const { result } = renderHook(() => useFriendInvite('friend-invite-token'));
+
+    return Promise.resolve(act(() => result.current.onShare()))
+        .then(() => Promise.resolve(act(() => result.current.onCopyLink())))
+        .then(() => {
+            expect(useInviteSharedStore.getState().groupIds).toEqual([]);
         });
 });
 
