@@ -49,7 +49,6 @@ export const OnlineOnly = ({
     canQueueOffline = false,
     ...slotProps
 }: Props) => {
-    const { t } = useTranslation('common');
     const isBlocked = useRequiresOnline(action, { canQueueOffline });
     if (!isBlocked) {
         return Object.keys(slotProps).length === 0 ? (
