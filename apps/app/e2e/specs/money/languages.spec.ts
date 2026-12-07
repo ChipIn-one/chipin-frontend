@@ -46,7 +46,12 @@ test.describe('interface languages', () => {
         await clickAndSaveSettings(page, () =>
             page.getByRole('option', { name: 'Russian', exact: true }).click(),
         );
-        await expect(page.getByText('Язык интерфейса')).toBeVisible();
+        // #1218: the closing language dialog keeps its 'Язык интерфейса' title in the DOM for a
+        // moment (WebKit), so wait for it to go and assert the settings row by its role.
+        await expect(page.getByRole('dialog', { name: 'Язык интерфейса' })).toBeHidden();
+        await expect(
+            page.getByRole('button', { name: 'Язык интерфейса Русский', exact: true }),
+        ).toBeVisible();
         await page.goBack();
 
         const russian = await selectGroupTab(page, 'Балансы');
