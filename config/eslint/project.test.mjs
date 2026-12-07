@@ -154,8 +154,12 @@ describe('money entries (spec 03 §4.3) merged with the existing selector entrie
         'export const L = () => <Amount money={m} precision={precision} />;',
         'export const M = () => <Amount money={m} precision={LEDGER_SCALE as Precisions} />;',
         'export const N = () => <Amount money={m} precision={c ? minorUnits(x) : LEDGER_SCALE} />;',
+        // A literal fallback (`p ?? 2`, `p || 2`) is the #1211 bug again and is reported.
+        'export const O = () => <Amount money={m} precision={p ?? 2} />;',
+        'export const P = () => <Amount money={m} precision={p || 2} />;',
+        'export const Q = () => <Amount money={m} precision={p ?? LEDGER_SCALE} />;',
     ].join('\n');
-    const LITERAL_PRECISION = Array.from({ length: 7 }, () => 'money-literal-precision');
+    const LITERAL_PRECISION = Array.from({ length: 9 }, () => 'money-literal-precision');
     const MONEY = [
         'money-parse-float',
         'money-parse-float',

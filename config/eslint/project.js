@@ -196,8 +196,10 @@ const moneyScope = appDir => ({
 const FIELD_WRAPPERS = ['', 'ChainExpression > ', 'TSNonNullExpression > '];
 
 // `money-literal-precision`: the nodes a literal `precision` may hide under (`2 as Precisions`,
-// `2 as const`, `2 satisfies Precisions`, `c ? 2 : 4`) and how deep they may nest.
-const PRECISION_WRAPPER = ':matches(TSAsExpression, TSSatisfiesExpression, ConditionalExpression)';
+// `2 as const`, `2 satisfies Precisions`, `c ? 2 : 4`, `p ?? 2`) and how deep they may nest. Deeper
+// nesting and a literal in a ternary test or a non-numeric literal are not told apart (nonsense code).
+const PRECISION_WRAPPER =
+    ':matches(TSAsExpression, TSSatisfiesExpression, ConditionalExpression, LogicalExpression)';
 const PRECISION_WRAPPER_DEPTH = 3;
 
 // A money field as a direct operand of `parent`: `x.amount`, `x?.amount` (ChainExpression) and

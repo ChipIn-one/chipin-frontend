@@ -73,7 +73,7 @@ import { Text } from '@radix-ui/themes';
 import { Amount } from 'basics';
 
 <Text size="7" weight="bold">
-    <Amount value={total} tokenCode={currency} precision={2} />
+    <Amount money={total} tokenCode={total.currency} />
 </Text>;
 ```
 

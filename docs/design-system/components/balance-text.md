@@ -36,7 +36,7 @@ Source: [`basics/balance-text/BalanceText.tsx`](../../../apps/app/src/basics/bal
 
 Pass a partition from `partitionBalances` (`entities/balance`) or, for a group member,
 `selectMemberBalancePartition` (`store/groupsSelectors`); the component does no sign arithmetic. Amounts: `Amount
-type="summary" precision={2}`, tabular numbers, the code after the number.
+type="summary"` in the currency minor units (no `precision`), tabular numbers, the code after the number.
 
 ## States
 

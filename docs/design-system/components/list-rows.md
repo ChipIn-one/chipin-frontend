@@ -41,7 +41,7 @@ control never sits inside a link or a button, so the types make a row with contr
 - `SettlementRow`: `title`, `description`, `amount`, `currency`.
 - `OwnDebtAmount`: `amount` (positive is owed to the viewer), `currency`: the trailing amount with
   `--cp-debt-*` colour and the words `common:balances.*`; the sign comes from
-  `getBalanceDirection`, the number is absolute and whole (`Amount` default type, 2 decimals, no
+  `getBalanceDirection`, the number is absolute and whole (`Amount` default type, currency minor units, no
   K/M abbreviation).
 - `MemberRow` draws the "Owner" and "You" badges as the neutral [Badge](badge.md) preset.
 
