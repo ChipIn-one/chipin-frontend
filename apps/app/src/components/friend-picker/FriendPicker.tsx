@@ -226,9 +226,16 @@ const FriendPicker = ({
         ...placementOrder.filter(id => kept.has(id)),
         ...selectedIds.filter(id => !placementOrder.includes(id)),
     ];
-    const grid = composeFrequentGrid(ordered, promotedIds, placedIds);
-    const gridIds = new Set(grid.map(friend => friend.user.id));
     const selected = new Set(selectedIds);
+    // A pinned cell holds its place but never keeps a real pick out of the grid (GRP-007).
+    const grid = composeFrequentGrid(
+        ordered,
+        promotedIds,
+        placedIds,
+        FREQUENT_GRID_SIZE,
+        pinnedIds.filter(id => !selected.has(id)),
+    );
+    const gridIds = new Set(grid.map(friend => friend.user.id));
     const count = selectedIds.length;
     const isAtLimit = count >= FRIEND_PICK_LIMIT;
     const hasSearch = eligible.length >= SEARCH_THRESHOLD;
@@ -240,8 +247,8 @@ const FriendPicker = ({
 
     // A grid tap never moves a cell: a dropped one stays where it is, unpicked.
     const toggleCell = (id: string) => {
-        if (selected.has(id) && !pinnedIds.includes(id)) {
-            setPinnedIds([...pinnedIds, id]);
+        if (selected.has(id)) {
+            setPinnedIds(previous => (previous.includes(id) ? previous : [...previous, id]));
             setPlacementOrder(placedIds);
         }
         toggle(id);

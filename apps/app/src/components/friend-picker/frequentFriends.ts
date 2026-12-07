@@ -80,15 +80,18 @@ export const sortFriendsByName = (friends: readonly KnownUser[], locale?: string
  * front, then the frequent order. A picked friend is never pushed out while the grid has an
  * unpicked cell: the picked friends the grid would not show (the order changed on a reload, or a
  * list pick took the front) take the places of the last unpicked cells and read left to right in
- * pick order, the earliest pick first. With every cell picked, the picks left over are only in
- * All friends and the count.
+ * pick order, the earliest pick first. A pinned cell (unpicked, kept in place by `FriendPicker`)
+ * holds its place like a pick, but a pick wins over it when there is no other room. With every
+ * cell picked, the picks left over are only in All friends and the count.
  */
 export const composeFrequentGrid = (
     ordered: readonly KnownUser[],
     promotedIds: readonly string[],
-    /** The picks in pick order; `FriendPicker` also passes the cells it keeps in place. */
-    selectedIds: readonly string[] = [],
+    /** The ids kept in the grid in placement order: the picks and the pinned cells. */
+    placedIds: readonly string[] = [],
     size: number = FREQUENT_GRID_SIZE,
+    /** The unpicked ids among `placedIds` (cells kept in place after a tap or Clear). */
+    pinnedIds: readonly string[] = [],
 ): KnownUser[] => {
     const byId = new Map(ordered.map(friend => [friend.user.id, friend]));
     const known = (ids: readonly string[]): KnownUser[] =>
@@ -99,18 +102,40 @@ export const composeFrequentGrid = (
         });
     const promoted = new Set(known(promotedIds));
     const grid = [...promoted, ...ordered.filter(friend => !promoted.has(friend))].slice(0, size);
-    const selected = new Set(selectedIds);
+    const placed = new Set(placedIds);
+    const pinned = new Set(pinnedIds);
     const shown = new Set(grid);
+    const isPinned = (friend: KnownUser): boolean => pinned.has(friend.user.id);
 
-    const missing = known(selectedIds).filter(friend => !shown.has(friend));
+    const missing = known(placedIds).filter(friend => !shown.has(friend));
+    const missingPicks = missing.filter(friend => !isPinned(friend));
     const freeIndexes = grid.flatMap((friend, index) =>
-        selected.has(friend.user.id) ? [] : [index],
+        placed.has(friend.user.id) ? [] : [index],
     );
-    // The last unpicked cells (the least frequent) make room; the earliest pick takes the leftmost.
-    const taken = freeIndexes.slice(Math.max(freeIndexes.length - missing.length, 0));
+    let winners: KnownUser[];
+    let cells: number[];
 
-    taken.forEach((gridIndex, index) => {
-        const friend = missing[index];
+    if (missingPicks.length <= freeIndexes.length) {
+        // Room for every pick: the pins fill what is left, all in placement order.
+        const room = freeIndexes.length - missingPicks.length;
+        const keptPins = new Set(missing.filter(isPinned).slice(0, room));
+
+        winners = missing.filter(friend => !isPinned(friend) || keptPins.has(friend));
+        // The last unpicked cells (the least frequent) make room; the earliest takes the leftmost.
+        cells = freeIndexes.slice(freeIndexes.length - winners.length);
+    } else {
+        // Not enough free cells: the picks take the last pinned cells too, never a pick's cell.
+        winners = missingPicks;
+        const pinIndexes = grid.flatMap((friend, index) => (isPinned(friend) ? [index] : []));
+        const extra = winners.length - freeIndexes.length;
+
+        cells = [...freeIndexes, ...pinIndexes.slice(Math.max(pinIndexes.length - extra, 0))].sort(
+            (a, b) => a - b,
+        );
+    }
+
+    cells.forEach((gridIndex, index) => {
+        const friend = winners[index];
 
         if (friend) {
             grid[gridIndex] = friend;
