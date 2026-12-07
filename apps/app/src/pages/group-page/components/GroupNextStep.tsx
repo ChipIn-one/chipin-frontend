@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { Group } from 'entities/groups';
 import { usePullToRefresh } from 'hooks/usePullToRefresh';
+import { selectIsInviteShared, useInviteSharedStore } from 'store/inviteSharedStore';
 import { usePinnedPrimary } from 'store/pinnedPrimaryStore';
 
 import { Button } from 'basics/buttons';
@@ -55,8 +56,9 @@ interface Props {
 
 /**
  * DSH-017, the waiting state (#1180 boards o1180-Phone e and o1180-Desktop b): a group with one
- * member and no history shows, in place of the tabs, the Get started guide at 1 of 3 (step 2 says
- * the link waits for someone to join, step 3 why splitting needs two), the notify note and Group
+ * member and no history shows, in place of the tabs, the Get started guide at 1 of 3 (step 3 says
+ * why splitting needs two; step 2 says the link waits for someone to join only once the user
+ * shared or copied this group's invite link, #1213: not after Skip for now), the notify note and Group
  * settings as a row (a Sheet with the settings). On a phone and tablet Share invite link is the
  * one primary, pinned above the tab bar, and step 2 opens the InviteSheet too; from `lg` the right
  * rail has the Invite people card. M3: vertical stepper + list + filled button; iOS: inset
@@ -73,6 +75,7 @@ const GroupNextStep = ({
     const [isInviteOpen, setIsInviteOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const pullToRefresh = usePullToRefresh(onRefresh);
+    const isInviteShared = useInviteSharedStore(selectIsInviteShared(group.id));
     const openInvite = onInvite ?? (() => setIsInviteOpen(true));
 
     return (
@@ -86,7 +89,7 @@ const GroupNextStep = ({
                         <GetStartedGuide
                             progress={1}
                             statuses={{
-                                2: t('getStarted.waiting'),
+                                ...(isInviteShared ? { 2: t('getStarted.waiting') } : {}),
                                 3: t('getStarted.needsTwo'),
                             }}
                             onCurrentStep={isDesktop ? undefined : openInvite}

@@ -31,9 +31,11 @@ const ActivityDateDivider = ({ createdAt, summary }: Props) => {
                 <Separator size="4" />
             </Box>
 
+            {/* The day's expense total, not a balance (#1212): never "You are owed" or "Settled up". */}
             {summary.length > 0 && (
                 <BalanceText
                     {...partitionBalances(summary, net => net)}
+                    labels={{ owed: t('event.youLent'), owe: t('event.youBorrowed') }}
                     size="caption"
                     align="end"
                 />

@@ -22,19 +22,20 @@ Source: [`basics/numbers/NumberConstructor.tsx`](../../../apps/app/src/basics/nu
 (wrapper) and [`basics/numbers/amount/Amount.tsx`](../../../apps/app/src/basics/numbers/amount/Amount.tsx).
 The wrapper drops the inner `symbol` prop, so the currency is shown only through `tokenCode`.
 
-| Prop                   | Type                                                             | Default     | Description                                                                                                                      |
-| ---------------------- | ---------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `value`                | `NumericValue` (`number \| string \| null`)                      | —           | Parsed with `tryToNumber`; unparsable or `null` renders `—`                                                                      |
-| `isWithoutDash`        | `boolean`                                                        | `false`     | Render nothing instead of `—` when `value` is not a number                                                                       |
-| `currencyName`         | `string`                                                         | —           | Declared on the wrapper but not used                                                                                             |
-| `tokenCode`            | `string \| ReactNode`                                            | —           | Currency code rendered after the number; a ReactNode only as a styled `<span>`                                                   |
-| `precision`            | `Precisions` (`0..7`)                                            | —           | Fraction digits                                                                                                                  |
-| `type`                 | `'default' \| 'integer' \| 'interactive' \| 'summary' \| 'full'` | `'default'` | `summary`/`full` abbreviate large values (K/M/B); `integer` shows an error text for a non-integer value                          |
-| `isAbsolute`           | `boolean`                                                        | `true`      | Show `Math.abs(value)`; the sign is dropped by default                                                                           |
-| `customPrefix`         | `string`                                                         | —           | Text before the number (for example `+`); ignored when `customPrefixTooSmall` is set or the value is below the precision minimum |
-| `customPrefixTooSmall` | `string`                                                         | —           | Text before the number when the value is not below the precision minimum (below it the prefix is always `< `)                    |
-| `className`            | `string`                                                         | —           | Class on the root `<span>`                                                                                                       |
-| `onClick`              | `(params: { amountString: string; bigAmount: number }) => void`  | —           | Click handler on the root `<span>`; the caller owns the interaction                                                              |
+| Prop                   | Type                                                             | Default     | Description                                                                                                                                                                                                             |
+| ---------------------- | ---------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`                | `NumericValue` (`number \| string \| null`)                      | —           | Parsed with `tryToNumber`; unparsable or `null` renders `—`                                                                                                                                                             |
+| `money`                | `Money`                                                          | —           | Exact money (`shared/money`); takes the place of `value`                                                                                                                                                                |
+| `isWithoutDash`        | `boolean`                                                        | `false`     | Render nothing instead of `—` when `value` is not a number                                                                                                                                                              |
+| `currencyName`         | `string`                                                         | —           | Declared on the wrapper but not used                                                                                                                                                                                    |
+| `tokenCode`            | `string \| ReactNode`                                            | —           | Currency code rendered after the number; a ReactNode only as a styled `<span>`                                                                                                                                          |
+| `precision`            | `Precisions` (`0..7`)                                            | —           | Fraction digits. With `money` the default is the currency minor units, rounded half-up (JPY 0, USD 2, KWD 3); an explicit `precision` wins; `integer`/`interactive` types and the `value` path keep automatic precision |
+| `type`                 | `'default' \| 'integer' \| 'interactive' \| 'summary' \| 'full'` | `'default'` | `summary`/`full` abbreviate large values (K/M/B); `integer` shows an error text for a non-integer value                                                                                                                 |
+| `isAbsolute`           | `boolean`                                                        | `true`      | Show `Math.abs(value)`; the sign is dropped by default                                                                                                                                                                  |
+| `customPrefix`         | `string`                                                         | —           | Text before the number (for example `+`); ignored when `customPrefixTooSmall` is set or the value is below the precision minimum                                                                                        |
+| `customPrefixTooSmall` | `string`                                                         | —           | Text before the number when the value is not below the precision minimum (below it the prefix is always `< `)                                                                                                           |
+| `className`            | `string`                                                         | —           | Class on the root `<span>`                                                                                                                                                                                              |
+| `onClick`              | `(params: { amountString: string; bigAmount: number }) => void`  | —           | Click handler on the root `<span>`; the caller owns the interaction                                                                                                                                                     |
 
 ## States
 
@@ -72,7 +73,7 @@ import { Text } from '@radix-ui/themes';
 import { Amount } from 'basics';
 
 <Text size="7" weight="bold">
-    <Amount value={total} tokenCode={currency} precision={2} />
+    <Amount money={total} tokenCode={total.currency} />
 </Text>;
 ```
 

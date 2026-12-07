@@ -55,6 +55,7 @@ import { useConflictDraftStore } from './conflictDraftStore';
 import { useCreatedExpenseStore } from './createdExpenseStore';
 import { useExpenseModalStore } from './expenseModalStore';
 import { loadGroupsListForSession } from './groupsList';
+import { useInviteSharedStore } from './inviteSharedStore';
 import { useOutboxSheetStore } from './outboxSheetStore';
 import {
     cachedUserId,
@@ -116,7 +117,8 @@ const moveLocalUser = (nextUserId: string | null): void => {
 };
 
 // Step (2a) of `clearUserData`: the legacy stores, the expense draft (also the one saved for an app
-// reload, spec 04 §2.11 item 4), the open `OutboxSheet` and a conflict draft's reopening (03-16b).
+// reload, spec 04 §2.11 item 4), the open `OutboxSheet`, a conflict draft's reopening (03-16b) and
+// the shared invite links of the Get started guide (#1213).
 const resetUserStores = () => {
     resetAuthScopedStores();
     useExpenseModalStore.getState().reset();
@@ -124,6 +126,7 @@ const resetUserStores = () => {
     useOutboxSheetStore.getState().setIsOpen(false);
     useConflictDraftStore.getState().reset();
     useCreatedExpenseStore.getState().reset();
+    useInviteSharedStore.getState().reset();
     clearUndeliveredConflictNotices();
 };
 

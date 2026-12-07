@@ -38,14 +38,14 @@ const ExpenseRow = ({ title, description, category, share, total, ...target }: P
             <RowAmount
                 tone={share.direction === 'lent' ? 'owed' : 'owing'}
                 word={t(share.direction === 'lent' ? 'event.youLent' : 'event.youBorrowed')}
-                amount={<Amount money={share.amount} tokenCode={share.currency} precision={2} />}
+                amount={<Amount money={share.amount} tokenCode={share.currency} />}
             />
         );
     } else if (total) {
         trailing = (
             <RowAmount
                 tone="neutral"
-                amount={<Amount money={total.amount} tokenCode={total.currency} precision={2} />}
+                amount={<Amount money={total.amount} tokenCode={total.currency} />}
             />
         );
     }

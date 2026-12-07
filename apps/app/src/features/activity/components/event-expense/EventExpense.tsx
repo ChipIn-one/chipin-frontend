@@ -99,7 +99,6 @@ const EventExpense = ({ event, to }: Props) => {
                                 className={reversedClassName}
                                 money={abs(userExpenseDebt)}
                                 tokenCode={amount.currency}
-                                precision={2}
                                 type="summary"
                             />
                         </Text>

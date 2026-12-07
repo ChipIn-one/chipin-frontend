@@ -195,6 +195,13 @@ const moneyScope = appDir => ({
 
 const FIELD_WRAPPERS = ['', 'ChainExpression > ', 'TSNonNullExpression > '];
 
+// `money-literal-precision`: the nodes a literal `precision` may hide under (`2 as Precisions`,
+// `2 as const`, `2 satisfies Precisions`, `c ? 2 : 4`, `p ?? 2`) and how deep they may nest. Deeper
+// nesting and a literal in a ternary test or a non-numeric literal are not told apart (nonsense code).
+const PRECISION_WRAPPER =
+    ':matches(TSAsExpression, TSSatisfiesExpression, ConditionalExpression, LogicalExpression)';
+const PRECISION_WRAPPER_DEPTH = 3;
+
 // A money field as a direct operand of `parent`: `x.amount`, `x?.amount` (ChainExpression) and
 // `x.amount!` (TSNonNullExpression). With `defaulted`, also a side of a `??`/`||` operand:
 // `(x?.amount ?? 0) > 1`.
@@ -250,6 +257,19 @@ export const projectSyntax = ({ appDir }) =>
                 defaulted: true,
             }),
             message: 'Money: compare via compare/sign from shared/money.',
+        },
+        {
+            // #1211: a hard-coded `precision={2}` showed KWD and JPY amounts with 2 decimals.
+            id: 'money-literal-precision',
+            // The literal may sit under type assertions and ternary branches (`2 as Precisions`,
+            // `c ? 2 : 4`), up to PRECISION_WRAPPER_DEPTH wrappers; identifiers and calls pass.
+            selector: Array.from(
+                { length: PRECISION_WRAPPER_DEPTH + 1 },
+                (_, depth) =>
+                    `JSXAttribute[name.name='precision'] > JSXExpressionContainer > ${`${PRECISION_WRAPPER} > `.repeat(depth)}Literal`,
+            ).join(', '),
+            message:
+                'Money display: no numeric literal precision. On `<Amount money>` omit it (it defaults to minorUnits(currency)) or pass minorUnits(currency); an intentional exact display uses a named constant.',
         },
     ].map(entry => ({ ...entry, ...moneyScope(appDir) }));
 
