@@ -4,6 +4,7 @@ import { DEFAULT_CURRENCY_CODE } from 'constants/currencies';
 import {
     LS_KEY_AUTH_SESSION_HINT,
     LS_KEY_EXPENSE_MORE_OPTIONS,
+    LS_KEY_INVITE_SHARED_GROUPS,
     LS_KEY_KEPT_OUTBOX_USERS,
     type LS_KEY_LOCALE,
     type LS_KEY_SW_UPDATE_DISMISSED_AT,
@@ -103,6 +104,7 @@ type StorageSchema = {
     [LS_KEY_SW_WAITING_SINCE]: number;
     [LS_KEY_KEPT_OUTBOX_USERS]: string[];
     [LS_KEY_EXPENSE_MORE_OPTIONS]: boolean;
+    [LS_KEY_INVITE_SHARED_GROUPS]: string[];
 };
 
 type StorageKey = keyof StorageSchema;
@@ -387,6 +389,30 @@ const setExpenseMoreOptionsOpen = (isOpen: boolean): void => {
     LocalStorage.set(LS_KEY_EXPENSE_MORE_OPTIONS, isOpen);
 };
 
+/** #1213: at most this many groups are kept, the most recently shared last. */
+const INVITE_SHARED_GROUPS_LIMIT = 50;
+
+// #1213: the groups whose invite link was shared or copied on this device. Validated on read:
+// anything but a list of non-empty strings reads as empty.
+const getInviteSharedGroups = (): string[] => {
+    const value = getStorageValue<unknown>(LS_KEY_INVITE_SHARED_GROUPS);
+
+    return Array.isArray(value)
+        ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id !== ''))]
+        : [];
+};
+
+/** Writes the list (deduplicated, the last `INVITE_SHARED_GROUPS_LIMIT`); an empty list removes the key. */
+const setInviteSharedGroups = (groupIds: readonly string[]): void => {
+    const unique = [...new Set(groupIds)].slice(-INVITE_SHARED_GROUPS_LIMIT);
+
+    if (unique.length === 0) {
+        LocalStorage.remove(LS_KEY_INVITE_SHARED_GROUPS);
+    } else {
+        LocalStorage.set(LS_KEY_INVITE_SHARED_GROUPS, unique);
+    }
+};
+
 /**
  * KB USR-037: the early supporter promo of one user on this device. `pending` until the promo is
  * shown, then `seen` for good. The place in the promo (`position` of `limit`) is kept when the
@@ -451,10 +477,12 @@ export {
     clearLocalUserRole,
     getEarlySupporterPromo,
     getExpenseMoreOptionsOpen,
+    getInviteSharedGroups,
     getKeptOutboxUsers,
     getLocalUser,
     getTabUserId,
     hasAuthSessionHint,
+    INVITE_SHARED_GROUPS_LIMIT,
     LocalStorage,
     pickDisplaySettings,
     removeKeptOutboxUsers,
@@ -464,6 +492,7 @@ export {
     setAuthSessionHint,
     setEarlySupporterPromo,
     setExpenseMoreOptionsOpen,
+    setInviteSharedGroups,
     subscribeTabUserId,
     toLocalUser,
 };

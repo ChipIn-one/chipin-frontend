@@ -8,6 +8,7 @@ import { copyTextToClipboard } from 'helpers/clipboard';
 import { detectNativeShare, type InviteShareContent, shareInvite } from 'helpers/share';
 import { toast } from 'helpers/toast';
 import { buildFriendInviteLink, buildGroupInviteLink } from 'helpers/url';
+import { useInviteSharedStore } from 'store/inviteSharedStore';
 import { usePwaStore } from 'store/pwaStore';
 
 // Copy -> Copied for 2 s (#1036 InviteSheet).
@@ -73,6 +74,11 @@ interface UseInviteParams {
     copyRetryLabel: string;
     shareContent: InviteShareContent;
     qr: InviteQrContent;
+    /**
+     * The link was shared or copied (#1213): a share sheet completed, or a copy succeeded. Not on a
+     * cancel or a failure; called even after the invite surface unmounted.
+     */
+    onLinkShared?: () => void;
 }
 
 const useInvite = ({
@@ -82,6 +88,7 @@ const useInvite = ({
     copyRetryLabel,
     shareContent,
     qr,
+    onLinkShared,
 }: UseInviteParams): UseInviteResult => {
     const [isCopied, setIsCopied] = useState(false);
     const [copyError, setCopyError] = useState<string | null>(null);
@@ -147,6 +154,8 @@ const useInvite = ({
                 return;
             }
 
+            onLinkShared?.();
+
             if (!isMounted.current) {
                 toast.success(copySuccessMessage);
                 return;
@@ -164,6 +173,10 @@ const useInvite = ({
             title: shareContent.title,
             text: shareContent.text,
         }).then(result => {
+            if (result === 'shared' || result === 'copied') {
+                onLinkShared?.();
+            }
+
             if (!isMounted.current) {
                 return;
             }
@@ -183,6 +196,10 @@ const useInvite = ({
         setCopyError(null);
 
         return copyTextToClipboard(inviteLink).then(result => {
+            if (result === 'copied') {
+                onLinkShared?.();
+            }
+
             if (!isMounted.current) {
                 return;
             }
@@ -209,6 +226,8 @@ const useInvite = ({
 };
 
 export const useGroupInvite = (group: Group): UseInviteResult => {
+    const markShared = useInviteSharedStore(state => state.markShared);
+
     return useInvite({
         inviteLink: buildGroupInviteLink({ inviteToken: group.inviteToken }),
         copySuccessMessage: i18n.t('toasts:group.inviteLinkCopied'),
@@ -220,6 +239,10 @@ export const useGroupInvite = (group: Group): UseInviteResult => {
         },
         qr: {
             caption: i18n.t('group:inviteSheet.qrCaption'),
+        },
+        // #1213: the Get started guide says the link waits for someone to join only after this.
+        onLinkShared: () => {
+            markShared(group.id);
         },
     });
 };

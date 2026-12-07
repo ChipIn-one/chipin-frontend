@@ -1,6 +1,6 @@
 // DSH-017 (#1069 board 3 a; #1180 boards o1180-Phone e, o1180-Desktop b): the waiting state of
 // a group with one member.
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -8,6 +8,7 @@ import type { Group } from 'api/chipin.types';
 import enGroup from 'i18n/locales/en/group.json';
 import ruDashboard from 'i18n/locales/ru/dashboard.json';
 import ruGroup from 'i18n/locales/ru/group.json';
+import { useInviteSharedStore } from 'store/inviteSharedStore';
 import { usePinnedPrimaryStore } from 'store/pinnedPrimaryStore';
 import { toTestGroup } from 'test/groupFixtures';
 
@@ -84,9 +85,11 @@ const renderStep = (hasRefreshError = false) =>
 beforeEach(() => {
     vi.clearAllMocks();
     invite.isNativeShareSupported = false;
+    useInviteSharedStore.getState().reset();
 });
 
 test('DSH-017 #1180 the waiting state shows the guide at 1 of 3 with the status lines and the note', () => {
+    useInviteSharedStore.getState().markShared(group.id);
     renderStep();
 
     const guide = screen.getByRole('region', { name: 'getStarted.title' });
@@ -101,6 +104,32 @@ test('DSH-017 #1180 the waiting state shows the guide at 1 of 3 with the status 
     expect(screen.queryByTestId('empty-group-scene')).toBeNull();
     expect(enGroup.getStarted.waiting).toBe('Link shared, waiting for someone to join');
     expect(ruGroup.getStarted.needsTwo).toBe('Для разделения нужны минимум двое');
+});
+
+test('DSH-017 #1213 after Skip for now (link never shared) step 2 has no waiting line and stays the current step', () => {
+    useInviteSharedStore.getState().markShared('another-group');
+    renderStep();
+
+    const guide = screen.getByRole('region', { name: 'getStarted.title' });
+    const steps = within(guide).getAllByRole('listitem');
+    expect(steps.map(step => step.dataset.state)).toEqual(['done', 'current', 'upcoming']);
+    expect(within(guide).queryByText('getStarted.waiting')).toBeNull();
+    expect(within(guide).getByText('getStarted.needsTwo')).toBeTruthy();
+    // Step 2 keeps its call to action.
+    expect(screen.getByRole('button', { name: /getStarted\.steps\.invite\.title/ })).toBeTruthy();
+});
+
+test('DSH-017 #1213 step 2 says the link waits for someone to join right after it is shared', () => {
+    renderStep();
+
+    const guide = screen.getByRole('region', { name: 'getStarted.title' });
+    expect(within(guide).queryByText('getStarted.waiting')).toBeNull();
+
+    act(() => {
+        useInviteSharedStore.getState().markShared(group.id);
+    });
+
+    expect(within(guide).getByText('getStarted.waiting')).toBeTruthy();
 });
 
 test('DSH-017 DSH-025 #1180 the one pinned primary Share invite link opens the InviteSheet, not the share at once', async () => {
