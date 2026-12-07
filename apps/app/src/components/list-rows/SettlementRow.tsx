@@ -47,7 +47,7 @@ const SettlementRow = ({ title, description, amount, currency, ...target }: Prop
                 <RowAmount
                     tone="neutral"
                     word={t('event.payment')}
-                    amount={<Amount money={amount} tokenCode={currency} precision={2} />}
+                    amount={<Amount money={amount} tokenCode={currency} />}
                 />
             }
         />

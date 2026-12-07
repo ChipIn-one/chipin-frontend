@@ -158,6 +158,57 @@ test('Money amounts keep their digits in every row: two decimals, JPY and a sub-
     expect(document.body.textContent).toContain('2.68 USD');
 });
 
+// #1211: rows show the currency minor units, half-up: KWD 3 decimals, JPY none.
+test('#1211 expense and settlement rows show KWD with 3 decimals and JPY with none', () => {
+    renderRows(
+        <>
+            <SettlementRow title="Riley paid" amount={money(12_345n, 'KWD')} currency="KWD" />
+            <ExpenseRow
+                title="Dinner"
+                category={FOOD}
+                share={{ amount: money(12_345n, 'KWD'), currency: 'KWD', direction: 'lent' }}
+            />
+            <ExpenseRow
+                title="Sushi"
+                category={FOOD}
+                total={{ amount: money(24_690n, 'KWD'), currency: 'KWD' }}
+            />
+            <FriendRow
+                user={{ id: 'user-sam', displayName: 'Sam' }}
+                balance={{ amount: money(-5_000n, 'JPY'), currency: 'JPY' }}
+            />
+        </>,
+    );
+
+    const textOf = (word: string) => screen.getByText(word).closest('[data-tone]')?.textContent;
+
+    expect(textOf('payment')).toContain('1.235 KWD');
+    expect(textOf('You lent')).toContain('1.235 KWD');
+    expect(document.body.textContent).toContain('2.469 KWD');
+    expect(textOf('You owe')).toContain('1 JPY');
+    expect(textOf('You owe')).not.toContain('0.5');
+});
+
+test('#1211 a debt below one minor unit shows "< 0.001 KWD" and "< 1 JPY"', () => {
+    renderRows(
+        <>
+            <FriendRow
+                user={{ id: 'user-sam', displayName: 'Sam' }}
+                balance={{ amount: money(-4n, 'KWD'), currency: 'KWD' }}
+            />
+            <FriendRow
+                user={{ id: 'user-riley', displayName: 'Riley' }}
+                balance={{ amount: money(4_000n, 'JPY'), currency: 'JPY' }}
+            />
+        </>,
+    );
+
+    const textOf = (word: string) => screen.getByText(word).closest('[data-tone]')?.textContent;
+
+    expect(textOf('You owe')).toContain('< 0.001 KWD');
+    expect(textOf('You are owed')).toContain('< 1 JPY');
+});
+
 // The rule is in the types (checked by `typecheck`); the rows still render.
 test('a recipe with controls takes no target, and no recipe takes both targets', () => {
     const control = <button type="button" aria-label="Remove" />;
