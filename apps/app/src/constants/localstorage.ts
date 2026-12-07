@@ -12,6 +12,11 @@ export const LS_KEY_KEPT_OUTBOX_USERS = `${PROJECT_NAME}_keptOutboxUsers` as con
 /** KB EXP-075: the new-expense editor's More options were left open on this device. */
 export const LS_KEY_EXPENSE_MORE_OPTIONS = `${PROJECT_NAME}_expenseMoreOptions` as const;
 /**
+ * #1213: the groups whose invite link the signed-in user shared or copied on this device (group
+ * ids only, never the link or its token). User data: a sign-out or an account switch removes it.
+ */
+export const LS_KEY_INVITE_SHARED_GROUPS = `${PROJECT_NAME}_inviteSharedGroups` as const;
+/**
  * KB USR-037: the early supporter promo of one user on this device (pending until shown, then
  * seen). Per user id; it is user data, so a sign-out or an account switch removes it (invariant 12).
  */

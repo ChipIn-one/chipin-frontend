@@ -24,6 +24,7 @@ const invite = (): UseInviteResult => ({
     shareContent: { title: 'friends:invite.shareTitle', text: 'friends:invite.shareText' },
     onShare: vi.fn(() => Promise.resolve()),
     onCopyLink: vi.fn(() => Promise.resolve()),
+    onEmailShare: vi.fn(),
 });
 
 const renderOnboarding = (value: UseInviteResult) =>
