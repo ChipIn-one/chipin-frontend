@@ -70,6 +70,7 @@
         "expenseTransferCount": "Перенесено долгов: {{count}}",
         "settlementCreatedDescription": "{{from}} заплатил(а) {{to}} в группе {{group}}",
         "settlementReversedDescription": "{{actor}} удалил(а) этот расчёт",
+        "settlementUpdatedDescription": "{{actor}} изменил(а) этот расчёт",
         "paidTo": "заплатил(а)",
         "payment": "платёж",
         "friendExpense": "расход с другом",
@@ -79,8 +80,17 @@
         "memberJoinedMiddleText": "присоединился(лась) к группе",
         "memberKickedDescription": "{{actor}} удалил(а) {{member}} из группы {{group}}",
         "memberLeftMiddleText": "покинул(а) группу",
+        "groupDeactivatedDescription": "Группа {{group}} больше не активна",
+        "ownershipTransferredDescription": "{{actor}} передал(а) права владельца группы {{group}}",
+        "membersAddedDescription": "{{actor}} добавил(а) {{members}} в группу {{group}}",
+        "membersAddedUnnamedDescription": "{{actor}} добавил(а) новых участников в группу {{group}}",
+        "recurringExpenseTitle": "Регулярный расход",
+        "recurringExpenseCreatedDescription": "{{actor}} создал(а) регулярный расход",
+        "recurringExpenseUpdatedDescription": "{{actor}} изменил(а) регулярный расход",
+        "recurringExpenseStoppedDescription": "{{actor}} остановил(а) регулярный расход",
         "unknownMember": "Неизвестный участник",
-        "unknownDescription": "Необработанный тип события",
+        "unknownGroupEventDescription": "В группе что-то изменилось",
+        "unknownEventDescription": "Что-то изменилось",
         "actorAvatarLabel": "Выполнил(а): {{actor}}"
     }
 }

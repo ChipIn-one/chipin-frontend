@@ -5,12 +5,16 @@ import { buildActivitySubeventsRoute } from 'helpers/url';
 import { EventExpense } from '../event-expense';
 import { EventExpenseTransferred } from '../event-expense-transferred';
 import { EventMemberKicked } from '../event-member-kicked';
+import { EventRecurringExpense } from '../event-recurring-expense/EventRecurringExpense';
 import { EventSettlement } from '../event-settlement';
 import { EventGroupCreated } from '../EventGroupCreated';
+import { EventGroupDeactivated } from '../EventGroupDeactivated';
 import { EventGroupDeleted } from '../EventGroupDeleted';
 import { EventGroupUpdated } from '../EventGroupUpdated';
 import { EventMemberJoin } from '../EventMemberJoin';
 import { EventMemberLeft } from '../EventMemberLeft';
+import { EventMembersAdded } from '../EventMembersAdded';
+import { EventOwnershipTransferred } from '../EventOwnershipTransferred';
 import { EventUnknown } from '../EventUnknown';
 
 interface Props {
@@ -45,20 +49,22 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
         case ACTIVITY_ACTIONS.EXPENSE_TRANSFERRED_TO:
             return <EventExpenseTransferred event={event} />;
         case ACTIVITY_ACTIONS.SETTLEMENT_CREATED:
+        case ACTIVITY_ACTIONS.SETTLEMENT_UPDATED:
         case ACTIVITY_ACTIONS.SETTLEMENT_REVERSED: {
-            const isLinked = isNavigable && event.action === ACTIVITY_ACTIONS.SETTLEMENT_CREATED;
+            const activityId = parentActivityId ?? event.parentActivityId ?? event.id;
+            const isLinked = isNavigable && event.action !== ACTIVITY_ACTIONS.SETTLEMENT_REVERSED;
 
             return (
                 <EventSettlement
                     event={event}
-                    to={
-                        isLinked
-                            ? buildActivitySubeventsRoute(parentActivityId ?? event.id)
-                            : undefined
-                    }
+                    to={isLinked ? buildActivitySubeventsRoute(activityId) : undefined}
                 />
             );
         }
+        case ACTIVITY_ACTIONS.RECURRING_EXPENSE_CREATED:
+        case ACTIVITY_ACTIONS.RECURRING_EXPENSE_UPDATED:
+        case ACTIVITY_ACTIONS.RECURRING_EXPENSE_STOPPED:
+            return <EventRecurringExpense event={event} />;
         case ACTIVITY_ACTIONS.MEMBER_JOINED:
             return <EventMemberJoin event={event} />;
         case ACTIVITY_ACTIONS.MEMBER_KICKED:
@@ -71,6 +77,12 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
             return <EventGroupCreated event={event} />;
         case ACTIVITY_ACTIONS.GROUP_UPDATED:
             return <EventGroupUpdated event={event} />;
+        case ACTIVITY_ACTIONS.GROUP_DEACTIVATED:
+            return <EventGroupDeactivated event={event} />;
+        case ACTIVITY_ACTIONS.OWNERSHIP_TRANSFERRED:
+            return <EventOwnershipTransferred event={event} />;
+        case ACTIVITY_ACTIONS.MEMBERS_ADDED:
+            return <EventMembersAdded event={event} />;
         default:
             return <EventUnknown event={event} />;
     }

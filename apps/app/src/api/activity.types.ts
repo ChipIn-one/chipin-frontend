@@ -14,6 +14,7 @@ import type {
     MemberLeftAction,
     MembersAddedAction,
     OwnershipTransferredAction,
+    RecurringExpenseAction,
     SettlementCreatedAction,
     SettlementReversedAction,
     SettlementUpdatedAction,
@@ -145,11 +146,38 @@ type SettlementCreatedEvent = BaseEvent & {
     metadata: SettlementMetadata;
 };
 
+type SettlementUpdatedEvent = BaseEvent & {
+    domain: 'LEDGER';
+    action: SettlementUpdatedAction;
+    subjectType: 'settlement';
+    metadata: SettlementMetadata;
+};
+
 type SettlementReversedEvent = BaseEvent & {
     domain: 'LEDGER';
     action: SettlementReversedAction;
     subjectType: 'settlement';
     metadata: SettlementMetadata;
+};
+
+type RecurringExpenseMetadata = {
+    type: 'recurring_expense';
+    recurringExpenseId: UUID;
+    groupId?: UUID | null;
+    groupName?: string | null;
+    description?: string | null;
+    amount: number;
+    currency: string;
+    frequency: 'MONTHLY' | 'WEEKLY' | 'YEARLY';
+    payerId: UUID;
+    payerDisplayName: string;
+};
+
+type RecurringExpenseEvent = BaseEvent & {
+    domain: 'LEDGER';
+    action: RecurringExpenseAction;
+    subjectType: 'recurring_expense';
+    metadata: RecurringExpenseMetadata;
 };
 
 /** --- GROUP --- */
@@ -204,13 +232,25 @@ type MemberLeftEvent = BaseEvent & {
     metadata: GroupMetadata;
 };
 
-type UnsupportedActivityEvent = BaseEvent & {
-    action:
-        | GroupDeactivatedAction
-        | OwnershipTransferredAction
-        | MembersAddedAction
-        | SettlementUpdatedAction;
-    metadata?: ExpenseActivityMetadata | SettlementMetadata | GroupMetadata | null;
+type GroupDeactivatedEvent = BaseEvent & {
+    domain: 'GROUP';
+    action: GroupDeactivatedAction;
+    subjectType: 'group';
+    metadata: GroupMetadata;
+};
+
+type OwnershipTransferredEvent = BaseEvent & {
+    domain: 'GROUP';
+    action: OwnershipTransferredAction;
+    subjectType: 'group';
+    metadata: GroupMetadata;
+};
+
+type MembersAddedEvent = BaseEvent & {
+    domain: 'GROUP';
+    action: MembersAddedAction;
+    subjectType: 'group';
+    metadata: GroupMetadata;
 };
 
 type MetadataUnavailableEvent = Omit<BaseEvent, 'action' | 'metadata'> & {
@@ -227,12 +267,16 @@ export type AppEvent =
     | ExpenseTransferredFromEvent
     | ExpenseTransferredToEvent
     | SettlementCreatedEvent
+    | SettlementUpdatedEvent
     | SettlementReversedEvent
+    | RecurringExpenseEvent
     | GroupCreatedEvent
     | GroupUpdatedEvent
     | GroupDeletedEvent
     | MemberJoinedEvent
     | MemberKickedEvent
     | MemberLeftEvent
-    | UnsupportedActivityEvent
+    | GroupDeactivatedEvent
+    | OwnershipTransferredEvent
+    | MembersAddedEvent
     | MetadataUnavailableEvent;

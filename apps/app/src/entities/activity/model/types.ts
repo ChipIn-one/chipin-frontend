@@ -62,7 +62,7 @@ export interface ExpenseTransferActivityDetails {
     readonly transfers: readonly ExpenseTransfer[];
 }
 
-/** A settlement as it was at the event (`SETTLEMENT_CREATED/REVERSED`). */
+/** A settlement as it was at the event (`SETTLEMENT_CREATED/UPDATED/REVERSED`). */
 export interface SettlementActivityDetails {
     readonly type: 'settlement';
     readonly entryId: string;
@@ -73,6 +73,19 @@ export interface SettlementActivityDetails {
     readonly payerId?: string | null;
     readonly fromDisplayName: string;
     readonly toDisplayName: string;
+}
+
+/**
+ * A recurring expense as it was at the event (`RECURRING_EXPENSE_CREATED/UPDATED/STOPPED`): only
+ * what its row shows; `amount` is what each future booking will be.
+ */
+export interface RecurringExpenseActivityDetails {
+    readonly type: 'recurring_expense';
+    readonly recurringExpenseId: string;
+    readonly groupId?: string | null;
+    readonly groupName?: string | null;
+    readonly description?: string | null;
+    readonly amount: Money;
 }
 
 export interface ActivityTargetUser {
@@ -105,14 +118,20 @@ interface ActivityEventBase {
 
 export type ExpenseActivityAction = 'EXPENSE_CREATED' | 'EXPENSE_UPDATED' | 'EXPENSE_REVERSED';
 export type ExpenseTransferActivityAction = 'EXPENSE_TRANSFERRED_TO' | 'EXPENSE_TRANSFERRED_FROM';
-export type SettlementActivityAction = 'SETTLEMENT_CREATED' | 'SETTLEMENT_REVERSED';
+export type SettlementActivityAction =
+    'SETTLEMENT_CREATED' | 'SETTLEMENT_UPDATED' | 'SETTLEMENT_REVERSED';
+export type RecurringExpenseActivityAction =
+    'RECURRING_EXPENSE_CREATED' | 'RECURRING_EXPENSE_UPDATED' | 'RECURRING_EXPENSE_STOPPED';
 export type GroupActivityAction =
     | 'GROUP_CREATED'
     | 'GROUP_UPDATED'
     | 'GROUP_DELETED'
+    | 'GROUP_DEACTIVATED'
+    | 'OWNERSHIP_TRANSFERRED'
     | 'MEMBER_JOINED'
     | 'MEMBER_KICKED'
-    | 'MEMBER_LEFT';
+    | 'MEMBER_LEFT'
+    | 'MEMBERS_ADDED';
 
 export interface ExpenseActivityEvent extends ActivityEventBase {
     readonly action: ExpenseActivityAction;
@@ -127,6 +146,11 @@ export interface ExpenseTransferActivityEvent extends ActivityEventBase {
 export interface SettlementActivityEvent extends ActivityEventBase {
     readonly action: SettlementActivityAction;
     readonly metadata: SettlementActivityDetails;
+}
+
+export interface RecurringExpenseActivityEvent extends ActivityEventBase {
+    readonly action: RecurringExpenseActivityAction;
+    readonly metadata: RecurringExpenseActivityDetails;
 }
 
 export interface GroupActivityEvent extends ActivityEventBase {
@@ -147,6 +171,7 @@ export type ActivityEvent =
     | ExpenseActivityEvent
     | ExpenseTransferActivityEvent
     | SettlementActivityEvent
+    | RecurringExpenseActivityEvent
     | GroupActivityEvent
     | OtherActivityEvent;
 
