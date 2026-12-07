@@ -3,22 +3,33 @@ import { MemoryRouter } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
+import type { ActivityAction } from 'constants/activity';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import { legacyActivityEvent } from 'entities/balance';
+import type { Money } from 'shared/money';
+import { moneyInputText } from 'shared/money';
 
 import { ActivityEvent } from './ActivityEvent';
 
 vi.mock('basics', () => ({
     RelativeTime: () => <time />,
+    Amount: ({ money }: { money: Money }) => (
+        <span>
+            {moneyInputText(money)} {money.currency}
+        </span>
+    ),
+    LedgerScopeBadge: ({ groupName }: { groupName: string | null }) => <span>{groupName}</span>,
 }));
 
 vi.mock('basics/avatar', () => ({
     Avatar: () => <span />,
 }));
 
+// The key itself; the added members' names follow it, so the test sees how they are joined.
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string) => key,
+        t: (key: string, options?: { members?: string }) =>
+            options?.members ? `${key}: ${options.members}` : key,
     }),
 }));
 
@@ -233,3 +244,184 @@ test('renders member kicked activity', () => {
 
     expect(screen.getByText('event.memberKickedDescription')).toBeTruthy();
 });
+
+type GroupAction = Extract<AppEvent, { domain: 'GROUP' }>['action'];
+type SettlementAction = Extract<AppEvent, { subjectType: 'settlement' }>['action'];
+
+const settlementEvent = (action: SettlementAction) =>
+    ({
+        ...baseEvent,
+        domain: 'LEDGER',
+        action,
+        subjectType: 'settlement',
+        metadata: settlementMetadata,
+    }) satisfies AppEvent;
+
+const groupEvent = (
+    action: GroupAction,
+    targetUsers: { userId: string; displayName: string }[] = [],
+) =>
+    ({
+        ...baseEvent,
+        domain: 'GROUP',
+        action,
+        subjectType: 'group',
+        groupId: 'group-id',
+        metadata: { type: 'group', groupId: 'group-id', groupName: 'Trip', targetUsers },
+    }) satisfies AppEvent;
+
+const recurringEvent = (
+    action:
+        | typeof ACTIVITY_ACTIONS.RECURRING_EXPENSE_CREATED
+        | typeof ACTIVITY_ACTIONS.RECURRING_EXPENSE_UPDATED
+        | typeof ACTIVITY_ACTIONS.RECURRING_EXPENSE_STOPPED,
+    description: string | null = 'Netflix',
+) =>
+    ({
+        ...baseEvent,
+        domain: 'LEDGER',
+        action,
+        subjectType: 'recurring_expense',
+        groupId: 'group-id',
+        metadata: {
+            type: 'recurring_expense',
+            recurringExpenseId: 'recurring-id',
+            groupId: 'group-id',
+            groupName: 'Trip',
+            description,
+            amount: 15,
+            currency: 'EUR',
+            frequency: 'MONTHLY',
+            payerId: 'payer-id',
+            payerDisplayName: 'Alex',
+        },
+    }) satisfies AppEvent;
+
+test.each([
+    [ACTIVITY_ACTIONS.GROUP_DEACTIVATED, 'event.groupDeactivatedDescription'],
+    [ACTIVITY_ACTIONS.OWNERSHIP_TRANSFERRED, 'event.ownershipTransferredDescription'],
+    [ACTIVITY_ACTIONS.MEMBERS_ADDED, 'event.membersAddedUnnamedDescription'],
+] as const)('ACT-040 renders %s as a readable row', (action, text) => {
+    render(<ActivityEvent event={legacyActivityEvent(groupEvent(action))} />);
+
+    expect(screen.getByText(text)).toBeTruthy();
+});
+
+test('ACT-040 renders MEMBERS_ADDED with the added members joined by commas', () => {
+    const event = groupEvent(ACTIVITY_ACTIONS.MEMBERS_ADDED, [
+        { userId: 'u2', displayName: 'Bob' },
+        { userId: 'u3', displayName: 'Cid' },
+    ]);
+
+    render(<ActivityEvent event={legacyActivityEvent(event)} />);
+
+    expect(screen.getByText('event.membersAddedDescription: Bob, Cid')).toBeTruthy();
+});
+
+test('ACT-040 renders SETTLEMENT_UPDATED as a settlement linked to its creation activity', () => {
+    const event = {
+        ...baseEvent,
+        id: 'updated-settlement-id',
+        domain: 'LEDGER',
+        action: ACTIVITY_ACTIONS.SETTLEMENT_UPDATED,
+        subjectType: 'settlement',
+        parentActivityId: 'settlement-activity-id',
+        metadata: settlementMetadata,
+    } satisfies AppEvent;
+
+    render(
+        <MemoryRouter>
+            <ActivityEvent event={legacyActivityEvent(event)} />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId('settlement-event').getAttribute('href')).toBe(
+        '/activity/settlement-activity-id',
+    );
+});
+
+test.each([
+    [ACTIVITY_ACTIONS.RECURRING_EXPENSE_CREATED, 'event.recurringExpenseCreatedDescription'],
+    [ACTIVITY_ACTIONS.RECURRING_EXPENSE_UPDATED, 'event.recurringExpenseUpdatedDescription'],
+    [ACTIVITY_ACTIONS.RECURRING_EXPENSE_STOPPED, 'event.recurringExpenseStoppedDescription'],
+] as const)(
+    'ACT-040 renders %s with its title, amount and action, not as a link',
+    (action, text) => {
+        render(
+            <MemoryRouter>
+                <ActivityEvent event={legacyActivityEvent(recurringEvent(action))} />
+            </MemoryRouter>,
+        );
+
+        expect(screen.getByText('Netflix')).toBeTruthy();
+        expect(screen.getByText('15 EUR')).toBeTruthy();
+        expect(screen.getByText(text)).toBeTruthy();
+        expect(screen.queryByRole('link')).toBeNull();
+    },
+);
+
+test('ACT-040 a recurring expense without a description gets the generic title', () => {
+    const event = recurringEvent(ACTIVITY_ACTIONS.RECURRING_EXPENSE_CREATED, null);
+
+    render(
+        <MemoryRouter>
+            <ActivityEvent event={legacyActivityEvent(event)} />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByText('event.recurringExpenseTitle')).toBeTruthy();
+});
+
+// One event with valid details for every action the app knows.
+const EVENT_BY_ACTION = {
+    EXPENSE_CREATED: expenseCreatedEvent,
+    EXPENSE_UPDATED: expenseUpdatedEvent,
+    EXPENSE_REVERSED: { ...expenseCreatedEvent, action: ACTIVITY_ACTIONS.EXPENSE_REVERSED },
+    EXPENSE_TRANSFERRED_FROM: {
+        ...baseEvent,
+        domain: 'LEDGER',
+        action: ACTIVITY_ACTIONS.EXPENSE_TRANSFERRED_FROM,
+        subjectType: 'group_debt_transfer',
+        metadata: transferMetadata,
+    },
+    EXPENSE_TRANSFERRED_TO: {
+        ...baseEvent,
+        domain: 'LEDGER',
+        action: ACTIVITY_ACTIONS.EXPENSE_TRANSFERRED_TO,
+        subjectType: 'group_debt_transfer',
+        metadata: transferMetadata,
+    },
+    SETTLEMENT_CREATED: settlementEvent(ACTIVITY_ACTIONS.SETTLEMENT_CREATED),
+    SETTLEMENT_UPDATED: settlementEvent(ACTIVITY_ACTIONS.SETTLEMENT_UPDATED),
+    SETTLEMENT_REVERSED: settlementEvent(ACTIVITY_ACTIONS.SETTLEMENT_REVERSED),
+    GROUP_CREATED: groupEvent(ACTIVITY_ACTIONS.GROUP_CREATED),
+    GROUP_UPDATED: groupEvent(ACTIVITY_ACTIONS.GROUP_UPDATED),
+    GROUP_DELETED: groupEvent(ACTIVITY_ACTIONS.GROUP_DELETED),
+    GROUP_DEACTIVATED: groupEvent(ACTIVITY_ACTIONS.GROUP_DEACTIVATED),
+    OWNERSHIP_TRANSFERRED: groupEvent(ACTIVITY_ACTIONS.OWNERSHIP_TRANSFERRED),
+    MEMBER_JOINED: groupEvent(ACTIVITY_ACTIONS.MEMBER_JOINED),
+    MEMBER_KICKED: groupEvent(ACTIVITY_ACTIONS.MEMBER_KICKED),
+    MEMBER_LEFT: groupEvent(ACTIVITY_ACTIONS.MEMBER_LEFT),
+    MEMBERS_ADDED: groupEvent(ACTIVITY_ACTIONS.MEMBERS_ADDED),
+    RECURRING_EXPENSE_CREATED: recurringEvent(ACTIVITY_ACTIONS.RECURRING_EXPENSE_CREATED),
+    RECURRING_EXPENSE_UPDATED: recurringEvent(ACTIVITY_ACTIONS.RECURRING_EXPENSE_UPDATED),
+    RECURRING_EXPENSE_STOPPED: recurringEvent(ACTIVITY_ACTIONS.RECURRING_EXPENSE_STOPPED),
+} satisfies Record<ActivityAction, AppEvent>;
+
+// `ACTIVITY_ACTIONS` equals the contract enum: checked with the mapper (toActivityItem.test.ts).
+test.each(Object.values(ACTIVITY_ACTIONS))(
+    'ACT-040 renders %s with valid details as its own row, not the fallback',
+    action => {
+        const event = legacyActivityEvent(EVENT_BY_ACTION[action]);
+
+        render(
+            <MemoryRouter>
+                <ActivityEvent event={event} />
+            </MemoryRouter>,
+        );
+
+        expect(event.metadata).not.toBeNull();
+        expect(screen.queryByText('event.unknownEventDescription')).toBeNull();
+        expect(screen.queryByText('event.unknownGroupEventDescription')).toBeNull();
+    },
+);

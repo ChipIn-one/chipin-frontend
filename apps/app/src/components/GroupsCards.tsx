@@ -8,6 +8,7 @@ import {
     CircleCheckIcon,
     PlusIcon,
     SearchIcon,
+    UserRoundPlusIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,6 +19,7 @@ import { EMPTY_CURRENCY_RATES, useCurrencyRatesQuery } from 'entities/currency-r
 import type { Group } from 'entities/groups';
 import { userCurrency } from 'entities/users';
 import { getUnixTimestampInSec } from 'helpers/time';
+import { useIsDesktop } from 'hooks/common';
 import { useGroupsList } from 'hooks/useGroupsList';
 import { useUserSetting } from 'hooks/useSelfUser';
 import { selectGroupsCardsView } from 'store/groupsSelectors';
@@ -50,6 +52,9 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
     const allFilterButtonRef = useRef<HTMLButtonElement>(null);
     const shouldRestoreSearchButtonFocusRef = useRef(false);
     const { t } = useTranslation(['dashboard', 'activity']);
+    // Below `lg` the header actions follow #450 (36 high like the filter chips, Create labelled);
+    // from `lg` (the desktop layouts) they stay the 44 icon buttons.
+    const isDesktop = useIsDesktop();
     const [nowTimestamp] = useState(() => getUnixTimestampInSec());
     // The list has data, or its first load has settled (a failed one included).
     const { isLoading: isGroupListLoading } = useGroupsList();
@@ -128,7 +133,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
 
     return (
         <Flex direction="column" gap="3">
-            <Flex align="center" justify="between" gap="2" minWidth="0">
+            <Flex align="center" justify="between" gap="2" minWidth="0" className={styles.header}>
                 <Flex align="center" flexGrow="1" minWidth="0">
                     {isSearchOpen ? (
                         <Box
@@ -151,18 +156,20 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                             />
                         </Box>
                     ) : (
-                        <Text size="3" weight="bold" truncate>
+                        // Size 4 below `lg` (#450, #376); the desktop heading keeps size 3.
+                        <Text size={{ initial: '4', lg: '3' }} weight="bold" truncate>
                             {label}
                         </Text>
                     )}
                 </Flex>
 
-                <Flex align="center" gap="3" flexShrink="0">
+                <Flex align="center" gap={{ initial: '2', lg: '3' }} flexShrink="0">
                     {!isSearchOpen && (
                         <Flex as="span" display="inline-flex" position="relative">
                             <IconButton
                                 ref={searchButtonRef}
                                 variant="neutral-soft"
+                                size={isDesktop ? 'md' : 'sm'}
                                 aria-label={searchButtonLabel}
                                 data-query-active={hasSearchQuery || undefined}
                                 onClick={() => {
@@ -183,12 +190,24 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     )}
                     <CreateUpdateGroupModal type="create">
                         <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupCreate}>
-                            <IconButton
-                                variant="neutral-soft"
-                                aria-label={t('common:buttons.createGroup')}
-                            >
-                                <PlusIcon />
-                            </IconButton>
+                            {isDesktop ? (
+                                <IconButton
+                                    variant="neutral-soft"
+                                    aria-label={t('common:buttons.createGroup')}
+                                >
+                                    <PlusIcon />
+                                </IconButton>
+                            ) : (
+                                // The short visible label; the name stays "Create group" (#450).
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    leadingIcon={<UserRoundPlusIcon aria-hidden />}
+                                    aria-label={t('common:buttons.createGroup')}
+                                >
+                                    {t('common:buttons.create')}
+                                </Button>
+                            )}
                         </OnlineOnly>
                     </CreateUpdateGroupModal>
                 </Flex>
@@ -238,7 +257,12 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
             {showSettledSection && (
                 <Flex direction="column" gap="3" mt="1">
                     <Separator size="4" />
-                    <Text size="1" color={PROP_COLOR.neutral} align="center">
+                    {/* body-sm below `lg` (#451); the desktop note keeps the caption size. */}
+                    <Text
+                        size={{ initial: '2', lg: '1' }}
+                        color={PROP_COLOR.neutral}
+                        align="center"
+                    >
                         {t('groups.settledAutoHide')}
                     </Text>
                     <Button
