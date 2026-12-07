@@ -38,7 +38,7 @@ const CurrencyGroupCard = ({ currency, net, friends }: FriendCurrencyGroup) => {
                     </Flex>
                 }
                 total={
-                    // The exact total, as the friend rows show theirs (2 decimals, no K/M).
+                    // The exact total, as the friend rows show theirs (currency minor units, no K/M).
                     <Text as="span" weight="medium" color={color}>
                         <Amount money={net} tokenCode={currency} />
                     </Text>

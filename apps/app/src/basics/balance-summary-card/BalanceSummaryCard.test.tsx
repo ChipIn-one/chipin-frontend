@@ -1,5 +1,5 @@
 import { Theme } from '@radix-ui/themes';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 
@@ -173,6 +173,16 @@ test.each([
     expect(container.querySelector('[data-kind]')?.textContent).toBe(hero);
 });
 
+/** The split part under `caption`: the last match, since the hero caption may say the same. */
+const splitPart = (caption: string) => {
+    const matches = screen.getAllByText(caption);
+    const part = matches[matches.length - 1]?.parentElement;
+    if (!part) {
+        throw new Error(`No split part "${caption}"`);
+    }
+    return part;
+};
+
 // #1211: the hero and the split show the currency minor units (the group summary and its rail).
 test.each([
     { units: -5_000n, currency: 'JPY', hero: '1 JPY', split: '1 JPY' },
@@ -185,11 +195,12 @@ test.each([
         const { container } = renderInTheme(
             <BalanceSummaryCard
                 balance={{ amount: money(units, currency), currency }}
-                split={{ owed: money(units, currency), owing: money(0n, currency), currency }}
+                split={{ owed: money(units, currency), owing: money(units, currency), currency }}
             />,
         );
 
         expect(container.querySelector('[data-kind]')?.textContent).toBe(hero);
-        expect(screen.getAllByText(split).length).toBeGreaterThan(0);
+        expect(within(splitPart('You are owed')).getByText(split)).toBeTruthy();
+        expect(within(splitPart('You owe')).getByText(split)).toBeTruthy();
     },
 );

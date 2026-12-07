@@ -83,7 +83,7 @@ test('#1190 shows 0.005 USD as 0.01 without the tiny-amount indicator', () => {
 
 // #1211: without a precision, money shows the currency minor units, half-up.
 test.each([
-    { units: 24_690n, currency: 'KWD', type: 'default', text: '2.469 KWD' },
+    { units: 12_345n, currency: 'KWD', type: 'default', text: '1.235 KWD' },
     { units: 12_345n, currency: 'KWD', type: 'summary', text: '1.235 KWD' },
     { units: 5_000n, currency: 'JPY', type: 'default', text: '1 JPY' },
     { units: 5_000n, currency: 'JPY', type: 'summary', text: '1 JPY' },

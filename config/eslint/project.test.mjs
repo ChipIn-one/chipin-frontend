@@ -144,7 +144,18 @@ describe('money entries (spec 03 §4.3) merged with the existing selector entrie
         'export const D = () => <Amount money={m} precision={2} />;',
         'export const E = () => <Amount money={m} precision={minorUnits(m.currency)} />;',
         'export const F = () => <Amount money={m} precision={EXACT_PRECISION} />;',
+        // Under a type assertion or in a ternary branch the literal is still reported (one per
+        // literal); identifiers, calls and a named constant under them are not.
+        'export const G = () => <Amount money={m} precision={2 as Precisions} />;',
+        'export const H = () => <Amount money={m} precision={2 as const} />;',
+        'export const I = () => <Amount money={m} precision={2 satisfies Precisions} />;',
+        'export const J = () => <Amount money={m} precision={c ? 2 : 4} />;',
+        'export const K = () => <Amount money={m} precision={c ? (2 as const) : LEDGER_SCALE} />;',
+        'export const L = () => <Amount money={m} precision={precision} />;',
+        'export const M = () => <Amount money={m} precision={LEDGER_SCALE as Precisions} />;',
+        'export const N = () => <Amount money={m} precision={c ? minorUnits(x) : LEDGER_SCALE} />;',
     ].join('\n');
+    const LITERAL_PRECISION = Array.from({ length: 7 }, () => 'money-literal-precision');
     const MONEY = [
         'money-parse-float',
         'money-parse-float',
@@ -164,7 +175,7 @@ describe('money entries (spec 03 §4.3) merged with the existing selector entrie
     test.each([
         [
             'src/components/A.tsx',
-            ['money-deep-import', ...MONEY, 'i18n-attributes', 'money-literal-precision'],
+            ['money-deep-import', ...MONEY, 'i18n-attributes', ...LITERAL_PRECISION],
         ],
         ['src/store/a.ts', ['money-deep-import', ...MONEY]],
         ['src/shared/money/format.tsx', ['money-deep-import', 'i18n-attributes']],
