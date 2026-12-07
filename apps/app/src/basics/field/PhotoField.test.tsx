@@ -8,7 +8,8 @@ import { i18n } from 'i18n';
 
 import { PhotoField } from './PhotoField';
 
-const t = (key: string, options?: Record<string, unknown>) => i18n.t(`common:${key}`, options);
+const t = (key: string, options?: Record<string, unknown>) =>
+    i18n.t(`common:${key}`, { ...options });
 
 const fileInput = (container: HTMLElement) => {
     const input = container.querySelector('input[type="file"]');
