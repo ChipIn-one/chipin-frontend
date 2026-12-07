@@ -37,7 +37,7 @@
         "youOwe": "Вы должны {{name}}",
         "owedToYou": "{{name}} должен вам",
         "debtWillBeSettled": "Долг будет погашен",
-        "fullSettlementHint": "Будет погашено полностью: {{amount}} {{currency}}"
+        "fullSettlementHint": "Будет погашено полностью: <amount/>"
     },
     "invite": {
         "shareTitle": "Добавь меня в друзья в ChipIn",

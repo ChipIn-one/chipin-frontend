@@ -42,7 +42,7 @@ Source:
 | `isLoading`    | `boolean`                                 | `false`  | Skeletons, `aria-busy`                                                                                          |
 | `aria-label`   | `string`                                  | —        | Names the card region ("Your balance in Lisbon trip")                                                           |
 
-Hero: `Amount precision={2}`, `+` before an owed hero only, never a minus. Spacing from the board:
+Hero: `Amount` in the currency minor units (no `precision`), `+` before an owed hero only, never a minus. Spacing from the board:
 padding 20 16 16, gap 4; the split 12 above a 1 px `--cp-border-default` line, 12 below, columns
 split by the same line with 16 inside.
 

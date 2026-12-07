@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Theme } from '@radix-ui/themes';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, test } from 'vitest';
@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import type { SelfUser } from 'api/chipin.types';
 import type { KnownUser } from 'entities/users';
 import { useAuthStore } from 'store/authStore';
+import { groupUser, testGroup } from 'test/groupFixtures';
 import { seedGroupsList } from 'test/groupsList';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
 import { setupMswServer } from 'test/mswServer';
@@ -260,6 +261,48 @@ describe('GRP-007 FriendPicker', () => {
         await user.click(screen.getByRole('button', { name: 'Clear' }));
         expect(selectedOutput()).toBe('');
         expect(labels()).toEqual(before);
+    });
+
+    test('GRP-007 a reload that reorders the friends drops the kept cells: every pick stays in the grid', async () => {
+        const user = userEvent.setup();
+
+        seedKnownUsers(friendsOf(15));
+        render(<Harness />);
+
+        for (let index = 1; index <= 9; index += 1) {
+            await user.click(screen.getByRole('button', { name: `Friend f0${String(index)}` }));
+        }
+        for (const name of ['Friend f11', 'Friend f12']) {
+            await user.click(screen.getByRole('button', { name: /All friends/ }));
+            const sheet = await screen.findByRole('dialog', { name: 'All friends' });
+
+            await user.click(within(sheet).getByRole('checkbox', { name }));
+            await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+        }
+        // 11 picks, f09 out of the full grid; f01 and f02 are then dropped and kept in place.
+        await user.click(screen.getByRole('button', { name: 'Friend f01' }));
+        await user.click(screen.getByRole('button', { name: 'Friend f02' }));
+        expect(gridCells().map(cell => cell.getAttribute('aria-label'))).toContain('Friend f01');
+
+        // A reload: f13 and f14 now share a group with the user and lead the frequent order.
+        act(() => {
+            seedGroupsList([
+                testGroup('g1', {
+                    members: ['f13', 'f14'].map(id => ({
+                        user: groupUser(id),
+                        balancesByCurrency: {},
+                    })),
+                }),
+            ]);
+        });
+
+        await screen.findByRole('button', { name: 'Friend f13' });
+        const labels = gridCells().map(cell => cell.getAttribute('aria-label'));
+        const picks = selectedOutput()?.split(',') ?? [];
+
+        expect(picks).toHaveLength(9);
+        expect(labels).toHaveLength(10);
+        expect(labels).toEqual(expect.arrayContaining(picks.map(id => `Friend ${id}`)));
     });
 
     test('GRP-007 a friend picked in All friends joins the grid at the front, selected', async () => {

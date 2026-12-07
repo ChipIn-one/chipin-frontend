@@ -285,3 +285,27 @@ test('a Money net keeps its digits: two decimals, a rounded half and JPY', () =>
 
     expect(yen.container.textContent).toContain('1.50K JPY');
 });
+
+test('#1211 the net and the source badge show the currency minor units: JPY none, KWD 3', () => {
+    const yen = renderCard(
+        createModel({
+            netAmount: money(-5_000n, 'JPY'),
+            netCurrency: 'JPY',
+            sourceCurrencyBalance: money(-5_000n, 'JPY'),
+        }),
+    );
+
+    expect(yen.container.textContent).toContain('1 JPY');
+    expect(yen.container.textContent).not.toContain('0.5');
+    yen.unmount();
+
+    const dinar = renderCard(createModel({ netAmount: money(24_690n, 'KWD'), netCurrency: 'KWD' }));
+
+    expect(dinar.container.textContent).toContain('2.469 KWD');
+    dinar.unmount();
+
+    // A non-default source currency is shown in its badge with its own minor units.
+    const badge = renderCard(createModel({ sourceCurrencyBalance: money(12_345n, 'KWD') }));
+
+    expect(badge.container.textContent).toContain('1.235 KWD');
+});

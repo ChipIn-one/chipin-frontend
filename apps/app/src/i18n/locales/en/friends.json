@@ -37,7 +37,7 @@
         "youOwe": "You owe {{name}}",
         "owedToYou": "{{name}} owes you",
         "debtWillBeSettled": "The debt will be settled",
-        "fullSettlementHint": "Will be settled in full: {{amount}} {{currency}}"
+        "fullSettlementHint": "Will be settled in full: <amount/>"
     },
     "invite": {
         "shareTitle": "Join me on ChipIn",

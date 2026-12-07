@@ -4,7 +4,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import { toast } from 'helpers/toast';
 import { toastLedgerWriteError, useIsLedgerEntryCreating } from 'hooks/useLedgerMutations';
 import { useSelfUser } from 'hooks/useSelfUser';
-import { minorUnits, moneyLedgerText } from 'shared/money';
+import { minorUnits, type Money } from 'shared/money';
 
 import { Amount } from 'basics';
 import { Banner } from 'basics/banner';
@@ -29,6 +29,11 @@ import { SettlementDebtSummary } from './SettlementDebtSummary';
 import { SettlementStatus } from './SettlementStatus';
 
 import styles from './SettlementFormContent.module.css';
+
+/** An amount in the currency minor units, as the debt row and the field captions show it. */
+const renderMinorAmount = (money: Money) => (
+    <Amount money={money} tokenCode={money.currency} precision={minorUnits(money.currency)} />
+);
 
 interface Props extends Pick<
     FriendSettleUpProps,
@@ -125,18 +130,20 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
         <Trans
             t={t}
             i18nKey="friends:settleUp.recordAmount"
-            components={{
-                amount: (
-                    <Amount
-                        money={draft.amount}
-                        tokenCode={draft.amount.currency}
-                        precision={minorUnits(draft.amount.currency)}
-                    />
-                ),
-            }}
+            components={{ amount: renderMinorAmount(draft.amount) }}
         />
     ) : (
         t('friends:settleUp.recordPayment')
+    );
+
+    // What the payment settles in full, in minor units like the debt row and the Full prefill
+    // (#1210: 0.5 JPY → "1 JPY", 1.2345 KWD → "1.235 KWD").
+    const fullSettlementHint = settlement.fullSettlementAmount && (
+        <Trans
+            t={t}
+            i18nKey="friends:settleUp.fullSettlementHint"
+            components={{ amount: renderMinorAmount(settlement.fullSettlementAmount) }}
+        />
     );
 
     return (
@@ -158,13 +165,7 @@ const SettlementFormContent = ({ friend, balances, initialCurrency, onSubmit, on
                         currencyItems={currencyItems}
                         owed={settlement.owed}
                         preset={preset}
-                        hint={
-                            settlement.fullSettlementAmount &&
-                            t('friends:settleUp.fullSettlementHint', {
-                                amount: moneyLedgerText(settlement.fullSettlementAmount),
-                                currency: settlement.fullSettlementAmount.currency,
-                            })
-                        }
+                        hint={fullSettlementHint}
                         onAmountChange={onAmountChange}
                         onPresetChange={onPresetChange}
                         onCurrencyChange={onCurrencyChange}
