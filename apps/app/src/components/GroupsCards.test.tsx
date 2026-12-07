@@ -10,6 +10,8 @@ import { ACTIVITY_ACTIONS } from 'constants/activity';
 import { currencyRatesKeys } from 'entities/currency-rates';
 import type { Group } from 'entities/groups';
 import { groupsKeys } from 'entities/groups';
+import enDashboard from 'i18n/locales/en/dashboard.json';
+import ruDashboard from 'i18n/locales/ru/dashboard.json';
 import { type Money, moneyLedgerText } from 'shared/money';
 import { useAuthStore } from 'store/authStore';
 import { groupBalancesFromMap } from 'test/groupFixtures';
@@ -48,9 +50,29 @@ vi.mock('./group-card', () => ({
     ),
 }));
 
-vi.mock('./modals', () => ({
-    CreateUpdateGroupModal: ({ children }: { children: React.ReactNode }) => children,
-}));
+// The trigger as the real modal's: its child gets the click that opens a dialog named by type.
+vi.mock('./modals', async () => {
+    const { cloneElement, useState } = await import('react');
+
+    return {
+        CreateUpdateGroupModal: ({
+            children,
+            type,
+        }: {
+            children: React.ReactElement<{ onClick?: () => void }>;
+            type: string;
+        }) => {
+            const [isOpen, setIsOpen] = useState(false);
+
+            return (
+                <>
+                    {cloneElement(children, { onClick: () => setIsOpen(true) })}
+                    {isOpen && <div role="dialog" aria-label={`modal:${type}`} />}
+                </>
+            );
+        },
+    };
+});
 
 const NOW = 2_000_000_000;
 const DAY_SECONDS = 24 * 60 * 60;
@@ -165,7 +187,18 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
 });
+
+/** A `matchMedia` that answers the desktop query (`lg`, 1280) as `isDesktop`. */
+const stubDesktop = (isDesktop: boolean) => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+        media: query,
+        matches: isDesktop && query === '(min-width: 1280px)',
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+    }));
+};
 
 test('DSH-003 filters mixed-direction groups by their final group net', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -404,7 +437,8 @@ test('uses one full-width thick settled toggle with state chevrons', () => {
     });
 });
 
-test('uses matching highlighted header actions', () => {
+test('DSH-027 below the desktop layout Create shows its icon and label, named Create group', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const group = createGroup({
         id: 'header-actions',
         name: 'Header actions',
@@ -416,9 +450,96 @@ test('uses matching highlighted header actions', () => {
     const search = screen.getByRole('button', { name: 'groups.searchLabel' });
     const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
 
+    // #450: both 36 high (sm) like the filter chips; Search stays icon-only.
     expect(search.dataset.variant).toBe('neutral-soft');
+    expect(search.dataset.size).toBe('sm');
+    expect(create.dataset.size).toBe('sm');
+    expect(create.textContent).toBe('common:buttons.create');
+    expect(create.querySelector('.lucide-user-round-plus')).not.toBeNull();
+    expect(create.querySelector('.lucide-plus')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    return user.click(create).then(() => {
+        expect(screen.getByRole('dialog', { name: 'modal:create' })).toBeTruthy();
+    });
+});
+
+test('DSH-027 the search still opens from its 36 button beside the labelled Create', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const vietnam = createGroup({
+        id: 'vietnam',
+        name: 'Vietnam trip',
+        balances: [{ USD: balance('USD', 1) }],
+    });
+    const bali = createGroup({
+        id: 'bali',
+        name: 'Bali',
+        balances: [{ USD: balance('USD', 1) }],
+    });
+
+    renderGroups([vietnam, bali]);
+
+    return user
+        .click(screen.getByRole('button', { name: 'groups.searchLabel' }))
+        .then(() => {
+            const input = screen.getByRole('textbox', { name: 'groups.searchLabel' });
+
+            expect(document.activeElement).toBe(input);
+            // Create stays beside the open search, with its label.
+            expect(
+                screen.getByRole('button', { name: 'common:buttons.createGroup' }).textContent,
+            ).toBe('common:buttons.create');
+
+            return user.type(input, 'viet');
+        })
+        .then(() => {
+            expect(screen.getByText('Vietnam trip')).toBeTruthy();
+            expect(screen.queryByText('Bali')).toBeNull();
+        });
+});
+
+test('DSH-027 from the desktop layout the header keeps the 44 icon buttons', () => {
+    stubDesktop(true);
+    const group = createGroup({
+        id: 'desktop-header',
+        name: 'Desktop header',
+        balances: [{ USD: balance('USD', 1) }],
+    });
+
+    renderGroups([group]);
+
+    const search = screen.getByRole('button', { name: 'groups.searchLabel' });
+    const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
+
+    expect(search.dataset.size).toBeUndefined();
     expect(create.dataset.variant).toBe('neutral-soft');
-    expect(getComputedStyle(search).padding).toBe(getComputedStyle(create).padding);
+    expect(create.dataset.size).toBeUndefined();
+    expect(create.textContent).toBe('');
+    expect(create.querySelector('.lucide-plus')).not.toBeNull();
+});
+
+test('DSH-027 the settled note says settled groups hide after 15 days of inactivity', () => {
+    const oldSettled = createGroup({
+        id: 'old-settled',
+        name: 'Old settled',
+        createdAt: NOW - 30 * DAY_SECONDS,
+    });
+
+    renderGroups([oldSettled]);
+
+    // #451: body-sm (Radix size 2) below the desktop layout, the caption size from `lg`.
+    // jsdom computes no styles, so the size is read from Radix's responsive size classes
+    // (same approach as SegmentedControl.test.tsx); update them if a Radix upgrade renames them.
+    const note = screen.getByText('groups.settledAutoHide');
+
+    expect(note.className).toContain('rt-r-size-2');
+    expect(note.className).toContain('lg:rt-r-size-1');
+    expect(enDashboard.groups.settledAutoHide).toBe(
+        'Settled groups are hidden after 15 days of inactivity.',
+    );
+    expect(ruDashboard.groups.settledAutoHide).toBe(
+        'Группы без долгов скрываются после 15 дней без активности.',
+    );
 });
 
 test('keeps clear search keyboard-accessible before collapsing on focus exit', () => {

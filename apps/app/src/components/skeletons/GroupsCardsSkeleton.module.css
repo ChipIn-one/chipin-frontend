@@ -4,10 +4,31 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--cp-space-2);
+    /* As the loaded header row (#450): at least the 44 touch target. */
+    min-height: var(--cp-touch-target);
 }
 
 .icons,
 .chips {
     display: flex;
     gap: var(--cp-space-2);
+}
+
+/* Below `lg` (Radix lg, 1280) the #450 header: the size 4 title, a 36 search circle and a 36 high
+   Create button; from `lg` the desktop header keeps the #1016 blocks. */
+@media (max-width: 1279px) {
+    .header .title[data-shape] {
+        height: calc(var(--cp-space-4) + var(--cp-space-1) / 2);
+    }
+
+    .icons .search[data-shape] {
+        width: var(--cp-control-height-sm);
+        height: var(--cp-control-height-sm);
+    }
+
+    .icons .create[data-shape] {
+        width: calc(var(--cp-space-9) + var(--cp-space-6));
+        height: var(--cp-control-height-sm);
+        border-radius: var(--cp-radius-control);
+    }
 }
