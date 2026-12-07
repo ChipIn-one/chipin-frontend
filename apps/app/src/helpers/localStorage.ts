@@ -402,8 +402,11 @@ const getInviteSharedGroups = (): string[] => {
         : [];
 };
 
-/** Writes the list (deduplicated, the last `INVITE_SHARED_GROUPS_LIMIT`); an empty list removes the key. */
-const setInviteSharedGroups = (groupIds: readonly string[]): void => {
+/**
+ * Writes the list (deduplicated, the last `INVITE_SHARED_GROUPS_LIMIT`, the one place of that cap);
+ * an empty list removes the key. Returns the list as written.
+ */
+const setInviteSharedGroups = (groupIds: readonly string[]): string[] => {
     const unique = [...new Set(groupIds)].slice(-INVITE_SHARED_GROUPS_LIMIT);
 
     if (unique.length === 0) {
@@ -411,6 +414,7 @@ const setInviteSharedGroups = (groupIds: readonly string[]): void => {
     } else {
         LocalStorage.set(LS_KEY_INVITE_SHARED_GROUPS, unique);
     }
+    return unique;
 };
 
 /**
@@ -482,7 +486,6 @@ export {
     getLocalUser,
     getTabUserId,
     hasAuthSessionHint,
-    INVITE_SHARED_GROUPS_LIMIT,
     LocalStorage,
     pickDisplaySettings,
     removeKeptOutboxUsers,

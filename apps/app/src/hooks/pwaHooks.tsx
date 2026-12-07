@@ -65,6 +65,11 @@ export interface UseInviteResult {
     shareContent: InviteShareContent;
     onShare: () => Promise<void>;
     onCopyLink: () => Promise<void>;
+    /**
+     * The InviteSheet's Share via email (`mailto:`) row was opened (#1213): it counts as a share.
+     * It does not stop the row's navigation to the mail client.
+     */
+    onEmailShare: () => void;
 }
 
 interface UseInviteParams {
@@ -222,6 +227,9 @@ const useInvite = ({
         shareContent,
         onShare,
         onCopyLink,
+        onEmailShare: () => {
+            onLinkShared?.();
+        },
     };
 };
 

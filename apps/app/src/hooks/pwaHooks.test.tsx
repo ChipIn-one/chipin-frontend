@@ -270,7 +270,7 @@ const isGroupMarkedShared = (): boolean =>
     useInviteSharedStore.getState().groupIds.includes(group.id);
 
 test.each(['shared', 'copied'] as const)(
-    '#1213 a share that ends %s marks the group invite link shared',
+    'DSH-026 a share that ends %s marks the group invite link shared',
     shareResult => {
         hookMocks.shareInvite.mockResolvedValueOnce(shareResult);
         const { result } = renderHook(() => useGroupInvite(group));
@@ -282,7 +282,7 @@ test.each(['shared', 'copied'] as const)(
 );
 
 test.each(['cancelled', 'unsupported'] as const)(
-    '#1213 a share that ends %s does not mark the group invite link shared',
+    'DSH-026 a share that ends %s does not mark the group invite link shared',
     shareResult => {
         hookMocks.shareInvite.mockResolvedValueOnce(shareResult);
         const { result } = renderHook(() => useGroupInvite(group));
@@ -293,7 +293,7 @@ test.each(['cancelled', 'unsupported'] as const)(
     },
 );
 
-test('#1213 a successful copy marks the group invite link shared, a failed one does not', () => {
+test('DSH-026 a successful copy marks the group invite link shared, a failed one does not', () => {
     hookMocks.copyTextToClipboard.mockResolvedValueOnce('unsupported');
     const { result } = renderHook(() => useGroupInvite(group));
 
@@ -308,7 +308,7 @@ test('#1213 a successful copy marks the group invite link shared, a failed one d
         });
 });
 
-test('#1213 the copy retry from the toast marks the group invite link shared only when it copies', () => {
+test('DSH-026 the copy retry from the toast marks the group invite link shared only when it copies', () => {
     hookMocks.copyTextToClipboard.mockResolvedValueOnce('unsupported');
     const { result } = renderHook(() => useGroupInvite(group));
 
@@ -337,7 +337,7 @@ test('#1213 the copy retry from the toast marks the group invite link shared onl
         });
 });
 
-test('#1213 a share that completes after the invite surface unmounted still marks the link shared', () => {
+test('DSH-026 a share that completes after the invite surface unmounted still marks the link shared', () => {
     let resolveShare: (value: 'shared') => void = () => undefined;
     hookMocks.shareInvite.mockReturnValueOnce(
         new Promise(resolve => {
@@ -355,7 +355,21 @@ test('#1213 a share that completes after the invite surface unmounted still mark
     });
 });
 
-test('#1213 a friend invite share or copy marks no group', () => {
+test('DSH-026 opening Share via email marks the group invite link shared; a friend invite marks no group', () => {
+    const { result } = renderHook(() => useFriendInvite('friend-invite-token'));
+    act(() => {
+        result.current.onEmailShare();
+    });
+    expect(useInviteSharedStore.getState().groupIds).toEqual([]);
+
+    const { result: groupResult } = renderHook(() => useGroupInvite(group));
+    act(() => {
+        groupResult.current.onEmailShare();
+    });
+    expect(isGroupMarkedShared()).toBe(true);
+});
+
+test('DSH-026 a friend invite share or copy marks no group', () => {
     const { result } = renderHook(() => useFriendInvite('friend-invite-token'));
 
     return Promise.resolve(act(() => result.current.onShare()))

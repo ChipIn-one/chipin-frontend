@@ -106,7 +106,7 @@ test('DSH-017 #1180 the waiting state shows the guide at 1 of 3 with the status 
     expect(ruGroup.getStarted.needsTwo).toBe('Для разделения нужны минимум двое');
 });
 
-test('DSH-017 #1213 after Skip for now (link never shared) step 2 has no waiting line and stays the current step', () => {
+test('DSH-026 after Skip for now (link never shared) step 2 has no waiting line and stays the current step', () => {
     useInviteSharedStore.getState().markShared('another-group');
     renderStep();
 
@@ -119,7 +119,7 @@ test('DSH-017 #1213 after Skip for now (link never shared) step 2 has no waiting
     expect(screen.getByRole('button', { name: /getStarted\.steps\.invite\.title/ })).toBeTruthy();
 });
 
-test('DSH-017 #1213 step 2 says the link waits for someone to join right after it is shared', () => {
+test('DSH-026 step 2 says the link waits for someone to join right after it is shared', () => {
     renderStep();
 
     const guide = screen.getByRole('region', { name: 'getStarted.title' });
