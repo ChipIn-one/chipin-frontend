@@ -555,3 +555,47 @@ test('ACT-020 the domain events of the flat log are rows of their own, summarize
         [getActivityDateKey(parent.createdAt)]: [money(-6, 'USD')],
     });
 });
+
+test('ACT-026 a settlement on the same day as an expense is not counted in that day summary', () => {
+    // A friend paid 30 USD, the viewer's share is 10: the viewer borrowed 10 USD.
+    const expense = createExpenseEvent({
+        id: 'dinner',
+        amount: 30,
+        payerId: 'friend',
+        shareAmount: 10,
+    });
+    // The same day the viewer pays those 10 USD back to the friend.
+    const settlement = {
+        id: 'settle-up',
+        seq: 2,
+        domain: 'LEDGER',
+        action: ACTIVITY_ACTIONS.SETTLEMENT_CREATED,
+        actorUserId: CURRENT_USER_ID,
+        actorSnapshot: { displayName: 'Misha', picture: null },
+        subjectType: 'settlement',
+        subjectId: 'settle-up',
+        groupId: null,
+        metadata: {
+            type: 'settlement',
+            entryId: 'settle-up',
+            groupId: null,
+            groupName: null,
+            amount: money(10, 'USD'),
+            actorUserId: CURRENT_USER_ID,
+            payerId: CURRENT_USER_ID,
+            fromDisplayName: 'Misha',
+            toDisplayName: 'Friend',
+        },
+        createdAt: CREATED_AT,
+        parentActivityId: null,
+    } satisfies ActivityEvent;
+    const expected = { [getActivityDateKey(CREATED_AT)]: [money(-10, 'USD')] };
+
+    expect(
+        getDailyExpenseSummary(
+            [createPreview(expense), createPreview(settlement)],
+            CURRENT_USER_ID,
+        ),
+    ).toEqual(expected);
+    expect(getDailyExpenseSummary([settlement, expense], CURRENT_USER_ID)).toEqual(expected);
+});

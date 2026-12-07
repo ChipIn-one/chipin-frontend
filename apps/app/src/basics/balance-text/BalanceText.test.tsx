@@ -81,3 +81,22 @@ test('the Russian lines start with a capital letter', async () => {
     expect(screen.getByText(/^Вам должны/)).toBeTruthy();
     expect(screen.getByText(/^Вы должны/)).toBeTruthy();
 });
+
+test('ACT-026 labels replace the balance words and keep the kinds, amounts and codes', () => {
+    render(
+        <BalanceText
+            owed={[money(450_000n), money(50_000n, 'EUR')]}
+            owe={[money(-205_000n, 'KWD')]}
+            labels={{ owed: 'You lent', owe: 'You borrowed' }}
+        />,
+    );
+
+    const owed = screen.getByText(/^You lent/);
+    const owe = screen.getByText(/^You borrowed/);
+
+    expect(owed.textContent).toBe('You lent 45 USD, 5 EUR');
+    expect(owed.dataset.kind).toBe('owed');
+    expect(owe.textContent).toBe('You borrowed 20.5 KWD');
+    expect(owe.dataset.kind).toBe('owe');
+    expect(screen.queryByText(/You are owed|You owe/)).toBeNull();
+});

@@ -13,6 +13,12 @@ type BalanceTextEntry = Money;
 
 type BalanceTextKind = 'owed' | 'owe' | 'settled';
 
+/** The words before the amounts of each line. */
+interface BalanceTextLabels {
+    owed: string;
+    owe: string;
+}
+
 interface BalanceTextProps {
     /** The viewer's nets owed to them, one per currency (a partition from `entities/balance`). */
     owed?: readonly BalanceTextEntry[];
@@ -21,6 +27,11 @@ interface BalanceTextProps {
     /** `caption` 12/16 (a row's secondary line), `body-sm` 14/20 or `body` 16/24. */
     size?: 'caption' | 'body-sm' | 'body';
     align?: 'start' | 'end';
+    /**
+     * Replaces the balance words of the two lines (default "You are owed" / "You owe") for a
+     * caller whose nets are not a balance, e.g. a day's expenses in the activity feed.
+     */
+    labels?: BalanceTextLabels;
     id?: string;
     className?: string;
 }
@@ -32,12 +43,14 @@ const SIZE_CLASS = { caption: styles.caption, 'body-sm': styles.bodySm, body: st
  * The viewer's own balance in words (#1012): "You are owed 45 USD", "You owe 20 USD" or
  * "Settled up", in the debt colours, always with the currency code and never a minus sign.
  * Several currencies share one line per direction; the amounts go through `Amount`.
+ * `labels` swaps the words of the owed and owe lines and keeps their colours and amounts.
  */
 const BalanceText = ({
     owed = NO_ENTRIES,
     owe = NO_ENTRIES,
     size = 'caption',
     align = 'start',
+    labels,
     id,
     className,
 }: BalanceTextProps) => {
@@ -62,7 +75,9 @@ const BalanceText = ({
     const renderLine = (kind: BalanceTextKind, entries: readonly BalanceTextEntry[]) =>
         entries.length === 0 ? null : (
             <span className={cx(styles.line, styles[kind])} data-kind={kind}>
-                {t(kind === 'owed' ? 'balances.youAreOwed' : 'balances.youOwe')}{' '}
+                {kind === 'owed'
+                    ? (labels?.owed ?? t('balances.youAreOwed'))
+                    : (labels?.owe ?? t('balances.youOwe'))}{' '}
                 {entries.map((entry, index) => (
                     <Fragment key={entry.currency}>
                         <span className={styles.amount}>
