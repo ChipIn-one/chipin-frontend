@@ -437,7 +437,7 @@ test('uses one full-width thick settled toggle with state chevrons', () => {
     });
 });
 
-test('DSH-026 below the desktop layout Create shows its icon and label, named Create group', () => {
+test('DSH-027 below the desktop layout Create shows its icon and label, named Create group', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const group = createGroup({
         id: 'header-actions',
@@ -464,7 +464,7 @@ test('DSH-026 below the desktop layout Create shows its icon and label, named Cr
     });
 });
 
-test('DSH-026 the search still opens from its 36 button beside the labelled Create', () => {
+test('DSH-027 the search still opens from its 36 button beside the labelled Create', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const vietnam = createGroup({
         id: 'vietnam',
@@ -498,7 +498,7 @@ test('DSH-026 the search still opens from its 36 button beside the labelled Crea
         });
 });
 
-test('DSH-026 from the desktop layout the header keeps the 44 icon buttons', () => {
+test('DSH-027 from the desktop layout the header keeps the 44 icon buttons', () => {
     stubDesktop(true);
     const group = createGroup({
         id: 'desktop-header',
@@ -518,7 +518,7 @@ test('DSH-026 from the desktop layout the header keeps the 44 icon buttons', () 
     expect(create.querySelector('.lucide-plus')).not.toBeNull();
 });
 
-test('DSH-026 the settled note says settled groups hide after 15 days of inactivity', () => {
+test('DSH-027 the settled note says settled groups hide after 15 days of inactivity', () => {
     const oldSettled = createGroup({
         id: 'old-settled',
         name: 'Old settled',
