@@ -123,6 +123,33 @@ describe('flag off (production): NET-006 entry points are blocked offline all th
         expect(description()).toBe('An internet connection is required');
     });
 
+    test('NET-006: flag off: the description is back after offline, online with the tooltip open, offline again', async () => {
+        act(() => {
+            onlineManager.setOnline(false);
+        });
+        const { container } = render(settleUpButton());
+        const description = () => {
+            const wrapper = container.querySelector('[data-online-only]');
+
+            return (wrapper?.getAttribute('aria-describedby') ?? '')
+                .split(' ')
+                .map(id => document.getElementById(id)?.textContent)
+                .join(' ');
+        };
+
+        await userEvent.setup().tab();
+        expect(await screen.findByRole('tooltip')).toBeTruthy();
+        act(() => {
+            onlineManager.setOnline(true);
+        });
+        expect(container.querySelector('[data-online-only]')).toBeNull();
+        act(() => {
+            onlineManager.setOnline(false);
+        });
+        expect(screen.queryByRole('tooltip')).toBeNull();
+        expect(description()).toBe('An internet connection is required');
+    });
+
     test('NET-006: flag off, offline: a trigger opens nothing', async () => {
         act(() => {
             onlineManager.setOnline(false);
