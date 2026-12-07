@@ -344,7 +344,6 @@
             "settings": "Настройки"
         },
         "settings": {
-            "inviteSection": "ПРИГЛАШЕНИЕ",
             "membersSection": "УЧАСТНИКИ",
             "kickMemberLabel": "Исключить участника {{name}}",
             "settingsSection": "НАСТРОЙКИ",
@@ -462,5 +461,30 @@
         "emptyTitle": "Пока нет друзей в ChipIn",
         "emptyDescription": "Пригласите по ссылке после создания",
         "namesAnd": "{{rest}} и {{last}}"
+    },
+    "addPeople": {
+        "row": "Добавить участников",
+        "title": "Добавить в «{{groupName}}»",
+        "submitNone": "Добавить участников",
+        "submit_one": "Добавить ({{count}})",
+        "submit_few": "Добавить ({{count}})",
+        "submit_many": "Добавить ({{count}})",
+        "submit_other": "Добавить ({{count}})",
+        "adding": "Добавляем…",
+        "hiddenMembers_one": "Друзья, которые уже в группе, не показаны ({{count}})",
+        "hiddenMembers_few": "Друзья, которые уже в группе, не показаны ({{count}})",
+        "hiddenMembers_many": "Друзья, которые уже в группе, не показаны ({{count}})",
+        "hiddenMembers_other": "Друзья, которые уже в группе, не показаны ({{count}})",
+        "inviteLink": "Пригласить по ссылке",
+        "inviteLinkDescription": "Для тех, кого нет у вас в друзьях",
+        "allHereTitle": "Все ваши друзья уже здесь",
+        "allHereDescription": "Остальных пригласите по ссылке.",
+        "noFriendsDescription": "Пригласите людей по ссылке.",
+        "refusedTitle": "Не удалось добавить: {{names}}",
+        "refusedTitleUnknown": "Не удалось добавить некоторых друзей",
+        "notConnectedBody": "Больше не в друзьях — убрали из списка.",
+        "alreadyMemberBody": "Уже в группе — убрали из списка.",
+        "formerMemberBody": "Уже были в группе — вернуться можно по ссылке-приглашению.",
+        "failedTitle": "Не удалось добавить участников в группу."
     }
 }

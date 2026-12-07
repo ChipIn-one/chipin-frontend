@@ -2,6 +2,7 @@
 // activity queries, the group mutations, and the edits of their cached data.
 export { startGroupRefresh } from './api/groupCache';
 export type {
+    AddGroupMembersParams,
     CreateGroupParams,
     GroupWriteEffects,
     KickGroupMemberParams,
@@ -10,6 +11,7 @@ export type {
     UploadGroupCoverParams,
 } from './api/mutations';
 export {
+    addGroupMembersMutationOptions,
     createGroupMutationOptions,
     groupsMutationKeys,
     joinGroupMutationOptions,
@@ -37,7 +39,8 @@ export { flattenGroupActivity } from './model/groupActivity';
 export type { GroupsListData } from './model/groupsList';
 export { flattenGroupsList } from './model/groupsList';
 export { DEFAULT_GROUP_TYPE, GROUP_TYPES, toGroupType } from './model/groupType';
-export { rejectedMemberIds } from './model/rejectedMemberIds';
+export type { MemberAddRefusal, MemberAddRefusalReason } from './model/rejectedMemberIds';
+export { memberAddRefusal, rejectedMemberIds } from './model/rejectedMemberIds';
 export { toGroup } from './model/toGroup';
 export type {
     Group,

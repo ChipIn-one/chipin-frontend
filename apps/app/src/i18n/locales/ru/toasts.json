@@ -28,7 +28,9 @@
     "kicked": "Участник \"{{name}}\" исключён из группы.",
     "inviteLinkNotReady": "Ссылка-приглашение ещё не готова",
     "inviteLinkCopied": "Ссылка-приглашение скопирована",
-    "inviteLinkCopyError": "Не удалось скопировать ссылку."
+    "inviteLinkCopyError": "Не удалось скопировать ссылку.",
+    "membersAdded": "Добавлены: {{names}}",
+    "addMembersNetworkError": "Не удалось добавить. Проверьте соединение."
   },
   "friend": {
     "removed": "\"{{name}}\" удалён(а) из друзей.",

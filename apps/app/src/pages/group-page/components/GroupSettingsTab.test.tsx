@@ -23,7 +23,7 @@ const translations: Record<string, string> = {
     'common:buttons.removeGroup': 'Remove group',
     'common:outbox.onlineRequired': 'An internet connection is required',
     'group:page.membersTab.you': 'You',
-    'group:page.settings.inviteSection': 'INVITE',
+    'group:addPeople.row': 'Add people',
     'group:page.settings.kickMemberLabel': 'Kick {{name}}',
     'group:page.settings.membersSection': 'MEMBERS',
     'group:page.settings.settingsSection': 'SETTINGS',
@@ -276,18 +276,24 @@ test('shows one localized toast and keeps the confirmed value after update failu
     );
 });
 
-test('DSH-025 one Invite people row opens the InviteSheet; no copy or QR rows; no add people control', async () => {
+test('GRP-063 DSH-025 one Add people row opens the Add people sheet; its Invite with a link opens the InviteSheet', async () => {
     const user = userEvent.setup();
     render(<GroupSettingsTab group={toTestGroup(group)} />, { wrapper: Theme });
 
     expect(screen.queryByRole('button', { name: /Copy invite link/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Show QR code/ })).toBeNull();
-    expect(screen.queryByText('Add people')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'Invite people' }));
+    await user.click(screen.getByRole('button', { name: 'Add people' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'inviteSheet.title' });
+    const addPeople = screen.getByRole('dialog', { name: 'addPeople.title' });
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+
+    await user.click(within(addPeople).getByRole('button', { name: /addPeople\.inviteLink/ }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'inviteSheet.title' });
     expect(within(dialog).getByRole('button', { name: 'inviteSheet.copy' })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'addPeople.title' })).toBeNull();
     expect(document.activeElement?.tagName).not.toBe('INPUT');
 });
 
@@ -378,13 +384,13 @@ test('GRP-044 a member who is not the owner sees no kick buttons', () => {
     expect(screen.queryByRole('button', { name: /^Kick / })).toBeNull();
 });
 
-test('DSH-021 the desktop Members tab body: invite, members with kick, simplify debts; no Leave or Delete', () => {
+test('DSH-021 the desktop Members tab body: Add people, members with kick, simplify debts; no Leave or Delete', () => {
     signInAsOwner();
     render(<GroupSettingsTab group={toTestGroup(groupWithBob)} hasDangerActions={false} />, {
         wrapper: Theme,
     });
 
-    expect(screen.getByText('INVITE')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
     expect(screen.getByText('MEMBERS')).toBeTruthy();
     expect(kickBob()).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Simplify group debts' })).toBeTruthy();

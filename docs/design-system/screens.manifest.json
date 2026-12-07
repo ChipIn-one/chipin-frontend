@@ -366,7 +366,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupTab(page, groupId, 'Settings')"]
             },
-            "notes": "As the owner: the Invite people row, members with Kick, Delete group"
+            "notes": "As the owner: the Add people row (its sheet has Invite with a link), members with Kick, Delete group"
         },
         {
             "id": "group.solo",
