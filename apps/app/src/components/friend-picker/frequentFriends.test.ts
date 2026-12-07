@@ -4,12 +4,16 @@ import { groupUser, testGroup } from 'test/groupFixtures';
 import { createKnownUser } from 'test/knownUsers';
 
 import {
+    activePinnedIds,
     composeFrequentGrid,
     eligibleFriends,
+    frequentOrderKey,
     FRIEND_PICK_LIMIT,
     friendShortName,
     joinFriendNames,
+    NO_PINNED_CELLS,
     orderFrequentFriends,
+    pinCell,
     sharedGroupCounts,
     sortFriendsByName,
     toggleSelection,
@@ -144,30 +148,40 @@ describe('GRP-007 grid (Q2) and selection', () => {
         expect(ids(grid)).toEqual(['f13', 'f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f9']);
     });
 
-    test('GRP-007 a pinned cell kept in place still holds it while there is room', () => {
-        // f12 was dropped by a tap and kept; a reload moved it to 13th place.
-        const grid = composeFrequentGrid(ordered, [], ['f12', 'f0'], 10, ['f12']);
+    test('GRP-007 kept cells add up in one order and go when a reload reorders the friends', () => {
+        const key = frequentOrderKey(ordered);
+        const kept = pinCell(pinCell(pinCell(NO_PINNED_CELLS, key, 'f1'), key, 'f2'), key, 'f1');
 
-        expect(ids(grid)).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f12']);
+        expect(activePinnedIds(kept, key)).toEqual(['f1', 'f2']);
+
+        const reordered = frequentOrderKey([...ordered].reverse());
+
+        expect(activePinnedIds(kept, reordered)).toEqual([]);
+        expect(pinCell(kept, reordered, 'f3')).toEqual({ orderKey: reordered, ids: ['f3'] });
     });
 
-    test('GRP-007 with over 10 placed ids, a reorder never lets a pin push a pick out', () => {
-        // f0-f4 picked, f5-f9 pinned (dropped by taps), f12 picked before a reload reordered it.
-        const picks = ['f0', 'f1', 'f2', 'f3', 'f4'];
-        const pins = ['f5', 'f6', 'f7', 'f8', 'f9'];
-        const grid = composeFrequentGrid(ordered, [], [...picks, ...pins, 'f12'], 10, pins);
+    test('GRP-007 with over 10 placed ids and a reorder, every picked friend stays in the grid', () => {
+        // 9 picks (f9 out of the full grid after two list picks), f1 and f2 kept by taps.
+        const picks = ['f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f11', 'f12'];
+        const placed = ['f12', 'f11', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9'];
+        const key = frequentOrderKey(ordered);
+        const kept = pinCell(pinCell(NO_PINNED_CELLS, key, 'f1'), key, 'f2');
+        // A reload moves f13 and f10 to the top.
+        const reordered = [
+            ...ordered.filter(friend => ['f13', 'f10'].includes(friend.user.id)),
+            ...ordered.filter(friend => !['f13', 'f10'].includes(friend.user.id)),
+        ];
+        const activePins = activePinnedIds(kept, frequentOrderKey(reordered));
+        const grid = composeFrequentGrid(
+            reordered,
+            ['f12', 'f11'],
+            placed.filter(id => picks.includes(id) || activePins.includes(id)),
+        );
 
-        expect(ids(grid)).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f12']);
-    });
-
-    test('GRP-007 picks win over pins placed before them, in pick order', () => {
-        // f0-f7 picked, f8 pinned, then a reload moved the picks f13 and f11 out of the grid.
-        const picks = ['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7'];
-        const placed = [...picks, 'f8', 'f12', 'f13', 'f11'];
-        const grid = composeFrequentGrid(ordered, [], placed, 10, ['f8', 'f12']);
-
-        expect(ids(grid)).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f13', 'f11']);
-        expect(ids(grid)).toEqual(expect.arrayContaining([...picks, 'f13', 'f11']));
+        expect(activePins).toEqual([]);
+        expect(ids(grid)).toEqual(expect.arrayContaining(picks));
+        // Had the kept cells held, f1 and f2 would keep two cells and f9 would stay out.
+        expect(ids(composeFrequentGrid(reordered, ['f12', 'f11'], placed))).not.toContain('f9');
     });
 
     test('GRP-007 a tap toggles a friend in and out of the selection', () => {
