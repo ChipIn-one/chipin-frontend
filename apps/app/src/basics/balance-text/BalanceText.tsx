@@ -29,7 +29,9 @@ interface BalanceTextProps {
     align?: 'start' | 'end';
     /**
      * Replaces the balance words of the two lines (default "You are owed" / "You owe") for a
-     * caller whose nets are not a balance, e.g. a day's expenses in the activity feed.
+     * caller whose nets are not a balance, e.g. a day's expenses in the activity feed. The
+     * "Settled up" line is not relabelled: a caller passing `labels` must not render this
+     * component with both `owed` and `owe` empty.
      */
     labels?: BalanceTextLabels;
     id?: string;
