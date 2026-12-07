@@ -120,6 +120,33 @@ export const composeFrequentGrid = (
     return grid;
 };
 
+/** The cells `FriendPicker` keeps in place after a grid tap or Clear, and the order they hold in. */
+export interface PinnedCells {
+    orderKey: string;
+    ids: readonly string[];
+}
+
+export const NO_PINNED_CELLS: PinnedCells = { orderKey: '', ids: [] };
+
+/** Identifies the frequent order: it changes when a reload reorders or changes the friends. */
+export const frequentOrderKey = (ordered: readonly KnownUser[]): string =>
+    ordered.map(friend => friend.user.id).join(',');
+
+/**
+ * The kept cells that still hold their place: only while the frequent order they were kept in
+ * holds. A reload that reorders the friends drops them, so a kept (unpicked) cell never keeps a
+ * picked friend out of the grid (GRP-007).
+ */
+export const activePinnedIds = (pinned: PinnedCells, orderKey: string): readonly string[] =>
+    pinned.orderKey === orderKey ? pinned.ids : [];
+
+/** Keeps `id` in place in the current order; kept cells of an older order are dropped. */
+export const pinCell = (pinned: PinnedCells, orderKey: string, id: string): PinnedCells => {
+    const ids = activePinnedIds(pinned, orderKey);
+
+    return { orderKey, ids: ids.includes(id) ? ids : [...ids, id] };
+};
+
 /** Toggles `id` in the selection; a new pick past the limit is ignored. */
 export const toggleSelection = (
     selectedIds: readonly string[],

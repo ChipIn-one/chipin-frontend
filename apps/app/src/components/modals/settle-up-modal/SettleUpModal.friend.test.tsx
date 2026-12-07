@@ -51,7 +51,7 @@ const money = (decimal: string, currency = 'USD'): Money => {
 
 const balance = (net: string, currency = 'USD'): Balance => ({ net: money(net, currency) });
 
-const FULL_SETTLEMENT_HINT = 'friends:settleUp.fullSettlementHint';
+const FULL_SETTLEMENT_HINT = 'friends:settleUp.fullSettlementHint:';
 // The AmountField's own captions (its `max` is the debt), drawn by the mocked `Trans`.
 const REMAINING_HINT = 'field.amount.remaining:';
 const OVER_DEBT_ERROR = 'field.amount.overMax:';
@@ -59,6 +59,12 @@ const OVER_DEBT_ERROR = 'field.amount.overMax:';
 // The Full / Half / Other amount SegmentedControl (#1009): radio items.
 const preset = (name: 'full' | 'half' | 'otherAmount') =>
     screen.getByRole('radio', { name: `friends:settleUp.${name}` });
+
+// The "Will be settled in full" caption under the field, drawn by the mocked `Trans` (#1210).
+const fullSettlementHint = () => {
+    const hint = screen.queryByText(FULL_SETTLEMENT_HINT, { exact: false });
+    return hint ? (hint.closest('[id]') ?? hint) : null;
+};
 
 // The "Remaining after this" hint under the field (it describes the field).
 const remainingHint = () => {
@@ -680,7 +686,7 @@ test('#1009 Full restores the full debt after a typed amount', () => {
             expect(input).toHaveProperty('value', '24.57');
             expect(preset('full').getAttribute('aria-checked')).toBe('true');
             expect(screen.getByText('friends:settleUp.debtWillBeSettled')).toBeTruthy();
-            expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:24.5678 BZD`)).toBeTruthy();
+            expect(fullSettlementHint()?.textContent).toBe(`${FULL_SETTLEMENT_HINT}24.57 BZD`);
         });
 });
 
@@ -720,7 +726,7 @@ test('Half of a debt below one minor unit is one minor unit, which settles it in
     return user.click(preset('half')).then(() => {
         expect(input).toHaveProperty('value', '0.01');
         expect(screen.queryByRole('alert')).toBeNull();
-        expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:0.0003 BZD`)).toBeTruthy();
+        expect(fullSettlementHint()?.textContent).toBe(`${FULL_SETTLEMENT_HINT}< 0.01 BZD`);
         expect(screen.getByRole('button', { name: RECORD_AMOUNT })).toHaveProperty(
             'disabled',
             false,
@@ -846,7 +852,7 @@ test('prefills the debt rounded to minor units and sends the exact debt (spec 03
     renderFriendSettleUp(onSubmit, [balance('-3.3333')]);
 
     expect(screen.getByRole('textbox')).toHaveProperty('value', '3.33');
-    expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:3.3333 USD`)).toBeTruthy();
+    expect(fullSettlementHint()?.textContent).toBe(`${FULL_SETTLEMENT_HINT}3.33 USD`);
 
     return user.click(recordPayment()).then(() => {
         expect(onSubmit).toHaveBeenCalledWith({
@@ -863,15 +869,16 @@ test('the full-settlement caption gives way to the remaining hint for a partial 
     renderFriendSettleUp(undefined, [balance('-3.3333')]);
 
     const input = screen.getByRole('textbox');
-    const caption = `${FULL_SETTLEMENT_HINT}:3.3333 USD`;
+    const caption = `${FULL_SETTLEMENT_HINT}3.33 USD`;
 
-    expect(input.getAttribute('aria-describedby')).toBe(screen.getByText(caption).id);
+    expect(fullSettlementHint()?.textContent).toBe(caption);
+    expect(input.getAttribute('aria-describedby')).toBe(fullSettlementHint()?.id);
 
     return user
         .clear(input)
         .then(() => user.type(input, '3.32'))
         .then(() => {
-            expect(screen.queryByText(caption)).toBeNull();
+            expect(fullSettlementHint()).toBeNull();
             expect(remainingHint().textContent).toBe(`${REMAINING_HINT}0.01 USD`);
             expect(input.getAttribute('aria-describedby')).toBe(remainingHint().id);
             return user.clear(input);
@@ -879,7 +886,7 @@ test('the full-settlement caption gives way to the remaining hint for a partial 
         .then(() => user.type(input, '3.34'))
         .then(() => {
             // Less than one minor unit above the 3.3333 debt is the debt itself: no error.
-            expect(screen.getByText(caption)).toBeTruthy();
+            expect(fullSettlementHint()?.textContent).toBe(caption);
             expect(screen.queryByRole('alert')).toBeNull();
             expect(recordPayment()).toHaveProperty('disabled', false);
         });
@@ -898,7 +905,7 @@ test('a debt below one minor unit shows "< 0.01", prefills 0.01 and sends exactl
             ?.textContent,
     ).toContain('< 0.01 USD');
     expect(screen.getByRole('textbox')).toHaveProperty('value', '0.01');
-    expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:0.0040 USD`)).toBeTruthy();
+    expect(fullSettlementHint()?.textContent).toBe(`${FULL_SETTLEMENT_HINT}< 0.01 USD`);
 
     return user.click(recordPayment()).then(() => {
         expect(onSubmit).toHaveBeenCalledWith({
@@ -922,7 +929,7 @@ test('SET-003 #1009 an input above the debt by a minor unit or more shows the er
         .then(() => user.type(input, '3.35'))
         .then(() => {
             expect(recordWithoutAmount()).toHaveProperty('disabled', true);
-            expect(screen.queryByText(`${FULL_SETTLEMENT_HINT}:3.3333 USD`)).toBeNull();
+            expect(fullSettlementHint()).toBeNull();
             // Shown as you type: the limit is known (Flow-SettleUp-Phone b3).
             const alert = screen.getByRole('alert');
 
@@ -1077,7 +1084,7 @@ test('#1009 Full of a sub-cent debt (3.3350 USD) fills 3.34 with no error and se
     expect(input).toHaveProperty('value', '3.34');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText(REMAINING_HINT, { exact: false })).toBeNull();
-    expect(screen.getByText(`${FULL_SETTLEMENT_HINT}:3.3350 USD`)).toBeTruthy();
+    expect(fullSettlementHint()?.textContent).toBe(`${FULL_SETTLEMENT_HINT}3.34 USD`);
 
     await user.click(recordPayment());
     expect(onSubmit).toHaveBeenCalledWith({
@@ -1086,3 +1093,20 @@ test('#1009 Full of a sub-cent debt (3.3350 USD) fills 3.34 with no error and se
         amount: money('3.3350'),
     });
 });
+
+test.each([
+    ['a zero-decimal currency', '-0.5', 'JPY', '1', '1 JPY'],
+    ['a three-decimal currency', '-1.2345', 'KWD', '1.235', '1.235 KWD'],
+])(
+    '#1210 the full-settlement caption of %s shows the debt in minor units, as the Full prefill',
+    (_, net, currency, prefill, shown) => {
+        renderFriendSettleUp(undefined, [balance(net, currency)]);
+
+        expect(screen.getByRole('textbox')).toHaveProperty('value', prefill);
+        expect(fullSettlementHint()?.textContent).toBe(`${FULL_SETTLEMENT_HINT}${shown}`);
+        expect(
+            screen.getByText('friends:settleUp.youOwe:Bob Builder').closest('[data-debt-summary]')
+                ?.textContent,
+        ).toContain(shown);
+    },
+);

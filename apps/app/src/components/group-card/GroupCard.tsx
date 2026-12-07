@@ -56,7 +56,6 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
                 <Amount
                     money={model.sourceCurrencyBalance}
                     tokenCode={model.sourceCurrencyBalance.currency}
-                    precision={2}
                     type="summary"
                 />
             </Badge>
@@ -122,7 +121,6 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
                                                     : undefined
                                             }
                                             tokenCode={model.netCurrency}
-                                            precision={2}
                                             type="summary"
                                         />
                                         {directionLabel && (

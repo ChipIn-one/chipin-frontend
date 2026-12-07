@@ -18,12 +18,17 @@ import { OverlayScroll, Sheet, StickyActionBar } from 'basics/overlays';
 import { SkeletonBlock, SkeletonGroup } from 'basics/skeleton';
 
 import {
+    activePinnedIds,
     composeFrequentGrid,
     eligibleFriends,
     FREQUENT_GRID_SIZE,
+    frequentOrderKey,
     FRIEND_PICK_LIMIT,
     friendShortName,
+    NO_PINNED_CELLS,
     orderFrequentFriends,
+    pinCell,
+    type PinnedCells,
     SEARCH_THRESHOLD,
     sortFriendsByName,
     toggleSelection,
@@ -161,8 +166,10 @@ const FriendPicker = ({
     const [promotedIds, setPromotedIds] = useState<string[]>([]);
     // A cell dropped by a grid tap keeps its place (and the focus) until a list pick re-lays the
     // grid: it stays in the placement as if picked. `placementOrder` keeps the order the cells were
-    // placed in, so a kept cell never trades places with another one.
-    const [pinnedIds, setPinnedIds] = useState<string[]>([]);
+    // placed in, so a kept cell never trades places with another one. The kept cells hold only
+    // while the frequent order holds (`activePinnedIds`): after a reload that reorders the
+    // friends, they never keep a pick out of the grid (GRP-007).
+    const [pinned, setPinned] = useState<PinnedCells>(NO_PINNED_CELLS);
     const [placementOrder, setPlacementOrder] = useState<string[]>([]);
     const [query, setQuery] = useState('');
     const [sheetQuery, setSheetQuery] = useState('');
@@ -221,7 +228,8 @@ const FriendPicker = ({
         );
     }
 
-    const kept = new Set([...selectedIds, ...pinnedIds]);
+    const orderKey = frequentOrderKey(ordered);
+    const kept = new Set([...selectedIds, ...activePinnedIds(pinned, orderKey)]);
     const placedIds = [
         ...placementOrder.filter(id => kept.has(id)),
         ...selectedIds.filter(id => !placementOrder.includes(id)),
@@ -240,8 +248,8 @@ const FriendPicker = ({
 
     // A grid tap never moves a cell: a dropped one stays where it is, unpicked.
     const toggleCell = (id: string) => {
-        if (selected.has(id) && !pinnedIds.includes(id)) {
-            setPinnedIds([...pinnedIds, id]);
+        if (selected.has(id)) {
+            setPinned(previous => pinCell(previous, orderKey, id));
             setPlacementOrder(placedIds);
         }
         toggle(id);
@@ -252,7 +260,7 @@ const FriendPicker = ({
     const toggleFromList = (id: string) => {
         if (!selected.has(id) && !isAtLimit && !gridIds.has(id)) {
             setPromotedIds(previous => [id, ...previous.filter(promoted => promoted !== id)]);
-            setPinnedIds([]);
+            setPinned(NO_PINNED_CELLS);
             setPlacementOrder([]);
         }
         toggle(id);
@@ -260,7 +268,7 @@ const FriendPicker = ({
 
     // Clear keeps every cell in place too.
     const clear = () => {
-        setPinnedIds([...kept]);
+        setPinned({ orderKey, ids: [...kept] });
         setPlacementOrder(placedIds);
         onSelectedIdsChange([]);
     };

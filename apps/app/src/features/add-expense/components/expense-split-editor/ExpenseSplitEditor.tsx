@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { EXPENSE_SPLIT_MODES, type ExpenseSplitMode } from 'constants/chipin';
 import { formatPercentDifference, formatPercentTotal } from 'helpers/decimalDisplay';
-import type { Money } from 'shared/money';
+import { LEDGER_SCALE, type Money } from 'shared/money';
 import {
     selectAllUsersSelected,
     selectAmountPrecision,
@@ -34,8 +34,8 @@ const SPLIT_METHODS = [
 
 const REQUIRED_PERCENT = 100;
 const FULL_PROGRESS = 100;
-/** The precision of the Amounts blocker message (`ExpenseSubmitFeedbackMessage`). */
-const EXACT_PRECISION = 4;
+/** The exact ledger amounts, as the Amounts blocker message (`ExpenseSubmitFeedbackMessage`). */
+const EXACT_PRECISION = LEDGER_SCALE;
 
 /** The caption key suffix of each progress state. */
 const STATE_KEYS = {

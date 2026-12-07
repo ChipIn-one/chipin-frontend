@@ -98,7 +98,6 @@ const BalanceSummaryCard = ({
                     className={styles.heroAmount}
                     money={balance.amount}
                     tokenCode={balance.currency}
-                    precision={2}
                     customPrefix={direction === 'owed' ? '+' : undefined}
                 />
             </span>
@@ -138,13 +137,13 @@ const BalanceSummaryCard = ({
                     <div className={styles.splitPart}>
                         <span className={styles.splitCaption}>{t('balances.youAreOwed')}</span>
                         <span className={styles.splitAmount}>
-                            <Amount money={split.owed} tokenCode={split.currency} precision={2} />
+                            <Amount money={split.owed} tokenCode={split.currency} />
                         </span>
                     </div>
                     <div className={styles.splitPart}>
                         <span className={styles.splitCaption}>{t('balances.youOwe')}</span>
                         <span className={styles.splitAmount}>
-                            <Amount money={split.owing} tokenCode={split.currency} precision={2} />
+                            <Amount money={split.owing} tokenCode={split.currency} />
                         </span>
                     </div>
                 </div>
