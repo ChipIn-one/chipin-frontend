@@ -78,7 +78,7 @@ const renderSplitEditor = () =>
     );
 
 const split = (key: string, options?: Record<string, unknown>) =>
-    i18n.t(`group:expenses.modal.split.${key}`, options);
+    i18n.t(`group:expenses.modal.split.${key}`, { ...options });
 
 const progressCaption = () => {
     const id = screen.getByRole('progressbar').getAttribute('aria-describedby');

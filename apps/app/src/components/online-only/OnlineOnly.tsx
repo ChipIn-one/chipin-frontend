@@ -3,6 +3,8 @@ import {
     type ComponentPropsWithRef,
     type CSSProperties,
     type ReactElement,
+    useId,
+    useState,
 } from 'react';
 import { Slot, Tooltip } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
@@ -36,7 +38,9 @@ const FULL_WIDTH: CSSProperties = { display: 'flex', width: '100%' };
  * (`asChild`) that renders this wrapper reach the child through `Slot`. Blocked: the child is
  * disabled (`disabled`, `aria-disabled`) and the trigger's props are dropped, so it opens nothing;
  * the tooltip "An internet connection is required" sits on a focusable span, because a disabled
- * button gets no pointer events.
+ * button gets no pointer events. The span also carries the reason as its own accessible description
+ * (`aria-describedby` to hidden text), so assistive technology gets it without the tooltip;
+ * while the tooltip is open, its own description replaces it.
  */
 export const OnlineOnly = ({
     action,
@@ -45,9 +49,7 @@ export const OnlineOnly = ({
     canQueueOffline = false,
     ...slotProps
 }: Props) => {
-    const { t } = useTranslation('common');
     const isBlocked = useRequiresOnline(action, { canQueueOffline });
-
     if (!isBlocked) {
         return Object.keys(slotProps).length === 0 ? (
             children
@@ -56,13 +58,43 @@ export const OnlineOnly = ({
         );
     }
     return (
-        <Tooltip content={t('outbox.onlineRequired')}>
-            <span tabIndex={0} data-online-only={action} style={isFullWidth ? FULL_WIDTH : INLINE}>
+        <Blocked action={action} isFullWidth={isFullWidth}>
+            {children}
+        </Blocked>
+    );
+};
+
+/**
+ * The blocked wrapper. Its own component, so its tooltip state starts closed each time the action
+ * becomes blocked (a tooltip open when the action was unblocked never reported it closed).
+ */
+const Blocked = ({
+    action,
+    isFullWidth,
+    children,
+}: Pick<Props, 'action' | 'isFullWidth' | 'children'>) => {
+    const { t } = useTranslation('common');
+    const reasonId = useId();
+    // While the tooltip is open, Radix points `aria-describedby` at it too; the reason is said once.
+    const [isTooltipOpen, setIsTooltipOpen] = useState(false);
+
+    return (
+        <Tooltip content={t('outbox.onlineRequired')} onOpenChange={setIsTooltipOpen}>
+            <span
+                tabIndex={0}
+                data-online-only={action}
+                aria-describedby={isTooltipOpen ? undefined : reasonId}
+                style={isFullWidth ? FULL_WIDTH : INLINE}
+            >
                 {cloneElement(children, {
                     disabled: true,
                     'aria-disabled': true,
                     style: { ...children.props.style, pointerEvents: 'none' },
                 })}
+                {/* `hidden`: read only as the description, not as the wrapper's own text. */}
+                <span hidden id={reasonId}>
+                    {t('outbox.onlineRequired')}
+                </span>
             </span>
         </Tooltip>
     );
