@@ -15,7 +15,7 @@ interface Props {
 /**
  * The viewer's own debt as a row trailing: the absolute amount in its debt colour with the
  * direction in words under it ("You are owed", "You owe", "Settled up"); never a minus sign. The
- * amount is whole (2 decimals, no K/M abbreviation): a row states the exact debt.
+ * amount is whole (currency minor units, no K/M abbreviation): a row states the exact debt.
  */
 const OwnDebtAmount = ({ amount, currency }: Props) => {
     const { t } = useTranslation('common');
@@ -32,7 +32,7 @@ const OwnDebtAmount = ({ amount, currency }: Props) => {
         <RowAmount
             tone={tone}
             word={word}
-            amount={<Amount money={amount} tokenCode={currency} precision={2} />}
+            amount={<Amount money={amount} tokenCode={currency} />}
         />
     );
 };

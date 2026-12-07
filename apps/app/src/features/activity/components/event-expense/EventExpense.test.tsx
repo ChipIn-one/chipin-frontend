@@ -144,7 +144,7 @@ test('shows the group name for a group expense', () => {
     }
 });
 
-test('uses two-decimal precision for fractional user debt', () => {
+test('#1211 leaves the debt precision to Amount: the currency minor units, not 2', () => {
     const event = createExpenseEvent({
         groupId: 'group-1',
         groupName: 'Vietnam',
@@ -166,7 +166,7 @@ test('uses two-decimal precision for fractional user debt', () => {
 
     const debtAmount = screen.getByText('1.5 USD');
 
-    expect(debtAmount.dataset.precision).toBe('2');
+    expect(debtAmount.dataset.precision).toBeUndefined();
 });
 
 test('uses You when the current user paid the expense', () => {

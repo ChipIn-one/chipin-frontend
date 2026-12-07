@@ -137,7 +137,29 @@ describe('money entries (spec 03 §4.3) merged with the existing selector entrie
         '    split,',
         '];',
     ].join('\n');
-    const tsxSource = `${tsSource}\nexport const C = () => <input placeholder="Type here" />;`;
+    const tsxSource = [
+        tsSource,
+        'export const C = () => <input placeholder="Type here" />;',
+        // #1211: a literal precision is reported, a computed or named one is not.
+        'export const D = () => <Amount money={m} precision={2} />;',
+        'export const E = () => <Amount money={m} precision={minorUnits(m.currency)} />;',
+        'export const F = () => <Amount money={m} precision={EXACT_PRECISION} />;',
+        // Under a type assertion or in a ternary branch the literal is still reported (one per
+        // literal); identifiers, calls and a named constant under them are not.
+        'export const G = () => <Amount money={m} precision={2 as Precisions} />;',
+        'export const H = () => <Amount money={m} precision={2 as const} />;',
+        'export const I = () => <Amount money={m} precision={2 satisfies Precisions} />;',
+        'export const J = () => <Amount money={m} precision={c ? 2 : 4} />;',
+        'export const K = () => <Amount money={m} precision={c ? (2 as const) : LEDGER_SCALE} />;',
+        'export const L = () => <Amount money={m} precision={precision} />;',
+        'export const M = () => <Amount money={m} precision={LEDGER_SCALE as Precisions} />;',
+        'export const N = () => <Amount money={m} precision={c ? minorUnits(x) : LEDGER_SCALE} />;',
+        // A literal fallback (`p ?? 2`, `p || 2`) is the #1211 bug again and is reported.
+        'export const O = () => <Amount money={m} precision={p ?? 2} />;',
+        'export const P = () => <Amount money={m} precision={p || 2} />;',
+        'export const Q = () => <Amount money={m} precision={p ?? LEDGER_SCALE} />;',
+    ].join('\n');
+    const LITERAL_PRECISION = Array.from({ length: 9 }, () => 'money-literal-precision');
     const MONEY = [
         'money-parse-float',
         'money-parse-float',
@@ -155,7 +177,10 @@ describe('money entries (spec 03 §4.3) merged with the existing selector entrie
     ];
 
     test.each([
-        ['src/components/A.tsx', ['money-deep-import', ...MONEY, 'i18n-attributes']],
+        [
+            'src/components/A.tsx',
+            ['money-deep-import', ...MONEY, 'i18n-attributes', ...LITERAL_PRECISION],
+        ],
         ['src/store/a.ts', ['money-deep-import', ...MONEY]],
         ['src/shared/money/format.tsx', ['money-deep-import', 'i18n-attributes']],
         ['src/shared/lib/formatNumber.ts', ['money-deep-import']],
