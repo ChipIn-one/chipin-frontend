@@ -7,6 +7,9 @@ import {
     sanitizeTelemetryUrl,
 } from 'helpers/telemetry';
 
+// Sentry's documented deny list that keeps the v10 `sendDefaultPii: false` header and query filtering.
+const PII_KEYS = ['forwarded', '-ip', 'remote-', 'via', '-user'];
+
 const initializeSentry = () => {
     const sentryDsn = import.meta.env.VITE_SENTRY_DSN?.trim() || undefined;
     const sentryEnvironment = resolveTelemetryEnvironment(
@@ -20,7 +23,22 @@ const initializeSentry = () => {
         environment: sentryEnvironment,
         release: APP_VERSION,
         sampleRate: 1,
-        sendDefaultPii: false,
+        // SDK 11 removed `sendDefaultPii` and collects everything when `dataCollection` is unset;
+        // keep the v10 `sendDefaultPii: false` set: no user info or IP, cookies or bodies, and
+        // IP/forwarding headers and query params filtered.
+        dataCollection: {
+            userInfo: false,
+            cookies: false,
+            httpHeaders: { request: { deny: PII_KEYS }, response: { deny: PII_KEYS } },
+            httpBodies: [],
+            urlQueryParams: { deny: PII_KEYS },
+            genAI: { inputs: false, outputs: false },
+            graphQL: { document: false, variables: false },
+            databaseQueryData: false,
+        },
+        // SDK 11 attaches a synthetic stack to `captureMessage` and non-Error events by default,
+        // which regroups issues and marks the session errored; keep the v10 behaviour.
+        attachStacktrace: false,
         // Automation-driven browsers send no release-health sessions either (#754).
         integrations: defaults =>
             navigator.webdriver ? defaults.filter(i => i.name !== 'BrowserSession') : defaults,

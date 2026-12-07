@@ -112,3 +112,25 @@ test.each([
 
     expect(kept.map(({ name }) => name)).toEqual(expected);
 });
+
+// SDK 11 collects user info, cookies, headers and bodies unless `dataCollection` says otherwise.
+test('keeps the v10 no-PII collection and no synthetic stack traces', () => {
+    const { attachStacktrace, dataCollection } = getOptions();
+
+    expect(attachStacktrace).toBe(false);
+    expect(dataCollection).toMatchObject({
+        userInfo: false,
+        cookies: false,
+        httpBodies: [],
+        genAI: { inputs: false, outputs: false },
+        graphQL: { document: false, variables: false },
+        databaseQueryData: false,
+    });
+    expect(dataCollection?.urlQueryParams).toEqual({
+        deny: expect.arrayContaining(['-ip', '-user']),
+    });
+    expect(dataCollection?.httpHeaders).toEqual({
+        request: { deny: expect.arrayContaining(['forwarded', '-ip']) },
+        response: { deny: expect.arrayContaining(['forwarded', '-ip']) },
+    });
+});

@@ -15,7 +15,7 @@ const friend = { id: 'user-2', displayName: 'Friend', picture: null };
 const third = { id: 'user-3', displayName: 'Sam', picture: null };
 
 const split = (key: string, options?: Record<string, unknown>) =>
-    i18n.t(`group:expenses.modal.split.${key}`, options);
+    i18n.t(`group:expenses.modal.split.${key}`, { ...options });
 
 const initializeGroupExpense = () => {
     const store = useExpenseModalStore.getState();

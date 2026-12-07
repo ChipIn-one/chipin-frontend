@@ -100,6 +100,56 @@ describe('flag off (production): NET-006 entry points are blocked offline all th
         expect(isDisabled()).toBe(false);
     });
 
+    test('NET-006: flag off, offline: the focused blocked wrapper describes the offline reason without the tooltip', async () => {
+        act(() => {
+            onlineManager.setOnline(false);
+        });
+        const { container } = render(settleUpButton());
+        const wrapper = container.querySelector<HTMLElement>('[data-online-only]');
+
+        // The text of every node `aria-describedby` points to.
+        const description = () =>
+            (wrapper?.getAttribute('aria-describedby') ?? '')
+                .split(' ')
+                .map(id => document.getElementById(id)?.textContent)
+                .join(' ');
+
+        expect(screen.queryByRole('tooltip')).toBeNull();
+        expect(description()).toBe('An internet connection is required');
+        // Focused, the tooltip opens: the reason is still said once.
+        await userEvent.setup().tab();
+        expect(document.activeElement).toBe(wrapper);
+        expect(await screen.findByRole('tooltip')).toBeTruthy();
+        expect(description()).toBe('An internet connection is required');
+    });
+
+    test('NET-006: flag off: the description is back after offline, online with the tooltip open, offline again', async () => {
+        act(() => {
+            onlineManager.setOnline(false);
+        });
+        const { container } = render(settleUpButton());
+        const description = () => {
+            const wrapper = container.querySelector('[data-online-only]');
+
+            return (wrapper?.getAttribute('aria-describedby') ?? '')
+                .split(' ')
+                .map(id => document.getElementById(id)?.textContent)
+                .join(' ');
+        };
+
+        await userEvent.setup().tab();
+        expect(await screen.findByRole('tooltip')).toBeTruthy();
+        act(() => {
+            onlineManager.setOnline(true);
+        });
+        expect(container.querySelector('[data-online-only]')).toBeNull();
+        act(() => {
+            onlineManager.setOnline(false);
+        });
+        expect(screen.queryByRole('tooltip')).toBeNull();
+        expect(description()).toBe('An internet connection is required');
+    });
+
     test('NET-006: flag off, offline: a trigger opens nothing', async () => {
         act(() => {
             onlineManager.setOnline(false);

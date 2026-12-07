@@ -149,7 +149,13 @@ test.describe('SMOKE-SHORT', () => {
         await clickAndSaveSettings(page, () =>
             page.getByRole('option', { name: 'Russian', exact: true }).click(),
         );
-        await expect(page.getByText('Язык интерфейса')).toBeVisible();
+        // #1218: the closing language dialog keeps its title in the DOM for a moment (WebKit), and
+        // that title may still be in either language, so wait for no dialog at all, then assert
+        // the settings row by its role.
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(
+            page.getByRole('button', { name: 'Язык интерфейса Русский', exact: true }),
+        ).toBeVisible();
         await expect
             .poll(
                 async () => {
