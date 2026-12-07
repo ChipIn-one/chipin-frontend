@@ -528,6 +528,8 @@ test('DSH-026 the settled note says settled groups hide after 15 days of inactiv
     renderGroups([oldSettled]);
 
     // #451: body-sm (Radix size 2) below the desktop layout, the caption size from `lg`.
+    // jsdom computes no styles, so the size is read from Radix's responsive size classes
+    // (same approach as SegmentedControl.test.tsx); update them if a Radix upgrade renames them.
     const note = screen.getByText('groups.settledAutoHide');
 
     expect(note.className).toContain('rt-r-size-2');
