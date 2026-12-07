@@ -66,12 +66,7 @@ const BalanceText = ({
                 {entries.map((entry, index) => (
                     <Fragment key={entry.currency}>
                         <span className={styles.amount}>
-                            <Amount
-                                type="summary"
-                                money={entry}
-                                tokenCode={entry.currency}
-                                precision={2}
-                            />
+                            <Amount type="summary" money={entry} tokenCode={entry.currency} />
                             {index < entries.length - 1 && ','}
                         </span>
                         {index < entries.length - 1 && ' '}

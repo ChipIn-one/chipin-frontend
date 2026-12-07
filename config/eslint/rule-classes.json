@@ -105,6 +105,7 @@
     "no-restricted-syntax#inline-style": "b",
     "no-restricted-syntax#money-compare-field": "b",
     "no-restricted-syntax#money-intl-number-format": "b",
+    "no-restricted-syntax#money-literal-precision": "b",
     "no-restricted-syntax#money-math-round": "b",
     "no-restricted-syntax#money-number-field": "b",
     "no-restricted-syntax#money-parse-float": "b",

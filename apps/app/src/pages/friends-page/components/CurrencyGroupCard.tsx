@@ -40,7 +40,7 @@ const CurrencyGroupCard = ({ currency, net, friends }: FriendCurrencyGroup) => {
                 total={
                     // The exact total, as the friend rows show theirs (2 decimals, no K/M).
                     <Text as="span" weight="medium" color={color}>
-                        <Amount money={net} tokenCode={currency} precision={2} />
+                        <Amount money={net} tokenCode={currency} />
                     </Text>
                 }
             />

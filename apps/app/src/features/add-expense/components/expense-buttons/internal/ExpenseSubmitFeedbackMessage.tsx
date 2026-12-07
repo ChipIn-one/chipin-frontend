@@ -2,9 +2,13 @@ import { Trans, useTranslation } from 'react-i18next';
 
 import { EXPENSE_SUBMIT_BLOCKERS } from 'constants/chipin';
 import { formatPercentDifference, formatPercentTotal } from 'helpers/decimalDisplay';
+import { LEDGER_SCALE } from 'shared/money';
 import type { ExpenseSubmitFeedback } from 'store/expenseModalSelectors';
 
 import { Amount } from 'basics';
+
+/** The Amounts blocker states the exact ledger amounts, not minor units (#1191). */
+const EXACT_PRECISION = LEDGER_SCALE;
 
 interface Props {
     feedback: ExpenseSubmitFeedback;
@@ -24,12 +28,26 @@ export const ExpenseSubmitFeedbackMessage = ({ feedback, currency }: Props) => {
                 t={t}
                 i18nKey={key}
                 components={{
-                    current: <Amount money={feedback.current} tokenCode={currency} precision={4} />,
+                    current: (
+                        <Amount
+                            money={feedback.current}
+                            tokenCode={currency}
+                            precision={EXACT_PRECISION}
+                        />
+                    ),
                     required: (
-                        <Amount money={feedback.required} tokenCode={currency} precision={4} />
+                        <Amount
+                            money={feedback.required}
+                            tokenCode={currency}
+                            precision={EXACT_PRECISION}
+                        />
                     ),
                     difference: (
-                        <Amount money={feedback.difference} tokenCode={currency} precision={4} />
+                        <Amount
+                            money={feedback.difference}
+                            tokenCode={currency}
+                            precision={EXACT_PRECISION}
+                        />
                     ),
                 }}
             />

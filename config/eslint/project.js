@@ -251,6 +251,13 @@ export const projectSyntax = ({ appDir }) =>
             }),
             message: 'Money: compare via compare/sign from shared/money.',
         },
+        {
+            // #1211: a hard-coded `precision={2}` showed KWD and JPY amounts with 2 decimals.
+            id: 'money-literal-precision',
+            selector: "JSXAttribute[name.name='precision'] > JSXExpressionContainer > Literal",
+            message:
+                'Money display: no numeric literal precision. On `<Amount money>` omit it (it defaults to minorUnits(currency)) or pass minorUnits(currency); an intentional exact display uses a named constant.',
+        },
     ].map(entry => ({ ...entry, ...moneyScope(appDir) }));
 
 // Zustand store hooks: `use<Name>Store(selector)` (React's `useSyncExternalStore` is not one) and

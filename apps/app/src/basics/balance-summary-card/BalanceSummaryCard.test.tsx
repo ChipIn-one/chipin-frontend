@@ -172,3 +172,24 @@ test.each([
 
     expect(container.querySelector('[data-kind]')?.textContent).toBe(hero);
 });
+
+// #1211: the hero and the split show the currency minor units (the group summary and its rail).
+test.each([
+    { units: -5_000n, currency: 'JPY', hero: '1 JPY', split: '1 JPY' },
+    { units: 24_690n, currency: 'KWD', hero: '+2.469 KWD', split: '2.469 KWD' },
+    { units: 4n, currency: 'KWD', hero: '< 0.001 KWD', split: '< 0.001 KWD' },
+    { units: 4_000n, currency: 'JPY', hero: '< 1 JPY', split: '< 1 JPY' },
+])(
+    '#1211 a $currency hero of $units ledger units shows "$hero"',
+    ({ units, currency, hero, split }) => {
+        const { container } = renderInTheme(
+            <BalanceSummaryCard
+                balance={{ amount: money(units, currency), currency }}
+                split={{ owed: money(units, currency), owing: money(0n, currency), currency }}
+            />,
+        );
+
+        expect(container.querySelector('[data-kind]')?.textContent).toBe(hero);
+        expect(screen.getAllByText(split).length).toBeGreaterThan(0);
+    },
+);

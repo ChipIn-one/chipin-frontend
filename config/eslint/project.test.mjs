@@ -137,7 +137,14 @@ describe('money entries (spec 03 §4.3) merged with the existing selector entrie
         '    split,',
         '];',
     ].join('\n');
-    const tsxSource = `${tsSource}\nexport const C = () => <input placeholder="Type here" />;`;
+    const tsxSource = [
+        tsSource,
+        'export const C = () => <input placeholder="Type here" />;',
+        // #1211: a literal precision is reported, a computed or named one is not.
+        'export const D = () => <Amount money={m} precision={2} />;',
+        'export const E = () => <Amount money={m} precision={minorUnits(m.currency)} />;',
+        'export const F = () => <Amount money={m} precision={EXACT_PRECISION} />;',
+    ].join('\n');
     const MONEY = [
         'money-parse-float',
         'money-parse-float',
@@ -155,7 +162,10 @@ describe('money entries (spec 03 §4.3) merged with the existing selector entrie
     ];
 
     test.each([
-        ['src/components/A.tsx', ['money-deep-import', ...MONEY, 'i18n-attributes']],
+        [
+            'src/components/A.tsx',
+            ['money-deep-import', ...MONEY, 'i18n-attributes', 'money-literal-precision'],
+        ],
         ['src/store/a.ts', ['money-deep-import', ...MONEY]],
         ['src/shared/money/format.tsx', ['money-deep-import', 'i18n-attributes']],
         ['src/shared/lib/formatNumber.ts', ['money-deep-import']],

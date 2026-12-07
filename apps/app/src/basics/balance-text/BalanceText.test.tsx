@@ -81,3 +81,17 @@ test('the Russian lines start with a capital letter', async () => {
     expect(screen.getByText(/^Вам должны/)).toBeTruthy();
     expect(screen.getByText(/^Вы должны/)).toBeTruthy();
 });
+
+test('#1211 shows the currency minor units: a 0.5 JPY debt as 1 JPY, KWD with 3 decimals', () => {
+    render(
+        <BalanceText
+            owed={[money(24_690n, 'KWD'), money(4n, 'KWD')]}
+            owe={[money(-5_000n, 'JPY')]}
+        />,
+    );
+
+    expect(screen.getByText(/^You are owed/).textContent).toBe(
+        'You are owed 2.469 KWD, < 0.001 KWD',
+    );
+    expect(screen.getByText(/^You owe/).textContent).toBe('You owe 1 JPY');
+});

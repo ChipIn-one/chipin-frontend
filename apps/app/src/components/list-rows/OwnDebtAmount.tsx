@@ -32,7 +32,7 @@ const OwnDebtAmount = ({ amount, currency }: Props) => {
         <RowAmount
             tone={tone}
             word={word}
-            amount={<Amount money={amount} tokenCode={currency} precision={2} />}
+            amount={<Amount money={amount} tokenCode={currency} />}
         />
     );
 };
