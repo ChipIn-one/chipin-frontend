@@ -5,7 +5,7 @@ import { buildActivitySubeventsRoute } from 'helpers/url';
 import { EventExpense } from '../event-expense';
 import { EventExpenseTransferred } from '../event-expense-transferred';
 import { EventMemberKicked } from '../event-member-kicked';
-import { EventRecurringExpense } from '../event-recurring-expense';
+import { EventRecurringExpense } from '../event-recurring-expense/EventRecurringExpense';
 import { EventSettlement } from '../event-settlement';
 import { EventGroupCreated } from '../EventGroupCreated';
 import { EventGroupDeactivated } from '../EventGroupDeactivated';
