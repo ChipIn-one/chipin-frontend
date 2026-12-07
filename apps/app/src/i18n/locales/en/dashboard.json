@@ -10,7 +10,7 @@
         "showSettled": "Show",
         "hideSettled": "Hide",
         "settledCount": "Settled ({{count}})",
-        "settledAutoHide": "Settled groups with no activity for more than 15 days are hidden automatically.",
+        "settledAutoHide": "Settled groups are hidden after 15 days of inactivity.",
         "searchLabel": "Search groups",
         "searchPlaceholder": "Search groups",
         "clearSearch": "Clear group search",

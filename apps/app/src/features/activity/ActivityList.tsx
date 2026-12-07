@@ -53,6 +53,7 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
             return events.filter(
                 event =>
                     event.action === ACTIVITY_ACTIONS.SETTLEMENT_CREATED ||
+                    event.action === ACTIVITY_ACTIONS.SETTLEMENT_UPDATED ||
                     event.action === ACTIVITY_ACTIONS.SETTLEMENT_REVERSED,
             );
         }

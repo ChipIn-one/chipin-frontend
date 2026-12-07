@@ -1,12 +1,14 @@
 import * as Sentry from '@sentry/react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, expectTypeOf, test, vi } from 'vitest';
 
+import type { ActivityAction } from 'constants/activity';
 import type { components } from 'shared/api/generated/schema';
 import type { WireDecimal } from 'shared/money';
 import { createWireAmount, currencyCode, fromUnits } from 'shared/money';
 
 import { expenseBalanceChange } from './expenseBalanceChange';
 import { toActivityEventWith, toActivityItem, toActivityItems } from './toActivityItem';
+import type { ActivityEvent, OtherActivityEvent } from './types';
 
 vi.mock('@sentry/react', () => ({ captureMessage: vi.fn() }));
 
@@ -169,7 +171,11 @@ test('an unknown or unsupported action, or details of another type, give an unkn
         targetUserDisplayName: 'Cid',
     } satisfies WireMetadata;
     const [unsupported, mismatched, withoutDetails, joined] = [
-        wireEvent('p1', 'SETTLEMENT_UPDATED', settlement('1', 'USD')),
+        wireEvent('p1', 'SETTLEMENT_UPDATED', {
+            type: 'group',
+            groupId: 'g1',
+            groupName: 'Trip',
+        }),
         wireEvent('p2', 'EXPENSE_CREATED', settlement('1', 'USD')),
         wireEvent('p3', 'EXPENSE_CREATED', null),
         wireEvent('p5', 'MEMBER_JOINED', group),
@@ -195,24 +201,121 @@ test('an unknown or unsupported action, or details of another type, give an unkn
     });
 });
 
-test('a recurring expense event is an unknown event and reads no amount, even a malformed one', () => {
-    const recurring = {
+test('ACT-040 the domain has a detailed event for every action of the contract enum', () => {
+    expectTypeOf<Exclude<ActivityEvent, OtherActivityEvent>['action']>().toEqualTypeOf<
+        WireEvent['action']
+    >();
+    // The renderer's exhaustive test (ActivityEvent.test.tsx) iterates `ACTIVITY_ACTIONS`.
+    expectTypeOf<ActivityAction>().toEqualTypeOf<WireEvent['action']>();
+});
+
+const recurring = (amount: string, description: string | null = 'Netflix') =>
+    ({
         type: 'recurring_expense',
         recurringExpenseId: 'rec-1',
-        amount: createWireAmount('1.23456'),
+        groupId: 'g1',
+        groupName: 'Trip',
+        description,
+        amount: createWireAmount(amount),
         currency: 'USD',
         frequency: 'MONTHLY',
+        dayOfMonth: 5,
         payerId: 'u1',
         payerDisplayName: 'Ann',
-    } satisfies WireMetadata;
-    const event = wireEvent('p1', 'RECURRING_EXPENSE_CREATED', recurring);
+        fieldDiffs: [],
+        stopReason: null,
+    }) satisfies WireMetadata;
 
-    expect(toActivityItem(preview(event)).parent).toMatchObject({
-        action: 'RECURRING_EXPENSE_CREATED',
-        metadata: null,
-    });
-    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+test.each([
+    'RECURRING_EXPENSE_CREATED',
+    'RECURRING_EXPENSE_UPDATED',
+    'RECURRING_EXPENSE_STOPPED',
+] as const)(
+    'ACT-040 maps %s to its recurring expense with the amount as Money and the domain fields only',
+    action => {
+        const event = toActivityItem(preview(wireEvent('p1', action, recurring('12.5')))).parent;
+
+        expect(event).toMatchObject({ action });
+        expect(event.metadata).toEqual({
+            type: 'recurring_expense',
+            recurringExpenseId: 'rec-1',
+            groupId: 'g1',
+            groupName: 'Trip',
+            description: 'Netflix',
+            amount: money(125_000n, 'USD'),
+        });
+    },
+);
+
+test('ACT-040 a recurring expense with a malformed amount is an invalid item, like any other', () => {
+    const items = toActivityItems([
+        preview(wireEvent('bad', 'RECURRING_EXPENSE_CREATED', recurring('1.23456'))),
+        preview(wireEvent('ok', 'RECURRING_EXPENSE_STOPPED', recurring('1', null))),
+    ]);
+
+    expect(items.map(item => ('kind' in item ? item : item.parent.id))).toEqual([
+        { kind: 'invalid', id: 'bad' },
+        'ok',
+    ]);
+    expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
 });
+
+test('ACT-040 maps SETTLEMENT_UPDATED like a created settlement', () => {
+    const event = toActivityItem(
+        preview(wireEvent('p1', 'SETTLEMENT_CREATED', settlement('5', 'EUR')), {
+            ...wireEvent('p1-2', 'SETTLEMENT_UPDATED', settlement('7.5', 'EUR')),
+            parentActivityId: 'p1',
+        }),
+    ).lastEvent;
+
+    expect(event).toMatchObject({ action: 'SETTLEMENT_UPDATED', parentActivityId: 'p1' });
+    expect(event.metadata).toEqual({
+        type: 'settlement',
+        entryId: 'entry-2',
+        groupId: undefined,
+        groupName: undefined,
+        amount: money(75_000n, 'EUR'),
+        actorUserId: undefined,
+        payerId: 'u2',
+        fromDisplayName: 'Bob',
+        toDisplayName: 'Ann',
+    });
+});
+
+test.each(['GROUP_DEACTIVATED', 'OWNERSHIP_TRANSFERRED', 'MEMBERS_ADDED'] as const)(
+    'ACT-040 maps %s to its group details with the added users',
+    action => {
+        const event = toActivityItem(
+            preview({
+                ...wireEvent('p1', action, {
+                    type: 'group',
+                    groupId: 'g1',
+                    groupName: 'Trip',
+                    groupImage: 'image-1',
+                    targetUsers: [
+                        { userId: 'u2', displayName: 'Bob' },
+                        { userId: 'u3', displayName: 'Cid' },
+                    ],
+                    fieldDiffs: [],
+                }),
+                domain: 'GROUP',
+                subjectType: 'group',
+            }),
+        ).parent;
+
+        expect(event).toMatchObject({ domain: 'GROUP', action });
+        expect(event.metadata).toEqual({
+            type: 'group',
+            groupId: 'g1',
+            groupName: 'Trip',
+            targetUserDisplayName: undefined,
+            targetUsers: [
+                { userId: 'u2', displayName: 'Bob' },
+                { userId: 'u3', displayName: 'Cid' },
+            ],
+        });
+    },
+);
 
 test('expenseBalanceChange: the payer funded amount − own share, a participant owes the share', () => {
     const event = toActivityItem(

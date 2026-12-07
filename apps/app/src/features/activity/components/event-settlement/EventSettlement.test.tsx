@@ -54,6 +54,11 @@ vi.mock('hooks/useSelfUser', () => ({
     useSelfUser: () => ({ id: 'current-user' }),
 }));
 
+type SettlementAction =
+    | typeof ACTIVITY_ACTIONS.SETTLEMENT_CREATED
+    | typeof ACTIVITY_ACTIONS.SETTLEMENT_UPDATED
+    | typeof ACTIVITY_ACTIONS.SETTLEMENT_REVERSED;
+
 const createSettlementEvent = ({
     groupId,
     groupName,
@@ -61,16 +66,8 @@ const createSettlementEvent = ({
 }: {
     groupId: string | null;
     groupName: string | null;
-    action?:
-        typeof ACTIVITY_ACTIONS.SETTLEMENT_CREATED | typeof ACTIVITY_ACTIONS.SETTLEMENT_REVERSED;
-}): Extract<
-    AppEvent,
-    {
-        action:
-            | typeof ACTIVITY_ACTIONS.SETTLEMENT_CREATED
-            | typeof ACTIVITY_ACTIONS.SETTLEMENT_REVERSED;
-    }
-> => ({
+    action?: SettlementAction;
+}): Extract<AppEvent, { action: SettlementAction }> => ({
     id: 'activity-1',
     seq: 1,
     domain: 'LEDGER',
@@ -170,6 +167,27 @@ test('strikes reversed settlement values and shows deletion context', () => {
         styles.reversed,
     );
     expect(screen.getByText('event.settlementReversedDescription')).toBeTruthy();
+});
+
+test('ACT-040 shows an updated settlement like a created one, with who edited it', () => {
+    render(
+        <EventSettlement
+            event={domainSettlementEvent(
+                createSettlementEvent({
+                    groupId: 'group-1',
+                    groupName: 'Vietnam',
+                    action: ACTIVITY_ACTIONS.SETTLEMENT_UPDATED,
+                }),
+            )}
+        />,
+    );
+
+    expect(screen.getByText('Ilya Govor').className).not.toContain(participantStyles.reversed);
+    expect(screen.getByText('Ilya Govor paid')).toBeTruthy();
+    expect(screen.getByText('30 USD')).toBeTruthy();
+    expect(screen.getByText('Vietnam')).toBeTruthy();
+    expect(screen.getByText('event.settlementUpdatedDescription')).toBeTruthy();
+    expect(screen.queryByText('event.settlementReversedDescription')).toBeNull();
 });
 
 test("hides the group badge on the settlement's own group page", () => {

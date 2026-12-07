@@ -37,3 +37,9 @@
     background: var(--cp-accent-solid);
     pointer-events: none;
 }
+
+/* The header row keeps the 44 touch target: the 36 actions below `lg` (#450) and the 44 search
+   field do not move the filter chips when the search opens. */
+.header {
+    min-height: var(--cp-touch-target);
+}

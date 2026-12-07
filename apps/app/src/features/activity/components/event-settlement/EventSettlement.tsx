@@ -29,12 +29,13 @@ const EventSettlement = ({ event, to }: Props) => {
     const { groupId: routeGroupId } = useParams<{ groupId: string }>();
     const { amount, fromDisplayName, groupId, groupName, payerId, toDisplayName } = event.metadata;
     const isReversed = event.action === ACTIVITY_ACTIONS.SETTLEMENT_REVERSED;
+    const isUpdated = event.action === ACTIVITY_ACTIONS.SETTLEMENT_UPDATED;
     const isCurrentUserPayer = user?.id === payerId;
 
     const body = (
         <Flex justify="between" align="center" gap="3">
             <Flex align="center" gap="3" minWidth="0" flexGrow="1">
-                <EventIcon event={event} isActorInText={isReversed}>
+                <EventIcon event={event} isActorInText={isReversed || isUpdated}>
                     <Avatar
                         size="4"
                         variant="soft"
@@ -61,6 +62,13 @@ const EventSettlement = ({ event, to }: Props) => {
                     {isReversed ? (
                         <Text size="2" color={PROP_COLOR.neutral}>
                             {t('event.settlementReversedDescription', {
+                                actor: event.actorSnapshot.displayName,
+                            })}
+                        </Text>
+                    ) : null}
+                    {isUpdated ? (
+                        <Text size="2" color={PROP_COLOR.neutral}>
+                            {t('event.settlementUpdatedDescription', {
                                 actor: event.actorSnapshot.displayName,
                             })}
                         </Text>
