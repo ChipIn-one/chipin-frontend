@@ -16,7 +16,9 @@ navigation is a real link ([TopBar](top-bar.md), [TabBar](tab-bar.md), [Sidebar]
   and two sizes (md 48, sm 36 in a 44 hit area), with an optional leading icon, full width and a
   loading state.
 - **IconButton:** an icon-only action, 44 x 44 with a 20 px icon, in ghost, neutral-soft and
-  on-media variants, always named.
+  on-media variants, always named. Size `sm` (ghost, neutral-soft) is a 36 circle with a 16 px
+  icon in the same 44 hit area, for a row of 36 controls (the groups list search beside the filter
+  chips, #450).
 - **Fab:** the phone's floating "Add expense" (56 px, elevation 2, no ring), bottom-right, 16 px
   above the tab bar, hidden while the page scrolls down.
 

@@ -33,6 +33,22 @@ test('defaults to ghost', () => {
     );
 });
 
+test('defaults to md and marks sm (a 36 circle in the 44 hit, #450)', () => {
+    render(
+        <>
+            <IconButton aria-label="Close">
+                <XIcon />
+            </IconButton>
+            <IconButton size="sm" variant="neutral-soft" aria-label="Search">
+                <XIcon />
+            </IconButton>
+        </>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Close' }).dataset.size).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Search' }).dataset.size).toBe('sm');
+});
+
 test('requires an aria-label in its type', () => {
     render(
         // @ts-expect-error an icon-only control always has a translated name

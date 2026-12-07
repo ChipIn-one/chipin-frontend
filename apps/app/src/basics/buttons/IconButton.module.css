@@ -29,6 +29,23 @@
     height: var(--cp-icon-md);
 }
 
+/* sm (#450): a 36 circle beside 36 controls; the hit box grows to 44 as the sm Button's. */
+.root[data-size='sm'] {
+    width: var(--cp-control-height-sm);
+    height: var(--cp-control-height-sm);
+}
+
+.root[data-size='sm']::after {
+    content: '';
+    position: absolute;
+    inset: calc((var(--cp-control-height-sm) - var(--cp-touch-target)) / 2);
+}
+
+.root[data-size='sm'] svg {
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
 .root[data-variant='neutral-soft'] {
     background: var(--cp-fill-secondary);
 }
