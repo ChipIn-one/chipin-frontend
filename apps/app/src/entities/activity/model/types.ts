@@ -93,6 +93,20 @@ export interface ActivityTargetUser {
     readonly displayName: string;
 }
 
+/**
+ * One change of a `GROUP_UPDATED` event that the app shows (ACT-042): a text field with its old and
+ * new value (`null` = empty), the cover (only whether it was added, changed or removed: the old
+ * picture may be gone) or the simplify-debts setting.
+ */
+export type GroupFieldChange =
+    | {
+          readonly field: 'name' | 'emoji' | 'description';
+          readonly oldValue: string | null;
+          readonly newValue: string | null;
+      }
+    | { readonly field: 'cover'; readonly change: 'added' | 'changed' | 'removed' }
+    | { readonly field: 'simplifyDebts'; readonly oldValue: boolean; readonly newValue: boolean };
+
 /** A group lifecycle or membership event. */
 export interface GroupActivityDetails {
     readonly type: 'group';
@@ -100,6 +114,11 @@ export interface GroupActivityDetails {
     readonly groupName: string;
     readonly targetUserDisplayName?: string | null;
     readonly targetUsers?: readonly ActivityTargetUser[];
+    /**
+     * `GROUP_UPDATED` only: the changes the app shows, in display order; absent when the event
+     * carries none it knows (older events, unknown fields only).
+     */
+    readonly changes?: readonly GroupFieldChange[];
 }
 
 interface ActivityEventBase {

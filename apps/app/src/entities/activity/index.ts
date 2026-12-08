@@ -46,6 +46,7 @@ export type {
     GroupActivityAction,
     GroupActivityDetails,
     GroupActivityEvent,
+    GroupFieldChange,
     OtherActivityEvent,
     RecurringExpenseActivityAction,
     RecurringExpenseActivityDetails,

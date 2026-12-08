@@ -8,6 +8,7 @@ import { StickyActionBar } from './StickyActionBar';
 const ADD_EXPENSE = 'Add expense';
 const NOT_NOW = 'Not now';
 const KEYBOARD_PX = 300;
+const SUMMARY = '120 USD of 120 USD';
 
 class FakeVisualViewport extends EventTarget {
     height = window.innerHeight;
@@ -152,4 +153,19 @@ test('zoomed in, the last inset is kept only while a field in the panel has the 
         screen.getByRole('textbox', { name: 'Note' }).blur();
     });
     expect(panelInset()).toBe('0px');
+});
+
+test('#469 a summary sits before the primary and keeps it enabled', () => {
+    render(
+        <StickyActionBar
+            summary={<span>{SUMMARY}</span>}
+            primary={<button type="button">{ADD_EXPENSE}</button>}
+        />,
+    );
+
+    const summary = screen.getByText(SUMMARY);
+    const done = screen.getByRole<HTMLButtonElement>('button', { name: ADD_EXPENSE });
+
+    expect(summary.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(done.disabled).toBe(false);
 });

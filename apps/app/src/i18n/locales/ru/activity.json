@@ -91,6 +91,23 @@
         "unknownMember": "Неизвестный участник",
         "unknownGroupEventDescription": "В группе что-то изменилось",
         "unknownEventDescription": "Что-то изменилось",
-        "actorAvatarLabel": "Выполнил(а): {{actor}}"
+        "actorAvatarLabel": "Выполнил(а): {{actor}}",
+        "groupUpdatedTitle": "Изменения в группе",
+        "openGroup": "Открыть группу",
+        "groupChange": {
+            "listLabel": "Изменения",
+            "was": "Было",
+            "now": "Стало",
+            "empty": "пусто",
+            "emptyMark": "—",
+            "name": "Название",
+            "emoji": "Эмодзи",
+            "description": "Описание",
+            "coverAdded": "Добавлена",
+            "coverChanged": "Изменена",
+            "coverRemoved": "Удалена",
+            "on": "Вкл.",
+            "off": "Выкл."
+        }
     }
 }

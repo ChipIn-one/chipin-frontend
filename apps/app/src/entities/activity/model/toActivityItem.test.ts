@@ -15,6 +15,7 @@ vi.mock('@sentry/react', () => ({ captureMessage: vi.fn() }));
 type WireEvent = components['schemas']['ActivityEventResponse'];
 type WireMetadata = NonNullable<WireEvent['metadata']>;
 type WireSharingMode = components['schemas']['SharingMode'];
+type WireGroupMetadata = components['schemas']['GroupActivityMetadata'];
 
 beforeEach(() => {
     vi.mocked(Sentry.captureMessage).mockClear();
@@ -316,6 +317,40 @@ test.each(['GROUP_DEACTIVATED', 'OWNERSHIP_TRANSFERRED', 'MEMBERS_ADDED'] as con
         });
     },
 );
+
+test('ACT-042 maps GROUP_UPDATED field diffs to the shown changes; no shown change, no changes', () => {
+    const groupUpdated = (fieldDiffs?: WireGroupMetadata['fieldDiffs']) =>
+        toActivityItem(
+            preview({
+                ...wireEvent('p1', 'GROUP_UPDATED', {
+                    type: 'group',
+                    groupId: 'g1',
+                    groupName: 'Lisbon 2027',
+                    fieldDiffs,
+                }),
+                domain: 'GROUP',
+                subjectType: 'group',
+            }),
+        ).parent;
+
+    expect(
+        groupUpdated([
+            { field: 'type', oldValue: 'OTHER', newValue: 'TRIP' },
+            { field: 'name', oldValue: 'Lisbon trip', newValue: 'Lisbon 2027' },
+        ]).metadata,
+    ).toEqual({
+        type: 'group',
+        groupId: 'g1',
+        groupName: 'Lisbon 2027',
+        targetUserDisplayName: undefined,
+        targetUsers: undefined,
+        changes: [{ field: 'name', oldValue: 'Lisbon trip', newValue: 'Lisbon 2027' }],
+    });
+    expect(
+        groupUpdated([{ field: 'type', oldValue: 'OTHER', newValue: 'TRIP' }]).metadata,
+    ).not.toHaveProperty('changes');
+    expect(groupUpdated(undefined).metadata).not.toHaveProperty('changes');
+});
 
 test('expenseBalanceChange: the payer funded amount − own share, a participant owes the share', () => {
     const event = toActivityItem(

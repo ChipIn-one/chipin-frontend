@@ -75,8 +75,17 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
             return <EventGroupDeleted event={event} />;
         case ACTIVITY_ACTIONS.GROUP_CREATED:
             return <EventGroupCreated event={event} />;
-        case ACTIVITY_ACTIONS.GROUP_UPDATED:
-            return <EventGroupUpdated event={event} />;
+        case ACTIVITY_ACTIONS.GROUP_UPDATED: {
+            // ACT-042: only an event with a change to show opens the event screen.
+            const isLinked = isNavigable && (event.metadata.changes?.length ?? 0) > 0;
+
+            return (
+                <EventGroupUpdated
+                    event={event}
+                    to={isLinked ? buildActivitySubeventsRoute(event.id) : undefined}
+                />
+            );
+        }
         case ACTIVITY_ACTIONS.GROUP_DEACTIVATED:
             return <EventGroupDeactivated event={event} />;
         case ACTIVITY_ACTIONS.OWNERSHIP_TRANSFERRED:
