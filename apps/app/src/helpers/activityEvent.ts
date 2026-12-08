@@ -115,3 +115,28 @@ export const hasLedgerActivity = <T extends PreviewLike & { readonly parent: Act
 ): boolean =>
     hasMore ||
     getActivityPreviewEvents(items).some(item => getActivityCategory(item.parent) !== undefined);
+
+/** The type filter of a ledger feed (the Activity page's `ActivityFilter`). */
+export type LedgerFeedFilter = 'all' | 'expenses' | 'settlements';
+
+/**
+ * KB DSH-030 (#1235): the desktop Home feed shows only expense and settlement chains (by their
+ * creation event), all of them or one kind; group lifecycle events stay on the Activity page.
+ */
+export const getLedgerPreviewEvents = <T extends { readonly parent: ActionLike }>(
+    items: readonly T[],
+    filter: LedgerFeedFilter,
+): T[] =>
+    items.filter(item => {
+        const category = getActivityCategory(item.parent);
+
+        if (filter === 'expenses') {
+            return category === ACTIVITY_CATEGORIES.EXPENSE;
+        }
+
+        if (filter === 'settlements') {
+            return category === ACTIVITY_CATEGORIES.SETTLEMENT;
+        }
+
+        return category !== undefined;
+    });

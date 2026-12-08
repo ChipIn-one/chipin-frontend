@@ -1,4 +1,12 @@
-import { type FocusEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    type FocusEvent,
+    type KeyboardEvent,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Flex, Separator, Text } from '@radix-ui/themes';
@@ -36,15 +44,27 @@ import { GroupsCardsSkeleton } from './skeletons';
 
 import styles from './GroupsCards.module.css';
 
+/** The groups the Home supporting pane shows before `All groups` expands the list (#1235). */
+const PANE_COLLAPSED_COUNT = 6;
+
 interface Props {
     groups: Group[];
     label: string;
     selectedGroupId?: Group['id'];
+    /**
+     * `list` (default): the full Groups list with the debt filters and the settled section.
+     * `pane` (#1235, the Home supporting pane from `lg`): a titled section with search and
+     * Create, every group in the source order, at most six until `All groups` expands it in place.
+     */
+    variant?: 'list' | 'pane';
 }
 
-const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
+const GroupsCards = ({ groups, label, selectedGroupId, variant = 'list' }: Props) => {
+    const isPane = variant === 'pane';
     const [activeFilter, setActiveFilter] = useState<GroupDebtFilter>(GROUP_DEBT_FILTERS.ALL);
     const [isSettledVisible, setIsSettledVisible] = useState(false);
+    const [isPaneExpanded, setIsPaneExpanded] = useState(false);
+    const paneListId = useId();
     const [isSearchOpen, setIsSearchOpen] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const searchInputRef = useRef<HTMLInputElement>(null);
@@ -55,6 +75,8 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
     // Below `lg` the header actions follow #450 (36 high like the filter chips, Create labelled);
     // from `lg` (the desktop layouts) they stay the 44 icon buttons.
     const isDesktop = useIsDesktop();
+    // The pane header follows #450 at every width (36 search, labelled Create; #1235).
+    const isCompactHeader = isPane || !isDesktop;
     const [nowTimestamp] = useState(() => getUnixTimestampInSec());
     // The list has data, or its first load has settled (a failed one included).
     const { isLoading: isGroupListLoading } = useGroupsList();
@@ -76,8 +98,21 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
     });
     const hasSearchQuery = searchQuery.trim().length > 0;
     const showSettledSection =
-        activeFilter === GROUP_DEBT_FILTERS.ALL && !hasSearchQuery && settledCount > 0;
-    const showEmptyState = displayedGroups.length === 0 && !showSettledSection;
+        !isPane && activeFilter === GROUP_DEBT_FILTERS.ALL && !hasSearchQuery && settledCount > 0;
+    // The pane lists every matching group, the auto-hidden settled ones included, in the source
+    // order (the pane has no settled section, #1235).
+    const paneModels = new Map(
+        [...displayedGroups, ...hiddenSettledGroups].map(model => [model.group.id, model]),
+    );
+    const paneGroups = isPane ? groups.flatMap(group => paneModels.get(group.id) ?? []) : [];
+    // A search shows every match; otherwise the pane shows six until it is expanded.
+    const isPaneCapped = isPane && !hasSearchQuery && paneGroups.length > PANE_COLLAPSED_COUNT;
+    const listedGroups = isPane
+        ? isPaneCapped && !isPaneExpanded
+            ? paneGroups.slice(0, PANE_COLLAPSED_COUNT)
+            : paneGroups
+        : displayedGroups;
+    const showEmptyState = listedGroups.length === 0 && !showSettledSection;
     const searchButtonLabel = hasSearchQuery
         ? t('groups.searchActiveLabel', { query: searchQuery.trim() })
         : t('groups.searchLabel');
@@ -128,10 +163,20 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
     const onShowAll = () => {
         setActiveFilter(GROUP_DEBT_FILTERS.ALL);
         setSearchQuery('');
-        allFilterButtonRef.current?.focus();
+        // The pane has no filters: focus goes to its search button.
+        (isPane ? searchButtonRef : allFilterButtonRef).current?.focus();
     };
 
-    return (
+    const heading = isPane ? (
+        <h2 className={styles.paneTitle}>{label}</h2>
+    ) : (
+        // Size 4 below `lg` (#450, #376); the desktop heading keeps size 3.
+        <Text size={{ initial: '4', lg: '3' }} weight="bold" truncate>
+            {label}
+        </Text>
+    );
+
+    const content = (
         <Flex direction="column" gap="3">
             <Flex align="center" justify="between" gap="2" minWidth="0" className={styles.header}>
                 <Flex align="center" flexGrow="1" minWidth="0">
@@ -156,20 +201,17 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                             />
                         </Box>
                     ) : (
-                        // Size 4 below `lg` (#450, #376); the desktop heading keeps size 3.
-                        <Text size={{ initial: '4', lg: '3' }} weight="bold" truncate>
-                            {label}
-                        </Text>
+                        heading
                     )}
                 </Flex>
 
-                <Flex align="center" gap={{ initial: '2', lg: '3' }} flexShrink="0">
+                <Flex align="center" gap={isPane ? '2' : { initial: '2', lg: '3' }} flexShrink="0">
                     {!isSearchOpen && (
                         <Flex as="span" display="inline-flex" position="relative">
                             <IconButton
                                 ref={searchButtonRef}
                                 variant="neutral-soft"
-                                size={isDesktop ? 'md' : 'sm'}
+                                size={isCompactHeader ? 'sm' : 'md'}
                                 aria-label={searchButtonLabel}
                                 data-query-active={hasSearchQuery || undefined}
                                 onClick={() => {
@@ -190,7 +232,7 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                     )}
                     <CreateUpdateGroupModal type="create">
                         <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupCreate}>
-                            {isDesktop ? (
+                            {!isCompactHeader ? (
                                 <IconButton
                                     variant="neutral-soft"
                                     aria-label={t('common:buttons.createGroup')}
@@ -202,7 +244,13 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                                 <Button
                                     variant="secondary"
                                     size="sm"
-                                    leadingIcon={<UserRoundPlusIcon aria-hidden />}
+                                    leadingIcon={
+                                        isPane ? (
+                                            <PlusIcon aria-hidden />
+                                        ) : (
+                                            <UserRoundPlusIcon aria-hidden />
+                                        )
+                                    }
                                     aria-label={t('common:buttons.createGroup')}
                                 >
                                     {t('common:buttons.create')}
@@ -213,18 +261,24 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                 </Flex>
             </Flex>
 
-            <FilterChipGroup label={t('groups.filtersLabel')}>
-                {filterItems.map(item => (
-                    <FilterChip
-                        key={item.value}
-                        ref={item.value === GROUP_DEBT_FILTERS.ALL ? allFilterButtonRef : undefined}
-                        selected={activeFilter === item.value}
-                        onClick={() => setActiveFilter(item.value)}
-                    >
-                        {item.label}
-                    </FilterChip>
-                ))}
-            </FilterChipGroup>
+            {!isPane && (
+                <FilterChipGroup label={t('groups.filtersLabel')}>
+                    {filterItems.map(item => (
+                        <FilterChip
+                            key={item.value}
+                            ref={
+                                item.value === GROUP_DEBT_FILTERS.ALL
+                                    ? allFilterButtonRef
+                                    : undefined
+                            }
+                            selected={activeFilter === item.value}
+                            onClick={() => setActiveFilter(item.value)}
+                        >
+                            {item.label}
+                        </FilterChip>
+                    ))}
+                </FilterChipGroup>
+            )}
 
             {showEmptyState && (
                 <EmptyStatePreset
@@ -246,13 +300,43 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
                 />
             )}
 
-            {displayedGroups.map(model => (
-                <GroupCard
-                    key={model.group.id}
-                    model={model}
-                    isSelected={model.group.id === selectedGroupId}
-                />
-            ))}
+            {isPane
+                ? listedGroups.length > 0 && (
+                      <Flex id={paneListId} direction="column" gap="3">
+                          {listedGroups.map(model => (
+                              <GroupCard
+                                  key={model.group.id}
+                                  model={model}
+                                  isSelected={model.group.id === selectedGroupId}
+                              />
+                          ))}
+                      </Flex>
+                  )
+                : listedGroups.map(model => (
+                      <GroupCard
+                          key={model.group.id}
+                          model={model}
+                          isSelected={model.group.id === selectedGroupId}
+                      />
+                  ))}
+
+            {isPaneCapped && (
+                // `All groups (N)` expands the list in place; `Show fewer` collapses it (#1235).
+                <Flex>
+                    <Button
+                        variant="tertiary"
+                        size="sm"
+                        leadingIcon={isPaneExpanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                        aria-expanded={isPaneExpanded}
+                        aria-controls={paneListId}
+                        onClick={() => setIsPaneExpanded(isExpanded => !isExpanded)}
+                    >
+                        {isPaneExpanded
+                            ? t('pane.showFewer')
+                            : t('pane.allGroups', { total: paneGroups.length })}
+                    </Button>
+                </Flex>
+            )}
 
             {showSettledSection && (
                 <Flex direction="column" gap="3" mt="1">
@@ -307,6 +391,10 @@ const GroupsCards = ({ groups, label, selectedGroupId }: Props) => {
             )}
         </Flex>
     );
+
+    // The pane variant is a named section of the Home supporting pane (#1235); the name stays
+    // while the open search replaces the heading.
+    return isPane ? <section aria-label={label}>{content}</section> : content;
 };
 
 export { GroupsCards };

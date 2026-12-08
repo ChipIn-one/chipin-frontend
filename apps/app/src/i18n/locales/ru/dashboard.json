@@ -9,7 +9,7 @@
         "filterSettled": "Рассчитано",
         "showSettled": "Показать",
         "hideSettled": "Скрыть",
-        "settledCount": "Рассчитано ({{count}})",
+        "settledCount": "Рассчитано ({{total}})",
         "settledAutoHide": "Группы без долгов скрываются после 15 дней без активности.",
         "searchLabel": "Поиск групп",
         "searchPlaceholder": "Поиск групп",
@@ -31,6 +31,15 @@
         "currencies_many": "{{count}} валют",
         "currencies_other": "{{count}} валюты",
         "unavailable": "Н/Д"
+    },
+    "pane": {
+        "label": "Баланс и группы",
+        "allGroups": "Все группы ({{total}})",
+        "showFewer": "Свернуть",
+        "recentActivity": "Последние действия"
+    },
+    "recent": {
+        "scope": "Только расходы и погашения"
     },
     "summary": {
         "totalBalance": "По всем группам",

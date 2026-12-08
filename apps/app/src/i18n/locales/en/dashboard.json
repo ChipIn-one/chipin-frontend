@@ -9,7 +9,7 @@
         "filterSettled": "Settled",
         "showSettled": "Show",
         "hideSettled": "Hide",
-        "settledCount": "Settled ({{count}})",
+        "settledCount": "Settled ({{total}})",
         "settledAutoHide": "Settled groups are hidden after 15 days of inactivity.",
         "searchLabel": "Search groups",
         "searchPlaceholder": "Search groups",
@@ -27,6 +27,15 @@
         "currencies_one": "{{count}} currency",
         "currencies_other": "{{count}} currencies",
         "unavailable": "N/A"
+    },
+    "pane": {
+        "label": "Balance and groups",
+        "allGroups": "All groups ({{total}})",
+        "showFewer": "Show fewer",
+        "recentActivity": "Recent activity"
+    },
+    "recent": {
+        "scope": "Only expenses and settlements"
     },
     "summary": {
         "totalBalance": "Across all groups",

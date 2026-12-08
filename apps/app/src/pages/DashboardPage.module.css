@@ -1,0 +1,6 @@
+/* DSH-030 (#1235): the desktop Home feed heading, title-3. */
+.feedTitle {
+    margin: 0;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+}

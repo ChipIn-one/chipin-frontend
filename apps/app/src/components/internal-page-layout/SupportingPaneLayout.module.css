@@ -1,0 +1,38 @@
+/*
+ * #1235 desktop layout from `lg` (constants/breakpoints `fromLg`): content pane | supporting pane.
+ * Content: `--cp-width-content` (560) growing to content + 2 x space-7 (640); gap space-6 (32);
+ * pane: `--cp-width-narrow` (360). The leftover width is split evenly left and right.
+ */
+.body {
+    display: flex;
+    gap: var(--cp-space-6);
+    align-items: flex-start;
+    justify-content: center;
+}
+
+.content {
+    flex: 1 1 var(--cp-width-content);
+    min-width: 0;
+    max-width: calc(var(--cp-width-content) + 2 * var(--cp-space-7));
+}
+
+/*
+ * Sticky under the page top, as the app sidebar (basics/sidebar: page padding space-6 + shell
+ * padding space-4), and as tall as the window at most: taller content scrolls inside the pane.
+ * The space-1 padding, taken back by the margin, keeps the focus rings inside the scroll box.
+ */
+.pane {
+    position: sticky;
+    top: calc(var(--cp-space-6) + var(--cp-space-4));
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--cp-space-5);
+    box-sizing: content-box;
+    width: var(--cp-width-narrow);
+    max-height: calc(100dvh - 2 * (var(--cp-space-6) + var(--cp-space-4)));
+    margin: calc(-1 * var(--cp-space-1));
+    padding: var(--cp-space-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}

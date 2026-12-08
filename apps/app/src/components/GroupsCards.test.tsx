@@ -24,7 +24,11 @@ import { GroupsCards } from './GroupsCards';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string, params?: { count?: number; query?: string }) => {
+        t: (key: string, params?: { count?: number; query?: string; total?: number }) => {
+            if (params?.total !== undefined) {
+                return `${key}:${params.total}`;
+            }
+
             if (params?.count !== undefined) {
                 return `${key}:${params.count}`;
             }
@@ -158,7 +162,11 @@ const createGroup = ({
 
 const server = setupMswServer();
 
-const renderGroups = (groups: Group[], selectedGroupId?: string) => {
+const renderGroups = (
+    groups: Group[],
+    selectedGroupId?: string,
+    variant: 'list' | 'pane' = 'list',
+) => {
     // A signed-in user whose groups list has loaded: the cards wait for nothing.
     seedGroupsList(groups);
     const client = createTestQueryClient();
@@ -172,7 +180,12 @@ const renderGroups = (groups: Group[], selectedGroupId?: string) => {
     });
     return renderWithQueryClient(
         <MemoryRouter>
-            <GroupsCards groups={groups} label="Groups" selectedGroupId={selectedGroupId} />
+            <GroupsCards
+                groups={groups}
+                label="Groups"
+                selectedGroupId={selectedGroupId}
+                variant={variant}
+            />
         </MemoryRouter>,
         client,
     );
@@ -845,4 +858,96 @@ test('shows the skeleton while the first load of the groups list is pending', ()
 
     expect(screen.queryByRole('group', { name: 'groups.filtersLabel' })).toBeNull();
     expect(client.getQueryState(groupsKeys.list())?.fetchStatus).toBe('fetching');
+});
+
+const paneGroups = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+        createGroup({
+            id: `pane-${index + 1}`,
+            name: `Pane group ${index + 1}`,
+            // The third group is settled and inactive for 20 days: auto-hidden in the list.
+            ...(index === 2
+                ? { createdAt: NOW - 20 * DAY_SECONDS }
+                : { balances: [{ USD: balance('USD', index + 1) }] }),
+        }),
+    );
+
+const listedIds = () =>
+    screen.getAllByTestId('group-card').map(card => card.getAttribute('data-group-id'));
+
+test('DSH-031 the pane section has the title-2 heading, search and Create, and no debt filters', () => {
+    stubDesktop(true);
+    renderGroups(paneGroups(2), undefined, 'pane');
+
+    const section = screen.getByRole('region', { name: 'Groups' });
+    const search = within(section).getByRole('button', { name: 'groups.searchLabel' });
+    const create = within(section).getByRole('button', { name: 'common:buttons.createGroup' });
+
+    expect(within(section).getByRole('heading', { level: 2, name: 'Groups' })).toBeTruthy();
+    expect(search.dataset.size).toBe('sm');
+    expect(create.textContent).toBe('common:buttons.create');
+    expect(create.querySelector('.lucide-plus')).not.toBeNull();
+    expect(screen.queryByRole('group', { name: 'groups.filtersLabel' })).toBeNull();
+    expect(screen.queryByText('groups.settledAutoHide')).toBeNull();
+});
+
+test('DSH-031 the pane shows six groups in the source order, settled included, and expands in place', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const groups = paneGroups(8);
+
+    renderGroups(groups, undefined, 'pane');
+
+    expect(listedIds()).toEqual(groups.slice(0, 6).map(group => group.id));
+
+    const expand = screen.getByRole('button', { name: 'pane.allGroups:8' });
+
+    expect(expand.getAttribute('aria-expanded')).toBe('false');
+    expect(document.getElementById(expand.getAttribute('aria-controls') ?? '')).not.toBeNull();
+
+    return user
+        .click(expand)
+        .then(() => {
+            expect(listedIds()).toEqual(groups.map(group => group.id));
+            const collapse = screen.getByRole('button', { name: 'pane.showFewer' });
+
+            expect(collapse.getAttribute('aria-expanded')).toBe('true');
+            return user.click(collapse);
+        })
+        .then(() => {
+            expect(listedIds()).toHaveLength(6);
+        });
+});
+
+test('DSH-031 six groups or fewer show no All groups control', () => {
+    renderGroups(paneGroups(6), undefined, 'pane');
+
+    expect(listedIds()).toHaveLength(6);
+    expect(screen.queryByRole('button', { name: /pane\.allGroups/ })).toBeNull();
+});
+
+test('DSH-031 one tap on the pane search focuses its field; a query lists every match', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    let focusedInTap: Element | null = null;
+    const recordFocus = () => {
+        focusedInTap = document.activeElement;
+    };
+
+    renderGroups(paneGroups(8), undefined, 'pane');
+    // Nothing is focused on open (no keyboard by itself).
+    expect(document.activeElement).toBe(document.body);
+    document.addEventListener('click', recordFocus);
+
+    return user
+        .click(screen.getByRole('button', { name: 'groups.searchLabel' }))
+        .then(() => {
+            document.removeEventListener('click', recordFocus);
+            const input = screen.getByRole('textbox', { name: 'groups.searchLabel' });
+
+            expect(focusedInTap).toBe(input);
+            return user.type(input, 'Pane group');
+        })
+        .then(() => {
+            expect(listedIds()).toHaveLength(8);
+            expect(screen.queryByRole('button', { name: /pane\.allGroups/ })).toBeNull();
+        });
 });

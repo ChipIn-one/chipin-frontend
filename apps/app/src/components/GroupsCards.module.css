@@ -43,3 +43,12 @@
 .header {
     min-height: var(--cp-touch-target);
 }
+
+/* #1235 the Home supporting pane: the Groups section title, title-2, one line. */
+.paneTitle {
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-2);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
