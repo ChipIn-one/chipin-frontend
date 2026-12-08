@@ -67,13 +67,16 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
         );
     }
 
-    // No converted total at all (rates loading, or no rate for any debt): no "0 USD" hero or
-    // split; the per-currency balances are the summary, shown open.
-    const isUnconverted = isZero(owedTotalInBase) && isZero(owingTotalInBase);
-    // #437: opposing debts that net to zero show a neutral "0" hero with its own words, never a
-    // settled state, plus the split and the details. DSH-012: a debt without a rate is left out of
-    // the totals, so "debts cancel out overall" would hide it; the default caption stays.
-    const isNetZero = isZero(netTotalInBase) && !hasUnconverted;
+    // No converted total at all (rates loading, or no rate for any debt), or a converted net of
+    // zero while some debt has no rate (DSH-012: a zero hero would read "settled up" or "debts
+    // cancel out overall" with that debt open): no hero or split; the per-currency balances are
+    // the summary, shown open.
+    const isUnconverted =
+        (isZero(owedTotalInBase) && isZero(owingTotalInBase)) ||
+        (isZero(netTotalInBase) && hasUnconverted);
+    // #437: opposing debts that net to zero (all converted, see above) show a neutral "0" hero
+    // with its own words, never the settled caption, plus the split and the details.
+    const isNetZero = isZero(netTotalInBase);
     const isDetailsShown = isUnconverted || isExpanded;
 
     return (

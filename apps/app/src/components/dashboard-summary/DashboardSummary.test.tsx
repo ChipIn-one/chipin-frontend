@@ -245,15 +245,23 @@ test('#1012 debts in currencies without a rate show their balances, not a "0 USD
     expect(details?.textContent).toContain('You owe 5 GBP');
 });
 
-test('DSH-012 a debt without a rate keeps the default caption when the converted debts cancel out', () => {
+test('DSH-012 a debt without a rate shows the per-currency balances, never a settled zero hero', () => {
     balances = [money(20, 'USD'), money(-20, 'USD'), money(-500, 'JPY')];
     rates = { USD: '1' };
 
     const { container } = renderSummary();
 
-    expect(container.querySelector('[data-hero]')?.textContent).toBe('0 USD');
+    expect(container.querySelector('[data-hero]')).toBeNull();
+    expect(container.textContent).not.toMatch(/(?<![\d.])0 USD/);
+    expect(screen.queryByText('settled up')).toBeNull();
     expect(screen.queryByText('debts cancel out overall')).toBeNull();
-    expect(screen.queryByText('All settled')).toBeNull();
+    expect(screen.queryByRole('button', { name: /balance details/ })).toBeNull();
+
+    const details = document.getElementById('dashboard-balance-summary-details');
+
+    expect(details?.textContent).toContain('You are owed 20 USD');
+    expect(details?.textContent).toContain('You owe 20 USD');
+    expect(details?.textContent).toContain('500 JPY');
 });
 
 test('DSH-028 a summary hero and split under 0.01 show "< 0.01", never 0', () => {
