@@ -100,11 +100,12 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 
 ### StickyActionBar
 
-| Prop       | Type        | Default  | Description                                                               |
-| ---------- | ----------- | -------- | ------------------------------------------------------------------------- |
-| `primary`  | `ReactNode` | required | The one primary `Button` (not `fullWidth`: the bar stretches it on phone) |
-| `tertiary` | `ReactNode` | none     | A tertiary `Button` under the primary (left of it from `sm`)              |
-| `hint`     | `ReactNode` | none     | A caption above the primary, only on a gated step with a disabled primary |
+| Prop       | Type        | Default  | Description                                                                                                                               |
+| ---------- | ----------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `primary`  | `ReactNode` | required | The one primary `Button` (not `fullWidth`: the bar stretches it on phone)                                                                 |
+| `tertiary` | `ReactNode` | none     | A tertiary `Button` under the primary (left of it from `sm`)                                                                              |
+| `hint`     | `ReactNode` | none     | A caption above the primary, only on a gated step with a disabled primary                                                                 |
+| `summary`  | `ReactNode` | none     | A status that stays in view above the primary (left of it from `sm`): the Split sheet's `SplitProgress` (#469); the primary stays enabled |
 
 ### Menu
 

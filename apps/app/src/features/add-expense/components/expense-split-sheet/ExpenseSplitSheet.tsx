@@ -14,7 +14,10 @@ import { Button } from 'basics/buttons';
 import { Sheet, StickyActionBar } from 'basics/overlays';
 
 import { ExpensePickerRow } from '../expense-picker-row/ExpensePickerRow';
-import { ExpenseSplitEditor } from '../expense-split-editor/ExpenseSplitEditor';
+import {
+    ExpenseSplitEditor,
+    ExpenseSplitProgress,
+} from '../expense-split-editor/ExpenseSplitEditor';
 
 /** The submit blockers the split itself causes: the Split row shows them after a press. */
 const SPLIT_BLOCKERS: ReadonlySet<ExpenseSubmitBlocker> = new Set([
@@ -33,7 +36,8 @@ const SPLIT_BLOCKERS: ReadonlySet<ExpenseSubmitBlocker> = new Set([
 /**
  * The Split row of the expense form and its sheet (#1080, Add expense c): a `PickerRow` "Split"
  * with the method and the number of people in it, which opens a Sheet (a Dialog from `sm`) with
- * the `ExpenseSplitEditor` and one primary Done. The edits go to the store as they are made, so
+ * the `ExpenseSplitEditor` and one primary Done, with the progress line pinned above it (#469).
+ * Nothing in the body takes the focus on open: no keyboard until an amount is tapped. The edits go to the store as they are made, so
  * the sheet is not dirty-guarded: Done, close, scrim, Escape and swipe all keep them. After a
  * submit attempt the row is invalid while the split blocks the save; the message stays beside the
  * form's primary (`ExpenseSubmitFeedbackMessage`). Put it in a `List`.
@@ -123,6 +127,8 @@ const ExpenseSplitSheet = ({ row = 'split' }: { row?: 'split' | 'with' }) => {
             trigger={trigger}
             footer={
                 <StickyActionBar
+                    // The total stays in view above Done however long the list is (#469).
+                    summary={<ExpenseSplitProgress />}
                     primary={
                         <Button variant="primary" onClick={() => setIsOpen(false)}>
                             {t('expenses.modal.split.done')}

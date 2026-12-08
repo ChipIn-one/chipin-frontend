@@ -1,12 +1,14 @@
 import { type ChangeEvent, type ReactNode, useId } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { CheckIcon, CircleAlertIcon } from 'lucide-react';
+import { VisuallyHidden } from 'radix-ui';
 
 import { cx } from 'helpers/cx';
 
 import { TextField } from '../field';
-import { List, ListRow, ListSection, RowCheckbox, RowRadio, SectionHeader } from '../list';
+import { List, ListSection, RowCheckbox, SectionHeader } from '../list';
 import { ProgressBar } from '../progress-bar/ProgressBar';
+import { SegmentedControl } from '../SegmentedControl';
 
 import styles from './SplitEditor.module.css';
 
@@ -17,47 +19,47 @@ interface SplitEditorMethod<M extends string> {
 }
 
 interface SplitEditorProps<M extends string> {
-    /**
-     * The section title above the method list; omit it where the overlay title already names the
-     * editor (the Split sheet, #1080).
-     */
-    title?: ReactNode;
-    /** The translated name of the method radio group. */
+    /** The translated name of the method control ("Split method"). */
     methodLabel: string;
     methods: readonly SplitEditorMethod<M>[];
     method: M;
     onMethodChange: (method: M) => void;
-    /** The visible title above the people list (it names the list). */
+    /** One line under the method on what it does ("Everyone ticked pays the same."). */
+    methodHelp?: ReactNode;
+    /**
+     * The visible title above the people list, with the count ("Who is in this split · 3 of 4");
+     * it names the list.
+     */
     participantsTitle: ReactNode;
-    /** One action at the end of the people header (Select all). */
+    /** At most one quiet text action at the end of the people header (Clear selection). */
     participantsAction?: ReactNode;
-    /** The progress line under the list: a `SplitProgress`. */
-    progress?: ReactNode;
+    /** A polite announcement after a header action ("Selection cleared"); not shown. */
+    participantsAnnouncement?: string;
     /** The people rows: `SplitEditorRow`. */
     children: ReactNode;
     className?: string;
 }
 
 /**
- * The split money editor (#1012, Comp-Lists "SplitEditor"): the method as a radio list, one row per
- * person with the computed share and the method's control, and the progress line under the list.
+ * The split money editor (#1012, reworked by #469): the method as a segmented control with one
+ * line of help, then one list of people, every row in the same columns (tick · person · money).
+ * The progress line (`SplitProgress`) is not part of it: the caller pins it above the primary.
  */
 const SplitEditor = <M extends string>({
-    title,
     methodLabel,
     methods,
     method,
     onMethodChange,
+    methodHelp,
     participantsTitle,
     participantsAction,
-    progress,
+    participantsAnnouncement,
     children,
     className,
 }: SplitEditorProps<M>) => {
-    const radioName = useId();
     const participantsTitleId = useId();
 
-    const onChecked = (value: string) => {
+    const onValueChange = (value: string) => {
         const next = methods.find(item => item.value === value);
 
         if (next) {
@@ -67,38 +69,30 @@ const SplitEditor = <M extends string>({
 
     return (
         <div className={cx(styles.root, className)}>
-            <ListSection>
-                {title !== undefined ? <SectionHeader title={title} /> : null}
-                <List role="radiogroup" aria-label={methodLabel}>
-                    {methods.map(item => (
-                        <ListRow
-                            key={item.value}
-                            as="label"
-                            titleWeight="regular"
-                            title={item.label}
-                            isSelected={item.value === method}
-                            trailing={
-                                <RowRadio
-                                    name={radioName}
-                                    value={item.value}
-                                    checked={item.value === method}
-                                    onChecked={onChecked}
-                                />
-                            }
-                        />
-                    ))}
-                </List>
-            </ListSection>
-            <ListSection>
+            <div className={styles.method}>
+                <SegmentedControl
+                    // A single choice: a radio group (the Radix items are radios).
+                    role="radiogroup"
+                    aria-label={methodLabel}
+                    items={methods.map(item => ({ value: item.value, label: item.label }))}
+                    value={method}
+                    onValueChange={onValueChange}
+                    fill
+                />
+                {methodHelp !== undefined ? <p className={styles.help}>{methodHelp}</p> : null}
+            </div>
+            <ListSection data-split-people="">
                 <SectionHeader
                     id={participantsTitleId}
                     title={participantsTitle}
                     action={participantsAction}
                 />
-                <List role="group" aria-labelledby={participantsTitleId} dividerInset="leading">
+                <List role="group" aria-labelledby={participantsTitleId} className={styles.list}>
                     {children}
                 </List>
-                {progress}
+                <VisuallyHidden.Root aria-live="polite">
+                    {participantsAnnouncement}
+                </VisuallyHidden.Root>
             </ListSection>
         </div>
     );
@@ -112,9 +106,8 @@ interface SplitEditorField {
     /** The unit inside the field: the currency code, "%" or the shares unit. */
     unit: ReactNode;
     inputMode: 'decimal' | 'numeric';
-    /** `amount` 112 (Amounts), `compact` (Percent, Shares). */
+    /** `amount` 112 (Amounts), `compact` 88 (Percent, Shares). */
     width: 'amount' | 'compact';
-    isDisabled?: boolean;
 }
 
 interface SplitEditorInclude {
@@ -125,22 +118,29 @@ interface SplitEditorInclude {
 }
 
 interface SplitEditorRowProps {
-    /** The 40 avatar, decorative (the name is the row title). */
+    /** The 32 avatar, decorative (the name is the row title). */
     avatar: ReactNode;
     name: string;
-    /** "You" under the viewer's name. */
+    /**
+     * The secondary line under the name: "You", "paid", and in Percent and Shares the computed
+     * share ("You · paid · 48.00 USD").
+     */
     description?: ReactNode;
-    /** The person's computed share: an `Amount` with the currency code. */
+    /** The money column without a field (Equally): the computed share, an `Amount`. */
     share?: ReactNode;
-    /** The method's field (Amounts, Percent, Shares); none in Equally. */
+    /** The method's field in the money column (Amounts, Percent, Shares); none in Equally. */
     field?: SplitEditorField;
-    /** The include checkbox; none for a person who cannot be left out. */
+    /** The include checkbox; none for a person who cannot be left out (its column stays). */
     include?: SplitEditorInclude;
+    /** The money column of a person left out ("Not in split"); replaces the share and the field. */
+    excludedLabel: ReactNode;
 }
 
 /**
- * One person of the split, a 64 row: avatar, name, the share as secondary text, then the method's
- * field and the include checkbox. Without a field the whole row is the checkbox's tap target.
+ * One person of the split: the tick (44 hit area) at the start, the 32 avatar, the name (two
+ * lines, then an ellipsis) with its secondary line, and the money column at a fixed width, so the
+ * values line up and a long name never runs under them. Without a field the whole row is the
+ * checkbox's tap target. A person left out has a grey name and "Not in split" in the money column.
  */
 const SplitEditorRow = ({
     avatar,
@@ -149,54 +149,68 @@ const SplitEditorRow = ({
     share,
     field,
     include,
+    excludedLabel,
 }: SplitEditorRowProps) => {
-    const checkbox = include ? (
-        <RowCheckbox
-            className={cx(field && styles.include)}
-            checked={include.checked}
-            onCheckedChange={include.onCheckedChange}
-            aria-label={include.label}
-            // The row title is the person; the checkbox is named by its own sentence.
-            aria-labelledby={undefined}
-        />
-    ) : null;
+    const isExcluded = include !== undefined && !include.checked;
+    const hasField = field !== undefined && !isExcluded;
+    let money: ReactNode = share;
 
-    const trailing = (
-        <span className={styles.trailing}>
-            {share ? <span className={styles.share}>{share}</span> : null}
-            {field ? (
-                <TextField
-                    className={cx(
-                        styles.field,
-                        field.width === 'amount' ? styles.fieldAmount : styles.fieldCompact,
-                    )}
-                    inputClassName={styles.input}
-                    size="inline"
-                    label={field.label}
-                    isLabelHidden
-                    value={field.value}
-                    inputMode={field.inputMode}
-                    disabled={field.isDisabled}
-                    trailing={<span className={styles.unit}>{field.unit}</span>}
-                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                        field.onChange(event.target.value)
-                    }
-                />
-            ) : null}
-            {checkbox}
-        </span>
+    if (isExcluded) {
+        money = <span className={styles.excluded}>{excludedLabel}</span>;
+    } else if (field) {
+        money = (
+            <TextField
+                className={styles.field}
+                inputClassName={styles.input}
+                size="inline"
+                label={field.label}
+                isLabelHidden
+                value={field.value}
+                inputMode={field.inputMode}
+                trailing={<span className={styles.unit}>{field.unit}</span>}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                    field.onChange(event.target.value)
+                }
+            />
+        );
+    }
+
+    const content = (
+        <>
+            <span className={styles.tick}>
+                {include ? (
+                    <RowCheckbox
+                        className={styles.include}
+                        checked={include.checked}
+                        onCheckedChange={include.onCheckedChange}
+                        aria-label={include.label}
+                    />
+                ) : null}
+            </span>
+            <span className={styles.avatar}>{avatar}</span>
+            <span className={styles.main}>
+                <span className={styles.name}>{name}</span>
+                {description !== undefined && description !== null ? (
+                    <span className={styles.description}>{description}</span>
+                ) : null}
+            </span>
+            <span
+                className={cx(
+                    styles.money,
+                    field?.width === 'compact' ? styles.moneyCompact : styles.moneyAmount,
+                )}
+            >
+                {money}
+            </span>
+        </>
     );
+    const rowClassName = cx(styles.row, isExcluded && styles.rowExcluded);
 
-    return (
-        <ListRow
-            // A row without a field is a label: a tap anywhere toggles the checkbox.
-            as={field ? 'div' : 'label'}
-            height="double"
-            leading={avatar}
-            title={name}
-            description={description}
-            trailing={trailing}
-        />
+    // A row without a field is a label: a tap anywhere toggles the checkbox.
+    return include && !hasField ? (
+        <label className={cx(rowClassName, styles.interactive)}>{content}</label>
+    ) : (
+        <div className={rowClassName}>{content}</div>
     );
 };
 
@@ -217,6 +231,7 @@ interface SplitProgressProps {
 /**
  * The progress line (Comp-Lists "SplitEditor: progress"): a 4 px bar, accent (danger when over
  * after a save attempt), and the caption with a check (valid) or an alert icon (under, over).
+ * In the Split sheet it sits in the `StickyActionBar` above Done (#469), so it is always in view.
  */
 const SplitProgress = ({
     state,

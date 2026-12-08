@@ -557,12 +557,11 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
         }));
     },
     toggleAllParticipants: () => {
+        get().setAllParticipantsIncluded(!selectAllUsersSelected(get()));
+    },
+    setAllParticipantsIncluded: isIncluded => {
         set(state => {
-            const members = selectUsers(state);
-            const isAllSelected = selectAllUsersSelected(state);
-            const includedParticipantIds = isAllSelected
-                ? createUserValues(members, false)
-                : createUserValues(members, true);
+            const includedParticipantIds = createUserValues(selectUsers(state), isIncluded);
 
             return {
                 ...state,

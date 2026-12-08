@@ -1,37 +1,161 @@
 /*
- * SplitEditor (#1012, Comp-Lists "SplitEditor: progress" and "Percent and Shares", Add expense c).
- * Px literals only where no token exists: the 6 caption gap, and the field widths (112 for an
- * amount with its code, 72 for a percent or a share count with its unit).
+ * SplitEditor (#1012; one editor since #469: segmented method, one list in fixed columns, the
+ * progress line pinned above the primary). Px literals only where no token exists: the 6 caption
+ * gap and row inset, the 2-line name clamp, and the money column widths (112 for an amount with
+ * its code, 88 for a percent or a share count with its unit). The avatar is 32 (Avatar size).
  */
 .root {
     display: flex;
     flex-direction: column;
-    gap: var(--cp-space-5);
+    gap: var(--cp-space-4);
+    min-width: 0;
 }
 
-.trailing {
+.method {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+.help {
+    margin: 0;
+    padding: 0 var(--cp-space-1);
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+/* The hairline starts at the name: tick 44 + gap + avatar 32 + gap. */
+.list.list {
+    --_divider-start: calc(var(--cp-touch-target) + 32px + 2 * var(--cp-space-2));
+}
+
+.row {
+    box-sizing: border-box;
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--cp-space-2);
+    width: 100%;
+    min-width: 0;
+    min-height: var(--cp-row-height);
+    margin: 0;
+    padding: 6px var(--cp-space-3) 6px 0;
+    color: var(--cp-text-primary);
+    font: var(--cp-type-body);
+    -webkit-tap-highlight-color: transparent;
 }
 
-.share {
+.interactive {
+    cursor: pointer;
+}
+
+/* Hover only for a pointer that hovers: a touch screen never keeps a stuck hover fill. */
+@media (hover: hover) {
+    .interactive:hover {
+        background: var(--cp-fill-hover);
+    }
+}
+
+.interactive:active {
+    background: var(--cp-fill-pressed);
+}
+
+/* The native checkbox is invisible: the row draws its ring, inset so the list never clips it. */
+.row:has(input[type='checkbox']:focus-visible) {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
+    border-radius: var(--cp-radius-card);
+}
+
+/* The tick column keeps its 44 width with or without a checkbox, so the columns line up. */
+.tick {
+    display: inline-flex;
     flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-touch-target);
+    min-height: var(--cp-touch-target);
+}
+
+/* The checkbox's own 44 x 44 hit area (the native input covers it). */
+.include {
+    justify-content: center;
+    width: var(--cp-touch-target);
+    height: var(--cp-touch-target);
+    cursor: pointer;
+}
+
+.avatar {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+
+.main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* Long names take two lines, then an ellipsis; never under the money column. */
+.name {
+    display: -webkit-box;
+    overflow: hidden;
     font: var(--cp-type-body);
-    font-variant-numeric: var(--cp-font-numeric-tabular);
+    font-weight: var(--cp-font-weight-medium);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.rowExcluded .name {
     color: var(--cp-text-secondary);
+    font-weight: var(--cp-font-weight-regular);
+}
+
+.description {
+    min-width: 0;
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-body-sm);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    overflow-wrap: anywhere;
+}
+
+/* The money column: a fixed minimum, never shrinking, values aligned at the end. */
+.money {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: var(--_money-width);
+    max-width: 50%;
+    font: var(--cp-type-body);
+    font-weight: var(--cp-font-weight-medium);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    text-align: end;
+}
+
+.moneyAmount {
+    --_money-width: 112px;
+}
+
+.moneyCompact {
+    --_money-width: 88px;
+}
+
+.excluded {
+    min-width: 0;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+    overflow-wrap: anywhere;
 }
 
 .field {
     flex: none;
-}
-
-.fieldAmount {
-    width: 112px;
-}
-
-.fieldCompact {
-    width: 72px;
+    width: var(--_money-width);
 }
 
 .input {
@@ -44,18 +168,11 @@
     color: var(--cp-text-secondary);
 }
 
-/* Beside a field the checkbox keeps its own 44 x 44 hit area (the row is not its label). */
-.include {
-    justify-content: center;
-    min-width: var(--cp-touch-target);
-    min-height: var(--cp-touch-target);
-}
-
 .progress {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: var(--cp-space-3) var(--cp-space-4) 0;
+    min-width: 0;
 }
 
 .caption {

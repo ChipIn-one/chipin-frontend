@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
@@ -14,67 +14,100 @@ const METHODS = [
     { value: 'amounts', label: 'Amounts' },
 ] as const;
 
-test('#1012 the method radio list reports the picked method', async () => {
+const NOT_IN_SPLIT = 'Not in split';
+
+test('EXP-079 the method is a segmented radio group with its help line, and reports the pick', async () => {
     const user = userEvent.setup();
     const onMethodChange = vi.fn();
 
     render(
         <SplitEditor
-            title="Split"
             methodLabel="Split method"
             methods={METHODS}
             method="equal"
             onMethodChange={onMethodChange}
-            participantsTitle="Who is in this split"
+            methodHelp="Everyone ticked pays the same."
+            participantsTitle="Who is in this split · 1 of 1"
         >
-            <SplitEditorRow avatar={null} name="Alex" share="30.00 USD" />
+            <SplitEditorRow
+                avatar={null}
+                name="Alex"
+                share="30.00 USD"
+                excludedLabel={NOT_IN_SPLIT}
+            />
         </SplitEditor>,
     );
 
-    expect(screen.getByRole('radiogroup', { name: 'Split method' })).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Who is in this split' })).toBeTruthy();
-    await user.click(screen.getByRole('radio', { name: 'Amounts' }));
+    const methods = screen.getByRole('radiogroup', { name: 'Split method' });
+
+    expect(
+        within(methods).getByRole('radio', { name: 'Equally' }).getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByText('Everyone ticked pays the same.')).toBeTruthy();
+    // The count is part of the list's name.
+    expect(screen.getByRole('group', { name: 'Who is in this split · 1 of 1' })).toBeTruthy();
+    // The sheet title names the editor: the people title is the only heading inside.
+    expect(screen.getAllByRole('heading').map(heading => heading.textContent)).toEqual([
+        'Who is in this split · 1 of 1',
+    ]);
+    await user.click(within(methods).getByRole('radio', { name: 'Amounts' }));
     expect(onMethodChange).toHaveBeenCalledWith('amounts');
 });
 
-test('#1080 without a title the method list has no section heading', () => {
+test('EXP-079 a row without a field is the label of its include checkbox, the tick first', async () => {
+    const user = userEvent.setup();
+    const onCheckedChange = vi.fn();
+
     render(
-        <SplitEditor
-            methodLabel="Split method"
-            methods={METHODS}
-            method="equal"
-            onMethodChange={vi.fn()}
-            participantsTitle="Who is in this split"
-        >
-            <SplitEditorRow avatar={null} name="Alex" share="30.00 USD" />
-        </SplitEditor>,
+        <SplitEditorRow
+            avatar={<span data-testid="avatar" />}
+            name="Sam"
+            share="30.00 USD"
+            include={{ checked: true, onCheckedChange, label: 'Include Sam in split' }}
+            excludedLabel={NOT_IN_SPLIT}
+        />,
     );
 
-    expect(screen.getAllByRole('heading').map(heading => heading.textContent)).toEqual([
-        'Who is in this split',
-    ]);
-    expect(screen.getByRole('radiogroup', { name: 'Split method' })).toBeTruthy();
+    const checkbox = screen.getByRole('checkbox', { name: 'Include Sam in split' });
+    const row = checkbox.closest('label');
+
+    // Columns: tick, avatar, name, money.
+    expect(row?.firstElementChild?.contains(checkbox)).toBe(true);
+    expect(row?.lastElementChild?.textContent).toBe('30.00 USD');
+    expect(checkbox.parentElement?.classList).toContain(styles.include);
+    await user.click(screen.getByText('Sam'));
+    expect(onCheckedChange).toHaveBeenCalledWith(false);
 });
 
-test('#1012 a row without a field is the label of its include checkbox', async () => {
+test('EXP-079 a person left out shows "Not in split" in the money column instead of the field', async () => {
     const user = userEvent.setup();
     const onCheckedChange = vi.fn();
 
     render(
         <SplitEditorRow
             avatar={null}
-            name="Sam"
-            share="30.00 USD"
-            include={{ checked: true, onCheckedChange, label: 'Include Sam in split' }}
+            name="Riley"
+            field={{
+                value: '20',
+                onChange: vi.fn(),
+                label: 'Riley amount',
+                unit: 'USD',
+                inputMode: 'decimal',
+                width: 'amount',
+            }}
+            include={{ checked: false, onCheckedChange, label: 'Include Riley in split' }}
+            excludedLabel={NOT_IN_SPLIT}
         />,
     );
 
-    await user.click(screen.getByText('Sam'));
-    expect(onCheckedChange).toHaveBeenCalledWith(false);
-    expect(screen.getByRole('checkbox', { name: 'Include Sam in split' })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByText(NOT_IN_SPLIT)).toBeTruthy();
+    // Without its field the row is a label again: a tap on the name puts the person back.
+    await user.click(screen.getByText('Riley'));
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
 });
 
-test('#1012 a row with a field shows its unit and keeps a 44 hit area for the checkbox', async () => {
+test('EXP-079 a row with a field keeps a 44 hit area for the checkbox and the unit in the field', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
 
@@ -82,7 +115,7 @@ test('#1012 a row with a field shows its unit and keeps a 44 hit area for the ch
         <SplitEditorRow
             avatar={null}
             name="Sam"
-            share="24.00 USD"
+            description="24.00 USD"
             field={{
                 value: '',
                 onChange,
@@ -92,16 +125,32 @@ test('#1012 a row with a field shows its unit and keeps a 44 hit area for the ch
                 width: 'compact',
             }}
             include={{ checked: true, onCheckedChange: vi.fn(), label: 'Include Sam in split' }}
+            excludedLabel={NOT_IN_SPLIT}
         />,
     );
 
-    await user.type(screen.getByRole('textbox', { name: 'Sam shares' }), '2');
+    const field = screen.getByRole('textbox', { name: 'Sam shares' });
+
+    await user.type(field, '2');
     expect(onChange).toHaveBeenCalledWith('2');
     expect(screen.getByText('sh.')).toBeTruthy();
     expect(screen.getByText('24.00 USD')).toBeTruthy();
+    expect(field.closest('label')).toBeNull();
     expect(
         screen.getByRole('checkbox', { name: 'Include Sam in split' }).parentElement?.classList,
     ).toContain(styles.include);
+    expect(field.closest(`.${styles.money}`)?.classList).toContain(styles.moneyCompact);
+});
+
+test('EXP-079 a locked person has no checkbox but keeps the tick column', () => {
+    render(
+        <SplitEditorRow avatar={null} name="You" share="30.00 USD" excludedLabel={NOT_IN_SPLIT} />,
+    );
+
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByText('You').closest('div')?.firstElementChild?.classList).toContain(
+        styles.tick,
+    );
 });
 
 test.each([

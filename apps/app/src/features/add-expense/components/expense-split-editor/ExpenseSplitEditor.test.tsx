@@ -12,7 +12,7 @@ import { useExpenseModalStore } from 'store/expenseModalStore';
 import { ExpenseButtons } from '../expense-buttons/ExpenseButtons';
 import { ExpensePayerCombobox } from '../expense-payer-combobox/ExpensePayerCombobox';
 
-import { ExpenseSplitEditor } from './ExpenseSplitEditor';
+import { ExpenseSplitEditor, ExpenseSplitProgress } from './ExpenseSplitEditor';
 import { getSplitProgressState } from './helpers';
 
 const rowRender = vi.hoisted(() => vi.fn());
@@ -73,6 +73,7 @@ const renderSplitEditor = () =>
     render(
         <>
             <ExpenseSplitEditor />
+            <ExpenseSplitProgress />
             <ExpenseButtons onClose={vi.fn()} />
         </>,
     );
@@ -94,10 +95,24 @@ const progressCaption = () => {
 const progressState = () =>
     screen.getByRole('progressbar').closest('[data-split-state]')?.getAttribute('data-split-state');
 
+const peopleList = () => {
+    const list = document.querySelector('[data-split-people] [role="group"]');
+
+    if (!(list instanceof HTMLElement)) {
+        throw new Error('People list not found');
+    }
+
+    return list;
+};
+
+const peopleTitle = (included: number, total: number) =>
+    split('participantsCount', { included, total });
+
 const row = (name: string) => {
-    const list = screen.getByRole('group', { name: split('participants') });
-    const title = within(list).getByText(name, { selector: 'span' });
-    const element = title.closest('label, div[class*="row"]');
+    const list = peopleList();
+    // The name comes first; the viewer's secondary line may also say "You".
+    const [title] = within(list).getAllByText(name, { selector: 'span' });
+    const element = title?.closest('label, div[class*="row"]');
 
     if (!(element instanceof HTMLElement)) {
         throw new Error(`Row of ${name} not found`);
@@ -171,46 +186,53 @@ test.each([
     }
 });
 
-test('#1012 the split method is a radio list of the four methods in the design order', () => {
+test('EXP-079 the split method is one segmented radio group of the four methods in the design order', () => {
     initializeGroupExpense();
     renderSplitEditor();
 
     const methods = screen.getByRole('radiogroup', { name: split('method') });
     const names = within(methods)
         .getAllByRole('radio')
-        .map(radio => radio.getAttribute('value'));
+        .map(radio => radio.textContent);
 
-    expect(names).toEqual([
-        EXPENSE_SPLIT_MODES.EQUAL,
-        EXPENSE_SPLIT_MODES.AMOUNTS,
-        EXPENSE_SPLIT_MODES.PERCENT,
-        EXPENSE_SPLIT_MODES.SHARES,
-    ]);
-    for (const key of ['equal', 'amounts', 'percent', 'shares']) {
-        expect(within(methods).getByRole('radio', { name: split(key) })).toBeTruthy();
-    }
+    // Radix draws each label twice (the active and the inactive weight); the name is one.
+    expect(names.map(name => name?.slice(0, name.length / 2))).toEqual(
+        ['equal', 'amounts', 'percent', 'shares'].map(key => split(key)),
+    );
     expect(
-        within(methods).getByRole<HTMLInputElement>('radio', { name: split('equal') }).checked,
-    ).toBe(true);
+        within(methods)
+            .getByRole('radio', { name: split('equal') })
+            .getAttribute('aria-checked'),
+    ).toBe('true');
+    expect(screen.getByText(split('help.equal'))).toBeTruthy();
 });
 
-test('#1012 switching the split method by click and keyboard updates the store', async () => {
+test('EXP-079 switching the split method by click and keyboard updates the store and the help line', async () => {
     const user = userEvent.setup();
     initializeGroupExpense();
     renderSplitEditor();
 
     await user.click(screen.getByRole('radio', { name: split('shares') }));
     expect(useExpenseModalStore.getState().splitMode).toBe(EXPENSE_SPLIT_MODES.SHARES);
+    expect(screen.getByText(split('help.shares'))).toBeTruthy();
 
-    // A tap anywhere on the method row selects it.
-    await user.click(screen.getByText(split('amounts')));
+    // A tap on the segment's label selects it.
+    const [amountsLabel] = within(
+        screen.getByRole('radio', { name: split('amounts') }),
+    ).getAllByText(split('amounts'));
+    if (!amountsLabel) {
+        throw new Error('Amounts label not found');
+    }
+    await user.click(amountsLabel);
     expect(useExpenseModalStore.getState().splitMode).toBe(EXPENSE_SPLIT_MODES.AMOUNTS);
+    expect(screen.getByText(split('help.amounts'))).toBeTruthy();
 
-    const percent = screen.getByRole<HTMLInputElement>('radio', { name: split('percent') });
+    const percent = screen.getByRole('radio', { name: split('percent') });
     act(() => percent.focus());
     await user.keyboard(' ');
     expect(useExpenseModalStore.getState().splitMode).toBe(EXPENSE_SPLIT_MODES.PERCENT);
-    expect(percent.checked).toBe(true);
+    expect(percent.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText(split('help.percent'))).toBeTruthy();
 });
 
 test('EXP-010 Equally shows each share with the currency code and an include checkbox, no field', async () => {
@@ -220,9 +242,8 @@ test('EXP-010 Equally shows each share with the currency code and an include che
 
     expect(row(currentUser.displayName).textContent).toContain('25 USD');
     expect(row(friend.displayName).textContent).toContain('25 USD');
-    expect(row(currentUser.displayName).textContent).toContain(
-        i18n.t('group:expenses.modal.currentUser'),
-    );
+    // The viewer pays by default: "You · paid" under the name.
+    expect(row(currentUser.displayName).textContent).toContain(split('currentUserPaid'));
     expect(screen.queryByRole('textbox')).toBeNull();
 
     const include = screen.getByRole<HTMLInputElement>('checkbox', {
@@ -234,6 +255,8 @@ test('EXP-010 Equally shows each share with the currency code and an include che
     await user.click(within(row(friend.displayName)).getByText(friend.displayName));
     expect(useExpenseModalStore.getState().includedParticipantIds[friend.id]).toBe(false);
     expect(row(currentUser.displayName).textContent).toContain('50 USD');
+    expect(row(friend.displayName).textContent).toContain(split('notInSplit'));
+    expect(row(friend.displayName).textContent).not.toContain('USD');
 });
 
 test('EXP-011 Amounts shows the field with the currency code and no separate share', async () => {
@@ -250,13 +273,16 @@ test('EXP-011 Amounts shows the field with the currency code and no separate sha
     expect(useExpenseModalStore.getState().amountShares[friend.id]).toBe('20');
     expect(row(friend.displayName).textContent).toContain('USD');
     expect(row(friend.displayName).textContent).not.toContain('20 USD');
-    // Excluding a person disables the field.
+    // Leaving a person out hides the field: "Not in split" in the money column (#469).
     await user.click(
         screen.getByRole('checkbox', {
             name: split('includeParticipant', { name: friend.displayName }),
         }),
     );
-    expect(field.disabled).toBe(true);
+    expect(field.isConnected).toBe(false);
+    expect(row(friend.displayName).textContent).toContain(split('notInSplit'));
+    // The entered value stays in the store for when the person is put back.
+    expect(useExpenseModalStore.getState().amountShares[friend.id]).toBe('20');
 });
 
 test('EXP-012 Percent shows each share and a field with the percent unit', async () => {
@@ -390,24 +416,116 @@ test('#1012 with no amount the progress line is idle and still names the currenc
     expect(progressCaption().textContent).toBe('0 USD of 0 USD');
 });
 
-test('#1012 Select all is shown for a group expense and toggles every participant', async () => {
+test('EXP-079 everyone in at the start: the count says so and there is no header action', () => {
+    initializeGroupExpense();
+    renderSplitEditor();
+
+    expect(peopleList().getAttribute('aria-labelledby')).toBeTruthy();
+    expect(screen.getByRole('group', { name: peopleTitle(2, 2) })).toBe(peopleList());
+    expect(screen.queryByRole('button', { name: split('clearSelection') })).toBeNull();
+    expect(screen.queryByRole('button', { name: split('selectAll') })).toBeNull();
+});
+
+test('EXP-079 a partial selection offers Clear selection, which leaves everyone out and announces it', async () => {
     const user = userEvent.setup();
     initializeGroupExpense();
     renderSplitEditor();
 
-    await user.click(screen.getByRole('button', { name: split('deselectAll') }));
-    expect(useExpenseModalStore.getState().includedParticipantIds[friend.id]).toBe(false);
-    await user.click(screen.getByRole('button', { name: split('selectAll') }));
+    await user.click(
+        screen.getByRole('checkbox', {
+            name: split('includeParticipant', { name: friend.displayName }),
+        }),
+    );
+    expect(screen.getByRole('group', { name: peopleTitle(1, 2) })).toBeTruthy();
+
+    const clear = screen.getByRole('button', { name: split('clearSelection') });
+
+    // A quiet text action: no icon.
+    expect(clear.querySelector('svg')).toBeNull();
+    await user.click(clear);
+
+    const state = useExpenseModalStore.getState();
+    expect(state.includedParticipantIds[currentUser.id]).toBe(false);
+    expect(state.includedParticipantIds[friend.id]).toBe(false);
+    expect(screen.getByRole('group', { name: peopleTitle(0, 2) })).toBeTruthy();
+    expect(screen.getByText(split('selectionCleared')).getAttribute('aria-live')).toBe('polite');
+    // The same button turns into Select all and keeps the focus.
+    const selectAll = screen.getByRole('button', { name: split('selectAll') });
+    expect(document.activeElement).toBe(selectAll);
+
+    await user.click(selectAll);
     expect(useExpenseModalStore.getState().includedParticipantIds[friend.id]).toBe(true);
+    expect(useExpenseModalStore.getState().includedParticipantIds[currentUser.id]).toBe(true);
+    expect(screen.queryByRole('button', { name: split('selectAll') })).toBeNull();
+    // The action is gone: the focus moves to the first tick, never to a text field.
+    expect(document.activeElement).toBe(
+        screen.getByRole('checkbox', {
+            name: split('includeParticipant', { name: currentUser.displayName }),
+        }),
+    );
 });
 
-test('#1012 a direct expense has no Select all and no include checkbox for locked people', () => {
+test('EXP-079 a direct expense has no selection action and no include checkbox for locked people', () => {
     initializeDirectExpense(false);
     renderSplitEditor();
 
     expect(screen.queryByRole('button', { name: split('selectAll') })).toBeNull();
-    expect(screen.queryByRole('button', { name: split('deselectAll') })).toBeNull();
+    expect(screen.queryByRole('button', { name: split('clearSelection') })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
+});
+
+test('EXP-003 a payer left out of the split is still marked as the payer', async () => {
+    const user = userEvent.setup();
+    initializeGroupExpense('30');
+    act(() => useExpenseModalStore.getState().setPaidById(friend.id));
+    renderSplitEditor();
+
+    await user.click(
+        screen.getByRole('checkbox', {
+            name: split('includeParticipant', { name: friend.displayName }),
+        }),
+    );
+
+    expect(useExpenseModalStore.getState().paidById).toBe(friend.id);
+    expect(row(friend.displayName).textContent).toContain(split('paid'));
+    expect(row(friend.displayName).textContent).toContain(split('notInSplit'));
+    expect(row(currentUser.displayName).textContent).toContain(
+        i18n.t('group:expenses.modal.currentUser'),
+    );
+    expect(row(currentUser.displayName).textContent).not.toContain(split('paid'));
+    expect(row(currentUser.displayName).textContent).toContain('30 USD');
+});
+
+test('EXP-079 a long name on a narrow screen stays whole beside its own money column', () => {
+    const longName = 'Konstantin Aleksandrovich Vinogradov-Belozersky-Alexandrovsky';
+    const store = useExpenseModalStore.getState();
+    store.initialize({
+        context: 'group',
+        currentUser,
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        skipCategory: false,
+        groups: [{ id: 'group-1', members: [currentUser, { ...friend, displayName: longName }] }],
+        knownFriends: [],
+        defaultGroupId: 'group-1',
+    });
+    store.setAmount('120');
+    store.setSplitMode(EXPENSE_SPLIT_MODES.SHARES);
+    window.innerWidth = 320;
+    renderSplitEditor();
+
+    const name = within(peopleList()).getByText(longName);
+    const longRow = row(longName);
+    const field = within(longRow).getByRole('textbox', {
+        name: split('participantShares', { name: longName }),
+    });
+
+    // The whole name is in the row (CSS clamps it to two lines); the money column is its own cell
+    // after the name, so the field never sits under it.
+    expect(name.textContent).toBe(longName);
+    expect(name.parentElement?.nextElementSibling?.contains(field)).toBe(true);
+    // In Shares the computed amount sits under the name.
+    expect(name.nextElementSibling?.textContent).toContain('60 USD');
 });
 
 test('#1012 rerenders only the participant whose split value changed', () => {

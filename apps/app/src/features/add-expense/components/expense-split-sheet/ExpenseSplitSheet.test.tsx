@@ -82,6 +82,29 @@ test('#1080 the row opens the Split sheet with the method radios; Done closes it
     expect(document.activeElement).toBe(splitRow());
 });
 
+test('EXP-079 the Split sheet opens with no field focused and the total pinned above Done', async () => {
+    const user = userEvent.setup();
+    act(() => useExpenseModalStore.getState().setSplitMode(EXPENSE_SPLIT_MODES.AMOUNTS));
+    renderSplitSheet();
+
+    await user.click(splitRow());
+
+    const dialog = splitDialog();
+
+    // Amounts has a field in every row, and still none takes the focus: no keyboard on open.
+    expect(within(dialog).getAllByRole('textbox').length).toBeGreaterThan(0);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+
+    // The progress line sits in the action bar, before Done (above it on phone).
+    const progress = within(dialog).getByRole('progressbar', { name: split('totalAssigned') });
+    const done = within(dialog).getByRole('button', { name: split('done') });
+    const bar = done.closest('[data-toast-anchor]');
+
+    expect(bar?.contains(progress)).toBe(true);
+    expect(progress.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 test('#1080 a change made in the sheet stays after it closes', async () => {
     const user = userEvent.setup();
     renderSplitSheet();

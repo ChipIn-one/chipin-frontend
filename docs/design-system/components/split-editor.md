@@ -6,20 +6,20 @@ also types `SplitEditorProps`, `SplitEditorMethod`, `SplitEditorRowProps`, `Spli
 
 ## Purpose
 
-The money editor of a split (ChipIn-one/chipin-frontend#1012, Comp-Lists board "SplitEditor:
-progress" and "SplitEditor: Percent and Shares", Flow-AddExpense-Phone c): the method (Equally,
-Amounts, Percent, Shares) as a radio list, one row per person with the computed share and the
-method's field, and a progress line under the list that says whether the split adds up. Amounts and
-remainders always carry the currency code. It replaced `ExpenseSplitModeControl`,
-`SplitTypeHeader`, `ExpenseUsersList` and `ExpenseInputActions` in Add expense.
+The money editor of a split (ChipIn-one/chipin-frontend#1012; one editor since #469, Design
+`#page-i469`): the method (Equally, Amounts, Percent, Shares) as a segmented control with one line
+of help, then one list of people in fixed columns (tick · person · money), and a progress line
+that says whether the split adds up, pinned above the primary. Amounts and remainders always carry
+the currency code. It replaced `ExpenseSplitModeControl`, `SplitTypeHeader`, `ExpenseUsersList`
+and `ExpenseInputActions` in Add expense.
 
 ## When to use
 
 - The split of an expense (Add expense and Edit expense,
   `features/add-expense/components/expense-split-editor`): the body of the Split sheet that the
-  form's "Split" `PickerRow` opens (`expense-split-sheet`, #1080), with one primary Done. In a
-  direct expense the "With" row (the friend) opens the same sheet: the include checkbox picks the
-  friend.
+  form's "Split" `PickerRow` opens (`expense-split-sheet`, #1080), with one primary Done and the
+  `SplitProgress` in the `StickyActionBar` `summary` above it. In a direct expense the "With" row
+  (the friend) opens the same sheet: the include checkbox picks the friend.
 - Not for a read-only list of shares (the expense details): those are list rows
   ([list-rows.md](list-rows.md)).
 - The component holds no money logic: the caller passes the computed shares (`Amount`), the
@@ -31,31 +31,33 @@ Source: [`basics/split-editor/SplitEditor.tsx`](../../../apps/app/src/basics/spl
 
 `SplitEditor`:
 
-| Prop                 | Type                             | Default  | Description                                             |
-| -------------------- | -------------------------------- | -------- | ------------------------------------------------------- |
-| `title`              | `ReactNode`                      | —        | Section title above the method list; none in a sheet    |
-| `methodLabel`        | `string`                         | required | Name of the method radio group ("Split method")         |
-| `methods`            | `readonly { value: M; label }[]` | required | The methods in order: Equally, Amounts, Percent, Shares |
-| `method`             | `M`                              | required | The picked method                                       |
-| `onMethodChange`     | `(method: M) => void`            | required | Called with the picked method                           |
-| `participantsTitle`  | `ReactNode`                      | required | Visible title that names the people list                |
-| `participantsAction` | `ReactNode`                      | —        | One action at the end of that title (Select all)        |
-| `progress`           | `ReactNode`                      | —        | The `SplitProgress` under the people list               |
-| `children`           | `ReactNode`                      | required | `SplitEditorRow`s                                       |
+| Prop                       | Type                             | Default  | Description                                                                    |
+| -------------------------- | -------------------------------- | -------- | ------------------------------------------------------------------------------ |
+| `methodLabel`              | `string`                         | required | Name of the method radio group ("Split method")                                |
+| `methods`                  | `readonly { value: M; label }[]` | required | The methods in order: Equally, Amounts, Percent, Shares                        |
+| `method`                   | `M`                              | required | The picked method                                                              |
+| `onMethodChange`           | `(method: M) => void`            | required | Called with the picked method                                                  |
+| `methodHelp`               | `ReactNode`                      | —        | One line under the method on what it does                                      |
+| `participantsTitle`        | `ReactNode`                      | required | Visible title with the count ("Who is in this split · 3 of 4"); names the list |
+| `participantsAction`       | `ReactNode`                      | —        | At most one quiet text action in that header (Clear selection, Select all)     |
+| `participantsAnnouncement` | `string`                         | —        | A polite, hidden announcement after that action ("Selection cleared")          |
+| `children`                 | `ReactNode`                      | required | `SplitEditorRow`s                                                              |
 
-`SplitEditorRow` (a 64 `ListRow`, avatar 40):
+`SplitEditorRow` (tick 44 · avatar 32 · name · money column):
 
-| Prop          | Type                                                              | Description                                                    |
-| ------------- | ----------------------------------------------------------------- | -------------------------------------------------------------- |
-| `avatar`      | `ReactNode`                                                       | A decorative [`Avatar`](avatar.md) 40                          |
-| `name`        | `string`                                                          | The row title                                                  |
-| `description` | `ReactNode`                                                       | "You" under the viewer's name                                  |
-| `share`       | `ReactNode`                                                       | The computed share, an `Amount` with the code (not in Amounts) |
-| `field`       | `{ value, onChange, label, unit, inputMode, width, isDisabled? }` | The method's field; none in Equally                            |
-| `include`     | `{ checked, onCheckedChange, label }`                             | The include checkbox; none for a person who cannot be left out |
+| Prop            | Type                                                 | Description                                                                         |
+| --------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `avatar`        | `ReactNode`                                          | A decorative [`Avatar`](avatar.md) 32                                               |
+| `name`          | `string`                                             | The row title: two lines, then an ellipsis                                          |
+| `description`   | `ReactNode`                                          | "You", "paid", and in Percent and Shares the computed share ("You · paid · 48 USD") |
+| `share`         | `ReactNode`                                          | The money column without a field (Equally): the computed share, an `Amount`         |
+| `field`         | `{ value, onChange, label, unit, inputMode, width }` | The method's field in the money column; none in Equally                             |
+| `include`       | `{ checked, onCheckedChange, label }`                | The include checkbox; none for a person who cannot be left out (the column stays)   |
+| `excludedLabel` | `ReactNode`                                          | The money column of a person left out ("Not in split")                              |
 
-`field.width`: `amount` (112, the currency code inside) or `compact` (72, "%" or the shares unit
-inside). The field is the 44 inline `TextField` with a hidden label ("Alex amount").
+`field.width`: `amount` (112, the currency code inside) or `compact` (88, "%" or the shares unit
+inside). The money column keeps that width at least and never shrinks; the name takes the rest.
+The field is the 44 inline `TextField` with a hidden label ("Alex amount").
 
 `SplitProgress`:
 
@@ -83,54 +85,70 @@ primary, so both show the same remainder. Percent counts in percent
 ("95 of 100 % · 5 % left"); Shares is valid with any positive share total and amount ("5 shares · 120 USD of
 120 USD · fully split") and under while every share is 0 ("Give at least one person a share").
 
-Rows: default; an excluded person has an unchecked box, a 0 share and a disabled field; the method
-row picked has the accent subtle fill. Light and dark come from the roles only.
+Rows: default; a person left out has an unchecked box, a grey regular-weight name and "Not in
+split" in the money column (no field; the entered value stays in the store). Header action
+(group expense): none while everyone is in, "Clear selection" (tertiary text button, no icon)
+after someone is left out, "Select all" when nobody is ticked; a direct expense has none. Light
+and dark come from the roles only.
 
 ## Accessibility and i18n
 
-- The methods are native radios in `label` rows (`RowRadio`, named by the row title); the people
-  list is a `group` named by its visible title.
+- The method is a `SegmentedControl` (`fill`) with `role="radiogroup"`, named by `methodLabel`;
+  its segments are radios with `aria-checked` (arrows move, Enter or Space picks).
+- The people list is a `group` named by its visible title, the count included.
 - A row without a field is a `label`: a tap anywhere toggles its checkbox. Beside a field the
-  checkbox keeps its own 44 x 44 hit area. Every row is 64 high, fields 44.
+  checkbox keeps its own 44 x 44 hit area at the row start. Rows are at least 48 high, fields 44.
 - The checkbox is named by its own sentence ("Include Alex in split"), the field by a hidden label
   ("Alex amount"); the bar is named (`label`) and described by the caption.
+- Clear selection keeps the focus (the button turns into Select all) and announces "Selection
+  cleared" in a polite live region; Select all removes the action, so the focus moves to the
+  first tick (a checkbox, never a text field).
+- No field takes the focus when the sheet opens (AGENTS.md rule 22): the keyboard opens on a tap.
 - The caption has no live role: the one blocker message beside the primary announces a failed
   save (KB EXP-064).
+- Long names wrap to two lines and end in an ellipsis; the money column never shrinks, so at 320
+  and at 200 % text the name never runs under the values.
 - i18n: none inside; the caller passes every text (`group:expenses.modal.split.*`).
 
 ## Platform mapping
 
-| Platform | Component                                                            |
-| -------- | -------------------------------------------------------------------- |
-| Web (M3) | Custom: list items (radio, checkbox, inline field) + linear progress |
-| iOS      | Custom: list + progress view                                         |
-| Flutter  | `ListView` + `LinearProgressIndicator`                               |
+| Platform | Component                                                                                |
+| -------- | ---------------------------------------------------------------------------------------- |
+| Web (M3) | Segmented button (single select) + list with leading checkbox + sticky bottom area       |
+| iOS      | Segmented control + inset grouped list with leading selection + bottom toolbar           |
+| Flutter  | `SegmentedButton` + `ListView` (`CheckboxListTile`, leading) + `LinearProgressIndicator` |
 
-The radio sits at the row end on every platform (`RadioListTile`, trailing); nothing depends on
-hover.
+The tick sits at the row start on every platform; nothing depends on hover.
 
 ## Example
 
 ```tsx
 import { SplitEditor, SplitEditorRow, SplitProgress } from 'basics/split-editor';
+import { StickyActionBar } from 'basics/overlays';
 
 <SplitEditor
     methodLabel={t('expenses.modal.split.method')}
     methods={methods}
     method={splitMode}
     onMethodChange={setSplitMode}
-    participantsTitle={t('expenses.modal.split.participants')}
-    progress={
+    methodHelp={t('expenses.modal.split.help.equal')}
+    participantsTitle={t('expenses.modal.split.participantsCount', { included: 3, total: 4 })}
+>
+    <SplitEditorRow
+        avatar={<Avatar name={member.displayName} src={member.picture} seed={member.id} size={32} decorative />}
+        name={member.displayName}
+        share={<Amount money={share} tokenCode={currency} precision={precision} />}
+        include={{ checked, onCheckedChange, label: includeLabel }}
+        excludedLabel={t('expenses.modal.split.notInSplit')}
+    />
+</SplitEditor>;
+
+<StickyActionBar
+    summary={
         <SplitProgress state="valid" value={100} label={t('expenses.modal.split.totalAssigned')}>
             {caption}
         </SplitProgress>
     }
->
-    <SplitEditorRow
-        avatar={<Avatar name={member.displayName} src={member.picture} seed={member.id} decorative />}
-        name={member.displayName}
-        share={<Amount value={share} tokenCode={currency} precision={precision} />}
-        include={{ checked, onCheckedChange, label: includeLabel }}
-    />
-</SplitEditor>;
+    primary={<Button variant="primary">{t('expenses.modal.split.done')}</Button>}
+/>;
 ```
