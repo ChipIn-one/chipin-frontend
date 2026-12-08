@@ -1,0 +1,260 @@
+// GRP-064 (#1235): the group page's supporting pane from `lg` (the #1098 rail's balances, then
+// Members with Add people and the Invite card).
+import { Theme } from '@radix-ui/themes';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import type { UserSettings } from 'api/chipin.types';
+import { currencyRatesKeys } from 'entities/currency-rates';
+import type { SelfUser } from 'entities/users';
+import { saveLocalUser } from 'helpers/localStorage';
+import { groupBalances, groupUser, testGroup } from 'test/groupFixtures';
+import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
+import { seedSelfUser } from 'test/selfUserSeed';
+
+import { GroupBalancesTab } from './GroupBalancesTab';
+import { GroupPane } from './GroupPane';
+
+import 'i18n/index';
+
+const clipboard = vi.hoisted(() => ({
+    copyTextToClipboard: vi.fn((): Promise<'copied' | 'unsupported'> => Promise.resolve('copied')),
+}));
+
+vi.mock('helpers/clipboard', () => ({
+    copyTextToClipboard: clipboard.copyTextToClipboard,
+}));
+
+vi.mock('helpers/toast', () => ({
+    toast: { dismiss: vi.fn(), error: vi.fn(), success: vi.fn(), warning: vi.fn() },
+}));
+
+vi.mock('components/OfflineQRCode', () => ({
+    OfflineQRCode: () => <div data-testid="qr-code" />,
+}));
+
+const settings = {
+    defaultCurrency: 'USD',
+    defaultCategory: 'food',
+    timeFormat: '24h',
+    language: 'en',
+    theme: 'system',
+    simplifyDebts: true,
+    skipCategory: false,
+    soloModeByDefault: false,
+    saveGroupExpensesToSolo: false,
+    sex: 'male',
+} satisfies UserSettings;
+
+const viewer = groupUser('alex', 'Alex');
+
+const self: SelfUser = {
+    id: viewer.id,
+    email: viewer.email,
+    displayName: viewer.displayName,
+    picture: null,
+    role: 'USER',
+    subscriptionUntil: null,
+    inviteToken: 'invite-alex',
+    settings,
+    createdAt: 1,
+    updatedAt: 1,
+};
+
+// The board's sums: Sam owes you 30, Jordan owes you 25, you owe Riley 10 (net +45 USD).
+const group = {
+    ...testGroup('lisbon', { name: 'Lisbon trip', creator: viewer }),
+    members: [
+        { user: viewer, balancesByCurrency: {} },
+        { user: groupUser('sam', 'Sam'), balancesByCurrency: groupBalances({ USD: 30 }) },
+        { user: groupUser('jordan', 'Jordan'), balancesByCurrency: groupBalances({ USD: 25 }) },
+        { user: groupUser('riley', 'Riley'), balancesByCurrency: groupBalances({ USD: -10 }) },
+    ],
+};
+
+type PaneProps = Parameters<typeof GroupPane>[0];
+
+/** The pane as the page shows it: inside the supporting pane landmark. */
+const paneTree = (props: PaneProps) => (
+    <aside aria-label="Group balances and members">
+        <GroupPane {...props} />
+    </aside>
+);
+
+const renderPaneAndTab = () => {
+    const client = createTestQueryClient();
+
+    client.setQueryData(currencyRatesKeys.all, {
+        base: 'USD',
+        timestamp: 1,
+        fetchedAt: 1,
+        stale: false,
+        rates: { USD: '1' },
+    });
+
+    return renderWithQueryClient(
+        <Theme>
+            <MemoryRouter>
+                {paneTree({ group, isLoading: false })}
+                <div data-testid="balances-tab">
+                    <GroupBalancesTab group={group} />
+                </div>
+            </MemoryRouter>
+        </Theme>,
+        client,
+    );
+};
+
+/** The rows, in order, of the list that ends `container` (the rows are its children). */
+const rowElementsOf = (container: HTMLElement): Element[] =>
+    Array.from(container.lastElementChild?.children ?? []);
+
+/** Each row's text without its buttons (the tab's per-row Settle up). */
+const rowsOf = (container: HTMLElement): string[] =>
+    rowElementsOf(container).map(row => {
+        const copy = row.cloneNode(true);
+
+        if (copy instanceof Element) {
+            copy.querySelectorAll('button').forEach(button => button.remove());
+        }
+        return copy.textContent ?? '';
+    });
+
+const renderPane = (props: PaneProps) =>
+    renderWithQueryClient(
+        <Theme>
+            <MemoryRouter>{paneTree(props)}</MemoryRouter>
+        </Theme>,
+        createTestQueryClient(),
+    );
+
+const paneOf = () => screen.getByRole('complementary', { name: 'Group balances and members' });
+
+beforeEach(() => {
+    saveLocalUser({ role: 'USER', settings });
+    seedSelfUser(self);
+    clipboard.copyTextToClipboard.mockClear();
+});
+
+test('GRP-064 the pane: the balance card and the per-person balances, matching the Balances tab', () => {
+    renderPaneAndTab();
+
+    const pane = paneOf();
+    const card = within(pane).getByRole('region', { name: 'Your balance in Lisbon trip' });
+
+    // The card: net +45 with the split (owed 55, owe 10).
+    expect(card.textContent).toContain('45');
+    expect(card.textContent).toContain('55');
+    expect(card.textContent).toContain('10');
+
+    const balances = within(pane).getByRole('region', { name: 'Balances' });
+    const paneRows = rowsOf(balances);
+
+    expect(paneRows).toHaveLength(3);
+    expect(paneRows[0]).toContain('Sam');
+    expect(paneRows[0]).toContain('30');
+    expect(paneRows[1]).toContain('Jordan');
+    expect(paneRows[1]).toContain('25');
+    expect(paneRows[2]).toContain('Riley');
+    expect(paneRows[2]).toContain('10');
+    // One source: the pane lists exactly what the Balances tab lists.
+    expect(paneRows).toEqual(rowsOf(screen.getByTestId('balances-tab')));
+    // #1076 is undecided: the pane rows have no per-row Settle up; the tab keeps it.
+    expect(within(balances).queryAllByRole('button')).toHaveLength(0);
+    expect(
+        within(screen.getByTestId('balances-tab')).getAllByRole('button', { name: 'Settle up' }),
+    ).toHaveLength(3);
+});
+
+test('GRP-064 the pane lists every member, the owner and you marked, and Add people opens the sheet', () => {
+    const onAddPeople = vi.fn();
+
+    renderPane({ group, isLoading: false, onAddPeople });
+
+    const members = within(paneOf()).getByRole('region', { name: 'Members' });
+    const text = members.textContent ?? '';
+
+    for (const name of ['Alex', 'Sam', 'Jordan', 'Riley']) {
+        expect(text).toContain(name);
+    }
+    expect(text).toContain('Owner');
+    expect(text).toContain('You');
+
+    fireEvent.click(within(members).getByRole('button', { name: 'Add people' }));
+
+    expect(onAddPeople).toHaveBeenCalledTimes(1);
+});
+
+test('GRP-064 the Invite card copies the group link and shows the QR code in place', async () => {
+    renderPane({ group, isLoading: false });
+
+    const invite = within(paneOf()).getByRole('region', { name: 'Invite to Lisbon trip' });
+
+    expect(invite.textContent).toContain('Anyone with the link can join this group.');
+
+    fireEvent.click(within(invite).getByRole('button', { name: 'Copy link' }));
+
+    await within(invite).findByRole('button', { name: 'Copied' });
+    expect(clipboard.copyTextToClipboard).toHaveBeenCalledTimes(1);
+    expect(clipboard.copyTextToClipboard.mock.calls[0]).toEqual([
+        expect.stringContaining(group.inviteToken),
+    ]);
+
+    const qrButton = within(invite).getByRole('button', { name: 'Show QR code' });
+
+    expect(qrButton.getAttribute('aria-expanded')).toBe('false');
+    expect(within(invite).queryByTestId('qr-code')).toBeNull();
+
+    fireEvent.click(qrButton);
+
+    expect(
+        within(invite).getByRole('button', { name: 'Hide QR code' }).getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(within(invite).getByTestId('qr-code')).toBeTruthy();
+});
+
+test('GRP-064 the pane of a group without other members shows the Balances empty state', () => {
+    renderPane({
+        group: { ...group, members: [{ user: viewer, balancesByCurrency: {} }] },
+        isLoading: false,
+    });
+
+    const balances = within(paneOf()).getByRole('region', { name: 'Balances' });
+
+    // DSH-025: the Balances empty state's Invite people opens the InviteSheet, so it is a button.
+    expect(within(balances).getByRole('button', { name: /Invite people/ })).toBeTruthy();
+});
+
+test('GRP-064 while the group detail loads the pane shows the card skeleton and skeleton rows', () => {
+    renderPane({ group, isLoading: true });
+
+    const pane = paneOf();
+    const balances = within(pane).getByRole('region', { name: 'Balances' });
+
+    // DSH-023: the balance card is the balance header skeleton in a busy labelled group.
+    expect(
+        within(pane).getByRole('status', { name: 'Loading balance' }).getAttribute('aria-busy'),
+    ).toBe('true');
+    expect(within(pane).queryByRole('region', { name: 'Your balance in Lisbon trip' })).toBeNull();
+    expect(within(balances).queryByText('Sam')).toBeNull();
+    expect(balances.lastElementChild?.getAttribute('aria-busy')).toBe('true');
+    expect(rowElementsOf(balances)).toHaveLength(3);
+    rowElementsOf(balances).forEach(row => expect(row.hasAttribute('data-skeleton')).toBe(true));
+});
+
+test('GRP-064 on the first read (no group yet) the pane shows only the placeholders', () => {
+    const { container } = renderPane({ isLoading: true });
+
+    const pane = paneOf();
+
+    expect(
+        container.querySelector('[data-skeleton-group] [data-balance-header-skeleton]'),
+    ).not.toBeNull();
+    expect(
+        rowElementsOf(within(pane).getByRole('region', { name: 'Balances' })).every(row =>
+            row.hasAttribute('data-skeleton'),
+        ),
+    ).toBe(true);
+    expect(within(pane).queryByRole('region', { name: 'Members' })).toBeNull();
+});

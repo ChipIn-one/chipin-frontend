@@ -114,16 +114,19 @@ const Header = ({
     group: shown,
     isOneMember,
     isDesktop,
+    onAddPeople,
 }: {
     group: GroupModel;
     isOneMember?: boolean;
     isDesktop?: boolean;
+    onAddPeople?: () => void;
 }) => (
     <GroupDesktopHeader
         group={shown}
         cover={useGroupCover(shown)}
         isOneMember={isOneMember}
         isDesktop={isDesktop}
+        onAddPeople={onAddPeople}
     />
 );
 
@@ -194,10 +197,19 @@ test('DSH-017 a one-member group has no Settle up in the header; invite and More
 
 const MORE = 'group:page.moreActions';
 
-const renderDesktop = (target: Group = group) =>
+const renderDesktop = (target: Group = group, onAddPeople?: () => void) =>
     render(
         <MemoryRouter>
-            <Header group={toTestGroup(target)} isDesktop />
+            <Header group={toTestGroup(target)} isDesktop onAddPeople={onAddPeople} />
+        </MemoryRouter>,
+        { wrapper: Theme },
+    );
+
+// From `sm` up to `lg` the card keeps invite and More group actions (GRP-018).
+const renderTablet = (target: Group = group) =>
+    render(
+        <MemoryRouter>
+            <Header group={toTestGroup(target)} />
         </MemoryRouter>,
         { wrapper: Theme },
     );
@@ -250,21 +262,77 @@ test('DSH-021 GRP-018 from lg: no back link (#1146); the name on the card stays 
     expect(screen.getByRole('heading', { level: 1, name: 'Lisbon trip' })).toBeTruthy();
 });
 
-test('DSH-021 GRP-018 from lg: Settle up, Add expense, and invite and one More group actions button on the card; no edit button', () => {
-    renderDesktop();
+test('GRP-064 from lg: no buttons on the card; the 32 avatars, a round Add people, Settle up and Add expense under it', async () => {
+    const onAddPeople = vi.fn();
 
+    renderDesktop(group, onAddPeople);
+
+    expect(within(card()).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'common:buttons.invitePeople' })).toBeNull();
+    // More group actions stays only in the compact bar (hidden until the card has gone).
+    expect(screen.queryByRole('button', { name: MORE })).toBeNull();
     expect(screen.getByRole('button', { name: SETTLE_UP })).toBeTruthy();
     expect(screen.getByRole('button', { name: ADD_EXPENSE }).getAttribute('data-type')).toBe(
         'desktop',
     );
-    expect(screen.getByRole('button', { name: MORE })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'common:buttons.invitePeople' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
+
+    const stack = screen.getByRole('img', { name: 'members.stackLabel' });
+    const addPeople = screen.getByRole('button', { name: 'group:addPeople.row' });
+
+    expect(stack.dataset.size).toBe('32');
+    // Add people comes right after the avatars.
+    expect(stack.nextElementSibling).toBe(addPeople);
+    expect(addPeople.dataset.variant).toBe('neutral-soft');
+
+    await userEvent.click(addPeople);
+
+    expect(onAddPeople).toHaveBeenCalledTimes(1);
 });
 
-test('DSH-021 GRP-018 the card menu opens by keyboard: Edit, Leave and, for the owner, Delete; no second Invite', async () => {
-    const user = userEvent.setup();
+test('GRP-065 from lg the card shows the name, the description and the member count, in that order', () => {
+    renderDesktop({ ...group, description: 'Spring trip' });
+
+    const cover = card();
+    const heading = within(cover).getByRole('heading', { level: 1, name: 'Lisbon trip' });
+    const description = within(cover).getByText('Spring trip');
+    const count = within(cover).getByText('dashboard:groupsCard.members');
+
+    expect(heading.nextElementSibling).toBe(description);
+    expect(description.nextElementSibling).toBe(count);
+    expect(description.className).toMatch(/description/);
+    expect(count.className).toMatch(/memberCount/);
+});
+
+test('GRP-065 from lg without a description the member count follows the name', () => {
     renderDesktop();
+
+    const heading = within(card()).getByRole('heading', { level: 1, name: 'Lisbon trip' });
+
+    expect(heading.nextElementSibling?.textContent).toBe('dashboard:groupsCard.members');
+});
+
+test('GRP-065 the desktop card clamps the description to two lines; the tones keep their colours', () => {
+    // jsdom applies no CSS: the rule text of one selector.
+    const rule = (selector: string): string => {
+        const start = headerCss.indexOf(`\n${selector} {`);
+
+        return start === -1 ? '' : headerCss.slice(start, headerCss.indexOf('}', start));
+    };
+
+    expect(rule('.card[data-desktop] .description')).toContain('-webkit-line-clamp: 2');
+    expect(rule('.card[data-desktop] .description')).toContain('font: var(--cp-type-body-sm)');
+    expect(rule('.memberCount')).toContain('font: var(--cp-type-caption)');
+    expect(rule(".card[data-desktop][data-tone='plain'] .memberCount")).toContain(
+        'var(--cp-text-muted)',
+    );
+    expect(rule(".card[data-desktop][data-tone='photo'] .memberCount")).toContain(
+        'var(--cp-media-on)',
+    );
+});
+
+test('DSH-021 GRP-018 below lg the card menu opens by keyboard: Edit, Leave and, for the owner, Delete; no second Invite', async () => {
+    const user = userEvent.setup();
+    renderTablet();
 
     const menu = await openMenuByKeyboard(user);
 
@@ -277,7 +345,7 @@ test('DSH-021 GRP-018 the card menu opens by keyboard: Edit, Leave and, for the 
 
 test('DSH-021 a member who is not the owner has no Delete group', async () => {
     const user = userEvent.setup();
-    renderDesktop({ ...group, role: 'MEMBER' });
+    renderTablet({ ...group, role: 'MEMBER' });
 
     const menu = await openMenuByKeyboard(user);
 
@@ -286,7 +354,7 @@ test('DSH-021 a member who is not the owner has no Delete group', async () => {
 
 test('DSH-021 choosing Leave group opens the leave dialog', async () => {
     const user = userEvent.setup();
-    renderDesktop();
+    renderTablet();
 
     const menu = await openMenuByKeyboard(user);
     await user.click(within(menu).getByRole('menuitem', { name: 'common:buttons.leaveGroup' }));
@@ -297,7 +365,7 @@ test('DSH-021 choosing Leave group opens the leave dialog', async () => {
 
 test('DSH-021 Edit and Delete open their dialogs', async () => {
     const user = userEvent.setup();
-    renderDesktop();
+    renderTablet();
 
     await user.click(
         within(await openMenuByKeyboard(user)).getByRole('menuitem', {
@@ -319,7 +387,7 @@ test('DSH-021 NET-006 offline: Edit, Leave and Delete are disabled and say why; 
     act(() => {
         onlineManager.setOnline(false);
     });
-    renderDesktop();
+    renderTablet();
 
     const menu = await openMenuByKeyboard(user);
     const item = (name: RegExp) => within(menu).getByRole('menuitem', { name });
@@ -346,8 +414,8 @@ const card = (): HTMLElement => {
     return element;
 };
 
-test('GRP-018 the cover card: the photo under the scrim, name and description on it; members and page actions under it', () => {
-    renderDesktop({
+test('GRP-018 below lg the cover card: the photo under the scrim, name and description on it; members and page actions under it', () => {
+    renderTablet({
         ...group,
         coverUrl: 'https://cdn.example.com/group.webp',
         description: 'Spring trip',

@@ -1,12 +1,15 @@
 import { useRef } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Text } from '@radix-ui/themes';
+import { PlusIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
 import type { Group } from 'entities/groups';
 import { useIsMobile } from 'hooks/common';
 
 import { AvatarStack } from 'basics/avatar';
+import { IconButton } from 'basics/buttons';
 import { BackLink, useIsScrolledPast } from 'basics/top-bar';
 import { AddExpenseButton } from 'components/AddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
@@ -30,6 +33,8 @@ interface Props {
     isDesktop?: boolean;
     /** #1180: Invite people opens the page's one InviteSheet. */
     onInvite?: () => void;
+    /** GRP-064 from `lg`: the round Add people after the avatars opens the page's Add people. */
+    onAddPeople?: () => void;
 }
 
 /**
@@ -39,6 +44,8 @@ interface Props {
  * Add expense (the page primary). Once the card has scrolled away a sticky compact bar keeps back
  * (below `lg`), the name, More group actions, Settle up and Add expense. The children are the
  * column's own (a fragment), so the bar sticks through the whole page; hidden below `sm`.
+ * GRP-064 from `lg` (#1235): no buttons on the card; the row starts with the 32 avatars and a
+ * round Add people. GRP-065: under the name the description (up to two lines) and the count.
  */
 const GroupDesktopHeader = ({
     group,
@@ -46,7 +53,9 @@ const GroupDesktopHeader = ({
     isOneMember = false,
     isDesktop = false,
     onInvite,
+    onAddPeople,
 }: Props) => {
+    const { t } = useTranslation(['group', 'dashboard']);
     const cardRef = useRef<HTMLDivElement>(null);
     const barRef = useRef<HTMLDivElement>(null);
     // Below `sm` the phone header and its TopBar are the page's; no second bar there.
@@ -98,29 +107,56 @@ const GroupDesktopHeader = ({
                 </div>
             )}
 
-            <div ref={cardRef} className={styles.card} data-tone={cover.tone}>
+            <div
+                ref={cardRef}
+                className={styles.card}
+                data-tone={cover.tone}
+                data-desktop={isDesktop || undefined}
+            >
                 <GroupCoverMedia cover={cover} placement="card" />
-                <div className={styles.cardControls}>
-                    {isDesktop ? null : <BackLink to={ROUTES.DASHBOARD} variant="on-media" />}
-                    <div className={styles.cardActions}>
-                        <GroupCoverActions group={group} onInvite={onInvite} />
+                {isDesktop ? null : (
+                    <div className={styles.cardControls}>
+                        <BackLink to={ROUTES.DASHBOARD} variant="on-media" />
+                        <div className={styles.cardActions}>
+                            <GroupCoverActions group={group} onInvite={onInvite} />
+                        </div>
                     </div>
-                </div>
+                )}
                 <div className={styles.cardText}>
                     <h1 className={styles.title}>{group.name}</h1>
                     {group.description ? (
                         <p className={styles.description}>{group.description}</p>
                     ) : null}
+                    {isDesktop ? (
+                        <p className={styles.memberCount}>
+                            {t('dashboard:groupsCard.members', { count: group.members.length })}
+                        </p>
+                    ) : null}
                 </div>
             </div>
 
             <div className={styles.row}>
-                <Flex align="center" gap="2" minWidth="0">
-                    <AvatarStack people={members} max={4} />
-                    <Text size="2" color={PROP_COLOR.neutral}>
-                        {meta}
-                    </Text>
-                </Flex>
+                {isDesktop ? (
+                    <Flex align="center" gap="2" minWidth="0">
+                        <AvatarStack people={members} max={4} size={32} />
+                        <IconButton
+                            variant="neutral-soft"
+                            size="sm"
+                            className={styles.addPeople}
+                            aria-label={t('group:addPeople.row')}
+                            onClick={onAddPeople}
+                        >
+                            <PlusIcon />
+                        </IconButton>
+                    </Flex>
+                ) : (
+                    <Flex align="center" gap="2" minWidth="0">
+                        <AvatarStack people={members} max={4} />
+                        <Text size="2" color={PROP_COLOR.neutral}>
+                            {meta}
+                        </Text>
+                    </Flex>
+                )}
                 <Flex align="center" gap="2" flexShrink="0" wrap="wrap" justify="end">
                     {pageActions}
                 </Flex>

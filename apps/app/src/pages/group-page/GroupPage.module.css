@@ -22,12 +22,3 @@
         display: none;
     }
 }
-
-/* From `lg` (#1098, Flow-Group-Desktop): one centred column of 912, the main column 560, the gap
-   32 and the right rail 320 (components/GroupDesktopColumns.module.css places them; keep its rail
-   width in step). */
-.desktopColumn {
-    width: 100%;
-    max-width: calc(var(--cp-width-content) + var(--cp-space-6) + 320px);
-    margin-inline: auto;
-}
