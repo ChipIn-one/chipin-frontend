@@ -154,7 +154,7 @@ test('updateSelf sends an empty display name as it is', async () => {
     expect(bodies).toEqual([{ displayName: '' }]);
 });
 
-test('USR-082 with onRetry a failed update toasts "Couldn\'t save" with a Retry action', async () => {
+test('USR-096 with onRetry a failed update toasts "Couldn\'t save" with a Retry action', async () => {
     signInWithCachedSelf();
     server.use(http.patch('*/users/self', () => HttpResponse.error()));
     const onRetry = vi.fn();
@@ -168,7 +168,7 @@ test('USR-082 with onRetry a failed update toasts "Couldn\'t save" with a Retry 
     });
 });
 
-test('USR-082 a 4xx with onRetry keeps the backend message without Retry, on the given toast id', async () => {
+test('USR-096 a 4xx with onRetry keeps the backend message without Retry, on the given toast id', async () => {
     signInWithCachedSelf();
     server.use(
         http.patch('*/users/self', () =>
@@ -190,7 +190,7 @@ test('USR-082 a 4xx with onRetry keeps the backend message without Retry, on the
 });
 
 test.each([503, 408, 429])(
-    'USR-082 a %i with onRetry offers Retry on the given toast id',
+    'USR-096 a %i with onRetry offers Retry on the given toast id',
     async status => {
         signInWithCachedSelf();
         server.use(
@@ -215,7 +215,7 @@ test.each([503, 408, 429])(
     },
 );
 
-test('USR-082 a failure that isStale marks as replaced shows no toast and still rolls back', async () => {
+test('USR-096 a failure that isStale marks as replaced shows no toast and still rolls back', async () => {
     signInWithCachedSelf();
     server.use(http.patch('*/users/self', () => HttpResponse.error()));
     const onRetry = vi.fn();
