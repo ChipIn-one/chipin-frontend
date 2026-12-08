@@ -23,7 +23,7 @@ import {
 import { getAuthSessionVersion, isAuthSessionCurrent } from 'helpers/authSession';
 import { normalizeApiError } from 'helpers/errors';
 import { getUnixTimestampInSec } from 'helpers/time';
-import { toast } from 'helpers/toast';
+import { toast, type ToastId } from 'helpers/toast';
 import { ApiError } from 'shared/lib/apiError';
 import { isNetworkUsable } from 'shared/offline/network';
 import { isUserCacheClient } from 'shared/offline/userCaches';
@@ -67,32 +67,51 @@ const refusalBeforeMutate = (isEnabled: boolean): Promise<never> | null => {
     return isNetworkUsable() ? null : refuseOffline();
 };
 
-const toastFailure = (message: string, onRetry: (() => void) | undefined): void => {
-    if (onRetry) {
-        toast.error(message, {
-            action: { label: i18n.t('toasts:common.retry'), onClick: onRetry },
-        });
-    } else {
+interface FailureRetry {
+    onRetry?: (() => void) | undefined;
+    /** The toast's fixed id, so the caller can dismiss it when a newer save starts. */
+    toastId?: ToastId | undefined;
+}
+
+const toastFailure = (message: string, { onRetry, toastId }: FailureRetry): void => {
+    if (!onRetry && toastId === undefined) {
         toast.error(message);
+        return;
     }
+    toast.error(message, {
+        ...(toastId !== undefined && { id: toastId }),
+        ...(onRetry && {
+            action: { label: i18n.t('toasts:common.retry'), onClick: onRetry },
+        }),
+    });
 };
+
+// Retry only helps when the request may pass next time: a network failure (no response) or a 5xx.
+// A 4xx (a validation or permission error) would fail the same way again.
+const isRetryable = (error: unknown): boolean =>
+    !(error instanceof ApiError) || error.status >= 500;
 
 // A failure of a write made in `sessionVersion`: nothing is shown once that session has ended (a
 // sign-out or an account switch is not this write's error). A backend error has its translated
 // message; anything else (network, timeout, an invalid path segment) the generic one, or with
-// `onRetry` (#470: a setting saved on tap) "Couldn't save" and a Retry action.
+// `onRetry` (#470: a setting saved on tap) "Couldn't save". `onRetry` adds a Retry action only to a
+// network failure or a 5xx.
 const toastError =
-    (sessionVersion: number, onRetry?: () => void) =>
+    (sessionVersion: number, retry: FailureRetry = {}) =>
     (error: unknown): Promise<never> => {
         if (isAuthSessionCurrent(sessionVersion)) {
+            const failure = isRetryable(error) ? retry : { toastId: retry.toastId };
+
             if (error instanceof UserWriteRefusedError) {
                 toastWriteRefusal(error.reason);
             } else if (error instanceof ApiError) {
-                toastFailure(normalizeApiError(error).message, onRetry);
+                toastFailure(normalizeApiError(error).message, failure);
             } else {
                 toastFailure(
-                    i18n.t(onRetry ? 'toasts:common.saveFailed' : 'toasts:common.requestFailed'),
-                    onRetry,
+                    i18n.t(
+                        retry.onRetry ? 'toasts:common.saveFailed' : 'toasts:common.requestFailed',
+                    ),
+                    failure,
                 );
             }
         }
@@ -100,8 +119,13 @@ const toastError =
     };
 
 interface UpdateSelfOptions {
-    /** Adds Retry to the failure toast (not to an offline or session refusal). */
+    /**
+     * Adds Retry to the failure toast of a network failure or a 5xx (not to a 4xx, an offline or a
+     * session refusal).
+     */
     onRetry?: () => void;
+    /** A fixed id for the failure toast (see `FailureRetry.toastId`). */
+    toastId?: ToastId;
 }
 
 /** `updateSelf` never rejects: a failure is a toast and the change is rolled back. */
@@ -113,9 +137,7 @@ export const useUpdateSelf = () => {
             const sessionVersion = getAuthSessionVersion();
             const write =
                 refusalBeforeMutate(isEnabled) ??
-                mutateAsync({ changes, sessionVersion }).catch(
-                    toastError(sessionVersion, options?.onRetry),
-                );
+                mutateAsync({ changes, sessionVersion }).catch(toastError(sessionVersion, options));
 
             return write.then(
                 () => undefined,

@@ -47,6 +47,7 @@ let updates: unknown[];
 
 beforeEach(() => {
     vi.mocked(toast.error).mockClear();
+    vi.mocked(toast.dismiss).mockClear();
     client = signInWithSelf(user);
     updates = serveSelfUpdates(server, client);
 });
@@ -143,6 +144,84 @@ test('USR-082 a failed gender save reverts the control and its toast retries the
     });
 });
 
+/** PATCH /users/self failing while `isFailing()`; otherwise answering with the cached user. */
+const servePatchFailingWhile = (isFailing: () => boolean): unknown[] => {
+    const bodies: unknown[] = [];
+
+    server.use(
+        http.patch('*/users/self', async ({ request }) => {
+            bodies.push(await request.json());
+            if (isFailing()) {
+                return HttpResponse.error();
+            }
+            return HttpResponse.json({
+                ...client.getQueryData<SelfUser>(usersKeys.self()),
+                isPremium: false,
+            });
+        }),
+    );
+    return bodies;
+};
+
+test('USR-082 a newer gender choice dismisses the failure toast and a stale Retry does not overwrite it', async () => {
+    const interaction = userEvent.setup();
+    let isFailing = true;
+    const bodies = servePatchFailingWhile(() => isFailing);
+
+    render(<AccountSection isLoading={false} />);
+
+    await interaction.click(screen.getByRole('radio', { name: 'Female' }));
+    await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledTimes(1);
+        expect(screen.getByRole('radio', { name: 'Male' }).getAttribute('aria-checked')).toBe(
+            'true',
+        );
+    });
+
+    const [, options] = vi.mocked(toast.error).mock.calls[0] ?? [];
+    const staleAction = options?.action;
+
+    expect(options?.id).toBe('settings-sex-save');
+    vi.mocked(toast.dismiss).mockClear();
+
+    // A successful re-tap dismisses the "Couldn't save" toast.
+    isFailing = false;
+    await interaction.click(screen.getByRole('radio', { name: 'Female' }));
+    await waitFor(() => {
+        expect(selfInCache()?.settings.sex).toBe('female');
+    });
+    expect(toast.dismiss).toHaveBeenCalledWith('settings-sex-save');
+
+    await interaction.click(screen.getByRole('radio', { name: 'Male' }));
+    await waitFor(() => {
+        expect(selfInCache()?.settings.sex).toBe('male');
+    });
+
+    // The old Retry (Female) must not overwrite the latest choice (Male).
+    act(() => {
+        if (isToastAction(staleAction)) {
+            staleAction.onClick();
+        }
+    });
+
+    expect(isToastAction(staleAction)).toBe(true);
+    expect(bodies).toEqual([
+        { settings: { sex: 'female' } },
+        { settings: { sex: 'female' } },
+        { settings: { sex: 'male' } },
+    ]);
+    expect(selfInCache()?.settings.sex).toBe('male');
+    expect(toast.error).toHaveBeenCalledTimes(1);
+});
+
+test('USR-081 while loading the gender control shows no selected value', () => {
+    render(<AccountSection isLoading />);
+
+    for (const radio of screen.getAllByRole('radio')) {
+        expect(radio.getAttribute('aria-checked')).toBe('false');
+    }
+});
+
 test('starts with the current display name and saves it on blur', () => {
     const interaction = userEvent.setup();
 
@@ -228,7 +307,7 @@ test('USR-080 nothing is focused when the section opens', () => {
     expect(document.activeElement).toBe(document.body);
 });
 
-test('USR-080 narrow layout: a long name stays whole in the field and gender stays one control', () => {
+test('USR-080 a long name stays whole in the field and gender stays one two-option control (layout itself is not checked in jsdom)', () => {
     const longName = 'Konstantin Vinogradov-Belozersky the Third of Many Names';
 
     client.setQueryData(usersKeys.self(), { ...user, displayName: longName });

@@ -1,10 +1,11 @@
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { Skeleton } from '@radix-ui/themes';
 import { CameraIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { userSex } from 'entities/users';
+import { toast } from 'helpers/toast';
 import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
@@ -32,6 +33,8 @@ interface Props {
 
 const DISPLAY_NAME_MAX_LENGTH = 64;
 const SEX_OPTIONS = ['male', 'female'] as const;
+/** One failure toast for the gender setting: a newer choice dismisses it (#470 R1). */
+const SEX_SAVE_TOAST_ID = 'settings-sex-save';
 
 type Sex = (typeof SEX_OPTIONS)[number];
 
@@ -89,6 +92,8 @@ const AccountSection = ({ isLoading }: Props) => {
     const { updateSelf } = useUpdateSelf();
     const genderTitleId = useId();
     const genderHintId = useId();
+    // The user's latest gender choice: a Retry of an older failed value must not overwrite it.
+    const latestSexChoice = useRef<Sex | undefined>(undefined);
 
     const onDisplayNameCommit = (displayName: string) => {
         if (displayName === user?.displayName) {
@@ -98,9 +103,22 @@ const AccountSection = ({ isLoading }: Props) => {
         void updateSelf({ displayName });
     };
 
-    // Optimistic: a failed save rolls the control back and its toast offers Retry.
+    // Optimistic: a failed save rolls the control back and its toast offers Retry. Every new save
+    // dismisses the previous failure toast, and a Retry left over from an older choice does nothing.
     const saveSex = (value: Sex) => {
-        void updateSelf({ settings: { sex: value } }, { onRetry: () => saveSex(value) });
+        toast.dismiss(SEX_SAVE_TOAST_ID);
+        latestSexChoice.current = value;
+        void updateSelf(
+            { settings: { sex: value } },
+            {
+                toastId: SEX_SAVE_TOAST_ID,
+                onRetry: () => {
+                    if (latestSexChoice.current === value) {
+                        saveSex(value);
+                    }
+                },
+            },
+        );
     };
 
     const onSexChange = (value: string) => {
@@ -172,8 +190,10 @@ const AccountSection = ({ isLoading }: Props) => {
                             className={styles.genderControl}
                             aria-labelledby={genderTitleId}
                             aria-describedby={genderHintId}
-                            value={sex}
+                            // No selection while loading: the default is not the user's choice yet.
+                            value={isLoading ? '' : sex}
                             disabled={isLoading}
+                            fill
                             onValueChange={onSexChange}
                             items={SEX_OPTIONS.map(option => ({
                                 value: option,

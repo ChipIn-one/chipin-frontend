@@ -1,7 +1,7 @@
 /*
  * #470 Profile card (mockup page i470): photo row, Display name field and the Gender row in one
- * List, dividers 16 from the edge. Px literals: the 64 photo (the Avatar hero size) and the 26
- * camera badge and its -4 offset (no token), the 200 gender control of the board.
+ * List, dividers 16 from the edge. Px literals: the 64 photo (the Avatar hero size) and the 200
+ * gender control basis of the board.
  */
 
 /* 80 high: the 64 photo with the row's 8 padding above and below. */
@@ -36,13 +36,13 @@
 
 .photoBadge {
     position: absolute;
-    right: -4px;
-    bottom: -4px;
+    right: calc(-1 * var(--cp-space-1));
+    bottom: calc(-1 * var(--cp-space-1));
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: var(--cp-icon-lg);
+    height: var(--cp-icon-lg);
     border-radius: var(--cp-radius-pill);
     background: var(--cp-surface-card);
     color: var(--cp-text-primary);
@@ -66,16 +66,19 @@
 }
 
 .genderTitle {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     color: var(--cp-text-primary);
     font: var(--cp-type-body);
 }
 
-/* Doubled class (0,2,0) beats the Radix root `min-width: max-content` (0,1,0). */
+/*
+ * The DS `fill` control (#969) can shrink below its labels: it takes the rest of the row from a
+ * 200 basis and, once wrapped under the label at large text sizes, the whole row (no overflow at
+ * 320). Doubled class (0,2,0) beats the Radix root rules (0,1,0).
+ */
 .genderControl.genderControl {
-    flex: none;
-    min-width: 200px;
+    flex: 1 1 200px;
 }
 
 .hint {
