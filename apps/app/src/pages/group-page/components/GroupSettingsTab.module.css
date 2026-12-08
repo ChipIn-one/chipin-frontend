@@ -1,0 +1,4 @@
+/* The Add people row (#363 board 2 a): M3 list item / iOS inset row in the accent text colour. */
+.accentTitle {
+    color: var(--cp-accent-text);
+}

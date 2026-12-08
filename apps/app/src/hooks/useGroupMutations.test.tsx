@@ -25,6 +25,7 @@ import { mountAsUserClient } from 'test/userClient';
 import {
     GroupWriteRefusedError,
     toastGroupWriteError,
+    useAddGroupMembers,
     useCreateGroup,
     useIsGroupFormSaving,
     useKickGroupMember,
@@ -541,6 +542,55 @@ test("a kick shows its pending state and marks the user's activity feeds stale o
     await waitFor(() => {
         expect(result.current.isPending).toBe(false);
     });
+});
+
+test("GRP-063 an add of members shows its pending state and marks the user's activity feeds stale", async () => {
+    const client = signIn();
+    const gate = deferred();
+    const bodies: unknown[] = [];
+    server.use(
+        http.post('*/groups/:groupId/members', async ({ request }) => {
+            bodies.push(await request.json());
+            await gate.promise;
+            return HttpResponse.json(group satisfies WireGroup);
+        }),
+        http.get('*/groups/:groupId', () => HttpResponse.json(group satisfies WireGroup)),
+    );
+    const { result } = renderHook(() => useAddGroupMembers());
+
+    let done: Promise<void> = Promise.resolve();
+    act(() => {
+        done = result.current.addGroupMembers({ groupId: group.id, userIds: ['user-2', 'user-3'] });
+    });
+    await waitFor(() => {
+        expect(result.current.isPending).toBe(true);
+    });
+    gate.resolve();
+    await act(() => done);
+
+    expect(bodies).toEqual([{ userIds: ['user-2', 'user-3'] }]);
+    expect(invalidateSelfActivity).toHaveBeenCalledWith(client);
+    await waitFor(() => {
+        expect(result.current.isPending).toBe(false);
+    });
+});
+
+test('GRP-063 an add of members offline is refused before any request', async () => {
+    signIn();
+    const requests = vi.fn();
+    server.use(
+        http.post('*/groups/:groupId/members', () => {
+            requests();
+            return HttpResponse.json(group);
+        }),
+    );
+    onlineManager.setOnline(false);
+    const { result } = renderHook(() => useAddGroupMembers());
+
+    await expect(
+        result.current.addGroupMembers({ groupId: group.id, userIds: ['user-2'] }),
+    ).rejects.toEqual(new GroupWriteRefusedError('offline'));
+    expect(requests).not.toHaveBeenCalled();
 });
 
 // Another tab switched the account: this tab's token refresh returns the other user's token. The
