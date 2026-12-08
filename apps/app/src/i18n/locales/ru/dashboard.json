@@ -9,7 +9,7 @@
         "filterSettled": "Рассчитано",
         "showSettled": "Показать",
         "hideSettled": "Скрыть",
-        "settledCount": "Рассчитано ({{total}})",
+        "settledCount": "Рассчитано ({{count}})",
         "settledAutoHide": "Группы без долгов скрываются после 15 дней без активности.",
         "searchLabel": "Поиск групп",
         "searchPlaceholder": "Поиск групп",

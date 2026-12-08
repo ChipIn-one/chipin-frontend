@@ -9,7 +9,7 @@
         "filterSettled": "Settled",
         "showSettled": "Show",
         "hideSettled": "Hide",
-        "settledCount": "Settled ({{total}})",
+        "settledCount": "Settled ({{count}})",
         "settledAutoHide": "Settled groups are hidden after 15 days of inactivity.",
         "searchLabel": "Search groups",
         "searchPlaceholder": "Search groups",

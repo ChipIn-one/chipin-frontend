@@ -165,7 +165,9 @@ const DashboardPage = () => {
         isDashboardFetched &&
         !groupsList.isLoading &&
         !hasGroups;
-    const isEndOfFeed = !isNextPageLoading && !hasMoreActivity && activityItems.length > 0;
+    // On desktop the shown (filtered) feed: no end-of-feed line under a filter's empty state.
+    const shownFeedCount = isDesktop ? feedPreviews.length : activityItems.length;
+    const isEndOfFeed = !isNextPageLoading && !hasMoreActivity && shownFeedCount > 0;
     // Every query of the page reads again; the server data replaces the shown data (no local patch).
     const refetchPage = () =>
         Promise.all([
@@ -341,16 +343,16 @@ const DashboardPage = () => {
 
     return (
         <Container size="4" pb="6">
-            {!isDesktop && <HomeTopBar />}
+            <HomeTopBar />
             {createGroupIntentKey !== null && (
                 <CreateUpdateGroupModal key={createGroupIntentKey} type="create" defaultOpen />
             )}
             <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
                 {isDesktop ? (
-                    // DSH-029 from `lg`: the title row and the feed in the content pane, the balance
-                    // card and the groups in the supporting pane (#1235).
+                    // DSH-029 from `lg`: the feed in the content pane, the balance card and the
+                    // groups in the supporting pane (#1235); the title row stays above the pull
+                    // to refresh, as below `lg`.
                     <SupportingPaneLayout pane={sidePanel} paneLabel={t('pane.label')}>
-                        <HomeTopBar />
                         {refreshErrorRow}
                         {dashboardView === 'dashboard' && (
                             // DSH-030: the feed heading, its scope and the type filter.

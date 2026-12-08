@@ -10,6 +10,7 @@ import type { ActivityPreview } from 'entities/activity';
 import { activityKeys } from 'entities/activity';
 import { currencyRatesKeys, EMPTY_CURRENCY_RATES } from 'entities/currency-rates';
 import { dashboardKeys } from 'entities/dashboard';
+import type { Group } from 'entities/groups';
 import { groupsKeys } from 'entities/groups';
 import { usersKeys } from 'entities/users';
 import { useAuthStore } from 'store/authStore';
@@ -60,10 +61,29 @@ vi.mock('components/dashboard-summary', () => ({
     DashboardSummary: () => <section aria-label="dashboard-summary" />,
 }));
 
-vi.mock('components/GroupsCards', () => ({
-    GroupsCards: ({ variant }: { variant?: string }) => (
-        <section aria-label="groups" data-variant={variant ?? 'list'} />
-    ),
+// A stand-in for the group cards, or the real ones for a test that sets `real`.
+const groupsCardsMode = vi.hoisted(() => ({ real: false }));
+
+vi.mock('components/GroupsCards', async importOriginal => {
+    const { GroupsCards: RealGroupsCards } =
+        await importOriginal<typeof import('components/GroupsCards')>();
+
+    return {
+        GroupsCards: (props: { groups: Group[]; label: string; variant?: 'list' | 'pane' }) =>
+            groupsCardsMode.real ? (
+                <RealGroupsCards {...props} />
+            ) : (
+                <section aria-label="groups" data-variant={props.variant ?? 'list'} />
+            ),
+    };
+});
+
+// The Create group triggers as they are (the dialog has its own tests).
+vi.mock('components/modals', () => ({
+    CreateUpdateGroupModal: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock('components/modals/create-update-group-modal', () => ({
+    CreateUpdateGroupModal: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));
 
 vi.mock('components/EmptyStateAddExpenseButton', () => ({
@@ -139,7 +159,10 @@ const FEED = [
 ];
 
 /** The ordinary dashboard (one friend, so no welcome) with the feed as a finished load leaves it. */
-const seedDashboard = (items: ActivityPreview[] = FEED) => {
+const seedDashboard = (
+    items: ActivityPreview[] = FEED,
+    groups: Group[] = [testGroup('group-1')],
+) => {
     client.setQueryData(dashboardKeys.balances(), []);
     client.setQueryData(activityKeys.self({ view: 'previews' }), {
         pages: [{ items, nextCursor: null }],
@@ -147,7 +170,7 @@ const seedDashboard = (items: ActivityPreview[] = FEED) => {
     });
     client.setQueryData(currencyRatesKeys.all, EMPTY_CURRENCY_RATES);
     client.setQueryData(usersKeys.known(), [createKnownUser('friend-1', [])]);
-    client.setQueryData(groupsKeys.list(), groupsListData([testGroup('group-1')]));
+    client.setQueryData(groupsKeys.list(), groupsListData(groups));
 };
 
 const renderPage = () =>
@@ -162,6 +185,7 @@ const feedIds = () => screen.queryAllByTestId('feed-row').map(row => row.textCon
 
 beforeEach(() => {
     layout.isDesktop = false;
+    groupsCardsMode.real = false;
     client = createTestQueryClient();
     mountAsUserClient('user-1', client);
     useAuthStore.setState({ status: 'authenticated' });
@@ -204,7 +228,7 @@ test('DSH-030 from 1280 px the feed shows only expenses and settlements and says
     expect(feedIds()).toEqual(['expense-1', 'settlement-1']);
 });
 
-test('DSH-030 the feed filter chips keep one kind; an empty kind offers Show all', () => {
+test('DSH-030 the feed filter chips keep one kind; an empty kind offers Show all, no end of feed', () => {
     const user = userEvent.setup();
 
     layout.isDesktop = true;
@@ -226,6 +250,8 @@ test('DSH-030 the feed filter chips keep one kind; an empty kind offers Show all
         .click(within(filters).getByRole('button', { name: 'filterSettlements' }))
         .then(() => {
             expect(feedIds()).toEqual([]);
+            // No end-of-feed line under the filter's empty state.
+            expect(screen.queryByText('activity:endOfFeed')).toBeNull();
             return user.click(screen.getByRole('button', { name: 'activity:showAllAction' }));
         })
         .then(() => {
@@ -236,4 +262,30 @@ test('DSH-030 the feed filter chips keep one kind; an empty kind offers Show all
                     .getAttribute('aria-pressed'),
             ).toBe('true');
         });
+});
+
+test('DSH-029 desktop Home opens with no text field focused', () => {
+    layout.isDesktop = true;
+    groupsCardsMode.real = true;
+    seedDashboard(FEED, [testGroup('group-1'), testGroup('group-2')]);
+    renderPage();
+
+    const pane = screen.getByRole('complementary', { name: 'pane.label' });
+
+    expect(within(pane).getByRole('region', { name: 'groups.title' })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+});
+
+test('DSH-031 desktop Home without groups shows the No groups state with Create group in the pane', () => {
+    layout.isDesktop = true;
+    groupsCardsMode.real = true;
+    seedDashboard(FEED, []);
+    renderPage();
+
+    const pane = screen.getByRole('complementary', { name: 'pane.label' });
+
+    expect(within(pane).getByText('dashboard:groups.emptyTitle')).toBeTruthy();
+    expect(within(pane).getByRole('button', { name: 'common:buttons.createGroup' })).toBeTruthy();
+    expect(within(pane).queryByRole('region', { name: 'groups.title' })).toBeNull();
 });

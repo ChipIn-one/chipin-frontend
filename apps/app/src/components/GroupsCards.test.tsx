@@ -951,3 +951,23 @@ test('DSH-031 one tap on the pane search focuses its field; a query lists every 
             expect(screen.queryByRole('button', { name: /pane\.allGroups/ })).toBeNull();
         });
 });
+
+test('DSH-031 DSH-006 Show all after a pane search with no match returns focus to the search button', () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+    renderGroups(paneGroups(3), undefined, 'pane');
+
+    return user
+        .click(screen.getByRole('button', { name: 'groups.searchLabel' }))
+        .then(() => user.type(screen.getByRole('textbox', { name: 'groups.searchLabel' }), 'zzz'))
+        .then(() => {
+            expect(screen.queryAllByTestId('group-card')).toHaveLength(0);
+            return user.click(screen.getByRole('button', { name: 'activity:showAllAction' }));
+        })
+        .then(() => {
+            expect(listedIds()).toHaveLength(3);
+            expect(document.activeElement).toBe(
+                screen.getByRole('button', { name: 'groups.searchLabel' }),
+            );
+        });
+});
