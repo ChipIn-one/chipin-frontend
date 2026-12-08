@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { GroupActivityEvent, GroupFieldChange } from 'entities/activity';
 
@@ -16,6 +16,19 @@ vi.mock('react-i18next', () => ({
 vi.mock('hooks/useSelfUser', () => ({
     useUserSetting: () => true,
 }));
+
+// The user's groups list (`useGroupsList`): `group-id` is listed unless a test says otherwise.
+const groupsList = vi.hoisted(() => ({
+    current: { groups: [{ id: 'group-id' }] as { id: string }[] | undefined, hasMore: false },
+}));
+
+vi.mock('hooks/useGroupsList', () => ({
+    useGroupsList: () => groupsList.current,
+}));
+
+beforeEach(() => {
+    groupsList.current = { groups: [{ id: 'group-id' }], hasMore: false };
+});
 
 vi.mock('basics/avatar', () => ({
     Avatar: () => <span />,
@@ -149,5 +162,23 @@ test('ACT-007 an event without changes shows no change list', () => {
     renderDetails();
 
     expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.getByRole('link', { name: 'activity:event.openGroup' })).toBeTruthy();
+});
+
+test('ACT-042 a deleted group (not in the whole groups list) has no Open group', () => {
+    groupsList.current = { groups: [{ id: 'other-group-id' }], hasMore: false };
+    renderDetails([{ field: 'name', oldValue: 'Lisbon 2027', newValue: 'Lisbon & Porto 2027' }]);
+
+    expect(screen.queryByRole('link', { name: 'activity:event.openGroup' })).toBeNull();
+    expect(screen.getByText('Maria')).toBeTruthy();
+});
+
+test.each([
+    ['the list is not loaded yet', { groups: undefined, hasMore: false }],
+    ['more pages of the list exist', { groups: [{ id: 'other-group-id' }], hasMore: true }],
+])('ACT-042 Open group stays when %s', (_, list) => {
+    groupsList.current = list;
+    renderDetails([{ field: 'name', oldValue: 'Lisbon 2027', newValue: 'Lisbon & Porto 2027' }]);
+
     expect(screen.getByRole('link', { name: 'activity:event.openGroup' })).toBeTruthy();
 });

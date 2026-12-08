@@ -46,3 +46,7 @@ test('ACT-042 formats the full date and time of an event in the user time format
     expect(formatActivityDateTime(activityDate, 'en-GB', true)).toBe('27 July 2026 at 20:05');
     expect(formatActivityDateTime(activityDate, 'en-US', false)).toBe('July 27, 2026 at 08:05 PM');
 });
+
+test('ACT-042 formats the full date and time of an event in Russian', () => {
+    expect(formatActivityDateTime(activityDate, 'ru', true)).toBe('27 июля 2026 г. в 20:05');
+});

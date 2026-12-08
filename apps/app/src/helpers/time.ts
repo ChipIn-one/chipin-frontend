@@ -19,7 +19,7 @@ export const formatActivityAbsoluteDate = (date: DateInput, locale: string): str
     }).format(new Date(toTimestampMs(date)));
 };
 
-/** The full date and time of an event (the event screen, ACT-042): "8 December 2026, 09:12". */
+/** The full date and time of an event (the event screen, ACT-042): "8 December 2026 at 09:12" (en-GB), "8 декабря 2026 г. в 09:12" (ru). */
 export const formatActivityDateTime = (
     date: DateInput,
     locale: string,

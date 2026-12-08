@@ -20,6 +20,8 @@ export interface GroupsListResult {
     isError: boolean;
     /** Signed in, nothing cached yet and no error: the first load is pending. */
     isLoading: boolean;
+    /** Pages beyond the loaded ones exist: a group missing from `groups` may still be the user's. */
+    hasMore: boolean;
     /** A refetch failed while data is shown (not a paused one: offline the banner says so). */
     hasRefreshError: boolean;
     /** Reloads the groups; does nothing while the query is disabled (signed out, another client). */
@@ -49,6 +51,7 @@ export const useGroupsList = (): GroupsListResult => {
         // Signed in on the anonymous client (a first sign-in before the remount onto the user's
         // client) the groups are still to come: loading, never read from that client.
         isLoading: isSignedIn && groups === undefined && !isError,
+        hasMore: groups !== undefined && query.hasNextPage,
         hasRefreshError: groups !== undefined && query.isError,
         refetch: isEnabled ? query.refetch : skipRefetch,
     };

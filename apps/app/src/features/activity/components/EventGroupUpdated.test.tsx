@@ -1,10 +1,11 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { expect, test, vi } from 'vitest';
 
 import type { GroupActivityEvent } from 'entities/activity';
 
-import { EventGroupUpdated } from './EventGroupUpdated';
+import { EventGroupUpdated, isGroupUpdatedLinkState } from './EventGroupUpdated';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
@@ -60,4 +61,32 @@ test('ACT-042 without a link the row is plain: no link, no chevron, no time', ()
     expect(screen.getByText('Maria')).toBeTruthy();
     expect(screen.getByText('event.groupUpdatedMiddleText')).toBeTruthy();
     expect(screen.getByText('Lisbon 2027')).toBeTruthy();
+});
+
+const OpenedScreen = () => (
+    <output aria-label="Opened as a group update">
+        {String(isGroupUpdatedLinkState(useLocation().state))}
+    </output>
+);
+
+test('ACT-042 the row link tells the event screen it opens a group update before it loads', async () => {
+    render(
+        <MemoryRouter initialEntries={['/activity']}>
+            <Routes>
+                <Route
+                    path="/activity"
+                    element={<EventGroupUpdated event={event} to="/activity/group-updated-id" />}
+                />
+                <Route path="/activity/:id" element={<OpenedScreen />} />
+            </Routes>
+        </MemoryRouter>,
+    );
+
+    await userEvent.click(screen.getByRole('link'));
+
+    expect(screen.getByRole('status', { name: 'Opened as a group update' }).textContent).toBe(
+        'true',
+    );
+    expect(isGroupUpdatedLinkState(undefined)).toBe(false);
+    expect(isGroupUpdatedLinkState({ activityAction: 'EXPENSE_CREATED' })).toBe(false);
 });

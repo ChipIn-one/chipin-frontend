@@ -4,11 +4,24 @@ import { ChevronRightIcon, UserPenIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { GroupActivityEvent } from 'entities/activity';
 
 import { EventActorInlineAvatar, EventIcon } from './activity-event/EventIcon';
 
 import styles from './EventGroupUpdated.module.css';
+
+/**
+ * The router state of the row link: the event screen knows it shows a group update before its data
+ * loads, so it opens in its own layout with a skeleton (ACT-042, #1139 review).
+ */
+const GROUP_UPDATED_LINK_STATE = { activityAction: ACTIVITY_ACTIONS.GROUP_UPDATED } as const;
+
+const isGroupUpdatedLinkState = (state: unknown): boolean =>
+    typeof state === 'object' &&
+    state !== null &&
+    'activityAction' in state &&
+    state.activityAction === ACTIVITY_ACTIONS.GROUP_UPDATED;
 
 interface Props {
     event: GroupActivityEvent;
@@ -65,7 +78,11 @@ const EventGroupUpdated = ({ event, to }: Props) => {
 
     return to ? (
         <Card size="1" mb="2" asChild>
-            <Link to={to} aria-label={`${actor} ${middleText} ${groupName}`}>
+            <Link
+                to={to}
+                state={GROUP_UPDATED_LINK_STATE}
+                aria-label={`${actor} ${middleText} ${groupName}`}
+            >
                 {body}
             </Link>
         </Card>
@@ -76,4 +93,4 @@ const EventGroupUpdated = ({ event, to }: Props) => {
     );
 };
 
-export { EventGroupUpdated };
+export { EventGroupUpdated, isGroupUpdatedLinkState };

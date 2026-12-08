@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, type RefObject, useRef } from 'react';
+import { type MouseEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
 import { ChevronLeftIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, type To, useNavigate } from 'react-router-dom';
@@ -39,6 +39,11 @@ interface TopBarProps {
      * type's default cover, GRP-018, GRP-019): primary icons on card discs until the bar collapses.
      */
     coverTone?: 'photo' | 'plain';
+    /**
+     * compact: the title takes the focus when the page opens (`tabIndex=-1`, never a field, so no
+     * on-screen keyboard), as an overlay focuses its title.
+     */
+    focusTitleOnOpen?: boolean;
     className?: string;
 }
 
@@ -107,11 +112,14 @@ const TopBar = ({
     actions,
     collapseTargetRef,
     coverTone = 'photo',
+    focusTitleOnOpen = false,
     className,
 }: TopBarProps) => {
     // large: its own title; on-cover: the caller's cover; compact never collapses (no target).
     const largeTitleRef = useRef<HTMLHeadingElement>(null);
     const barRef = useRef<HTMLDivElement>(null);
+    const barTitleRef = useRef<HTMLHeadingElement>(null);
+    const isTitleFocused = focusTitleOnOpen && variant === 'compact';
     const isCollapsed = useIsScrolledPast(collapseTargetRef ?? largeTitleRef, barRef);
     const isOnCover = variant === 'on-cover';
     const Heading = headingLevel === 1 ? 'h1' : 'h2';
@@ -120,11 +128,23 @@ const TopBar = ({
             <BackLink to={backTo} variant={isOnCover ? 'on-media' : 'ghost'} />
         );
 
+    useLayoutEffect(() => {
+        if (isTitleFocused) {
+            barTitleRef.current?.focus({ preventScroll: true });
+        }
+    }, [isTitleFocused]);
+
     // large and on-cover show the title in the bar only once collapsed; it repeats a heading that
     // stays in the page (the large title, the cover), so it is hidden from assistive technology.
     const barTitle =
         variant === 'compact' ? (
-            <Heading className={styles.title}>{title}</Heading>
+            <Heading
+                ref={barTitleRef}
+                className={styles.title}
+                tabIndex={isTitleFocused ? -1 : undefined}
+            >
+                {title}
+            </Heading>
         ) : isCollapsed ? (
             <span className={styles.title} aria-hidden>
                 {title}

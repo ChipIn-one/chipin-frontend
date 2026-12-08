@@ -9,6 +9,7 @@ import { ROUTES } from 'constants/routes';
 import type { GroupActivityEvent, GroupFieldChange } from 'entities/activity';
 import { isUserTime24H } from 'entities/users';
 import { formatActivityDateTime } from 'helpers/time';
+import { useGroupsList } from 'hooks/useGroupsList';
 import { useUserSetting } from 'hooks/useSelfUser';
 
 import { Button } from 'basics/buttons';
@@ -104,6 +105,14 @@ const GroupUpdatedDetails = ({ event }: Props) => {
     const listTitleId = useId();
     const locale = i18n.resolvedLanguage ?? i18n.language;
     const changes = event.metadata.changes ?? [];
+    const { groups, hasMore } = useGroupsList();
+    // ACT-042: a group missing from the user's whole loaded list (deleted, or the user left) has
+    // no page to open. Read from the groups list query, no read of the group itself; until the
+    // list is known, or while more pages exist, Open group stays.
+    const isGroupGone =
+        groups !== undefined &&
+        !hasMore &&
+        !groups.some(group => group.id === event.metadata.groupId);
 
     return (
         <Flex direction="column" gap="5">
@@ -151,11 +160,13 @@ const GroupUpdatedDetails = ({ event }: Props) => {
                 </ListSection>
             ) : null}
 
-            <Button variant="secondary" fullWidth asChild>
-                <Link to={`${ROUTES.GROUP}/${event.metadata.groupId}`}>
-                    {t('activity:event.openGroup')}
-                </Link>
-            </Button>
+            {isGroupGone ? null : (
+                <Button variant="secondary" fullWidth asChild>
+                    <Link to={`${ROUTES.GROUP}/${event.metadata.groupId}`}>
+                        {t('activity:event.openGroup')}
+                    </Link>
+                </Button>
+            )}
         </Flex>
     );
 };

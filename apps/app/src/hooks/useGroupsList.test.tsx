@@ -122,6 +122,26 @@ test('an offline-cached session renders the cached groups', () => {
     expect(result.current.groups).toEqual([group('a')]);
 });
 
+test('ACT-042 hasMore says whether pages beyond the loaded list exist', () => {
+    mountAsUserClient();
+    useAuthStore.setState({ status: 'authenticated', sessionMode: 'offline-cached' });
+    seed([group('a')]);
+
+    const { result, rerender } = renderHook(() => useGroupsList());
+
+    expect(result.current.hasMore).toBe(false);
+
+    act(() => {
+        getDefaultTestQueryClient().setQueryData(groupsKeys.list(), {
+            pages: [{ items: [group('a')], nextCursor: 'next' }],
+            pageParams: [null],
+        });
+    });
+    rerender();
+
+    expect(result.current.hasMore).toBe(true);
+});
+
 test('a failed first load is an error; a failed refresh with data is not', async () => {
     serveGroups(500);
     mountAsUserClient();
