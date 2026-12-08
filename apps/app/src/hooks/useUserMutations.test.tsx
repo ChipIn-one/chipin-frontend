@@ -154,6 +154,84 @@ test('updateSelf sends an empty display name as it is', async () => {
     expect(bodies).toEqual([{ displayName: '' }]);
 });
 
+test('USR-082 with onRetry a failed update toasts "Couldn\'t save" with a Retry action', async () => {
+    signInWithCachedSelf();
+    server.use(http.patch('*/users/self', () => HttpResponse.error()));
+    const onRetry = vi.fn();
+    const { result } = renderHook(() => useUpdateSelf());
+
+    await act(() => result.current.updateSelf({ settings: { sex: 'female' } }, { onRetry }));
+
+    expect(selfInCache()?.settings.sex).toBe('male');
+    expect(toast.error).toHaveBeenCalledWith('toasts:common.saveFailed', {
+        action: { label: 'toasts:common.retry', onClick: onRetry },
+    });
+});
+
+test('USR-082 a 4xx with onRetry keeps the backend message without Retry, on the given toast id', async () => {
+    signInWithCachedSelf();
+    server.use(
+        http.patch('*/users/self', () =>
+            HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status: 400 }),
+        ),
+    );
+    const onRetry = vi.fn();
+    const { result } = renderHook(() => useUpdateSelf());
+
+    await act(() =>
+        result.current.updateSelf(
+            { settings: { sex: 'female' } },
+            { onRetry, toastId: 'sex-save' },
+        ),
+    );
+
+    expect(selfInCache()?.settings.sex).toBe('male');
+    expect(toast.error).toHaveBeenCalledWith('toasts:common.requestFailed', { id: 'sex-save' });
+});
+
+test.each([503, 408, 429])(
+    'USR-082 a %i with onRetry offers Retry on the given toast id',
+    async status => {
+        signInWithCachedSelf();
+        server.use(
+            http.patch('*/users/self', () =>
+                HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status }),
+            ),
+        );
+        const onRetry = vi.fn();
+        const { result } = renderHook(() => useUpdateSelf());
+
+        await act(() =>
+            result.current.updateSelf(
+                { settings: { sex: 'female' } },
+                { onRetry, toastId: 'sex-save' },
+            ),
+        );
+
+        expect(toast.error).toHaveBeenCalledWith('toasts:common.requestFailed', {
+            id: 'sex-save',
+            action: { label: 'toasts:common.retry', onClick: onRetry },
+        });
+    },
+);
+
+test('USR-082 a failure that isStale marks as replaced shows no toast and still rolls back', async () => {
+    signInWithCachedSelf();
+    server.use(http.patch('*/users/self', () => HttpResponse.error()));
+    const onRetry = vi.fn();
+    const { result } = renderHook(() => useUpdateSelf());
+
+    await act(() =>
+        result.current.updateSelf(
+            { settings: { sex: 'female' } },
+            { onRetry, toastId: 'sex-save', isStale: () => true },
+        ),
+    );
+
+    expect(selfInCache()?.settings.sex).toBe('male');
+    expect(toast.error).not.toHaveBeenCalled();
+});
+
 test('a failed update rolls the change back, marks the user stale and shows the error', async () => {
     const client = signInWithCachedSelf();
     server.use(

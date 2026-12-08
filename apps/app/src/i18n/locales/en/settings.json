@@ -1,13 +1,13 @@
 {
     "title": "Settings",
     "account": {
-        "title": "Profile info",
+        "title": "Profile",
         "description": "Personal information and profile settings.",
         "displayNamePlaceholder": "Your name or nickname",
-        "displayNameDescription": "Visible to other users",
-        "displayNameRequired": "Display name is required.",
+        "displayNameDescription": "Group members see this name",
+        "displayNameRequired": "Enter your name.",
         "genderTitle": "Gender",
-        "genderDescription": "Choose your gender",
+        "genderDescription": "Gender only sets word forms, e.g. “added” in Russian.",
         "sexOptions": {
             "male": "Male",
             "female": "Female"

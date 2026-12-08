@@ -23,7 +23,7 @@ import {
 import { getAuthSessionVersion, isAuthSessionCurrent } from 'helpers/authSession';
 import { normalizeApiError } from 'helpers/errors';
 import { getUnixTimestampInSec } from 'helpers/time';
-import { toast } from 'helpers/toast';
+import { toast, type ToastId } from 'helpers/toast';
 import { ApiError } from 'shared/lib/apiError';
 import { isNetworkUsable } from 'shared/offline/network';
 import { isUserCacheClient } from 'shared/offline/userCaches';
@@ -67,36 +67,90 @@ const refusalBeforeMutate = (isEnabled: boolean): Promise<never> | null => {
     return isNetworkUsable() ? null : refuseOffline();
 };
 
+interface FailureRetry {
+    onRetry?: (() => void) | undefined;
+    /** The toast's fixed id, so the caller can dismiss it when a newer save starts. */
+    toastId?: ToastId | undefined;
+    /**
+     * True once a newer save has replaced this one: its failure shows no toast then. A queued
+     * newer save cannot dismiss a toast that does not exist yet (#470 R2).
+     */
+    isStale?: (() => boolean) | undefined;
+}
+
+const toastFailure = (message: string, { onRetry, toastId }: FailureRetry): void => {
+    if (!onRetry && toastId === undefined) {
+        toast.error(message);
+        return;
+    }
+    toast.error(message, {
+        ...(toastId !== undefined && { id: toastId }),
+        ...(onRetry && {
+            action: { label: i18n.t('toasts:common.retry'), onClick: onRetry },
+        }),
+    });
+};
+
+// Retry only helps when the request may pass next time: a network failure (no response), a 5xx, a
+// 408 timeout or a 429 rate limit. Any other 4xx (a validation or permission error) would fail the
+// same way again.
+const isRetryable = (error: unknown): boolean =>
+    !(error instanceof ApiError) ||
+    error.status >= 500 ||
+    error.status === 408 ||
+    error.status === 429;
+
 // A failure of a write made in `sessionVersion`: nothing is shown once that session has ended (a
 // sign-out or an account switch is not this write's error). A backend error has its translated
-// message; anything else (network, timeout, an invalid path segment) the generic one.
+// message; anything else (network, timeout, an invalid path segment) the generic one, or with
+// `onRetry` (#470: a setting saved on tap) "Couldn't save". `onRetry` adds a Retry action only to a
+// network failure, a 5xx, a 408 or a 429. A failure that `isStale` marks as replaced shows nothing.
 const toastError =
-    (sessionVersion: number) =>
+    (sessionVersion: number, retry: FailureRetry = {}) =>
     (error: unknown): Promise<never> => {
-        if (isAuthSessionCurrent(sessionVersion)) {
+        if (isAuthSessionCurrent(sessionVersion) && !retry.isStale?.()) {
+            const failure = isRetryable(error)
+                ? { onRetry: retry.onRetry, toastId: retry.toastId }
+                : { toastId: retry.toastId };
+
             if (error instanceof UserWriteRefusedError) {
                 toastWriteRefusal(error.reason);
+            } else if (error instanceof ApiError) {
+                toastFailure(normalizeApiError(error).message, failure);
             } else {
-                toast.error(
-                    error instanceof ApiError
-                        ? normalizeApiError(error).message
-                        : i18n.t('toasts:common.requestFailed'),
+                toastFailure(
+                    i18n.t(
+                        retry.onRetry ? 'toasts:common.saveFailed' : 'toasts:common.requestFailed',
+                    ),
+                    failure,
                 );
             }
         }
         return Promise.reject(error);
     };
 
+interface UpdateSelfOptions {
+    /**
+     * Adds Retry to the failure toast of a network failure, a 5xx, a 408 or a 429 (not to another
+     * 4xx, an offline or a session refusal).
+     */
+    onRetry?: () => void;
+    /** A fixed id for the failure toast (see `FailureRetry.toastId`). */
+    toastId?: ToastId;
+    /** Checked when the write fails: true skips the failure toast (see `FailureRetry.isStale`). */
+    isStale?: () => boolean;
+}
+
 /** `updateSelf` never rejects: a failure is a toast and the change is rolled back. */
 export const useUpdateSelf = () => {
     const isEnabled = useIsUserWriteEnabled();
     const { mutateAsync, isPending } = useMutation(updateSelfMutationOptions());
     const updateSelf = useCallback(
-        (changes: UpdateSelfParams): Promise<void> => {
+        (changes: UpdateSelfParams, options?: UpdateSelfOptions): Promise<void> => {
             const sessionVersion = getAuthSessionVersion();
             const write =
                 refusalBeforeMutate(isEnabled) ??
-                mutateAsync({ changes, sessionVersion }).catch(toastError(sessionVersion));
+                mutateAsync({ changes, sessionVersion }).catch(toastError(sessionVersion, options));
 
             return write.then(
                 () => undefined,

@@ -8,7 +8,9 @@
     "requestFailed": "Something went wrong. Please try again.",
     "copyLinkAction": "Copy link",
     "region": "Notifications",
-    "undo": "Undo"
+    "undo": "Undo",
+    "saveFailed": "Couldn’t save. Check your connection.",
+    "retry": "Retry"
   },
   "group": {
     "inviteJoinWarning": "Please sign in before joining the group.",

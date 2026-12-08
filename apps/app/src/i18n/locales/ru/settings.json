@@ -1,13 +1,13 @@
 {
     "title": "Настройки",
     "account": {
-        "title": "Информация профиля",
+        "title": "Профиль",
         "description": "Личная информация и настройки профиля.",
         "displayNamePlaceholder": "Ваше имя или ник",
-        "displayNameDescription": "Видно другим пользователям",
-        "displayNameRequired": "Укажите отображаемое имя.",
+        "displayNameDescription": "Это имя видят участники групп",
+        "displayNameRequired": "Введите имя.",
         "genderTitle": "Пол",
-        "genderDescription": "Выберите ваш пол",
+        "genderDescription": "Пол нужен только для форм слов: «добавил» или «добавила».",
         "sexOptions": {
             "male": "Мужской",
             "female": "Женский"

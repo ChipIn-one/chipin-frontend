@@ -25,7 +25,7 @@ vi.mock('helpers/pwa', () => ({
 }));
 
 const SECTION_TITLES = [
-    'Profile info',
+    'Profile',
     'Regional Preferences',
     'Expense Preferences',
     'App Settings',
