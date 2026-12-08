@@ -1,6 +1,7 @@
 import {
     type FocusEvent,
     type KeyboardEvent,
+    type ReactNode,
     useEffect,
     useId,
     useMemo,
@@ -26,6 +27,7 @@ import { legacyRatesFromDecimals } from 'entities/balance';
 import { EMPTY_CURRENCY_RATES, useCurrencyRatesQuery } from 'entities/currency-rates';
 import type { Group } from 'entities/groups';
 import { userCurrency } from 'entities/users';
+import { cx } from 'helpers/cx';
 import { getUnixTimestampInSec } from 'helpers/time';
 import { useIsDesktop } from 'hooks/common';
 import { useGroupsList } from 'hooks/useGroupsList';
@@ -35,14 +37,19 @@ import { selectGroupsCardsView } from 'store/groupsSelectors';
 import { Button, IconButton } from 'basics/buttons';
 import { SearchField } from 'basics/field';
 import { FilterChip, FilterChipGroup } from 'basics/filter-chip';
+import { List } from 'basics/list';
 import { EmptyStatePreset } from 'components/empty-state-preset';
 import { OnlineOnly } from 'components/online-only';
 
-import { GroupCard } from './group-card';
+import { GroupCard, GroupNetRow } from './group-card';
 import { CreateUpdateGroupModal } from './modals';
 import { GroupsCardsSkeleton } from './skeletons';
 
 import styles from './GroupsCards.module.css';
+
+/** In the pane card the empty line keeps the card's inset; elsewhere it stands as it is. */
+const EmptyStateSlot = ({ isPane, children }: { isPane: boolean; children: ReactNode }) =>
+    isPane ? <div className={styles.paneBody}>{children}</div> : children;
 
 /** The groups the Home supporting pane shows before `All groups` expands the list (#1235). */
 const PANE_COLLAPSED_COUNT = 6;
@@ -177,8 +184,14 @@ const GroupsCards = ({ groups, label, selectedGroupId, variant = 'list' }: Props
     );
 
     const content = (
-        <Flex direction="column" gap="3">
-            <Flex align="center" justify="between" gap="2" minWidth="0" className={styles.header}>
+        <Flex direction="column" gap={isPane ? '0' : '3'}>
+            <Flex
+                align="center"
+                justify="between"
+                gap="2"
+                minWidth="0"
+                className={cx(styles.header, isPane && styles.paneHead)}
+            >
                 <Flex align="center" flexGrow="1" minWidth="0">
                     {isSearchOpen ? (
                         <Box
@@ -281,36 +294,35 @@ const GroupsCards = ({ groups, label, selectedGroupId, variant = 'list' }: Props
             )}
 
             {showEmptyState && (
-                <EmptyStatePreset
-                    name="noMatchingGroups"
-                    match={
-                        hasSearchQuery
-                            ? 'search'
-                            : activeFilter === GROUP_DEBT_FILTERS.ALL
-                              ? 'none'
-                              : 'filter'
-                    }
-                    action={
-                        canShowAll ? (
-                            <Button variant="tertiary" size="sm" onClick={onShowAll}>
-                                {t('activity:showAllAction')}
-                            </Button>
-                        ) : undefined
-                    }
-                />
+                <EmptyStateSlot isPane={isPane}>
+                    <EmptyStatePreset
+                        name="noMatchingGroups"
+                        match={
+                            hasSearchQuery
+                                ? 'search'
+                                : activeFilter === GROUP_DEBT_FILTERS.ALL
+                                  ? 'none'
+                                  : 'filter'
+                        }
+                        action={
+                            canShowAll ? (
+                                <Button variant="tertiary" size="sm" onClick={onShowAll}>
+                                    {t('activity:showAllAction')}
+                                </Button>
+                            ) : undefined
+                        }
+                    />
+                </EmptyStateSlot>
             )}
 
             {isPane
                 ? listedGroups.length > 0 && (
-                      <Flex id={paneListId} direction="column" gap="3">
+                      // Plain rows in the one pane card (#1235, DSH-031).
+                      <List id={paneListId} dividerInset="leading" className={styles.paneList}>
                           {listedGroups.map(model => (
-                              <GroupCard
-                                  key={model.group.id}
-                                  model={model}
-                                  isSelected={model.group.id === selectedGroupId}
-                              />
+                              <GroupNetRow key={model.group.id} model={model} />
                           ))}
-                      </Flex>
+                      </List>
                   )
                 : listedGroups.map(model => (
                       <GroupCard
@@ -322,7 +334,7 @@ const GroupsCards = ({ groups, label, selectedGroupId, variant = 'list' }: Props
 
             {isPaneCapped && (
                 // `All groups (N)` expands the list in place; `Show fewer` collapses it (#1235).
-                <Flex>
+                <div className={styles.paneFoot}>
                     <Button
                         variant="tertiary"
                         size="sm"
@@ -335,7 +347,7 @@ const GroupsCards = ({ groups, label, selectedGroupId, variant = 'list' }: Props
                             ? t('pane.showFewer')
                             : t('pane.allGroups', { total: paneGroups.length })}
                     </Button>
-                </Flex>
+                </div>
             )}
 
             {showSettledSection && (
@@ -394,7 +406,13 @@ const GroupsCards = ({ groups, label, selectedGroupId, variant = 'list' }: Props
 
     // The pane variant is a named section of the Home supporting pane (#1235); the name stays
     // while the open search replaces the heading.
-    return isPane ? <section aria-label={label}>{content}</section> : content;
+    return isPane ? (
+        <section aria-label={label} className={styles.paneCard}>
+            {content}
+        </section>
+    ) : (
+        content
+    );
 };
 
 export { GroupsCards };

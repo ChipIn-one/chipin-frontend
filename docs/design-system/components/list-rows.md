@@ -11,13 +11,13 @@ colour appears only on the viewer's own debt, always with its words.
 
 ## When to use
 
-| Recipe          | Leading              | Title          | Trailing                                                           | Used by                                                       |
-| --------------- | -------------------- | -------------- | ------------------------------------------------------------------ | ------------------------------------------------------------- |
-| `GroupRow`      | group `Avatar` 40    | group name     | the viewer's balance with words, or `trailing`                     | not yet (dashboard `GroupCard` moves in a later screen Issue) |
-| `MemberRow`     | `Avatar` 40          | display name   | the viewer's balance, or `trailing` (a button); neutral Owner, You | group members, balances and settings tabs                     |
-| `FriendRow`     | `Avatar` 40          | display name   | the viewer's balance with words, then `actions`                    | friends page (per currency, settled up)                       |
-| `ExpenseRow`    | category tile 40     | expense title  | the viewer's share ("You lent", "You borrowed"), or the total      | not yet (the group feed moves in a later screen Issue)        |
-| `SettlementRow` | neutral swap tile 40 | "You paid Sam" | the amount in text colours with the word "payment"                 | not yet (activity)                                            |
+| Recipe          | Leading              | Title          | Trailing                                                           | Used by                                                |
+| --------------- | -------------------- | -------------- | ------------------------------------------------------------------ | ------------------------------------------------------ |
+| `GroupRow`      | group `Avatar` 40    | group name     | the viewer's balance with words, `amount`, or `trailing`           | Home supporting pane from 1280 (`GroupNetRow`, #1235)  |
+| `MemberRow`     | `Avatar` 40          | display name   | the viewer's balance, or `trailing` (a button); neutral Owner, You | group members, balances and settings tabs              |
+| `FriendRow`     | `Avatar` 40          | display name   | the viewer's balance with words, then `actions`                    | friends page (per currency, settled up)                |
+| `ExpenseRow`    | category tile 40     | expense title  | the viewer's share ("You lent", "You borrowed"), or the total      | not yet (the group feed moves in a later screen Issue) |
+| `SettlementRow` | neutral swap tile 40 | "You paid Sam" | the amount in text colours with the word "payment"                 | not yet (activity)                                     |
 
 Use them inside a `List dividerInset="leading"`. A debt between two other people, or a payment,
 is shown in text colours (`RowAmount tone="neutral"`).
@@ -31,7 +31,9 @@ control never sits inside a link or a button, so the types make a row with contr
 `onClick` (`RecipeTargetOrControls`).
 
 - `GroupRow`: `group` (`name`, `coverUrl`), `description`, `balance` (`{ amount, currency }`,
-  the viewer's net), `trailing`, `isSelected`.
+  the viewer's net), `amount` (a ready, non-interactive trailing amount in place of `balance`
+  that keeps `to`; the Home pane's `GroupNetRow` passes the DSH-001 group net), `trailing`,
+  `isSelected`.
 - `MemberRow`: `user` (`displayName`, `picture`), `isOwner`, `isCurrentUser`, `description`,
   `balance`, `trailing`.
 - `FriendRow`: `user`, `description`, `balance`, `actions`.

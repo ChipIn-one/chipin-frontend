@@ -52,6 +52,12 @@ vi.mock('./group-card', () => ({
             {model.group.name}
         </div>
     ),
+    // The pane rows (#1235); their content has its own tests (GroupNetRow.test).
+    GroupNetRow: ({ model }: { model: { group: Group } }) => (
+        <a href={`/group/${model.group.id}`} data-testid="group-row" data-group-id={model.group.id}>
+            {model.group.name}
+        </a>
+    ),
 }));
 
 // The trigger as the real modal's: its child gets the click that opens a dialog named by type.
@@ -873,7 +879,7 @@ const paneGroups = (count: number) =>
     );
 
 const listedIds = () =>
-    screen.getAllByTestId('group-card').map(card => card.getAttribute('data-group-id'));
+    screen.getAllByTestId('group-row').map(row => row.getAttribute('data-group-id'));
 
 test('DSH-031 the pane section has the title-2 heading, search and Create, and no debt filters', () => {
     stubDesktop(true);
@@ -889,6 +895,12 @@ test('DSH-031 the pane section has the title-2 heading, search and Create, and n
     expect(create.querySelector('.lucide-plus')).not.toBeNull();
     expect(screen.queryByRole('group', { name: 'groups.filtersLabel' })).toBeNull();
     expect(screen.queryByText('groups.settledAutoHide')).toBeNull();
+    // DSH-031: plain rows in the one section card, no stacked group cards.
+    const rows = within(section).getAllByTestId('group-row');
+
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map(row => row.parentElement)).size).toBe(1);
+    expect(screen.queryAllByTestId('group-card')).toHaveLength(0);
 });
 
 test('DSH-031 the pane shows six groups in the source order, settled included, and expands in place', () => {
@@ -961,7 +973,7 @@ test('DSH-031 DSH-006 Show all after a pane search with no match returns focus t
         .click(screen.getByRole('button', { name: 'groups.searchLabel' }))
         .then(() => user.type(screen.getByRole('textbox', { name: 'groups.searchLabel' }), 'zzz'))
         .then(() => {
-            expect(screen.queryAllByTestId('group-card')).toHaveLength(0);
+            expect(screen.queryAllByTestId('group-row')).toHaveLength(0);
             return user.click(screen.getByRole('button', { name: 'activity:showAllAction' }));
         })
         .then(() => {

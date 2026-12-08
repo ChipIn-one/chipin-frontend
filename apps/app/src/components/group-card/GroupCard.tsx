@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next';
 
 import { GROUP_NET_CONVERSION_STATES } from 'constants/groups';
 import { ROUTES } from 'constants/routes';
-import { getBalanceDirection } from 'helpers/currencies';
 import { cx } from 'helpers/cx';
 import type { GroupCardViewModel } from 'store/groupsSelectors';
 import { useUiPrefsStore } from 'store/ui-prefs';
@@ -14,6 +13,8 @@ import { Avatar } from 'basics/avatar';
 import { Badge } from 'basics/badges';
 import { Card } from 'basics/card';
 import { Amount } from 'basics/numbers';
+
+import { getGroupNetView } from './groupNet';
 
 import styles from './GroupCard.module.css';
 
@@ -30,35 +31,19 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
 
     // #437: the net takes the same debt tokens as the dashboard summary (one red, one green, a
     // neutral zero) and shows its direction words under it, not only to a screen reader.
-    const amountTone = model.netAmount === null ? 'settled' : getBalanceDirection(model.netAmount);
-    const directionAmount =
-        model.netAmount ?? (model.activeCurrencyCount === 1 ? model.sourceCurrencyBalance : null);
-    const directionKind =
-        directionAmount === null ? 'settled' : getBalanceDirection(directionAmount);
-    const direction = !model.isSettled && directionKind !== 'settled' ? directionKind : null;
-
-    let secondaryBadge = null;
-
-    if (
-        !model.isSettled &&
-        model.activeCurrencyCount === 1 &&
-        model.sourceCurrencyBalance &&
-        model.sourceCurrencyBalance.currency !== model.netCurrency
-    ) {
-        secondaryBadge = (
+    const { tone: amountTone, direction, secondary } = getGroupNetView(model);
+    const secondaryBadge =
+        secondary === null ? null : secondary.kind === 'source' ? (
             <Badge>
                 <Amount
-                    money={model.sourceCurrencyBalance}
-                    tokenCode={model.sourceCurrencyBalance.currency}
+                    money={secondary.money}
+                    tokenCode={secondary.money.currency}
                     type="summary"
                 />
             </Badge>
+        ) : (
+            <Badge>{t('groupsCard.currencies', { count: secondary.count })}</Badge>
         );
-    } else if (!model.isSettled && model.activeCurrencyCount > 1) {
-        secondaryBadge = (
-            <Badge>{t('groupsCard.currencies', { count: model.activeCurrencyCount })}</Badge>
-        );
-    }
 
     return (
         <Card
