@@ -214,6 +214,49 @@ test('USR-082 a newer gender choice dismisses the failure toast and a stale Retr
     expect(toast.error).toHaveBeenCalledTimes(1);
 });
 
+test('USR-082 a save replaced while in flight shows no dead Retry when it fails after the newer tap', async () => {
+    const interaction = userEvent.setup();
+    const bodies: unknown[] = [];
+    let releaseFirst: () => void = () => undefined;
+    const firstHeld = new Promise<void>(resolve => {
+        releaseFirst = resolve;
+    });
+
+    server.use(
+        http.patch('*/users/self', async ({ request }) => {
+            bodies.push(await request.json());
+            if (bodies.length === 1) {
+                // A (Female) is held until after the second tap, then fails.
+                await firstHeld;
+                return HttpResponse.error();
+            }
+            return HttpResponse.json({
+                ...client.getQueryData<SelfUser>(usersKeys.self()),
+                isPremium: false,
+            });
+        }),
+    );
+
+    render(<AccountSection isLoading={false} />);
+
+    await interaction.click(screen.getByRole('radio', { name: 'Female' }));
+    await waitFor(() => {
+        expect(bodies).toEqual([{ settings: { sex: 'female' } }]);
+    });
+    // B (Male) is queued behind A: there is no toast yet for it to dismiss.
+    await interaction.click(screen.getByRole('radio', { name: 'Male' }));
+    releaseFirst();
+
+    await waitFor(() => {
+        expect(bodies).toEqual([{ settings: { sex: 'female' } }, { settings: { sex: 'male' } }]);
+        expect(selfInCache()?.settings.sex).toBe('male');
+        expect(screen.getByRole('radio', { name: 'Male' }).getAttribute('aria-checked')).toBe(
+            'true',
+        );
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+});
+
 test('USR-081 while loading the gender control shows no selected value', () => {
     render(<AccountSection isLoading />);
 

@@ -73,12 +73,12 @@
 }
 
 /*
- * The DS `fill` control (#969) can shrink below its labels: it takes the rest of the row from a
- * 200 basis and, once wrapped under the label at large text sizes, the whole row (no overflow at
- * 320). Doubled class (0,2,0) beats the Radix root rules (0,1,0).
+ * The DS `fill` control (#969) can shrink below its labels: 200 wide as on the board, narrower
+ * when the row is short, and wrapped under the label at large text sizes (no overflow at 320).
+ * Doubled class (0,2,0) beats the Radix root rules (0,1,0).
  */
 .genderControl.genderControl {
-    flex: 1 1 200px;
+    flex: 0 1 200px;
 }
 
 .hint {

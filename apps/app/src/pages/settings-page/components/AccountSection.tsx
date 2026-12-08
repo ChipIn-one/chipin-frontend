@@ -105,6 +105,7 @@ const AccountSection = ({ isLoading }: Props) => {
 
     // Optimistic: a failed save rolls the control back and its toast offers Retry. Every new save
     // dismisses the previous failure toast, and a Retry left over from an older choice does nothing.
+    // A save replaced by a newer choice while queued or in flight shows no toast when it fails.
     const saveSex = (value: Sex) => {
         toast.dismiss(SEX_SAVE_TOAST_ID);
         latestSexChoice.current = value;
@@ -112,6 +113,7 @@ const AccountSection = ({ isLoading }: Props) => {
             { settings: { sex: value } },
             {
                 toastId: SEX_SAVE_TOAST_ID,
+                isStale: () => latestSexChoice.current !== value,
                 onRetry: () => {
                     if (latestSexChoice.current === value) {
                         saveSex(value);

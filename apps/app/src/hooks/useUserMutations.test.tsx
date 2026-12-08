@@ -189,27 +189,47 @@ test('USR-082 a 4xx with onRetry keeps the backend message without Retry, on the
     expect(toast.error).toHaveBeenCalledWith('toasts:common.requestFailed', { id: 'sex-save' });
 });
 
-test('USR-082 a 5xx with onRetry offers Retry on the given toast id', async () => {
+test.each([503, 408, 429])(
+    'USR-082 a %i with onRetry offers Retry on the given toast id',
+    async status => {
+        signInWithCachedSelf();
+        server.use(
+            http.patch('*/users/self', () =>
+                HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status }),
+            ),
+        );
+        const onRetry = vi.fn();
+        const { result } = renderHook(() => useUpdateSelf());
+
+        await act(() =>
+            result.current.updateSelf(
+                { settings: { sex: 'female' } },
+                { onRetry, toastId: 'sex-save' },
+            ),
+        );
+
+        expect(toast.error).toHaveBeenCalledWith('toasts:common.requestFailed', {
+            id: 'sex-save',
+            action: { label: 'toasts:common.retry', onClick: onRetry },
+        });
+    },
+);
+
+test('USR-082 a failure that isStale marks as replaced shows no toast and still rolls back', async () => {
     signInWithCachedSelf();
-    server.use(
-        http.patch('*/users/self', () =>
-            HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status: 503 }),
-        ),
-    );
+    server.use(http.patch('*/users/self', () => HttpResponse.error()));
     const onRetry = vi.fn();
     const { result } = renderHook(() => useUpdateSelf());
 
     await act(() =>
         result.current.updateSelf(
             { settings: { sex: 'female' } },
-            { onRetry, toastId: 'sex-save' },
+            { onRetry, toastId: 'sex-save', isStale: () => true },
         ),
     );
 
-    expect(toast.error).toHaveBeenCalledWith('toasts:common.requestFailed', {
-        id: 'sex-save',
-        action: { label: 'toasts:common.retry', onClick: onRetry },
-    });
+    expect(selfInCache()?.settings.sex).toBe('male');
+    expect(toast.error).not.toHaveBeenCalled();
 });
 
 test('a failed update rolls the change back, marks the user stale and shows the error', async () => {
