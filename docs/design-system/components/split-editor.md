@@ -96,7 +96,8 @@ and dark come from the roles only.
 - The method is a `SegmentedControl` (`fill`) with `role="radiogroup"`, named by `methodLabel`;
   its segments are radios with `aria-checked` (arrows move, Enter or Space picks).
 - The people list is a `group` named by its visible title, the count included.
-- A row without a field is a `label`: a tap anywhere toggles its checkbox. Beside a field the
+- The row is always a `div`, so the checkbox never remounts on toggle. Without a field, the part
+  of the row after the tick is a `label` stretched over the row: a tap anywhere toggles the checkbox. Beside a field the
   checkbox keeps its own 44 x 44 hit area at the row start. Rows are at least 48 high, fields 44.
 - The checkbox is named by its own sentence ("Include Alex in split"), the field by a hidden label
   ("Alex amount"); the bar is named (`label`) and described by the caption.

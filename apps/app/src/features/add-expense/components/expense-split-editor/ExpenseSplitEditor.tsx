@@ -1,4 +1,15 @@
-import { Fragment, memo, type MouseEvent, type ReactNode, useMemo, useState } from 'react';
+import {
+    Fragment,
+    memo,
+    type MouseEvent,
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -43,6 +54,8 @@ const METHOD_HELP_KEYS = {
 } as const satisfies Record<ExpenseSplitMode, string>;
 
 const REQUIRED_PERCENT = 100;
+/** The pause between clearing the live region and the next message (ms). */
+const ANNOUNCE_DELAY = 50;
 const FULL_PROGRESS = 100;
 /** The exact ledger amounts, as the Amounts blocker message (`ExpenseSubmitFeedbackMessage`). */
 const EXACT_PRECISION = LEDGER_SCALE;
@@ -301,8 +314,9 @@ const ExpenseSplitSelectionAction = ({ onAnnounce }: ExpenseSplitSelectionAction
         }
 
         // Everyone in: the action goes away, so the focus moves to the first tick (not a field).
+        // The rows render first (flushSync), so the focus lands on the tick that stays.
         const people = event.currentTarget.closest('[data-split-people]');
-        setAllParticipantsIncluded(true);
+        flushSync(() => setAllParticipantsIncluded(true));
         people?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
         onAnnounce(t('expenses.modal.split.allSelected'));
     };
@@ -324,6 +338,16 @@ const ExpenseSplitSelectionAction = ({ onAnnounce }: ExpenseSplitSelectionAction
 const ExpenseSplitEditor = () => {
     const { t } = useTranslation('group');
     const [announcement, setAnnouncement] = useState('');
+    const announceTimer = useRef<number | undefined>(undefined);
+    // A live region speaks only a change: clear it, then set the message on the next tick, so the
+    // same message ("Selection cleared" twice) is announced again.
+    const announce = useCallback((message: string) => {
+        window.clearTimeout(announceTimer.current);
+        setAnnouncement('');
+        announceTimer.current = window.setTimeout(() => setAnnouncement(message), ANNOUNCE_DELAY);
+    }, []);
+
+    useEffect(() => () => window.clearTimeout(announceTimer.current), []);
     const { participantIds, includedCount, splitMode, setSplitMode } = useExpenseModalStore(
         useShallow(state => ({
             participantIds: selectUserIds(state),
@@ -352,7 +376,7 @@ const ExpenseSplitEditor = () => {
                 included: includedCount,
                 total: participantIds.length,
             })}
-            participantsAction={<ExpenseSplitSelectionAction onAnnounce={setAnnouncement} />}
+            participantsAction={<ExpenseSplitSelectionAction onAnnounce={announce} />}
             participantsAnnouncement={announcement}
         >
             {participantIds.map(participantId => (

@@ -302,8 +302,8 @@
                 "selectionCleared": "Отметки сняты",
                 "allSelected": "Участвуют все",
                 "notInSplit": "Не участвует",
-                "paid": "платил(а)",
-                "currentUserPaid": "Вы · платили",
+                "paid": "заплатил(а)",
+                "currentUserPaid": "Вы · заплатили",
                 "metaSeparator": " · ",
                 "totalAssigned": "Распределено",
                 "progress": {

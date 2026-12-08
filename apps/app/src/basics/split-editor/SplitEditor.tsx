@@ -140,7 +140,8 @@ interface SplitEditorRowProps {
  * One person of the split: the tick (44 hit area) at the start, the 32 avatar, the name (two
  * lines, then an ellipsis) with its secondary line, and the money column at a fixed width, so the
  * values line up and a long name never runs under them. Without a field the whole row is the
- * checkbox's tap target. A person left out has a grey name and "Not in split" in the money column.
+ * checkbox's tap target (a `label` after the tick, stretched over the row). A person left out has
+ * a grey name and "Not in split" in the money column.
  */
 const SplitEditorRow = ({
     avatar,
@@ -151,6 +152,7 @@ const SplitEditorRow = ({
     include,
     excludedLabel,
 }: SplitEditorRowProps) => {
+    const checkboxId = useId();
     const isExcluded = include !== undefined && !include.checked;
     const hasField = field !== undefined && !isExcluded;
     let money: ReactNode = share;
@@ -175,18 +177,11 @@ const SplitEditorRow = ({
         );
     }
 
-    const content = (
+    // The row is the same element whether the person is in or out: swapping a `label` for a
+    // `div` would remount the checkbox and drop its focus on a toggle (EXP-079).
+    const isRowLabel = include !== undefined && !hasField;
+    const body = (
         <>
-            <span className={styles.tick}>
-                {include ? (
-                    <RowCheckbox
-                        className={styles.include}
-                        checked={include.checked}
-                        onCheckedChange={include.onCheckedChange}
-                        aria-label={include.label}
-                    />
-                ) : null}
-            </span>
             <span className={styles.avatar}>{avatar}</span>
             <span className={styles.main}>
                 <span className={styles.name}>{name}</span>
@@ -204,13 +199,35 @@ const SplitEditorRow = ({
             </span>
         </>
     );
-    const rowClassName = cx(styles.row, isExcluded && styles.rowExcluded);
 
-    // A row without a field is a label: a tap anywhere toggles the checkbox.
-    return include && !hasField ? (
-        <label className={cx(rowClassName, styles.interactive)}>{content}</label>
-    ) : (
-        <div className={rowClassName}>{content}</div>
+    return (
+        <div
+            className={cx(
+                styles.row,
+                isExcluded && styles.rowExcluded,
+                isRowLabel && styles.interactive,
+            )}
+        >
+            <span className={styles.tick}>
+                {include ? (
+                    <RowCheckbox
+                        id={checkboxId}
+                        className={styles.include}
+                        checked={include.checked}
+                        onCheckedChange={include.onCheckedChange}
+                        aria-label={include.label}
+                    />
+                ) : null}
+            </span>
+            {/* Without a field the rest of the row labels the tick: a tap anywhere toggles it. */}
+            {isRowLabel ? (
+                <label htmlFor={checkboxId} className={cx(styles.body, styles.bodyLabel)}>
+                    {body}
+                </label>
+            ) : (
+                <span className={styles.body}>{body}</span>
+            )}
+        </div>
     );
 };
 

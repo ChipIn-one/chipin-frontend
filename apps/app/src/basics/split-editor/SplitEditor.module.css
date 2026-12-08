@@ -68,6 +68,29 @@
     border-radius: var(--cp-radius-card);
 }
 
+/*
+ * Everything after the tick: the same element in and out of the split, so the row never remounts
+ * and a toggled checkbox keeps its focus. Its children sit in the row's columns.
+ */
+.body {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+/* As the checkbox's label it covers the whole row (tick column and inset included). */
+.bodyLabel {
+    cursor: pointer;
+}
+
+.bodyLabel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+
 /* The tick column keeps its 44 width with or without a checkbox, so the columns line up. */
 .tick {
     display: inline-flex;
@@ -82,6 +105,8 @@
 .include {
     justify-content: center;
     width: var(--cp-touch-target);
+    position: relative;
+    z-index: 1;
     height: var(--cp-touch-target);
     cursor: pointer;
 }

@@ -69,11 +69,14 @@ test('EXP-079 a row without a field is the label of its include checkbox, the ti
     );
 
     const checkbox = screen.getByRole('checkbox', { name: 'Include Sam in split' });
-    const row = checkbox.closest('label');
+    const row = checkbox.closest(`.${styles.row}`);
+    const label = row?.querySelector('label');
 
-    // Columns: tick, avatar, name, money.
+    // Columns: tick, then the label of the checkbox with the avatar, the name and the money.
     expect(row?.firstElementChild?.contains(checkbox)).toBe(true);
-    expect(row?.lastElementChild?.textContent).toBe('30.00 USD');
+    expect(row?.lastElementChild).toBe(label);
+    expect(label?.htmlFor).toBe(checkbox.id);
+    expect(label?.lastElementChild?.textContent).toBe('30.00 USD');
     expect(checkbox.parentElement?.classList).toContain(styles.include);
     await user.click(screen.getByText('Sam'));
     expect(onCheckedChange).toHaveBeenCalledWith(false);

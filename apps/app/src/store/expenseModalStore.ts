@@ -556,6 +556,8 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             percentShares: getPercentShares(state, state.includedParticipantIds, splitMode),
         }));
     },
+    // Kept for tests and compat: the UI calls `setAllParticipantsIncluded` (Select all, Clear
+    // selection, #469).
     toggleAllParticipants: () => {
         get().setAllParticipantsIncluded(!selectAllUsersSelected(get()));
     },

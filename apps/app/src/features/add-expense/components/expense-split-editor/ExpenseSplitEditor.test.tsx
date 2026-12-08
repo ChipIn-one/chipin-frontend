@@ -112,7 +112,7 @@ const row = (name: string) => {
     const list = peopleList();
     // The name comes first; the viewer's secondary line may also say "You".
     const [title] = within(list).getAllByText(name, { selector: 'span' });
-    const element = title?.closest('label, div[class*="row"]');
+    const element = title?.closest('div[class*="row"]');
 
     if (!(element instanceof HTMLElement)) {
         throw new Error(`Row of ${name} not found`);
@@ -448,7 +448,9 @@ test('EXP-079 a partial selection offers Clear selection, which leaves everyone 
     expect(state.includedParticipantIds[currentUser.id]).toBe(false);
     expect(state.includedParticipantIds[friend.id]).toBe(false);
     expect(screen.getByRole('group', { name: peopleTitle(0, 2) })).toBeTruthy();
-    expect(screen.getByText(split('selectionCleared')).getAttribute('aria-live')).toBe('polite');
+    expect((await screen.findByText(split('selectionCleared'))).getAttribute('aria-live')).toBe(
+        'polite',
+    );
     // The same button turns into Select all and keeps the focus.
     const selectAll = screen.getByRole('button', { name: split('selectAll') });
     expect(document.activeElement).toBe(selectAll);
@@ -496,7 +498,7 @@ test('EXP-003 a payer left out of the split is still marked as the payer', async
     expect(row(currentUser.displayName).textContent).toContain('30 USD');
 });
 
-test('EXP-079 a long name on a narrow screen stays whole beside its own money column', () => {
+test('EXP-079 a long name stays whole in a clamped title beside its own money column', () => {
     const longName = 'Konstantin Aleksandrovich Vinogradov-Belozersky-Alexandrovsky';
     const store = useExpenseModalStore.getState();
     store.initialize({
@@ -511,7 +513,6 @@ test('EXP-079 a long name on a narrow screen stays whole beside its own money co
     });
     store.setAmount('120');
     store.setSplitMode(EXPENSE_SPLIT_MODES.SHARES);
-    window.innerWidth = 320;
     renderSplitEditor();
 
     const name = within(peopleList()).getByText(longName);
@@ -523,6 +524,7 @@ test('EXP-079 a long name on a narrow screen stays whole beside its own money co
     // The whole name is in the row (CSS clamps it to two lines); the money column is its own cell
     // after the name, so the field never sits under it.
     expect(name.textContent).toBe(longName);
+    expect(name.className).toMatch(/name/);
     expect(name.parentElement?.nextElementSibling?.contains(field)).toBe(true);
     // In Shares the computed amount sits under the name.
     expect(name.nextElementSibling?.textContent).toContain('60 USD');
@@ -681,3 +683,74 @@ test.each([
         ).toBe(expected);
     },
 );
+
+const includeBox = (name: string) =>
+    screen.getByRole<HTMLInputElement>('checkbox', {
+        name: split('includeParticipant', { name }),
+    });
+
+test.each([EXPENSE_SPLIT_MODES.AMOUNTS, EXPENSE_SPLIT_MODES.SHARES])(
+    'EXP-079 in %s a toggled checkbox keeps the focus, out and back in',
+    async splitMode => {
+        const user = userEvent.setup();
+        initializeGroupExpense('30', splitMode);
+        renderSplitEditor();
+
+        const include = includeBox(friend.displayName);
+
+        // Out: the field gives way to "Not in split", the row stays the same element.
+        await user.click(include);
+        expect(include.checked).toBe(false);
+        expect(include.isConnected).toBe(true);
+        expect(document.activeElement).toBe(include);
+        expect(row(friend.displayName).textContent).toContain(split('notInSplit'));
+
+        // Back in by keyboard: the field comes back, the focus stays on the tick.
+        await user.keyboard(' ');
+        expect(include.checked).toBe(true);
+        expect(document.activeElement).toBe(include);
+        expect(within(row(friend.displayName)).getByRole('textbox')).toBeTruthy();
+    },
+);
+
+test('EXP-079 in Amounts a tap on a left-out row puts the person back, the row label is the tick', async () => {
+    const user = userEvent.setup();
+    initializeGroupExpense('30', EXPENSE_SPLIT_MODES.AMOUNTS);
+    renderSplitEditor();
+
+    await user.click(includeBox(friend.displayName));
+    await user.click(within(row(friend.displayName)).getByText(friend.displayName));
+
+    expect(useExpenseModalStore.getState().includedParticipantIds[friend.id]).toBe(true);
+    expect(includeBox(friend.displayName).checked).toBe(true);
+});
+
+test('EXP-079 Select all in Amounts moves the focus to the first tick', async () => {
+    const user = userEvent.setup();
+    initializeGroupExpense('30', EXPENSE_SPLIT_MODES.AMOUNTS);
+    renderSplitEditor();
+
+    await user.click(includeBox(friend.displayName));
+    await user.click(screen.getByRole('button', { name: split('clearSelection') }));
+    await user.click(screen.getByRole('button', { name: split('selectAll') }));
+
+    expect(screen.queryByRole('button', { name: split('selectAll') })).toBeNull();
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(document.activeElement).toBe(includeBox(currentUser.displayName));
+});
+
+test('EXP-079 the same announcement twice is spoken again: the live region clears first', async () => {
+    const user = userEvent.setup();
+    initializeGroupExpense();
+    renderSplitEditor();
+
+    await user.click(includeBox(friend.displayName));
+    await user.click(screen.getByRole('button', { name: split('clearSelection') }));
+    const region = await screen.findByText(split('selectionCleared'));
+
+    await user.click(includeBox(friend.displayName));
+    await user.click(screen.getByRole('button', { name: split('clearSelection') }));
+    // Cleared at once, then the same message comes back as a new change.
+    expect(region.textContent).toBe('');
+    expect(await screen.findByText(split('selectionCleared'))).toBe(region);
+});

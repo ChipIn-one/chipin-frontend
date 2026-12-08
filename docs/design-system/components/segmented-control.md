@@ -16,7 +16,8 @@ Comp-Inputs board "SegmentedControl"): 40 high, 2-3 options.
 - Four or more options become a radio list ([ListRow](list-row.md) with `RowRadio`). One
   exception: the four short split methods of [SplitEditor](split-editor.md) ("Equally · Amounts ·
   Percent · Shares", owner-approved for #469) are a `fill` segmented control, which fits EN and
-  RU at 320 and keeps the people and the total on one screen.
+  RU at 320 (size-1 font in a four-segment control below 372px) and keeps the people and the total
+  on one screen.
   Group sections (Expenses, Balances, Members) are tabs, never a segmented control.
 - A choice that is a form value with descriptions: a radio list ([ListRow](list-row.md) with
   `RowRadio`). Many options or a long list: [Select](select.md). An actions menu:
@@ -35,8 +36,12 @@ Radix `SegmentedControl.Root` props (`value`, `defaultValue`, `onValueChange`, `
 
 Use `fill` when the control must fit a narrow container or column: it takes the full width, keeps
 equal-width cells (the Radix indicator needs them), uses compact label padding and drops to the
-size-1 font below a 280px wide control, and clips over-long labels with an ellipsis
-(ChipIn-one/chipin-frontend#969). The parent must give it a definite width (a block container):
+size-1 font with the smallest padding when a cell gets under ~93px (below a 280px wide control
+with two or three segments, below 372px with four), and clips over-long labels with an ellipsis
+(ChipIn-one/chipin-frontend#969). The four split methods at 320 (a 288 sheet body, 72px cells)
+take the size-1 font, so "Поровну", "Процент" and "Amounts" fit whole. At 200% text a label may
+still end in an ellipsis; the help line under the control says what the selected method does
+(#469). The parent must give it a definite width (a block container):
 inline-size containment gives it zero intrinsic width in a shrink-to-fit parent.
 
 ## States
