@@ -211,7 +211,7 @@ test('DSH-029 DSH-031 from 1280 px the balance card and the groups are in the su
     const summary = within(pane).getByRole('region', { name: 'dashboard-summary' });
     const groups = within(pane).getByRole('region', { name: 'groups' });
 
-    // The balance card first, then the groups; the title row stays in the content pane.
+    // The balance card first, then the groups; the title row is outside the pane.
     expect(summary.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(groups.dataset.variant).toBe('pane');
     expect(within(pane).queryByRole('heading', { name: 'Home' })).toBeNull();
@@ -288,4 +288,26 @@ test('DSH-031 desktop Home without groups shows the No groups state with Create 
     expect(within(pane).getByText('dashboard:groups.emptyTitle')).toBeTruthy();
     expect(within(pane).getByRole('button', { name: 'common:buttons.createGroup' })).toBeTruthy();
     expect(within(pane).queryByRole('region', { name: 'groups.title' })).toBeNull();
+});
+
+test('DSH-029 on desktop the Home title row comes first, above and outside both panes', () => {
+    layout.isDesktop = true;
+    seedDashboard();
+    renderPage();
+
+    const title = screen.getByRole('heading', { level: 1, name: 'Home' });
+    const pane = screen.getByRole('complementary', { name: 'pane.label' });
+    const feedHeading = screen.getByRole('heading', { level: 2, name: 'pane.recentActivity' });
+    const feed = screen.getByTestId('activity-list');
+    // The content pane: the panes' common parent holds it and the aside.
+    const contentPane = pane.parentElement?.firstElementChild;
+
+    expect(contentPane?.contains(feed)).toBe(true);
+    expect(contentPane?.contains(title)).toBe(false);
+    expect(pane.contains(title)).toBe(false);
+    expect(
+        title.compareDocumentPosition(feedHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(title.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(pane) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

@@ -41,6 +41,11 @@ test('DSH-029 the grid takes its widths from the layout tokens: content 560-640,
     expect(css).toContain('gap: var(--cp-space-6)');
     expect(css).toContain('width: var(--cp-width-narrow)');
     expect(css).toContain('position: sticky');
+    // Pinned below the sticky TopBar, not under it.
+    expect(css).toContain(
+        '--_pane-top: calc(var(--cp-bar-height) + env(safe-area-inset-top) + var(--cp-space-4))',
+    );
+    expect(css).toContain('top: var(--_pane-top)');
     expect(css).toContain('overflow-y: auto');
     expect(css).not.toMatch(/\d+px/);
 });

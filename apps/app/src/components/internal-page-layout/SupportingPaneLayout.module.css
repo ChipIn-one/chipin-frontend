@@ -17,20 +17,24 @@
 }
 
 /*
- * Sticky under the page top, as the app sidebar (basics/sidebar: page padding space-6 + shell
- * padding space-4), and as tall as the window at most: taller content scrolls inside the pane.
- * The space-1 padding, taken back by the margin, keeps the focus rings inside the scroll box.
+ * Sticky below the page's sticky TopBar (basics/top-bar: `--cp-bar-height` plus the top safe
+ * area), space-4 under it, so the bar never covers the pane. At most as tall as the window minus
+ * that top and the bottom page and shell padding (space-6 + space-4, as basics/sidebar): taller
+ * content scrolls inside the pane. The space-1 padding, taken back by the margin, keeps the focus
+ * rings inside the scroll box.
  */
 .pane {
+    --_pane-top: calc(var(--cp-bar-height) + env(safe-area-inset-top) + var(--cp-space-4));
+
     position: sticky;
-    top: calc(var(--cp-space-6) + var(--cp-space-4));
+    top: var(--_pane-top);
     display: flex;
     flex: none;
     flex-direction: column;
     gap: var(--cp-space-5);
     box-sizing: content-box;
     width: var(--cp-width-narrow);
-    max-height: calc(100dvh - 2 * (var(--cp-space-6) + var(--cp-space-4)));
+    max-height: calc(100dvh - var(--_pane-top) - var(--cp-space-6) - var(--cp-space-4));
     margin: calc(-1 * var(--cp-space-1));
     padding: var(--cp-space-1);
     overflow-y: auto;
