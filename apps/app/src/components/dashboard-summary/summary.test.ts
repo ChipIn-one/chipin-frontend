@@ -55,3 +55,27 @@ test('leaves out a currency without a usable rate and an invalid default currenc
         owingTotalInBase: money(0n, 'USD'),
     });
 });
+
+test('DSH-028 flags the sides an exchange rate contributed to (#437)', () => {
+    const rates = ratesOf({ USD: '1', EUR: '0.9', GBP: '0.5' });
+
+    expect(
+        summarizeDashboard([money(20_000n, 'USD'), money(-10_000n, 'USD')], rates, 'USD'),
+    ).toMatchObject({ isNetConverted: false, isOwedConverted: false, isOwingConverted: false });
+    expect(
+        summarizeDashboard([money(20_000n, 'USD'), money(-9_000n, 'EUR')], rates, 'USD'),
+    ).toMatchObject({ isNetConverted: true, isOwedConverted: false, isOwingConverted: true });
+    expect(
+        summarizeDashboard([money(5_000n, 'GBP'), money(-10_000n, 'USD')], rates, 'USD'),
+    ).toMatchObject({ isNetConverted: true, isOwedConverted: true, isOwingConverted: false });
+});
+
+test('DSH-028 a debt without a rate does not mark its side as converted (#437)', () => {
+    expect(
+        summarizeDashboard(
+            [money(20_000n, 'USD'), money(-500n, 'JPY')],
+            ratesOf({ USD: '1' }),
+            'USD',
+        ),
+    ).toMatchObject({ isNetConverted: false, isOwedConverted: false, isOwingConverted: false });
+});

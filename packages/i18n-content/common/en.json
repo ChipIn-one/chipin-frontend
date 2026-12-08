@@ -50,7 +50,8 @@
         "settledUp": "Settled up",
         "owedOverall": "you're owed overall",
         "oweOverall": "you owe overall",
-        "settledOverall": "settled up"
+        "settledOverall": "settled up",
+        "netZeroOverall": "debts cancel out overall"
     },
     "header": {
         "signIn": "Sign in",

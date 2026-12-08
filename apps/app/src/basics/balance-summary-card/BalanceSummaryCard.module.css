@@ -87,6 +87,15 @@
     font-variant-numeric: var(--cp-font-numeric-tabular);
 }
 
+/* #437 `splitTone="debt"`: a non-zero split amount in the same debt token as the hero. */
+.splitAmount.owed {
+    color: var(--cp-debt-owed);
+}
+
+.splitAmount.owe {
+    color: var(--cp-debt-owing);
+}
+
 .lines {
     display: flex;
     flex-direction: column;

@@ -155,6 +155,37 @@ test('without a hero only the split is shown (a dashboard net of zero)', () => {
     expect(screen.getByText('You owe')).toBeTruthy();
 });
 
+test('DSH-028 split amounts stay neutral by default and take the debt tones with splitTone="debt"', () => {
+    const split = { owed: money(710000n), owing: money(0n), currency: 'USD' };
+    const neutral = renderInTheme(<BalanceSummaryCard split={split} />);
+
+    expect(neutral.container.querySelector('[data-split="owed"]')?.getAttribute('data-tone')).toBe(
+        'neutral',
+    );
+    neutral.unmount();
+
+    const { container } = renderInTheme(
+        <BalanceSummaryCard split={{ ...split, owing: money(90500000n) }} splitTone="debt" />,
+    );
+
+    expect(container.querySelector('[data-split="owed"]')?.getAttribute('data-tone')).toBe('owed');
+    expect(container.querySelector('[data-split="owing"]')?.getAttribute('data-tone')).toBe('owe');
+});
+
+test('DSH-028 a zero split amount stays neutral in the debt tone', () => {
+    const { container } = renderInTheme(
+        <BalanceSummaryCard
+            split={{ owed: money(0n), owing: money(200000n), currency: 'USD' }}
+            splitTone="debt"
+        />,
+    );
+
+    expect(container.querySelector('[data-split="owed"]')?.getAttribute('data-tone')).toBe(
+        'neutral',
+    );
+    expect(container.querySelector('[data-split="owing"]')?.getAttribute('data-tone')).toBe('owe');
+});
+
 // #1191: the Money hero and split render the same text as the number path did.
 test.each([
     { units: 123_400n, currency: 'USD', hero: '+12.34 USD' },
@@ -204,3 +235,37 @@ test.each([
         expect(within(splitPart('You owe')).getByText(split)).toBeTruthy();
     },
 );
+
+test('#437 `approx` marks only the flagged amounts with "~"; without it there is no marker', () => {
+    const props = {
+        balance: { amount: money(250000n), currency: 'USD' },
+        split: { owed: money(450000n), owing: money(200000n), currency: 'USD' },
+    };
+    const { container, unmount } = renderInTheme(<BalanceSummaryCard {...props} />);
+
+    // Group and friend screens: unchanged, "+" and no "~".
+    expect(container.querySelector('[data-hero]')?.textContent).toBe('+25 USD');
+    expect(container.textContent).not.toContain('~');
+    unmount();
+
+    const marked = renderInTheme(
+        <BalanceSummaryCard {...props} approx={{ hero: true, owing: true }} />,
+    ).container;
+
+    expect(marked.querySelector('[data-hero]')?.textContent).toBe('~+25 USD');
+    expect(marked.querySelector('[data-split="owed"]')?.textContent).toBe('45 USD');
+    expect(marked.querySelector('[data-split="owing"]')?.textContent).toBe('~20 USD');
+});
+
+test('#437 `hasOwedSign={false}` drops the "+" before an owed hero, keeping "~"', () => {
+    const { container } = renderInTheme(
+        <BalanceSummaryCard
+            balance={{ amount: money(250000n), currency: 'USD' }}
+            approx={{ hero: true }}
+            hasOwedSign={false}
+        />,
+    );
+
+    expect(container.querySelector('[data-hero]')?.textContent).toBe('~25 USD');
+    expect(container.querySelector('[data-hero]')?.getAttribute('data-kind')).toBe('owed');
+});

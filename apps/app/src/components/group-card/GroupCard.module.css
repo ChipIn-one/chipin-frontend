@@ -9,3 +9,38 @@
     outline-color: var(--cp-accent-solid);
     outline-offset: -2px;
 }
+
+/* #437: the net in the dashboard debt tokens (the summary's red, green and neutral), label size. */
+.amount {
+    font: var(--cp-type-label);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    text-align: end;
+}
+
+/* The direction words under the net, visible (not colour alone), in the same debt colour. */
+.direction {
+    font: var(--cp-type-caption);
+    text-align: end;
+    text-transform: lowercase;
+}
+
+.owed {
+    color: var(--cp-debt-owed);
+}
+
+.owe {
+    color: var(--cp-debt-owing);
+}
+
+.settled {
+    color: var(--cp-debt-settled);
+}
+
+/* A list row tapped as a whole (M3 list item, iOS cell): a muted trailing chevron. */
+.chevron {
+    flex-shrink: 0;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+    margin-inline-start: calc(-1 * var(--cp-space-1));
+    color: var(--cp-text-muted);
+}
