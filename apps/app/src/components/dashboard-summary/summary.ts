@@ -13,7 +13,8 @@ import type { Money } from 'shared/money';
 
 /**
  * The dashboard summary: the totals converted into `defaultCurrency` and the per-currency
- * balances, largest converted amount first, all as exact `Money` for `Amount`.
+ * balances, largest converted amount first, all as exact `Money` for `Amount`. `hasUnconverted`:
+ * some debt has no rate, so the converted totals leave it out.
  */
 export const summarizeDashboard = (
     balances: DashboardBalances,
@@ -42,6 +43,7 @@ export const summarizeDashboard = (
         netTotalInBase: totals.net,
         owedTotalInBase: totals.owed,
         owingTotalInBase: totals.owing,
+        hasUnconverted: totals.unconverted.length > 0,
         owedEntries: sorted(owed),
         oweEntries: sorted(owe),
     };

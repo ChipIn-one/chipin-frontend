@@ -40,7 +40,14 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
     const defaultCurrency = useUserSetting(userCurrency);
     const { data: balances = NO_BALANCES } = useDashboardBalancesQuery();
     const { data: currencyRates = EMPTY_CURRENCY_RATES } = useCurrencyRatesQuery();
-    const { netTotalInBase, owedTotalInBase, owingTotalInBase, owedEntries, oweEntries } = useMemo(
+    const {
+        netTotalInBase,
+        owedTotalInBase,
+        owingTotalInBase,
+        hasUnconverted,
+        owedEntries,
+        oweEntries,
+    } = useMemo(
         () => summarizeDashboard(balances, currencyRates, defaultCurrency),
         [balances, currencyRates, defaultCurrency],
     );
@@ -64,8 +71,9 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
     // split; the per-currency balances are the summary, shown open.
     const isUnconverted = isZero(owedTotalInBase) && isZero(owingTotalInBase);
     // #437: opposing debts that net to zero show a neutral "0" hero with its own words, never a
-    // settled state, plus the split and the details.
-    const isNetZero = isZero(netTotalInBase);
+    // settled state, plus the split and the details. DSH-012: a debt without a rate is left out of
+    // the totals, so "debts cancel out overall" would hide it; the default caption stays.
+    const isNetZero = isZero(netTotalInBase) && !hasUnconverted;
     const isDetailsShown = isUnconverted || isExpanded;
 
     return (

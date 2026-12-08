@@ -8,9 +8,9 @@
 The one balance summary (ChipIn-one/chipin-frontend#1012, Comp-Lists board "BalanceSummaryCard /
 BalanceHeader", Flow-Group boards): a secondary label, one hero amount (`--cp-type-amount-hero`
 28/36, tabular) in the debt colour with its words under it, and the split "You are owed X / You
-owe Y" under secondary captions (neutral, or in the debt colours with `splitTone="debt"`). A [Card](card.md). It replaced
-`OwedToYouCard`, `YouOweCard`, `TotalBalanceCard`, `SummaryDebtCards`, the card body of
-`DashboardSummary` and `BalanceBadges`.
+owe Y" under secondary captions (neutral, or in the debt colours with `splitTone="debt"`). A
+[Card](card.md). It replaced `OwedToYouCard`, `YouOweCard`, `TotalBalanceCard`,
+`SummaryDebtCards`, the card body of `DashboardSummary` and `BalanceBadges`.
 
 ## When to use
 
@@ -44,9 +44,10 @@ Source:
 | `isLoading`    | `boolean`                                 | `false`     | Skeletons, `aria-busy`                                                                                          |
 | `aria-label`   | `string`                                  | —           | Names the card region ("Your balance in Lisbon trip")                                                           |
 
-Hero: `Amount` in the currency minor units (no `precision`), `+` before an owed hero only, never a minus. Spacing from the board:
-padding 20 16 16, gap 4; the split 12 above a 1 px `--cp-border-default` line, 12 below, columns
-split by the same line with 16 inside.
+Hero: by default `Amount` in the currency minor units (no `precision`); with
+`amountType="summary"` the hero and split use compact K/M/B (under 0.01: "< 0.01", no sign). `+`
+before an owed hero only, never a minus. Spacing from the board: padding 20 16 16, gap 4; the split
+12 above a 1 px `--cp-border-default` line, 12 below, columns split by the same line with 16 inside.
 
 ## States
 
@@ -63,7 +64,8 @@ split by the same line with 16 inside.
 
 - A `section` named by `aria-label` when the screen has several regions (the group rail).
 - The hero's words are visible text (`common:balances.owedOverall`, `oweOverall`,
-  `settledOverall`; the dashboard net zero `netZeroOverall`); the split captions are `common:balances.youAreOwed` and `youOwe`.
+  `settledOverall`; the dashboard net zero `netZeroOverall`); the split captions are
+  `common:balances.youAreOwed` and `youOwe`.
 - Group label and region: `group:page.balanceLabel`, `group:page.balanceRegion`.
 
 ## Example

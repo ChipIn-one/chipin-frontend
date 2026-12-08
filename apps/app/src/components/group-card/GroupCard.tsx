@@ -123,7 +123,7 @@ const GroupCard = ({ model, isSelected = false }: Props) => {
                         </>
                     )}
                 </Flex>
-                <ChevronRightIcon className={styles.chevron} aria-hidden />
+                <ChevronRightIcon className={styles.chevron} aria-hidden data-chevron />
             </Flex>
         </Card>
     );

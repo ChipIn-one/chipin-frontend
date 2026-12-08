@@ -350,5 +350,8 @@ test('DSH-001 the row has a decorative trailing chevron and stays one link', () 
     const { container } = renderCard();
 
     expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(container.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    const chevron = container.querySelector('svg[data-chevron]');
+
+    expect(chevron).toBeTruthy();
+    expect(chevron?.getAttribute('aria-hidden')).toBe('true');
 });
