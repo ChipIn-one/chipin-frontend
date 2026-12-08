@@ -62,7 +62,7 @@ const isToastAction = (action: unknown): action is { label: unknown; onClick: ()
 
 const selfInCache = () => client.getQueryData<SelfUser>(usersKeys.self());
 
-test('USR-081 gender is one segmented control that saves each value on tap, no page-level save', async () => {
+test('USR-095 gender is one segmented control that saves each value on tap, no page-level save', async () => {
     const interaction = userEvent.setup();
 
     render(<AccountSection isLoading={false} />);
@@ -93,7 +93,7 @@ test('USR-081 gender is one segmented control that saves each value on tap, no p
     });
 });
 
-test('USR-082 a failed gender save reverts the control and its toast retries the save', async () => {
+test('USR-096 a failed gender save reverts the control and its toast retries the save', async () => {
     const interaction = userEvent.setup();
     let isFailing = true;
     const bodies: unknown[] = [];
@@ -163,7 +163,7 @@ const servePatchFailingWhile = (isFailing: () => boolean): unknown[] => {
     return bodies;
 };
 
-test('USR-082 a newer gender choice dismisses the failure toast and a stale Retry does not overwrite it', async () => {
+test('USR-096 a newer gender choice dismisses the failure toast and a stale Retry does not overwrite it', async () => {
     const interaction = userEvent.setup();
     let isFailing = true;
     const bodies = servePatchFailingWhile(() => isFailing);
@@ -214,7 +214,7 @@ test('USR-082 a newer gender choice dismisses the failure toast and a stale Retr
     expect(toast.error).toHaveBeenCalledTimes(1);
 });
 
-test('USR-082 a save replaced while in flight shows no dead Retry when it fails after the newer tap', async () => {
+test('USR-096 a save replaced while in flight shows no dead Retry when it fails after the newer tap', async () => {
     const interaction = userEvent.setup();
     const bodies: unknown[] = [];
     let releaseFirst: () => void = () => undefined;
@@ -257,7 +257,7 @@ test('USR-082 a save replaced while in flight shows no dead Retry when it fails 
     expect(toast.error).not.toHaveBeenCalled();
 });
 
-test('USR-081 while loading the gender control shows no selected value', () => {
+test('USR-095 while loading the gender control shows no selected value', () => {
     render(<AccountSection isLoading />);
 
     for (const radio of screen.getAllByRole('radio')) {
@@ -327,7 +327,7 @@ test('initializes the display name draft when the user fetch completes', () => {
     });
 });
 
-test('USR-080 the photo itself opens the photo change; name and email are in the same Profile card', async () => {
+test('USR-094 the photo itself opens the photo change; name and email are in the same Profile card', async () => {
     const interaction = userEvent.setup();
 
     render(<AccountSection isLoading={false} />);
@@ -344,13 +344,13 @@ test('USR-080 the photo itself opens the photo change; name and email are in the
     expect(screen.getByRole('dialog', { name: 'Update profile photo' })).toBeTruthy();
 });
 
-test('USR-080 nothing is focused when the section opens', () => {
+test('USR-094 nothing is focused when the section opens', () => {
     render(<AccountSection isLoading={false} />);
 
     expect(document.activeElement).toBe(document.body);
 });
 
-test('USR-080 a long name stays whole in the field and gender stays one two-option control (layout itself is not checked in jsdom)', () => {
+test('USR-094 a long name stays whole in the field and gender stays one two-option control (layout itself is not checked in jsdom)', () => {
     const longName = 'Konstantin Vinogradov-Belozersky the Third of Many Names';
 
     client.setQueryData(usersKeys.self(), { ...user, displayName: longName });
@@ -363,7 +363,7 @@ test('USR-080 a long name stays whole in the field and gender stays one two-opti
     expect(screen.getAllByRole('radiogroup')).toHaveLength(1);
 });
 
-test('USR-083 #1025 the display name is a TextField: hint below, no error on open, the error after blur', async () => {
+test('USR-097 #1025 the display name is a TextField: hint below, no error on open, the error after blur', async () => {
     const interaction = userEvent.setup();
 
     render(<AccountSection isLoading={false} />);
