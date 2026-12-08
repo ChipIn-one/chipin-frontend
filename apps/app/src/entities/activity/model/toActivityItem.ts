@@ -4,6 +4,7 @@ import type { components } from 'shared/api/generated/schema';
 import type { CurrencyCode, Money, WireAmount } from 'shared/money';
 import { currencyCode, mapItems, moneyFromWire, MoneyWireError } from 'shared/money';
 
+import { toGroupChanges } from './groupChanges';
 import type {
     ActivityChildrenPage,
     ActivityEvent,
@@ -74,11 +75,16 @@ interface SourceRecurringExpense<A> extends Omit<RecurringExpenseActivityDetails
     readonly currency: string;
 }
 
+// The wire sends the changes of `GROUP_UPDATED` as raw field diffs (read by `toGroupChanges`).
+interface SourceGroup extends Omit<GroupActivityDetails, 'changes'> {
+    readonly fieldDiffs?: unknown;
+}
+
 type SourceMetadata<A> =
     | SourceExpense<A>
     | SourceExpenseTransfer<A>
     | SourceSettlement<A>
-    | GroupActivityDetails
+    | SourceGroup
     | SourceRecurringExpense<A>;
 
 /**
@@ -226,14 +232,23 @@ const toRecurringExpense = <A>(
     amount: read(source.amount, source.currency),
 });
 
-// Only the fields of the domain: the wire adds others (diffs, image) the app does not read.
-const toGroupDetails = (source: GroupActivityDetails): GroupActivityDetails => ({
-    type: 'group',
-    groupId: source.groupId,
-    groupName: source.groupName,
-    targetUserDisplayName: source.targetUserDisplayName,
-    targetUsers: source.targetUsers?.map(({ userId, displayName }) => ({ userId, displayName })),
-});
+// Only the fields of the domain: the wire adds others (image) the app does not read. The diffs
+// become `changes` only when one of them is shown (ACT-042).
+const toGroupDetails = (source: SourceGroup): GroupActivityDetails => {
+    const changes = toGroupChanges(source.fieldDiffs);
+
+    return {
+        type: 'group',
+        groupId: source.groupId,
+        groupName: source.groupName,
+        targetUserDisplayName: source.targetUserDisplayName,
+        targetUsers: source.targetUsers?.map(({ userId, displayName }) => ({
+            userId,
+            displayName,
+        })),
+        ...(changes.length > 0 && { changes }),
+    };
+};
 
 /**
  * One event with its amounts read by `read` (the shared shape of the wire and the legacy mapper).

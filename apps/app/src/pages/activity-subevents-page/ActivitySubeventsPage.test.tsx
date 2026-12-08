@@ -23,11 +23,43 @@ vi.mock('components/nav-bars', () => ({
 }));
 
 vi.mock('basics/top-bar', () => ({
-    TopBar: ({ title, backTo }: { title: string; backTo: string }) => (
-        <span data-testid="page-breadcrumb" data-back-to={backTo}>
+    TopBar: ({
+        title,
+        backTo,
+        focusTitleOnOpen = false,
+    }: {
+        title: string;
+        backTo: string;
+        focusTitleOnOpen?: boolean;
+    }) => (
+        <span
+            data-testid="page-breadcrumb"
+            data-back-to={backTo}
+            data-focus-title={String(focusTitleOnOpen)}
+        >
             {title}
         </span>
     ),
+}));
+
+vi.mock('features/activity', () => ({
+    GroupUpdatedDetails: ({ event }: { event: { metadata: { changes?: unknown[] } } }) => (
+        <span data-testid="group-updated-details">{event.metadata.changes?.length ?? 0}</span>
+    ),
+    // The row link's state (EventGroupUpdated, tested there).
+    isGroupUpdatedLinkState: (state: unknown) =>
+        typeof state === 'object' &&
+        state !== null &&
+        'activityAction' in state &&
+        state.activityAction === 'GROUP_UPDATED',
+}));
+
+vi.mock('components/empty-state-preset', () => ({
+    EmptyStatePreset: ({ name }: { name: string }) => <span data-testid={`preset-${name}`} />,
+}));
+
+vi.mock('components/skeletons/activity-event-skeleton', () => ({
+    ActivityEventSkeleton: () => <span data-testid="parent-event-skeleton" />,
 }));
 
 vi.mock('./components', () => ({
@@ -100,6 +132,30 @@ const settlementParentEvent = {
     parentActivityId: null,
 } satisfies AppEvent;
 
+// The wire shape (`fieldDiffs`): the legacy `AppEvent` type has no diffs.
+const groupUpdatedParentEvent = {
+    id: 'activity-1',
+    seq: 1,
+    domain: 'GROUP',
+    action: 'GROUP_UPDATED',
+    actorUserId: 'user-1',
+    actorSnapshot: { displayName: 'Alex', picture: null },
+    subjectType: 'group',
+    subjectId: 'group-1',
+    groupId: 'group-1',
+    metadata: {
+        type: 'group',
+        groupId: 'group-1',
+        groupName: 'Lisbon 2027',
+        fieldDiffs: [
+            { field: 'name', oldValue: 'Lisbon trip', newValue: 'Lisbon 2027' },
+            { field: 'type', oldValue: 'OTHER', newValue: 'TRIP' },
+        ],
+    },
+    createdAt: 1_785_328_628,
+    parentActivityId: null,
+};
+
 const server = setupMswServer();
 
 afterEach(() => {
@@ -108,7 +164,11 @@ afterEach(() => {
 
 // Signed in on the user's client; the history of `activity-1` answers with `parentEvent`, or 404
 // (`ACTIVITY.NOT_FOUND`) without one. `requests` lists the query of every history read.
-const renderPage = (parentEvent: AppEvent | null) => {
+// `linkState` is the router state of the link that opened the page (the feed row).
+const renderPage = (
+    parentEvent: AppEvent | typeof groupUpdatedParentEvent | null,
+    linkState?: unknown,
+) => {
     const requests: string[] = [];
 
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
@@ -123,7 +183,7 @@ const renderPage = (parentEvent: AppEvent | null) => {
     );
 
     const view = render(
-        <MemoryRouter initialEntries={['/activity/activity-1']}>
+        <MemoryRouter initialEntries={[{ pathname: '/activity/activity-1', state: linkState }]}>
             <Routes>
                 <Route path="/activity/:parentActivityId" element={<ActivitySubeventsPage />} />
             </Routes>
@@ -195,6 +255,65 @@ test('shows the generic breadcrumb offline without a cached history', async () =
         expect(screen.getByTestId('page-breadcrumb').textContent).toBe('subeventsTitle');
         expect(requests).toHaveLength(0);
         expect(screen.queryByTestId('parent-unavailable')).toBeNull();
+    } finally {
+        unmount();
+        onlineManager.setOnline(true);
+    }
+});
+
+test('ACT-042 a group update opens its event screen with the changes, back to Activity', async () => {
+    renderPage(groupUpdatedParentEvent);
+
+    const details = await screen.findByTestId('group-updated-details');
+
+    // The unknown `type` diff is dropped: one change is shown.
+    expect(details.textContent).toBe('1');
+    expect(screen.getByTestId('page-breadcrumb').textContent).toBe('event.groupUpdatedTitle');
+    expect(screen.getByTestId('page-breadcrumb').dataset.backTo).toBe('/activity');
+    expect(screen.queryByTestId('subevents-feed')).toBeNull();
+    expect(screen.queryByTestId('subevents-details')).toBeNull();
+});
+
+const GROUP_UPDATED_LINK_STATE = { activityAction: 'GROUP_UPDATED' };
+
+test('ACT-042 opened from its row, a group update waits in its own screen, never the history layout', async () => {
+    renderPage(groupUpdatedParentEvent, GROUP_UPDATED_LINK_STATE);
+
+    // Before the event loads: the group-update title, its narrow skeleton, no history columns.
+    expect(screen.getByTestId('page-breadcrumb').textContent).toBe('event.groupUpdatedTitle');
+    expect(screen.getByTestId('parent-event-skeleton')).toBeTruthy();
+    expect(screen.queryByTestId('subevents-details')).toBeNull();
+    expect(screen.queryByTestId('subevents-header')).toBeNull();
+
+    expect(await screen.findByTestId('group-updated-details')).toBeTruthy();
+    expect(screen.queryByTestId('parent-event-skeleton')).toBeNull();
+});
+
+test('ACT-042 the group update screen focuses its title on open', async () => {
+    renderPage(groupUpdatedParentEvent);
+
+    await screen.findByTestId('group-updated-details');
+    expect(screen.getByTestId('page-breadcrumb').dataset.focusTitle).toBe('true');
+});
+
+test('ACT-042 opened from its row, a failed load shows a load error in the group update screen', async () => {
+    renderPage(null, GROUP_UPDATED_LINK_STATE);
+
+    expect(await screen.findByTestId('preset-loadError')).toBeTruthy();
+    expect(screen.getByTestId('page-breadcrumb').textContent).toBe('event.groupUpdatedTitle');
+    expect(screen.queryByTestId('parent-unavailable')).toBeNull();
+    expect(screen.queryByTestId('subevents-feed')).toBeNull();
+});
+
+test('ACT-042 opened from its row offline with nothing cached, the group update screen says so', async () => {
+    onlineManager.setOnline(false);
+
+    const { unmount } = renderPage(groupUpdatedParentEvent, GROUP_UPDATED_LINK_STATE);
+
+    try {
+        expect(await screen.findByTestId('preset-offline')).toBeTruthy();
+        expect(screen.getByTestId('page-breadcrumb').textContent).toBe('event.groupUpdatedTitle');
+        expect(screen.queryByTestId('subevents-feed')).toBeNull();
     } finally {
         unmount();
         onlineManager.setOnline(true);

@@ -82,6 +82,29 @@ test('compact: the title is a level-1 heading, back is a link named Back with no
     expect(back.querySelector('svg.lucide-chevron-left')).toBeTruthy();
 });
 
+test('compact: focusTitleOnOpen focuses the title heading on open, not a field', () => {
+    render(
+        <MemoryRouter>
+            <TopBar title="Group updated" backTo="/activity" focusTitleOnOpen />
+        </MemoryRouter>,
+    );
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Group updated' });
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+});
+
+test('compact: without focusTitleOnOpen the title is not focusable', () => {
+    render(
+        <MemoryRouter>
+            <TopBar title="Expense history" backTo="/activity" />
+        </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 }).hasAttribute('tabindex')).toBe(false);
+});
+
 // The real browser history: React Router keeps the entry index (`idx`) in `history.state`.
 const renderInBrowserRouter = () => {
     window.history.replaceState(null, '', '/start');
