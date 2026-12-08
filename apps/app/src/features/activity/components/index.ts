@@ -10,6 +10,7 @@ import { EventGroupDeleted } from './EventGroupDeleted';
 import { EventGroupUpdated } from './EventGroupUpdated';
 import { EventMemberJoin } from './EventMemberJoin';
 import { EventMemberLeft } from './EventMemberLeft';
+import { GroupUpdatedDetails } from './group-updated-details/GroupUpdatedDetails';
 
 export {
     ActivityDateDivider,
@@ -24,4 +25,5 @@ export {
     EventMemberKicked,
     EventMemberLeft,
     EventSettlement,
+    GroupUpdatedDetails,
 };

@@ -1,0 +1,163 @@
+import { useId } from 'react';
+import { PROP_COLOR } from '@chipin/tokens/theme';
+import { Avatar, Flex, Text, VisuallyHidden } from '@radix-ui/themes';
+import { UserPenIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+
+import { ROUTES } from 'constants/routes';
+import type { GroupActivityEvent, GroupFieldChange } from 'entities/activity';
+import { isUserTime24H } from 'entities/users';
+import { formatActivityDateTime } from 'helpers/time';
+import { useUserSetting } from 'hooks/useSelfUser';
+
+import { Button } from 'basics/buttons';
+import { List, ListSection, SectionHeader } from 'basics/list';
+
+import { EventActorInlineAvatar, EventIcon } from '../activity-event/EventIcon';
+
+import styles from './GroupUpdatedDetails.module.css';
+
+interface Props {
+    event: GroupActivityEvent;
+}
+
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+const FIELD_LABEL_KEYS: Record<GroupFieldChange['field'], string> = {
+    name: 'activity:event.groupChange.name',
+    emoji: 'activity:event.groupChange.emoji',
+    description: 'activity:event.groupChange.description',
+    // The same words as the group form and the group settings switch.
+    cover: 'group:modal.cover.label',
+    simplifyDebts: 'group:page.settings.simplifyDebtsTitle',
+};
+
+const COVER_KEYS = {
+    added: 'activity:event.groupChange.coverAdded',
+    changed: 'activity:event.groupChange.coverChanged',
+    removed: 'activity:event.groupChange.coverRemoved',
+} as const;
+
+/** One side of a change: the value, or a muted dash read as "empty". */
+const ChangeValue = ({ value, t }: { value: string | null; t: Translate }) =>
+    value === null ? (
+        <>
+            <span className={styles.empty} aria-hidden="true">
+                {t('activity:event.groupChange.emptyMark')}
+            </span>
+            <VisuallyHidden>{t('activity:event.groupChange.empty')}</VisuallyHidden>
+        </>
+    ) : (
+        <>{value}</>
+    );
+
+const toTexts = (change: GroupFieldChange, t: Translate): [string | null, string | null] | null => {
+    switch (change.field) {
+        case 'name':
+        case 'emoji':
+        case 'description':
+            return [change.oldValue, change.newValue];
+        case 'simplifyDebts': {
+            const toLabel = (isOn: boolean) =>
+                t(isOn ? 'activity:event.groupChange.on' : 'activity:event.groupChange.off');
+
+            return [toLabel(change.oldValue), toLabel(change.newValue)];
+        }
+        case 'cover':
+            return null;
+    }
+};
+
+const ChangeItem = ({ change, t }: { change: GroupFieldChange; t: Translate }) => {
+    const texts = toTexts(change, t);
+
+    return (
+        <div role="listitem" className={styles.item}>
+            <span className={styles.field}>{t(FIELD_LABEL_KEYS[change.field])}</span>
+            {texts ? (
+                <dl className={styles.values}>
+                    <dt className={styles.key}>{t('activity:event.groupChange.was')}</dt>
+                    <dd className={styles.oldValue}>
+                        <ChangeValue value={texts[0]} t={t} />
+                    </dd>
+                    <dt className={styles.key}>{t('activity:event.groupChange.now')}</dt>
+                    <dd className={styles.newValue}>
+                        <ChangeValue value={texts[1]} t={t} />
+                    </dd>
+                </dl>
+            ) : null}
+            {change.field === 'cover' ? (
+                <span className={styles.newValue}>{t(COVER_KEYS[change.change])}</span>
+            ) : null}
+        </div>
+    );
+};
+
+/**
+ * The event screen of a `GROUP_UPDATED` event (ACT-042, #1139): who updated which group and when,
+ * then one item per shown change with its full old and new value, and "Open group".
+ */
+const GroupUpdatedDetails = ({ event }: Props) => {
+    const { t, i18n } = useTranslation(['activity', 'group']);
+    const isTime24H = useUserSetting(isUserTime24H);
+    const listTitleId = useId();
+    const locale = i18n.resolvedLanguage ?? i18n.language;
+    const changes = event.metadata.changes ?? [];
+
+    return (
+        <Flex direction="column" gap="5">
+            <Flex gap="4" align="start" className={styles.header}>
+                <EventIcon event={event} isActorInText>
+                    <Avatar
+                        size="4"
+                        variant="soft"
+                        color={PROP_COLOR.info}
+                        fallback={<UserPenIcon size={20} />}
+                    />
+                </EventIcon>
+                <Flex direction="column" gap="1" minWidth="0">
+                    <Flex gap="2" align="center" minWidth="0">
+                        <EventActorInlineAvatar event={event} isActorInText />
+                        <Text size="3" as="p" className={styles.sentence}>
+                            <Text size="3" as="span" weight="medium">
+                                {event.actorSnapshot.displayName}
+                            </Text>{' '}
+                            <Text size="3" as="span" color={PROP_COLOR.neutral}>
+                                {t('activity:event.groupUpdatedMiddleText')}
+                            </Text>{' '}
+                            <Text size="3" as="span" weight="medium">
+                                {event.metadata.groupName}
+                            </Text>
+                        </Text>
+                    </Flex>
+                    <Text size="2" color={PROP_COLOR.neutral} as="p">
+                        {formatActivityDateTime(event.createdAt, locale, isTime24H)}
+                    </Text>
+                </Flex>
+            </Flex>
+
+            {changes.length > 0 ? (
+                <ListSection>
+                    <SectionHeader
+                        id={listTitleId}
+                        title={t('activity:event.groupChange.listLabel')}
+                    />
+                    <List role="list" aria-labelledby={listTitleId}>
+                        {changes.map(change => (
+                            <ChangeItem key={change.field} change={change} t={t} />
+                        ))}
+                    </List>
+                </ListSection>
+            ) : null}
+
+            <Button variant="secondary" fullWidth asChild>
+                <Link to={`${ROUTES.GROUP}/${event.metadata.groupId}`}>
+                    {t('activity:event.openGroup')}
+                </Link>
+            </Button>
+        </Flex>
+    );
+};
+
+export { GroupUpdatedDetails };

@@ -1,0 +1,55 @@
+/* #1139 event screen of a group update (i1139-Phone board b, c). */
+.header {
+    padding: var(--cp-space-1) var(--cp-space-1) 0;
+}
+
+.sentence {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--cp-space-3) var(--cp-space-4);
+}
+
+.field {
+    color: var(--cp-text-primary);
+    font: var(--cp-type-label);
+}
+
+/* Was / Now as wide as the longer word; the values take the rest and wrap in full. */
+.values {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: var(--cp-space-3);
+    row-gap: 2px;
+    margin: 0;
+    font: var(--cp-type-body-sm);
+}
+
+.key {
+    color: var(--cp-text-secondary);
+}
+
+.oldValue,
+.newValue {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
+
+.oldValue {
+    color: var(--cp-text-secondary);
+}
+
+.newValue {
+    color: var(--cp-text-primary);
+    font: var(--cp-type-body-sm);
+}
+
+.empty {
+    color: var(--cp-text-muted);
+}

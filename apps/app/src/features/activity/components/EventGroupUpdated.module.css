@@ -1,0 +1,13 @@
+/* #1139: the row text wraps to two lines, then an ellipsis (long group names). */
+.text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.chevron {
+    flex: none;
+    color: var(--cp-text-muted);
+}

@@ -19,6 +19,21 @@ export const formatActivityAbsoluteDate = (date: DateInput, locale: string): str
     }).format(new Date(toTimestampMs(date)));
 };
 
+/** The full date and time of an event (the event screen, ACT-042): "8 December 2026, 09:12". */
+export const formatActivityDateTime = (
+    date: DateInput,
+    locale: string,
+    is24Hour: boolean,
+): string =>
+    new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: !is24Hour,
+    }).format(new Date(toTimestampMs(date)));
+
 export const formatRelativeTime = (date: DateInput, locale: string, is24Hour: boolean): string => {
     const timestamp = toTimestampMs(date);
     const diff = timestamp - Date.now();

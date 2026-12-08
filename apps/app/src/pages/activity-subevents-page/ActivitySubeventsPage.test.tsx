@@ -30,6 +30,12 @@ vi.mock('basics/top-bar', () => ({
     ),
 }));
 
+vi.mock('features/activity', () => ({
+    GroupUpdatedDetails: ({ event }: { event: { metadata: { changes?: unknown[] } } }) => (
+        <span data-testid="group-updated-details">{event.metadata.changes?.length ?? 0}</span>
+    ),
+}));
+
 vi.mock('./components', () => ({
     ActivitySubeventsDetails: () => <span data-testid="subevents-details" />,
     ActivitySubeventsFeed: ({ history }: { history: { isOffline: boolean } }) => (
@@ -100,6 +106,30 @@ const settlementParentEvent = {
     parentActivityId: null,
 } satisfies AppEvent;
 
+// The wire shape (`fieldDiffs`): the legacy `AppEvent` type has no diffs.
+const groupUpdatedParentEvent = {
+    id: 'activity-1',
+    seq: 1,
+    domain: 'GROUP',
+    action: 'GROUP_UPDATED',
+    actorUserId: 'user-1',
+    actorSnapshot: { displayName: 'Alex', picture: null },
+    subjectType: 'group',
+    subjectId: 'group-1',
+    groupId: 'group-1',
+    metadata: {
+        type: 'group',
+        groupId: 'group-1',
+        groupName: 'Lisbon 2027',
+        fieldDiffs: [
+            { field: 'name', oldValue: 'Lisbon trip', newValue: 'Lisbon 2027' },
+            { field: 'type', oldValue: 'OTHER', newValue: 'TRIP' },
+        ],
+    },
+    createdAt: 1_785_328_628,
+    parentActivityId: null,
+};
+
 const server = setupMswServer();
 
 afterEach(() => {
@@ -108,7 +138,7 @@ afterEach(() => {
 
 // Signed in on the user's client; the history of `activity-1` answers with `parentEvent`, or 404
 // (`ACTIVITY.NOT_FOUND`) without one. `requests` lists the query of every history read.
-const renderPage = (parentEvent: AppEvent | null) => {
+const renderPage = (parentEvent: AppEvent | typeof groupUpdatedParentEvent | null) => {
     const requests: string[] = [];
 
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
@@ -199,4 +229,17 @@ test('shows the generic breadcrumb offline without a cached history', async () =
         unmount();
         onlineManager.setOnline(true);
     }
+});
+
+test('ACT-042 a group update opens its event screen with the changes, back to Activity', async () => {
+    renderPage(groupUpdatedParentEvent);
+
+    const details = await screen.findByTestId('group-updated-details');
+
+    // The unknown `type` diff is dropped: one change is shown.
+    expect(details.textContent).toBe('1');
+    expect(screen.getByTestId('page-breadcrumb').textContent).toBe('event.groupUpdatedTitle');
+    expect(screen.getByTestId('page-breadcrumb').dataset.backTo).toBe('/activity');
+    expect(screen.queryByTestId('subevents-feed')).toBeNull();
+    expect(screen.queryByTestId('subevents-details')).toBeNull();
 });

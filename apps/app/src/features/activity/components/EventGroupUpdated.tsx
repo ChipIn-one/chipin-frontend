@@ -1,55 +1,77 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Card, Flex, Text } from '@radix-ui/themes';
-import { UserPenIcon } from 'lucide-react';
+import { ChevronRightIcon, UserPenIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 
 import type { GroupActivityEvent } from 'entities/activity';
-import { isUserTime24H } from 'entities/users';
-import { useUserSetting } from 'hooks/useSelfUser';
-
-import { RelativeTime } from 'basics';
 
 import { EventActorInlineAvatar, EventIcon } from './activity-event/EventIcon';
 
+import styles from './EventGroupUpdated.module.css';
+
 interface Props {
     event: GroupActivityEvent;
+    /** The event screen with the changes (ACT-042); the whole row becomes the link. */
+    to?: string;
 }
 
-const EventGroupUpdated = ({ event }: Props) => {
-    const isTime24H = useUserSetting(isUserTime24H);
+/**
+ * A `GROUP_UPDATED` row (ACT-042, #1139): who updated which group, two lines at most, no time (the
+ * day header is enough; the time is on the event screen). With `to` the row is one link with a
+ * chevron; without it (no change to show) a plain row.
+ */
+const EventGroupUpdated = ({ event, to }: Props) => {
     const { t } = useTranslation('activity');
-    // TODO(ChipIn-one/chipin-frontend#1139): show what changed (`metadata.changes`).
-    return (
-        <Card size="1" mb="2">
-            <Flex justify="between" align="center" gap="3">
-                <Flex gap="4" align="center">
-                    <EventIcon event={event} isActorInText>
-                        <Avatar
-                            size="4"
-                            variant="soft"
-                            color={PROP_COLOR.info}
-                            fallback={<UserPenIcon size={20} />}
-                        />
-                    </EventIcon>
-                    <Flex gap="2" align="center" minWidth="0">
-                        <EventActorInlineAvatar event={event} isActorInText />
+    const actor = event.actorSnapshot.displayName;
+    const middleText = t('event.groupUpdatedMiddleText');
+    const { groupName } = event.metadata;
 
-                        <Text size="3" as="p">
-                            <Text size="3" as="span" weight="medium">
-                                {event.actorSnapshot.displayName}
-                            </Text>{' '}
-                            <Text size="3" as="span" color={PROP_COLOR.neutral}>
-                                {t('event.groupUpdatedMiddleText')}
-                            </Text>{' '}
-                            <Text size="3" as="span" weight="medium">
-                                {event.metadata.groupName}
-                            </Text>
-                        </Text>
-                    </Flex>
-                </Flex>
+    const body = (
+        <Flex align="center" gap="4">
+            <EventIcon event={event} isActorInText>
+                <Avatar
+                    size="4"
+                    variant="soft"
+                    color={PROP_COLOR.info}
+                    fallback={<UserPenIcon size={20} />}
+                />
+            </EventIcon>
+            <Flex gap="2" align="center" minWidth="0" flexGrow="1">
+                <EventActorInlineAvatar event={event} isActorInText />
 
-                <RelativeTime createdAt={event.createdAt} isTime24H={isTime24H} />
+                <Text size="3" as="p" className={styles.text}>
+                    <Text size="3" as="span" weight="medium">
+                        {actor}
+                    </Text>{' '}
+                    <Text size="3" as="span" color={PROP_COLOR.neutral}>
+                        {middleText}
+                    </Text>{' '}
+                    <Text size="3" as="span" weight="medium">
+                        {groupName}
+                    </Text>
+                </Text>
             </Flex>
+            {to ? (
+                <ChevronRightIcon
+                    className={styles.chevron}
+                    size={20}
+                    aria-hidden="true"
+                    data-chevron
+                />
+            ) : null}
+        </Flex>
+    );
+
+    return to ? (
+        <Card size="1" mb="2" asChild>
+            <Link to={to} aria-label={`${actor} ${middleText} ${groupName}`}>
+                {body}
+            </Link>
+        </Card>
+    ) : (
+        <Card size="1" mb="2">
+            {body}
         </Card>
     );
 };

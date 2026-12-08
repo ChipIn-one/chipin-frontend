@@ -1,10 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+// The group-updated row is a react-router-dom `Link` (the other cards are mocked here).
+import { MemoryRouter as DomMemoryRouter } from 'react-router-dom';
 import { expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
 import type { ActivityAction } from 'constants/activity';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
+import type { GroupActivityDetails, GroupActivityEvent } from 'entities/activity';
 import { legacyActivityEvent } from 'entities/balance';
 import type { Money } from 'shared/money';
 import { moneyInputText } from 'shared/money';
@@ -425,3 +428,60 @@ test.each(Object.values(ACTIVITY_ACTIONS))(
         expect(screen.queryByText('event.unknownGroupEventDescription')).toBeNull();
     },
 );
+
+const groupUpdatedEvent = (changes?: GroupActivityDetails['changes']): GroupActivityEvent => ({
+    id: 'group-updated-id',
+    seq: 900,
+    domain: 'GROUP',
+    action: 'GROUP_UPDATED',
+    actorUserId: 'actor-id',
+    actorSnapshot: { displayName: 'Maria', picture: null },
+    subjectType: 'group',
+    subjectId: 'group-id',
+    groupId: 'group-id',
+    createdAt: 1_700_000_000,
+    parentActivityId: null,
+    metadata: {
+        type: 'group',
+        groupId: 'group-id',
+        groupName: 'Lisbon 2027',
+        ...(changes && { changes }),
+    },
+});
+
+test('ACT-042 links GROUP_UPDATED with a shown change to its own event screen', () => {
+    render(
+        <DomMemoryRouter>
+            <ActivityEvent
+                event={groupUpdatedEvent([
+                    { field: 'name', oldValue: 'Lisbon trip', newValue: 'Lisbon 2027' },
+                ])}
+            />
+        </DomMemoryRouter>,
+    );
+
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/activity/group-updated-id');
+});
+
+test('ACT-042 renders GROUP_UPDATED without changes, or not navigable, as a plain row', () => {
+    const { unmount } = render(
+        <DomMemoryRouter>
+            <ActivityEvent event={groupUpdatedEvent()} />
+        </DomMemoryRouter>,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('event.groupUpdatedMiddleText')).toBeTruthy();
+    unmount();
+
+    render(
+        <DomMemoryRouter>
+            <ActivityEvent
+                event={groupUpdatedEvent([{ field: 'cover', change: 'added' }])}
+                isNavigable={false}
+            />
+        </DomMemoryRouter>,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+});

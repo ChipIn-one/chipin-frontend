@@ -1,7 +1,7 @@
 import { type ActivityFilter, ActivityHeader } from './ActivityHeader';
 import { ActivityList } from './ActivityList';
 import { ActivitySidebar } from './ActivitySidebar';
-import { ActivityEvent, ActivityEventsList } from './components';
+import { ActivityEvent, ActivityEventsList, GroupUpdatedDetails } from './components';
 
 export {
     ActivityEvent,
@@ -10,4 +10,5 @@ export {
     ActivityHeader,
     ActivityList,
     ActivitySidebar,
+    GroupUpdatedDetails,
 };

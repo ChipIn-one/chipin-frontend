@@ -91,6 +91,23 @@
         "unknownMember": "Unknown member",
         "unknownGroupEventDescription": "Something changed in this group",
         "unknownEventDescription": "Something changed",
-        "actorAvatarLabel": "Performed by {{actor}}"
+        "actorAvatarLabel": "Performed by {{actor}}",
+        "groupUpdatedTitle": "Group updated",
+        "openGroup": "Open group",
+        "groupChange": {
+            "listLabel": "Changes",
+            "was": "Was",
+            "now": "Now",
+            "empty": "empty",
+            "emptyMark": "—",
+            "name": "Name",
+            "emoji": "Emoji",
+            "description": "Description",
+            "coverAdded": "Added",
+            "coverChanged": "Changed",
+            "coverRemoved": "Removed",
+            "on": "On",
+            "off": "Off"
+        }
     }
 }

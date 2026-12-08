@@ -1,0 +1,153 @@
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { expect, test, vi } from 'vitest';
+
+import type { GroupActivityEvent, GroupFieldChange } from 'entities/activity';
+
+import { GroupUpdatedDetails } from './GroupUpdatedDetails';
+
+vi.mock('react-i18next', () => ({
+    useTranslation: () => ({
+        t: (key: string) => key,
+        i18n: { language: 'en-GB', resolvedLanguage: 'en-GB' },
+    }),
+}));
+
+vi.mock('hooks/useSelfUser', () => ({
+    useUserSetting: () => true,
+}));
+
+vi.mock('basics/avatar', () => ({
+    Avatar: () => <span />,
+}));
+
+const event = (changes?: readonly GroupFieldChange[]): GroupActivityEvent => ({
+    id: 'group-updated-id',
+    seq: 900,
+    domain: 'GROUP',
+    action: 'GROUP_UPDATED',
+    actorUserId: 'actor-id',
+    actorSnapshot: { displayName: 'Maria', picture: null },
+    subjectType: 'group',
+    subjectId: 'group-id',
+    groupId: 'group-id',
+    createdAt: new Date(2026, 11, 8, 9, 12).getTime() / 1000,
+    parentActivityId: null,
+    metadata: {
+        type: 'group',
+        groupId: 'group-id',
+        groupName: 'Lisbon & Porto 2027',
+        ...(changes && { changes }),
+    },
+});
+
+const renderDetails = (changes?: readonly GroupFieldChange[]) =>
+    render(
+        <MemoryRouter>
+            <GroupUpdatedDetails event={event(changes)} />
+        </MemoryRouter>,
+    );
+
+const items = () => within(screen.getByRole('list')).getAllByRole('listitem');
+
+const item = (index: number): HTMLElement => {
+    const found = items()[index];
+
+    if (!found) {
+        throw new Error(`no change item ${index}`);
+    }
+    return found;
+};
+
+test('ACT-042 shows who updated the group, the full date and time, and Open group', () => {
+    renderDetails([{ field: 'name', oldValue: 'Lisbon 2027', newValue: 'Lisbon & Porto 2027' }]);
+
+    expect(screen.getByText('Maria')).toBeTruthy();
+    expect(screen.getByText('activity:event.groupUpdatedMiddleText')).toBeTruthy();
+    expect(screen.getAllByText('Lisbon & Porto 2027').length).toBeGreaterThan(0);
+    expect(screen.getByText('8 December 2026 at 09:12')).toBeTruthy();
+    expect(
+        screen.getByRole('link', { name: 'activity:event.openGroup' }).getAttribute('href'),
+    ).toBe('/group/group-id');
+    expect(document.activeElement).toBe(document.body);
+});
+
+test('ACT-042 a text change lists the field name with its full Was and Now values', () => {
+    const description = 'Flights, two flats, food and the train to Porto on Saturday';
+
+    renderDetails([{ field: 'description', oldValue: 'Flights', newValue: description }]);
+
+    expect(screen.getByRole('list', { name: 'activity:event.groupChange.listLabel' })).toBeTruthy();
+    expect(within(item(0)).getByText('activity:event.groupChange.description')).toBeTruthy();
+    expect(within(item(0)).getByText('activity:event.groupChange.was')).toBeTruthy();
+    expect(within(item(0)).getByText('Flights')).toBeTruthy();
+    expect(within(item(0)).getByText('activity:event.groupChange.now')).toBeTruthy();
+    expect(within(item(0)).getByText(description)).toBeTruthy();
+});
+
+test('ACT-042 an empty value is a dash, read as "empty"', () => {
+    renderDetails([{ field: 'description', oldValue: null, newValue: 'Text' }]);
+
+    const dash = within(item(0)).getByText('activity:event.groupChange.emptyMark');
+
+    expect(dash.getAttribute('aria-hidden')).toBe('true');
+    expect(within(item(0)).getByText('activity:event.groupChange.empty')).toBeTruthy();
+});
+
+test('ACT-042 a name and an emoji change show their values', () => {
+    renderDetails([
+        { field: 'name', oldValue: 'Lisbon trip', newValue: 'Lisbon 2027' },
+        { field: 'emoji', oldValue: 'train', newValue: 'plane' },
+    ]);
+
+    expect(within(item(0)).getByText('activity:event.groupChange.name')).toBeTruthy();
+    expect(within(item(0)).getByText('Lisbon trip')).toBeTruthy();
+    expect(within(item(0)).getByText('Lisbon 2027')).toBeTruthy();
+    expect(within(item(1)).getByText('activity:event.groupChange.emoji')).toBeTruthy();
+    expect(within(item(1)).getByText('train')).toBeTruthy();
+    expect(within(item(1)).getByText('plane')).toBeTruthy();
+});
+
+test('ACT-042 simplify debts reads Off and On under the group settings label', () => {
+    renderDetails([{ field: 'simplifyDebts', oldValue: false, newValue: true }]);
+
+    expect(within(item(0)).getByText('group:page.settings.simplifyDebtsTitle')).toBeTruthy();
+    expect(within(item(0)).getByText('activity:event.groupChange.off')).toBeTruthy();
+    expect(within(item(0)).getByText('activity:event.groupChange.on')).toBeTruthy();
+});
+
+test.each([
+    ['added', 'activity:event.groupChange.coverAdded'],
+    ['changed', 'activity:event.groupChange.coverChanged'],
+    ['removed', 'activity:event.groupChange.coverRemoved'],
+] as const)('ACT-042 a cover %s is text only, no picture', (change, text) => {
+    renderDetails([{ field: 'cover', change }]);
+
+    expect(within(item(0)).getByText('group:modal.cover.label')).toBeTruthy();
+    expect(within(item(0)).getByText(text)).toBeTruthy();
+    expect(within(item(0)).queryByRole('img')).toBeNull();
+    expect(within(item(0)).queryByText('activity:event.groupChange.was')).toBeNull();
+});
+
+test('ACT-042 the items keep the order of the changes', () => {
+    renderDetails([
+        { field: 'name', oldValue: 'A', newValue: 'B' },
+        { field: 'description', oldValue: null, newValue: 'Text' },
+        { field: 'cover', change: 'added' },
+        { field: 'simplifyDebts', oldValue: false, newValue: true },
+    ]);
+
+    expect(items().map(item => item.firstElementChild?.textContent)).toEqual([
+        'activity:event.groupChange.name',
+        'activity:event.groupChange.description',
+        'group:modal.cover.label',
+        'group:page.settings.simplifyDebtsTitle',
+    ]);
+});
+
+test('ACT-007 an event without changes shows no change list', () => {
+    renderDetails();
+
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.getByRole('link', { name: 'activity:event.openGroup' })).toBeTruthy();
+});

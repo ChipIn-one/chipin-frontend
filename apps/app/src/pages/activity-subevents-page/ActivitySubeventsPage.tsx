@@ -2,8 +2,10 @@ import { Container } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 
-import { ACTIVITY_CATEGORIES } from 'constants/activity';
+import { ACTIVITY_ACTIONS, ACTIVITY_CATEGORIES } from 'constants/activity';
 import { ROUTES } from 'constants/routes';
+import type { ActivityEvent, GroupActivityEvent } from 'entities/activity';
+import { GroupUpdatedDetails } from 'features/activity';
 import { getActivityCategory, getActivitySubeventsView } from 'helpers/activityEvent';
 import { useActivityHistory } from 'hooks/useActivityHistory';
 
@@ -15,6 +17,9 @@ import {
     ActivitySubeventsFeed,
     ActivitySubeventsHeader,
 } from './components';
+
+const isGroupUpdatedEvent = (event: ActivityEvent | undefined): event is GroupActivityEvent =>
+    event?.action === ACTIVITY_ACTIONS.GROUP_UPDATED && event.metadata?.type === 'group';
 
 const ActivitySubeventsPage = () => {
     const { t } = useTranslation('activity');
@@ -31,6 +36,20 @@ const ActivitySubeventsPage = () => {
             ? t('subeventsSettlementHistoryTitle')
             : t('subeventsExpenseHistoryTitle');
     };
+
+    // ACT-042: a group update has no history; its screen lists what changed (#1139).
+    if (isGroupUpdatedEvent(history.parent)) {
+        return (
+            <Container size="1" pb="6">
+                <TopBar
+                    variant="compact"
+                    title={t('event.groupUpdatedTitle')}
+                    backTo={ROUTES.ACTIVITY}
+                />
+                <GroupUpdatedDetails event={history.parent} />
+            </Container>
+        );
+    }
 
     return (
         <Container size="4" pb="6">
