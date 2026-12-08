@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { GROUP_NET_CONVERSION_STATES } from 'constants/groups';
 import { ROUTES } from 'constants/routes';
+import { cx } from 'helpers/cx';
 import type { GroupCardViewModel } from 'store/groupsSelectors';
 
 import { RowAmount } from 'basics/list';
@@ -9,6 +10,8 @@ import { Amount } from 'basics/numbers';
 import { GroupRow } from 'components/list-rows';
 
 import { getGroupNetView } from './groupNet';
+
+import styles from './GroupNetRow.module.css';
 
 interface Props {
     model: GroupCardViewModel;
@@ -34,9 +37,12 @@ const GroupNetRow = ({ model }: Props) => {
         <RowAmount
             tone={ROW_TONE[tone]}
             word={
-                direction === null
-                    ? undefined
-                    : tCommon(direction === 'owed' ? 'balances.youAreOwed' : 'balances.youOwe')
+                direction === null ? undefined : (
+                    // Its own debt colour: with an `N/A` net the row tone is neutral (DSH-001).
+                    <span className={cx(styles.word, styles[direction])} data-tone={direction}>
+                        {tCommon(direction === 'owed' ? 'balances.youAreOwed' : 'balances.youOwe')}
+                    </span>
+                )
             }
             amount={
                 model.netAmount === null ? (

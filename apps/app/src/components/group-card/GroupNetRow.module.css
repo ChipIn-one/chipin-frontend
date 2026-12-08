@@ -1,0 +1,15 @@
+/*
+ * DSH-001 (#1235 pane row): the direction words keep their debt colour also when the net is `N/A`
+ * (the amount then stays neutral), and read in lowercase as on the group card.
+ */
+.word {
+    text-transform: lowercase;
+}
+
+.owed {
+    color: var(--cp-debt-owed);
+}
+
+.owe {
+    color: var(--cp-debt-owing);
+}

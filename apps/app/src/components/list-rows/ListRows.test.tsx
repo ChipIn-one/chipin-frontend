@@ -10,6 +10,8 @@ import { List } from 'basics/list';
 
 import { ExpenseRow, FriendRow, GroupRow, MemberRow, SettlementRow } from './index';
 
+const READY_AMOUNT = '~71 USD';
+
 const FOOD = { icon: EXPENSE_CATEGORY_UI.food.icon, color: EXPENSE_CATEGORY_UI.food.color };
 
 /** Exact money from ledger units (scale 4): 450_000n is 45. */
@@ -60,6 +62,25 @@ test('a group row is a link named by the group, with the viewer’s balance', ()
         '/groups/1',
     );
     expect(toneOf('You are owed')).toBe('owed');
+});
+
+test('DSH-031 a group row with `amount` and `to` is one link showing that amount, not `balance`', () => {
+    renderRows(
+        <GroupRow
+            to="/groups/1"
+            group={{ id: 'group-1', name: 'Lisbon trip', coverUrl: null }}
+            balance={{ amount: money(450_000n), currency: 'USD' }}
+            amount={<span data-testid="ready-amount">{READY_AMOUNT}</span>}
+        />,
+    );
+
+    const links = screen.getAllByRole('link');
+
+    expect(links).toHaveLength(1);
+    expect(links[0]?.getAttribute('href')).toBe('/groups/1');
+    expect(links[0]?.contains(screen.getByTestId('ready-amount'))).toBe(true);
+    expect(screen.queryByText('You are owed')).toBeNull();
+    expect(document.body.textContent).not.toContain('45');
 });
 
 test('a member row has the neutral "Owner" and "You" badge presets (#1013)', () => {

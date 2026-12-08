@@ -70,6 +70,8 @@ const renderRow = (model: GroupCardViewModel) =>
     );
 
 const amountOf = (row: HTMLElement) => row.querySelector('[data-tone]');
+// The direction words: their own tone inside the row amount.
+const wordOf = (row: HTMLElement) => amountOf(row)?.querySelector('[data-tone]');
 
 test('DSH-031 the row is one link to the group with its name and owed net in words', () => {
     renderRow(createModel());
@@ -97,7 +99,10 @@ test('DSH-031 DSH-001 an owing net is in the owing tone with its words, a conver
 
     expect(amountOf(row)?.getAttribute('data-tone')).toBe('owing');
     expect(row.textContent).toContain('balances.youOwe');
+    expect(wordOf(row)?.getAttribute('data-tone')).toBe('owe');
     expect(row.textContent).toContain('~');
+    // DSH-001: no minus sign on an owing net; the colour and the words carry the direction.
+    expect(row.textContent).not.toMatch(/[-−]/);
     // DSH-001: the one other source currency is the second line.
     expect(row.textContent).toContain('EUR');
 });
@@ -132,4 +137,30 @@ test('DSH-031 DSH-002 a settled group shows Settled and no zero amount', () => {
     expect(amountOf(row)?.getAttribute('data-tone')).toBe('settled');
     expect(row.textContent).toContain('groupsCard.settled');
     expect(amountOf(row)?.textContent).toBe('groupsCard.settled');
+});
+
+test('DSH-001 DSH-031 an N/A net keeps a neutral amount and its direction words in the debt colour', () => {
+    renderRow(
+        createModel({
+            netAmount: null,
+            activeCurrencyCount: 1,
+            sourceCurrencyBalance: money(-1_000_000n, 'EUR'),
+            conversionState: GROUP_NET_CONVERSION_STATES.UNAVAILABLE,
+            filterBucket: GROUP_CARD_FILTER_BUCKETS.UNAVAILABLE,
+        }),
+    );
+
+    const row = screen.getByRole('link');
+    const word = wordOf(row);
+
+    expect(amountOf(row)?.getAttribute('data-tone')).toBe('settled');
+    expect(row.textContent).toContain('groupsCard.unavailable');
+    expect(word?.textContent).toBe('balances.youOwe');
+    expect(word?.getAttribute('data-tone')).toBe('owe');
+});
+
+test('DSH-031 the direction words are lowercase, as on the group card', () => {
+    renderRow(createModel());
+
+    expect(wordOf(screen.getByRole('link'))?.className).toMatch(/word/);
 });
