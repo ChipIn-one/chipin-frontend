@@ -1,5 +1,15 @@
-import { memo, useMemo } from 'react';
-import { CheckIcon, XIcon } from 'lucide-react';
+import {
+    Fragment,
+    memo,
+    type MouseEvent,
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -10,10 +20,13 @@ import {
     selectAllUsersSelected,
     selectAmountPrecision,
     selectExpenseParticipant,
+    selectIncludedUsers,
     selectIsUserLocked,
+    selectPayerId,
     selectSplitSummary,
     selectUserAmount,
     selectUserIds,
+    selectUsers,
 } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
@@ -32,7 +45,17 @@ const SPLIT_METHODS = [
     { value: EXPENSE_SPLIT_MODES.SHARES, labelKey: 'expenses.modal.split.shares' },
 ] as const;
 
+/** The one line under the method on what it does (#469). */
+const METHOD_HELP_KEYS = {
+    [EXPENSE_SPLIT_MODES.EQUAL]: 'expenses.modal.split.help.equal',
+    [EXPENSE_SPLIT_MODES.AMOUNTS]: 'expenses.modal.split.help.amounts',
+    [EXPENSE_SPLIT_MODES.PERCENT]: 'expenses.modal.split.help.percent',
+    [EXPENSE_SPLIT_MODES.SHARES]: 'expenses.modal.split.help.shares',
+} as const satisfies Record<ExpenseSplitMode, string>;
+
 const REQUIRED_PERCENT = 100;
+/** The pause between clearing the live region and the next message (ms). */
+const ANNOUNCE_DELAY = 50;
 const FULL_PROGRESS = 100;
 /** The exact ledger amounts, as the Amounts blocker message (`ExpenseSubmitFeedbackMessage`). */
 const EXACT_PRECISION = LEDGER_SCALE;
@@ -55,6 +78,7 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
     const {
         member,
         isCurrentUser,
+        isPayer,
         isUserIncluded,
         isIncludeLocked,
         calculatedAmount,
@@ -70,6 +94,7 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
         useShallow(state => ({
             member: selectExpenseParticipant(state, participantId),
             isCurrentUser: state.source.currentUser?.id === participantId,
+            isPayer: selectPayerId(state) === participantId,
             isUserIncluded: state.includedParticipantIds[participantId] !== false,
             isIncludeLocked: selectIsUserLocked(state, participantId),
             calculatedAmount: selectUserAmount(state, participantId),
@@ -104,8 +129,24 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
             sharesUnit: t('expenses.modal.split.sharesUnit'),
         },
     });
-    // Amounts shows the field only; the field is the share.
-    const isShareShown = splitMode !== EXPENSE_SPLIT_MODES.AMOUNTS;
+    const share = <Amount money={calculatedAmount} tokenCode={currency} precision={precision} />;
+    // The secondary line: who the person is to the viewer ("You", "paid", so a payer left out of
+    // the split is still clear, EXP-003), then in Percent and Shares the computed share (#469).
+    const meta: ReactNode[] = [];
+
+    if (isCurrentUser) {
+        meta.push(
+            isPayer ? t('expenses.modal.split.currentUserPaid') : t('expenses.modal.currentUser'),
+        );
+    } else if (isPayer) {
+        meta.push(t('expenses.modal.split.paid'));
+    }
+
+    if (controlData && controlData.width === 'compact' && isUserIncluded) {
+        meta.push(share);
+    }
+
+    const separator = t('expenses.modal.split.metaSeparator');
 
     return (
         <SplitEditorRow
@@ -114,16 +155,22 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
                     name={member.displayName}
                     src={member.picture}
                     seed={member.id}
+                    size={32}
                     decorative
                 />
             }
             name={member.displayName}
-            description={isCurrentUser ? t('expenses.modal.currentUser') : undefined}
-            share={
-                isShareShown ? (
-                    <Amount money={calculatedAmount} tokenCode={currency} precision={precision} />
-                ) : undefined
+            description={
+                meta.length > 0
+                    ? meta.map((part, index) => (
+                          <Fragment key={index}>
+                              {index > 0 ? separator : null}
+                              {part}
+                          </Fragment>
+                      ))
+                    : undefined
             }
+            share={controlData ? undefined : share}
             field={
                 controlData
                     ? {
@@ -133,7 +180,6 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
                           unit: controlData.unit,
                           inputMode: controlData.inputMode,
                           width: controlData.width,
-                          isDisabled: !isUserIncluded,
                       }
                     : undefined
             }
@@ -149,13 +195,17 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
                           }),
                       }
             }
+            excludedLabel={t('expenses.modal.split.notInSplit')}
         />
     );
 });
 
 ExpenseSplitRow.displayName = 'ExpenseSplitRow';
 
-/** The progress line: assigned of the total and what is left or over, with the currency code. */
+/**
+ * The progress line: assigned of the total and what is left or over, with the currency code. The
+ * Split sheet pins it above Done (#469), so the total stays in view however long the list is.
+ */
 const ExpenseSplitProgress = () => {
     const { t } = useTranslation('group');
     const { currency, splitMode, isSubmitAttempted, ...summary } = useExpenseModalStore(
@@ -229,41 +279,79 @@ const ExpenseSplitProgress = () => {
     );
 };
 
-/** Select all / Deselect all, for a group expense only. */
-const ExpenseSplitSelectAll = () => {
-    const { t } = useTranslation('group');
-    const { isAllSelected, isHidden, toggleAllParticipants } = useExpenseModalStore(
-        useShallow(state => ({
-            isAllSelected: selectAllUsersSelected(state),
-            isHidden: state.targetMode !== 'group',
-            toggleAllParticipants: state.toggleAllParticipants,
-        })),
-    );
+interface ExpenseSplitSelectionActionProps {
+    /** Announces the result politely ("Selection cleared"). */
+    onAnnounce: (message: string) => void;
+}
 
-    if (isHidden) {
+/**
+ * The one header action of a group expense (#469): none while everyone is in (nothing to clear),
+ * "Clear selection" (a quiet text button, no icon) after someone is left out, "Select all" when
+ * nobody is ticked. A direct expense has none.
+ */
+const ExpenseSplitSelectionAction = ({ onAnnounce }: ExpenseSplitSelectionActionProps) => {
+    const { t } = useTranslation('group');
+    const { isAllSelected, isNoneSelected, isHidden, setAllParticipantsIncluded } =
+        useExpenseModalStore(
+            useShallow(state => ({
+                isAllSelected: selectAllUsersSelected(state),
+                isNoneSelected: selectIncludedUsers(state).length === 0,
+                isHidden: state.targetMode !== 'group' || selectUsers(state).length === 0,
+                setAllParticipantsIncluded: state.setAllParticipantsIncluded,
+            })),
+        );
+
+    if (isHidden || isAllSelected) {
         return null;
     }
 
-    const Icon = isAllSelected ? XIcon : CheckIcon;
+    const onClick = (event: MouseEvent<HTMLButtonElement>) => {
+        if (!isNoneSelected) {
+            // The button stays (it turns into Select all), so the focus stays on it.
+            setAllParticipantsIncluded(false);
+            onAnnounce(t('expenses.modal.split.selectionCleared'));
+            return;
+        }
+
+        // Everyone in: the action goes away, so the focus moves to the first tick (not a field).
+        // The rows render first (flushSync), so the focus lands on the tick that stays.
+        const people = event.currentTarget.closest('[data-split-people]');
+        flushSync(() => setAllParticipantsIncluded(true));
+        people?.querySelector<HTMLInputElement>('input[type="checkbox"]')?.focus();
+        onAnnounce(t('expenses.modal.split.allSelected'));
+    };
 
     return (
-        <Button variant="tertiary" size="sm" leadingIcon={<Icon />} onClick={toggleAllParticipants}>
-            {isAllSelected
-                ? t('expenses.modal.split.deselectAll')
-                : t('expenses.modal.split.selectAll')}
+        <Button variant="tertiary" size="sm" onClick={onClick}>
+            {isNoneSelected
+                ? t('expenses.modal.split.selectAll')
+                : t('expenses.modal.split.clearSelection')}
         </Button>
     );
 };
 
 /**
- * The Add expense split: the SplitEditor on the expense modal store (#1012), the body of the Split
- * sheet (#1080), whose title names it, so the editor has no section title of its own.
+ * The Add expense split: the SplitEditor on the expense modal store (#1012, #469), the body of the
+ * Split sheet (#1080), whose title names it. The progress line is `ExpenseSplitProgress`, which
+ * the sheet pins above Done.
  */
 const ExpenseSplitEditor = () => {
     const { t } = useTranslation('group');
-    const { participantIds, splitMode, setSplitMode } = useExpenseModalStore(
+    const [announcement, setAnnouncement] = useState('');
+    const announceTimer = useRef<number | undefined>(undefined);
+    // A live region speaks only a change: clear it, then set the message on the next tick, so the
+    // same message ("Selection cleared" twice) is announced again.
+    const announce = useCallback((message: string) => {
+        window.clearTimeout(announceTimer.current);
+        setAnnouncement('');
+        announceTimer.current = window.setTimeout(() => setAnnouncement(message), ANNOUNCE_DELAY);
+    }, []);
+
+    useEffect(() => () => window.clearTimeout(announceTimer.current), []);
+    const { participantIds, includedCount, splitMode, setSplitMode } = useExpenseModalStore(
         useShallow(state => ({
             participantIds: selectUserIds(state),
+            includedCount: selectIncludedUsers(state).length,
             splitMode: state.splitMode,
             setSplitMode: state.setSplitMode,
         })),
@@ -283,9 +371,13 @@ const ExpenseSplitEditor = () => {
             methods={methods}
             method={splitMode}
             onMethodChange={setSplitMode}
-            participantsTitle={t('expenses.modal.split.participants')}
-            participantsAction={<ExpenseSplitSelectAll />}
-            progress={<ExpenseSplitProgress />}
+            methodHelp={t(METHOD_HELP_KEYS[splitMode])}
+            participantsTitle={t('expenses.modal.split.participantsCount', {
+                included: includedCount,
+                total: participantIds.length,
+            })}
+            participantsAction={<ExpenseSplitSelectionAction onAnnounce={announce} />}
+            participantsAnnouncement={announcement}
         >
             {participantIds.map(participantId => (
                 <ExpenseSplitRow key={participantId} participantId={participantId} />
@@ -294,4 +386,4 @@ const ExpenseSplitEditor = () => {
     );
 };
 
-export { ExpenseSplitEditor };
+export { ExpenseSplitEditor, ExpenseSplitProgress };

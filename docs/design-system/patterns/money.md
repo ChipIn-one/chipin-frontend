@@ -86,7 +86,7 @@ The two large amount inputs set `font-size` and `font-weight` in their CSS Modul
   field: a currency `Select` or the static code beside it, as in `SettlementAmountField`
   (settle-up). The amount and its currency are one pair and may sit side by side on phones. (In
   the expense modal the currency select is a separate cell, below the amount on phones.)
-- Split rows keep a fixed field width (112 for an amount, 72 for a percent or a share count) so
+- Split rows keep a fixed money column (112 for an amount, 88 for a percent or a share count) so
   the values line up down the list ([SplitEditor](../components/split-editor.md)).
 
 The split rows of [SplitEditor](../components/split-editor.md) take amounts, percents and shares

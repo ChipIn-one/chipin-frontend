@@ -167,6 +167,8 @@ interface ExpenseModalActions {
     setGroupId: (groupId: string) => void;
     setSplitMode: (splitMode: ExpenseSplitMode) => void;
     toggleAllParticipants: () => void;
+    /** Includes (Select all) or leaves out (Clear selection) every participant at once. */
+    setAllParticipantsIncluded: (isIncluded: boolean) => void;
     setParticipantIncluded: (participantId: string, isIncluded: boolean) => void;
     setSplitValue: (participantId: string, value: string) => void;
 }
