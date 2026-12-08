@@ -309,3 +309,49 @@ test('#1211 the net and the source badge show the currency minor units: JPY none
 
     expect(badge.container.textContent).toContain('1.235 KWD');
 });
+
+test('DSH-001 shows the direction words visibly under the net, in the net debt tone', () => {
+    const owed = renderCard(createModel({ netAmount: money(710_000n) }));
+
+    expect(screen.getByText('balances.youAreOwed')).toBeTruthy();
+    expect(owed.container.querySelector('[data-tone]')?.getAttribute('data-tone')).toBe('owed');
+    owed.unmount();
+
+    const owe = renderCard(
+        createModel({
+            netAmount: money(-90_500_000n),
+            filterBucket: GROUP_CARD_FILTER_BUCKETS.OWES,
+        }),
+    );
+
+    expect(screen.getByText('balances.youOwe')).toBeTruthy();
+    expect(owe.container.querySelector('[data-tone]')?.getAttribute('data-tone')).toBe('owe');
+    expect(owe.container.querySelector('[data-tone]')?.textContent).toBe('9.05K USD');
+});
+
+test('DSH-001 a neutral zero net shows no direction words and the neutral tone', () => {
+    const rendered = renderCard(
+        createModel({
+            netAmount: money(0n),
+            activeCurrencyCount: 2,
+            sourceCurrencyBalance: null,
+            filterBucket: GROUP_CARD_FILTER_BUCKETS.SETTLED,
+        }),
+    );
+
+    expect(rendered.container.querySelector('[data-tone]')?.getAttribute('data-tone')).toBe(
+        'settled',
+    );
+    expect(screen.queryByText('balances.youOwe')).toBeNull();
+    expect(screen.queryByText('balances.youAreOwed')).toBeNull();
+});
+
+test('DSH-001 the row has a decorative trailing chevron and stays one link', () => {
+    const { container } = renderCard();
+
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    const chevron = container.querySelector('svg[data-chevron]');
+
+    expect(chevron).toBeTruthy();
+    expect(chevron?.getAttribute('aria-hidden')).toBe('true');
+});
