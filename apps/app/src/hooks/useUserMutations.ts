@@ -67,36 +67,55 @@ const refusalBeforeMutate = (isEnabled: boolean): Promise<never> | null => {
     return isNetworkUsable() ? null : refuseOffline();
 };
 
+const toastFailure = (message: string, onRetry: (() => void) | undefined): void => {
+    if (onRetry) {
+        toast.error(message, {
+            action: { label: i18n.t('toasts:common.retry'), onClick: onRetry },
+        });
+    } else {
+        toast.error(message);
+    }
+};
+
 // A failure of a write made in `sessionVersion`: nothing is shown once that session has ended (a
 // sign-out or an account switch is not this write's error). A backend error has its translated
-// message; anything else (network, timeout, an invalid path segment) the generic one.
+// message; anything else (network, timeout, an invalid path segment) the generic one, or with
+// `onRetry` (#470: a setting saved on tap) "Couldn't save" and a Retry action.
 const toastError =
-    (sessionVersion: number) =>
+    (sessionVersion: number, onRetry?: () => void) =>
     (error: unknown): Promise<never> => {
         if (isAuthSessionCurrent(sessionVersion)) {
             if (error instanceof UserWriteRefusedError) {
                 toastWriteRefusal(error.reason);
+            } else if (error instanceof ApiError) {
+                toastFailure(normalizeApiError(error).message, onRetry);
             } else {
-                toast.error(
-                    error instanceof ApiError
-                        ? normalizeApiError(error).message
-                        : i18n.t('toasts:common.requestFailed'),
+                toastFailure(
+                    i18n.t(onRetry ? 'toasts:common.saveFailed' : 'toasts:common.requestFailed'),
+                    onRetry,
                 );
             }
         }
         return Promise.reject(error);
     };
 
+interface UpdateSelfOptions {
+    /** Adds Retry to the failure toast (not to an offline or session refusal). */
+    onRetry?: () => void;
+}
+
 /** `updateSelf` never rejects: a failure is a toast and the change is rolled back. */
 export const useUpdateSelf = () => {
     const isEnabled = useIsUserWriteEnabled();
     const { mutateAsync, isPending } = useMutation(updateSelfMutationOptions());
     const updateSelf = useCallback(
-        (changes: UpdateSelfParams): Promise<void> => {
+        (changes: UpdateSelfParams, options?: UpdateSelfOptions): Promise<void> => {
             const sessionVersion = getAuthSessionVersion();
             const write =
                 refusalBeforeMutate(isEnabled) ??
-                mutateAsync({ changes, sessionVersion }).catch(toastError(sessionVersion));
+                mutateAsync({ changes, sessionVersion }).catch(
+                    toastError(sessionVersion, options?.onRetry),
+                );
 
             return write.then(
                 () => undefined,

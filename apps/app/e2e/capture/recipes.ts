@@ -472,10 +472,10 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'friends.offline': showsText('E2E B'),
     'friends.long-content': showsText(LONG_MEMBER),
 
-    settings: showsText('Profile info'),
+    settings: showsText(/^Profile$/),
     'settings.loading': holdsRead(),
-    'settings.offline': showsText('Profile info'),
-    'settings.long-content': showsText('Profile info'),
+    'settings.offline': showsText(/^Profile$/),
+    'settings.long-content': showsText(/^Profile$/),
 
     'not-found': recipe(visit),
     'not-found.signed-in': recipe(visitSignedIn),

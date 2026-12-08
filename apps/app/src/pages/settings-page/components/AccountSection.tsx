@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useState } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Skeleton, Text } from '@radix-ui/themes';
+import { Skeleton } from '@radix-ui/themes';
+import { CameraIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -9,7 +9,6 @@ import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
 import { Avatar } from 'basics/avatar';
-import { Button } from 'basics/buttons';
 import { TextField } from 'basics/field';
 import {
     List,
@@ -17,13 +16,15 @@ import {
     ListRowSkeleton,
     ListSection,
     ListSections,
-    RowRadio,
     SectionHeader,
 } from 'basics/list';
+import { SegmentedControl } from 'basics/SegmentedControl';
 import { UserAvatarModal } from 'components/modals/user-avatar-modal';
 import { OnlineOnly } from 'components/online-only';
 
 import { PremiumRow } from './PremiumRow';
+
+import styles from './AccountSection.module.css';
 
 interface Props {
     isLoading: boolean;
@@ -31,6 +32,10 @@ interface Props {
 
 const DISPLAY_NAME_MAX_LENGTH = 64;
 const SEX_OPTIONS = ['male', 'female'] as const;
+
+type Sex = (typeof SEX_OPTIONS)[number];
+
+const isSex = (value: string): value is Sex => value === 'male' || value === 'female';
 
 interface DisplayNameFieldProps {
     initialValue: string;
@@ -72,12 +77,18 @@ const DisplayNameField = ({
     );
 };
 
+/**
+ * #470: one Profile card (photo, name, read-only sign-in email, the Display name field and a
+ * one-row Gender control) with the hint on why gender is asked, then Early supporter on its own.
+ * The photo itself opens the photo change (owner variant A). Nothing is focused on open.
+ */
 const AccountSection = ({ isLoading }: Props) => {
     const { t } = useTranslation('settings');
     const user = useSelfUser();
     const sex = useUserSetting(userSex);
     const { updateSelf } = useUpdateSelf();
     const genderTitleId = useId();
+    const genderHintId = useId();
 
     const onDisplayNameCommit = (displayName: string) => {
         if (displayName === user?.displayName) {
@@ -87,97 +98,101 @@ const AccountSection = ({ isLoading }: Props) => {
         void updateSelf({ displayName });
     };
 
-    const onSexChange = (value: string) => {
-        if (value !== 'male' && value !== 'female') {
-            return;
-        }
+    // Optimistic: a failed save rolls the control back and its toast offers Retry.
+    const saveSex = (value: Sex) => {
+        void updateSelf({ settings: { sex: value } }, { onRetry: () => saveSex(value) });
+    };
 
-        void updateSelf({ settings: { sex: value } });
+    const onSexChange = (value: string) => {
+        if (isSex(value) && value !== sex) {
+            saveSex(value);
+        }
     };
 
     return (
         <ListSections>
             <ListSection>
                 <SectionHeader as="h2" title={t('account.title')} />
-                <List dividerInset="leading">
+                <List>
                     {isLoading ? (
                         <ListRowSkeleton />
                     ) : (
-                        <>
-                            <ListRow
-                                leading={
-                                    <Avatar
-                                        name={user?.displayName}
-                                        src={user?.picture}
-                                        seed={user?.id}
-                                        decorative
-                                    />
-                                }
-                                title={user?.displayName || t('common:fields.displayName')}
-                                description={user?.email}
-                                trailing={
-                                    <UserAvatarModal>
-                                        <OnlineOnly action={ONLINE_ONLY_ACTIONS.avatarUpload}>
-                                            <Button variant="secondary" size="sm">
-                                                {t('common:buttons.changePhoto')}
-                                            </Button>
-                                        </OnlineOnly>
-                                    </UserAvatarModal>
-                                }
-                            />
-                            <PremiumRow />
-                        </>
-                    )}
-                </List>
-                <Box pt="4">
-                    <DisplayNameField
-                        // A new saved name (or the first load) starts a new draft.
-                        key={user?.displayName ?? ''}
-                        initialValue={user?.displayName ?? ''}
-                        isLoading={isLoading}
-                        label={
-                            <Skeleton loading={isLoading}>
-                                {t('common:fields.displayName')}
-                            </Skeleton>
-                        }
-                        hint={
-                            <Skeleton loading={isLoading}>
-                                {t('account.displayNameDescription')}
-                            </Skeleton>
-                        }
-                        onCommit={onDisplayNameCommit}
-                    />
-                </Box>
-            </ListSection>
-
-            <ListSection>
-                <SectionHeader id={genderTitleId} title={t('account.genderTitle')} />
-                <List role="radiogroup" aria-labelledby={genderTitleId}>
-                    {SEX_OPTIONS.map(option => (
                         <ListRow
-                            key={option}
-                            as="label"
-                            titleWeight="regular"
-                            title={t(`account.sexOptions.${option}`)}
-                            isSelected={!isLoading && sex === option}
-                            isDisabled={isLoading}
-                            trailing={
-                                <RowRadio
-                                    name="sex"
-                                    value={option}
-                                    checked={sex === option}
-                                    onChecked={onSexChange}
-                                />
+                            className={styles.identityRow}
+                            leading={
+                                <UserAvatarModal>
+                                    <OnlineOnly action={ONLINE_ONLY_ACTIONS.avatarUpload}>
+                                        <button
+                                            type="button"
+                                            className={styles.photoButton}
+                                            aria-label={t('common:buttons.changePhoto')}
+                                        >
+                                            <Avatar
+                                                name={user?.displayName}
+                                                src={user?.picture}
+                                                seed={user?.id}
+                                                size={64}
+                                                decorative
+                                            />
+                                            <span className={styles.photoBadge} aria-hidden="true">
+                                                <CameraIcon size={16} />
+                                            </span>
+                                        </button>
+                                    </OnlineOnly>
+                                </UserAvatarModal>
                             }
+                            title={user?.displayName || t('common:fields.displayName')}
+                            description={user?.email}
                         />
-                    ))}
+                    )}
+                    <div className={styles.nameField}>
+                        <DisplayNameField
+                            // A new saved name (or the first load) starts a new draft.
+                            key={user?.displayName ?? ''}
+                            initialValue={user?.displayName ?? ''}
+                            isLoading={isLoading}
+                            label={
+                                <Skeleton loading={isLoading}>
+                                    {t('common:fields.displayName')}
+                                </Skeleton>
+                            }
+                            hint={
+                                <Skeleton loading={isLoading}>
+                                    {t('account.displayNameDescription')}
+                                </Skeleton>
+                            }
+                            onCommit={onDisplayNameCommit}
+                        />
+                    </div>
+                    <div className={styles.genderRow}>
+                        <span id={genderTitleId} className={styles.genderTitle}>
+                            {t('account.genderTitle')}
+                        </span>
+                        <SegmentedControl
+                            className={styles.genderControl}
+                            aria-labelledby={genderTitleId}
+                            aria-describedby={genderHintId}
+                            value={sex}
+                            disabled={isLoading}
+                            onValueChange={onSexChange}
+                            items={SEX_OPTIONS.map(option => ({
+                                value: option,
+                                label: t(`account.sexOptions.${option}`),
+                            }))}
+                        />
+                    </div>
                 </List>
-                <Box px="4" pt="2">
-                    <Text as="p" size="1" color={PROP_COLOR.neutral}>
-                        {t('account.genderDescription')}
-                    </Text>
-                </Box>
+                <p id={genderHintId} className={styles.hint}>
+                    {t('account.genderDescription')}
+                </p>
             </ListSection>
+            {!isLoading && (
+                // Early supporter (KB USR-039) on its own below the card; the list is hidden while
+                // `PremiumRow` renders nothing.
+                <List className={styles.supporterList}>
+                    <PremiumRow />
+                </List>
+            )}
         </ListSections>
     );
 };

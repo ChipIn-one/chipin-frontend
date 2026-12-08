@@ -154,6 +154,20 @@ test('updateSelf sends an empty display name as it is', async () => {
     expect(bodies).toEqual([{ displayName: '' }]);
 });
 
+test('USR-082 with onRetry a failed update toasts "Couldn\'t save" with a Retry action', async () => {
+    signInWithCachedSelf();
+    server.use(http.patch('*/users/self', () => HttpResponse.error()));
+    const onRetry = vi.fn();
+    const { result } = renderHook(() => useUpdateSelf());
+
+    await act(() => result.current.updateSelf({ settings: { sex: 'female' } }, { onRetry }));
+
+    expect(selfInCache()?.settings.sex).toBe('male');
+    expect(toast.error).toHaveBeenCalledWith('toasts:common.saveFailed', {
+        action: { label: 'toasts:common.retry', onClick: onRetry },
+    });
+});
+
 test('a failed update rolls the change back, marks the user stale and shows the error', async () => {
     const client = signInWithCachedSelf();
     server.use(
