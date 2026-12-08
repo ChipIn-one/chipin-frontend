@@ -32,6 +32,8 @@ const NO_BALANCES: DashboardBalances = [];
  * default currency as the hero and its direction words, the converted split in the debt colours,
  * and the per-currency balances (BAL-022) behind "Show balance details". Opposing debts that net
  * to zero show a neutral zero hero ("debts cancel out overall"); no debt at all shows no card.
+ * An amount an exchange rate contributed to starts with `~` (#437, the GroupCard rule); no amount
+ * shows a sign: the colour and the words carry the direction.
  */
 const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Props) => {
     const { t } = useTranslation('dashboard');
@@ -45,6 +47,9 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
         owedTotalInBase,
         owingTotalInBase,
         hasUnconverted,
+        isNetConverted,
+        isOwedConverted,
+        isOwingConverted,
         owedEntries,
         oweEntries,
     } = useMemo(
@@ -100,6 +105,8 @@ const DashboardSummary = ({ isLoading = false, hasExpenseHistory = false }: Prop
                 }
                 splitTone="debt"
                 amountType="summary"
+                approx={{ hero: isNetConverted, owed: isOwedConverted, owing: isOwingConverted }}
+                hasOwedSign={false}
             >
                 {isUnconverted ? null : (
                     <span>

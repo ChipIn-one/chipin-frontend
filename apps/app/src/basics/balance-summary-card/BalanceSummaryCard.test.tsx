@@ -235,3 +235,37 @@ test.each([
         expect(within(splitPart('You owe')).getByText(split)).toBeTruthy();
     },
 );
+
+test('#437 `approx` marks only the flagged amounts with "~"; without it there is no marker', () => {
+    const props = {
+        balance: { amount: money(250000n), currency: 'USD' },
+        split: { owed: money(450000n), owing: money(200000n), currency: 'USD' },
+    };
+    const { container, unmount } = renderInTheme(<BalanceSummaryCard {...props} />);
+
+    // Group and friend screens: unchanged, "+" and no "~".
+    expect(container.querySelector('[data-hero]')?.textContent).toBe('+25 USD');
+    expect(container.textContent).not.toContain('~');
+    unmount();
+
+    const marked = renderInTheme(
+        <BalanceSummaryCard {...props} approx={{ hero: true, owing: true }} />,
+    ).container;
+
+    expect(marked.querySelector('[data-hero]')?.textContent).toBe('~+25 USD');
+    expect(marked.querySelector('[data-split="owed"]')?.textContent).toBe('45 USD');
+    expect(marked.querySelector('[data-split="owing"]')?.textContent).toBe('~20 USD');
+});
+
+test('#437 `hasOwedSign={false}` drops the "+" before an owed hero, keeping "~"', () => {
+    const { container } = renderInTheme(
+        <BalanceSummaryCard
+            balance={{ amount: money(250000n), currency: 'USD' }}
+            approx={{ hero: true }}
+            hasOwedSign={false}
+        />,
+    );
+
+    expect(container.querySelector('[data-hero]')?.textContent).toBe('~25 USD');
+    expect(container.querySelector('[data-hero]')?.getAttribute('data-kind')).toBe('owed');
+});

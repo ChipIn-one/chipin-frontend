@@ -25,6 +25,13 @@ interface BalanceSummarySplit {
     currency: string;
 }
 
+/** Which amounts an exchange rate contributed to: they start with `~` (#437). */
+interface BalanceSummaryApprox {
+    hero?: boolean;
+    owed?: boolean;
+    owing?: boolean;
+}
+
 interface BalanceSummaryCardProps {
     /**
      * `card`: label, hero, caption, the split and the lines (dashboard, group rail, friend).
@@ -52,6 +59,17 @@ interface BalanceSummaryCardProps {
      */
     amountType?: 'default' | 'summary';
     /**
+     * Marks the amounts an exchange rate contributed to with a bare `~` (#437, dashboard; the
+     * GroupCard rule), before the hero's `+`. Omitted (group, friend): no marker. Under 0.01 the
+     * "< 0.01" prefix wins.
+     */
+    approx?: BalanceSummaryApprox;
+    /**
+     * `false` (#437, dashboard): no "+" before an owed hero; the colour and the words carry the
+     * direction. Default `true` (group, friend).
+     */
+    hasOwedSign?: boolean;
+    /**
      * Lines under the hero or the split: a friend's per-group lines, per-currency details. In
      * `header` they sit in the column under the hero (or instead of it).
      */
@@ -72,7 +90,8 @@ const HERO_CAPTION_KEYS = {
 
 /**
  * The balance summary (#1012): one hero amount (amount-hero 28/36, tabular) in the debt colour
- * with its words under it, never a minus sign; a positive hero shows "+". Dashboard, group
+ * with its words under it, never a minus sign; a positive hero shows "+" (not on the dashboard,
+ * `hasOwedSign={false}`), and the split never shows a sign. Dashboard, group
  * (`card` in the rail, `header` on the phone) and friend; loading and settled states.
  */
 const BalanceSummaryCard = ({
@@ -84,6 +103,8 @@ const BalanceSummaryCard = ({
     split,
     splitTone = 'neutral',
     amountType = 'default',
+    approx,
+    hasOwedSign = true,
     children,
     action,
     isLoading = false,
@@ -108,6 +129,10 @@ const BalanceSummaryCard = ({
     }
 
     const direction = balance ? getBalanceDirection(balance.amount) : 'settled';
+    // `~` first, then `+`, inside the one non-wrapping `Amount` prefix ("~+8.97K USD").
+    const heroPrefix =
+        `${approx?.hero ? '~' : ''}${hasOwedSign && direction === 'owed' ? '+' : ''}` || undefined;
+    const splitPrefix = (isApprox?: boolean) => (isApprox ? '~' : undefined);
     const hero = balance ? (
         <>
             <span className={cx(styles.hero, styles[direction])} data-hero="" data-kind={direction}>
@@ -115,7 +140,7 @@ const BalanceSummaryCard = ({
                     className={styles.heroAmount}
                     money={balance.amount}
                     tokenCode={balance.currency}
-                    customPrefix={direction === 'owed' ? '+' : undefined}
+                    customPrefix={heroPrefix}
                     type={amountType}
                 />
             </span>
@@ -162,6 +187,7 @@ const BalanceSummaryCard = ({
                             <Amount
                                 money={split.owed}
                                 tokenCode={split.currency}
+                                customPrefix={splitPrefix(approx?.owed)}
                                 type={amountType}
                             />
                         </span>
@@ -176,6 +202,7 @@ const BalanceSummaryCard = ({
                             <Amount
                                 money={split.owing}
                                 tokenCode={split.currency}
+                                customPrefix={splitPrefix(approx?.owing)}
                                 type={amountType}
                             />
                         </span>

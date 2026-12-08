@@ -39,6 +39,8 @@ Source:
 | `split`        | `{ owed: Money; owing: Money; currency }` | —           | The split; not shown in `header`                                                                                |
 | `splitTone`    | `'neutral' \| 'debt'`                     | `'neutral'` | `debt` (dashboard, #437): a non-zero split amount in `--cp-debt-owed` / `--cp-debt-owing`                       |
 | `amountType`   | `'default' \| 'summary'`                  | `'default'` | `Amount` type of the hero and split; `summary` (dashboard, #437): K/M/B like the GroupCard net                  |
+| `approx`       | `{ hero?; owed?; owing?: boolean }`       | —           | `~` before each flagged amount: an exchange rate contributed to it (dashboard, #437). Omit: no marker           |
+| `hasOwedSign`  | `boolean`                                 | `true`      | `false` (dashboard, #437): no `+` before an owed hero; colour and words carry the direction                     |
 | `children`     | `ReactNode`                               | —           | Lines under the split (per-group lines, per-currency `BalanceText`); in `header` under the hero or in its place |
 | `action`       | `ReactNode`                               | —           | One secondary sm action (Settle up)                                                                             |
 | `isLoading`    | `boolean`                                 | `false`     | Skeletons, `aria-busy`                                                                                          |
@@ -46,14 +48,20 @@ Source:
 
 Hero: by default `Amount` in the currency minor units (no `precision`); with
 `amountType="summary"` the hero and split use compact K/M/B (under 0.01: "< 0.01", no sign). `+`
-before an owed hero only, never a minus. Spacing from the board: padding 20 16 16, gap 4; the split
+before an owed hero only (not on the dashboard: `hasOwedSign={false}`), never a minus; the split
+never shows a sign, its direction is the caption and the colour. FX marker (#437, the GroupCard
+rule of #352): with `approx`, an amount an exchange rate actually contributed to starts with a bare
+`~` (`~8.97K USD` on the dashboard; `~+25 USD` where the `+` is kept), in the one non-wrapping
+`Amount` prefix. Per amount: the hero if any debt in the net was converted, a split side only if one
+of its debts was. Never for same-currency or merely compact amounts; under 0.01 "< 0.01" wins (no
+`~`). Group and friend screens pass no `approx`, so they show no marker. Spacing from the board: padding 20 16 16, gap 4; the split
 12 above a 1 px `--cp-border-default` line, 12 below, columns split by the same line with 16 inside.
 
 ## States
 
 | State    | Shows                                                                                                               |
 | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| Owed     | "+25 USD" in `--cp-debt-owed`, "you're owed overall"                                                                |
+| Owed     | "+25 USD" in `--cp-debt-owed`, "you're owed overall" (dashboard: "25 USD", or "~25 USD" when converted)             |
 | Owe      | "15 USD" in `--cp-debt-owing`, "you owe overall"                                                                    |
 | Settled  | "0 USD" in `--cp-debt-settled`, "settled up" (group; the dashboard shows no card without debts, DSH-012)            |
 | Net zero | dashboard, opposing debts: "0 USD" in `--cp-debt-settled`, "debts cancel out overall" (`caption`), the split (#437) |
@@ -79,6 +87,8 @@ import { BalanceSummaryCard } from 'basics/balance-summary-card';
     split={{ owed: owedTotalInBase, owing: owingTotalInBase, currency: defaultCurrency }}
     splitTone="debt"
     amountType="summary"
+    approx={{ hero: isNetConverted, owed: isOwedConverted, owing: isOwingConverted }}
+    hasOwedSign={false}
 />;
 ```
 

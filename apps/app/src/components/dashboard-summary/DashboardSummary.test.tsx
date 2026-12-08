@@ -83,7 +83,9 @@ test('DSH-028 shows the net as the one hero with words and the converted split (
     expect(screen.getByText('Across all groups')).toBeTruthy();
     expect(screen.queryByText('Total balance')).toBeNull();
     expect(container.querySelectorAll('[data-kind]')).toHaveLength(1);
-    expect(container.querySelector('[data-kind]')?.textContent).toBe('+25 USD');
+    // #437: no "+" on the dashboard hero; the colour and the words carry the direction.
+    expect(container.querySelector('[data-kind]')?.textContent).toBe('25 USD');
+    expect(container.textContent).not.toContain('+');
     expect(screen.getByText("you're owed overall")).toBeTruthy();
     expect(container.textContent).not.toMatch(/-\d/);
 });
@@ -182,7 +184,8 @@ test('DSH-012 opposing balances that net to zero show a neutral zero hero, never
     const hero = container.querySelector('[data-hero]');
 
     expect(screen.getByText('Across all groups')).toBeTruthy();
-    expect(hero?.textContent).toBe('0 USD');
+    // #437: the EUR debt was converted, so the zero net is approximate.
+    expect(hero?.textContent).toBe('~0 USD');
     expect(hero?.getAttribute('data-kind')).toBe('settled');
     expect(screen.getByText('debts cancel out overall')).toBeTruthy();
     expect(screen.queryByText('settled up')).toBeNull();
@@ -275,4 +278,74 @@ test('DSH-028 a summary hero and split under 0.01 show "< 0.01", never 0', () =>
     expect(container.querySelector('[data-split="owed"]')?.textContent).toBe('< 0.01 USD');
     expect(container.querySelector('[data-split="owing"]')?.textContent).toBe('< 0.01 USD');
     expect(container.textContent).not.toMatch(/(?<![\d.])0 USD/);
+});
+
+const heroText = (container: HTMLElement) => container.querySelector('[data-hero]')?.textContent;
+const splitText = (container: HTMLElement, side: 'owed' | 'owing') =>
+    container.querySelector(`[data-split="${side}"]`)?.textContent;
+
+test('DSH-028 same-currency debts show no "~" anywhere (#437)', () => {
+    balances = [money(45, 'USD'), money(-20, 'USD')];
+
+    const { container } = renderSummary();
+
+    expect(heroText(container)).toBe('25 USD');
+    expect(splitText(container, 'owed')).toBe('45 USD');
+    expect(splitText(container, 'owing')).toBe('20 USD');
+    expect(container.textContent).not.toContain('~');
+});
+
+test('DSH-028 a converted owing debt marks the hero and the owing split only (#437)', () => {
+    // -10 EUR at 1 USD = 2 EUR is -5 USD.
+    balances = [money(25, 'USD'), money(-10, 'EUR')];
+    rates = { USD: '1', EUR: '2' };
+
+    const { container } = renderSummary();
+
+    expect(heroText(container)).toBe('~20 USD');
+    expect(container.textContent).not.toContain('+');
+    expect(splitText(container, 'owed')).toBe('25 USD');
+    expect(splitText(container, 'owing')).toBe('~5 USD');
+});
+
+test('DSH-028 a converted owed debt marks the hero and the owed split only (#437)', () => {
+    balances = [money(18_000, 'EUR'), money(-30, 'USD')];
+    rates = { USD: '1', EUR: '2' };
+
+    const { container } = renderSummary();
+
+    // An owed hero: `~` and no "+", in one amount.
+    expect(heroText(container)).toBe('~8.97K USD');
+    expect(screen.getByText("you're owed overall")).toBeTruthy();
+    expect(container.querySelectorAll('[data-hero] > span')).toHaveLength(1);
+    expect(splitText(container, 'owed')).toBe('~9.00K USD');
+    expect(splitText(container, 'owing')).toBe('30 USD');
+});
+
+test('DSH-028 an owing hero with conversion shows "~" only, the split no sign (#437)', () => {
+    balances = [money(5, 'USD'), money(-40, 'EUR')];
+    rates = { USD: '1', EUR: '2' };
+
+    const { container } = renderSummary();
+
+    expect(heroText(container)).toBe('~15 USD');
+    expect(screen.getByText('you owe overall')).toBeTruthy();
+    expect(splitText(container, 'owed')).toBe('5 USD');
+    expect(splitText(container, 'owing')).toBe('~20 USD');
+    // Direction is the colour, never a sign on the split.
+    expect(splitText(container, 'owed')).not.toMatch(/[+\-\u2212]/);
+    expect(splitText(container, 'owing')).not.toMatch(/[+\-\u2212]/);
+});
+
+test('DSH-028 a converted amount under 0.01 keeps "< 0.01" without "~" (#437)', () => {
+    // 0.006 EUR at 1 USD = 2 EUR is 0.003 USD owed; 0.002 USD owing; a net of 0.001 USD.
+    balances = [fromUnits(60n, currencyCode('EUR')), fromUnits(-20n, currencyCode('USD'))];
+    rates = { USD: '1', EUR: '2' };
+
+    const { container } = renderSummary();
+
+    expect(heroText(container)).toBe('< 0.01 USD');
+    expect(splitText(container, 'owed')).toBe('< 0.01 USD');
+    expect(splitText(container, 'owing')).toBe('< 0.01 USD');
+    expect(container.textContent).not.toContain('~');
 });
