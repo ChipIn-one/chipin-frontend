@@ -340,7 +340,6 @@
             "settings": "Settings"
         },
         "settings": {
-            "inviteSection": "INVITE",
             "membersSection": "MEMBERS",
             "kickMemberLabel": "Kick {{name}}",
             "settingsSection": "SETTINGS",
@@ -454,5 +453,27 @@
         "emptyTitle": "No friends on ChipIn yet",
         "emptyDescription": "Invite by link after creating",
         "namesAnd": "{{rest}} and {{last}}"
+    },
+    "addPeople": {
+        "row": "Add people",
+        "title": "Add to {{groupName}}",
+        "submitNone": "Add people",
+        "submit_one": "Add {{count}} person",
+        "submit_other": "Add {{count}} people",
+        "adding": "Adding…",
+        "hiddenMembers_one": "{{count}} friend already in this group is not shown",
+        "hiddenMembers_other": "{{count}} friends already in this group are not shown",
+        "inviteLink": "Invite with a link",
+        "inviteLinkDescription": "For people who are not your friends yet",
+        "allHereTitle": "All your friends are here",
+        "noMoreTitle": "No more friends to add",
+        "allHereDescription": "Invite others with a link.",
+        "noFriendsDescription": "Invite people with a link.",
+        "refusedTitle": "{{names}} can't be added",
+        "refusedTitleUnknown": "Some friends can't be added",
+        "notConnectedBody": "No longer connected — removed from the list.",
+        "alreadyMemberBody": "Already in this group — removed from the list.",
+        "formerMemberBody": "Was in this group before — they can rejoin with the invite link.",
+        "failedTitle": "Couldn't add people to this group."
     }
 }

@@ -15,6 +15,8 @@ export const ONLINE_ONLY_ACTIONS = {
     /** A group cover upload (multipart). */
     groupCover: 'group.cover',
     groupLeave: 'group.leave',
+    /** Adding known users to a group (`POST /groups/{id}/members`, GRP-063). */
+    groupAddMembers: 'group.addMembers',
     /** Removing a participant. */
     groupKick: 'group.kick',
     groupDelete: 'group.delete',

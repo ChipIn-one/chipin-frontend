@@ -9,6 +9,8 @@ import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-quer
 
 import { invalidateSelfActivity } from 'entities/activity';
 import {
+    addGroupMembersMutationOptions,
+    type AddGroupMembersParams,
     createGroupMutationOptions,
     type CreateGroupParams,
     type Group,
@@ -274,6 +276,23 @@ export const useLeaveGroup = () => {
     );
 
     return { leaveGroup, isPending: useIsWriting(groupsMutationKeys.leave) };
+};
+
+/**
+ * GRP-063: adds the picked friends in one request; settles once the group and what shows its
+ * members have been read again. A refusal rejects with the backend error (`memberAddRefusal`).
+ */
+export const useAddGroupMembers = () => {
+    const isEnabled = useIsUserWriteEnabled();
+    const { mutateAsync } = useMutation(addGroupMembersMutationOptions(storeEffects));
+    const addGroupMembers = useCallback(
+        (params: AddGroupMembersParams): Promise<void> =>
+            refusalBeforeMutate(isEnabled) ??
+            mutateAsync({ ...params, sessionVersion: getAuthSessionVersion() }),
+        [isEnabled, mutateAsync],
+    );
+
+    return { addGroupMembers, isPending: useIsWriting(groupsMutationKeys.addMembers) };
 };
 
 /** Settles once the group and what shows its members have reloaded. */

@@ -1,5 +1,5 @@
-// The groups entity mutations (spec 03 §6 row 4): create, update, cover, join, leave, kick and
-// remove. Online only (spec 03 §2.1, §2.9): no outbox, no retry, and the hooks refuse them offline
+// The groups entity mutations (spec 03 §6 row 4): create, update, cover, join, add members,
+// leave, kick and remove. Online only (spec 03 §2.1, §2.9): no outbox, no retry, and the hooks refuse them offline
 // before `mutate`. A returned group maps through `toGroup`. The cache writes live here, on the
 // mutation's own client; a write whose auth session has ended (a sign-out, an account switch, an
 // expired session) writes nothing. What the stores do after a write (the last-group default, the
@@ -14,7 +14,7 @@ import { api } from 'shared/api/client';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 
 import { DEFAULT_GROUP_TYPE } from '../model/groupType';
-import { rejectedMemberIds } from '../model/rejectedMemberIds';
+import { memberAddRefusal, rejectedMemberIds } from '../model/rejectedMemberIds';
 import { toGroup } from '../model/toGroup';
 import type { Group, GroupType } from '../model/types';
 
@@ -32,6 +32,7 @@ export const groupsMutationKeys = {
     update: ['groups', 'update'] as const,
     uploadCover: ['groups', 'uploadCover'] as const,
     join: ['groups', 'join'] as const,
+    addMembers: ['groups', 'addMembers'] as const,
     leave: ['groups', 'leave'] as const,
     kick: ['groups', 'kick'] as const,
     remove: ['groups', 'remove'] as const,
@@ -77,6 +78,12 @@ export interface LeaveGroupParams {
     newOwnerId?: string;
 }
 
+export interface AddGroupMembersParams {
+    groupId: string;
+    /** GRP-063: the picked known users, 1 to 50, sent in one request (GRP-060). */
+    userIds: readonly string[];
+}
+
 export interface KickGroupMemberParams {
     groupId: string;
     userId: string;
@@ -86,6 +93,7 @@ export type CreateGroupVariables = CreateGroupParams & SessionBound;
 export type UpdateGroupVariables = UpdateGroupParams & SessionBound;
 export type UploadGroupCoverVariables = UploadGroupCoverParams & SessionBound;
 export type JoinGroupVariables = { inviteToken: string } & SessionBound;
+export type AddGroupMembersVariables = AddGroupMembersParams & SessionBound;
 export type LeaveGroupVariables = LeaveGroupParams & SessionBound;
 export type KickGroupMemberVariables = KickGroupMemberParams & SessionBound;
 export type RemoveGroupVariables = { groupId: string } & SessionBound;
@@ -318,6 +326,46 @@ export const joinGroupMutationOptions = () =>
                     isCurrent(client, variables) &&
                     !isMembershipChangedSince(client, group.id, joined),
             );
+        },
+    });
+
+/**
+ * `POST /groups/{id}/members` with `userIds` (GRP-033, GRP-060..062, GRP-063): one request, all or
+ * nothing. Settles once the group and what shows its members (its activity, the list, the
+ * dashboard, the user's activity feeds) have been read again: the canonical state, never a patch
+ * from the answer. A refusal changes what it names: targets no longer known users reload the
+ * friends; targets already members read the group again, so the picker stops offering them.
+ */
+export const addGroupMembersMutationOptions = (effects: GroupWriteEffects) =>
+    mutationOptions<void, Error, AddGroupMembersVariables>({
+        ...ONLINE_WRITE,
+        mutationKey: groupsMutationKeys.addMembers,
+        mutationFn: ({ groupId, userIds }) =>
+            api('post', '/groups/{id}/members', {
+                params: { id: groupId },
+                body: { userIds: [...userIds] },
+            }).then(() => undefined),
+        onSuccess: (_data, variables, _context, { client }) => {
+            if (!isCurrent(client, variables)) {
+                return undefined;
+            }
+            return Promise.all([
+                refreshGroup(client, variables.groupId),
+                reloadDashboard(client),
+                effects.onMembersChanged(variables.groupId, client),
+            ]).then(() => undefined);
+        },
+        onError: (error, variables, _context, { client }) => {
+            if (!isCurrent(client, variables)) {
+                return;
+            }
+            const refusal = memberAddRefusal(error);
+
+            if (refusal?.reason === 'notConnected') {
+                void reloadKnownUsers(client);
+            } else if (refusal?.reason === 'alreadyMember') {
+                void refreshGroup(client, variables.groupId);
+            }
         },
     });
 

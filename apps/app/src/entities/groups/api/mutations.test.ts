@@ -27,6 +27,8 @@ import type { GroupActivityData } from '../model/groupActivity';
 import type { Group } from '../model/types';
 
 import {
+    addGroupMembersMutationOptions,
+    type AddGroupMembersParams,
     createGroupMutationOptions,
     type CreateGroupParams,
     type GroupWriteEffects,
@@ -63,6 +65,7 @@ const coverWrite = vi.fn<(groupId: string) => Promise<WireGroup>>();
 const joinWrite = vi.fn<(inviteToken: string) => Promise<WireGroup>>();
 const leaveWrite = vi.fn<(groupId: string, body: unknown) => Promise<void>>();
 const kickWrite = vi.fn<(groupId: string, userId: string) => Promise<void>>();
+const addMembersWrite = vi.fn<(groupId: string, body: unknown) => Promise<WireGroup>>();
 const removeWrite = vi.fn<(groupId: string) => Promise<void>>();
 
 const statusOf = (error: unknown): number | undefined =>
@@ -148,6 +151,8 @@ const write = {
     join: (inviteToken: string) => run(joinGroupMutationOptions(), { inviteToken, ...session() }),
     leave: (params: LeaveGroupParams) =>
         run(leaveGroupMutationOptions(effects), { ...params, ...session() }),
+    addMembers: (params: AddGroupMembersParams) =>
+        run(addGroupMembersMutationOptions(effects), { ...params, ...session() }),
     kick: (params: KickGroupMemberParams) =>
         run(kickGroupMemberMutationOptions(effects), { ...params, ...session() }),
     remove: (groupId: string) =>
@@ -225,6 +230,7 @@ describe('group mutations', () => {
             joinWrite,
             leaveWrite,
             kickWrite,
+            addMembersWrite,
             removeWrite,
         ]) {
             fn.mockReset();
@@ -261,6 +267,11 @@ describe('group mutations', () => {
             http.post('*/groups/:groupId/leave', ({ params, request }) =>
                 answer(() => request.json().then(body => leaveWrite(String(params.groupId), body))),
             ),
+            http.post('*/groups/:groupId/members', ({ params, request }) =>
+                answer(() =>
+                    request.json().then(body => addMembersWrite(String(params.groupId), body)),
+                ),
+            ),
             http.post('*/groups/:groupId/members/:userId/kick', ({ params }) =>
                 answer(() => kickWrite(String(params.groupId), String(params.userId))),
             ),
@@ -286,6 +297,7 @@ describe('group mutations', () => {
             uploadGroupCoverMutationOptions(),
             joinGroupMutationOptions(),
             leaveGroupMutationOptions(effects),
+            addGroupMembersMutationOptions(effects),
             kickGroupMemberMutationOptions(effects),
             removeGroupMutationOptions(effects),
         ]) {
@@ -1509,5 +1521,84 @@ describe('group mutations', () => {
         expect(isKnownUsersInvalidated()).toBe(true);
         expect(userCache.isDashboardInvalidated()).toBe(true);
         expect(effects.onMembersChanged).toHaveBeenCalledWith(group.id, userCache.client);
+    });
+    test('GRP-063 an add sends the picked ids in one request, then reads the group again', async () => {
+        seedDetail(group);
+        const member = { ...creator, id: 'user-2', displayName: 'Sam', firstName: 'Sam' };
+        const afterAdd = {
+            ...group,
+            members: [...group.members, { user: member, balancesByCurrency: {} }],
+            updatedAt: 3,
+        } satisfies WireGroup;
+        addMembersWrite.mockResolvedValue(afterAdd);
+        readGroup.mockResolvedValue(afterAdd);
+
+        const result = await write.addMembers({ groupId: group.id, userIds: ['user-2', 'user-3'] });
+
+        expect(result).toBeUndefined();
+        expect(addMembersWrite).toHaveBeenCalledOnce();
+        expect(addMembersWrite).toHaveBeenCalledWith(group.id, { userIds: ['user-2', 'user-3'] });
+        // The canonical group is read again, not taken from the answer.
+        expect(readGroup).toHaveBeenCalledWith(group.id);
+        expect(detailOf(group.id)).toEqual(toTestGroup(afterAdd));
+        expect(readList).toHaveBeenCalledOnce();
+        expect(userCache.isDashboardInvalidated()).toBe(true);
+        expect(effects.onMembersChanged).toHaveBeenCalledWith(group.id, userCache.client);
+        // Membership never creates a known-user relation (GRP-035): the friends are not reloaded.
+        expect(isKnownUsersInvalidated()).toBe(false);
+    });
+
+    test('GRP-063 a refused add: not connected reloads the friends, already a member reads the group', async () => {
+        const refuse = (code: string, status: number) =>
+            server.use(
+                http.post('*/groups/:groupId/members', () =>
+                    HttpResponse.json({ code, details: { userIds: ['user-9'] } }, { status }),
+                ),
+            );
+        const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+        refuse('GROUP.USER_NOT_CONNECTED', 400);
+        await expect(
+            write.addMembers({ groupId: group.id, userIds: ['user-9'] }),
+        ).rejects.toThrow();
+        await vi.waitFor(() => {
+            expect(isKnownUsersInvalidated()).toBe(true);
+        });
+        expect(readGroup).not.toHaveBeenCalled();
+
+        userCache.client.setQueryData(usersKeys.known(), []);
+        readGroup.mockResolvedValue(group);
+        refuse('GROUP.ALREADY_MEMBER', 400);
+        await expect(
+            write.addMembers({ groupId: group.id, userIds: ['user-9'] }),
+        ).rejects.toThrow();
+        await vi.waitFor(() => {
+            expect(readGroup).toHaveBeenCalledWith(group.id);
+        });
+        await settle();
+        expect(isKnownUsersInvalidated()).toBe(false);
+        expect(effects.onMembersChanged).not.toHaveBeenCalled();
+    });
+
+    test('GRP-063 an add answered after the session ended reads nothing and runs no effect', async () => {
+        let answerAdd: (value: WireGroup) => void = () => undefined;
+        addMembersWrite.mockImplementation(
+            () =>
+                new Promise<WireGroup>(resolve => {
+                    answerAdd = resolve;
+                }),
+        );
+
+        const pending = write.addMembers({ groupId: group.id, userIds: ['user-2'] });
+
+        await vi.waitFor(() => {
+            expect(addMembersWrite).toHaveBeenCalledOnce();
+        });
+        invalidateAuthSession();
+        answerAdd(group);
+        await pending;
+
+        expect(readGroup).not.toHaveBeenCalled();
+        expect(effects.onMembersChanged).not.toHaveBeenCalled();
     });
 });

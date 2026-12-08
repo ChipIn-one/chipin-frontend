@@ -1,13 +1,7 @@
 import { useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Box, Button, Flex, Separator, Spinner, Text } from '@radix-ui/themes';
-import {
-    ChevronRightIcon,
-    LogOutIcon,
-    Trash2Icon,
-    UserMinusIcon,
-    UserPlusIcon,
-} from 'lucide-react';
+import { Box, Button, Flex, Separator, Spinner, Text } from '@radix-ui/themes';
+import { ChevronRightIcon, LogOutIcon, Trash2Icon, UserMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
@@ -24,7 +18,10 @@ import { LeaveGroupAlertDialog } from 'components/modals/leave-group-alert-dialo
 import { RemoveGroupAlertDialog } from 'components/modals/remove-group-alert-dialog';
 import { OnlineOnly } from 'components/online-only';
 
+import { GroupAddPeopleSheet } from './GroupAddPeopleSheet';
 import { GroupInviteSheet } from './GroupInviteSheet';
+
+import styles from './GroupSettingsTab.module.css';
 
 interface Props {
     group: Group;
@@ -35,7 +32,7 @@ interface Props {
     hasDangerActions?: boolean;
 }
 
-/** Invite, the members (the owner can kick), Simplify debts, then Leave and Delete. */
+/** Add people, the members (the owner can kick), Simplify debts, then Leave and Delete. */
 const GroupSettingsTab = ({ group, hasDangerActions = true }: Props) => {
     const { t } = useTranslation(['group', 'common', 'toasts']);
     const user = useSelfUser();
@@ -47,6 +44,7 @@ const GroupSettingsTab = ({ group, hasDangerActions = true }: Props) => {
     const isSimplifyDebtsEnabled = isSimplifyDebtsSupported && simplifyDebtsValue;
     const isGroupUpdateBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupUpdate);
     const [isInviteOpen, setIsInviteOpen] = useState(false);
+    const [isAddPeopleOpen, setIsAddPeopleOpen] = useState(false);
 
     const onSimplifyDebtsChange = (nextValue: boolean): void => {
         if (
@@ -79,28 +77,27 @@ const GroupSettingsTab = ({ group, hasDangerActions = true }: Props) => {
     return (
         <Flex direction="column" gap="5">
             <ListSections>
-                {/* ── INVITE section ── */}
+                {/* ── Add people (GRP-063, #363 board 2 a): one row; its sheet picks friends and
+                    has Invite with a link, which opens the InviteSheet (#1036, DSH-025). ── */}
                 <ListSection>
-                    <SectionHeader title={t('group:page.settings.inviteSection')} />
-                    {/* #1036: one row; the link, Copy, Share and the QR are in the InviteSheet. */}
-                    <List dividerInset="leading">
+                    <List>
                         <ListRow
                             as="button"
-                            leading={
-                                <Avatar
-                                    size="3"
-                                    radius="medium"
-                                    variant="soft"
-                                    color={PROP_COLOR.neutral}
-                                    fallback={<UserPlusIcon size={20} />}
-                                />
+                            title={
+                                <span className={styles.accentTitle}>
+                                    {t('group:addPeople.row')}
+                                </span>
                             }
-                            title={t('common:buttons.invitePeople')}
-                            titleWeight="regular"
                             trailing={<ChevronRightIcon size={16} aria-hidden />}
-                            onClick={() => setIsInviteOpen(true)}
+                            onClick={() => setIsAddPeopleOpen(true)}
                         />
                     </List>
+                    <GroupAddPeopleSheet
+                        group={group}
+                        open={isAddPeopleOpen}
+                        onOpenChange={setIsAddPeopleOpen}
+                        onInvite={() => setIsInviteOpen(true)}
+                    />
                     <GroupInviteSheet
                         group={group}
                         open={isInviteOpen}

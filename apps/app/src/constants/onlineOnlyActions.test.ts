@@ -85,6 +85,7 @@ describe('every entry point of an online-only action is wrapped (§2.9)', () => 
         'useUploadGroupCover',
         'useJoinGroup',
         'useLeaveGroup',
+        'useAddGroupMembers',
         'useKickGroupMember',
         'useRemoveGroup',
         'useUpdateSelf',
