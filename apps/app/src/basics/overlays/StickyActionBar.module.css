@@ -26,6 +26,10 @@
     flex-direction: column;
 }
 
+.summary {
+    min-width: 0;
+}
+
 .hint {
     margin: 0;
     font: var(--cp-type-caption);
@@ -43,7 +47,8 @@
         box-shadow: none;
     }
 
-    .hint {
+    .hint,
+    .summary {
         flex: 1;
         text-align: left;
     }

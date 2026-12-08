@@ -117,4 +117,18 @@
     }
 }
 
+/*
+ * Four segments (the split methods, #469) need the same ~93px cell: below 372px (4 x 93) they take
+ * the size-1 font and the smallest padding too. At 320 the sheet body is 288, a 72px cell: "Поровну"
+ * ~53px at 12px + 2 x 4px = 61px fits. Two and three segments keep the 280px threshold.
+ */
+@container (width < 372px) {
+    .fill.fill:has(> :global(.rt-SegmentedControlItem):nth-of-type(4))
+        :global(.rt-SegmentedControlItemLabel) {
+        --_label-padding: var(--cp-space-1);
+
+        font-size: var(--cp-font-size-1);
+    }
+}
+
 /* stylelint-enable selector-disallowed-list */
