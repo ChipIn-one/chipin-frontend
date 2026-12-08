@@ -478,6 +478,7 @@
         "inviteLink": "Пригласить по ссылке",
         "inviteLinkDescription": "Для тех, кого нет у вас в друзьях",
         "allHereTitle": "Все ваши друзья уже здесь",
+        "noMoreTitle": "Больше некого добавить",
         "allHereDescription": "Остальных пригласите по ссылке.",
         "noFriendsDescription": "Пригласите людей по ссылке.",
         "refusedTitle": "Не удалось добавить: {{names}}",

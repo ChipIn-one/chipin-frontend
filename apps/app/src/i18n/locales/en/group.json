@@ -466,6 +466,7 @@
         "inviteLink": "Invite with a link",
         "inviteLinkDescription": "For people who are not your friends yet",
         "allHereTitle": "All your friends are here",
+        "noMoreTitle": "No more friends to add",
         "allHereDescription": "Invite others with a link.",
         "noFriendsDescription": "Invite people with a link.",
         "refusedTitle": "{{names}} can't be added",

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { type Group, memberAddRefusal, type MemberAddRefusalReason } from 'entities/groups';
 import { getApiErrorPayload } from 'helpers/errors';
-import { toast } from 'helpers/toast';
+import { toast, type ToastId } from 'helpers/toast';
 import { useIsMobile } from 'hooks/common';
 import {
     GroupWriteRefusedError,
@@ -75,6 +75,10 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
     const [hasFailed, setHasFailed] = useState(false);
     // Invite with a link closes this sheet first; the InviteSheet opens once it has closed.
     const isInvitePending = useRef(false);
+    // One send at a time: the primary button and the toast Retry share it.
+    const isSending = useRef(false);
+    // The network error toast with Retry: dismissed on the next send and when the sheet closes.
+    const retryToastId = useRef<ToastId | undefined>(undefined);
     const joinNames = (names: readonly string[]): string =>
         joinFriendNames(names, parts => t('friendPicker.namesAnd', parts));
 
@@ -101,7 +105,15 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
     const isNobodyToAdd = eligible?.length === 0;
     const count = selectedIds.length;
 
+    const dismissRetryToast = () => {
+        if (retryToastId.current !== undefined) {
+            toast.dismiss(retryToastId.current);
+            retryToastId.current = undefined;
+        }
+    };
+
     const reset = () => {
+        dismissRetryToast();
         setPickedIds(NO_IDS);
         setRefusedIds(NO_IDS);
         setRefusal(undefined);
@@ -138,9 +150,11 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
     };
 
     const submit = (userIds: readonly string[]) => {
-        if (userIds.length === 0) {
+        if (userIds.length === 0 || isSending.current) {
             return;
         }
+        isSending.current = true;
+        dismissRetryToast();
         // The banners stay until the next submit.
         setRefusal(undefined);
         setHasFailed(false);
@@ -148,10 +162,12 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
 
         addGroupMembers({ groupId: group.id, userIds }).then(
             () => {
+                isSending.current = false;
                 onSheetOpenChange(false);
                 toast.success(t('toasts:group.membersAdded', { names: joinNames(addedNames) }));
             },
             (error: unknown) => {
+                isSending.current = false;
                 const refused = memberAddRefusal(error);
 
                 if (refused) {
@@ -170,14 +186,13 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
                     setHasFailed(true);
                 } else {
                     // No answer (network): the sheet and the picks stay; Retry sends them again.
-                    toast.error(t('toasts:group.addMembersNetworkError'), {
+                    retryToastId.current = toast.error(t('toasts:group.addMembersNetworkError'), {
                         action: {
                             label: t('friendPicker.retry'),
                             onClick: () => submit(userIds),
                         },
                     });
                 }
-                console.error('Error adding group members:', error);
             },
         );
     };
@@ -221,15 +236,20 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
         </Banner>
     ) : null;
 
-    // Nobody to add: every friend is a member already, or there is no friend at all.
-    const isEveryFriendMember = hiddenCount > 0;
+    // Nobody to add: every friend is a member already, the rest were refused (a former member), or
+    // there is no friend at all. A user with friends never reads "No friends on ChipIn yet".
+    const hasFriends = (friends ?? []).some(friend => friend.user.id !== self?.id);
+    let emptyTitle = t('friendPicker.emptyTitle');
+
+    if (hasFriends) {
+        emptyTitle =
+            refusedIds.length === 0 ? t('addPeople.allHereTitle') : t('addPeople.noMoreTitle');
+    }
     const emptyState = (
         <div className={styles.empty}>
-            <h3 className={styles.emptyTitle}>
-                {isEveryFriendMember ? t('addPeople.allHereTitle') : t('friendPicker.emptyTitle')}
-            </h3>
+            <h3 className={styles.emptyTitle}>{emptyTitle}</h3>
             <p className={styles.emptyDescription}>
-                {isEveryFriendMember
+                {hasFriends
                     ? t('addPeople.allHereDescription')
                     : t('addPeople.noFriendsDescription')}
             </p>

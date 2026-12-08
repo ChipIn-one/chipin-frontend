@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Theme } from '@radix-ui/themes';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { Group as WireGroup, SelfUser } from 'api/chipin.types';
 import type { Group } from 'entities/groups';
@@ -21,7 +22,7 @@ import { GroupAddPeopleSheet } from './GroupAddPeopleSheet';
 import 'i18n/index';
 
 vi.mock('helpers/toast', () => ({
-    toast: { error: vi.fn(), success: vi.fn() },
+    toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() },
 }));
 
 const selfUser = {
@@ -153,6 +154,10 @@ beforeEach(() => {
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
     seedSelfUser(selfUser);
     seedGroupsList([]);
+});
+
+afterEach(() => {
+    onlineManager.setOnline(true);
 });
 
 describe('GRP-063 Add people to an existing group', () => {
@@ -319,6 +324,98 @@ describe('GRP-063 Add people to an existing group', () => {
             expect(screen.getByTestId('open').textContent).toBe('false');
         });
         expect(bodies).toEqual([{ userIds: ['riley'] }, { userIds: ['riley'] }]);
+    });
+
+    test('GRP-063 the only friend left refused as a former member: no more friends to add, not "no friends"', async () => {
+        const user = userEvent.setup();
+
+        serveAdd(
+            () =>
+                HttpResponse.json(
+                    { code: 'GROUP.FORMER_MEMBER', details: { userIds: ['riley'] } },
+                    { status: 400 },
+                ),
+            wire,
+            [riley],
+        );
+        // Riley is the only friend: no friend is a member, so nothing counts as hidden.
+        seedKnownUsers([riley]);
+        render(<Harness />);
+
+        await user.click(cell('Riley Example'));
+        await user.click(primary('Add 1 person'));
+
+        expect(await within(sheet()).findByText('No more friends to add')).toBeTruthy();
+        expect(within(sheet()).getByText('Invite others with a link.')).toBeTruthy();
+        expect(within(sheet()).queryByText('No friends on ChipIn yet')).toBeNull();
+        expect(within(sheet()).getByRole('alert').textContent).toContain("Riley can't be added");
+        expect(primary('Invite with a link')).toBeTruthy();
+    });
+
+    test('NET-006 GRP-063 offline: the add action is disabled with the hint; back online it is enabled', async () => {
+        const user = userEvent.setup();
+
+        seedKnownUsers([sam, riley]);
+        render(<Harness />);
+        await user.click(cell('Sam Example'));
+
+        act(() => {
+            onlineManager.setOnline(false);
+        });
+        const blocked = primary('Add 1 person');
+        const wrapper = blocked.closest('[data-online-only="group.addMembers"]');
+
+        expect(blocked).toHaveProperty('disabled', true);
+        expect(blocked.getAttribute('aria-disabled')).toBe('true');
+        expect(wrapper).not.toBeNull();
+        expect(
+            document.getElementById(wrapper?.getAttribute('aria-describedby') ?? '')?.textContent,
+        ).toBe('An internet connection is required');
+
+        act(() => {
+            onlineManager.setOnline(true);
+        });
+        expect(primary('Add 1 person')).toHaveProperty('disabled', false);
+        expect(primary('Add 1 person').closest('[data-online-only]')).toBeNull();
+        expect(within(sheet()).queryByText('An internet connection is required')).toBeNull();
+    });
+
+    test('GRP-063 the Retry toast is dismissed on the next send and on close; one send at a time', async () => {
+        const user = userEvent.setup();
+        const { bodies } = serveAdd(async () => {
+            await delay(50);
+            return HttpResponse.error();
+        });
+
+        vi.mocked(toast.error).mockReturnValue('retry-toast');
+        seedKnownUsers([sam, riley]);
+        render(<Harness />);
+
+        await user.click(cell('Riley Example'));
+        await user.click(primary('Add 1 person'));
+        await waitFor(() => {
+            expect(toast.error).toHaveBeenCalledOnce();
+        });
+        const action = vi.mocked(toast.error).mock.calls[0]?.[1]?.action;
+
+        if (!isToastAction(action)) {
+            throw new Error('The network error toast has no Retry');
+        }
+        // A second Retry while the first is pending sends nothing; the old toast is dismissed.
+        act(() => {
+            action.onClick();
+            action.onClick();
+        });
+        expect(toast.dismiss).toHaveBeenCalledWith('retry-toast');
+        await waitFor(() => {
+            expect(toast.error).toHaveBeenCalledTimes(2);
+        });
+        expect(bodies).toEqual([{ userIds: ['riley'] }, { userIds: ['riley'] }]);
+
+        vi.mocked(toast.dismiss).mockClear();
+        await user.keyboard('{Escape}');
+        expect(screen.getByTestId('open').textContent).toBe('false');
+        expect(toast.dismiss).toHaveBeenCalledWith('retry-toast');
     });
 
     test('GRP-063 with every friend a member the invite link is the action', async () => {

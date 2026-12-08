@@ -58,8 +58,8 @@
     "created": "Payment recorded successfully!"
   },
   "public": {
-    "languageSuggestion": "ChipIn is available in English",
-    "languageSuggestionAction": "Switch to English"
+      "languageSuggestion": "ChipIn is available in English",
+      "languageSuggestionAction": "Switch to English"
   },
   "offline": {
     "saved": "Saved, we will send it when the network is back",
