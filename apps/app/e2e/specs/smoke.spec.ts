@@ -9,9 +9,11 @@ import {
     clickAndSaveSettings,
     closeFirstExpenseDone,
     exactBalance,
+    expectSettledUp,
     openGroupTab,
     openGroupWithGroupsList,
     selectGroupTab,
+    settledStatus,
     uniqueSuffix,
     visibleAddExpenseOpener,
 } from '../support/ui';
@@ -64,10 +66,8 @@ test.describe('SMOKE-SHORT', () => {
         // group links: the phone layout has no groups list on the group page (#750).
         await openGroupWithGroupsList(page, groupId);
         const balancesBefore = await selectGroupTab(page, 'Balances');
-        await expect(balancesBefore.getByText(friend.displayName)).toBeVisible();
-        // BAL-023: the settled friend shows a `Settled` status badge, not a settle button.
-        await expect(balancesBefore.getByText('Settled', { exact: true })).toBeVisible();
-        await expect(balancesBefore.getByRole('button', { name: 'Settle up' })).toHaveCount(0);
+        // BAL-023: the settled friend shows a `Settled` status, not a settle button.
+        await expectSettledUp(balancesBefore, friend.displayName);
 
         // The button of the layout shown at this viewport (desktop header, or on a phone the pinned
         // "Add the first expense" of a group without an expense, #1180).
@@ -89,10 +89,10 @@ test.describe('SMOKE-SHORT', () => {
             page.getByRole('tabpanel', { name: 'Expenses' }).getByText(description),
         ).toBeVisible();
 
-        await page.getByRole('tab', { name: 'Balances' }).click();
-        const balancesAfter = page.getByRole('tabpanel', { name: 'Balances' });
+        const balancesAfter = await selectGroupTab(page, 'Balances');
         await expect(balancesAfter.getByText('Settled up')).toHaveCount(0);
-        await expect(balancesAfter.getByText('Settled', { exact: true })).toHaveCount(0);
+        // The settled status of the layout (the `Settled` badge, or from `lg` the pane line).
+        await expect(settledStatus(balancesAfter)).toHaveCount(0);
         await expect(balancesAfter.getByText(/^You are owed/)).toHaveText(
             exactBalance('You are owed', '5'),
         );

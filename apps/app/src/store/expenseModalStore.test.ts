@@ -927,3 +927,147 @@ test('EXP-064 the amount error announced on blur is transient: open, close, rese
     expect(isAnnounced()).toBe(false);
     expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 });
+
+// GRP-064: Add expense from a member's menu preselects the split to the viewer and that member.
+const otherMember = {
+    id: 'user-4',
+    displayName: 'Other member',
+    picture: null,
+} satisfies ExpenseParticipant;
+
+const memberMenuSource = (overrides: Partial<ExpenseModalSource> = {}): ExpenseModalSource => ({
+    context: 'group',
+    currentUser,
+    defaultCurrency: 'USD',
+    defaultCategory: 'food',
+    skipCategory: false,
+    groups: [
+        { id: 'group-1', members: [groupMember, currentUser, otherMember] },
+        { id: 'group-2', members: [currentUser, groupMember, otherMember] },
+    ],
+    knownFriends: [],
+    defaultGroupId: 'group-1',
+    preferredParticipantIds: [groupMember.id],
+    ...overrides,
+});
+
+test('GRP-064 open keeps the preselected participants of the opening and close clears them', () => {
+    const store = useExpenseModalStore.getState();
+
+    store.open({ participantIds: [groupMember.id] });
+    expect(useExpenseModalStore.getState()).toMatchObject({
+        isOpened: true,
+        openingContext: undefined,
+        openingFriendId: undefined,
+        openingParticipantIds: [groupMember.id],
+    });
+
+    store.close();
+    expect(useExpenseModalStore.getState().openingParticipantIds).toBeUndefined();
+
+    // Every other opening has no preselection.
+    store.open();
+    expect(useExpenseModalStore.getState().openingParticipantIds).toBeUndefined();
+});
+
+test('GRP-064 a preselected group expense is split between the viewer and the member, paid by the viewer', () => {
+    useExpenseModalStore.getState().initialize(memberMenuSource());
+
+    const state = useExpenseModalStore.getState();
+
+    expect(state.targetMode).toBe('group');
+    expect(state.groupId).toBe('group-1');
+    expect(state.openingParticipantIds).toEqual([groupMember.id]);
+    // Every member is listed; only the viewer and the member are selected.
+    expect(selectUserIds(state)).toEqual([currentUser.id, groupMember.id, otherMember.id]);
+    expect(state.includedParticipantIds).toEqual({
+        [currentUser.id]: true,
+        [groupMember.id]: true,
+        [otherMember.id]: false,
+    });
+    expect(state.paidById).toBe(currentUser.id);
+    expect(state.splitMode).toBe(EXPENSE_SPLIT_MODES.EQUAL);
+    expect(selectIncludedUsers(state).map(user => user.id)).toEqual([
+        currentUser.id,
+        groupMember.id,
+    ]);
+});
+
+test('GRP-064 the preselected split stays editable: another member can be added', () => {
+    const store = useExpenseModalStore.getState();
+
+    store.initialize(memberMenuSource());
+    store.setParticipantIncluded(otherMember.id, true);
+    store.setPaidById(groupMember.id);
+
+    const state = useExpenseModalStore.getState();
+
+    expect(state.includedParticipantIds[otherMember.id]).toBe(true);
+    expect(state.paidById).toBe(groupMember.id);
+});
+
+test('GRP-064 without a preselection a group expense includes every member as before', () => {
+    useExpenseModalStore
+        .getState()
+        .initialize(memberMenuSource({ preferredParticipantIds: undefined }));
+
+    const state = useExpenseModalStore.getState();
+
+    expect(state.includedParticipantIds).toEqual({
+        [currentUser.id]: true,
+        [groupMember.id]: true,
+        [otherMember.id]: true,
+    });
+    // The first listed member (the viewer comes first).
+    expect(state.paidById).toBe(currentUser.id);
+});
+
+test('GRP-064 a member no longer in the group falls back to every member', () => {
+    useExpenseModalStore
+        .getState()
+        .initialize(memberMenuSource({ preferredParticipantIds: ['user-gone'] }));
+
+    expect(Object.values(useExpenseModalStore.getState().includedParticipantIds)).toEqual([
+        true,
+        true,
+        true,
+    ]);
+});
+
+test('GRP-064 the preselection is for the opened group: another group picked in the editor includes everyone', () => {
+    const store = useExpenseModalStore.getState();
+
+    store.initialize(memberMenuSource());
+    store.setGroupId('group-2');
+    expect(Object.values(useExpenseModalStore.getState().includedParticipantIds)).toEqual([
+        true,
+        true,
+        true,
+    ]);
+
+    store.setGroupId('group-1');
+    expect(useExpenseModalStore.getState().includedParticipantIds).toEqual({
+        [currentUser.id]: true,
+        [groupMember.id]: true,
+        [otherMember.id]: false,
+    });
+});
+
+test('GRP-064 a group list that arrives after the opening still gets the preselection', () => {
+    const store = useExpenseModalStore.getState();
+
+    store.initialize(memberMenuSource({ groups: [] }));
+    expect(useExpenseModalStore.getState().groupId).toBe('');
+
+    store.applyLateGroups(memberMenuSource());
+
+    const state = useExpenseModalStore.getState();
+
+    expect(state.groupId).toBe('group-1');
+    expect(state.includedParticipantIds).toEqual({
+        [currentUser.id]: true,
+        [groupMember.id]: true,
+        [otherMember.id]: false,
+    });
+    expect(state.paidById).toBe(currentUser.id);
+});

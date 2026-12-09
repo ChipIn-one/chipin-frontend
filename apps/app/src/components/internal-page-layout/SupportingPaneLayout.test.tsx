@@ -41,10 +41,12 @@ test('DSH-029 the grid takes its widths from the layout tokens: content 560-640,
     expect(css).toContain('gap: var(--cp-space-6)');
     expect(css).toContain('width: var(--cp-width-narrow)');
     expect(css).toContain('position: sticky');
-    // Pinned below the sticky TopBar, not under it.
+    // Pinned where it rests, 48 from the top level with the content pane's title row: the page
+    // padding (space-6 = 32) plus the shell's (space-4 = 16), less the focus-ring margin.
     expect(css).toContain(
-        '--_pane-top: calc(var(--cp-bar-height) + env(safe-area-inset-top) + var(--cp-space-4))',
+        '--_pane-top: calc( env(safe-area-inset-top) + var(--cp-space-6) + var(--cp-space-4) - var(--cp-space-1) )',
     );
+    expect(css).not.toContain('--cp-bar-height');
     expect(css).toContain('top: var(--_pane-top)');
     expect(css).toContain('overflow-y: auto');
     expect(css).not.toMatch(/\d+px/);

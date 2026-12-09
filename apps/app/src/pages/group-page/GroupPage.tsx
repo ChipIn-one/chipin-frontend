@@ -17,24 +17,26 @@ import { useSelfUser } from 'hooks/useSelfUser';
 import { useCreatedExpenseStore } from 'store/createdExpenseStore';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
-import { TopBar } from 'basics/top-bar';
+import { type TitleFocusLatch, TopBar, useTitleFocusLatch } from 'basics/top-bar';
 import { EmptyStatePreset } from 'components/empty-state-preset';
 import { getStartedProgress } from 'components/get-started-guide';
 import { GroupsCards } from 'components/GroupsCards';
+import { SupportingPaneLayout } from 'components/internal-page-layout';
 import { ActivityFeedSkeleton, GroupsCardsSkeleton } from 'components/skeletons';
 
 import {
-    GroupBalanceRail,
+    GroupAddPeopleSheet,
     GroupCoverActions,
     GroupCoverSection,
-    GroupDesktopColumns,
     GroupDesktopHeader,
     GroupDoneSheet,
     GroupFirstExpense,
     GroupFirstExpenseBar,
+    GroupInviteRail,
     GroupInviteSheet,
     GroupNextStep,
     GroupNotFound,
+    GroupPane,
     GroupSummary,
     GroupTabsContent,
     useGroupCover,
@@ -54,12 +56,18 @@ interface GroupPageLayoutProps {
     /** The main column under the cover. */
     children?: ReactNode;
     /**
-     * From `lg` (#1098, Flow-Group-Desktop): one centred 912 column (header, tabs, then the main
-     * column and the right rail, which the tabs place), no side column.
+     * From `lg` (GRP-064, #1235): the content pane (header, tabs) and the supporting pane
+     * (`pane`), no side column.
      */
     isDesktop?: boolean;
+    /** From `lg`: the supporting pane's content; without it the content pane stands alone. */
+    pane?: ReactNode;
     /** #1180: the cover's Invite people opens the page's one InviteSheet. */
     onInvite?: () => void;
+    /** GRP-064 from `lg`: the header's round Add people opens the page's Add people sheet. */
+    onAddPeople?: () => void;
+    /** GRP-064: the page's title focus latch (one focus per group opened, not per layout). */
+    titleFocusLatch?: TitleFocusLatch;
 }
 
 // The page grid: the cover under its TopBar and the main column, and on sm+ a side column.
@@ -70,16 +78,77 @@ const GroupPageLayout = ({
     isOneMember = false,
     children,
     isDesktop = false,
+    pane,
     onInvite,
+    onAddPeople,
+    titleFocusLatch,
 }: GroupPageLayoutProps) => {
+    const { t } = useTranslation('group');
     const coverRef = useRef<HTMLDivElement>(null);
     // GRP-018: one cover state for the phone header, its bar and the desktop card.
     const cover = useGroupCover(group);
 
+    const column = (
+        <Box
+            gridColumn={isDesktop ? undefined : { initial: 'span 3', sm: '1 / span 2' }}
+            gridRow={isDesktop ? undefined : { sm: '1' }}
+            className={styles.column}
+        >
+            {/* Phone: the cover under its on-cover TopBar; a pushed page, so back is always
+                shown (an installed iOS PWA has no edge swipe). From `sm`: the desktop
+                header (Flow-Group-Desktop) with its own back below `lg`. */}
+            {/* Until the group is known there is no desktop header, so the bar stays on
+                every width; from `lg` (the sidebar is the way home, #1146) without back. */}
+            <TopBar
+                className={group ? styles.phoneOnly : undefined}
+                variant="on-cover"
+                title={group?.name ?? ''}
+                backTo={isDesktop ? undefined : ROUTES.DASHBOARD}
+                actions={group ? <GroupCoverActions group={group} onInvite={onInvite} /> : null}
+                collapseTargetRef={coverRef}
+                coverTone={cover.tone}
+            />
+            {/* Its children are the column's (the compact bar sticks through the page);
+                it hides itself below `sm`. */}
+            {group ? (
+                <GroupDesktopHeader
+                    group={group}
+                    cover={cover}
+                    isOneMember={isOneMember}
+                    isDesktop={isDesktop}
+                    onInvite={onInvite}
+                    onAddPeople={onAddPeople}
+                    titleFocusLatch={titleFocusLatch}
+                />
+            ) : null}
+            <Box
+                ref={coverRef}
+                className={group ? cx(styles.cover, styles.phoneOnly) : styles.cover}
+                mb={{ initial: '4', sm: '5' }}
+                aria-busy={isCoverLoading}
+            >
+                <GroupCoverSection group={group ?? null} cover={cover} />
+            </Box>
+
+            {children}
+        </Box>
+    );
+
+    if (isDesktop) {
+        // GRP-064 from `lg` (#1235, DSH-029): the content pane and the supporting pane.
+        return (
+            <Container size="4" pb="6">
+                <SupportingPaneLayout pane={pane} paneLabel={t('page.pane.label')}>
+                    {column}
+                </SupportingPaneLayout>
+            </Container>
+        );
+    }
+
     return (
         <Container size="4" pb="6">
             <Grid columns="3" gap="6">
-                {side && !isDesktop ? (
+                {side ? (
                     <Flex
                         direction="column"
                         gap="4"
@@ -92,49 +161,7 @@ const GroupPageLayout = ({
                     </Flex>
                 ) : null}
 
-                <Box
-                    gridColumn={isDesktop ? '1 / -1' : { initial: 'span 3', sm: '1 / span 2' }}
-                    gridRow={{ sm: '1' }}
-                    className={cx(styles.column, isDesktop && styles.desktopColumn)}
-                >
-                    {/* Phone: the cover under its on-cover TopBar; a pushed page, so back is always
-                        shown (an installed iOS PWA has no edge swipe). From `sm`: the desktop
-                        header (Flow-Group-Desktop) with its own back below `lg`. */}
-                    {/* Until the group is known there is no desktop header, so the bar stays on
-                        every width; from `lg` (the sidebar is the way home, #1146) without back. */}
-                    <TopBar
-                        className={group ? styles.phoneOnly : undefined}
-                        variant="on-cover"
-                        title={group?.name ?? ''}
-                        backTo={isDesktop ? undefined : ROUTES.DASHBOARD}
-                        actions={
-                            group ? <GroupCoverActions group={group} onInvite={onInvite} /> : null
-                        }
-                        collapseTargetRef={coverRef}
-                        coverTone={cover.tone}
-                    />
-                    {/* Its children are the column's (the compact bar sticks through the page);
-                        it hides itself below `sm`. */}
-                    {group ? (
-                        <GroupDesktopHeader
-                            group={group}
-                            cover={cover}
-                            isOneMember={isOneMember}
-                            isDesktop={isDesktop}
-                            onInvite={onInvite}
-                        />
-                    ) : null}
-                    <Box
-                        ref={coverRef}
-                        className={group ? cx(styles.cover, styles.phoneOnly) : styles.cover}
-                        mb={{ initial: '4', sm: '5' }}
-                        aria-busy={isCoverLoading}
-                    >
-                        <GroupCoverSection group={group ?? null} cover={cover} />
-                    </Box>
-
-                    {children}
-                </Box>
+                {column}
             </Grid>
         </Container>
     );
@@ -154,6 +181,9 @@ const GroupPage = () => {
     const setLastGroupId = useUiPrefsStore(state => state.setLastGroupId);
     const isGroupDataLoading = detail.isLoading;
     const isDesktop = useIsDesktop();
+    // GRP-064: the title takes the focus once per group opened, not again when the window crosses
+    // `lg` (the two layouts are different trees, so the header remounts).
+    const titleFocusLatch = useTitleFocusLatch();
     const selfId = useSelfUser()?.id;
     const location = useLocation();
     const navigate = useNavigate();
@@ -168,6 +198,9 @@ const GroupPage = () => {
     // for now) right after Create group.
     const [inviteMode, setInviteMode] = useState<'invite' | 'new-group' | null>(null);
     const openInvite = () => setInviteMode('invite');
+    // GRP-064 from `lg`: the header's round Add people and the pane's Members open one sheet.
+    const [isAddPeopleOpen, setIsAddPeopleOpen] = useState(false);
+    const openAddPeople = () => setIsAddPeopleOpen(true);
     // #1180 board g: the group whose Get started guide this visit showed, with the last create
     // recorded when it showed (the baseline). Done opens only for a newer create of the user to
     // this group; a first expense of someone else (no own create pending) disarms it.
@@ -234,13 +267,12 @@ const GroupPage = () => {
                     side={<GroupsCardsSkeleton />}
                     isCoverLoading
                     isDesktop={isDesktop}
+                    pane={<GroupPane isLoading />}
                 >
-                    {/* From `lg` the loaded page's columns: the expenses and the rail placeholders. */}
+                    {/* From `lg` the loaded page's panes: the expenses and pane placeholders. */}
                     {isDesktop ? (
                         <Box mt="4">
-                            <GroupDesktopColumns aside={<GroupBalanceRail isLoading />}>
-                                <ActivityFeedSkeleton isShowSummary />
-                            </GroupDesktopColumns>
+                            <ActivityFeedSkeleton isShowSummary />
                         </Box>
                     ) : null}
                 </GroupPageLayout>
@@ -326,12 +358,28 @@ const GroupPage = () => {
             group={routeGroup}
             isOneMember={isNextStep}
             isDesktop={isDesktop}
+            titleFocusLatch={titleFocusLatch}
+            pane={
+                isNextStep ? (
+                    // DSH-017 from `lg`: the waiting group's Invite people card.
+                    <GroupInviteRail group={routeGroup} />
+                ) : (
+                    <GroupPane
+                        group={routeGroup}
+                        isLoading={isGroupDataLoading}
+                        onAddPeople={openAddPeople}
+                        canAddExpense={canAddExpense}
+                    />
+                )
+            }
             onInvite={openInvite}
+            onAddPeople={isDesktop ? openAddPeople : undefined}
         >
             {isNextStep ? (
                 <GroupNextStep
                     group={routeGroup}
                     isDesktop={isDesktop}
+                    hasInviteRail={false}
                     onInvite={openInvite}
                     onRefresh={() => Promise.all([detail.refresh(), activity.refresh()])}
                     hasRefreshError={detail.hasRefreshError}
@@ -361,14 +409,6 @@ const GroupPage = () => {
                         hasRefreshError={detail.hasRefreshError || activity.hasRefreshError}
                         isOnlyMember={isOnlyMemberWithHistory}
                         isDesktop={isDesktop}
-                        aside={
-                            isDesktop ? (
-                                <GroupBalanceRail
-                                    group={routeGroup}
-                                    isLoading={isGroupDataLoading}
-                                />
-                            ) : undefined
-                        }
                     />
                     {isFirstExpenseStep && canAddExpense ? <GroupFirstExpenseBar /> : null}
                 </>
@@ -383,6 +423,14 @@ const GroupPage = () => {
                 }}
                 onSkip={inviteMode === 'new-group' ? () => setInviteMode(null) : undefined}
             />
+            {isDesktop ? (
+                <GroupAddPeopleSheet
+                    group={routeGroup}
+                    open={isAddPeopleOpen}
+                    onOpenChange={setIsAddPeopleOpen}
+                    onInvite={openInvite}
+                />
+            ) : null}
             <GroupDoneSheet
                 open={isDoneOpen}
                 onOpenChange={setIsDoneOpen}

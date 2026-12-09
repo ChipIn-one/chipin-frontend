@@ -17,14 +17,21 @@
 }
 
 /*
- * Sticky below the page's sticky TopBar (basics/top-bar: `--cp-bar-height` plus the top safe
- * area), space-4 under it, so the bar never covers the pane. At most as tall as the window minus
- * that top and the bottom page and shell padding (space-6 + space-4, as basics/sidebar): taller
- * content scrolls inside the pane. The space-1 padding, taken back by the margin, keeps the focus
- * rings inside the scroll box.
+ * DSH-029: the page's title row (its sticky TopBar) is the first row of the content pane, so the
+ * pane starts level with it and no bar spans the pane. Both rest 48 from the top at `lg`: the
+ * page's top padding (space-6 = 32, ProtectedPagePadding in app/router/InternalLayout) plus the
+ * shell's from `md` (space-4 = 16, InternalPageLayout); there is no app header. The pane sticks
+ * at that same offset (plus the top safe area), less the space-1 focus-ring margin below (the
+ * sticky box is the padded one): it pins where it rests, so it never moves when the page scrolls
+ * and its first card stays at 48, while the content pane's bar pins at the top beside it. At
+ * most as tall as the window minus that top and the bottom page and shell padding (space-6 +
+ * space-4, as basics/sidebar): taller content scrolls inside the pane. The space-1 padding,
+ * taken back by the margin, keeps the focus rings inside the scroll box.
  */
 .pane {
-    --_pane-top: calc(var(--cp-bar-height) + env(safe-area-inset-top) + var(--cp-space-4));
+    --_pane-top: calc(
+        env(safe-area-inset-top) + var(--cp-space-6) + var(--cp-space-4) - var(--cp-space-1)
+    );
 
     position: sticky;
     top: var(--_pane-top);

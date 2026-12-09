@@ -149,19 +149,76 @@ export const expectExpenseDialogGroup = async (
     await expect(dialog.getByText(groupName).first()).toBeVisible();
 };
 
-/** Selects a tab of the open group page and returns its panel. */
+/**
+ * From `lg` (1280 px, `useIsDesktop`) the group page is the three-pane layout (GRP-064, #1235):
+ * its tabs read Expenses, Settlements, Settings, and the balances and members are cards of the
+ * supporting pane. Playwright's desktop devices are 1280 wide, the phone ones narrower.
+ */
+const DESKTOP_MIN_WIDTH = 1280;
+
+/** Whether the page is at the desktop layout (`useIsDesktop`) at its current viewport. */
+export const isDesktopLayout = (page: Page): boolean =>
+    (page.viewportSize()?.width ?? 0) >= DESKTOP_MIN_WIDTH;
+
+/**
+ * Below `lg` these are tabs of the group page; from `lg` they are titled cards of its supporting
+ * pane (GroupPane), with the same rows (English and Russian titles).
+ */
+const PANE_SECTIONS = new Set(['Balances', 'Балансы', 'Members', 'Участники']);
+
+/**
+ * Selects a tab of the open group page and returns its panel. From `lg` a section that moved to
+ * the supporting pane (Balances, Members) is not a tab: its pane card (a region named by its
+ * title) is returned instead, once it is shown, so the callers' assertions run on the same rows.
+ */
 export const selectGroupTab = async (page: Page, tab: string): Promise<Locator> => {
+    if (isDesktopLayout(page) && PANE_SECTIONS.has(tab)) {
+        const section = page.getByRole('complementary').getByRole('region', {
+            name: tab,
+            exact: true,
+        });
+        await expect(section).toBeVisible();
+
+        return section;
+    }
     await page.getByRole('tab', { name: tab }).click();
 
     return page.getByRole('tabpanel', { name: tab });
 };
 
-/** Opens the group page on one of its tabs and returns the tab's panel. */
+/** Opens the group page on one of its tabs and returns the tab's panel (see `selectGroupTab`). */
 export const openGroupTab = async (page: Page, groupId: string, tab: string): Promise<Locator> => {
     await page.goto(`/group/${groupId}`);
 
     return selectGroupTab(page, tab);
 };
+
+/**
+ * The Settle up that opens the group's settle-up flow (Choose a debt, then the payment) for the
+ * Balances panel `balances` of a two-member group. Below `lg` it is the Settle up on the member's
+ * row of the Balances tab; from `lg` the pane lists the rows without it (#1076), so it is the
+ * page header's Settle up (not the compact bar's repeat). Both open the same Choose a debt step.
+ */
+export const groupSettleUpOpener = (balances: Locator): Locator => {
+    const page = balances.page();
+    if (!isDesktopLayout(page)) {
+        return balances.getByRole('button', { name: 'Settle up' });
+    }
+
+    return page
+        .getByRole('button', { name: 'Settle up', exact: true })
+        .and(page.locator(':not([data-testid="group-compact-bar"] *):not(aside *)'));
+};
+
+/**
+ * The settled status of a member in the Balances panel `balances` (BAL-023). Below `lg` it is the
+ * row's `Settled` badge, in place of the settle button; the pane rows (from `lg`) carry no action,
+ * so there it is the row's own balance line, "Settled up".
+ */
+export const settledStatus = (balances: Locator): Locator =>
+    isDesktopLayout(balances.page())
+        ? balances.getByText('Settled up', { exact: true })
+        : balances.getByText('Settled', { exact: true });
 
 /**
  * Asserts the Balances panel of a two-member group: the other member is listed and the current
@@ -182,8 +239,8 @@ export const expectBalance = async (
 /** Asserts the Balances panel shows no debt with the other member. */
 export const expectSettledUp = async (balances: Locator, otherMember: string): Promise<void> => {
     await expect(balances.getByText(otherMember)).toBeVisible();
-    // BAL-023: a settled member shows a `Settled` status badge, not a (disabled) settle button.
-    await expect(balances.getByText('Settled', { exact: true })).toBeVisible();
+    // BAL-023: a settled member shows a `Settled` status, not a (disabled) settle button.
+    await expect(settledStatus(balances)).toBeVisible();
     await expect(balances.getByRole('button', { name: 'Settle up' })).toHaveCount(0);
     await expect(balances.getByText(/^You (owe|are owed)\b/)).toHaveCount(0);
 };

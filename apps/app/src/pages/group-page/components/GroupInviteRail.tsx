@@ -33,72 +33,71 @@ const GroupInviteRail = ({ group }: Props) => {
     const { inviteLink, isCopied, qr, onCopyLink } = useGroupInvite(group);
 
     return (
-        <aside aria-labelledby={titleId}>
-            <Card as="section" className={styles.card}>
-                <h2 id={titleId} className={styles.title}>
-                    {t('dashboard:getStarted.steps.invite.title')}
-                </h2>
-                <Field label={t('inviteSheet.linkLabel')}>
-                    {control => (
-                        <FieldBox isReadOnly>
-                            <input
-                                {...control}
-                                className={FIELD_INPUT_CLASS}
-                                type="text"
-                                value={inviteLink}
-                                readOnly
-                            />
-                        </FieldBox>
-                    )}
-                </Field>
-                <Button
-                    variant="primary"
-                    fullWidth
-                    leadingIcon={isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-                    onClick={() => void onCopyLink()}
-                >
-                    {isCopied ? t('inviteSheet.copied') : t('inviteSheet.copyLink')}
-                </Button>
-                <List className={styles.list}>
-                    <ListRow
-                        as="button"
-                        leading={
-                            <Avatar
-                                size="2"
-                                radius="medium"
-                                variant="soft"
-                                color={PROP_COLOR.neutral}
-                                fallback={<QrCodeIcon size={16} aria-hidden />}
-                            />
-                        }
-                        title={isQrShown ? t('inviteSheet.hideQr') : t('inviteSheet.showQr')}
-                        titleWeight="regular"
-                        trailing={
-                            <ChevronDownIcon
-                                size={16}
-                                aria-hidden
-                                className={styles.chevron}
-                                data-open={isQrShown}
-                            />
-                        }
-                        aria-expanded={isQrShown}
-                        aria-controls={qrId}
-                        onClick={() => setIsQrShown(shown => !shown)}
-                    />
-                    <div id={qrId} className={styles.qr} hidden={!isQrShown}>
-                        {isQrShown ? (
-                            <>
-                                <div role="img" aria-label={t('inviteSheet.qrAria')}>
-                                    <OfflineQRCode url={inviteLink} size="medium" />
-                                </div>
-                                <span className={styles.caption}>{qr.caption}</span>
-                            </>
-                        ) : null}
-                    </div>
-                </List>
-                <p className={styles.caption}>{t('inviteSheet.trust')}</p>
-            </Card>
-        </aside>
+        // A titled region: the page puts it in its supporting pane landmark (#1235).
+        <Card as="section" aria-labelledby={titleId} className={styles.card}>
+            <h2 id={titleId} className={styles.title}>
+                {t('dashboard:getStarted.steps.invite.title')}
+            </h2>
+            <Field label={t('inviteSheet.linkLabel')}>
+                {control => (
+                    <FieldBox isReadOnly>
+                        <input
+                            {...control}
+                            className={FIELD_INPUT_CLASS}
+                            type="text"
+                            value={inviteLink}
+                            readOnly
+                        />
+                    </FieldBox>
+                )}
+            </Field>
+            <Button
+                variant="primary"
+                fullWidth
+                leadingIcon={isCopied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+                onClick={() => void onCopyLink()}
+            >
+                {isCopied ? t('inviteSheet.copied') : t('inviteSheet.copyLink')}
+            </Button>
+            <List className={styles.list}>
+                <ListRow
+                    as="button"
+                    leading={
+                        <Avatar
+                            size="2"
+                            radius="medium"
+                            variant="soft"
+                            color={PROP_COLOR.neutral}
+                            fallback={<QrCodeIcon size={16} aria-hidden />}
+                        />
+                    }
+                    title={isQrShown ? t('inviteSheet.hideQr') : t('inviteSheet.showQr')}
+                    titleWeight="regular"
+                    trailing={
+                        <ChevronDownIcon
+                            size={16}
+                            aria-hidden
+                            className={styles.chevron}
+                            data-open={isQrShown}
+                        />
+                    }
+                    aria-expanded={isQrShown}
+                    aria-controls={qrId}
+                    onClick={() => setIsQrShown(shown => !shown)}
+                />
+                <div id={qrId} className={styles.qr} hidden={!isQrShown}>
+                    {isQrShown ? (
+                        <>
+                            <div role="img" aria-label={t('inviteSheet.qrAria')}>
+                                <OfflineQRCode url={inviteLink} size="medium" />
+                            </div>
+                            <span className={styles.caption}>{qr.caption}</span>
+                        </>
+                    ) : null}
+                </div>
+            </List>
+            <p className={styles.caption}>{t('inviteSheet.trust')}</p>
+        </Card>
     );
 };
 

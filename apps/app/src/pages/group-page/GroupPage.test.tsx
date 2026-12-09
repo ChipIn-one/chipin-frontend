@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { MutationObserver, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -101,28 +101,38 @@ vi.mock('./components', async () => ({
             './components/useGroupCover',
         )
     ).useGroupCover,
-    GroupBalanceRail: ({ group, isLoading }: { group?: Group; isLoading: boolean }) => (
-        <aside
-            data-testid="group-balance-rail"
-            data-name={group?.name}
-            data-loading={String(isLoading)}
-        />
+    GroupPane: ({
+        group,
+        isLoading,
+        onAddPeople,
+    }: {
+        group?: Group;
+        isLoading: boolean;
+        onAddPeople?: () => void;
+    }) => (
+        <div data-testid="group-pane" data-name={group?.name} data-loading={String(isLoading)}>
+            {onAddPeople ? (
+                <button type="button" aria-label="pane-add-people" onClick={onAddPeople} />
+            ) : null}
+        </div>
     ),
-    GroupDesktopColumns: (
-        await vi.importActual<typeof import('./components/GroupDesktopColumns')>(
-            './components/GroupDesktopColumns',
-        )
-    ).GroupDesktopColumns,
+    GroupInviteRail: ({ group }: { group: Group }) => (
+        <div data-testid="group-invite-rail" data-name={group.name} />
+    ),
+    GroupAddPeopleSheet: ({ open }: { open: boolean }) =>
+        open ? <div role="dialog" aria-label="add-people-sheet" /> : null,
     GroupDesktopHeader: ({
         group,
         cover,
         isOneMember,
         isDesktop,
+        onAddPeople,
     }: {
         group: Group;
         cover: { tone: string };
         isOneMember?: boolean;
         isDesktop?: boolean;
+        onAddPeople?: () => void;
     }) => (
         <div
             data-testid="group-desktop-header"
@@ -130,7 +140,11 @@ vi.mock('./components', async () => ({
             data-tone={cover.tone}
             data-one-member={String(Boolean(isOneMember))}
             data-desktop={String(Boolean(isDesktop))}
-        />
+        >
+            {onAddPeople ? (
+                <button type="button" aria-label="header-add-people" onClick={onAddPeople} />
+            ) : null}
+        </div>
     ),
     GroupFirstExpense: ({ joinedMember }: { joinedMember: { displayName: string } | null }) => (
         <div data-testid="group-first-expense" data-joined={joinedMember?.displayName ?? ''} />
@@ -163,14 +177,12 @@ vi.mock('./components', async () => ({
         activity,
         isOnlyMember,
         isDesktop,
-        aside,
     }: {
         group: Group;
         isGroupDataLoading: boolean;
         activity: GroupActivityResult;
         isOnlyMember?: boolean;
         isDesktop?: boolean;
-        aside?: ReactNode;
     }) => (
         <div
             data-testid="group-tabs"
@@ -181,9 +193,7 @@ vi.mock('./components', async () => ({
             data-has-more={String(activity.hasMore)}
             data-only-member={String(Boolean(isOnlyMember))}
             data-desktop={String(Boolean(isDesktop))}
-        >
-            {aside}
-        </div>
+        />
     ),
 }));
 
@@ -734,26 +744,58 @@ test('DSH-019 neither the notice nor the next step while the group and its activ
     expect(screen.getByTestId('group-tabs').dataset.onlyMember).toBe('false');
 });
 
-test('DSH-020 from lg: the rail (balance card and balances) next to the tabs, no side column or other groups', () => {
+/** The supporting pane landmark (SupportingPaneLayout, DSH-029). */
+const paneLandmark = () => screen.getByRole('complementary', { name: 'page.pane.label' });
+
+test('GRP-064 from lg: the supporting pane (balances, members, invite) beside the content, no side column or other groups', () => {
     viewport.isDesktop = true;
     seedDetail(detail);
 
     renderPage();
 
     const tabs = screen.getByTestId('group-tabs');
-    const rail = screen.getByTestId('group-balance-rail');
+    const pane = screen.getByTestId('group-pane');
 
     expect(tabs.dataset.desktop).toBe('true');
-    expect(tabs.contains(rail)).toBe(true);
-    expect(rail.dataset.name).toBe(detail.name);
+    expect(paneLandmark().contains(pane)).toBe(true);
+    expect(paneLandmark().contains(tabs)).toBe(false);
+    // The pane comes after the content pane in reading order (DSH-029).
+    expect(
+        tabs.compareDocumentPosition(paneLandmark()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(pane.dataset.name).toBe(detail.name);
     expect(screen.getByTestId('group-desktop-header').dataset.desktop).toBe('true');
-    // The board has no "Other groups" on desktop, and the side card moved into the rail.
+    // The board has no "Other groups" on desktop, and the side card moved into the pane.
     expect(screen.queryByTestId('groups-cards')).toBeNull();
-    // Only the phone header summary (hidden from `sm` by CSS) is outside the rail stub.
+    // Only the phone header summary (hidden from `sm` by CSS) is outside the pane stub.
     expect(screen.getAllByTestId('group-summary')).toHaveLength(1);
 });
 
-test('DSH-020 from lg the next-step state (one member, no history) has no rail', () => {
+test('GRP-064 from lg the header round Add people opens the Add people sheet', () => {
+    viewport.isDesktop = true;
+    seedDetail(detail);
+
+    renderPage();
+
+    expect(screen.queryByRole('dialog', { name: 'add-people-sheet' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'header-add-people' }));
+
+    expect(screen.getByRole('dialog', { name: 'add-people-sheet' })).toBeTruthy();
+});
+
+test('GRP-064 from lg the pane Members Add people opens the same sheet', () => {
+    viewport.isDesktop = true;
+    seedDetail(detail);
+
+    renderPage();
+
+    fireEvent.click(screen.getByRole('button', { name: 'pane-add-people' }));
+
+    expect(screen.getByRole('dialog', { name: 'add-people-sheet' })).toBeTruthy();
+});
+
+test('GRP-064 DSH-017 from lg the next-step state has the Invite people card in the pane, no balances', () => {
     viewport.isDesktop = true;
     seedGroupsList([soloGroup]);
     seedDetail(soloGroup);
@@ -761,23 +803,26 @@ test('DSH-020 from lg the next-step state (one member, no history) has no rail',
     renderPage();
 
     expect(screen.getByTestId('group-next-step')).toBeTruthy();
-    expect(screen.queryByTestId('group-balance-rail')).toBeNull();
+    expect(paneLandmark().contains(screen.getByTestId('group-invite-rail'))).toBe(true);
+    expect(screen.queryByTestId('group-pane')).toBeNull();
     expect(screen.queryByTestId('group-summary')).toBeNull();
 });
 
-test('DSH-020 below lg: no rail; the side column keeps the balance card and the other groups', () => {
+test('GRP-064 below lg: no supporting pane; the side column keeps the balance card and the other groups', () => {
     seedDetail(detail);
 
     renderPage();
 
-    expect(screen.queryByTestId('group-balance-rail')).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'page.pane.label' })).toBeNull();
+    expect(screen.queryByTestId('group-pane')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'header-add-people' })).toBeNull();
     expect(screen.getByTestId('group-tabs').dataset.desktop).toBe('false');
     expect(screen.getByTestId('group-desktop-header').dataset.desktop).toBe('false');
     expect(screen.getByTestId('groups-cards').dataset.selected).toBe(group.id);
     expect(screen.getAllByTestId('group-summary')).toHaveLength(2);
 });
 
-test('DSH-020 from lg a first load lays out the columns: the rail placeholder, no other-groups skeleton', () => {
+test('GRP-064 from lg a first load lays out the panes: the pane placeholder, no other-groups skeleton', () => {
     viewport.isDesktop = true;
     getDefaultTestQueryClient().removeQueries({ queryKey: groupsKeys.list() });
     server.use(http.get('*/groups/group-1', () => new Promise<never>(() => undefined)));
@@ -785,37 +830,37 @@ test('DSH-020 from lg a first load lays out the columns: the rail placeholder, n
     renderPage();
 
     expect(screen.getByTestId('group-cover-hero').dataset.loading).toBe('true');
-    // The rail placeholder (no group yet) next to the main column, as on the loaded page.
-    const rail = screen.getByTestId('group-balance-rail');
+    // The pane placeholder (no group yet) in the supporting pane, as on the loaded page.
+    const pane = screen.getByTestId('group-pane');
 
-    expect(rail.dataset.loading).toBe('true');
-    expect(rail.dataset.name).toBeUndefined();
-    expect(rail.parentElement?.className).toMatch(/columns/);
+    expect(pane.dataset.loading).toBe('true');
+    expect(pane.dataset.name).toBeUndefined();
+    expect(paneLandmark().contains(pane)).toBe(true);
     expect(screen.queryByTestId('group-tabs')).toBeNull();
     expect(screen.queryByText('dashboard:groups.otherTitle')).toBeNull();
     // #1146: no back link on desktop, the sidebar is the way home.
     expect(screen.queryByRole('link', { name: 'buttons.back' })).toBeNull();
 });
 
-test('DSH-020 below lg a first load has no rail placeholder', () => {
+test('GRP-064 below lg a first load has no pane placeholder', () => {
     getDefaultTestQueryClient().removeQueries({ queryKey: groupsKeys.list() });
     server.use(http.get('*/groups/group-1', () => new Promise<never>(() => undefined)));
 
     renderPage();
 
-    expect(screen.queryByTestId('group-balance-rail')).toBeNull();
+    expect(screen.queryByTestId('group-pane')).toBeNull();
 });
 
-test('DSH-020 from lg a listed group whose detail is pending shows the rail placeholder', () => {
+test('GRP-064 from lg a listed group whose detail is pending shows the pane placeholder', () => {
     viewport.isDesktop = true;
     server.use(http.get('*/groups/group-1', () => new Promise<never>(() => undefined)));
 
     renderPage();
 
-    const rail = screen.getByTestId('group-balance-rail');
+    const pane = screen.getByTestId('group-pane');
 
-    expect(rail.dataset.loading).toBe('true');
-    expect(rail.dataset.name).toBe(group.name);
+    expect(pane.dataset.loading).toBe('true');
+    expect(pane.dataset.name).toBe(group.name);
 });
 
 const onCoverBar = (): HTMLElement => {
