@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { activityKeys } from 'entities/activity';
 import {
     capabilitiesQueryOptions,
+    discardRecreatedOutboxOp,
     type ExpenseDraftSharingMode,
     ledgerKeys,
 } from 'entities/ledger';
@@ -32,10 +33,12 @@ import { fakeAccessToken } from 'test/fakeAccessToken';
 import { wireGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
 import {
+    failedOutboxOps,
     outboxConflictDraft,
     pendingOutboxOps,
     resetOutbox,
     storeConflictDrafts,
+    storeFailedOps,
 } from 'test/outbox';
 import { mountAsUserClient } from 'test/userClient';
 
@@ -57,6 +60,16 @@ vi.mock('hooks/useLedgerMutations', async importOriginal => {
     const actual = await importOriginal<typeof import('hooks/useLedgerMutations')>();
 
     return { ...actual, toastLedgerWriteError: vi.fn(actual.toastLedgerWriteError) };
+});
+
+// The real module; `discardRecreatedOutboxOp` is recorded so a test can make it refuse (L3).
+vi.mock('entities/ledger', async importOriginal => {
+    const actual = await importOriginal<typeof import('entities/ledger')>();
+
+    return {
+        ...actual,
+        discardRecreatedOutboxOp: vi.fn(actual.discardRecreatedOutboxOp),
+    };
 });
 
 const currentUser = {
@@ -330,6 +343,60 @@ test('creates a group expense from the dashboard: one request, the modal closes 
     expect(toast.success).toHaveBeenCalledWith('Expense added successfully!');
     expect(toast.error).not.toHaveBeenCalled();
     expect(isFeedStale(client)).toBe(true);
+});
+
+// NET-009 (#1140), the online path: the same request as any create, its own toast.
+const openRecreateOnline = (): void => {
+    useExpenseModalStore.getState().openRecreate(
+        {
+            description: 'Dinner',
+            amount: fromUnits(200_000n, currencyCode('USD')),
+            date: 1_717_200_000,
+            payerId: currentUser.id,
+            participantIds: [currentUser.id, friend.id],
+            category: 'food',
+            sharingMode: { type: 'AUTO' },
+        },
+        'op-d',
+    );
+    useExpenseModalStore.getState().initialize(sourceFor('dashboard'));
+};
+
+test('NET-009: a create opened by "Add as new" sends one create and says "Saved as a new expense"', async () => {
+    signIn();
+    const sent = serveLedger();
+    const onClose = vi.fn();
+
+    openRecreateOnline();
+    submit(onClose);
+
+    await waitFor(() => {
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+    expect(sent).toEqual([
+        {
+            method: 'POST',
+            path: '/ledger/entries',
+            body: { type: 'EXPENSE', expense: createdExpense },
+        },
+    ]);
+    expect(vi.mocked(toast.success).mock.calls).toEqual([['Saved as a new expense']]);
+    expect(toast.error).not.toHaveBeenCalled();
+});
+
+test('NET-009: a failed save of "Add as new" keeps the form on the failed edit', async () => {
+    signIn();
+    serveLedger({ status: 400 });
+    const onClose = vi.fn();
+
+    openRecreateOnline();
+    submit(onClose);
+
+    await waitFor(() => {
+        expect(toastLedgerWriteError).toHaveBeenCalled();
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(useExpenseModalStore.getState().recreatedOpId).toBe('op-d');
 });
 
 test('creates an expense from a group page in that group', async () => {
@@ -701,6 +768,117 @@ describe('03-16a with offline writes on', () => {
         expect(useExpenseModalStore.getState().clientEntryId).not.toBe(clientEntryId);
     });
 
+    describe('NET-009 (#1140) a create opened by "Add as new"', () => {
+        // A failed edit of entry-d (deleted by someone else) waits in the outbox; the form is the
+        // new expense opened from it.
+        const openRecreate = async (): Promise<QueryClient> => {
+            vi.stubEnv('VITE_FEATURE_OFFLINE_WRITES', 'true');
+            const client = signIn();
+
+            await clear();
+            await storeFailedOps(currentUser.id, [
+                {
+                    op: {
+                        opId: 'op-d',
+                        seq: 1,
+                        owner: currentUser.id,
+                        entryKind: 'expense',
+                        createdAt: 1,
+                        schema: 1,
+                        kind: 'updateExpense',
+                        entryId: 'entry-d',
+                        groupId: null,
+                        parentActivityId: null,
+                        baseVersion: '1',
+                        patch: { description: 'Dinner' },
+                    },
+                    reason: 'deletedRemotely',
+                    failedAt: 1,
+                },
+            ]);
+            await startUserLedgerOutbox(client, currentUser.id);
+            client.setQueryData(capabilitiesQueryOptions().queryKey, [
+                'ledger.clientEntryId',
+                'ledger.entryVersion',
+                'client.minVersion',
+            ]);
+            client.setQueryData(ledgerKeys.entry('entry-d'), {
+                id: 'entry-d',
+                type: 'EXPENSE',
+                version: '1',
+                updatedAt: 1,
+                groupId: null,
+                expense: null,
+            });
+            useExpenseModalStore.getState().openRecreate(
+                {
+                    description: 'Dinner',
+                    amount: fromUnits(200_000n, currencyCode('USD')),
+                    date: 1_717_200_000,
+                    payerId: currentUser.id,
+                    participantIds: [currentUser.id, friend.id],
+                    category: 'food',
+                    sharingMode: { type: 'AUTO' },
+                },
+                'op-d',
+            );
+            useExpenseModalStore.getState().initialize(sourceFor('dashboard'));
+            return client;
+        };
+
+        test('NET-009: queued offline, the failed edit is removed too; the toast is the outbox one', async () => {
+            await openRecreate();
+            serveLedger();
+            const onClose = vi.fn();
+
+            onlineManager.setOnline(false);
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(failedOutboxOps()).toEqual([]);
+            });
+            expect(pendingOutboxOps()).toEqual([
+                expect.objectContaining({ kind: 'createExpense' }),
+            ]);
+            expect(vi.mocked(toast.success).mock.calls).toEqual([
+                ['Saved, we will send it when the network is back'],
+            ]);
+        });
+
+        test('NET-009 (L3): the failed edit not removed: the toast says the expense is saved and what is left', async () => {
+            await openRecreate();
+            serveLedger();
+            vi.mocked(discardRecreatedOutboxOp).mockResolvedValueOnce(false);
+            const onClose = vi.fn();
+
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(vi.mocked(toast.error).mock.calls).toEqual([
+                    ['Saved as a new expense. Discard the old change in Not synced yet'],
+                ]);
+            });
+            expect(onClose).toHaveBeenCalledOnce();
+            expect(failedOutboxOps()).toEqual([
+                expect.objectContaining({ op: expect.objectContaining({ opId: 'op-d' }) }),
+            ]);
+        });
+
+        test('NET-009: queued online too: the failed edit is removed once the create is queued', async () => {
+            await openRecreate();
+            serveLedger();
+            const onClose = vi.fn();
+
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(failedOutboxOps()).toEqual([]);
+            });
+            expect(onClose).toHaveBeenCalledOnce();
+            expect(toast.error).not.toHaveBeenCalled();
+        });
+    });
+
     describe('03-16b the form opened on a conflict draft (§2.6)', () => {
         // entry-1 has a conflict draft; the form is open on it.
         const openOnDraft = async (): Promise<QueryClient> => {
@@ -763,6 +941,53 @@ describe('03-16a with offline writes on', () => {
             expect(outboxConflictDraft('entry-1')).toBeNull();
             expect(useConflictDraftStore.getState().openedEntryId).toBeNull();
             expect(sent).toEqual([]);
+        });
+
+        test('NET-009 (M2): a queued edit keeps the cached expense with the split the form opened with', async () => {
+            const client = await openOnDraft();
+            const onClose = vi.fn();
+
+            serveLedger();
+            client.setQueryData(ledgerKeys.entry('entry-1'), {
+                id: 'entry-1',
+                type: 'EXPENSE',
+                version: 'v50',
+                updatedAt: 100,
+                groupId: null,
+                expense: {
+                    description: 'Dinner',
+                    amount: fromUnits(200_000n, currencyCode('USD')),
+                    category: 'food',
+                    date: 1_717_200_000,
+                    payerId: currentUser.id,
+                    participantIds: [currentUser.id, friend.id],
+                },
+            });
+            onlineManager.setOnline(false);
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(onClose).toHaveBeenCalledOnce();
+            });
+            expect(pendingOutboxOps()).toEqual([
+                expect.objectContaining({
+                    kind: 'updateExpense',
+                    snapshot: {
+                        groupId: null,
+                        description: 'Dinner',
+                        amount: { __wireDecimal: '20.0000' },
+                        currency: 'USD',
+                        date: 1_717_200_000,
+                        payerId: currentUser.id,
+                        participantIds: [currentUser.id, friend.id],
+                        category: 'food',
+                        shares: {
+                            [currentUser.id]: { __wireDecimal: '10.0000' },
+                            [friend.id]: { __wireDecimal: '10.0000' },
+                        },
+                    },
+                }),
+            ]);
         });
 
         test('R1 M1: a form not opened on the draft (opened before the conflict, or on an unreadable draft) keeps it when its edit is queued', async () => {

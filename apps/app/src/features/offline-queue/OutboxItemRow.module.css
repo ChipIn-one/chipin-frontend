@@ -1,0 +1,70 @@
+/* OutboxItemRow (#1140, card layout B): amount and status badge, the title, a hairline, actions. */
+.root {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: var(--cp-radius-card);
+    background-color: var(--cp-surface-page);
+    color: var(--cp-text-primary);
+}
+
+.top {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--cp-space-3) var(--cp-space-3) 10px;
+}
+
+.line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-3);
+}
+
+.amount {
+    font: var(--cp-type-body);
+    font-weight: var(--cp-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.title,
+.note {
+    overflow: hidden;
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.note {
+    font: var(--cp-type-caption);
+    white-space: normal;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-2);
+    min-height: var(--cp-touch-target);
+    padding: var(--cp-space-1);
+    border-top: 1px solid var(--cp-border-default);
+}
+
+.actions .note {
+    padding-inline-start: 10px;
+}
+
+/* The tertiary buttons sit flush in the hairline row: a narrower inline padding (over the sm one). */
+.actions > button[data-size] {
+    padding-inline: 10px;
+}
+
+/* Discard: a tertiary button in the danger text role (the confirm says what it removes). */
+.actions > button.danger {
+    margin-inline-start: auto;
+    color: var(--cp-status-danger-text);
+}

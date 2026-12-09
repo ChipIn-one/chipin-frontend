@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Card, Flex, Heading, Text } from '@radix-ui/themes';
+import { Card, Flex, Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import type { OutboxOverlay } from 'entities/ledger';
@@ -16,10 +16,10 @@ interface Props {
 }
 
 /**
- * `OutboxSheet` (spec 03 §2.5): the ops saved on this device and not answered yet. Pending ones
- * with their status, failed ones with their reason and Retry/Cancel; an op being sent offers no
- * Cancel. The conflict drafts (§2.6) with "Open my changes" and "Discard my changes". A Sheet on
- * phone, a 480 Dialog from `sm` (#1010).
+ * `OutboxSheet` (spec 03 §2.5): the ops saved on this device and not answered yet, in one list
+ * with the problems first (#1140): the conflict drafts (§2.6) with "Open my changes" and "Discard
+ * my changes", failed ops with their badge and action (Send anyway, Retry, Add as new), pending
+ * ones; an op being sent offers no Discard. A Sheet on phone, a 480 Dialog from `sm` (#1010).
  */
 export const OutboxSheet = ({ overlay }: Props) => {
     const { t } = useTranslation('common');
@@ -53,40 +53,20 @@ export const OutboxSheet = ({ overlay }: Props) => {
                     unreadableCount === 0 && (
                         <Text color={PROP_COLOR.neutral}>{t('outbox.empty')}</Text>
                     )}
-                {conflictDrafts.length > 0 && (
-                    <Flex direction="column" gap="2" asChild>
-                        <section aria-label={t('outbox.conflictDraftsTitle')}>
-                            <Heading as="h3" size="3">
-                                {t('outbox.conflictDraftsTitle')}
-                            </Heading>
-                            {conflictDrafts.map(item => (
-                                <ConflictDraftRow key={item.entryId} item={item} />
-                            ))}
-                        </section>
-                    </Flex>
-                )}
-                {failed.length > 0 && (
-                    <Flex direction="column" gap="2" asChild>
-                        <section aria-label={t('outbox.failedTitle')}>
-                            <Heading as="h3" size="3">
-                                {t('outbox.failedTitle')}
-                            </Heading>
-                            {failed.map(item => (
-                                <OutboxItemRow key={item.opId} item={item} />
-                            ))}
-                        </section>
-                    </Flex>
-                )}
-                {pending.length > 0 && (
-                    <Flex direction="column" gap="2" asChild>
-                        <section aria-label={t('outbox.pendingTitle')}>
-                            <Heading as="h3" size="3">
-                                {t('outbox.pendingTitle')}
-                            </Heading>
-                            {pending.map(item => (
-                                <OutboxItemRow key={item.opId} item={item} />
-                            ))}
-                        </section>
+                {/* #1140: one flat list, the problems first (conflict drafts, failed ops). */}
+                {conflictDrafts.length + failed.length + pending.length > 0 && (
+                    <Flex direction="column" gap="2" role="list">
+                        {conflictDrafts.map(item => (
+                            <div key={item.entryId} role="listitem">
+                                <ConflictDraftRow item={item} />
+                            </div>
+                        ))}
+                        {failed.map(item => (
+                            <OutboxItemRow key={item.opId} item={item} />
+                        ))}
+                        {pending.map(item => (
+                            <OutboxItemRow key={item.opId} item={item} />
+                        ))}
                     </Flex>
                 )}
             </Flex>

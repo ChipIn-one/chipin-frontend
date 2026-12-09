@@ -18,6 +18,7 @@ import { api, InvalidPathSegmentError } from 'shared/api/client';
 import { MoneyWireError } from 'shared/money';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 
+import type { ExpenseBaseSplit } from '../model/recreateExpense';
 import { toCreateLedgerEntryWire, toExpensePatchWire } from '../model/toExpenseWire';
 import { type SettlementDraft, toSettleUpWire } from '../model/toSettleUpWire';
 import type { ExpenseDraft, ExpensePatch } from '../model/types';
@@ -71,6 +72,11 @@ export interface UpdateExpenseParams extends LedgerWriteContext {
      * replaces the draft in its append write (otherwise the draft is kept). The online path ignores it.
      */
     replacesConflictDraft?: boolean;
+    /**
+     * KB NET-009 (#1140): the split of the expense as the edit form opened it; the outbox keeps its
+     * shares in the op's snapshot (for "Add as new"). The online path ignores it.
+     */
+    baseSplit?: ExpenseBaseSplit;
 }
 
 export interface DeleteLedgerEntryParams extends LedgerWriteContext {
