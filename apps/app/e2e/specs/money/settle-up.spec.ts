@@ -11,6 +11,7 @@ import {
     exactBalance,
     expectBalance,
     expectSettledUp,
+    groupSettleUpOpener,
     openGroupTab,
     reloadAndReadGroup,
     selectGroupTab,
@@ -44,8 +45,8 @@ const arrangeDebt = async (provisioning: ProvisioningClient): Promise<DebtSetup>
 };
 
 /**
- * Records a payment from the Balances panel: Settle up on the creditor's row, the debt, then the
- * amount (`null` keeps the prefilled full debt).
+ * Records a payment from the Balances panel: Settle up (on the creditor's row, or from `lg` the
+ * page header's), the debt, then the amount (`null` keeps the prefilled full debt).
  */
 const recordPayment = async (
     page: Page,
@@ -55,7 +56,7 @@ const recordPayment = async (
 ): Promise<void> => {
     const balances = await openGroupTab(page, groupId, 'Balances');
     await expectBalance(balances, creditor.displayName, 'You owe', '15');
-    await balances.getByRole('button', { name: 'Settle up' }).click();
+    await groupSettleUpOpener(balances).click();
 
     const chooseDebt = page.getByRole('dialog', { name: 'Choose a debt' });
     await chooseDebt

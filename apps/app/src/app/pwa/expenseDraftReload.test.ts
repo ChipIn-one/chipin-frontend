@@ -346,3 +346,89 @@ test('an edit draft does not store unrelated groups or friends', () => {
     expect(restored.groups.map(group => group.id)).toEqual(['entry-group']);
     expect(restored.knownFriends).toEqual([friend]);
 });
+
+describe('GRP-064 a preselected group expense and the saved draft', () => {
+    const member = { id: 'user-3', displayName: 'Member', picture: null };
+    const other = { id: 'user-4', displayName: 'Other', picture: null };
+    const groupSource = (overrides: Partial<ExpenseModalSource> = {}) =>
+        source({
+            context: 'group',
+            knownFriends: [],
+            groups: [{ id: 'group-1', members: [me, member, other] }],
+            defaultGroupId: 'group-1',
+            ...overrides,
+        });
+
+    test('the preselection and the edits made after it survive the reload', () => {
+        const store = useExpenseModalStore.getState();
+
+        store.open({ participantIds: [member.id] });
+        store.initialize(groupSource({ preferredParticipantIds: [member.id] }));
+        store.setParticipantIncluded(other.id, true);
+        store.setAmount('30');
+        const before = useExpenseModalStore.getState();
+
+        saveExpenseDraftForReload();
+        useExpenseModalStore.getState().reset();
+        expect(restoreExpenseDraftAfterReload()).toBe(true);
+        expect(useExpenseModalStore.getState().openingParticipantIds).toEqual([member.id]);
+
+        // The restored modal rebuilds its source from the opening: the draft's split wins.
+        useExpenseModalStore
+            .getState()
+            .initialize(groupSource({ preferredParticipantIds: [member.id] }));
+
+        const after = useExpenseModalStore.getState();
+        expect(after.amount).toBe('30');
+        expect(after.paidById).toBe(me.id);
+        expect(after.includedParticipantIds).toEqual(before.includedParticipantIds);
+        expect(after.includedParticipantIds[other.id]).toBe(true);
+    });
+
+    test('a draft saved before the field existed still loads', () => {
+        const store = useExpenseModalStore.getState();
+
+        store.initialize(groupSource());
+        store.setAmount('12');
+        saveExpenseDraftForReload();
+
+        // The old format: no `openingParticipantIds` key.
+        const saved = decodeWithBigInt(savedRaw() ?? '') as { draft: Record<string, unknown> };
+        delete saved.draft.openingParticipantIds;
+        SessionStorage.setRaw(SS_KEY_EXPENSE_DRAFT, encodeWithBigInt(saved));
+        expect(savedRaw()).not.toContain('openingParticipantIds');
+
+        useExpenseModalStore.getState().reset();
+        expect(restoreExpenseDraftAfterReload()).toBe(true);
+        useExpenseModalStore.getState().initialize(groupSource());
+
+        const after = useExpenseModalStore.getState();
+        expect(after.amount).toBe('12');
+        expect(after.openingParticipantIds).toBeUndefined();
+        expect(Object.values(after.includedParticipantIds)).toEqual([true, true, true]);
+    });
+
+    test('an explicit preselection opens a new editor, not a pending restored create draft', () => {
+        const store = useExpenseModalStore.getState();
+
+        store.initialize(groupSource());
+        store.setAmount('99');
+        saveExpenseDraftForReload();
+        useExpenseModalStore.getState().reset();
+        expect(restoreExpenseDraftAfterReload()).toBe(true);
+
+        // The member menu opens the editor before any editor initialized the restored draft.
+        useExpenseModalStore.getState().open({ participantIds: [member.id] });
+        useExpenseModalStore
+            .getState()
+            .initialize(groupSource({ preferredParticipantIds: [member.id] }));
+
+        const after = useExpenseModalStore.getState();
+        expect(after.amount).toBe('');
+        expect(after.includedParticipantIds).toEqual({
+            [me.id]: true,
+            [member.id]: true,
+            [other.id]: false,
+        });
+    });
+});

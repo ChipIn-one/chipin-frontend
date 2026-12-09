@@ -51,7 +51,7 @@ afterEach(() => {
     }
 });
 
-test('DSH-020 useIsDesktop reads the lg (1280) query and follows its changes', () => {
+test('DSH-029 useIsDesktop reads the lg (1280) query and follows its changes', () => {
     const media = stubMatchMedia(false);
     const { result } = renderHook(() => useIsDesktop());
 
@@ -65,13 +65,13 @@ test('DSH-020 useIsDesktop reads the lg (1280) query and follows its changes', (
     expect(result.current).toBe(false);
 });
 
-test('DSH-020 useIsDesktop starts true on a desktop viewport', () => {
+test('DSH-029 useIsDesktop starts true on a desktop viewport', () => {
     stubMatchMedia(true);
 
     expect(renderHook(() => useIsDesktop()).result.current).toBe(true);
 });
 
-test('DSH-020 useIsDesktop reads false without matchMedia (jsdom)', () => {
+test('DSH-029 useIsDesktop reads false without matchMedia (jsdom)', () => {
     Reflect.deleteProperty(window, 'matchMedia');
 
     expect(renderHook(() => useIsDesktop()).result.current).toBe(false);

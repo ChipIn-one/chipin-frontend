@@ -348,6 +348,7 @@
             "label": "Group sections",
             "expenses": "Expenses",
             "balances": "Balances",
+            "settlements": "Settlements",
             "members": "Members",
             "settings": "Settings"
         },
@@ -384,8 +385,17 @@
         "balanceLabel": "In {{name}}",
         "balanceRegion": "Your balance in {{name}}",
         "moreActions": "More group actions",
-        "balanceRail": "Group balances",
-        "meta": "{{members}} · {{type}}"
+        "meta": "{{members}} · {{type}}",
+        "settlements": {
+            "emptyTitle": "No settlements yet"
+        },
+        "pane": {
+            "label": "Group balances and members",
+            "inviteText": "Anyone with the link can join this group.",
+            "copyLink": "Copy link",
+            "memberMore": "More for {{name}}",
+            "removeMember": "Remove from group"
+        }
     },
     "leaveModal": {
         "confirm": "Are you sure you want to leave this group?",

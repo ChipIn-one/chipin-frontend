@@ -59,3 +59,30 @@ test('DSH-024 #1145 the developer menu hides from md (1024 px), where the sideba
     expect(className).toContain('md:rt-r-display-none');
     expect(className).not.toMatch(/(?:lg|xl):rt-r-display-/);
 });
+
+const renderHomeTopBar = (focusTitleOnOpen?: boolean) =>
+    render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+            <Theme>
+                <HomeTopBar focusTitleOnOpen={focusTitleOnOpen} />
+            </Theme>
+        </MemoryRouter>,
+    );
+
+test('DSH-029 from lg the focus goes to the Home title when Home opens, never a field', () => {
+    renderHomeTopBar(true);
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Home' });
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+});
+
+test('DSH-029 below lg the Home title takes no focus on open', () => {
+    renderHomeTopBar();
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Home' });
+
+    expect(heading.hasAttribute('tabindex')).toBe(false);
+    expect(document.activeElement).not.toBe(heading);
+});

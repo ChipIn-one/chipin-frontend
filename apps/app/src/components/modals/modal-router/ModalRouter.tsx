@@ -43,13 +43,11 @@ const ModalRouter = <RouteId extends string>({
     const [previousIsOpened, setPreviousIsOpened] = useState(isOpened);
 
     // A parent may close the controlled dialog without triggering onOpenChange.
-    // Reset on the prop transition so reopening cannot restore a stale step.
+    // Reset on the prop transition so reopening cannot restore a stale step; an opening starts
+    // on the initial route as it is then (a flow may open on a later step, GRP-064).
     if (previousIsOpened !== isOpened) {
         setPreviousIsOpened(isOpened);
-
-        if (!isOpened) {
-            setNavigationState({ route: initialRoute, history: [] });
-        }
+        setNavigationState({ route: initialRoute, history: [] });
     }
 
     const titleRef = useRef<HTMLHeadingElement>(null);

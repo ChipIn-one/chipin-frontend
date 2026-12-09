@@ -50,6 +50,11 @@ interface Props {
     hasRefreshError?: boolean;
     /** From `lg`: the Invite people rail card instead of the pinned Share invite link. */
     isDesktop?: boolean;
+    /**
+     * From `lg`, the Invite people card beside the guide (default). The group page (#1235) puts
+     * it in its supporting pane instead.
+     */
+    hasInviteRail?: boolean;
     /** Opens the group page's one InviteSheet; without it the waiting state mounts its own. */
     onInvite?: () => void;
 }
@@ -69,6 +74,7 @@ const GroupNextStep = ({
     onRefresh,
     hasRefreshError = false,
     isDesktop = false,
+    hasInviteRail = true,
     onInvite,
 }: Props) => {
     const { t } = useTranslation(['group']);
@@ -83,7 +89,9 @@ const GroupNextStep = ({
             {hasRefreshError && <RefreshErrorRow onRetry={() => void onRefresh()} />}
             <div className={styles.root} data-testid="group-next-step">
                 <GroupDesktopColumns
-                    aside={isDesktop ? <GroupInviteRail group={group} /> : undefined}
+                    aside={
+                        isDesktop && hasInviteRail ? <GroupInviteRail group={group} /> : undefined
+                    }
                 >
                     <div className={styles.main}>
                         <GetStartedGuide

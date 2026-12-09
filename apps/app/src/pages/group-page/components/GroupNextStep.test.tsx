@@ -183,7 +183,7 @@ test('DSH-017 #1180 from lg the rail has Invite people with Copy invite link as 
     render(<GroupNextStep group={toTestGroup(group)} onRefresh={onRefresh} isDesktop />);
 
     // The rail title is the guide's step 2 (RU "Пригласите людей"), not the old solo.invite.
-    const rail = screen.getByRole('complementary', {
+    const rail = screen.getByRole('region', {
         name: 'dashboard:getStarted.steps.invite.title',
     });
     expect(ruDashboard.getStarted.steps.invite.title).toBe('Пригласите людей');

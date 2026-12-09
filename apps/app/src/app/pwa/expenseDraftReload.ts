@@ -93,6 +93,7 @@ const SourceSchema = z.object({
     knownFriends: z.array(ParticipantSchema),
     defaultGroupId: z.string().optional(),
     preferredFriendId: z.string().optional(),
+    preferredParticipantIds: z.array(z.string()).optional(),
 });
 
 const EditContextSchema = z.object({
@@ -116,6 +117,8 @@ const DraftSchema = z.object({
     mode: z.enum(['create', 'edit']),
     openingContext: z.literal('friends').optional(),
     openingFriendId: z.string().optional(),
+    // GRP-064: optional, so a draft saved before the field existed still loads.
+    openingParticipantIds: z.array(z.string()).optional(),
     source: SourceSchema.nullable(),
     targetMode: z.enum(['group', 'friends']),
     groupId: z.string(),

@@ -352,6 +352,7 @@
             "label": "Разделы группы",
             "expenses": "Расходы",
             "balances": "Балансы",
+            "settlements": "Расчёты",
             "members": "Участники",
             "settings": "Настройки"
         },
@@ -390,8 +391,17 @@
         "balanceLabel": "В группе {{name}}",
         "balanceRegion": "Ваш баланс в группе {{name}}",
         "moreActions": "Другие действия с группой",
-        "balanceRail": "Балансы группы",
-        "meta": "{{members}} · {{type}}"
+        "meta": "{{members}} · {{type}}",
+        "settlements": {
+            "emptyTitle": "Расчётов пока нет"
+        },
+        "pane": {
+            "label": "Балансы и участники группы",
+            "inviteText": "Вступить в группу может любой, у кого есть ссылка.",
+            "copyLink": "Скопировать ссылку",
+            "memberMore": "Действия: {{name}}",
+            "removeMember": "Удалить из группы"
+        }
     },
     "leaveModal": {
         "confirm": "Вы уверены, что хотите покинуть эту группу?",

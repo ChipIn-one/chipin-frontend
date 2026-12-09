@@ -36,11 +36,19 @@ export interface ExpenseModalSource {
     knownFriends: ExpenseModalFriend[];
     defaultGroupId?: string;
     preferredFriendId?: string;
+    /**
+     * GRP-064: a group expense opened from a member's menu starts split between the viewer and
+     * these members of the opened group (`defaultGroupId`), paid by the viewer; every other member
+     * is listed unselected. Absent (every other opening): all members are included.
+     */
+    preferredParticipantIds?: string[];
 }
 
 export interface ExpenseModalOpenOptions {
     context?: 'friends';
     friendId?: string;
+    /** GRP-064: the members of the opened group a group expense is preselected for, besides the viewer. */
+    participantIds?: string[];
 }
 
 export interface ExpenseModalEditContext {
@@ -56,6 +64,8 @@ export interface ExpenseModalState {
     mode: ExpenseModalMode;
     openingContext?: 'friends';
     openingFriendId?: string;
+    /** GRP-064: `ExpenseModalOpenOptions.participantIds` of the current opening. */
+    openingParticipantIds?: string[];
     source: ExpenseModalSource;
     targetMode: ExpenseTargetMode;
     groupId: string;
