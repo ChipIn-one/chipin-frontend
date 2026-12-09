@@ -1,5 +1,5 @@
 // The VitePWA options of the app (spec 04 §2.11, 04-2d): one pure function, so the table of §2.11 is
-// checked by `pwa.config.test.ts` without a build. Checked against `vite-plugin-pwa@1.3.0`
+// checked by `pwa.config.test.ts` without a build. Checked against `vite-plugin-pwa@2.0.0`
 // (`swDest = outDir/filename`, `globDirectory = outDir`, the registration path and the
 // `<link rel="manifest">` are `buildBase` + `filename`/`manifestFilename`) and `workbox-build@7`.
 import { BRAND_COLORS } from '@chipin/tokens/theme';
@@ -96,7 +96,7 @@ export const buildPwaOptions = ({ appName }: PwaOptionsInput): Partial<VitePWAOp
             },
         ],
     },
-    // #1040: off, because vite-plugin-pwa@1.3.0 globs each icon `src` (minus the leading `/`) in
+    // #1040: off, because vite-plugin-pwa@2.0.0 globs each icon `src` (minus the leading `/`) in
     // `publicDir`, and `pwa-64x64.png?v=2` matches no file (`?` is a glob wildcard): the option
     // would add nothing. The icon files are precached by `workbox.globPatterns` (png, ico, svg in
     // `dist`, where `public/` and favicon.svg land) under their plain URLs.
