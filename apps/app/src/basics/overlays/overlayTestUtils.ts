@@ -25,11 +25,17 @@ const nextTick = (): Promise<void> => new Promise(resolve => setTimeout(resolve,
 /**
  * A press (tap or left click) on `target`: pointerdown, then the click that ends it. Radix 1.8
  * dismisses a modal overlay on the click of an outside press, not on its pointerdown, so a test
- * of an outside press (the scrim, the top layer) fires both, as a real tap does.
+ * of an outside press (the scrim, the top layer) fires both, as a real tap does. Since
+ * dismissable-layer 1.2.4 (radix-ui 1.8.4) Radix handles the click of a synthetic event
+ * (`isTrusted` false, as `fireEvent` dispatches) in a microtask, while a real click stays
+ * synchronous (radix-ui/primitives@723afd0), so the press awaits that microtask: both the closing
+ * and the not-closing assertions after it then see the outside press handled.
  */
-const press = (target: Element): void => {
+const press = async (target: Element): Promise<void> => {
     fireEvent.pointerDown(target);
-    fireEvent.click(target);
+    await act(async () => {
+        fireEvent.click(target);
+    });
 };
 
 /**
