@@ -14,6 +14,11 @@ interface GroupRowOwnProps {
     description?: ReactNode;
     /** The viewer's net in this group; omit to show no amount. */
     balance?: { amount: Money; currency: string };
+    /**
+     * A ready, non-interactive trailing amount in place of `balance` (the Home pane rows show the
+     * DSH-001 group net: compact, `~`, `N/A`); unlike `trailing` it keeps the row's target.
+     */
+    amount?: ReactNode;
     isSelected?: boolean;
 }
 
@@ -21,7 +26,15 @@ interface GroupRowOwnProps {
 type Props = GroupRowOwnProps & RecipeTargetOrControls<'trailing'>;
 
 /** One group (#1008 recipe): cover, name (primary text), the viewer's balance with its words. */
-const GroupRow = ({ group, description, balance, trailing, isSelected, ...target }: Props) => (
+const GroupRow = ({
+    group,
+    description,
+    balance,
+    amount,
+    trailing,
+    isSelected,
+    ...target
+}: Props) => (
     <RecipeRow
         {...target}
         isSelected={isSelected}
@@ -38,6 +51,7 @@ const GroupRow = ({ group, description, balance, trailing, isSelected, ...target
         description={description}
         trailing={
             trailing ??
+            amount ??
             (balance ? <OwnDebtAmount amount={balance.amount} currency={balance.currency} /> : null)
         }
     />

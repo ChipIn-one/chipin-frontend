@@ -43,3 +43,42 @@
 .header {
     min-height: var(--cp-touch-target);
 }
+
+/* #1235 the Home supporting pane: the Groups section title, title-2, one line. */
+.paneTitle {
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-2);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/*
+ * #1235 DSH-031: the Groups section of the Home pane is one card (the pane cards of the board):
+ * the header, plain rows and the All groups / Show fewer footer on the card surface.
+ */
+.paneCard {
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+}
+
+.paneHead {
+    padding: var(--cp-space-3) var(--cp-space-4) var(--cp-space-2);
+}
+
+/* The rows sit on the card itself: no second surface or radius (doubled to beat `List`). */
+.paneList.paneList {
+    border-radius: 0;
+    background: transparent;
+}
+
+.paneBody {
+    padding: 0 var(--cp-space-4) var(--cp-space-3);
+}
+
+.paneFoot {
+    display: flex;
+    padding: var(--cp-space-1) var(--cp-space-2);
+    border-top: 1px solid var(--cp-border-default);
+}

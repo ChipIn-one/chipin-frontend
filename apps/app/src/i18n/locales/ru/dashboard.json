@@ -32,6 +32,15 @@
         "currencies_other": "{{count}} валюты",
         "unavailable": "Н/Д"
     },
+    "pane": {
+        "label": "Баланс и группы",
+        "allGroups": "Все группы ({{total}})",
+        "showFewer": "Свернуть",
+        "recentActivity": "Последние действия"
+    },
+    "recent": {
+        "scope": "Только расходы и погашения"
+    },
     "summary": {
         "totalBalance": "По всем группам",
         "owedToYou": "Вам должны",

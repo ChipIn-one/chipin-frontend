@@ -28,6 +28,15 @@
         "currencies_other": "{{count}} currencies",
         "unavailable": "N/A"
     },
+    "pane": {
+        "label": "Balance and groups",
+        "allGroups": "All groups ({{total}})",
+        "showFewer": "Show fewer",
+        "recentActivity": "Recent activity"
+    },
+    "recent": {
+        "scope": "Only expenses and settlements"
+    },
     "summary": {
         "totalBalance": "Across all groups",
         "owedToYou": "Owed to you",

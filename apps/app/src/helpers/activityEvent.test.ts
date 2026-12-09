@@ -8,6 +8,7 @@ import {
     getActivityLedgerEntryId,
     getActivityPreviewEvents,
     getActivitySubeventsView,
+    getLedgerPreviewEvents,
     hasLedgerActivity,
 } from './activityEvent';
 
@@ -214,5 +215,26 @@ describe('hasLedgerActivity', () => {
 
     test('DSH-019 a feed with more pages counts as a history', () => {
         expect(hasLedgerActivity([item('g', ACTIVITY_ACTIONS.GROUP_CREATED)], true)).toBe(true);
+    });
+});
+
+describe('getLedgerPreviewEvents', () => {
+    const item = (id: string, parentAction: string) => ({ parent: { id, action: parentAction } });
+    const items = [
+        item('expense', ACTIVITY_ACTIONS.EXPENSE_CREATED),
+        item('group', ACTIVITY_ACTIONS.GROUP_CREATED),
+        item('settlement', ACTIVITY_ACTIONS.SETTLEMENT_CREATED),
+        item('member', ACTIVITY_ACTIONS.MEMBER_JOINED),
+    ];
+    const ids = (filter: 'all' | 'expenses' | 'settlements') =>
+        getLedgerPreviewEvents(items, filter).map(({ parent }) => parent.id);
+
+    test('DSH-030 the Home feed keeps only expenses and settlements, in order', () => {
+        expect(ids('all')).toEqual(['expense', 'settlement']);
+    });
+
+    test('DSH-030 the Expenses and Settlements filters keep one kind', () => {
+        expect(ids('expenses')).toEqual(['expense']);
+        expect(ids('settlements')).toEqual(['settlement']);
     });
 });
