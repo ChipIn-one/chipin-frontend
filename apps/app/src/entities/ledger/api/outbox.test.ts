@@ -17,6 +17,11 @@ import { mountAsUserClient } from 'test/userClient';
 
 import type { ExpenseDraft } from '../model/types';
 
+import {
+    clearUndeliveredConflictNotices,
+    type LedgerConflictNotice,
+    onLedgerConflictNotice,
+} from './conflictDrafts';
 import type { LedgerWriteEffects } from './mutations';
 import { ledgerOnlineMutationKeys } from './mutations';
 import {
@@ -174,6 +179,74 @@ describe('C1-10 two create paths', () => {
         );
         // The removal is its own IndexedDB write after the 2xx.
         await vi.waitFor(() => expect(pendingOutboxOps()).toEqual([]));
+    });
+});
+
+describe('NET-009 (#1274 R4 SF-1) a queued create answered with a 200 replay', () => {
+    // The stored entry the server answers for the create's id (EXP-008: the stored one, whatever
+    // the body says now).
+    const serveStored = (groupId: string, amount: number): void => {
+        server.use(
+            http.post('*/ledger/entries', ({ request }) =>
+                request.json().then(body =>
+                    HttpResponse.json({
+                        id: (body as { id: string }).id,
+                        type: 'EXPENSE',
+                        version: '1',
+                        groupId,
+                        expense: {
+                            amount,
+                            currency: 'USD',
+                            date: 1_717_200_000,
+                            payer: { id: 'user-1' },
+                            participants: [{ id: 'user-2' }, { id: 'user-1' }],
+                        },
+                    }),
+                ),
+            ),
+        );
+    };
+
+    const sendCreate = async (): Promise<LedgerConflictNotice[]> => {
+        const notices: LedgerConflictNotice[] = [];
+
+        stopNotices = onLedgerConflictNotice(notice => {
+            notices.push(notice);
+        });
+        await startOutbox();
+        withCapabilities(client);
+        await createExpenseViaOutbox(client, { expense })?.();
+        await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalled());
+        return notices;
+    };
+
+    let stopNotices = (): void => undefined;
+
+    afterEach(() => {
+        stopNotices();
+        clearUndeliveredConflictNotices();
+    });
+
+    test('NET-009 (#1274 R4 SF-1): a replay that is the same expense is a normal success', async () => {
+        serveStored('group-1', 20);
+        const notices = await sendCreate();
+
+        expect(notices).toEqual([]);
+        expect(effects.onEntryWritten).toHaveBeenCalledWith(
+            expect.objectContaining({ groupId: 'group-1' }),
+            client,
+        );
+    });
+
+    test("NET-009 (#1274 R4 SF-1): a replay that differs is told, and the stored entry's group is read again", async () => {
+        serveStored('group-2', 100);
+        const notices = await sendCreate();
+
+        expect(notices).toEqual([expect.objectContaining({ kind: 'differentReplay' })]);
+        expect(effects.onEntryWritten).toHaveBeenCalledWith(
+            expect.objectContaining({ groupId: 'group-2' }),
+            client,
+        );
     });
 });
 

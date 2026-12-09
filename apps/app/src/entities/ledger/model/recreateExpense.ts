@@ -94,6 +94,36 @@ const shareWeight = (mode: ExpenseDraftSharingMode, userId: string): string => {
 const isSameParticipants = (left: readonly string[], right: readonly string[]): boolean =>
     left.length === right.length && right.every(id => left.includes(id));
 
+/** What a create with a client entry id sent, as compared with its answer (#1274 R4 SF-1). */
+export interface SentCreate {
+    readonly groupId: string | null;
+    readonly amount: Money;
+    readonly payerId: string;
+    readonly participantIds: readonly string[];
+}
+
+/**
+ * #1274 R4 SF-1: whether the answer to a create with a client entry id is another expense than the
+ * one sent: a 200 replay (EXP-008) of an earlier create of the same id stored with other values
+ * (an "Add as new" saved before with another amount). Compared: the group, the amount and its
+ * currency, the payer and the participants (as a set). The split is not in the answer's model and
+ * is not compared. An answer without a readable expense is not judged (false).
+ */
+export const isDifferentReplay = (entry: LedgerEntry | null, sent: SentCreate): boolean => {
+    const expense = entry?.expense;
+
+    if (!entry || !expense) {
+        return false;
+    }
+    return (
+        entry.groupId !== sent.groupId ||
+        expense.amount.currency !== sent.amount.currency ||
+        expense.amount.minor !== sent.amount.minor ||
+        expense.payerId !== sent.payerId ||
+        !isSameParticipants(expense.participantIds, sent.participantIds)
+    );
+};
+
 /**
  * The shares the server stored for the split the form opened with: EXACT as written, the others
  * through `split` (the backend `distributeAmount`). None when that split is not the cached

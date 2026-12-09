@@ -383,7 +383,7 @@ describe('03-16b conflict drafts (§2.6, D28)', () => {
         expect(screen.getByLabelText('location').textContent).toBe('/activity/activity-9');
     });
 
-    test('a conflict is a toast, never a dialog: changed (with "Open my changes"), not deleted, deleted', async () => {
+    test('a conflict is a toast, never a dialog: changed (with "Open my changes"), not deleted, deleted, a different replay', async () => {
         ledger.overlay = overlayOf({});
         renderInRouter();
 
@@ -403,6 +403,12 @@ describe('03-16b conflict drafts (§2.6, D28)', () => {
                 entryId: 'entry-7',
                 parentActivityId: null,
             });
+            // #1274 R4 SF-1: a queued "Add as new" answered with a replay that differs.
+            ledger.noticeListener?.({
+                kind: 'differentReplay',
+                entryId: 'entry-6',
+                parentActivityId: null,
+            });
         });
 
         const calls = vi.mocked(toast.warning).mock.calls;
@@ -411,6 +417,7 @@ describe('03-16b conflict drafts (§2.6, D28)', () => {
             'This expense was changed by another member',
             'This expense was changed by another member, so it was not deleted',
             'The expense was deleted',
+            'Already added earlier, check the amounts',
         ]);
         expect(screen.queryByRole('dialog')).toBeNull();
         const action = calls[0]?.[1]?.action;

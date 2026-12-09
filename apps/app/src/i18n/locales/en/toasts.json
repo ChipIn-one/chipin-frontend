@@ -80,6 +80,7 @@
     "recreatedNotDiscarded": "Saved as a new expense. Discard the old change in Not synced yet",
     "recreateTaken": "Already being added in another tab",
     "recreateGone": "Already added or discarded in another tab",
-    "recreateAlreadyAdded": "Already added as a new expense"
+    "recreateAlreadyAdded": "Added earlier and deleted since",
+    "recreateReplayDiffers": "Already added earlier, check the amounts"
   }
 }

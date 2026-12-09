@@ -46,7 +46,8 @@ import {
 } from 'shared/offline/outboxStore';
 import { userIdOfClient } from 'shared/offline/userCaches';
 
-import { toExpenseSnapshotWire } from '../model/recreateExpense';
+import { pendingExpenseAmount } from '../model/pendingShare';
+import { isDifferentReplay, toExpenseSnapshotWire } from '../model/recreateExpense';
 import {
     type ExpenseDraftWire,
     type ExpensePatchWire,
@@ -409,6 +410,34 @@ const opContext = (op: LedgerOutboxOp) => ({
     entryId: op.entryId,
 });
 
+// #1274 R4 SF-1: a sent create answered with another stored expense: a 200 replay of an earlier
+// create of its id ("Add as new" of the same failed edit saved before with other values).
+const isDifferentQueuedReplay = (op: LedgerOutboxOp, entry: unknown): boolean => {
+    if (op.kind !== 'createExpense') {
+        return false;
+    }
+    const amount = pendingExpenseAmount(op.draft);
+
+    return (
+        amount !== null &&
+        isDifferentReplay(readLedgerEntry(entry), {
+            groupId: op.groupId,
+            amount,
+            payerId: op.draft.payerId,
+            participantIds: op.draft.participantIds,
+        })
+    );
+};
+
+// #1274 R4 SF-1: after a sent create answered by such a replay, the views of the stored entry (its
+// group, from the answer), not the op's.
+const answeredContext = (op: LedgerOutboxOp, entry: unknown) => {
+    const context = opContext(op);
+    const answered = isDifferentQueuedReplay(op, entry) ? readLedgerEntry(entry) : null;
+
+    return answered ? { ...context, groupId: answered.groupId ?? undefined } : context;
+};
+
 /**
  * The outbox mutation defaults (§2.1), every callback included: a restored mutation has only
  * these. `networkMode: 'always'` and `retry: false`: `runOutboxOp` waits and retries itself
@@ -468,7 +497,18 @@ export const registerLedgerOutboxDefaults = (
                 return (error ? Promise.resolve() : writeAnsweredEntry(client, variables, entry))
                     .then(() => {
                         announceOutboxSettled(variables, error ? 'failed' : 'sent', entry);
-                        return refresh(opContext(variables), client);
+                        // R4 SF-1: told once, by the drain tab.
+                        if (!error && isDifferentQueuedReplay(variables, entry)) {
+                            noticeLedgerConflict({
+                                kind: 'differentReplay',
+                                entryId: variables.entryId,
+                                parentActivityId: variables.parentActivityId,
+                            });
+                        }
+                        return refresh(
+                            error ? opContext(variables) : answeredContext(variables, entry),
+                            client,
+                        );
                     })
                     .catch(() => undefined);
             },
@@ -513,7 +553,7 @@ const ledgerDrainHooks = (
         }
         if (result === 'sent') {
             void writeAnsweredEntry(client, op, entry)
-                .then(() => effects.onEntryWritten(opContext(op), client))
+                .then(() => effects.onEntryWritten(answeredContext(op, entry), client))
                 .catch(() => undefined);
             return;
         }

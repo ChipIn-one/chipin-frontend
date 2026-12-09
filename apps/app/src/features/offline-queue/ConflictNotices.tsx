@@ -9,7 +9,8 @@ import { useOpenConflictDraft } from './internal/useOpenConflictDraft';
 /**
  * The conflict messages of the outbox (spec 03 §2.6, D28): an edit another member changed meanwhile
  * keeps the user's changes as a draft ("Open my changes"), a delete is dropped, a draft whose
- * expense was deleted is dropped. A toast, never a dialog. Renders nothing.
+ * expense was deleted is dropped, a queued "Add as new" found the expense added earlier with other
+ * values (#1274 R4 SF-1). A toast, never a dialog. Renders nothing.
  */
 export const ConflictNotices = () => {
     const { t } = useTranslation('toasts');
@@ -34,6 +35,9 @@ export const ConflictNotices = () => {
                     return;
                 case 'deleted':
                     toast.warning(t('offline.conflictDraftDeleted'));
+                    return;
+                case 'differentReplay':
+                    toast.warning(t('offline.recreateReplayDiffers'));
             }
         },
         [openDraft, t],

@@ -19,8 +19,9 @@ import { MoneyWireError } from 'shared/money';
 import type { RecreateClaimRef } from 'shared/offline/outboxStore';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 
-import type { ExpenseBaseSplit } from '../model/recreateExpense';
+import { type ExpenseBaseSplit, isDifferentReplay } from '../model/recreateExpense';
 import { toCreateLedgerEntryWire, toExpensePatchWire } from '../model/toExpenseWire';
+import { readLedgerEntry } from '../model/toLedgerEntry';
 import { type SettlementDraft, toSettleUpWire } from '../model/toSettleUpWire';
 import type { ExpenseDraft, ExpensePatch } from '../model/types';
 
@@ -146,40 +147,85 @@ const refreshAfterWrite = (
     return effects.onEntryWritten(context, client).catch(() => undefined);
 };
 
-const hasClientEntryIds = (client: QueryClient): boolean =>
-    client.getQueryData(capabilitiesQueryOptions().queryKey)?.includes('ledger.clientEntryId') ===
-    true;
+// §2.7: `id` only while the backend has `ledger.clientEntryId`. R4 N-2: an "Add as new" create
+// reads the capabilities when they are not cached yet (a failed read: no `id`), so a cold cache
+// does not drop its id.
+const hasClientEntryIds = (client: QueryClient): Promise<boolean> =>
+    client.ensureQueryData(capabilitiesQueryOptions()).then(
+        capabilities => capabilities.includes('ledger.clientEntryId'),
+        () => false,
+    );
 
 /**
- * #1274 S4 (R3 S-2): the answer to an "Add as new" create whose `id` (`recreatedEntryId`) names an
- * expense that was created and deleted since (EXP-008, 410 `LEDGER.ENTRY_DELETED`): it was already
- * added, nothing is created again.
+ * #1274 S4 (R3 S-2): an "Add as new" create whose `id` (`recreatedEntryId`) names an expense that
+ * was created and deleted since (EXP-008, 410 `LEDGER.ENTRY_DELETED`): it was added earlier,
+ * nothing is created again. Only a request that carried the `id` is answered so (R4 N-1).
  */
+export class RecreatedEntryDeletedError extends Error {
+    override readonly name = 'RecreatedEntryDeletedError';
+    readonly cause: unknown;
+
+    constructor(cause: unknown) {
+        super('The expense of this "Add as new" was added earlier and deleted since');
+        this.cause = cause;
+    }
+}
+
+/** Whether a create was refused as `RecreatedEntryDeletedError`. */
 export const isRecreatedEntryDeleted = (error: unknown): boolean =>
+    error instanceof RecreatedEntryDeletedError;
+
+const isEntryDeleted = (error: unknown): boolean =>
     error instanceof ApiError && error.status === 410 && error.code === 'LEDGER.ENTRY_DELETED';
+
+/** The answer of an online expense create. */
+export interface CreateExpenseAnswer {
+    /**
+     * #1274 R4 SF-1: the create carried an `id` and was answered with another stored expense (a
+     * 200 replay of an earlier create of that id, `isDifferentReplay`): nothing new was created.
+     */
+    readonly isDifferentReplay: boolean;
+}
 
 /**
  * `POST /ledger/entries` (an expense); a success settles once its views reloaded. No `id` in the
  * body (spec 03 §2.7), except for an "Add as new" create (`recreates`, #1274 S4): its derived id
- * makes it idempotent (EXP-008: a repeat answers 200 with the stored entry, a success here).
+ * makes it idempotent (EXP-008: a repeat answers 200 with the stored entry, a success here; one
+ * that differs from this form says so, R4 SF-1, and its views read again are the stored entry's).
  */
 export const createExpenseMutationOptions = (effects: LedgerWriteEffects) =>
-    mutationOptions<void, Error, CreateExpenseVariables>({
+    mutationOptions<CreateExpenseAnswer & { groupId?: string }, Error, CreateExpenseVariables>({
         ...ONLINE_WRITE,
         mutationKey: ledgerOnlineMutationKeys.createEntry,
-        mutationFn: ({ expense, clientEntryId, recreates }, { client }) =>
-            api('post', '/ledger/entries', {
-                body: toCreateLedgerEntryWire(
-                    expense,
-                    // §2.7: `id` only while the backend has `ledger.clientEntryId`.
-                    recreates && clientEntryId && hasClientEntryIds(client)
-                        ? { clientEntryId }
-                        : {},
-                ),
-            }).then(() => undefined),
-        onSettled: (_data, error, variables, _context, { client }) =>
+        mutationFn: async ({ expense, clientEntryId, recreates }, { client }) => {
+            const sendsId =
+                recreates !== undefined &&
+                clientEntryId !== undefined &&
+                (await hasClientEntryIds(client));
+            const wire = await api('post', '/ledger/entries', {
+                body: toCreateLedgerEntryWire(expense, sendsId ? { clientEntryId } : {}),
+            }).catch((error: unknown) => {
+                throw sendsId && isEntryDeleted(error)
+                    ? new RecreatedEntryDeletedError(error)
+                    : error;
+            });
+            const entry = readLedgerEntry(wire);
+            const isReplay =
+                sendsId &&
+                isDifferentReplay(entry, {
+                    groupId: expense.groupId ?? null,
+                    amount: expense.amount,
+                    payerId: expense.payerId,
+                    participantIds: expense.participantIds,
+                });
+            // R4 SF-1: a replay's views are the stored entry's (its group), not the form's.
+            const groupId = isReplay ? (entry?.groupId ?? undefined) : expense.groupId;
+
+            return { isDifferentReplay: isReplay, ...(groupId !== undefined && { groupId }) };
+        },
+        onSettled: (data, error, variables, _context, { client }) =>
             refreshAfterWrite(effects, client, error, variables, {
-                groupId: variables.expense.groupId,
+                groupId: data ? data.groupId : variables.expense.groupId,
                 parentActivityId: variables.parentActivityId,
                 isCreate: true,
             }),

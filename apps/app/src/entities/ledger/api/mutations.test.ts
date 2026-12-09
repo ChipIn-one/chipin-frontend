@@ -82,16 +82,19 @@ const serveLedger = (status: number | 'no-response' = 200, gate?: Deferred): Sen
 };
 
 // Every write runs on the signed-in user's persisted client, as the hooks send it.
-const run = <Variables>(
-    options: MutationObserverOptions<void, Error, Variables>,
+const run = <Variables, Data = void>(
+    options: MutationObserverOptions<Data, Error, Variables>,
     variables: Variables,
-): Promise<void> => new MutationObserver(mountAsUserClient(), options).mutate(variables);
+): Promise<Data> => new MutationObserver(mountAsUserClient(), options).mutate(variables);
 
-const create = (params: CreateExpenseParams): Promise<void> =>
+const createAnswered = (params: CreateExpenseParams) =>
     run(createExpenseMutationOptions(effects), {
         ...params,
         sessionVersion: getAuthSessionVersion(),
     });
+
+const create = (params: CreateExpenseParams): Promise<void> =>
+    createAnswered(params).then(() => undefined);
 
 const update = (params: UpdateExpenseParams): Promise<void> =>
     run(updateExpenseMutationOptions(effects), {
@@ -369,6 +372,84 @@ describe('create an expense', () => {
                     }),
                 ),
             ).toBe(false);
+        });
+
+        test('NET-009 (#1274 R4 N-1): a 410 to a request without `id` is not "already added"', async () => {
+            server.use(
+                http.post('*/ledger/entries', () =>
+                    HttpResponse.json({ code: 'LEDGER.ENTRY_DELETED' }, { status: 410 }),
+                ),
+            );
+            setCapabilities([]);
+
+            const error: unknown = await create({
+                expense,
+                clientEntryId: ENTRY_ID,
+                recreates,
+            }).catch((rejected: unknown) => rejected);
+
+            expect(error).toBeInstanceOf(ApiError);
+            expect(isRecreatedEntryDeleted(error)).toBe(false);
+        });
+
+        test('NET-009 (#1274 R4 N-2): capabilities not cached yet are read first, so the `id` is sent', async () => {
+            const sent = serveLedger();
+
+            server.use(
+                http.get('*/health', () =>
+                    HttpResponse.json({ status: 'UP', capabilities: ['ledger.clientEntryId'] }),
+                ),
+            );
+            await create({ expense, clientEntryId: ENTRY_ID, recreates });
+
+            expect(JSON.parse(sent[0]?.text ?? '{}')).toMatchObject({ id: ENTRY_ID });
+        });
+
+        // EXP-008: a repeat answers 200 with the stored entry, whatever the body says now.
+        const serveStored = (groupId: string, amount: number): void => {
+            server.use(
+                http.post('*/ledger/entries', () =>
+                    HttpResponse.json({
+                        id: ENTRY_ID,
+                        type: 'EXPENSE',
+                        version: '1',
+                        groupId,
+                        expense: {
+                            amount,
+                            currency: 'USD',
+                            date: 1_717_200_000,
+                            payer: { id: 'user-1' },
+                            participants: [{ id: 'user-2' }, { id: 'user-1' }],
+                        },
+                    }),
+                ),
+            );
+        };
+
+        test('NET-009 (#1274 R4 SF-1): a 200 replay of the same expense is a normal success', async () => {
+            serveStored('group-1', 85.5);
+            setCapabilities(['ledger.clientEntryId']);
+
+            await expect(
+                createAnswered({ expense, clientEntryId: ENTRY_ID, recreates }),
+            ).resolves.toMatchObject({ isDifferentReplay: false, groupId: 'group-1' });
+            expect(onEntryWritten).toHaveBeenCalledWith(
+                expect.objectContaining({ groupId: 'group-1' }),
+                getDefaultTestQueryClient(),
+            );
+        });
+
+        test("NET-009 (#1274 R4 SF-1): a 200 replay that differs from the form says so; the stored entry's group is read again", async () => {
+            serveStored('group-2', 100);
+            setCapabilities(['ledger.clientEntryId']);
+
+            await expect(
+                createAnswered({ expense, clientEntryId: ENTRY_ID, recreates }),
+            ).resolves.toMatchObject({ isDifferentReplay: true, groupId: 'group-2' });
+            expect(onEntryWritten).toHaveBeenCalledWith(
+                expect.objectContaining({ groupId: 'group-2' }),
+                getDefaultTestQueryClient(),
+            );
         });
     });
 });

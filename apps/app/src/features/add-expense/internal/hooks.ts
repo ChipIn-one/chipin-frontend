@@ -291,12 +291,15 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
             // NET-009: the new expense is saved, queued or already added: the failed edit leaves
             // the outbox. L3: when it stays (refused, or the write failed), the toast says the
             // expense is saved and the old edit is still to discard, so it is not added twice.
-            const discardRecreated = (): void => {
+            // R4 N-3: `isQuiet` when another toast already says what happened (no second one).
+            const discardRecreated = ({ isQuiet = false } = {}): void => {
                 if (recreatedOpId === null) {
                     return;
                 }
                 const onNotDiscarded = (): void => {
-                    toast.error(t('toasts:offline.recreatedNotDiscarded'));
+                    if (!isQuiet) {
+                        toast.error(t('toasts:offline.recreatedNotDiscarded'));
+                    }
                 };
 
                 void discardRecreatedOutboxOp(client, claim).then(isGone => {
@@ -318,7 +321,16 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                         : (state.clientEntryId ?? undefined),
                 ...(claim && { recreates: claim }),
             })
-                .then(({ queued }) => {
+                .then(({ queued, isDifferentReplay }) => {
+                    // R4 SF-1: a 200 replay of the expense added earlier from this failed edit,
+                    // stored with other values: nothing new was created, the stored one is to check.
+                    if (isDifferentReplay) {
+                        discardRecreated({ isQuiet: true });
+                        createdExpenses.endCreate();
+                        onClose();
+                        toast.warning(t('toasts:offline.recreateReplayDiffers'));
+                        return;
+                    }
                     discardRecreated();
                     onClose();
                     // A queued expense is not on the server yet: its toast is the outbox's (L5).
@@ -342,10 +354,11 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                 })
                 .catch((error: unknown) => {
                     createdExpenses.endCreate();
-                    // R3 S-2: the expense of this failed edit was added and deleted since (410):
-                    // it was already added, nothing is created again, the failed edit leaves.
+                    // R3 S-2: the expense of this failed edit was added and deleted since (410 to
+                    // a request that carried its id, R4 N-1): nothing is created again, the
+                    // failed edit leaves; one toast says so (R4 N-3).
                     if (recreatedOpId !== null && isRecreatedEntryDeleted(error)) {
-                        discardRecreated();
+                        discardRecreated({ isQuiet: true });
                         toast.error(t('toasts:offline.recreateAlreadyAdded'));
                         onClose();
                         return;

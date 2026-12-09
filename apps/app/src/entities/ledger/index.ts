@@ -14,6 +14,7 @@ export {
     useLedgerConflictNotices,
 } from './api/conflictDrafts';
 export type {
+    CreateExpenseAnswer,
     CreateExpenseParams,
     CreateSettlementParams,
     DeleteLedgerEntryParams,
@@ -27,6 +28,7 @@ export {
     deleteLedgerEntryMutationOptions,
     isRecreatedEntryDeleted,
     ledgerOnlineMutationKeys,
+    RecreatedEntryDeletedError,
     updateExpenseMutationOptions,
 } from './api/mutations';
 export type {

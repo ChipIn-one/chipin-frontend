@@ -54,6 +54,7 @@ vi.mock('helpers/toast', () => ({
     toast: {
         error: vi.fn(),
         success: vi.fn(),
+        warning: vi.fn(),
     },
 }));
 
@@ -65,12 +66,14 @@ vi.mock('hooks/useLedgerMutations', async importOriginal => {
     return { ...actual, toastLedgerWriteError: vi.fn(actual.toastLedgerWriteError) };
 });
 
-// The real module; `discardRecreatedOutboxOp` is recorded so a test can make it refuse (L3).
+// The real module; `discardRecreatedOutboxOp` is recorded so a test can make it refuse (L3), and
+// `claimRecreatedOutboxOp` so a test can hand the save a stale claim (#1274 R4 N-5).
 vi.mock('entities/ledger', async importOriginal => {
     const actual = await importOriginal<typeof import('entities/ledger')>();
 
     return {
         ...actual,
+        claimRecreatedOutboxOp: vi.fn(actual.claimRecreatedOutboxOp),
         discardRecreatedOutboxOp: vi.fn(actual.discardRecreatedOutboxOp),
     };
 });
@@ -1007,9 +1010,24 @@ describe('03-16a with offline writes on', () => {
             });
         });
 
+        // EXP-008: the stored entry a repeat of the create's id answers, whatever the body says.
+        const storedEntry = (groupId: string | null, amount: number) => ({
+            id: recreatedEntryId('op-d'),
+            type: 'EXPENSE',
+            version: '1',
+            groupId,
+            expense: {
+                amount,
+                currency: 'USD',
+                date: 1_717_200_000,
+                payer: { id: currentUser.id },
+                participants: [{ id: friend.id }, { id: currentUser.id }],
+            },
+        });
+
         test('NET-009 (#1274 S4): a 200 replay (the same create already landed) counts as success and discards the failed edit', async () => {
             const client = await openRecreate();
-            const sent = serveCreate(200, { id: recreatedEntryId('op-d'), type: 'EXPENSE' });
+            const sent = serveCreate(200, storedEntry(null, 20));
             const onClose = vi.fn();
 
             goOnlineWithClientEntryIds(client);
@@ -1026,7 +1044,69 @@ describe('03-16a with offline writes on', () => {
             });
         });
 
-        test('NET-009 (#1274 S4): a 410 (added and deleted since) is "already added": no second create, the failed edit leaves', async () => {
+        test('NET-009 (#1274 R4 SF-1): a 200 replay that differs from the form: "added earlier, check the amounts", the stored group is read again, the failed edit leaves', async () => {
+            const client = await openRecreate();
+            const sent = serveCreate(200, storedEntry('group-1', 100));
+            const groupReads: string[] = [];
+            const onClose = vi.fn();
+
+            server.use(
+                http.get('*/groups/group-1', ({ request }) => {
+                    groupReads.push(new URL(request.url).pathname);
+                    return HttpResponse.json(wireGroup('group-1'));
+                }),
+                http.get('*/groups/group-1/activity-previews', () =>
+                    HttpResponse.json({ items: [], nextCursor: null }),
+                ),
+            );
+            goOnlineWithClientEntryIds(client);
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(onClose).toHaveBeenCalledOnce();
+            });
+            expect(sent).toHaveLength(1);
+            expect(vi.mocked(toast.warning).mock.calls).toEqual([
+                ['Already added earlier, check the amounts'],
+            ]);
+            expect(toast.success).not.toHaveBeenCalled();
+            expect(toast.error).not.toHaveBeenCalled();
+            expect(groupReads).not.toEqual([]);
+            await waitFor(() => {
+                expect(failedOutboxOps()).toEqual([]);
+            });
+        });
+
+        test('NET-009 (#1274 R4 N-5): the queued append refused as gone (added elsewhere after this claim): one toast, the form closes', async () => {
+            const client = await openRecreate();
+            const sent = serveLedger();
+            const onClose = vi.fn();
+            const stale = { opId: 'op-d', claimId: 'this-tab', entryId: 'entry-d', seq: 1 };
+            // Another tab adds the failed edit: it leaves the outbox.
+            const other = await claimRecreatedOutboxOp('op-d');
+
+            await discardRecreatedOutboxOp(client, other.status === 'claimed' ? other.claim : null);
+            vi.mocked(discardRecreatedOutboxOp).mockClear();
+            // This save's claim was read before that (a stale claim).
+            vi.mocked(claimRecreatedOutboxOp).mockResolvedValueOnce({
+                status: 'claimed',
+                claim: stale,
+            });
+            onlineManager.setOnline(false);
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(onClose).toHaveBeenCalledOnce();
+            });
+            expect(vi.mocked(toast.error).mock.calls).toEqual([
+                ['Already added or discarded in another tab'],
+            ]);
+            expect(toast.success).not.toHaveBeenCalled();
+            expect(sent).toEqual([]);
+            expect(pendingOutboxOps()).toEqual([]);
+        });
+
+        test('NET-009 (#1274 S4): a 410 (added earlier and deleted since): one toast, no second create, the failed edit leaves', async () => {
             const client = await openRecreate();
             const sent = serveCreate(410, { code: 'LEDGER.ENTRY_DELETED' });
             const onClose = vi.fn();
@@ -1038,7 +1118,9 @@ describe('03-16a with offline writes on', () => {
                 expect(onClose).toHaveBeenCalledOnce();
             });
             expect(sent).toHaveLength(1);
-            expect(vi.mocked(toast.error).mock.calls).toEqual([['Already added as a new expense']]);
+            expect(vi.mocked(toast.error).mock.calls).toEqual([
+                ['Added earlier and deleted since'],
+            ]);
             expect(toast.success).not.toHaveBeenCalled();
             expect(toastLedgerWriteError).not.toHaveBeenCalled();
             expect(pendingOutboxOps()).toEqual([]);

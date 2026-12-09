@@ -18,6 +18,7 @@ import i18n from 'i18next';
 import { invalidateActivityChildren, invalidateSelfActivity } from 'entities/activity';
 import { startGroupRefresh } from 'entities/groups';
 import {
+    type CreateExpenseAnswer,
     createExpenseMutationOptions,
     type CreateExpenseParams,
     createExpenseViaOutbox,
@@ -180,21 +181,27 @@ const refusalBeforeMutate = (
 // The answer of a write whose session ended meanwhile (a sign-out, an account switch here or in
 // another tab) belongs to nobody on screen: neither its success nor its failure is shown, the
 // caller gets a `session` refusal.
-const inItsSession = (
+const inItsSession = <Data>(
     client: QueryClient,
     sessionVersion: number,
-    write: Promise<void>,
-): Promise<void> => {
+    write: Promise<Data>,
+): Promise<Data> => {
     const refuseIfEnded = (): void => {
         if (!isAuthSessionCurrent(sessionVersion) || !isUserCacheClient(client)) {
             throw new LedgerWriteRefusedError('session');
         }
     };
 
-    return write.then(refuseIfEnded, (error: unknown) => {
-        refuseIfEnded();
-        throw error;
-    });
+    return write.then(
+        data => {
+            refuseIfEnded();
+            return data;
+        },
+        (error: unknown) => {
+            refuseIfEnded();
+            throw error;
+        },
+    );
 };
 
 const useIsWriting = (mutationKey: LedgerMutationKey): boolean =>
@@ -209,10 +216,18 @@ type ViaOutbox<Params> = (client: QueryClient, params: Params) => QueueLedgerWri
  */
 export interface LedgerWriteResult {
     queued: boolean;
+    /**
+     * #1274 R4 SF-1: an online "Add as new" create answered with another stored expense (a 200
+     * replay of an earlier create of its id): nothing new was created, the stored one differs.
+     */
+    isDifferentReplay?: boolean;
 }
 
 const QUEUED: LedgerWriteResult = { queued: true };
 const ANSWERED: LedgerWriteResult = { queued: false };
+
+const toCreateResult = ({ isDifferentReplay }: CreateExpenseAnswer): LedgerWriteResult =>
+    isDifferentReplay ? { ...ANSWERED, isDifferentReplay } : ANSWERED;
 
 // The writes of a kind being queued on a client: a repeated submit while one is queued is refused
 // as busy, as on the online path, so one submit queues one op (one client entry id).
@@ -246,10 +261,11 @@ const queueOnce = (
 
 // One write of a kind at a time on the user's client, bound to the session it was made in. An
 // expense may instead be queued in the outbox (it resolves once queued, and is sent later).
-const useLedgerWrite = <Params>(
+const useLedgerWrite = <Params, Data = void>(
     mutationKey: LedgerMutationKey,
-    mutateAsync: (variables: Params & { sessionVersion: number }) => Promise<void>,
+    mutateAsync: (variables: Params & { sessionVersion: number }) => Promise<Data>,
     viaOutbox?: ViaOutbox<Params>,
+    toResult: (data: Data) => LedgerWriteResult = () => ANSWERED,
 ) => {
     const client = useQueryClient();
     const isEnabled = useIsUserWriteEnabled();
@@ -271,9 +287,9 @@ const useLedgerWrite = <Params>(
                 client,
                 sessionVersion,
                 mutateAsync({ ...params, sessionVersion }),
-            ).then(() => ANSWERED);
+            ).then(toResult);
         },
-        [client, isEnabled, mutateAsync, mutationKey, viaOutbox],
+        [client, isEnabled, mutateAsync, mutationKey, toResult, viaOutbox],
     );
 
     return { write, isPending: useIsWriting(mutationKey) };
@@ -282,10 +298,11 @@ const useLedgerWrite = <Params>(
 /** Resolves once the dashboard, the feeds and the group or friends of the new expense reloaded. */
 export const useCreateExpense = () => {
     const { mutateAsync } = useMutation(createExpenseMutationOptions(storeEffects));
-    const { write, isPending } = useLedgerWrite<CreateExpenseParams>(
+    const { write, isPending } = useLedgerWrite<CreateExpenseParams, CreateExpenseAnswer>(
         ledgerOnlineMutationKeys.createEntry,
         mutateAsync,
         createExpenseViaOutbox,
+        toCreateResult,
     );
     const createExpense = useCallback(
         (params: CreateExpenseParams): Promise<LedgerWriteResult> =>
