@@ -1771,6 +1771,7 @@ test('#1025 GRP-002 a press on the dimmed Create shows the name error, sends not
     expect(screen.queryByText('modal.fields.createHint')).toBeNull();
     expect(document.activeElement).toBe(create);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+    expect(create.getAttribute('aria-describedby')).toBe(`${name.id}-error`);
 
     await interaction.type(name, 'Lisbon');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -1793,7 +1794,10 @@ test('#1025 GRP-002 leaving the empty name shows its error and hides the hint', 
     expect(screen.queryByText('modal.fields.createHint')).toBeNull();
     const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
     expect(create.getAttribute('aria-disabled')).toBe('true');
-    expect(create.getAttribute('aria-describedby')).toBeNull();
+    // The dimmed Create names the name error instead, so a later press is not silent.
+    const describedBy = create.getAttribute('aria-describedby') ?? '';
+    expect(describedBy).toBe(`${name.id}-error`);
+    expect(document.getElementById(describedBy)?.textContent).toBe('modal.fields.nameRequired');
 });
 
 test('#1180 Q1 A: a created group opens with the new-group state, so its InviteSheet opens', async () => {

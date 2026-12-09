@@ -218,6 +218,14 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const isNameMissing = !isGroupCreated && !inputName.trim();
     const isNameErrorVisible = isNameTouched || isSubmitAttempted;
     const isCreateHintShown = isNameMissing && !isNameErrorVisible && !isSaving;
+    // The name's error replaced the hint: the dimmed primary still names why it is dimmed.
+    let primaryDescribedBy: string | undefined;
+
+    if (isCreateHintShown) {
+        primaryDescribedBy = createHintId;
+    } else if (isNameMissing && isNameErrorVisible) {
+        primaryDescribedBy = `${nameId}-error`;
+    }
 
     const onPrimaryClick = () => {
         if (isNameMissing) {
@@ -354,6 +362,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
             <StickyActionBar
                 primaryHint={isCreateHintShown ? t('modal.fields.createHint') : undefined}
                 primaryHintId={createHintId}
+                isPrimaryHintReserved={isNameMissing && isNameErrorVisible}
                 primary={
                     // Never native `disabled` for validation: Tab and screen readers skip it.
                     <Button
@@ -361,7 +370,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         disabled={isSaving}
                         loading={isSaving}
                         aria-disabled={isNameMissing || undefined}
-                        aria-describedby={isCreateHintShown ? createHintId : undefined}
+                        aria-describedby={primaryDescribedBy}
                         onClick={onPrimaryClick}
                     >
                         {primaryLabel}

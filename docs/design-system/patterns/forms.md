@@ -38,9 +38,9 @@ icon; the invalid box has a 1.5 `--cp-field-invalid-border`.
   in Settle up) shows the error while typing.
 - `useFieldError` (`basics/field`) implements this for custom controls; the Field family
   components use it inside.
-- Nothing is announced on open: no `role="alert"` and no filled live region at mount. While a
-  required value is missing, the explanation before any interaction is the calm bar hint under
-  the dimmed primary (see Buttons), not an error.
+- Nothing is announced on open: no `role="alert"` and no filled live region at mount. While
+  input blocks the save, the explanation before any interaction is the calm bar hint under the
+  dimmed primary (see Buttons), not an error.
 
 - Every field has a visible label above it, tied to the control (the Field family renders a
   `<label htmlFor>` from its `label` prop). A placeholder is never the label. A search box is
@@ -76,17 +76,24 @@ Buttons are the DS `Button` (`basics/buttons`, [button.md](../components/button.
   X. Only a confirmation has Cancel (`ConfirmSheet`, tertiary, under the action on phone).
 - `destructive` only on the confirm button of a destructive confirmation (`ConfirmSheet` /
   `BaseAlertDialog`, see below), never as a form submit.
-- While a required value is missing the primary is `aria-disabled` (dimmed at
-  `--cp-opacity-disabled`, still focusable and pressable) with a calm hint in the
-  `StickyActionBar` (`primaryHint`: under the primary, left of it from `sm`; secondary caption,
-  no icon, no danger colour, not a live region; the primary's `aria-describedby` names it). The
-  hint hides once a field error explains the same thing (after a blur or a press). A press is a
-  submit attempt: nothing is sent, the errors show, the first invalid field scrolls into view
-  (`scrollIntoView({ block: 'center' })`) and the focus stays on the primary, so the keyboard
-  opens only on the user's tap. Native `disabled` is never used for validation (Tab and screen
-  readers skip it). Add expense and New group follow this (#1025, KB EXP-064). The primary shows
-  `loading` while it saves; loading keeps the focus (`aria-busy`, `aria-disabled`, no native
-  `disabled`). Do not hide it. Offline, the `OnlineOnly` explanation wins over the hint.
+- While input blocks the save the primary is `aria-disabled` (dimmed at `--cp-opacity-disabled`,
+  still focusable and pressable) with a calm hint in the `StickyActionBar` (`primaryHint`: under
+  the primary, left of it from `sm`; secondary caption, no icon, no danger colour, not a live
+  region; the primary's `aria-describedby` names it). Every blocker dims it, an unchanged edit
+  included ("Make a change to save this expense."); only an unchanged edit opened on a conflict
+  draft keeps Save undimmed, with no hint, since its save drops the draft. The hint hides once a
+  field error explains the same thing (after the field's blur or a press); the primary's
+  `aria-describedby` then names that error (`${id}-error`), so a later press is not silent, and
+  the bar keeps the hint's line (`isPrimaryHintReserved`) so the primary does not move under the
+  press on phone. A press is a submit attempt: nothing is sent and the focus stays on the
+  primary, so the keyboard opens only on the user's tap. The amount (Add expense) and the group
+  name (New group) show their error and scroll into view (`scrollIntoView({ block: 'center' })`);
+  every other blocker is explained in the polite status line next to the primary, with no
+  scroll. Native `disabled` is never used for validation (Tab and screen readers skip it). Add
+  expense and New group follow this (#1025, KB EXP-064, GRP-002). The primary shows `loading`
+  while it saves; loading keeps the focus (`aria-busy`, `aria-disabled`, no native `disabled`).
+  Do not hide it. Offline, the `OnlineOnly` explanation replaces the hint only when the save
+  cannot be queued; while the outbox can queue it, the hint stays (KB NET-007).
 - Online-only submits are wrapped in `OnlineOnly` ([states.md](states.md#offline)).
 - After a failed submit the form stays open with the user's input; the result goes to a toast
   ([states.md](states.md#toasts)).

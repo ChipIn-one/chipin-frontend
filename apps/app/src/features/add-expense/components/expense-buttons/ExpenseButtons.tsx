@@ -19,7 +19,11 @@ import { Button } from 'basics/buttons';
 import { StickyActionBar } from 'basics/overlays';
 import { OnlineOnly } from 'components/online-only';
 
-import { isUnchangedConflictDraft, useExpenseModalSubmit } from '../../internal/hooks';
+import {
+    EXPENSE_AMOUNT_INPUT_ID,
+    isUnchangedConflictDraft,
+    useExpenseModalSubmit,
+} from '../../internal/hooks';
 
 import { ExpenseSubmitFeedbackMessage } from './internal/ExpenseSubmitFeedbackMessage';
 
@@ -88,6 +92,8 @@ const ExpenseButtons = ({ onClose }: Props) => {
     // The amount blocker is shown below the amount field (and a direct expense with no friend has
     // none here: its empty state explains it, EXP-067).
     const feedback = isSubmitAttempted && !isAmountBlocker ? blocker : null;
+    // The amount's error (below the field) replaced the hint after its blur or a press.
+    const isAmountErrorShown = isAmountBlocker && (isAmountTouched || isSubmitAttempted);
     const feedbackId = useId();
     const hintId = useId();
     let hint: ReactNode;
@@ -104,6 +110,10 @@ const ExpenseButtons = ({ onClose }: Props) => {
     }
     if (hint !== undefined) {
         describedBy = hintId;
+    } else if (isAmountErrorShown) {
+        // The dimmed primary still names why, so a later press is not silent for a screen reader
+        // (the alert was read once).
+        describedBy = `${EXPENSE_AMOUNT_INPUT_ID}-error`;
     } else if (!isSubmitting && feedback) {
         describedBy = feedbackId;
     }
@@ -132,6 +142,7 @@ const ExpenseButtons = ({ onClose }: Props) => {
                 <StickyActionBar
                     primaryHint={hint}
                     primaryHintId={hintId}
+                    isPrimaryHintReserved={isAmountErrorShown}
                     primary={
                         // KB NET-007: offline the save is disabled with the hint (the form stays
                         // readable) unless the outbox can take it.

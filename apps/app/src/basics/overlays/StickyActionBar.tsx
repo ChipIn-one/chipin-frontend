@@ -18,6 +18,13 @@ interface StickyActionBarProps {
     /** The id of the `primaryHint`, for the primary's `aria-describedby`. */
     primaryHintId?: string;
     /**
+     * Keeps the hint's line (empty, hidden from assistive tech) while no `primaryHint` is shown:
+     * a field's error replaced it (#1025). A press on the primary blurs the field, which swaps the
+     * hint for the error; on phone the hint sits under the primary, so without its line the bar
+     * would shrink and the primary move away under the press (the click would be lost).
+     */
+    isPrimaryHintReserved?: boolean;
+    /**
      * A status above the primary that must stay in view (the Split sheet's progress line, #469);
      * left of the primary from `sm`. Not a `hint`: the primary stays enabled.
      */
@@ -40,6 +47,7 @@ const StickyActionBar = ({
     hint,
     primaryHint,
     primaryHintId,
+    isPrimaryHintReserved = false,
     summary,
 }: StickyActionBarProps) => (
     // A toast sits 16 above the bar, not over it (#1011).
@@ -50,6 +58,12 @@ const StickyActionBar = ({
         {primaryHint !== undefined && (
             <p id={primaryHintId} className={styles.primaryHint}>
                 {primaryHint}
+            </p>
+        )}
+        {primaryHint === undefined && isPrimaryHintReserved && (
+            // One caption line (a no-break space), so the primary stays where it was pressed.
+            <p className={styles.primaryHint} aria-hidden="true">
+                {'\u00a0'}
             </p>
         )}
         {tertiary !== undefined && <div className={styles.tertiary}>{tertiary}</div>}

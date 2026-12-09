@@ -199,7 +199,10 @@ test('#1025 EXP-064 a press on the dimmed primary sends no request, shows the am
     // keyboard by itself), the amount is scrolled into view.
     expect(screen.queryByText('Enter an amount to add the expense')).toBeNull();
     expect(primary.getAttribute('aria-disabled')).toBe('true');
-    expect(primary.getAttribute('aria-describedby')).toBeNull();
+    // The dimmed primary names the amount error, so a later press is not silent.
+    expect(primary.getAttribute('aria-describedby')).toBe(
+        screen.getByText('Enter an amount greater than zero.').id,
+    );
     expect(document.activeElement).toBe(primary);
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
 
@@ -277,7 +280,10 @@ test('#1025 EXP-064 leaving the empty amount shows its error in place of the hin
     expect(screen.queryByText('Enter an amount to add the expense')).toBeNull();
     const primary = screen.getByRole('button', { name: 'Add expense' });
     expect(primary.getAttribute('aria-disabled')).toBe('true');
-    expect(primary.getAttribute('aria-describedby')).toBeNull();
+    // The dimmed primary names the amount error, so a later press is not silent.
+    expect(primary.getAttribute('aria-describedby')).toBe(
+        screen.getByText('Enter an amount greater than zero.').id,
+    );
 });
 
 test('#1025 EXP-064 a submit attempt is forgotten when the editor opens again', () => {

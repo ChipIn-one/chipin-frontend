@@ -11,6 +11,7 @@ import { startUserLedgerOutbox } from 'hooks/useLedgerMutations';
 import { i18n } from 'i18n';
 import { currencyCode, fromUnits } from 'shared/money';
 import { useAuthStore } from 'store/authStore';
+import { useConflictDraftStore } from 'store/conflictDraftStore';
 import { useConnectivityStore } from 'store/connectivityStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { resetOutbox } from 'test/outbox';
@@ -62,8 +63,26 @@ test('EXP-064 leaves the blocking amount out of the form-level status (#966)', a
     expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(true);
     expect(status.textContent).toBe('');
     expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
-    expect(button.getAttribute('aria-describedby')).toBeNull();
+    // #1025: the dimmed primary names the amount's error below the field instead.
+    expect(button.getAttribute('aria-describedby')).toBe('expense-modal-amount-error');
     expect(button).toHaveProperty('disabled', false);
+});
+
+test('EXP-064 #1025 after the amount is left the dimmed primary names the amount error, so a later press is not silent', () => {
+    render(<ExpenseButtons onClose={vi.fn()} />);
+    const button = screen.getByRole('button', { name: 'Add expense' });
+    expect(button.getAttribute('aria-describedby')).toBe(
+        screen.getByText('Enter an amount to add the expense').id,
+    );
+
+    act(() => useExpenseModalStore.getState().markAmountTouched());
+    expect(screen.queryByText('Enter an amount to add the expense')).toBeNull();
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('aria-describedby')).toBe('expense-modal-amount-error');
+
+    act(() => useExpenseModalStore.getState().setAmount('10'));
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+    expect(button.getAttribute('aria-describedby')).toBeNull();
 });
 
 test('EXP-064 #1025 before a press the first blocker is a calm hint under the dimmed primary; a press describes it in a polite atomic status and sends nothing', async () => {
@@ -313,15 +332,23 @@ test('EXP-064 distinguishes an unchanged Save from invalid input and submission 
     render(<ExpenseButtons onClose={vi.fn()} />);
     const status = screen.getByRole('status');
     const button = screen.getByRole('button', { name: 'Save' });
-    // Nothing on open; a press of the enabled Save explains it.
+    // #1025: on open Save is dimmed (still focusable) with a calm hint, not a live status.
     expect(status.textContent).toBe('');
     expect(button).toHaveProperty('disabled', false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    const hint = screen.getByText('Make a change to save this expense.');
+    expect(button.getAttribute('aria-describedby')).toBe(hint.id);
+    expect(hint.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+    // A press explains it in the status instead.
     attemptSubmit();
     expect(status.textContent).toBe('Make a change to save this expense.');
+    expect(screen.getAllByText('Make a change to save this expense.')).toHaveLength(1);
+    expect(button.getAttribute('aria-describedby')).toBe(status.id);
 
     act(() => useExpenseModalStore.getState().setDescription('Lunch'));
     expect(status.textContent).toBe('');
     expect(button).toHaveProperty('disabled', false);
+    expect(button.getAttribute('aria-disabled')).toBeNull();
 
     // A submission in progress is a running update mutation on the client (spec 03 §6 row 6).
     let finishUpdate = (): void => undefined;
@@ -356,6 +383,38 @@ test('EXP-064 distinguishes an unchanged Save from invalid input and submission 
         );
     });
     expect(button.getAttribute('aria-describedby')).toBe(status.id);
+});
+
+test('EXP-064 #1025 an unchanged edit of a conflict draft keeps Save usable to drop the draft', () => {
+    useExpenseModalStore.setState({
+        amount: '10',
+        mode: 'edit',
+        editContext: {
+            entryId: 'entry',
+            original: {
+                description: null,
+                amount: fromUnits(100_000n, currencyCode('USD')),
+                payerId: currentUser.id,
+                participantIds: [currentUser.id, friend.id],
+                currency: 'USD',
+                category: 'food',
+                subcategory: null,
+                sharingMode: { type: 'AUTO' },
+            },
+        },
+    });
+    useConflictDraftStore.setState({ openedEntryId: 'entry' });
+    try {
+        render(<ExpenseButtons onClose={vi.fn()} />);
+        const button = screen.getByRole('button', { name: 'Save' });
+
+        expect(button).toHaveProperty('disabled', false);
+        expect(button.getAttribute('aria-disabled')).toBeNull();
+        expect(button.getAttribute('aria-describedby')).toBeNull();
+        expect(screen.queryByText('Make a change to save this expense.')).toBeNull();
+    } finally {
+        useConflictDraftStore.getState().reset();
+    }
 });
 
 test.each(['en', 'ru'])('EXP-064 localizes all blocker messages in %s', language => {
