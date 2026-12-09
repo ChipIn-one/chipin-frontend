@@ -1,10 +1,17 @@
 import { expect, test } from 'vitest';
 
+import type { RateLookup } from 'entities/balance';
 import { currencyCode, fromUnits } from 'shared/money';
 import { getOrThrow } from 'test/getOrThrow';
 import { createKnownUser } from 'test/knownUsers';
 
-import { getFriendsCurrencyTotals, getFriendsView, hasOutstandingDebt } from './friendsView';
+import {
+    getFriendNet,
+    getFriendsCurrencyTotals,
+    getFriendsView,
+    getOweShare,
+    hasOutstandingDebt,
+} from './friendsView';
 
 const named = (
     id: string,
@@ -42,6 +49,7 @@ test('builds the friends page view: groups by currency with exact totals, then s
             },
         ],
         settledFriends: [friends[1]],
+        balanceFriends: [alex],
     });
 });
 
@@ -84,6 +92,7 @@ test('a friend whose only balances are unreadable is neither settled nor grouped
         currencies: [],
         currencyGroups: [],
         settledFriends: [],
+        balanceFriends: [],
     });
 });
 
@@ -113,18 +122,16 @@ test('USR-014 totals by currency: owed and owing kept apart per currency, never 
             currency: 'USD',
             owe: fromUnits(90_000n, currencyCode('USD')),
             owed: fromUnits(10_000n, currencyCode('USD')),
-            owePercent: 90,
         },
         {
             currency: 'EUR',
             owe: fromUnits(0n, currencyCode('EUR')),
             owed: fromUnits(250_000n, currencyCode('EUR')),
-            owePercent: 0,
         },
     ]);
 });
 
-test('USR-014 totals follow the rows shown: the search and the currency filter', () => {
+test('USR-014 By currency follows the friends shown: the search (and the phone filter)', () => {
     const friends = [
         named('friend-1', 'Jo', [['USD', -40_000n]]),
         named('friend-2', 'Sam', [
@@ -138,7 +145,6 @@ test('USR-014 totals follow the rows shown: the search and the currency filter',
             currency: 'EUR',
             owe: fromUnits(0n, currencyCode('EUR')),
             owed: fromUnits(250_000n, currencyCode('EUR')),
-            owePercent: 0,
         },
     ]);
     expect(getFriendsCurrencyTotals(getFriendsView(friends, 'jo', 'all').currencyGroups)).toEqual([
@@ -146,7 +152,6 @@ test('USR-014 totals follow the rows shown: the search and the currency filter',
             currency: 'USD',
             owe: fromUnits(40_000n, currencyCode('USD')),
             owed: fromUnits(0n, currencyCode('USD')),
-            owePercent: 100,
         },
     ]);
 });
@@ -159,7 +164,88 @@ test('USR-014 totals of a settled currency row: both sides zero, an empty bar', 
             currency: 'USD',
             owe: fromUnits(0n, currencyCode('USD')),
             owed: fromUnits(0n, currencyCode('USD')),
-            owePercent: 0,
         },
     ]);
+});
+
+test('USR-014 the split share of the owing side', () => {
+    const usd = currencyCode('USD');
+
+    expect(getOweShare(fromUnits(90_000n, usd), fromUnits(10_000n, usd))).toBe(90);
+    expect(getOweShare(fromUnits(0n, usd), fromUnits(10_000n, usd))).toBe(0);
+    expect(getOweShare(fromUnits(0n, usd), fromUnits(0n, usd))).toBe(0);
+});
+
+// Rates against USD, as the snapshot sends them: 1 USD = 0.9 EUR = 80 RUB; no GBP rate.
+const RATES: Record<string, string> = { USD: '1', EUR: '0.9', RUB: '80' };
+const rateOf: RateLookup = (from, to) => {
+    const fromRate = RATES[from];
+    const toRate = RATES[to];
+
+    return fromRate === undefined || toRate === undefined ? null : { from: fromRate, to: toRate };
+};
+const USD = currencyCode('USD');
+
+test('USR-014 a friend net in the default currency: same currency, no conversion', () => {
+    const friend = createKnownUser('friend-1', [['USD', -40_000n]]);
+
+    expect(getFriendNet(friend, USD, rateOf)).toEqual({
+        friend,
+        net: expect.objectContaining({ minor: fromUnits(-40_000n, USD).minor, currency: 'USD' }),
+        conversionState: 'same-currency',
+        direction: 'owe',
+        lines: [{ balance: fromUnits(-40_000n, USD), converted: null }],
+    });
+});
+
+test('USR-014 a friend net over several currencies is converted (`~`), each line keeps its exact amount', () => {
+    // 9 EUR owed to the viewer is 10 USD; the viewer owes 5 USD: net +5 USD, converted.
+    const friend = createKnownUser('friend-1', [
+        ['EUR', 90_000n],
+        ['USD', -50_000n],
+        ['RUB', 0n],
+    ]);
+    const view = getFriendNet(friend, USD, rateOf);
+
+    expect(view.conversionState).toBe('converted');
+    expect(view.direction).toBe('owed');
+    expect(view.net?.minor).toBe(fromUnits(50_000n, USD).minor);
+    expect(view.net?.currency).toBe('USD');
+    // The zero RUB balance is no line.
+    expect(view.lines.map(line => line.balance.currency)).toEqual(['EUR', 'USD']);
+    expect(view.lines[0]?.converted?.minor).toBe(fromUnits(100_000n, USD).minor);
+    expect(view.lines[1]?.converted).toBeNull();
+});
+
+test('USR-014 a friend net is N/A when a rate is missing; one balance still gives the direction', () => {
+    const single = createKnownUser('friend-1', [['GBP', -10_000n]]);
+    const several = createKnownUser('friend-2', [
+        ['GBP', -10_000n],
+        ['EUR', 90_000n],
+    ]);
+
+    expect(getFriendNet(single, USD, rateOf)).toMatchObject({
+        net: null,
+        conversionState: 'unavailable',
+        direction: 'owe',
+        lines: [{ converted: null }],
+    });
+    const view = getFriendNet(several, USD, rateOf);
+
+    expect(view).toMatchObject({ net: null, conversionState: 'unavailable', direction: null });
+    // The EUR line still shows its own conversion.
+    expect(view.lines[1]?.converted?.minor).toBe(fromUnits(100_000n, USD).minor);
+});
+
+test('USR-014 opposing balances that cancel out: a neutral zero net with no direction', () => {
+    const friend = createKnownUser('friend-1', [
+        ['EUR', 90_000n],
+        ['USD', -100_000n],
+    ]);
+
+    expect(getFriendNet(friend, USD, rateOf)).toMatchObject({
+        conversionState: 'converted',
+        direction: null,
+    });
+    expect(getFriendNet(friend, USD, rateOf).net?.minor).toBe(0n);
 });

@@ -1,7 +1,7 @@
 /*
  * USR-014 (#1235): the cards of the Friends supporting pane, as the group pane's
  * (pages/group-page/components/GroupPane.module.css): a title-3 heading and a body on the card
- * surface. Totals by currency: board d1235 Friends 1440, variant B (owner 2026-12-08).
+ * surface. Totals: board d1235 Friends 1440 (owner 2026-12-10): net, split, By currency.
  */
 .card {
     display: flex;
@@ -64,8 +64,23 @@
     color: var(--cp-text-secondary);
 }
 
-.chips {
-    padding: var(--cp-space-3) var(--cp-space-4);
+.net {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+}
+
+/* The big net (the amount-hero type of the balance summary), neutral when zero or `N/A`. */
+.hero {
+    font: var(--cp-type-amount-hero);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    color: var(--cp-debt-settled);
+    overflow-wrap: anywhere;
+}
+
+.netCaption {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
 }
 
 .totals {

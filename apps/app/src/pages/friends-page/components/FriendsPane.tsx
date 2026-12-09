@@ -1,17 +1,33 @@
-import { type CSSProperties, type ReactNode, useId, useState } from 'react';
-import { CheckIcon, CopyIcon, QrCodeIcon, Share2Icon } from 'lucide-react';
+import { type CSSProperties, type ReactNode, useId, useMemo, useState } from 'react';
+import {
+    CheckIcon,
+    ChevronDownIcon,
+    ChevronUpIcon,
+    CopyIcon,
+    QrCodeIcon,
+    Share2Icon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { type FriendCurrencyGroup, getFriendsCurrencyTotals } from 'entities/users';
+import {
+    type FriendCurrencyGroup,
+    type FriendCurrencyTotal,
+    getFriendsCurrencyTotals,
+    getOweShare,
+    type KnownUser,
+} from 'entities/users';
+import { getBalanceDirection } from 'helpers/currencies';
+import { cx } from 'helpers/cx';
 import { useFriendInvite } from 'hooks/pwaHooks';
 import { useSelfUser } from 'hooks/useSelfUser';
-import { isZero } from 'shared/money';
+import { compare, isZero, type Money } from 'shared/money';
 
 import { Button, IconButton } from 'basics/buttons';
 import { Amount } from 'basics/numbers';
+import { summarizeDashboard } from 'components/dashboard-summary';
 import { OfflineQRCode } from 'components/OfflineQRCode';
 
-import { FriendsCurrencyFilter } from './FriendsCurrencyFilter';
+import { useFriendsConversion } from './useFriendsConversion';
 
 import styles from './FriendsPane.module.css';
 
@@ -109,125 +125,251 @@ const FriendsPaneInvite = () => {
     );
 };
 
+interface SumEndsProps {
+    owe: Money;
+    owed: Money;
+    /** The `~` of each side (DSH-028): a rate contributed to it. */
+    isOweApprox?: boolean;
+    isOwedApprox?: boolean;
+    /** `summary`: compact (the converted Totals); `default`: exact (By currency). */
+    type?: 'default' | 'summary';
+}
+
+/** The two sums of a split: what the viewer owes at the start, what is owed to them at the end. */
+const SumEnds = ({ owe, owed, isOweApprox, isOwedApprox, type = 'default' }: SumEndsProps) => {
+    const { t } = useTranslation('friends');
+
+    return (
+        <div className={styles.ends}>
+            {isZero(owe) ? (
+                <span className={styles.none}>{t('desktop.totals.nothingYouOwe')}</span>
+            ) : (
+                <span className={styles.oweText}>
+                    <b className={styles.sum}>
+                        <Amount
+                            money={owe}
+                            tokenCode={owe.currency}
+                            customPrefix={isOweApprox ? '~' : undefined}
+                            type={type}
+                        />
+                    </b>{' '}
+                    {t('desktop.totals.youOwe')}
+                </span>
+            )}
+            {isZero(owed) ? (
+                <span className={styles.none}>{t('desktop.totals.nothingOwedToYou')}</span>
+            ) : (
+                <span className={styles.owedText}>
+                    <b className={styles.sum}>
+                        <Amount
+                            money={owed}
+                            tokenCode={owed.currency}
+                            customPrefix={isOwedApprox ? '~' : undefined}
+                            type={type}
+                        />
+                    </b>{' '}
+                    {t('desktop.totals.owedToYou')}
+                </span>
+            )}
+        </div>
+    );
+};
+
+/**
+ * DSH-001 for an `N/A` net: the direction of the one currency's sum when only one currency has
+ * a balance (it is unambiguous then), else `null`.
+ */
+const singleCurrencyDirection = (totals: readonly FriendCurrencyTotal[]): 'owed' | 'owe' | null => {
+    const [only] = totals;
+
+    const order = totals.length === 1 && only ? compare(only.owed, only.owe) : 0;
+
+    return order > 0 ? 'owed' : order < 0 ? 'owe' : null;
+};
+
 interface TotalsProps {
-    currencies: string[];
+    balanceFriends: readonly KnownUser[];
     currencyGroups: readonly FriendCurrencyGroup[];
-    filterKey: string;
-    onFilterChange: (key: string) => void;
 }
 
 /**
- * USR-014, Totals by currency (board variant B, owner 2026-12-08): the currency chips filter the
- * list; then one row per currency of the rows shown: its code, an 8 px bar splitting what the
- * viewer owes against what is owed to them, and the two sums at its ends. Never converted.
+ * USR-014, Totals (board d1235 Friends, owner 2026-12-10) over the friends shown (the search
+ * applies): the net in the default currency (compact, `~` when converted, `N/A` when a rate is
+ * missing) with its caption, then the bar split between the converted sums the viewer owes and is
+ * owed, those sums at its ends, and `By currency` (collapsed) with the exact sums per currency,
+ * never converted. The conversion is the Dashboard summary's (`summarizeDashboard`, DSH-028).
+ * With a rate missing there is no bar and the per-currency sums are shown open.
  */
-const FriendsPaneTotals = ({
-    currencies,
-    currencyGroups,
-    filterKey,
-    onFilterChange,
-}: TotalsProps) => {
-    const { t } = useTranslation('friends');
-    const totals = getFriendsCurrencyTotals(currencyGroups);
+const FriendsPaneTotals = ({ balanceFriends, currencyGroups }: TotalsProps) => {
+    const { t } = useTranslation(['friends', 'dashboard']);
+    const byCurrencyId = useId();
+    const [isByCurrencyOpen, setIsByCurrencyOpen] = useState(false);
+    const { defaultCurrency, currencyRates } = useFriendsConversion();
+    const balances = useMemo(
+        () =>
+            balanceFriends.flatMap(friend =>
+                friend.balances.map(balance => balance.net).filter(net => !isZero(net)),
+            ),
+        [balanceFriends],
+    );
+    const summary = useMemo(
+        () => summarizeDashboard(balances, currencyRates, defaultCurrency),
+        [balances, currencyRates, defaultCurrency],
+    );
+    const totals = getFriendsCurrencyTotals(currencyGroups).filter(
+        ({ owe, owed }) => !isZero(owe) || !isZero(owed),
+    );
+
+    if (balances.length === 0) {
+        return (
+            <PaneCard title={t('friends:desktop.totals.title')}>
+                <div className={styles.body}>
+                    <p className={styles.none}>{t('friends:desktop.totals.noneFound')}</p>
+                </div>
+            </PaneCard>
+        );
+    }
+
+    const isUnavailable = summary.hasUnconverted;
+    const net = summary.netTotalInBase;
+    const netDirection = getBalanceDirection(net);
+    const direction = isUnavailable
+        ? singleCurrencyDirection(totals)
+        : netDirection === 'settled'
+          ? null
+          : netDirection;
+    let caption: string | null = null;
+
+    if (direction !== null) {
+        caption = t(
+            direction === 'owed'
+                ? 'friends:desktop.totals.owedInTotal'
+                : 'friends:desktop.totals.oweInTotal',
+        );
+    } else if (!isUnavailable) {
+        caption = t('friends:desktop.totals.cancelOut');
+    }
+    const barStyle: ShareStyle = {
+        '--_owe-share': getOweShare(summary.owingTotalInBase, summary.owedTotalInBase),
+    };
+    const isByCurrencyShown = isUnavailable || isByCurrencyOpen;
 
     return (
-        <PaneCard title={t('desktop.totals.title')}>
-            <div className={styles.chips}>
-                <FriendsCurrencyFilter
-                    currencies={currencies}
-                    filterKey={filterKey}
-                    onFilterChange={onFilterChange}
-                />
+        <PaneCard title={t('friends:desktop.totals.title')}>
+            <div className={styles.body}>
+                <div className={styles.net}>
+                    <span
+                        className={cx(
+                            styles.hero,
+                            !isUnavailable && direction === 'owed' && styles.owedText,
+                            !isUnavailable && direction === 'owe' && styles.oweText,
+                        )}
+                        data-kind={isUnavailable ? 'unavailable' : (direction ?? 'settled')}
+                    >
+                        {isUnavailable ? (
+                            t('dashboard:groupsCard.unavailable')
+                        ) : (
+                            <Amount
+                                money={net}
+                                tokenCode={defaultCurrency}
+                                customPrefix={summary.isNetConverted ? '~' : undefined}
+                                type="summary"
+                            />
+                        )}
+                    </span>
+                    {caption ? (
+                        <span
+                            className={cx(
+                                styles.netCaption,
+                                direction === 'owed' && styles.owedText,
+                                direction === 'owe' && styles.oweText,
+                            )}
+                        >
+                            {caption}
+                        </span>
+                    ) : null}
+                </div>
+                {isUnavailable ? null : (
+                    <div className={styles.split}>
+                        <div className={styles.bar} aria-hidden="true" style={barStyle}>
+                            {isZero(summary.owingTotalInBase) ? null : <i className={styles.owe} />}
+                            {isZero(summary.owedTotalInBase) ? null : <i className={styles.owed} />}
+                        </div>
+                        <SumEnds
+                            owe={summary.owingTotalInBase}
+                            owed={summary.owedTotalInBase}
+                            isOweApprox={summary.isOwingConverted}
+                            isOwedApprox={summary.isOwedConverted}
+                            type="summary"
+                        />
+                    </div>
+                )}
+                {isUnavailable ? null : (
+                    <span>
+                        <Button
+                            variant="tertiary"
+                            size="sm"
+                            aria-expanded={isByCurrencyOpen}
+                            aria-controls={byCurrencyId}
+                            leadingIcon={isByCurrencyOpen ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                            onClick={() => setIsByCurrencyOpen(open => !open)}
+                        >
+                            {t('friends:desktop.totals.byCurrency')}
+                        </Button>
+                    </span>
+                )}
             </div>
-            {totals.length > 0 ? (
-                <ul className={styles.totals}>
-                    {totals.map(({ currency, owe, owed, owePercent }) => {
-                        const barStyle: ShareStyle = { '--_owe-share': owePercent };
-
-                        return (
+            <div id={byCurrencyId} hidden={!isByCurrencyShown}>
+                {isByCurrencyShown ? (
+                    <ul
+                        className={styles.totals}
+                        aria-label={t('friends:desktop.totals.byCurrency')}
+                    >
+                        {totals.map(({ currency, owe, owed }) => (
                             <li key={currency} className={styles.total}>
                                 <span className={styles.code}>{currency}</span>
                                 <div className={styles.split}>
-                                    <div className={styles.bar} aria-hidden="true" style={barStyle}>
-                                        {isZero(owe) ? null : <i className={styles.owe} />}
-                                        {isZero(owed) ? null : <i className={styles.owed} />}
-                                    </div>
-                                    <div className={styles.ends}>
-                                        {isZero(owe) ? (
-                                            <span className={styles.none}>
-                                                {t('desktop.totals.nothingYouOwe')}
-                                            </span>
-                                        ) : (
-                                            <span className={styles.oweText}>
-                                                <b className={styles.sum}>
-                                                    <Amount money={owe} />
-                                                </b>{' '}
-                                                {t('desktop.totals.youOwe')}
-                                            </span>
-                                        )}
-                                        {isZero(owed) ? (
-                                            <span className={styles.none}>
-                                                {t('desktop.totals.nothingOwedToYou')}
-                                            </span>
-                                        ) : (
-                                            <span className={styles.owedText}>
-                                                <b className={styles.sum}>
-                                                    <Amount money={owed} />
-                                                </b>{' '}
-                                                {t('desktop.totals.owedToYou')}
-                                            </span>
-                                        )}
-                                    </div>
+                                    <SumEnds owe={owe} owed={owed} />
                                 </div>
                             </li>
-                        );
-                    })}
-                </ul>
-            ) : (
-                <p className={styles.none}>{t('desktop.totals.noneFound')}</p>
-            )}
+                        ))}
+                    </ul>
+                ) : null}
+            </div>
         </PaneCard>
     );
 };
 
 interface Props {
-    currencies: string[];
+    /** The friends shown with a balance (after the search). */
+    balanceFriends: readonly KnownUser[];
+    /** The same friends' balances by currency (By currency). */
     currencyGroups: readonly FriendCurrencyGroup[];
-    filterKey: string;
-    onFilterChange: (key: string) => void;
     /** The list is still loading: the totals wait for it. */
     isLoading: boolean;
     /**
-     * Any friend has a non-zero balance, before the search and the filter: the card stays while
-     * a search finds only settled friends (its chips and rows follow the rows shown).
+     * Any friend has a non-zero balance, before the search: the card stays while a search finds
+     * only settled friends (then it says none of them has a balance).
      */
     hasBalances: boolean;
 }
 
 /**
  * USR-014, the Friends supporting pane from `lg` (#1235, board d1235 Friends 1440): Invite a
- * friend, then Totals by currency while any friend has a balance (or a currency filter is on).
- * The page wraps it in the pane landmark (SupportingPaneLayout).
+ * friend, then Totals while any friend has a balance. The page wraps it in the pane landmark
+ * (SupportingPaneLayout). The totals wait for the rates' first load, as the group cards do.
  */
-const FriendsPane = ({
-    currencies,
-    currencyGroups,
-    filterKey,
-    onFilterChange,
-    isLoading,
-    hasBalances,
-}: Props) => {
-    const hasTotals = !isLoading && (hasBalances || filterKey !== 'all');
+const FriendsPane = ({ balanceFriends, currencyGroups, isLoading, hasBalances }: Props) => {
+    const { isLoading: isRatesLoading } = useFriendsConversion();
+    const hasTotals = !isLoading && !isRatesLoading && hasBalances;
 
     return (
         <>
             <FriendsPaneInvite />
             {hasTotals ? (
                 <FriendsPaneTotals
-                    currencies={currencies}
+                    balanceFriends={balanceFriends}
                     currencyGroups={currencyGroups}
-                    filterKey={filterKey}
-                    onFilterChange={onFilterChange}
                 />
             ) : null}
         </>

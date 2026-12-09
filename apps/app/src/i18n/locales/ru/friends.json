@@ -59,6 +59,11 @@
     "desktop": {
         "paneLabel": "Приглашение и итоги",
         "withBalances": "С балансом",
+        "row": {
+            "youOwe": "вы должны",
+            "owesYou": "вам должны",
+            "statement": "Балансы по валютам: {{name}}"
+        },
         "currencyCount_one": "{{count}} валюта",
         "currencyCount_few": "{{count}} валюты",
         "currencyCount_many": "{{count}} валют",
@@ -75,12 +80,16 @@
             "text": "Поделитесь ссылкой. Друзья, которые присоединятся, появятся здесь, и их можно будет добавить в группы."
         },
         "totals": {
-            "title": "Итоги по валютам",
+            "title": "Итоги",
             "youOwe": "вы должны",
             "owedToYou": "должны вам",
             "nothingYouOwe": "вы ничего не должны",
             "nothingOwedToYou": "вам ничего не должны",
-            "noneFound": "Среди найденных друзей нет долгов"
+            "noneFound": "Среди найденных друзей нет долгов",
+            "oweInTotal": "вы должны в сумме",
+            "owedInTotal": "вам должны в сумме",
+            "cancelOut": "долги взаимно погашаются",
+            "byCurrency": "По валютам"
         }
     }
 }

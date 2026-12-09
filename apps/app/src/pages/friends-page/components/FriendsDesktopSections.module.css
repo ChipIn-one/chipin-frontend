@@ -24,3 +24,77 @@
 .chevron[data-open='true'] {
     transform: rotate(180deg);
 }
+
+/* The debt colour of the direction words (also beside an `N/A` net, DSH-001). */
+.owed {
+    color: var(--cp-debt-owed);
+}
+
+.owe {
+    color: var(--cp-debt-owing);
+}
+
+/* "2 currencies": a small secondary-text toggle with a chevron under the name. */
+.currencies {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius-control);
+    background: none;
+    font: inherit;
+    color: var(--cp-text-secondary);
+    cursor: pointer;
+}
+
+.currencies:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: 2px;
+}
+
+/* The statement, indented under the row's title (16 + avatar 40 + 12). */
+.statement {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    margin: 0;
+    padding: 0 var(--cp-space-4) var(--cp-space-3)
+        calc(var(--cp-space-4) + 40px + var(--cp-space-3));
+    list-style: none;
+}
+
+.line {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    font: var(--cp-type-body-sm);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+/* The small currency tile. */
+.tile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--cp-space-5);
+    height: var(--cp-space-5);
+    padding: 0 var(--cp-space-1);
+    box-sizing: border-box;
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-surface-muted);
+    font: var(--cp-type-caption);
+    color: var(--cp-text-primary);
+}
+
+.lineAmount {
+    min-width: 0;
+}
+
+.converted {
+    margin-inline-start: auto;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}

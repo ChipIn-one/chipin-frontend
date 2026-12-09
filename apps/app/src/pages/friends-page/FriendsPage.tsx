@@ -33,7 +33,7 @@ const FriendsPage = () => {
     // the offline banner alone says so.
     const isEmptyFriends = friends?.length === 0;
 
-    // USR-014: Totals by currency stays while any friend has a balance, whatever the search finds.
+    // USR-014: Totals stays while any friend has a balance, whatever the search finds.
     // `hasBalances` counts readable, non-zero balances, so friends with only unreadable or zero-net balances do not show the card.
     const hasBalances = useMemo(
         () =>
@@ -41,9 +41,10 @@ const FriendsPage = () => {
         [friends],
     );
 
-    const { currencies, currencyGroups, settledFriends } = useMemo(
-        () => getFriendsView(friends ?? [], search, filterKey),
-        [filterKey, friends, search],
+    // USR-014: the desktop page has no currency filter (a filter chosen below `lg` does not apply).
+    const { currencies, currencyGroups, settledFriends, balanceFriends } = useMemo(
+        () => getFriendsView(friends ?? [], search, isDesktop ? 'all' : filterKey),
+        [filterKey, friends, isDesktop, search],
     );
 
     const list = (
@@ -57,12 +58,13 @@ const FriendsPage = () => {
             settledFriends={settledFriends}
             isDesktop={isDesktop}
             isSearching={search.trim() !== ''}
+            balanceFriends={balanceFriends}
         />
     );
 
     if (isDesktop) {
         // USR-014 from `lg` (#1235): the title row, the search at rest and the list in the content
-        // pane; Invite a friend and Totals by currency (with the currency filter) in the pane.
+        // pane; Invite a friend and Totals (of the friends shown) in the pane.
         return (
             <Container size="4" pb="6">
                 <SupportingPaneLayout
@@ -70,10 +72,8 @@ const FriendsPage = () => {
                         // DSH-025: an empty list shows the invite onboarding as its one entry.
                         isEmptyFriends ? undefined : (
                             <FriendsPane
-                                currencies={currencies}
+                                balanceFriends={balanceFriends}
                                 currencyGroups={currencyGroups}
-                                filterKey={filterKey}
-                                onFilterChange={setFilterKey}
                                 isLoading={isLoading}
                                 hasBalances={hasBalances}
                             />

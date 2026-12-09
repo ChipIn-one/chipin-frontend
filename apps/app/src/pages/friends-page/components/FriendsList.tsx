@@ -27,6 +27,8 @@ interface Props {
     isDesktop?: boolean;
     /** A search is typed (desktop: the settled friends it finds are listed open). */
     isSearching?: boolean;
+    /** Desktop: the friends shown with a balance, one row each (USR-014). */
+    balanceFriends?: readonly KnownUser[];
 }
 
 // USR-013: loading -> skeleton, a failed first load -> error with Retry, offline with nothing
@@ -41,6 +43,7 @@ const FriendsList = ({
     settledFriends,
     isDesktop = false,
     isSearching = false,
+    balanceFriends = [],
 }: Props) => {
     const { t } = useTranslation('friends');
     let content: ReactNode;
@@ -63,7 +66,7 @@ const FriendsList = ({
     } else if (isDesktop) {
         content = (
             <FriendsDesktopSections
-                currencyGroups={currencyGroups}
+                balanceFriends={balanceFriends}
                 settledFriends={settledFriends}
                 isSearching={isSearching}
             />

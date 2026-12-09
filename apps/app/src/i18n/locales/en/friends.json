@@ -59,6 +59,11 @@
     "desktop": {
         "paneLabel": "Invite and totals",
         "withBalances": "With balances",
+        "row": {
+            "youOwe": "you owe",
+            "owesYou": "owes you",
+            "statement": "Balances with {{name}} by currency"
+        },
         "currencyCount_one": "{{count}} currency",
         "currencyCount_other": "{{count}} currencies",
         "settled": {
@@ -71,12 +76,16 @@
             "text": "Share your link. Friends who join appear here and can be added to groups."
         },
         "totals": {
-            "title": "Totals by currency",
+            "title": "Totals",
             "youOwe": "you owe",
             "owedToYou": "owed to you",
             "nothingYouOwe": "nothing you owe",
             "nothingOwedToYou": "nothing owed to you",
-            "noneFound": "No balances among the friends found"
+            "noneFound": "No balances among the friends found",
+            "oweInTotal": "you owe in total",
+            "owedInTotal": "owed to you in total",
+            "cancelOut": "debts cancel out",
+            "byCurrency": "By currency"
         }
     }
 }

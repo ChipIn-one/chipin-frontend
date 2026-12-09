@@ -1,6 +1,6 @@
 // USR-014 (#1235): from `lg` the Friends page is three-pane: the title row with Add friend, the
-// search at rest and the list ("With balances", "Settled up" folded) in the content pane; Invite a
-// friend and Totals by currency in the supporting pane.
+// search at rest and the list ("With balances", one row per friend with the net in the default
+// currency; "Settled up" folded) in the content pane; Invite a friend and Totals in the pane.
 import { Theme } from '@radix-ui/themes';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +8,7 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { currencyRatesKeys } from 'entities/currency-rates';
 import { useAuthStore } from 'store/authStore';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
 import { setupMswServer } from 'test/mswServer';
@@ -46,6 +47,8 @@ vi.mock('hooks/useSelfUser', async importOriginal => {
     return {
         ...original,
         useSelfUser: () => self,
+        // No settings: the default currency is USD.
+        useUserSetting: <T,>(pick: (settings: null) => T): T => pick(null),
         // The empty list's onboarding (FriendInviteEmptyState) reads the self user's state.
         useSelfUserState: () => ({
             user: self,
@@ -75,6 +78,7 @@ const named = (
 const server = setupMswServer();
 
 beforeEach(() => {
+    rates = { EUR: '0.5' };
     layout.isDesktop = true;
     layout.isCoarse = false;
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
@@ -93,8 +97,19 @@ afterEach(() => {
     delete (navigator as { share?: unknown }).share;
 });
 
-const renderPage = (client = createTestQueryClient()) =>
-    renderWithQueryClient(
+// The display rates against USD (the default currency): 1 USD = 0.5 EUR, so 25 EUR is ~50 USD.
+let rates: Record<string, string> = { EUR: '0.5' };
+
+const renderPage = (client = createTestQueryClient()) => {
+    client.setQueryData(currencyRatesKeys.all, {
+        base: 'USD',
+        rates,
+        timestamp: 1,
+        fetchedAt: 1,
+        stale: false,
+    });
+
+    return renderWithQueryClient(
         <MemoryRouter>
             <Theme>
                 <FriendsPage />
@@ -102,10 +117,21 @@ const renderPage = (client = createTestQueryClient()) =>
         </MemoryRouter>,
         client,
     );
+};
 
 const pane = () => screen.getByRole('complementary', { name: 'Invite and totals' });
 
 const settledToggle = () => screen.getByRole('button', { name: /^Settled up/ });
+
+/** The "With balances" row of a friend (its outer element in the list). */
+const friendRow = (name: string): HTMLElement => {
+    const row = screen.getByText(name).closest('[class*="row"]')?.parentElement;
+
+    if (!(row instanceof HTMLElement)) {
+        throw new Error(`No row for ${name}`);
+    }
+    return row;
+};
 
 test('USR-014 DSH-029 the title row with Add friend and the search at rest; the title takes the focus', () => {
     renderPage();
@@ -117,7 +143,7 @@ test('USR-014 DSH-029 the title row with Add friend and the search at rest; the 
     expect(document.activeElement).not.toBe(search);
     expect(screen.getByRole('button', { name: 'Add friend' })).toBeTruthy();
     expect(within(pane()).getByRole('heading', { name: 'Invite a friend' })).toBeTruthy();
-    expect(within(pane()).getByRole('heading', { name: 'Totals by currency' })).toBeTruthy();
+    expect(within(pane()).getByRole('heading', { name: 'Totals' })).toBeTruthy();
 });
 
 test('USR-014 Add friend opens the invite sheet', async () => {
@@ -128,15 +154,16 @@ test('USR-014 Add friend opens the invite sheet', async () => {
     expect(screen.getByRole('dialog', { name: 'Invite a friend' })).toBeTruthy();
 });
 
-test('USR-014 "With balances" lists one row per friend and currency; "Settled up" is folded', async () => {
+test('USR-014 one row per friend with a converted `~` net; "Settled up" is folded', async () => {
     renderPage();
 
-    const balances = screen.getByRole('heading', { name: 'With balances' });
-
-    expect(balances).toBeTruthy();
-    expect(screen.getByText('Jo')).toBeTruthy();
-    expect(screen.getAllByText('Mia')).toHaveLength(2);
-    expect(screen.getAllByText('2 currencies')).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: 'With balances' })).toBeTruthy();
+    // Mia: 25 EUR (~50 USD) and 71 USD owed to the viewer, one row with ~121 USD.
+    expect(screen.getAllByText('Mia')).toHaveLength(1);
+    expect(friendRow('Mia').textContent).toMatch(/~121.*USD.*owes you/);
+    // Jo: one USD balance, no conversion, so no `~`.
+    expect(friendRow('Jo').textContent).toMatch(/4\.55K.*USD.*you owe/);
+    expect(friendRow('Jo').textContent).not.toContain('~');
     expect(screen.queryByText('Lee')).toBeNull();
 
     const toggle = settledToggle();
@@ -157,6 +184,62 @@ test('USR-014 "With balances" lists one row per friend and currency; "Settled up
     expect(screen.queryByText('Lee')).toBeNull();
 });
 
+test('USR-014 the multi-currency toggle opens the statement in place', async () => {
+    renderPage();
+
+    const toggle = screen.getByRole('button', { name: '2 currencies' });
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('list', { name: 'Balances with Mia by currency' })).toBeNull();
+    // Not inside a link or another button: the row stays static, its menu stays separate.
+    expect(toggle.closest('a')).toBeNull();
+    expect(toggle.parentElement?.closest('button')).toBeNull();
+
+    await userEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const statement = screen.getByRole('list', { name: 'Balances with Mia by currency' });
+
+    expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toContain(
+        statement,
+    );
+    expect(
+        within(statement)
+            .getAllByRole('listitem')
+            .map(line => line.textContent),
+    ).toEqual([
+        expect.stringMatching(/^EUR25(\.00)? EUR owes you≈ 50(\.00)? USD$/),
+        expect.stringMatching(/^USD71(\.00)? USD owes you$/),
+    ]);
+
+    await userEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('list', { name: 'Balances with Mia by currency' })).toBeNull();
+});
+
+test('USR-014 N/A on a missing rate: the row, the totals net, no bar, By currency open', async () => {
+    rates = {};
+    renderPage();
+
+    // Two currencies: the direction is not taken from one balance (DSH-001), so no words.
+    expect(friendRow('Mia').textContent).toMatch(/N\/A$/);
+    // A single-currency friend in the default currency needs no rate.
+    expect(friendRow('Jo').textContent).toMatch(/4\.55K.*USD.*you owe/);
+
+    await userEvent.click(screen.getByRole('button', { name: '2 currencies' }));
+    const statement = screen.getByRole('list', { name: 'Balances with Mia by currency' });
+
+    expect(within(statement).getAllByRole('listitem')[0]?.textContent).not.toContain('≈');
+
+    const totals = within(pane()).getByRole('region', { name: 'Totals' });
+
+    expect(within(totals).getByText('N/A')).toBeTruthy();
+    expect(within(totals).queryByRole('button', { name: 'By currency' })).toBeNull();
+    expect(within(totals).getAllByRole('listitem')).toHaveLength(2);
+    expect(totals.textContent).not.toContain('in total');
+});
+
 test('USR-014 the search still finds settled friends', async () => {
     renderPage();
 
@@ -168,22 +251,58 @@ test('USR-014 the search still finds settled friends', async () => {
     expect(screen.queryByRole('button', { name: /^Settled up/ })).toBeNull();
 });
 
-test('USR-014 totals by currency: owed and owing per currency, never converted; chips filter the list', async () => {
+test('USR-014 totals: the net and the split converted into the default currency', () => {
     renderPage();
 
-    const totals = within(pane()).getByRole('region', { name: 'Totals by currency' });
-    const rows = within(totals).getAllByRole('listitem');
+    const totals = within(pane()).getByRole('region', { name: 'Totals' });
 
-    expect(rows.map(row => row.textContent)).toEqual([
-        expect.stringMatching(/^USD.*4,550.*you owe.*71.*owed to you$/),
-        expect.stringMatching(/^EUR.*nothing you owe.*25.*owed to you$/),
+    // Owed ~121 USD (EUR converted), owing 4,550 USD: net ~4.43K USD the viewer owes.
+    expect(totals.textContent).toMatch(/~4\.43K.*USD.*you owe in total/);
+    expect(totals.textContent).toMatch(/4\.55K.*USD you owe.*~121.*USD owed to you/);
+    // The owing sum is all USD: no `~` before it.
+    expect(totals.textContent).not.toMatch(/~4\.55K/);
+    // No currency filter on the desktop page.
+    expect(within(totals).queryByRole('button', { name: 'EUR' })).toBeNull();
+    expect(within(totals).queryByRole('button', { name: 'All' })).toBeNull();
+});
+
+test('USR-014 By currency opens the exact sums per currency, never converted', async () => {
+    renderPage();
+
+    const totals = within(pane()).getByRole('region', { name: 'Totals' });
+    const toggle = within(totals).getByRole('button', { name: 'By currency' });
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(within(totals).queryAllByRole('listitem')).toHaveLength(0);
+
+    await userEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const list = within(totals).getByRole('list', { name: 'By currency' });
+
+    expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toContain(list);
+    expect(
+        within(list)
+            .getAllByRole('listitem')
+            .map(row => row.textContent),
+    ).toEqual([
+        expect.stringMatching(/^USD4,550(\.00)? USD you owe71(\.00)? USD owed to you$/),
+        expect.stringMatching(/^EURnothing you owe25(\.00)? EUR owed to you$/),
     ]);
+});
 
-    await userEvent.click(within(totals).getByRole('button', { name: 'EUR' }));
+test('USR-014 the totals and the rows follow the search', async () => {
+    renderPage();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search friends' }), 'Mia');
 
     expect(screen.queryByText('Jo')).toBeNull();
-    expect(screen.getAllByText('Mia')).toHaveLength(1);
-    expect(within(totals).getAllByRole('listitem')).toHaveLength(1);
+    expect(friendRow('Mia')).toBeTruthy();
+
+    const totals = within(pane()).getByRole('region', { name: 'Totals' });
+
+    expect(totals.textContent).toMatch(/~121.*USD.*owed to you in total/);
+    expect(totals.textContent).toContain('nothing you owe');
 });
 
 test('USR-014 below `lg` the layout is unchanged: no pane, no folded "Settled up"', () => {
@@ -264,12 +383,12 @@ test('USR-014 the pane invite: Show QR code shows the code in place and says it 
     expect(within(pane()).queryByRole('img', { name: 'QR code for the invite link' })).toBeNull();
 });
 
-test('USR-014 totals by currency stay while a search finds only settled friends', async () => {
+test('USR-014 totals stay while a search finds only settled friends', async () => {
     renderPage();
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Search friends' }), 'Lee');
 
-    const totals = within(pane()).getByRole('region', { name: 'Totals by currency' });
+    const totals = within(pane()).getByRole('region', { name: 'Totals' });
 
     expect(within(totals).queryAllByRole('listitem')).toHaveLength(0);
     expect(within(totals).getByText('No balances among the friends found')).toBeTruthy();
