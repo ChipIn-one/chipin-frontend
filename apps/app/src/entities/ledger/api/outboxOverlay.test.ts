@@ -23,7 +23,14 @@ import type { ExpenseDraft } from '../model/types';
 
 import type { LedgerWriteEffects } from './mutations';
 import { createExpenseViaOutbox, startLedgerOutbox, updateExpenseViaOutbox } from './outbox';
-import { discardOutboxItem, retryOutboxItem, useOutboxOverlay } from './outboxOverlay';
+import {
+    discardOutboxItem,
+    discardRecreatedOutboxOp,
+    isRecreatableOutboxItem,
+    recreatedOutboxExpense,
+    retryOutboxItem,
+    useOutboxOverlay,
+} from './outboxOverlay';
 import { capabilitiesQueryOptions, ledgerKeys } from './queries';
 
 import 'fake-indexeddb/auto';
@@ -491,4 +498,91 @@ test('03-16b conflict drafts: listed, counted with the ops (badge, limit), their
     expect([...result.current.conflictDraftEntryIds]).toEqual(['entry-d']);
     expect(result.current.count).toBe(1);
     expect([...result.current.queuedGroupIds]).toEqual(['group-draft']);
+});
+
+describe('NET-009 (#1140) "Add as new" for a failed edit whose expense was deleted remotely', () => {
+    // entry-d: 30.00 USD between user-1 and user-2 as cached; its edit changed the description.
+    const cacheEntry = (): void => {
+        client.setQueryData(ledgerKeys.entry('entry-d'), {
+            id: 'entry-d',
+            type: 'EXPENSE',
+            version: '1',
+            updatedAt: 1,
+            groupId: 'group-1',
+            expense: {
+                description: 'Taxi',
+                amount: fromUnits(300_000n, currencyCode('USD')),
+                category: 'transport',
+                date: 1_717_200_000,
+                payerId: 'user-2',
+                participantIds: ['user-1', 'user-2'],
+            },
+        });
+    };
+
+    const failedItems = async (reason: string, kind = 'updateExpense') => {
+        await set(
+            outboxFailedKey('user-1'),
+            persistCodec.stringify([failedRecord('op-d', 'entry-d', kind, reason)]),
+        );
+        onlineManager.setOnline(false);
+        await startOutbox();
+        const { result } = renderHook(useOutboxOverlay);
+
+        await waitFor(() => {
+            expect(result.current.failed).toHaveLength(1);
+        });
+        const [failed] = result.current.failed;
+
+        if (!failed) {
+            throw new Error('Expected the failed op');
+        }
+        return { failed, result };
+    };
+
+    test('NET-009: only a failed edit with deletedRemotely is recreatable', async () => {
+        const { failed } = await failedItems('deletedRemotely');
+
+        expect(isRecreatableOutboxItem(failed)).toBe(true);
+        expect(isRecreatableOutboxItem({ ...failed, reason: 'rejected' })).toBe(false);
+        expect(isRecreatableOutboxItem({ ...failed, reason: 'stale' })).toBe(false);
+        expect(isRecreatableOutboxItem({ ...failed, kind: 'createExpense' })).toBe(false);
+        expect(isRecreatableOutboxItem({ ...failed, canRetry: false })).toBe(false);
+    });
+
+    test('NET-009: the new expense is the cached entry with the queued patch applied', async () => {
+        const { failed } = await failedItems('deletedRemotely');
+
+        expect(recreatedOutboxExpense(client, failed)).toBeNull();
+        cacheEntry();
+        expect(recreatedOutboxExpense(client, failed)).toEqual({
+            groupId: 'group-1',
+            description: 'Taxi home',
+            amount: fromUnits(300_000n, currencyCode('USD')),
+            date: 1_717_200_000,
+            payerId: 'user-2',
+            participantIds: ['user-1', 'user-2'],
+            category: 'transport',
+            sharingMode: { type: 'AUTO' },
+        });
+    });
+
+    test('NET-009: another failure gives no new expense', async () => {
+        cacheEntry();
+        const { failed } = await failedItems('rejected');
+
+        expect(recreatedOutboxExpense(client, failed)).toBeNull();
+    });
+
+    test('NET-009: once saved, the failed edit leaves the outbox and its entry the cache', async () => {
+        cacheEntry();
+        const { result } = await failedItems('deletedRemotely');
+
+        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        await waitFor(() => {
+            expect(result.current.count).toBe(0);
+        });
+        expect(failedOutboxOps()).toEqual([]);
+        expect(client.getQueryData(ledgerKeys.entry('entry-d'))).toBeUndefined();
+    });
 });

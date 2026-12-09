@@ -1,10 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { matchPath, useLocation } from 'react-router-dom';
 
 import { EXPENSE_SUBMIT_BLOCKERS } from 'constants/chipin';
 import { ROUTES } from 'constants/routes';
-import { discardConflictDraft, reportConflictDraftFailure } from 'entities/ledger';
+import {
+    discardConflictDraft,
+    discardRecreatedOutboxOp,
+    reportConflictDraftFailure,
+} from 'entities/ledger';
 import { type SelfUserSettings, userDefaultCategory, userSkipCategory } from 'entities/users';
 import { toast } from 'helpers/toast';
 import { useGroups } from 'hooks/useGroupsList';
@@ -151,6 +156,7 @@ export const isUnchangedConflictDraft = (
 
 export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitResult => {
     const { t } = useTranslation('group');
+    const client = useQueryClient();
     const { createExpense, isPending: isCreating } = useCreateExpense();
     const { updateExpense, isPending: isUpdating } = useUpdateExpense();
     const isSubmitting = isCreating || isUpdating;
@@ -243,6 +249,8 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
         // waits for may arrive while this request is still in flight.
         const createdExpenses = useCreatedExpenseStore.getState();
         const groupId = params.groupId;
+        // KB NET-009 (#1140): the failed edit this create adds back as new.
+        const { recreatedOpId } = state;
 
         if (groupId) {
             createdExpenses.startCreate(groupId);
@@ -251,6 +259,12 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
         // §2.7: the client entry id of this opening of the form; a repeated submit carries it.
         createExpense({ expense: params, clientEntryId: state.clientEntryId ?? undefined })
             .then(({ queued }) => {
+                // NET-009: the new expense is saved (or queued): the failed edit leaves the outbox.
+                if (recreatedOpId !== null) {
+                    void discardRecreatedOutboxOp(client, recreatedOpId).catch(() => {
+                        toast.error(t('toasts:offline.actionFailed'));
+                    });
+                }
                 onClose();
                 // A queued expense is not on the server yet: its toast is the outbox's (L5).
                 if (queued) {
@@ -260,7 +274,13 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                     createdExpenses.endCreate();
                     return;
                 }
-                toast.success(t('toasts:expense.created'));
+                toast.success(
+                    t(
+                        recreatedOpId === null
+                            ? 'toasts:expense.created'
+                            : 'toasts:expense.recreated',
+                    ),
+                );
                 if (groupId) {
                     createdExpenses.recordCreated(groupId);
                 }
@@ -269,7 +289,7 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                 createdExpenses.endCreate();
                 onMutationError(error);
             });
-    }, [createExpense, onClose, t, updateExpense]);
+    }, [client, createExpense, onClose, t, updateExpense]);
 
     return {
         isSubmitting,

@@ -51,7 +51,8 @@
   },
   "expense": {
     "created": "Expense added successfully!",
-    "updated": "Expense updated successfully!"
+    "updated": "Expense updated successfully!",
+    "recreated": "Saved as a new expense"
   },
   "ledger": {
     "entryDeleted": "Entry deleted successfully."

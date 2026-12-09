@@ -2,6 +2,7 @@ import { create } from 'zustand';
 
 import { DEFAULT_EXPENSE_CATEGORY } from 'constants/category';
 import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
+import type { ExpenseDraft } from 'entities/ledger';
 import { getLocalUser } from 'helpers/localStorage';
 import { parseAmountInput } from 'helpers/numbers';
 import { getUnixTimestampInSec } from 'helpers/time';
@@ -10,6 +11,7 @@ import {
     type ExpenseModalCurrencyTarget,
     resolveExpenseModalCurrency,
 } from './expenseModalCurrency';
+import { applyExpensePatchToEdit } from './expenseModalEditMapping';
 import {
     selectAllUsersSelected,
     selectIncludedUsers,
@@ -86,6 +88,7 @@ const INITIAL_EXPENSE_MODAL_STATE: ExpenseModalState = {
     ownerId: null,
     isSubmitAttempted: false,
     isAmountTouched: false,
+    recreatedOpId: null,
 };
 
 // `crypto.randomUUID` needs a secure context and a recent browser; without it there is no id (the
@@ -320,6 +323,36 @@ const getInitializedState = (source: ExpenseModalSource): ExpenseModalState => {
 // A restored create draft waits here for the `initialize` of the modal that opens on mount.
 let pendingCreateDraft: ExpenseModalDraft | null = null;
 
+// KB NET-009 (#1140): the new expense "Add as new" opened, waiting for the `initialize` of the
+// modal that opens on mount (as a restored create draft does).
+let pendingCreatePrefill: ExpenseDraft | null = null;
+
+/**
+ * KB NET-009: a new expense on the prefill's target (its group, else the friend in it) with the
+ * prefill's fields; everything else as a new expense opens.
+ */
+const getPrefilledState = (
+    source: ExpenseModalSource,
+    prefill: ExpenseDraft,
+): ExpenseModalState => {
+    const {
+        preferredFriendId: _preferredFriendId,
+        preferredParticipantIds: _preferredParticipantIds,
+        ...rest
+    } = source;
+    const friendId =
+        prefill.participantIds.find(id => id !== source.currentUser?.id) ?? prefill.payerId;
+    const target: ExpenseModalSource = prefill.groupId
+        ? { ...rest, context: 'group', defaultGroupId: prefill.groupId }
+        : { ...rest, context: 'friends', preferredFriendId: friendId };
+
+    return {
+        ...applyExpensePatchToEdit(getInitializedState(target), prefill),
+        date: prefill.date,
+        isCurrencyManuallyEdited: true,
+    };
+};
+
 export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
     ...INITIAL_EXPENSE_MODAL_STATE,
     open: options => {
@@ -328,6 +361,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
         if (options?.participantIds) {
             pendingCreateDraft = null;
         }
+        pendingCreatePrefill = null;
         set(state => ({
             ...state,
             isOpened: true,
@@ -338,6 +372,23 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             openingContext: options?.context,
             openingFriendId: options?.friendId,
             openingParticipantIds: options?.participantIds,
+            recreatedOpId: null,
+        }));
+    },
+    openRecreate: (prefill, opId) => {
+        pendingCreateDraft = null;
+        pendingCreatePrefill = prefill;
+        set(state => ({
+            ...state,
+            isOpened: true,
+            mode: 'create',
+            editContext: null,
+            isSubmitAttempted: false,
+            isAmountTouched: false,
+            openingContext: undefined,
+            openingFriendId: undefined,
+            openingParticipantIds: undefined,
+            recreatedOpId: opId,
         }));
     },
     close: () => {
@@ -348,6 +399,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             openingContext: undefined,
             openingFriendId: undefined,
             openingParticipantIds: undefined,
+            recreatedOpId: null,
         }));
     },
     setIsOpened: isOpened => {
@@ -360,8 +412,18 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
     },
     initialize: source => {
         const restored = pendingCreateDraft;
+        const prefill = pendingCreatePrefill;
 
         pendingCreateDraft = null;
+        pendingCreatePrefill = null;
+        if (prefill) {
+            set(state => ({
+                ...state,
+                ...getPrefilledState(source, prefill),
+                recreatedOpId: state.recreatedOpId,
+            }));
+            return;
+        }
         set(state => ({
             ...state,
             ...getInitializedState(source),
@@ -498,6 +560,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             ...state,
             ...initialization,
             clientEntryId: null,
+            recreatedOpId: null,
             ownerId: initialization.source.currentUser?.id ?? getLocalUser()?.id ?? null,
             isOpened: true,
             isCurrencyManuallyEdited: true,

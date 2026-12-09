@@ -1071,3 +1071,105 @@ test('GRP-064 a group list that arrives after the opening still gets the presele
     });
     expect(state.paidById).toBe(currentUser.id);
 });
+
+const recreateSource: ExpenseModalSource = {
+    context: 'dashboard',
+    currentUser,
+    defaultCurrency: 'USD',
+    defaultCategory: 'food',
+    skipCategory: false,
+    groups: [{ id: 'group-1', members: [currentUser, friend, groupMember] }],
+    knownFriends: [friend],
+    defaultGroupId: 'group-1',
+};
+
+test('NET-009: "Add as new" opens a create on the expense group with its fields, once', () => {
+    const store = useExpenseModalStore.getState();
+
+    store.openRecreate(
+        {
+            groupId: 'group-1',
+            description: 'Dinner',
+            amount: fromUnits(1_200_000n, currencyCode('EUR')),
+            date: 1_717_200_000,
+            payerId: friend.id,
+            participantIds: [currentUser.id, friend.id],
+            category: 'transport',
+            sharingMode: { type: 'AUTO' },
+        },
+        'op-1',
+    );
+    useExpenseModalStore.getState().initialize(recreateSource);
+    const state = useExpenseModalStore.getState();
+
+    expect(state).toMatchObject({
+        isOpened: true,
+        mode: 'create',
+        recreatedOpId: 'op-1',
+        targetMode: 'group',
+        groupId: 'group-1',
+        description: 'Dinner',
+        amount: '120',
+        currency: 'EUR',
+        isCurrencyManuallyEdited: true,
+        category: 'transport',
+        paidById: friend.id,
+        date: 1_717_200_000,
+        splitMode: EXPENSE_SPLIT_MODES.EQUAL,
+        editContext: null,
+    });
+    expect(state.includedParticipantIds).toEqual({
+        [currentUser.id]: true,
+        [friend.id]: true,
+        [groupMember.id]: false,
+    });
+    expect(selectExpensePayload(state)).toMatchObject({
+        groupId: 'group-1',
+        description: 'Dinner',
+        payerId: friend.id,
+        participantIds: [currentUser.id, friend.id],
+    });
+
+    // The prefill is used once: a plain create opened next starts empty and re-creates nothing.
+    useExpenseModalStore.getState().close();
+    useExpenseModalStore.getState().open();
+    useExpenseModalStore.getState().initialize(recreateSource);
+    expect(useExpenseModalStore.getState()).toMatchObject({
+        recreatedOpId: null,
+        description: '',
+        amount: '',
+    });
+});
+
+test('NET-009: a personal expense opens on its friend with the queued split', () => {
+    useExpenseModalStore.getState().openRecreate(
+        {
+            description: null,
+            amount: fromUnits(300_000n, currencyCode('USD')),
+            date: 1_717_200_000,
+            payerId: currentUser.id,
+            participantIds: [currentUser.id, friend.id],
+            category: null,
+            sharingMode: {
+                type: 'PERCENTAGE',
+                percentageShares: { [currentUser.id]: '70', [friend.id]: '30' },
+            },
+        },
+        'op-2',
+    );
+    useExpenseModalStore.getState().initialize(recreateSource);
+
+    expect(useExpenseModalStore.getState()).toMatchObject({
+        recreatedOpId: 'op-2',
+        targetMode: 'friends',
+        selectedFriendId: friend.id,
+        description: '',
+        amount: '30',
+        category: '',
+        splitMode: EXPENSE_SPLIT_MODES.PERCENT,
+        percentShares: { [currentUser.id]: '70', [friend.id]: '30' },
+    });
+    // Closing without saving forgets the failed edit.
+    useExpenseModalStore.getState().close();
+    expect(useExpenseModalStore.getState().recreatedOpId).toBeNull();
+});

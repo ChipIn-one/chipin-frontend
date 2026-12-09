@@ -56,7 +56,14 @@ export type {
     OutboxOverlay,
     PendingOutboxItem,
 } from './api/outboxOverlay';
-export { discardOutboxItem, retryOutboxItem, useOutboxOverlay } from './api/outboxOverlay';
+export {
+    discardOutboxItem,
+    discardRecreatedOutboxOp,
+    isRecreatableOutboxItem,
+    recreatedOutboxExpense,
+    retryOutboxItem,
+    useOutboxOverlay,
+} from './api/outboxOverlay';
 export type { BackendCapability } from './api/queries';
 export {
     capabilitiesKeys,

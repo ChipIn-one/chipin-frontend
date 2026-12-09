@@ -361,16 +361,33 @@ export const mapActivityExpenseToModalState = ({
     };
 };
 
+/** The form fields a domain patch changes (an edit's initialization, a create's state). */
+type ExpenseModalPatchableFields = Pick<
+    ExpenseModalEditInitialization,
+    | 'description'
+    | 'amount'
+    | 'currency'
+    | 'category'
+    | 'paidById'
+    | 'splitMode'
+    | 'percentShares'
+    | 'amountShares'
+    | 'shareWeights'
+    | 'includedParticipantIds'
+    | 'isPercentManuallyEdited'
+>;
+
 /**
  * Spec 03 §2.6 (03-16b): the edit form of an expense with a conflict draft opens on the expense as
  * it is now with the draft's changed fields applied on top. The original stays the expense as it
  * is now, so Save sends the draft's fields (and anything changed since) as an ordinary edit.
+ * KB NET-009 (#1140): a create opened from a failed edit takes its fields the same way.
  */
-export const applyExpensePatchToEdit = (
-    initialization: ExpenseModalEditInitialization,
+export const applyExpensePatchToEdit = <Form extends ExpenseModalPatchableFields>(
+    initialization: Form,
     patch: ExpensePatch,
-): ExpenseModalEditInitialization => {
-    const next: ExpenseModalEditInitialization = {
+): Form => {
+    const next: Form = {
         ...initialization,
         ...(patch.description !== undefined && { description: patch.description ?? '' }),
         ...(patch.category !== undefined && { category: patch.category ?? '' }),
