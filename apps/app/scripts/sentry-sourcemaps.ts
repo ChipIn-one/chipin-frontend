@@ -19,6 +19,8 @@ export const shouldEmitWorkersSourcemaps = (
 // `delete: true` (#1261) replaces the deprecated `filesToDeleteAfterUpload: './dist/**/*.map'`:
 // with the hidden source maps of `build.sourcemap` the plugin uploads the maps and writes none of
 // them to dist, also when the upload fails (@sentry/vite-plugin 11.24, removed option in 12).
+// It covers only the maps of the bundle the plugin sees: a `.map` copied from `public/` or a
+// service worker built with `workbox.sourcemap: true` would not be removed (none today).
 export const SENTRY_UPLOAD_SOURCEMAPS = {
     assets: './dist/**',
     // Rolldown emits its tiny runtime helper chunk without a source map,

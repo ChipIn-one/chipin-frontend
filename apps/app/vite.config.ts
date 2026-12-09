@@ -256,6 +256,9 @@ export default defineConfig(({ command, mode }) => {
                           sourcemaps: {
                               assets: './dist/**',
                               ignore: ['**/node_modules/**', './dist/assets/rolldown-runtime-*.js'],
+                              // Keep the hidden maps in dist for the release job; explicit so a
+                              // changed default in a later plugin major cannot drop them (#1261).
+                              delete: false,
                           },
                       }),
                   ]
