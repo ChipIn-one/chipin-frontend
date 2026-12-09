@@ -341,19 +341,24 @@ const DashboardPage = () => {
             </ActivityEventsList>
         );
 
-    return (
-        <Container size="4" pb="6">
-            {/* DSH-029 from `lg`: the focus goes to the page title when Home opens. */}
-            <HomeTopBar focusTitleOnOpen={isDesktop} />
-            {createGroupIntentKey !== null && (
-                <CreateUpdateGroupModal key={createGroupIntentKey} type="create" defaultOpen />
-            )}
-            <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
-                {isDesktop ? (
-                    // DSH-029 from `lg`: the feed in the content pane, the balance card and the
-                    // groups in the supporting pane (#1235); the title row stays above the pull
-                    // to refresh, as below `lg`.
-                    <SupportingPaneLayout pane={sidePanel} paneLabel={t('pane.label')}>
+    const createGroupModal = createGroupIntentKey !== null && (
+        <CreateUpdateGroupModal key={createGroupIntentKey} type="create" defaultOpen />
+    );
+
+    if (isDesktop) {
+        // DSH-029 from `lg` (#1235): the title row is the first row of the content pane and the
+        // supporting pane (the balance card and the groups) starts level with it; the feed follows
+        // the title row under the pull to refresh, whose indicator stays inside the content pane.
+        return (
+            <Container size="4" pb="6">
+                {createGroupModal}
+                <SupportingPaneLayout pane={sidePanel} paneLabel={t('pane.label')}>
+                    {/* The focus goes to the page title when Home opens. */}
+                    <HomeTopBar focusTitleOnOpen />
+                    <PullToRefresh
+                        onRefresh={pullToRefresh.onRefresh}
+                        disabled={pullToRefresh.isDisabled}
+                    >
                         {refreshErrorRow}
                         {dashboardView === 'dashboard' && (
                             // DSH-030: the feed heading, its scope and the type filter.
@@ -374,13 +379,22 @@ const DashboardPage = () => {
                             </Flex>
                         )}
                         {pageContent}
-                    </SupportingPaneLayout>
-                ) : (
-                    <InternalPageColumnsFromSm sidePanel={sidePanel}>
-                        {refreshErrorRow}
-                        {pageContent}
-                    </InternalPageColumnsFromSm>
-                )}
+                    </PullToRefresh>
+                </SupportingPaneLayout>
+            </Container>
+        );
+    }
+
+    return (
+        <Container size="4" pb="6">
+            {/* First in both layouts: an open create-group modal survives crossing `lg`. */}
+            {createGroupModal}
+            <HomeTopBar />
+            <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
+                <InternalPageColumnsFromSm sidePanel={sidePanel}>
+                    {refreshErrorRow}
+                    {pageContent}
+                </InternalPageColumnsFromSm>
             </PullToRefresh>
         </Container>
     );
