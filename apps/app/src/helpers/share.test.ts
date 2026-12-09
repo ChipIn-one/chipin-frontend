@@ -36,17 +36,17 @@ afterEach(() => {
     Reflect.deleteProperty(document, 'execCommand');
 });
 
-test('passes reviewed title, text and URL to the native share sheet', () => {
+test('#1038 passes title, text and URL to the native share sheet, the link on its own line', () => {
     return shareInvite({
         title: 'Join me on ChipIn',
         text: 'Add me as a friend on ChipIn.',
-        url: 'https://chipin.one/friends/join/friend-token',
+        url: 'https://chipin.one/join/friend/friend-token',
     }).then(result => {
         expect(result).toBe('shared');
         expect(share).toHaveBeenCalledWith({
             title: 'Join me on ChipIn',
-            text: 'Add me as a friend on ChipIn.',
-            url: 'https://chipin.one/friends/join/friend-token',
+            text: 'Add me as a friend on ChipIn.\n',
+            url: 'https://chipin.one/join/friend/friend-token',
         });
     });
 });
@@ -58,7 +58,7 @@ test('DSH-015 does not copy when the user cancels the native share sheet', () =>
 
     return shareInvite({
         title: 'Join Trip on ChipIn',
-        text: 'Join Trip on ChipIn to share expenses together.',
+        text: 'Join Trip on ChipIn.',
         url: 'https://chipin.one/group/join/group-token',
     }).then(result => {
         expect(result).toBe('cancelled');
@@ -73,7 +73,7 @@ test('DSH-015 copies the link with the copy command when sharing fails and the c
 
     return shareInvite({
         title: 'Join Trip on ChipIn',
-        text: 'Join Trip on ChipIn to share expenses together.',
+        text: 'Join Trip on ChipIn.',
         url: 'https://chipin.one/group/join/group-token',
     }).then(result => {
         expect(writeText).toHaveBeenCalledWith('https://chipin.one/group/join/group-token');
@@ -89,7 +89,7 @@ test('DSH-015 returns unsupported when sharing fails and both copy methods fail'
 
     return shareInvite({
         title: 'Join Trip on ChipIn',
-        text: 'Join Trip on ChipIn to share expenses together.',
+        text: 'Join Trip on ChipIn.',
         url: 'https://chipin.one/group/join/group-token',
     }).then(result => {
         expect(result).toBe('unsupported');
