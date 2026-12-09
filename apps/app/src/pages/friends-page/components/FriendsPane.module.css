@@ -59,6 +59,19 @@
     display: none;
 }
 
+/* The QR canvas has a fixed intrinsic size (modules x 6 px): it scales down to the card, up to 200. */
+.qrCode {
+    width: 100%;
+    max-width: 200px;
+}
+
+.qrCode canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+}
+
 .caption {
     font: var(--cp-type-caption);
     color: var(--cp-text-secondary);

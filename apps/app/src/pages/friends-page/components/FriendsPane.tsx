@@ -113,7 +113,11 @@ const FriendsPaneInvite = () => {
                 <div id={qrId} className={styles.qr} hidden={!isQrShown || isDisabled}>
                     {isQrShown && !isDisabled ? (
                         <>
-                            <div role="img" aria-label={t('group:inviteSheet.qrAria')}>
+                            <div
+                                role="img"
+                                aria-label={t('group:inviteSheet.qrAria')}
+                                className={styles.qrCode}
+                            >
                                 <OfflineQRCode url={inviteLink} size="medium" />
                             </div>
                             <span className={styles.caption}>{qr.caption}</span>

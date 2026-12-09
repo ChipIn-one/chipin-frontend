@@ -34,8 +34,7 @@ test('builds the friends page view: groups by currency with exact totals, then s
     ];
     const alex = getOrThrow(friends, 0);
 
-    expect(getFriendsView(friends, 'al', 'all')).toEqual({
-        currencies: ['USD', 'EUR'],
+    expect(getFriendsView(friends, 'al')).toEqual({
         currencyGroups: [
             {
                 currency: 'USD',
@@ -61,7 +60,7 @@ test('sums a currency group exactly, beyond 2^39 and to zero', () => {
         createKnownUser('friend-4', [['EUR', -1_000n]]),
     ];
 
-    const groups = getFriendsView(friends, '', 'all').currencyGroups;
+    const groups = getFriendsView(friends, '').currencyGroups;
 
     expect(groups.map(group => group.net)).toEqual([
         fromUnits(9_000_000_000_000_000n, currencyCode('USD')),
@@ -69,27 +68,10 @@ test('sums a currency group exactly, beyond 2^39 and to zero', () => {
     ]);
 });
 
-test('a currency filter keeps every currency option but only that currency and no settled list', () => {
-    const friends = [
-        createKnownUser('friend-1', [
-            ['USD', 10_000n],
-            ['EUR', 20_000n],
-        ]),
-        createKnownUser('friend-2', []),
-    ];
-
-    const view = getFriendsView(friends, '', 'EUR');
-
-    expect(view.currencies).toEqual(['USD', 'EUR']);
-    expect(view.currencyGroups.map(group => group.currency)).toEqual(['EUR']);
-    expect(view.settledFriends).toEqual([]);
-});
-
 test('a friend whose only balances are unreadable is neither settled nor grouped', () => {
     const unreadable = createKnownUser('friend-1', [], { hasUnreadableBalance: true });
 
-    expect(getFriendsView([unreadable], '', 'all')).toEqual({
-        currencies: [],
+    expect(getFriendsView([unreadable], '')).toEqual({
         currencyGroups: [],
         settledFriends: [],
         balanceFriends: [],
@@ -115,7 +97,7 @@ test('USR-014 totals by currency: owed and owing kept apart per currency, never 
         named('friend-3', 'Anna', [['USD', 10_000n]]),
         named('friend-4', 'Lee', []),
     ];
-    const totals = getFriendsCurrencyTotals(getFriendsView(friends, '', 'all').currencyGroups);
+    const totals = getFriendsCurrencyTotals(getFriendsView(friends, '').currencyGroups);
 
     expect(totals).toEqual([
         {
@@ -131,7 +113,7 @@ test('USR-014 totals by currency: owed and owing kept apart per currency, never 
     ]);
 });
 
-test('USR-014 By currency follows the friends shown: the search (and the phone filter)', () => {
+test('USR-014 By currency follows the friends shown by the search', () => {
     const friends = [
         named('friend-1', 'Jo', [['USD', -40_000n]]),
         named('friend-2', 'Sam', [
@@ -140,14 +122,19 @@ test('USR-014 By currency follows the friends shown: the search (and the phone f
         ]),
     ];
 
-    expect(getFriendsCurrencyTotals(getFriendsView(friends, 'sam', 'EUR').currencyGroups)).toEqual([
+    expect(getFriendsCurrencyTotals(getFriendsView(friends, 'sam').currencyGroups)).toEqual([
+        {
+            currency: 'USD',
+            owe: fromUnits(50_000n, currencyCode('USD')),
+            owed: fromUnits(0n, currencyCode('USD')),
+        },
         {
             currency: 'EUR',
             owe: fromUnits(0n, currencyCode('EUR')),
             owed: fromUnits(250_000n, currencyCode('EUR')),
         },
     ]);
-    expect(getFriendsCurrencyTotals(getFriendsView(friends, 'jo', 'all').currencyGroups)).toEqual([
+    expect(getFriendsCurrencyTotals(getFriendsView(friends, 'jo').currencyGroups)).toEqual([
         {
             currency: 'USD',
             owe: fromUnits(40_000n, currencyCode('USD')),
@@ -159,7 +146,7 @@ test('USR-014 By currency follows the friends shown: the search (and the phone f
 test('USR-014 totals of a settled currency row: both sides zero, an empty bar', () => {
     const friends = [named('friend-1', 'Jo', [['USD', 0n]])];
 
-    expect(getFriendsCurrencyTotals(getFriendsView(friends, '', 'all').currencyGroups)).toEqual([
+    expect(getFriendsCurrencyTotals(getFriendsView(friends, '').currencyGroups)).toEqual([
         {
             currency: 'USD',
             owe: fromUnits(0n, currencyCode('USD')),

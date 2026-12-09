@@ -1,6 +1,6 @@
 // The friends page view (spec 03 §4.4): friends grouped by the currency of their direct balance,
 // each group with its exact total (`entities/balance` aggregation), plus the settled friends.
-// USR-014 (desktop): each friend's net in the default currency, converted for display only.
+// USR-014: each friend's net in the default currency, converted for display only.
 import { GROUP_NET_CONVERSION_STATES, type GroupNetConversionState } from 'constants/groups';
 import {
     aggregateByCurrency,
@@ -21,25 +21,19 @@ export interface FriendCurrencyGroup {
 }
 
 export interface FriendsView {
-    /** Every currency a matching friend has a balance in (the filter's options). */
-    readonly currencies: string[];
+    /** The matching friends' balances by currency (the Totals card's "By currency"). */
     readonly currencyGroups: readonly FriendCurrencyGroup[];
-    /** Matching friends with nothing outstanding; shown only without a currency filter. */
+    /** Matching friends with nothing outstanding. */
     readonly settledFriends: readonly KnownUser[];
-    /** USR-014 (desktop): matching friends with a readable balance, once each, in source order. */
+    /** USR-014: matching friends with a readable balance, once each, in source order. */
     readonly balanceFriends: readonly KnownUser[];
 }
 
 type FriendEntry = FriendCurrencyGroup['friends'][number];
 
-/** `filterKey`: `'all'` or a currency code; `search` matches the friend's display name. */
-export const getFriendsView = (
-    friends: readonly KnownUser[],
-    search: string,
-    filterKey: string,
-): FriendsView => {
+/** `search` matches the friend's display name (USR-014: no currency filter). */
+export const getFriendsView = (friends: readonly KnownUser[], search: string): FriendsView => {
     const filterFn = getFilterFunction(search);
-    const currencies = new Set<string>();
     const entries: FriendEntry[] = [];
     const settledFriends: KnownUser[] = [];
     const balanceFriends: KnownUser[] = [];
@@ -50,7 +44,7 @@ export const getFriendsView = (
         }
         // A friend whose only balances are unreadable is not settled: they stay out of both lists.
         if (friend.balances.length === 0) {
-            if (filterKey === 'all' && !friend.hasUnreadableBalance) {
+            if (!friend.hasUnreadableBalance) {
                 settledFriends.push(friend);
             }
             continue;
@@ -58,13 +52,7 @@ export const getFriendsView = (
         balanceFriends.push(friend);
 
         for (const balance of friend.balances) {
-            const { currency } = balance.net;
-
-            currencies.add(currency);
-
-            if (filterKey === 'all' || currency === filterKey) {
-                entries.push({ friend, balance });
-            }
+            entries.push({ friend, balance });
         }
     }
 
@@ -72,7 +60,7 @@ export const getFriendsView = (
         ({ total, items }) => ({ currency: total.currency, net: total, friends: items }),
     );
 
-    return { currencies: Array.from(currencies), currencyGroups, settledFriends, balanceFriends };
+    return { currencyGroups, settledFriends, balanceFriends };
 };
 
 /** Whether the friend has a debt in either direction (removing them is refused then). */

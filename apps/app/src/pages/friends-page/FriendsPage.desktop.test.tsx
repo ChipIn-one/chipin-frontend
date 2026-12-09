@@ -1,6 +1,7 @@
 // USR-014 (#1235): from `lg` the Friends page is three-pane: the title row with Add friend, the
 // search at rest and the list ("With balances", one row per friend with the net in the default
 // currency; "Settled up" folded) in the content pane; Invite a friend and Totals in the pane.
+// Below `lg` (a phone width) the same list without the pane and without a currency filter.
 import { Theme } from '@radix-ui/themes';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -305,13 +306,57 @@ test('USR-014 the totals and the rows follow the search', async () => {
     expect(totals.textContent).toContain('nothing you owe');
 });
 
-test('USR-014 below `lg` the layout is unchanged: no pane, no folded "Settled up"', () => {
+test('USR-014 at a phone width one row per friend, no pane and no currency filter', async () => {
     layout.isDesktop = false;
     renderPage();
 
     expect(screen.queryByRole('complementary', { name: 'Invite and totals' })).toBeNull();
-    expect(screen.queryByRole('heading', { name: 'With balances' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'With balances' })).toBeTruthy();
+    // Mia has EUR and USD balances: one row with the net in the default currency, not one per currency.
+    expect(screen.getAllByText('Mia')).toHaveLength(1);
+    expect(friendRow('Mia').textContent).toMatch(/~121.*USD.*owes you/);
+    expect(friendRow('Jo').textContent).toMatch(/4\.55K.*USD.*you owe/);
+    // No currency filter chips, no per-currency sections.
+    expect(screen.queryByRole('group', { name: 'Filter by currency' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'All' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'EUR' })).toBeNull();
+    // The search at rest, then "Settled up" folded into one row.
+    const search = screen.getByRole('textbox', { name: 'Search friends' });
+
+    expect(document.activeElement).not.toBe(search);
+    expect(screen.queryByText('Lee')).toBeNull();
+    expect(settledToggle().getAttribute('aria-expanded')).toBe('false');
+
+    await userEvent.click(settledToggle());
+
     expect(screen.getByText('Lee')).toBeTruthy();
+});
+
+test('USR-014 at a phone width the "2 currencies" toggle opens the statement in place', async () => {
+    layout.isDesktop = false;
+    renderPage();
+
+    const toggle = screen.getByRole('button', { name: '2 currencies' });
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    await userEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const statement = screen.getByRole('list', { name: 'Balances with Mia by currency' });
+
+    expect(within(statement).getAllByRole('listitem')).toHaveLength(2);
+});
+
+test('USR-014 at a phone width the search filters the rows and finds settled friends', async () => {
+    layout.isDesktop = false;
+    renderPage();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search friends' }), 'Lee');
+
+    expect(screen.getByText('Lee')).toBeTruthy();
+    expect(screen.queryByText('Mia')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Settled up/ })).toBeNull();
 });
 
 test('USR-014 an empty list: the invite onboarding alone, no pane and no Add friend', () => {
@@ -373,6 +418,8 @@ test('USR-014 the pane invite: Show QR code shows the code in place and says it 
     expect(toggle.getAttribute('aria-label')).toBe('Hide QR code');
     const qr = within(pane()).getByRole('img', { name: 'QR code for the invite link' });
 
+    // The canvas scales down to the card (max-width 100%, up to 200 px), so it is not clipped.
+    expect(qr.className).toMatch(/qrCode/);
     expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')?.contains(qr)).toBe(
         true,
     );

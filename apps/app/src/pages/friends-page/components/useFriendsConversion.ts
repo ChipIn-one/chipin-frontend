@@ -10,7 +10,7 @@ import { userCurrency } from 'entities/users';
 import { useUserSetting } from 'hooks/useSelfUser';
 
 /**
- * USR-014 (desktop only): what the Friends rows and Totals convert with, as the dashboard
+ * USR-014: what the Friends rows and the desktop Totals convert with, as the dashboard
  * (DSH-001, DSH-028): the user's default currency and the display rates. `isLoading`: the rates'
  * first load is pending; like the group cards, the converted amounts wait for it (a failed load
  * resolves it with no rates, so every other currency is `N/A`).

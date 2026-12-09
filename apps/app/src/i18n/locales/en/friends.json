@@ -5,11 +5,6 @@
     "loadErrorDescription": "Try loading your friends again.",
     "inviteLoadErrorTitle": "Couldn't load your invite link",
     "inviteLoadErrorDescription": "Try loading your invite link again.",
-    "filter": {
-        "all": "All",
-        "byFriends": "By friends",
-        "byCurrencyLabel": "Filter by currency"
-    },
     "actions": {
         "remind": "Remind",
         "removeFriend": "Remove friend",

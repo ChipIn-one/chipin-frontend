@@ -28,7 +28,7 @@ import { FriendActionsDropdown } from './FriendActionsDropdown';
 import { SettledUpCard } from './SettledUpCard';
 import { useFriendsConversion } from './useFriendsConversion';
 
-import styles from './FriendsDesktopSections.module.css';
+import styles from './FriendsSections.module.css';
 
 /** The avatars of the collapsed "Settled up" row (board d1235 Friends: three, no counter). */
 const SETTLED_STACK_SIZE = 3;
@@ -260,13 +260,13 @@ interface Props {
 }
 
 /**
- * USR-014, the desktop friends list (from `lg`, #1235): "With balances", one row per friend with
- * the net in the default currency (a friend with several currencies says how many and opens the
- * statement), then the settled friends folded into one row. While a search is typed the settled
- * friends it matches are listed under "Settled up" as below `lg`, so the search still finds them.
- * While the rates' first load is pending the list shows its skeleton, as the group cards do.
+ * USR-014, the friends list at every width (#1235): "With balances", one row per friend with the
+ * net in the default currency (a friend with several currencies says how many and opens the
+ * statement; never once per currency), then the settled friends folded into one row. While a
+ * search is typed the settled friends it matches are listed under "Settled up", so the search
+ * still finds them. While the rates' first load is pending the list shows its skeleton.
  */
-const FriendsDesktopSections = ({ balanceFriends, settledFriends, isSearching }: Props) => {
+const FriendsSections = ({ balanceFriends, settledFriends, isSearching }: Props) => {
     const { t } = useTranslation('friends');
     // Held here, not in the row: typing a search swaps the row for the open list, and clearing it
     // brings the row back as it was.
@@ -313,4 +313,4 @@ const FriendsDesktopSections = ({ balanceFriends, settledFriends, isSearching }:
     );
 };
 
-export { FriendsDesktopSections };
+export { FriendsSections };

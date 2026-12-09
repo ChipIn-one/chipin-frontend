@@ -2,19 +2,15 @@ import { Flex } from '@radix-ui/themes';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { FriendCurrencyGroup, KnownUser } from 'entities/users';
+import type { KnownUser } from 'entities/users';
 
-import { ListSections } from 'basics/list';
 import { EmptyStatePreset } from 'components/empty-state-preset';
 import { FriendsPageSkeleton } from 'components/skeletons';
 
-import { CurrencyGroupCard } from './CurrencyGroupCard';
 import { FriendInviteEmptyState } from './FriendInviteEmptyState';
-import { FriendsDesktopSections } from './FriendsDesktopSections';
-import { SettledUpCard } from './SettledUpCard';
+import { FriendsSections } from './FriendsSections';
 
 interface Props {
-    currencyGroups: readonly FriendCurrencyGroup[];
     isEmpty: boolean;
     /** The first load failed with nothing cached. */
     isError: boolean;
@@ -23,25 +19,21 @@ interface Props {
     isOffline: boolean;
     onRetry: () => void;
     settledFriends: readonly KnownUser[];
-    /** USR-014 from `lg`: "With balances" and the folded "Settled up" in place of the currency cards. */
-    isDesktop?: boolean;
-    /** A search is typed (desktop: the settled friends it finds are listed open). */
+    /** A search is typed: the settled friends it finds are listed open. */
     isSearching?: boolean;
-    /** Desktop: the friends shown with a balance, one row each (USR-014). */
+    /** The friends shown with a balance, one row each (USR-014). */
     balanceFriends?: readonly KnownUser[];
 }
 
 // USR-013: loading -> skeleton, a failed first load -> error with Retry, offline with nothing
 // cached -> offline notice (the page banner has Retry), then the list or the invite onboarding.
 const FriendsList = ({
-    currencyGroups,
     isEmpty,
     isError,
     isLoading,
     isOffline,
     onRetry,
     settledFriends,
-    isDesktop = false,
     isSearching = false,
     balanceFriends = [],
 }: Props) => {
@@ -63,29 +55,14 @@ const FriendsList = ({
         );
     } else if (isEmpty) {
         content = <FriendInviteEmptyState />;
-    } else if (isDesktop) {
+    } else {
+        // USR-014 at every width: one row per friend, never once per currency.
         content = (
-            <FriendsDesktopSections
+            <FriendsSections
                 balanceFriends={balanceFriends}
                 settledFriends={settledFriends}
                 isSearching={isSearching}
             />
-        );
-    } else {
-        // #1008: list sections stack 24 apart.
-        content = (
-            <ListSections>
-                {currencyGroups.map(group => (
-                    <CurrencyGroupCard
-                        key={group.currency}
-                        currency={group.currency}
-                        net={group.net}
-                        friends={group.friends}
-                    />
-                ))}
-
-                {settledFriends.length > 0 && <SettledUpCard friends={settledFriends} />}
-            </ListSections>
         );
     }
 

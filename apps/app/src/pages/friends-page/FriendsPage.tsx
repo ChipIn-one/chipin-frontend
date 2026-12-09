@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Container, Flex } from '@radix-ui/themes';
+import { Container, Flex, Skeleton } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 
 import { getFriendsView } from 'entities/users';
@@ -11,10 +11,10 @@ import { isZero } from 'shared/money';
 import { SearchField } from 'basics/field';
 import { PullToRefresh } from 'basics/pull-to-refresh';
 import { useTitleFocusLatch } from 'basics/top-bar';
-import { InternalPageColumnsFromSm, SupportingPaneLayout } from 'components/internal-page-layout';
+import { SupportingPaneLayout } from 'components/internal-page-layout';
 import { RefreshErrorRow } from 'components/refresh-error-row';
 
-import { FriendsList, FriendsSidebar, FriendsTopBar } from './components';
+import { FriendsList, FriendsTopBar } from './components';
 import { FriendsDesktopTopBar } from './components/FriendsDesktopTopBar';
 import { FriendsPane } from './components/FriendsPane';
 
@@ -23,7 +23,6 @@ const FriendsPage = () => {
     const { friends, isError, isLoading, isOffline, hasRefreshError, refetch } = useKnownUsers();
     const pullToRefresh = usePullToRefresh(refetch);
     const [search, setSearch] = useState('');
-    const [filterKey, setFilterKey] = useState('all');
     const isDesktop = useIsDesktop();
     // DSH-029: the title takes the focus once per opening, not again when the window crosses `lg`.
     const titleFocusLatch = useTitleFocusLatch();
@@ -41,22 +40,32 @@ const FriendsPage = () => {
         [friends],
     );
 
-    // USR-014: the desktop page has no currency filter (a filter chosen below `lg` does not apply).
-    const { currencies, currencyGroups, settledFriends, balanceFriends } = useMemo(
-        () => getFriendsView(friends ?? [], search, isDesktop ? 'all' : filterKey),
-        [filterKey, friends, isDesktop, search],
+    // USR-014: no currency filter at any width; one row per friend.
+    const { currencyGroups, settledFriends, balanceFriends } = useMemo(
+        () => getFriendsView(friends ?? [], search),
+        [friends, search],
+    );
+
+    // At rest: the keyboard opens only on the user's tap (AGENTS.md 22).
+    const searchField = (
+        <Flex direction="column" mb="5">
+            <SearchField
+                label={t('searchPlaceholder')}
+                placeholder={t('searchPlaceholder')}
+                value={search}
+                onValueChange={setSearch}
+            />
+        </Flex>
     );
 
     const list = (
         <FriendsList
-            currencyGroups={currencyGroups}
             isEmpty={isEmptyFriends}
             isError={isError}
             isLoading={isLoading}
             isOffline={isOffline}
             onRetry={() => void refetch()}
             settledFriends={settledFriends}
-            isDesktop={isDesktop}
             isSearching={search.trim() !== ''}
             balanceFriends={balanceFriends}
         />
@@ -90,17 +99,7 @@ const FriendsPage = () => {
                         disabled={pullToRefresh.isDisabled}
                     >
                         {/* No search over no list: an empty one, or a failed first load. */}
-                        {isEmptyFriends || isError ? null : (
-                            // At rest: the keyboard opens only on the user's tap (AGENTS.md 22).
-                            <Flex direction="column" mb="5">
-                                <SearchField
-                                    label={t('searchPlaceholder')}
-                                    placeholder={t('searchPlaceholder')}
-                                    value={search}
-                                    onValueChange={setSearch}
-                                />
-                            </Flex>
-                        )}
+                        {isEmptyFriends || isError ? null : searchField}
                         {/* A failed refresh with the list shown: the list stays, Retry reads again. */}
                         {hasRefreshError && <RefreshErrorRow onRetry={() => void refetch()} />}
                         {list}
@@ -110,27 +109,17 @@ const FriendsPage = () => {
         );
     }
 
+    // USR-014 below `lg`: the same list (the search, "With balances", "Settled up") without the
+    // pane and without a currency filter.
     return (
         <Container size="4" pb="6">
             {/* Decides the open too: widening across `lg` later takes no focus (DSH-029). */}
             <FriendsTopBar isFriendsEmpty={isEmptyFriends} titleFocusLatch={titleFocusLatch} />
             <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
-                <InternalPageColumnsFromSm
-                    sidePanel={
-                        <FriendsSidebar
-                            search={search}
-                            onSearchChange={setSearch}
-                            currencies={currencies}
-                            filterKey={filterKey}
-                            onFilterChange={setFilterKey}
-                            isLoading={isLoading}
-                        />
-                    }
-                >
-                    {/* A failed refresh with the list shown: the list stays, Retry reads again. */}
-                    {hasRefreshError && <RefreshErrorRow onRetry={() => void refetch()} />}
-                    {list}
-                </InternalPageColumnsFromSm>
+                <Skeleton loading={isLoading}>{searchField}</Skeleton>
+                {/* A failed refresh with the list shown: the list stays, Retry reads again. */}
+                {hasRefreshError && <RefreshErrorRow onRetry={() => void refetch()} />}
+                {list}
             </PullToRefresh>
         </Container>
     );

@@ -1,4 +1,4 @@
-/* USR-014 (#1235): the desktop friends list, board d1235 Friends 1440. */
+/* USR-014 (#1235): the friends list at every width, board d1235 Friends 1440. */
 .withBalances {
     display: flex;
     flex-direction: column;
@@ -65,8 +65,10 @@
     list-style: none;
 }
 
+/* At a phone width (390) a long line wraps its converted amount under it, never overflows. */
 .line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--cp-space-2);
     font: var(--cp-type-body-sm);
@@ -91,6 +93,7 @@
 
 .lineAmount {
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .converted {

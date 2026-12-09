@@ -5,11 +5,6 @@
     "loadErrorDescription": "Попробуйте загрузить друзей ещё раз.",
     "inviteLoadErrorTitle": "Не удалось загрузить ссылку-приглашение",
     "inviteLoadErrorDescription": "Попробуйте загрузить ссылку-приглашение ещё раз.",
-    "filter": {
-        "all": "Все",
-        "byFriends": "По друзьям",
-        "byCurrencyLabel": "Фильтр по валюте"
-    },
     "actions": {
         "remind": "Напомнить",
         "removeFriend": "Удалить друга",
