@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
 import { SS_KEY_EXPENSE_DRAFT } from 'constants/localstorage';
+import { recreatedEntryId } from 'entities/ledger';
 import { onBeforeAppReload, reloadApp, resetAppUpdateForTests } from 'helpers/appUpdate';
 import {
     clearLocalUserIdentity,
@@ -178,6 +179,36 @@ describe('save and restore', () => {
         useExpenseModalStore.getState().reset();
         useExpenseModalStore.getState().initialize(source());
         expect(useExpenseModalStore.getState().description).toBe('');
+    });
+
+    test('NET-009 (#1274 S4): a restored "Add as new" form keeps its failed edit and the entry id derived from it', () => {
+        useExpenseModalStore.getState().openRecreate(
+            {
+                description: 'Dinner',
+                amount: fromUnits(200_000n, currencyCode('USD')),
+                date: 1_717_200_000,
+                payerId: me.id,
+                participantIds: [me.id, friend.id],
+                category: 'food',
+                sharingMode: { type: 'AUTO' },
+            },
+            'op-d',
+        );
+        useExpenseModalStore.getState().initialize(source());
+        expect(useExpenseModalStore.getState().clientEntryId).toBe(recreatedEntryId('op-d'));
+
+        saveExpenseDraftForReload();
+        useExpenseModalStore.getState().reset();
+        expect(restoreExpenseDraftAfterReload()).toBe(true);
+        useExpenseModalStore.getState().initialize(source());
+
+        // A save of the restored form claims the same failed edit and is the same create
+        // (EXP-008), never a second expense.
+        expect(useExpenseModalStore.getState()).toMatchObject({
+            description: 'Dinner',
+            clientEntryId: recreatedEntryId('op-d'),
+            recreatedOpId: 'op-d',
+        });
     });
 
     test('an edit draft round-trips its Money (bigint) and its participants', () => {

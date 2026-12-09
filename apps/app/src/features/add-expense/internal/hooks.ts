@@ -9,7 +9,10 @@ import {
     claimRecreatedOutboxOp,
     discardConflictDraft,
     discardRecreatedOutboxOp,
+    isRecreatedEntryDeleted,
+    RecreateClaimLostError,
     type RecreateClaimOutcome,
+    recreatedEntryId,
     releaseRecreatedOutboxOp,
     reportConflictDraftFailure,
 } from 'entities/ledger';
@@ -261,18 +264,22 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
         // KB NET-009 (#1140): the failed edit this create adds back as new.
         const { recreatedOpId } = state;
 
+        // #1274 S4: the failed edit is already added or discarded elsewhere: the form closes.
+        const onRecreateGone = (): void => {
+            toast.error(t('toasts:offline.recreateGone'));
+            onClose();
+        };
+
         const create = (outcome: RecreateClaimOutcome): Promise<void> => {
-            // #1274 S4: another tab or window is adding (or already added or discarded) the failed
-            // edit: nothing is created here, the form closes.
+            // #1274 S4: nothing is created here. Another tab or window is adding the failed edit
+            // (`taken`): the form stays open with the user's changes (R3 N-6), a later save finds
+            // it added (`gone`) or free again. Already added or discarded (`gone`): it closes.
             if (outcome.status !== 'claimed') {
-                toast.error(
-                    t(
-                        outcome.status === 'taken'
-                            ? 'toasts:offline.recreateTaken'
-                            : 'toasts:offline.recreateGone',
-                    ),
-                );
-                onClose();
+                if (outcome.status === 'taken') {
+                    toast.error(t('toasts:offline.recreateTaken'));
+                } else {
+                    onRecreateGone();
+                }
                 return Promise.resolve();
             }
             const { claim } = outcome;
@@ -281,28 +288,38 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                 createdExpenses.startCreate(groupId);
             }
 
+            // NET-009: the new expense is saved, queued or already added: the failed edit leaves
+            // the outbox. L3: when it stays (refused, or the write failed), the toast says the
+            // expense is saved and the old edit is still to discard, so it is not added twice.
+            const discardRecreated = (): void => {
+                if (recreatedOpId === null) {
+                    return;
+                }
+                const onNotDiscarded = (): void => {
+                    toast.error(t('toasts:offline.recreatedNotDiscarded'));
+                };
+
+                void discardRecreatedOutboxOp(client, claim).then(isGone => {
+                    if (!isGone) {
+                        onNotDiscarded();
+                    }
+                }, onNotDiscarded);
+            };
+
             // §2.7: the client entry id of this opening of the form; a repeated submit carries it.
-            // #1274 S4: a queued create discards the claimed failed edit in its append write.
+            // #1274 S4: a queued create discards the claimed failed edit in its append write. R3
+            // S-2: "Add as new" creates with the id derived from the failed edit (online too), so
+            // a repeated create of it is the same create (EXP-008: 200 replay, 410 deleted since).
             return createExpense({
                 expense: params,
-                clientEntryId: state.clientEntryId ?? undefined,
+                clientEntryId:
+                    recreatedOpId !== null
+                        ? recreatedEntryId(recreatedOpId)
+                        : (state.clientEntryId ?? undefined),
                 ...(claim && { recreates: claim }),
             })
                 .then(({ queued }) => {
-                    // NET-009: the new expense is saved (or queued): the failed edit leaves the
-                    // outbox. L3: when it stays (refused, or the write failed), the toast says the
-                    // expense is saved and the old edit is still to discard, so it is not added twice.
-                    if (recreatedOpId !== null) {
-                        const onNotDiscarded = (): void => {
-                            toast.error(t('toasts:offline.recreatedNotDiscarded'));
-                        };
-
-                        void discardRecreatedOutboxOp(client, claim).then(isGone => {
-                            if (!isGone) {
-                                onNotDiscarded();
-                            }
-                        }, onNotDiscarded);
-                    }
+                    discardRecreated();
                     onClose();
                     // A queued expense is not on the server yet: its toast is the outbox's (L5).
                     if (queued) {
@@ -325,8 +342,22 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                 })
                 .catch((error: unknown) => {
                     createdExpenses.endCreate();
+                    // R3 S-2: the expense of this failed edit was added and deleted since (410):
+                    // it was already added, nothing is created again, the failed edit leaves.
+                    if (recreatedOpId !== null && isRecreatedEntryDeleted(error)) {
+                        discardRecreated();
+                        toast.error(t('toasts:offline.recreateAlreadyAdded'));
+                        onClose();
+                        return;
+                    }
                     // #1274 S4: nothing was created: the failed edit is offered again.
                     void releaseRecreatedOutboxOp(claim).catch(() => undefined);
+                    // R3 N-1: the queued create's claim was lost: its toast says why; the form
+                    // closes only once the failed edit is gone (R3 N-6).
+                    if (error instanceof RecreateClaimLostError && error.reason === 'gone') {
+                        onRecreateGone();
+                        return;
+                    }
                     onMutationError(error);
                 });
         };

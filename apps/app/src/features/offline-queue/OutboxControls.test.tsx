@@ -110,6 +110,7 @@ const failedCreate: FailedOutboxItem = {
     reason: 'validation',
     isRetrying: false,
     canRetry: true,
+    recreatingUntil: null,
 };
 
 const overlayOf = (patch: Partial<OutboxOverlay>): OutboxOverlay => ({
@@ -444,6 +445,7 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         reason: 'deletedRemotely',
         isRetrying: false,
         canRetry: true,
+        recreatingUntil: null,
     };
 
     const prefill: ExpenseDraft = {

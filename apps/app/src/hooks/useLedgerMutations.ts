@@ -45,6 +45,7 @@ import {
     OutboxCreateSentError,
     OutboxLimitError,
     OutboxPersistError,
+    RecreateClaimLostError,
 } from 'shared/offline/outboxStore';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 import { invalidateDashboard } from 'store/internal/dashboardQueryBridge';
@@ -99,6 +100,18 @@ export const toastLedgerWriteError = (error: unknown, fallbackMessage: string): 
     // changed repeat is refused (nothing queued) and the form stays open for an edit later.
     if (error instanceof OutboxCreateSentError) {
         toast.error(i18n.t('toasts:offline.createAlreadySending'));
+        return;
+    }
+    // #1274 S4 (R3 N-1): the "Add as new" create was not queued: another save holds the failed
+    // edit, or it was already added or discarded elsewhere (as the claim's `taken`/`gone`).
+    if (error instanceof RecreateClaimLostError) {
+        toast.error(
+            i18n.t(
+                error.reason === 'gone'
+                    ? 'toasts:offline.recreateGone'
+                    : 'toasts:offline.recreateTaken',
+            ),
+        );
         return;
     }
     toast.error(resolveApiErrorMessageFromError(error, fallbackMessage));

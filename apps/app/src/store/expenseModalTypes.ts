@@ -111,7 +111,8 @@ export interface ExpenseModalState {
     /**
      * KB NET-009 (#1140): the failed edit (its op id) of an expense deleted by someone else that
      * this create adds back as new ("Add as new"); saving removes it from the outbox. Null for any
-     * other opening; not saved with the draft.
+     * other opening. Saved with the draft (#1274 S4): a restored form still claims the failed edit
+     * and creates with the id derived from it (`recreatedEntryId`).
      */
     recreatedOpId: string | null;
 }
@@ -125,6 +126,8 @@ export type ExpenseModalDraft = Omit<
     'isOpened' | 'source' | 'isSubmitAttempted' | 'isAmountTouched' | 'recreatedOpId'
 > & {
     source: ExpenseModalSource | null;
+    /** #1274 S4: the "Add as new" failed edit; absent in a draft saved before it was kept. */
+    recreatedOpId?: string | null;
 };
 
 export interface ExpenseModalEditInitialization {

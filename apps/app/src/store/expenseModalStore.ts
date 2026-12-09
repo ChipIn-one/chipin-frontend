@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { DEFAULT_EXPENSE_CATEGORY } from 'constants/category';
 import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
-import type { ExpenseDraft } from 'entities/ledger';
+import { type ExpenseDraft, recreatedEntryId } from 'entities/ledger';
 import { getLocalUser } from 'helpers/localStorage';
 import { parseAmountInput } from 'helpers/numbers';
 import { getUnixTimestampInSec } from 'helpers/time';
@@ -444,13 +444,25 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
                 ...state,
                 ...getPrefilledState(source, prefill),
                 recreatedOpId: state.recreatedOpId,
+                // #1274 S4 (R3 S-2): the entry id derived from the failed edit, so every save of
+                // it (any tab, a reload) is one idempotent create (EXP-008).
+                ...(state.recreatedOpId !== null && {
+                    clientEntryId: recreatedEntryId(state.recreatedOpId),
+                }),
             }));
             return;
         }
         set(state => ({
             ...state,
             ...getInitializedState(source),
-            ...(restored ? { ...restored, source, isOpened: true } : {}),
+            ...(restored
+                ? {
+                      ...restored,
+                      source,
+                      isOpened: true,
+                      recreatedOpId: restored.recreatedOpId ?? null,
+                  }
+                : {}),
         }));
     },
     applyLateGroups: source => {
@@ -626,6 +638,8 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             ...draft,
             source: draft.source ?? EMPTY_SOURCE,
             isOpened: true,
+            // #1274 S4: a restored "Add as new" form still re-creates its failed edit.
+            recreatedOpId: draft.recreatedOpId ?? null,
             // Transient press state never comes back from a stored draft.
             isSubmitAttempted: false,
             isAmountTouched: false,

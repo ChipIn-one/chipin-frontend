@@ -4,6 +4,7 @@
 // reload; an op queued before the snapshot existed falls back to the cached entry.
 import { z } from 'zod';
 
+import { uuidV5 } from 'shared/lib/uuidV5';
 import {
     compare,
     currencyCode,
@@ -29,6 +30,18 @@ import type {
 } from './types';
 
 const AUTO: ExpenseDraftSharingMode = { type: 'AUTO' };
+
+// #1274 S4 (R3 S-2): the fixed namespace of the "Add as new" entry ids. Never change it: an id
+// derived before and after a change would differ, and a repeated create would add a duplicate.
+const RECREATED_ENTRY_NAMESPACE = 'fc774e99-d7e2-4252-9d45-23eb33e355e3';
+
+/**
+ * #1274 S4 (R3 S-2): the client entry id (EXP-008) of the expense "Add as new" creates for the
+ * failed edit `opId`: UUIDv5 of the op id, the same in every tab, form and reload. A repeated
+ * create of the same failed edit (another tab whose claim expired, a retried save) is then the
+ * same create: the server answers 200 with the stored entry, or 410 when it was deleted since.
+ */
+export const recreatedEntryId = (opId: string): string => uuidV5(opId, RECREATED_ENTRY_NAMESPACE);
 
 /** The expense a queued edit is based on, with each participant's stored share when known. */
 export interface ExpenseSnapshot {

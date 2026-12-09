@@ -14,7 +14,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { mutationOptions } from '@tanstack/react-query';
 
 import { isAuthSessionCurrent } from 'helpers/authSession';
-import { api, InvalidPathSegmentError } from 'shared/api/client';
+import { api, ApiError, InvalidPathSegmentError } from 'shared/api/client';
 import { MoneyWireError } from 'shared/money';
 import type { RecreateClaimRef } from 'shared/offline/outboxStore';
 import { isUserCacheClient } from 'shared/offline/userCaches';
@@ -23,6 +23,8 @@ import type { ExpenseBaseSplit } from '../model/recreateExpense';
 import { toCreateLedgerEntryWire, toExpensePatchWire } from '../model/toExpenseWire';
 import { type SettlementDraft, toSettleUpWire } from '../model/toSettleUpWire';
 import type { ExpenseDraft, ExpensePatch } from '../model/types';
+
+import { capabilitiesQueryOptions } from './queries';
 
 export const ledgerOnlineMutationKeys = {
     createEntry: ['ledger', 'online', 'createEntry'],
@@ -55,13 +57,14 @@ export interface CreateExpenseParams {
     expense: ExpenseDraft;
     parentActivityId?: string;
     /**
-     * §2.7: the client entry id made when the form opened; only the outbox path sends it (an
-     * online create never carries an `id`).
+     * §2.7: the client entry id made when the form opened. The outbox path sends it; the online
+     * path only for an "Add as new" create (`recreates`, #1274 S4: `recreatedEntryId`).
      */
     clientEntryId?: string;
     /**
      * #1274 S4: the claim of the "Add as new" save; a queued create discards the claimed failed
-     * edit in its own append write. The online path ignores it.
+     * edit in its own append write. Online the create then carries `clientEntryId` as its `id`
+     * (EXP-008), so a repeated create of the same failed edit adds nothing.
      */
     recreates?: RecreateClaimRef;
 }
@@ -143,15 +146,37 @@ const refreshAfterWrite = (
     return effects.onEntryWritten(context, client).catch(() => undefined);
 };
 
-/** `POST /ledger/entries` (an expense, no `id` in the body, spec 03 §2.7); a success settles once its views reloaded. */
+const hasClientEntryIds = (client: QueryClient): boolean =>
+    client.getQueryData(capabilitiesQueryOptions().queryKey)?.includes('ledger.clientEntryId') ===
+    true;
+
+/**
+ * #1274 S4 (R3 S-2): the answer to an "Add as new" create whose `id` (`recreatedEntryId`) names an
+ * expense that was created and deleted since (EXP-008, 410 `LEDGER.ENTRY_DELETED`): it was already
+ * added, nothing is created again.
+ */
+export const isRecreatedEntryDeleted = (error: unknown): boolean =>
+    error instanceof ApiError && error.status === 410 && error.code === 'LEDGER.ENTRY_DELETED';
+
+/**
+ * `POST /ledger/entries` (an expense); a success settles once its views reloaded. No `id` in the
+ * body (spec 03 §2.7), except for an "Add as new" create (`recreates`, #1274 S4): its derived id
+ * makes it idempotent (EXP-008: a repeat answers 200 with the stored entry, a success here).
+ */
 export const createExpenseMutationOptions = (effects: LedgerWriteEffects) =>
     mutationOptions<void, Error, CreateExpenseVariables>({
         ...ONLINE_WRITE,
         mutationKey: ledgerOnlineMutationKeys.createEntry,
-        mutationFn: ({ expense }) =>
-            api('post', '/ledger/entries', { body: toCreateLedgerEntryWire(expense) }).then(
-                () => undefined,
-            ),
+        mutationFn: ({ expense, clientEntryId, recreates }, { client }) =>
+            api('post', '/ledger/entries', {
+                body: toCreateLedgerEntryWire(
+                    expense,
+                    // §2.7: `id` only while the backend has `ledger.clientEntryId`.
+                    recreates && clientEntryId && hasClientEntryIds(client)
+                        ? { clientEntryId }
+                        : {},
+                ),
+            }).then(() => undefined),
         onSettled: (_data, error, variables, _context, { client }) =>
             refreshAfterWrite(effects, client, error, variables, {
                 groupId: variables.expense.groupId,

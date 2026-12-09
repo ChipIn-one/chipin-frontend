@@ -1,6 +1,6 @@
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { clear, set } from 'idb-keyval';
+import { clear, get, set } from 'idb-keyval';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -1167,6 +1167,62 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         await expect(queueRecreate(stale)).rejects.toBeInstanceOf(RecreateClaimLostError);
         expect(pendingOutboxOps()).toEqual([]);
         expect(failedOutboxOps().map(({ op }) => op.opId)).toEqual(['op-d']);
+    });
+
+    test('NET-009 (#1274 S4): a stale save whose expired claim was taken and whose failed edit was added elsewhere queues nothing', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        // This tab's claim, expired (the tab slept past the TTL).
+        await storeOutbox({
+            recreating: {
+                'op-d': { claimId: 'this-tab', claimedAt: Date.now() - RECREATE_CLAIM_TTL_MS - 1 },
+            },
+        });
+        await failedItem();
+        const stale = { opId: 'op-d', claimId: 'this-tab', entryId: 'entry-d', seq: 2 };
+        // Another tab takes the expired claim and adds the expense: the failed edit leaves.
+        const other = await claimOf();
+
+        await expect(act(() => discardRecreatedOutboxOp(client, other))).resolves.toBe(true);
+        expect(failedOutboxOps()).toEqual([]);
+
+        // The stale save queues its create: refused, nothing queued (no second create).
+        await expect(queueRecreate(stale)).rejects.toMatchObject({
+            name: 'RecreateClaimLostError',
+            reason: 'gone',
+        });
+        expect(pendingOutboxOps()).toEqual([]);
+    });
+
+    test('NET-009 (#1274 R3 N-5): a malformed stored claim drops only itself; unknown keys of a claim are kept', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        const claimedAt = Date.now();
+
+        await storeOutbox({
+            otherFailed: [failedRecord('op-z', 'entry-z', 'updateExpense', 'deletedRemotely')],
+            recreating: {
+                'op-d': { claimId: 'other-tab', claimedAt, fromNewerBuild: 'kept' },
+                'op-z': { claimId: 42 },
+            },
+        });
+        const { failed, result } = await failedItem(2);
+
+        expect(failed.recreatingUntil).toBe(claimedAt + RECREATE_CLAIM_TTL_MS);
+        expect(
+            result.current.failed.find(({ opId }) => opId === 'op-z')?.recreatingUntil,
+        ).toBeNull();
+
+        // The malformed claim is free; the write that claims it keeps the valid claim as read.
+        await expect(claimOf('op-z')).resolves.toMatchObject({ opId: 'op-z' });
+        const stored = persistCodec.parse(String(await get(outboxStateKey('user-1')))) as {
+            recreating?: Record<string, unknown>;
+        };
+
+        expect(stored.recreating).toEqual({
+            'op-d': { claimId: 'other-tab', claimedAt, fromNewerBuild: 'kept' },
+            'op-z': { claimId: expect.any(String), claimedAt: expect.any(Number) },
+        });
     });
 
     test('NET-009 (#1274 S4): an expired claim (a closed tab) counts as free and can be taken', async () => {

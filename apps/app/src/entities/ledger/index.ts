@@ -25,6 +25,7 @@ export {
     createExpenseMutationOptions,
     createSettlementMutationOptions,
     deleteLedgerEntryMutationOptions,
+    isRecreatedEntryDeleted,
     ledgerOnlineMutationKeys,
     updateExpenseMutationOptions,
 } from './api/mutations';
@@ -62,6 +63,7 @@ export {
     discardOutboxItem,
     discardRecreatedOutboxOp,
     isRecreatableOutboxItem,
+    RecreateClaimLostError,
     recreatedOutboxExpense,
     releaseRecreatedOutboxOp,
     retryOutboxItem,
@@ -76,6 +78,7 @@ export {
     useBackendCapability,
     useLedgerEntryObserver,
 } from './api/queries';
+export { recreatedEntryId } from './model/recreateExpense';
 export type {
     CreateLedgerEntryWireOptions,
     CreateLedgerExpenseWire,

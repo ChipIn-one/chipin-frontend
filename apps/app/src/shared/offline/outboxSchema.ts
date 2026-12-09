@@ -61,14 +61,20 @@ export const VersionsSchema = z.record(z.string(), z.unknown());
 export const ConflictDraftsSchema = z.record(z.string(), z.unknown());
 
 /**
- * #1274 S4: the "Add as new" claims, by the failed edit's op id: which save (`claimId`) is
- * creating the new expense and since when (`claimedAt`, ms). Written only while one is stored; an
- * invalid value is dropped (the claim is then free).
+ * #1274 S4: the "Add as new" claims, by the failed edit's op id. Written only while one is stored;
+ * each entry is checked on its own (`RecreateClaimSchema`), as `versions` is.
  */
-export const RecreatingSchema = z.record(
-    z.string(),
-    z.object({ claimId: z.string().min(1), claimedAt: z.number() }),
-);
+export const RecreatingSchema = z.record(z.string(), z.unknown());
+
+/**
+ * #1274 S4: one "Add as new" claim: which save (`claimId`) is creating the new expense and since
+ * when (`claimedAt`, ms). An invalid claim is dropped alone (it is then free); unknown keys (a
+ * newer build's) are kept and written back.
+ */
+export const RecreateClaimSchema = z.looseObject({
+    claimId: z.string().min(1),
+    claimedAt: z.number(),
+});
 
 /**
  * A conflict draft (§2.6, D28): the changed fields of the user's edits of an entry the server

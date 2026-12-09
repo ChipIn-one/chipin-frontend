@@ -29,6 +29,7 @@ import {
     OutboxOpBaseSchema,
     OutboxStateSchema,
     type PersistedOutboxState,
+    RecreateClaimSchema,
     RecreatingSchema,
     RetryRequestedSchema,
     SendingSchema,
@@ -303,7 +304,15 @@ const toState = (outboxValue: unknown, failedValue: unknown): OutboxState => {
     const parsedSending = SendingSchema.safeParse(sending ?? null);
     const parsedRetries = RetryRequestedSchema.safeParse(retryRequested ?? []);
     const drafts = readConflictDrafts(conflictDrafts);
-    const parsedRecreating = RecreatingSchema.safeParse(recreating ?? {});
+    const recreatingEntries = Object.entries(RecreatingSchema.catch({}).parse(recreating ?? {}));
+    // #1274 S4 (R3 N-5): a malformed claim drops only itself (it is then free).
+    const validRecreating = recreatingEntries.flatMap(
+        ([opId, claim]): [string, RecreateClaimRecord][] => {
+            const parsed = RecreateClaimSchema.safeParse(claim);
+
+            return parsed.success ? [[opId, parsed.data]] : [];
+        },
+    );
 
     if (
         !VersionsSchema.safeParse(versions ?? {}).success ||
@@ -311,7 +320,8 @@ const toState = (outboxValue: unknown, failedValue: unknown): OutboxState => {
         !parsedSending.success ||
         !parsedRetries.success ||
         !drafts.isValid ||
-        !parsedRecreating.success
+        !RecreatingSchema.safeParse(recreating ?? {}).success ||
+        validRecreating.length !== recreatingEntries.length
     ) {
         reportInvalidFields();
     }
@@ -320,9 +330,7 @@ const toState = (outboxValue: unknown, failedValue: unknown): OutboxState => {
     state.retryRequested = parsedRetries.success ? parsedRetries.data : [];
     state.sending = parsedSending.success ? parsedSending.data : null;
     state.conflictDrafts = drafts.drafts;
-    state.recreating = new Map(
-        parsedRecreating.success ? Object.entries(parsedRecreating.data) : [],
-    );
+    state.recreating = new Map(validRecreating);
     state.unknownFields = unknownFields;
     return state;
 };
@@ -787,13 +795,21 @@ export interface OutboxAppendView {
 
 /**
  * #1274 S4: an append of the "Add as new" create was refused: the failed edit is claimed by
- * another live save (this save's claim expired and was taken). Nothing was appended.
+ * another live save (this save's claim expired and was taken), or is no longer stored (added or
+ * discarded elsewhere meanwhile). Nothing was appended.
  */
 export class RecreateClaimLostError extends Error {
     override readonly name = 'RecreateClaimLostError';
+    /** `taken`: another live save holds the failed edit; `gone`: it is no longer stored. */
+    readonly reason: 'taken' | 'gone';
 
-    constructor() {
-        super('The failed edit is being added as new by another save');
+    constructor(reason: 'taken' | 'gone') {
+        super(
+            reason === 'gone'
+                ? 'The failed edit was already added or discarded elsewhere'
+                : 'The failed edit is being added as new by another save',
+        );
+        this.reason = reason;
     }
 }
 
@@ -836,8 +852,14 @@ export const appendOutboxOp = <Op extends OutboxOpBase>(
         if (countOps(draft) >= OUTBOX_LIMIT) {
             throw new OutboxLimitError();
         }
+        // #1274 S4 (R3 S-1): the failed edit must still be stored, and not claimed by another
+        // save. Once it left (another tab took the expired claim and added or discarded it) a
+        // stale save would queue a second create.
+        if (recreates && !draft.failed.has(recreates.opId)) {
+            throw new RecreateClaimLostError('gone');
+        }
         if (recreates && isClaimedByAnother(draft, recreates.opId, recreates.claimId)) {
-            throw new RecreateClaimLostError();
+            throw new RecreateClaimLostError('taken');
         }
         const op = build(draft.nextSeq, {
             hasPendingCreateOf: entryId => hasPendingCreateIn(draft, entryId),

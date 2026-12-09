@@ -102,9 +102,9 @@ export interface FailedOutboxItem extends OutboxItemBase {
     readonly canRetry: boolean;
     /**
      * #1274 S4: until when (ms) an "Add as new" save (of any tab) holds this failed edit, as last
-     * read; null (or absent) when none does. Meanwhile neither "Add as new" nor Discard is offered.
+     * read; null when none does. Meanwhile neither "Add as new" nor Discard is offered.
      */
-    readonly recreatingUntil?: number | null;
+    readonly recreatingUntil: number | null;
 }
 
 /** A conflict draft (§2.6): the user's changes of an expense another member changed meanwhile. */
@@ -545,3 +545,6 @@ export const discardRecreatedOutboxOp = (
         return isDone;
     });
 };
+
+// #1274 S4: an "Add as new" create whose queued append was refused (`taken` or `gone`).
+export { RecreateClaimLostError } from 'shared/offline/outboxStore';
