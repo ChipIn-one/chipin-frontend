@@ -72,6 +72,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--cp-space-2);
+    min-width: 0;
     font: var(--cp-type-body-sm);
     font-variant-numeric: var(--cp-font-numeric-tabular);
 }
@@ -102,6 +103,8 @@
 }
 
 .converted {
+    min-width: 0;
+    overflow-wrap: anywhere;
     margin-inline-start: auto;
     font: var(--cp-type-caption);
     color: var(--cp-text-secondary);

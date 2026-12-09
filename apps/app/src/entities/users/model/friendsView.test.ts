@@ -50,7 +50,7 @@ test('builds the friends page view: balances grouped by currency, then settled',
     });
 });
 
-test('sums a currency of By currency exactly, beyond 2^39', () => {
+test('By currency sums a currency exactly, beyond 2^39', () => {
     const friends = [
         createKnownUser('friend-1', [['USD', 8_999_999_999_999_997n]]),
         createKnownUser('friend-2', [['USD', 3n]]),

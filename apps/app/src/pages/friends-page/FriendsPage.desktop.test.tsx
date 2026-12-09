@@ -516,6 +516,14 @@ test('USR-014 debts that cancel out: a neutral zero row and the Totals "debts ca
     expect(totals.textContent).not.toContain('in total');
 });
 
+test('USR-014 DSH-001 a friend with 25 EUR and an unreadable balance shows N/A, not the 25 EUR', () => {
+    seedKnownUsers([named('friend-5', 'Uma', [['EUR', 250_000n]], { hasUnreadableBalance: true })]);
+    renderPage();
+
+    expect(friendRow('Uma').textContent).not.toMatch(/25(\.00)? EUR/);
+    expect(friendRow('Uma').textContent).toContain('N/A');
+});
+
 test('USR-014 DSH-001 an unreadable balance: the row and the Totals net are N/A, By currency open', () => {
     seedKnownUsers([
         named('friend-1', 'Jo', [['USD', -45_500_000n]]),

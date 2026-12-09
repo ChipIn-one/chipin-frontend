@@ -134,7 +134,12 @@ const FriendNetItem = ({ friend, target, rateOf }: FriendNetItemProps) => {
     const [onlyLine] = lines;
     // One balance in another currency than the default: its exact amount under the name.
     const foreignLine =
-        lines.length === 1 && onlyLine && onlyLine.balance.currency !== target ? onlyLine : null;
+        lines.length === 1 &&
+        onlyLine &&
+        onlyLine.balance.currency !== target &&
+        !friend.hasUnreadableBalance
+            ? onlyLine
+            : null;
     // Settle up opens on the default currency's balance when there is one, else the first.
     const settleBalance =
         friend.balances.find(({ net: money }) => money.currency === target && !isZero(money)) ??
@@ -276,7 +281,7 @@ const FriendNetItem = ({ friend, target, rateOf }: FriendNetItemProps) => {
 };
 
 interface Props {
-    /** The friends shown with a readable balance (after the search), once each. */
+    /** The friends shown with a balance, readable or not (after the search), once each. */
     balanceFriends: readonly KnownUser[];
     settledFriends: readonly KnownUser[];
     /** A search is typed: the settled friends it finds are listed open, not folded. */

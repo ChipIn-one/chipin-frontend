@@ -263,7 +263,8 @@ const FriendsPaneTotals = ({ balanceFriends, currencyGroups }: TotalsProps) => {
     const barStyle: ShareStyle = {
         '--_owe-share': getOweShare(summary.owingTotalInBase, summary.owedTotalInBase),
     };
-    const isByCurrencyShown = isUnavailable || isByCurrencyOpen;
+    const hasCurrencies = totals.length > 0;
+    const isByCurrencyShown = hasCurrencies && (isUnavailable || isByCurrencyOpen);
 
     return (
         <PaneCard title={t('friends:desktop.totals.title')}>
@@ -315,7 +316,7 @@ const FriendsPaneTotals = ({ balanceFriends, currencyGroups }: TotalsProps) => {
                         />
                     </div>
                 )}
-                {isUnavailable ? null : (
+                {isUnavailable || !hasCurrencies ? null : (
                     <span>
                         <Button
                             variant="tertiary"
@@ -359,7 +360,7 @@ interface Props {
     /** The list is still loading: the totals wait for it. */
     isLoading: boolean;
     /**
-     * Any friend has a non-zero balance, before the search: the card stays while a search finds
+     * Any friend has a non-zero or an unreadable balance, before the search: the card stays while a search finds
      * only settled friends (then it says none of them has a balance).
      */
     hasBalances: boolean;
