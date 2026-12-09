@@ -7,8 +7,9 @@
     right: 0;
     bottom: 0;
     left: 0;
-    /* Above in-flow content without competing with Radix portals. */
-    z-index: var(--cp-z-content);
+    /* #1253: above the page's sticky and fixed elements (tabs, pinned primaries: raised); the
+       overlays portal outside the root theme, so they still cover it. */
+    z-index: var(--cp-z-nav);
     box-sizing: border-box;
     padding-right: env(safe-area-inset-right);
     padding-bottom: env(safe-area-inset-bottom);
