@@ -234,6 +234,7 @@
         "addAsNewItem": "Add as new: {{name}}",
         "deletedNoRestore": "This expense was deleted and can't be restored.",
         "restoreNeedsFriends": "Add as new needs your friends list, which loads when you're online.",
+        "restoreFriendsNotLoaded": "Add as new needs your friends list, which hasn't loaded yet.",
         "autoSend": "Sends by itself",
         "chip": {
             "stale": "Too old",
@@ -245,6 +246,7 @@
         "retrying": "Retrying…",
         "cancelTitle": "Cancel this operation?",
         "cancelDescription": "It will not be sent. This cannot be undone.",
+        "cancelDescriptionDeletedEdit": "It will not be sent, and neither will the other unsent changes to this expense. This cannot be undone.",
         "cancelDescriptionRelated_one": "It will not be sent, and neither will {{count}} related edit. This cannot be undone.",
         "cancelDescriptionRelated_other": "It will not be sent, and neither will {{count}} related edits. This cannot be undone.",
         "storageNotPersisted": "The browser may delete unsaved data of this device (Safari — after 7 days without opening; a private window — on close)",

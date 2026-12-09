@@ -859,25 +859,32 @@ export const cancelledInKey = (): readonly string[] => [...state.cancelled];
  * else (`deletedRemotely`, KB NET-009, #1274 F3): a resend can only be answered 404 again, and a
  * Retry from another tab would race the user's "Add as new" (it could claim the op the new
  * expense discards, which then comes back offering "Add as new" twice). "Add as new" or Discard is
- * its only way out of the outbox.
+ * its only way out of the outbox. Nor another failed op of that expense (#1274 L1: a "Send anyway"
+ * of a stale later edit would fail as `deletedRemotely` too): it leaves with the deleted edit.
  */
-const isRetryable = (failed: FailedOp | undefined): failed is FailedOp =>
-    failed !== undefined && failed.reason !== 'deletedRemotely';
+const isRetryableIn = (
+    failedOps: ReadonlyMap<string, FailedOp>,
+    failed: FailedOp | undefined,
+): failed is FailedOp =>
+    failed !== undefined &&
+    ![...failedOps.values()].some(
+        ({ op, reason }) => reason === 'deletedRemotely' && op.entryId === failed.op.entryId,
+    );
 
 /** A failed op whose Retry was requested (by any tab) and not yet settled. */
 export const isRetryRequested = (opId: string): boolean =>
-    isRetryable(state.failed.get(opId)) && state.retryRequested.includes(opId);
+    isRetryableIn(state.failed, state.failed.get(opId)) && state.retryRequested.includes(opId);
 
 /**
  * The failed ops under "Retry", by `seq` (the drain tab adopts them, §2.3). A stored request of an
- * op no Retry may send (`isRetryable`) is ignored.
+ * op no Retry may send (`isRetryableIn`) is ignored.
  */
 export const retryRequestedOps = (): readonly OutboxOpBase[] =>
     state.retryRequested
         .flatMap(opId => {
             const failed = state.failed.get(opId);
 
-            return isRetryable(failed) ? [failed.op] : [];
+            return isRetryableIn(state.failed, failed) ? [failed.op] : [];
         })
         .sort(bySeq);
 
@@ -1232,30 +1239,62 @@ export const discardEntryOps = (createOpId: string): Promise<DiscardResult> =>
         return refused.length > 0 ? { ...nothing, refused } : discardInDraft(draft, group);
     }).then(afterDiscard);
 
+/** Where `discardOpsOfEntry` finds the entry when the failed op is no longer in the outbox. */
+export interface EntryOpsFallback {
+    readonly entryId: string;
+    /** The failed op's `seq`: only the ops queued after it are discarded then. */
+    readonly seq: number;
+}
+
+export interface EntryOpsDiscardOptions {
+    /** #1274 S1/S3: a queued delete of the expense is kept (it ends as a 404 no-op). */
+    readonly keepDeletes?: boolean;
+    /** #1274 S3: an op of the group being sent refuses the whole group, nothing is discarded. */
+    readonly isAllOrNothing?: boolean;
+}
+
 /**
- * KB NET-009 "Add as new" saved (#1274 F2): one write discards the failed edit and every other
- * queued or failed op of its entry, read from the draft under the write lock (an op another tab
- * appended since this tab's last read is in it). The expense is gone on the server, so a later
- * edit of it would only fail as `deletedRemotely` too and offer "Add as new" again (a duplicate).
- * An op being sent (or waiting for its removal) is refused, the others are discarded.
+ * KB NET-009, a failed edit whose expense was deleted by someone else: one write discards it and
+ * every other queued or failed op of its entry, read from the draft under the write lock (an op
+ * another tab appended since this tab's last read is in it). The expense is gone on the server, so
+ * a later edit of it would only fail as `deletedRemotely` too and offer "Add as new" again (a
+ * duplicate, #1274 F2) or bring discarded changes back (#1274 S3). When the failed op is already
+ * gone (another tab), `fallback` names its entry and the ops queued after it (#1274 L2). An op
+ * being sent (or waiting for its removal) is refused, the others are discarded (`isAllOrNothing`:
+ * nothing is).
  */
-export const discardOpsOfEntry = (failedOpId: string): Promise<DiscardResult> =>
+export const discardOpsOfEntry = (
+    failedOpId: string,
+    fallback?: EntryOpsFallback,
+    { keepDeletes = false, isAllOrNothing = false }: EntryOpsDiscardOptions = {},
+): Promise<DiscardResult> =>
     writeOutboxFirst((draft): DraftDiscard => {
-        const entryId = draft.failed.get(failedOpId)?.op.entryId;
+        const failedOp = draft.failed.get(failedOpId)?.op;
+        const entryId = failedOp?.entryId ?? fallback?.entryId;
+        const afterSeq = failedOp || !fallback ? Number.NEGATIVE_INFINITY : fallback.seq;
         const group =
             entryId === undefined
                 ? []
                 : [...draft.ops, ...[...draft.failed.values()].map(({ op }) => op)]
-                      .filter(op => op.entryId === entryId)
+                      .filter(
+                          op =>
+                              op.entryId === entryId &&
+                              (op.opId === failedOpId || op.seq > afterSeq) &&
+                              !(keepDeletes && op.kind === 'deleteExpense'),
+                      )
                       .map(op => op.opId);
+        const refused = group.filter(opId => isSentIn(draft, opId));
 
-        return discardInDraft(draft, group);
+        return isAllOrNothing && refused.length > 0
+            ? { discarded: [], refused, entries: new Set(), pendingIds: [] }
+            : discardInDraft(draft, group);
     }).then(afterDiscard);
 
 /**
  * "Retry" of failed ops from any tab (§2.3): their ids join `retryRequested` in one write; the drain
  * tab adopts them on the `changed` ping. An op that may not be sent (another owner, `isSendable`
- * false, not `isRetryable`: decided from the draft under the write lock) is not requested. Resolves with the ids that are failed and now requested.
+ * false, not `isRetryableIn`: decided from the draft under the write lock) is not requested.
+ * Resolves with the ids that are failed and now requested.
  */
 export const requestRetry = (
     opIds: readonly string[],
@@ -1265,7 +1304,11 @@ export const requestRetry = (
         const requested = opIds.filter(opId => {
             const failed = draft.failed.get(opId);
 
-            return isRetryable(failed) && failed.op.owner === ownerId && isSendable(failed.op);
+            return (
+                isRetryableIn(draft.failed, failed) &&
+                failed.op.owner === ownerId &&
+                isSendable(failed.op)
+            );
         });
 
         draft.retryRequested = [...new Set([...draft.retryRequested, ...requested])];

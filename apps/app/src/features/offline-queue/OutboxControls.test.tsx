@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -154,6 +155,7 @@ afterEach(() => {
         useOutboxSheetStore.setState({ isOpen: false });
         useConflictDraftStore.getState().reset();
         useExpenseModalStore.getState().reset();
+        onlineManager.setOnline(true);
     });
     vi.unstubAllEnvs();
 });
@@ -599,6 +601,9 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
     });
 
     test('NET-009 (#1274 F6): the friends not loaded and not loading (offline after a reload): the caption says why only Discard is offered', async () => {
+        act(() => {
+            onlineManager.setOnline(false);
+        });
         people.friendIds = undefined;
         ledger.recreated.mockReturnValue(prefill);
         ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
@@ -611,6 +616,41 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         );
         expect(within(sheet).queryByRole('button', { name: /^Add as new/ })).toBeNull();
         expect(within(sheet).queryByRole('button', { name: /^Retry/ })).toBeNull();
+    });
+
+    test('NET-009 (#1274 N1): online with the friends not loaded (a failed load): a neutral caption', async () => {
+        people.friendIds = undefined;
+        ledger.recreated.mockReturnValue(prefill);
+        ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
+        renderControls();
+        const sheet = await openSheet();
+        const [row] = within(sheet).getAllByRole('listitem');
+
+        expect(row?.textContent).toBe(
+            "120 USDDeletedDinner at TabernaAdd as new needs your friends list, which hasn't loaded yet.Discard",
+        );
+    });
+
+    test('NET-009 (#1274 S3): the Discard of a deleted edit with later edits says they go too', async () => {
+        const item = { ...deletedEdit, relatedOpIds: ['op-8'] };
+
+        ledger.overlay = overlayOf({ failed: [item], count: 1 });
+        renderControls();
+        const sheet = await openSheet();
+        const user = userEvent.setup();
+
+        await user.click(within(sheet).getByRole('button', { name: 'Discard: Dinner at Taberna' }));
+        const confirm = await screen.findByRole('alertdialog');
+
+        expect(
+            within(confirm).getByText(
+                'It will not be sent, and neither will the other unsent changes to this expense. This cannot be undone.',
+            ),
+        ).toBeTruthy();
+        await user.click(within(confirm).getByRole('button', { name: 'Discard' }));
+        await waitFor(() => {
+            expect(ledger.discard).toHaveBeenCalledWith(expect.anything(), item);
+        });
     });
 
     test('NET-009 (#1274 F6): the friends load later: the caption gives way to "Add as new"', async () => {

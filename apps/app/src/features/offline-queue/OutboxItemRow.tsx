@@ -18,6 +18,7 @@ import {
 import { toast } from 'helpers/toast';
 import { useKnownUsers } from 'hooks/useKnownUsers';
 import { useSelfUser } from 'hooks/useSelfUser';
+import { useConnectivityStore } from 'store/connectivityStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { Badge, type BadgeVariant } from 'basics/badges';
@@ -57,13 +58,16 @@ const badgeOf = (item: Item): { chip: BadgeChip; variant: BadgeVariant } => {
 };
 
 // "Discard" (§2.5): confirmed; a create names the edits of its entry, cancelled with it all or
-// nothing. When the item was not cancelled (being sent, already sent or gone; for a create,
-// nothing of its entry is cancelled then) the toast says it can no longer be cancelled.
+// nothing; so does an edit of an expense deleted by someone else, with the other unsent changes of
+// the expense (#1274 S3). When the item was not cancelled (being sent, already sent or gone; for a
+// create, nothing of its entry is cancelled then) the toast says it can no longer be cancelled.
 const DiscardOperation = ({ item, name }: { item: Item; name: string }) => {
     const { t } = useTranslation(['common', 'toasts']);
     const client = useQueryClient();
     const [isOpened, setIsOpened] = useState(false);
     const related = item.relatedOpIds.length;
+    const isDeletedEdit =
+        isFailed(item) && item.kind === 'updateExpense' && item.reason === 'deletedRemotely';
 
     const onAction = (): Promise<void> =>
         discardOutboxItem(client, item).then(
@@ -94,9 +98,11 @@ const DiscardOperation = ({ item, name }: { item: Item; name: string }) => {
             }
             title={t('outbox.cancelTitle')}
             description={
-                related > 0
-                    ? t('outbox.cancelDescriptionRelated', { count: related })
-                    : t('outbox.cancelDescription')
+                related === 0
+                    ? t('outbox.cancelDescription')
+                    : isDeletedEdit
+                      ? t('outbox.cancelDescriptionDeletedEdit')
+                      : t('outbox.cancelDescriptionRelated', { count: related })
             }
             actionLabel={t('outbox.discard')}
             actionColor={PROP_COLOR.danger}
@@ -216,18 +222,19 @@ const MainAction = ({
     return item.canRetry ? <RetryOperation item={item} name={name} /> : null;
 };
 
-type RestoreState = 'restorable' | 'gone' | 'loading' | 'unknown';
+type RestoreState = 'restorable' | 'gone' | 'loading' | 'offline' | 'notLoaded';
 
 /**
  * KB NET-009 (M1): whether "Add as new" can restore the expense: a copy to prefill from, on a
  * target the form can open. A group expense opens on its group; a direct one only with its friend
  * among the known friends (never another person): while they load it is `loading`; not loaded and
- * not loading (offline after a reload, a failed load) it is `unknown` (#1274 F6: the row says why);
- * without the friend there is no restorable copy.
+ * not loading it is `offline` (after a reload) or `notLoaded` (online: a failed load), and the row
+ * says why (#1274 F6, N1); without the friend there is no restorable copy.
  */
 const useRestoreState = (prefill: ExpenseDraft | null): RestoreState => {
     const selfUserId = useSelfUser()?.id;
     const { friends, isLoading } = useKnownUsers();
+    const isOffline = useConnectivityStore(state => state.mode === 'offline');
 
     if (prefill === null) {
         return 'gone';
@@ -238,17 +245,22 @@ const useRestoreState = (prefill: ExpenseDraft | null): RestoreState => {
     const friendId = prefill.participantIds.find(id => id !== selfUserId) ?? prefill.payerId;
 
     if (friends === undefined || selfUserId === undefined) {
-        return isLoading ? 'loading' : 'unknown';
+        if (isLoading) {
+            return 'loading';
+        }
+        return isOffline ? 'offline' : 'notLoaded';
     }
     return friends.some(friend => friend.user.id === friendId) ? 'restorable' : 'gone';
 };
 
-/** The caption of a deleted expense "Add as new" cannot restore now (KB NET-009, #1274 F6). */
-const RESTORE_CAPTIONS: Partial<Record<RestoreState, 'deletedNoRestore' | 'restoreNeedsFriends'>> =
-    {
-        gone: 'deletedNoRestore',
-        unknown: 'restoreNeedsFriends',
-    };
+type RestoreCaption = 'deletedNoRestore' | 'restoreNeedsFriends' | 'restoreFriendsNotLoaded';
+
+/** The caption of a deleted expense "Add as new" cannot restore now (KB NET-009, #1274 F6, N1). */
+const RESTORE_CAPTIONS: Partial<Record<RestoreState, RestoreCaption>> = {
+    gone: 'deletedNoRestore',
+    offline: 'restoreNeedsFriends',
+    notLoaded: 'restoreFriendsNotLoaded',
+};
 
 /**
  * One op of `OutboxSheet` (card layout B, #1140): the amount and a status badge, the expense, then

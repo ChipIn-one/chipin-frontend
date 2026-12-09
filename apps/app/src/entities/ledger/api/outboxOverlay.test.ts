@@ -709,14 +709,23 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         patch,
     });
 
+    // A later delete of `entryId`, queued after the failed edit.
+    const laterDelete = (opId: string, seq: number, entryId: string) => {
+        const { patch: _patch, ...op } = laterEdit(opId, seq, entryId, {});
+
+        return { ...op, kind: 'deleteExpense' };
+    };
+
     const storeOutbox = async ({
         opFields = {},
         pending = [],
         retryRequested = [],
+        otherFailed = [],
     }: {
         opFields?: Record<string, unknown>;
         pending?: readonly unknown[];
         retryRequested?: readonly string[];
+        otherFailed?: readonly unknown[];
     }): Promise<void> => {
         const record = failedRecord('op-d', 'entry-d', 'updateExpense', 'deletedRemotely');
 
@@ -734,18 +743,21 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         );
         await set(
             outboxFailedKey('user-1'),
-            persistCodec.stringify([{ ...record, op: { ...record.op, ...opFields } }]),
+            persistCodec.stringify([
+                { ...record, op: { ...record.op, ...opFields } },
+                ...otherFailed,
+            ]),
         );
     };
 
-    const failedItem = async () => {
+    const failedItem = async (failedCount = 1) => {
         await startOutbox();
         const { result } = renderHook(useOutboxOverlay);
 
         await waitFor(() => {
-            expect(result.current.failed).toHaveLength(1);
+            expect(result.current.failed).toHaveLength(failedCount);
         });
-        const [failed] = result.current.failed;
+        const failed = result.current.failed.find(({ opId }) => opId === 'op-d');
 
         if (!failed) {
             throw new Error('Expected the failed op');
@@ -862,5 +874,152 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         });
         expect(sent).toEqual([]);
         expect(failedOutboxOps().map(({ op }) => op.opId)).toEqual(['op-d']);
+    });
+
+    test('NET-009 (#1274 S1): a delete queued after the deleted edit: no "Add as new"; Discard lets the delete finish', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({
+            pending: [
+                laterEdit('op-e', 3, 'entry-d', { category: 'food' }),
+                laterDelete('op-del', 4, 'entry-d'),
+            ],
+        });
+        const { failed, result } = await failedItem();
+
+        expect(isRecreatableOutboxItem(failed)).toBe(true);
+        expect(recreatedOutboxExpense(client, failed)).toBeNull();
+        // The confirmation names the later edit, not the delete (it still goes out: a 404 no-op).
+        expect(failed.relatedOpIds).toEqual(['op-e']);
+
+        await expect(act(() => discardOutboxItem(client, failed))).resolves.toBe(true);
+        expect(failedOutboxOps()).toEqual([]);
+        expect(opIds()).toEqual(['op-del']);
+        // No longer blocked behind the failed edit: it is sent once online.
+        await waitFor(() => {
+            expect(result.current.pending.map(({ opId, status }) => [opId, status])).toEqual([
+                ['op-del', 'queued'],
+            ]);
+        });
+    });
+
+    test('NET-009 (#1274 S3): Discard of the deleted edit discards the later queued edits too: none comes back as a new deleted row', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({
+            pending: [
+                laterEdit('op-e', 3, 'entry-d', { category: 'food' }),
+                laterEdit('op-other', 4, 'entry-x', { description: 'Other' }),
+            ],
+        });
+        const { failed, result } = await failedItem();
+
+        expect(failed.relatedOpIds).toEqual(['op-e']);
+        await expect(act(() => discardOutboxItem(client, failed))).resolves.toBe(true);
+
+        expect(failedOutboxOps()).toEqual([]);
+        expect(opIds()).toEqual(['op-other']);
+        await waitFor(() => {
+            expect(result.current.count).toBe(1);
+        });
+    });
+
+    test('NET-009 (#1274 S3): a later edit being sent: the Discard is refused, nothing of the expense is discarded', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({ pending: [laterEdit('op-e', 3, 'entry-d', { category: 'food' })] });
+        const { failed } = await failedItem();
+
+        await writeOutbox(draft => {
+            draft.sending = { opId: 'op-e', session: 'another-tab' };
+        });
+
+        await expect(act(() => discardOutboxItem(client, failed))).resolves.toBe(false);
+        expect(failedOutboxOps().map(({ op }) => op.opId)).toEqual(['op-d']);
+        expect(opIds()).toEqual(['op-e']);
+    });
+
+    test('NET-009 (#1274 L1): "Send anyway" of a later edit of the deleted expense is refused', async () => {
+        const sent: string[] = [];
+
+        server.use(
+            http.patch('*/ledger/entries/:id', ({ params }) => {
+                sent.push(`PATCH ${String(params.id)}`);
+                return HttpResponse.json({ code: 'LEDGER.NOT_FOUND' }, { status: 404 });
+            }),
+        );
+        cacheEntry();
+        await storeOutbox({
+            otherFailed: [
+                {
+                    ...failedRecord('op-s', 'entry-d', 'updateExpense', 'stale'),
+                    op: laterEdit('op-s', 3, 'entry-d', { category: 'food' }),
+                },
+            ],
+        });
+        const { result } = await failedItem(2);
+        const stale = result.current.failed.find(({ opId }) => opId === 'op-s');
+
+        expect(stale).toMatchObject({ reason: 'stale', canRetry: true });
+        if (!stale) {
+            throw new Error('Expected the stale op');
+        }
+        await expect(act(() => retryOutboxItem(stale))).resolves.toBe(false);
+        await new Promise(resolve => {
+            setTimeout(resolve, 50);
+        });
+        expect(sent).toEqual([]);
+        expect(failedOutboxOps().map(({ op }) => op.opId)).toEqual(['op-d', 'op-s']);
+    });
+
+    test('NET-009 (#1274 L2): the failed edit already gone (another tab): the later queued edits still leave with it', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({
+            pending: [
+                laterEdit('op-e', 3, 'entry-d', { category: 'food' }),
+                laterEdit('op-other', 4, 'entry-x', { description: 'Other' }),
+            ],
+        });
+        await failedItem();
+        // Another tab removed the failed edit; this tab has not read it yet.
+        await set(outboxFailedKey('user-1'), persistCodec.stringify([]));
+
+        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        expect(failedOutboxOps()).toEqual([]);
+        expect(opIds()).toEqual(['op-other']);
+    });
+
+    test('NET-009 (#1274 F2): a split changed by the failed edit and a currency-only later edit merge into the new expense', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({
+            opFields: {
+                patch: {
+                    amount: { __wireDecimal: '40.0000' },
+                    participantIds: ['user-1', 'user-2'],
+                    sharingMode: {
+                        type: 'EXACT',
+                        customShares: {
+                            'user-1': { __wireDecimal: '25.0000' },
+                            'user-2': { __wireDecimal: '15.0000' },
+                        },
+                    },
+                },
+            },
+            pending: [laterEdit('op-e', 3, 'entry-d', { currency: 'EUR' })],
+        });
+        const { failed } = await failedItem();
+        const eur = (minor: bigint) => fromUnits(minor, currencyCode('EUR'));
+
+        expect(recreatedOutboxExpense(client, failed)).toMatchObject({
+            description: 'Taxi',
+            amount: eur(400_000n),
+            participantIds: ['user-1', 'user-2'],
+            sharingMode: {
+                type: 'EXACT',
+                customShares: { 'user-1': eur(250_000n), 'user-2': eur(150_000n) },
+            },
+        });
     });
 });
