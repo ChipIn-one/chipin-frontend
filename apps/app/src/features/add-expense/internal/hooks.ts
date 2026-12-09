@@ -17,7 +17,11 @@ import {
 import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useConflictDraftStore } from 'store/conflictDraftStore';
 import { useCreatedExpenseStore } from 'store/createdExpenseStore';
-import { selectExpensePayload, selectExpenseSubmitFeedback } from 'store/expenseModalSelectors';
+import {
+    type ExpenseSubmitFeedback,
+    selectExpensePayload,
+    selectExpenseSubmitFeedback,
+} from 'store/expenseModalSelectors';
 import { type ExpenseModalSource, useExpenseModalStore } from 'store/expenseModalStore';
 import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
 import { selectLastGroupId, useUiPrefsStore } from 'store/ui-prefs';
@@ -45,7 +49,7 @@ interface ExpenseModalSubmitResult {
     onSubmit: () => void;
 }
 
-/** The id of the editor's amount input: a blocked submit moves the focus there (KB EXP-064). */
+/** The id of the editor's amount input: a blocked submit scrolls it into view (KB EXP-064). */
 export const EXPENSE_AMOUNT_INPUT_ID = 'expense-modal-amount';
 
 const getExpenseModalContext = (
@@ -129,6 +133,17 @@ export const useExpenseModalSource = ({
     );
 };
 
+/**
+ * An unchanged edit opened on a conflict draft (§2.6): its blocker does not block the save, which
+ * removes the draft.
+ */
+export const isUnchangedConflictDraft = (
+    feedback: ExpenseSubmitFeedback,
+    editedEntryId: string | undefined,
+    openedDraftEntryId: string | null,
+): boolean =>
+    feedback.reason === EXPENSE_SUBMIT_BLOCKERS.UNCHANGED && openedDraftEntryId === editedEntryId;
+
 export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitResult => {
     const { t } = useTranslation('group');
     const { createExpense, isPending: isCreating } = useCreateExpense();
@@ -138,30 +153,28 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
     const onSubmit = useCallback(() => {
         const state = useExpenseModalStore.getState();
 
-        // KB EXP-064 (#1025): the primary stays enabled; a press while a condition blocks it sends
-        // nothing and shows the one explanation of the first blocker (the amount below its field,
-        // with the focus moved there unless leaving the amount for this press just announced it;
-        // any other in the form-level status).
+        // KB EXP-064 (#1025): while a condition blocks it the primary is dimmed (`aria-disabled`)
+        // but takes the press: it sends nothing and counts as a submit attempt, so the one
+        // explanation of the first blocker shows (the amount below its field, any other in the
+        // form-level status). The focus stays on the primary and the amount is only scrolled into
+        // view: the keyboard opens only on the user's tap (#1123).
         // An unchanged edit opened on a conflict draft is not blocked: it removes the draft below.
         const feedback = selectExpenseSubmitFeedback(state);
-        // The amount error appeared on the blur this press caused: its alert was just read.
-        const wasAmountErrorJustAnnounced = state.isAmountErrorAnnouncedOnBlur;
 
-        state.setAmountErrorAnnouncedOnBlur(false);
-        const isUnchangedDraft =
-            feedback?.reason === EXPENSE_SUBMIT_BLOCKERS.UNCHANGED &&
-            useConflictDraftStore.getState().openedEntryId === state.editContext?.entryId;
-
-        if (feedback && !isUnchangedDraft) {
+        if (
+            feedback &&
+            !isUnchangedConflictDraft(
+                feedback,
+                state.editContext?.entryId,
+                useConflictDraftStore.getState().openedEntryId,
+            )
+        ) {
             state.attemptSubmit();
 
-            if (
-                feedback.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT &&
-                !wasAmountErrorJustAnnounced
-            ) {
-                // A user-action focus (the Save press failed on the amount), allowed by the
-                // no-auto-focus rule (#1123): nothing focuses the amount when the form opens.
-                document.getElementById(EXPENSE_AMOUNT_INPUT_ID)?.focus();
+            if (feedback.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT) {
+                document
+                    .getElementById(EXPENSE_AMOUNT_INPUT_ID)
+                    ?.scrollIntoView({ block: 'center' });
             }
             return;
         }

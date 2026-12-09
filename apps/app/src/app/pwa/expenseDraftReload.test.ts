@@ -197,20 +197,20 @@ describe('save and restore', () => {
         expect(after.amountShares).toEqual(before.amountShares);
     });
 
-    test('the submit attempt and the announced amount error are not saved', () => {
+    test('the submit attempt and the touched amount are not saved', () => {
         openCreateDraft();
         useExpenseModalStore.getState().attemptSubmit();
-        useExpenseModalStore.getState().setAmountErrorAnnouncedOnBlur(true);
+        useExpenseModalStore.getState().markAmountTouched();
 
         saveExpenseDraftForReload();
         expect(savedRaw()).not.toContain('isSubmitAttempted');
-        expect(savedRaw()).not.toContain('isAmountErrorAnnouncedOnBlur');
+        expect(savedRaw()).not.toContain('isAmountTouched');
         useExpenseModalStore.getState().reset();
         expect(restoreExpenseDraftAfterReload()).toBe(true);
 
         const after = useExpenseModalStore.getState();
         expect(after.isSubmitAttempted).toBe(false);
-        expect(after.isAmountErrorAnnouncedOnBlur).toBe(false);
+        expect(after.isAmountTouched).toBe(false);
     });
 
     test('the draft is restored once', () => {

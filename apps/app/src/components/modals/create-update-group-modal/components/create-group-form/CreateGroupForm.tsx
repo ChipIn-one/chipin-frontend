@@ -55,6 +55,11 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const { uploadGroupCover, isPending: isUploadingCover } = useUploadGroupCover();
     const isSaving = isCreatingGroup || isUploadingCover;
     const [inputName, setInputName] = useState('');
+    // #1025: the name was left once, or the dimmed primary was pressed with no name.
+    const [isNameTouched, setIsNameTouched] = useState(false);
+    const [isSubmitAttempted, setIsSubmitAttempted] = useState(false);
+    const nameId = useId();
+    const createHintId = useId();
     const [inputDescription, setInputDescription] = useState('');
     // GRP-006: none picked until the person picks one; saved as OTHER when skipped.
     const [groupType, setGroupType] = useState<GroupType>();
@@ -207,6 +212,22 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         ? t('modal.cover.retry')
         : t('common:buttons.close');
     const primaryLabel = isGroupCreated ? createdPrimaryLabel : t('common:buttons.createGroup');
+    // #1025: with no name the primary is dimmed (`aria-disabled`, still focusable) with a calm
+    // hint; a press is a submit attempt: the name error shows and scrolls into view, the focus
+    // stays on the primary (no keyboard by itself, #1123). Once the group exists the name is set.
+    const isNameMissing = !isGroupCreated && !inputName.trim();
+    const isNameErrorVisible = isNameTouched || isSubmitAttempted;
+    const isCreateHintShown = isNameMissing && !isNameErrorVisible && !isSaving;
+
+    const onPrimaryClick = () => {
+        if (isNameMissing) {
+            setIsSubmitAttempted(true);
+            document.getElementById(nameId)?.scrollIntoView({ block: 'center' });
+            return;
+        }
+        onClickSave();
+    };
+
     // A picked file or a failed upload keeps the picker shown.
     const isCoverShown =
         isCoverOpen || selectedCoverFile !== undefined || uploadError !== undefined;
@@ -246,6 +267,9 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                         isSaving={isSaving || isGroupCreated}
                         name={inputName}
                         nameHint={t('modal.fields.nameHint')}
+                        nameId={nameId}
+                        isNameErrorVisible={isNameErrorVisible}
+                        onNameBlur={() => setIsNameTouched(true)}
                         // The picked type's hint; the typed name is never changed by a pick.
                         namePlaceholder={
                             groupType === undefined
@@ -328,12 +352,17 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
             </OverlayScroll>
 
             <StickyActionBar
+                primaryHint={isCreateHintShown ? t('modal.fields.createHint') : undefined}
+                primaryHintId={createHintId}
                 primary={
+                    // Never native `disabled` for validation: Tab and screen readers skip it.
                     <Button
                         variant="primary"
-                        disabled={!inputName.trim() || isSaving}
+                        disabled={isSaving}
                         loading={isSaving}
-                        onClick={onClickSave}
+                        aria-disabled={isNameMissing || undefined}
+                        aria-describedby={isCreateHintShown ? createHintId : undefined}
+                        onClick={onPrimaryClick}
                     >
                         {primaryLabel}
                     </Button>

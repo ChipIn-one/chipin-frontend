@@ -64,6 +64,26 @@ test('holds the primary, a tertiary under it and a gated-step hint', () => {
     expect(buttons).toEqual(['Add expense', 'Not now']);
 });
 
+test('#1025 a form hint sits under its dimmed primary, which it describes, and is not live', () => {
+    render(
+        <StickyActionBar
+            primaryHint="Enter an amount to add the expense"
+            primaryHintId="bar-hint"
+            primary={
+                <button type="button" aria-disabled="true" aria-describedby="bar-hint">
+                    {ADD_EXPENSE}
+                </button>
+            }
+        />,
+    );
+
+    const primary = screen.getByRole('button', { name: ADD_EXPENSE });
+    const hint = screen.getByText('Enter an amount to add the expense');
+    expect(hint.id).toBe('bar-hint');
+    expect(primary.compareDocumentPosition(hint)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(hint.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+});
+
 test('on a phone the keyboard shrinks the panel, so the body scrolls and the bar sits on it', () => {
     emulatePhone();
     const viewport = installViewport();

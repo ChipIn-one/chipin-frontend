@@ -66,7 +66,7 @@ test('EXP-064 leaves the blocking amount out of the form-level status (#966)', a
     expect(button).toHaveProperty('disabled', false);
 });
 
-test('EXP-064 shows nothing on open; a blocked press describes the first blocker in a polite atomic status and sends nothing', async () => {
+test('EXP-064 #1025 before a press the first blocker is a calm hint under the dimmed primary; a press describes it in a polite atomic status and sends nothing', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     act(() => {
@@ -78,11 +78,19 @@ test('EXP-064 shows nothing on open; a blocked press describes the first blocker
 
     const status = screen.getByRole('status');
     const button = screen.getByRole('button', { name: 'Add expense' });
+    const participantsMessage =
+        'Select eligible participants for this expense. For a direct expense, select a friend whose invitation has been accepted.';
     expect(status.textContent).toBe('');
-    expect(button.getAttribute('aria-describedby')).toBeNull();
+    // The hint is plain text named by the primary, never a live region (nothing announced).
+    const hint = screen.getByText(participantsMessage);
+    expect(button.getAttribute('aria-describedby')).toBe(hint.id);
+    expect(hint.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
     expect(button).toHaveProperty('disabled', false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
 
     await user.click(button);
+    // The hint gives way to the status: one explanation at a time.
+    expect(screen.getAllByText(participantsMessage)).toHaveLength(1);
     expect(onClose).not.toHaveBeenCalled();
     expect(getDefaultTestQueryClient().isMutating()).toBe(0);
     expect(status.textContent).toBe(
@@ -493,6 +501,22 @@ describe('KB NET-007: the expense save offline', () => {
         });
         expect(saveButton()).toHaveProperty('disabled', false);
         expect(container.querySelector('[data-online-only]')).toBeNull();
+    });
+
+    test('#1025 NET-007: offline the OnlineOnly explanation wins over the validation hint', () => {
+        useExpenseModalStore.getState().setAmount('');
+        goOffline();
+        render(<ExpenseButtons onClose={vi.fn()} />, { wrapper: Theme });
+
+        expect(screen.queryByText('Enter an amount to add the expense')).toBeNull();
+        expect(saveButton().getAttribute('aria-describedby')).toBeNull();
+
+        act(() => {
+            onlineManager.setOnline(true);
+        });
+        expect(saveButton().getAttribute('aria-describedby')).toBe(
+            screen.getByText('Enter an amount to add the expense').id,
+        );
     });
 
     test('NET-007: flag off, offline, edit mode: the Save is disabled; online: enabled', () => {

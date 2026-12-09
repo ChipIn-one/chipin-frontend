@@ -505,8 +505,8 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'modal.create-group.validation': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, /^Create group\b/);
-        // The Create group button stays disabled without a name, so the form is never submitted
-        // empty: the required-name message shows once the name field was touched and left empty.
+        // #1025: without a name Create group is dimmed (`aria-disabled`) with a calm hint; the
+        // required-name message shows once the name field was touched and left empty.
         const form = dialog(context.page, 'New group');
         const name = form.getByRole('textbox', { name: 'Group name' });
         await name.fill('x');
@@ -541,13 +541,15 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         await sheet.getByRole('radio', { name: 'Amounts' }).click();
     }),
     'modal.add-expense.validation': recipe(async context => {
-        // Without an amount the save stays disabled and the amount blocker shows from the start
-        // (ExpenseAmountFields, KB EXP-064): nothing to click.
+        // #1025 (KB EXP-064): without an amount the save is dimmed (`aria-disabled`) with a calm
+        // hint; a press shows the amount error. The press is forced: Playwright waits for an
+        // `aria-disabled` button to be enabled, while a browser delivers the click.
         const editor = await openGroupExpenseEditor(context, 'E2E B');
+        const save = editor.getByRole('button', { name: 'Add expense', exact: true });
+        await expect(editor.getByText('Enter an amount to add the expense')).toBeVisible();
+        await expect(save).toHaveAttribute('aria-disabled', 'true');
+        await save.click({ force: true });
         await expect(editor.getByText('Enter an amount greater than zero.')).toBeVisible();
-        await expect(
-            editor.getByRole('button', { name: 'Add expense', exact: true }),
-        ).toBeDisabled();
     }),
     'modal.add-expense.more-options': recipe(async context => {
         // KB EXP-075: the short form's More options reveal Category and Date in place.

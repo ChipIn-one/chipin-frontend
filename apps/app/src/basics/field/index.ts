@@ -5,6 +5,7 @@ import {
     FIELD_INPUT_CLASS,
     FieldBox,
     type FieldControlProps,
+    fieldHintId,
     type FieldProps,
     type FieldSize,
 } from './Field';
@@ -24,6 +25,7 @@ export {
     FieldBox,
     type FieldControlProps,
     type FieldErrorOptions,
+    fieldHintId,
     type FieldProps,
     type FieldSize,
     PhotoField,

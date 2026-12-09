@@ -37,6 +37,9 @@ interface FieldProps {
     children: (control: FieldControlProps) => ReactNode;
 }
 
+/** The id of a field's hint (while shown), for a control of the field it also describes. */
+const fieldHintId = (controlId: string): string => `${controlId}-hint`;
+
 /** Label above, the control, then the hint or the error with its icon (danger text) below. */
 const Field = ({
     id,
@@ -51,7 +54,7 @@ const Field = ({
 }: FieldProps) => {
     const generatedId = useId();
     const controlId = id ?? generatedId;
-    const hintId = `${controlId}-hint`;
+    const hintId = fieldHintId(controlId);
     const errorId = `${controlId}-error`;
     const isInvalid = hasError(error);
     const isHintShown = !isInvalid && hint !== undefined && hint !== null && hint !== '';
@@ -168,6 +171,7 @@ export {
     FIELD_INPUT_CLASS,
     FieldBox,
     type FieldControlProps,
+    fieldHintId,
     type FieldProps,
     type FieldSize,
 };
