@@ -31,6 +31,11 @@ const MAX_FILE_SIZE_MB = IMAGE_MAX_FILE_SIZE_BYTES / (1024 * 1024);
 interface PhotoFieldProps {
     /** The visible label above the box ("Group cover"). */
     label: ReactNode;
+    /**
+     * The label is read by assistive technology only: a form that shows it beside the field
+     * (GRP-066, the desktop group settings).
+     */
+    isLabelHidden?: boolean;
     /** The current photo; none: the empty box with "Add photo". */
     previewUrl?: string | null;
     /**
@@ -79,6 +84,7 @@ interface FileErrorState {
 /** Photo picker field (group cover): empty, uploaded (Change, Remove), uploading, error. */
 const PhotoField = ({
     label,
+    isLabelHidden = false,
     previewUrl,
     previewAlt,
     emptyArt,
@@ -204,7 +210,10 @@ const PhotoField = ({
 
     return (
         <div className={styles.root}>
-            <span id={labelId} className={fieldStyles.label}>
+            <span
+                id={labelId}
+                className={isLabelHidden ? fieldStyles.labelHidden : fieldStyles.label}
+            >
                 {label}
             </span>
 

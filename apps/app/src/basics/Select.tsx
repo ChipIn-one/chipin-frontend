@@ -41,9 +41,17 @@ interface Props {
     pickerLabel?: ReactNode;
     /** The picker row's 32 icon tile or avatar. */
     pickerLeading?: ReactNode;
-    /** The picker row's invalid state: danger value and `aria-invalid`. */
+    /** Invalid: the picker row's danger value, and `aria-invalid` on either trigger. */
     isInvalid?: boolean;
     isDisabled?: boolean;
+    /**
+     * The `default` trigger's id, so a `Field` label (`<label htmlFor>`) names it, and the ids of
+     * the texts that describe it (the field's hint or error, GRP-066).
+     */
+    id?: string;
+    'aria-describedby'?: string;
+    /** The `default` trigger's class (a form sizes it as its fields). */
+    triggerClassName?: string;
 }
 
 /** The gap between a picker row and its open list, in px. */
@@ -68,6 +76,9 @@ const Select = ({
     pickerLeading,
     isInvalid = false,
     isDisabled = false,
+    id,
+    'aria-describedby': ariaDescribedBy,
+    triggerClassName,
 }: Props) => {
     const selectedItem = items.find(item => item.value === value);
     const shownValue = renderValue ? renderValue(selectedItem) : selectedItem?.label;
@@ -86,6 +97,10 @@ const Select = ({
                 </SelectPrimitive.Trigger>
             ) : (
                 <RadixSelect.Trigger
+                    id={id}
+                    aria-describedby={ariaDescribedBy}
+                    aria-invalid={isInvalid || undefined}
+                    className={triggerClassName}
                     placeholder={placeholder}
                     variant={triggerVariant}
                     color={triggerColor}

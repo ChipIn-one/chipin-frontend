@@ -367,7 +367,23 @@
             "simplifyDebtsSubtitle": "Minimize the number of transactions",
             "simplifyDebtsOwnerOnly": "Only the group owner can change this setting.",
             "simplifyDebtsUnsupported": "Debt simplification is unavailable for this group.",
-            "simplifyDebtsUpdating": "Updating debt simplification..."
+            "simplifyDebtsUpdating": "Updating debt simplification...",
+            "form": {
+                "groupCard": "Group",
+                "autosave": "Changes save automatically",
+                "saving": "Saving…",
+                "saved": "Saved",
+                "nameLabel": "Name",
+                "nameHint": "Shown on the cover and in lists",
+                "descriptionHint": "Optional, up to 2 lines on the cover",
+                "coverLabel": "Cover photo",
+                "coverHint": "Shown at the top of the group page",
+                "dangerZone": "Danger zone",
+                "leaveHint": "You stop seeing {{name}}.",
+                "deleteGroup": "Delete group",
+                "deleteHint": "Deletes {{name}} for every member.",
+                "coverError": "The photo could not be uploaded. Try again."
+            }
         },
         "balances": {
             "settled": "Settled up",

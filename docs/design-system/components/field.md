@@ -31,21 +31,22 @@ Source: [`basics/field/`](../../../apps/app/src/basics/field/).
 
 `TextField` (plus native `input` props; `TextArea` takes the same, with `textarea` props):
 
-| Prop                | Type                          | Default   | Description                                                         |
-| ------------------- | ----------------------------- | --------- | ------------------------------------------------------------------- |
-| `label`             | `ReactNode`                   | required  | Visible `<label htmlFor>` above the control                         |
-| `isLabelHidden`     | `boolean`                     | `false`   | The label is read by assistive technology only (inline split rows)  |
-| `hint`              | `ReactNode`                   | —         | Caption below; `${id}-hint`; the error replaces it while shown      |
-| `error`             | `ReactNode`                   | —         | The validation message; shown after blur or a submit attempt        |
-| `isSubmitAttempted` | `boolean`                     | `false`   | The form was submitted once: the error shows without a blur         |
-| `isErrorVisible`    | `boolean`                     | —         | Overrides the timing (`true` shows now, `false` hides)              |
-| `errorLive`         | `'alert' \| 'polite'`         | `'alert'` | `polite`: an always-mounted live region (a message shown from open) |
-| `maxLength`         | `number`                      | —         | With a string `value`, a "12/60" counter in the hint row            |
-| `hasCounter`        | `boolean`                     | `true`    | Turns the counter off                                               |
-| `size`              | `'md' \| 'dense' \| 'inline'` | `'md'`    | 48; dense is 40 from `md` only (desktop toolbars); inline 44        |
-| `leading`           | `ReactNode`                   | —         | An icon before the text (`TextField` only)                          |
-| `trailing`          | `ReactNode`                   | —         | A control or unit after the text (`TextField` only)                 |
-| `className`         | `string`                      | —         | Class of the field; `boxClassName` the box; `inputClassName` input  |
+| Prop                | Type                          | Default   | Description                                                                                                                               |
+| ------------------- | ----------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`             | `ReactNode`                   | required  | Visible `<label htmlFor>` above the control                                                                                               |
+| `isLabelHidden`     | `boolean`                     | `false`   | The label is read by assistive technology only (inline split rows)                                                                        |
+| `labelPlacement`    | `'above' \| 'side'`           | `'above'` | `side` (GRP-066 desktop settings): label and hint in a left column, the control and its error right; the hint stays while the error shows |
+| `hint`              | `ReactNode`                   | —         | Caption below; `${id}-hint`; the error replaces it while shown                                                                            |
+| `error`             | `ReactNode`                   | —         | The validation message; shown after blur or a submit attempt                                                                              |
+| `isSubmitAttempted` | `boolean`                     | `false`   | The form was submitted once: the error shows without a blur                                                                               |
+| `isErrorVisible`    | `boolean`                     | —         | Overrides the timing (`true` shows now, `false` hides)                                                                                    |
+| `errorLive`         | `'alert' \| 'polite'`         | `'alert'` | `polite`: an always-mounted live region (a message shown from open)                                                                       |
+| `maxLength`         | `number`                      | —         | With a string `value`, a "12/60" counter in the hint row                                                                                  |
+| `hasCounter`        | `boolean`                     | `true`    | Turns the counter off                                                                                                                     |
+| `size`              | `'md' \| 'dense' \| 'inline'` | `'md'`    | 48; dense is 40 from `md` only (desktop toolbars); inline 44                                                                              |
+| `leading`           | `ReactNode`                   | —         | An icon before the text (`TextField` only)                                                                                                |
+| `trailing`          | `ReactNode`                   | —         | A control or unit after the text (`TextField` only)                                                                                       |
+| `className`         | `string`                      | —         | Class of the field; `boxClassName` the box; `inputClassName` input                                                                        |
 
 `SearchField` (plus native `input` props): `label` (the translated name, required; no visible
 label), `value`, `onValueChange`, `onClear`, `clearLabel` (default "Clear search"),
@@ -92,9 +93,10 @@ Try again opens the picker), `isDisabled`, `unavailableReasonId` (offline: the a
 `aria-disabled` and described by that note, and do nothing), `ratio` (default `GROUP_COVER_RATIO`,
 16:7), `onFileSelect(file | null)` (a file that passed `validateImageFile`: JPEG, PNG or WebP up to
 5 MB, `helpers/imageFile.ts`; `null` when a pick was rejected, so the earlier pick is dropped),
-`onRemove` (shows Remove).
+`onRemove` (shows Remove), `isLabelHidden` (the label for assistive technology only, where a form
+shows it beside the field, GRP-066).
 
-`Field`: `id`, `label`, `isLabelHidden`, `hint`, `counter`, `error` (shown as given),
+`Field`: `id`, `label`, `isLabelHidden`, `labelPlacement`, `hint`, `counter`, `error` (shown as given),
 `errorLive`, `className`, and `children(control)` that spreads `{ id, aria-describedby,
 aria-invalid }` on the control. `FieldBox`: `size`, `shape` (`'pill'` for search),
 `isInvalid`, `isDisabled`, `isReadOnly`, `isMultiline`.

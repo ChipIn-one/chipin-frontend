@@ -1,0 +1,143 @@
+/*
+ * GRP-066 (#1235, Group settings board): the desktop Settings tab, section cards in the content
+ * column as the supporting pane's cards (GroupPane.module.css): a title-3 head, then one row per
+ * field (label and hint left, the control right) under a divider. Danger zone last, outlined in
+ * the danger border role. The 6 px label gap is the Field family's.
+ */
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-5);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-2);
+    min-height: var(--cp-touch-target);
+    padding: var(--cp-space-3) var(--cp-space-4) 0;
+    box-sizing: border-box;
+}
+
+.title {
+    margin: 0;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+}
+
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+    font: var(--cp-type-caption);
+    color: var(--cp-text-muted);
+}
+
+.statusIcon {
+    flex: none;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+.row {
+    padding: var(--cp-space-4);
+}
+
+.row + .row,
+.row + .list {
+    border-top: 1px solid var(--cp-border-default);
+}
+
+/* The rows sit on the card itself: no second surface or radius (doubled to beat `List`). */
+.list.list {
+    border-radius: 0;
+    background: transparent;
+}
+
+/* The cover row: the same columns as a `Field` with `labelPlacement="side"`. */
+.sideRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--cp-space-4);
+    align-items: start;
+}
+
+.sideLabel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    min-width: 0;
+}
+
+.label {
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.hint {
+    margin: 0;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.cover {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+/*
+ * The Type select drawn as the fields around it: full width at the control height (doubled to
+ * beat the Radix trigger size).
+ */
+.select.select {
+    width: 100%;
+    height: var(--cp-control-height);
+}
+
+.danger {
+    box-shadow: inset 0 0 0 1px var(--cp-status-danger-border);
+}
+
+.dangerTitle {
+    color: var(--cp-status-danger-text);
+}
+
+.dangerRow {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-4);
+    padding: var(--cp-space-4);
+}
+
+.dangerRow + .dangerRow {
+    border-top: 1px solid var(--cp-border-default);
+}
+
+.dangerText {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    min-width: 0;
+}
+
+/*
+ * Leave group: lower emphasis than the filled Delete group, outlined in the danger roles (a
+ * tertiary DS button; the doubled class wins over its variant colour).
+ */
+.dangerRow .outlinedDanger.outlinedDanger {
+    flex: none;
+    box-shadow: inset 0 0 0 1px var(--cp-status-danger-border);
+    color: var(--cp-status-danger-text);
+}
