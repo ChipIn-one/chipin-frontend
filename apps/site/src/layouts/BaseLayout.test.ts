@@ -61,7 +61,7 @@ describe('BaseLayout social preview', () => {
                 )
                 ?.attrs.find(attr => attr.name === 'content')?.value;
 
-        expect(meta('property', 'og:image')).toBe('https://chipin.one/og-image.png');
+        expect(meta('property', 'og:image')).toBe('https://chipin.one/og-image.png?v=2');
         expect(meta('property', 'og:image:width')).toBe('1200');
         expect(meta('property', 'og:image:height')).toBe('630');
         expect(meta('property', 'og:image:type')).toBe('image/png');
@@ -69,7 +69,7 @@ describe('BaseLayout social preview', () => {
         expect(meta('name', 'twitter:card')).toBe('summary_large_image');
         expect(meta('name', 'twitter:title')).toBe(meta('property', 'og:title'));
         expect(meta('name', 'twitter:description')).toBe(meta('property', 'og:description'));
-        expect(meta('name', 'twitter:image')).toBe('https://chipin.one/og-image.png');
+        expect(meta('name', 'twitter:image')).toBe('https://chipin.one/og-image.png?v=2');
         expect(meta('name', 'twitter:image:alt')).toBe(meta('property', 'og:image:alt'));
     });
 });

@@ -89,7 +89,9 @@ const alternates =
         ? []
         : translations.map(target => ({ hreflang: target, href: absolute(target, slug) }));
 // One social preview for every page, absolute on `site` (#940); source: src/assets/og-image.svg.
-const ogImage = new URL('/og-image.png', site).href;
+// `?v=2` (#1038): the brand +25 % card, so messengers that cached the old image fetch it again;
+// apps/app/index.html links the same URL.
+const ogImage = new URL('/og-image.png?v=2', site).href;
 const ogImageAlt = messages(locale).meta.ogImageAlt;
 // #941: the JSON-LD on the locale home pages (`/`, `/ru/`); #147: a BreadcrumbList on a page with a
 // breadcrumb. A data block the browser does not execute: the CSP script-src does not apply to it,
