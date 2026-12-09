@@ -1,3 +1,4 @@
+import { useId, useRef } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Code, Flex, Text } from '@radix-ui/themes';
 import { type LucideIcon, MonitorIcon, MoonIcon, RefreshCwIcon, SunIcon } from 'lucide-react';
@@ -37,6 +38,9 @@ const AppSettingsSection = ({ isLoading }: Props) => {
     const isSwUpdateAvailable = usePwaStore(s => s.isSwUpdateAvailable);
     const { updateSelf } = useUpdateSelf();
     const theme = useUserSetting(userTheme);
+    // KB USR-104: the install row gives the focus to its section as it goes (never to body).
+    const sectionRef = useRef<HTMLElement>(null);
+    const titleId = useId();
 
     const onChangeTheme = (value: string) => {
         const nextTheme = value as ThemeName;
@@ -45,8 +49,8 @@ const AppSettingsSection = ({ isLoading }: Props) => {
     };
 
     return (
-        <ListSection>
-            <SectionHeader as="h2" title={t('app.title')} />
+        <ListSection ref={sectionRef} tabIndex={-1} aria-labelledby={titleId}>
+            <SectionHeader as="h2" id={titleId} title={t('app.title')} />
             <List>
                 {isLoading ? (
                     <>
@@ -56,7 +60,7 @@ const AppSettingsSection = ({ isLoading }: Props) => {
                 ) : (
                     <>
                         {/* #1133 (KB USR-099): first while ChipIn can be installed here. */}
-                        <InstallAppRow />
+                        <InstallAppRow focusOnHideRef={sectionRef} />
                         {/* The theme row: its title, then the full-width control under it. */}
                         <div>
                             <ListRow

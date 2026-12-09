@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type RefObject, useState } from 'react';
 import { DownloadIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,11 +18,24 @@ import styles from './InstallAppCard.module.css';
  * action (chevron). From `lg` with an install event: the row with a trailing Install button and the
  * "own window" wording. Hidden once installed.
  */
-export const InstallAppRow = () => {
+interface Props {
+    /** USR-104: where the focus goes when the row unmounts under it (the browser's dialog ended). */
+    focusOnHideRef: RefObject<HTMLElement | null>;
+}
+
+export const InstallAppRow = ({ focusOnHideRef }: Props) => {
     const { t } = useTranslation(['settings', 'pwa']);
-    const { method, prompt } = useInstallApp();
+    const { method, prompt: callPrompt } = useInstallApp();
     const isDesktop = useIsDesktop();
     const [isStepsOpen, setIsStepsOpen] = useState(false);
+
+    // Accepting installs the app and Cancel drops the install event: either way the row unmounts.
+    const prompt = () =>
+        callPrompt().then(outcome => {
+            if (outcome === 'accepted' || outcome === 'dismissed') {
+                focusOnHideRef.current?.focus();
+            }
+        });
 
     if (method === null) {
         return null;

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -46,17 +47,51 @@ const storeRecord = (record: PwaInstallRecord) => {
     localStorage.setItem(LS_KEY_PWA_INSTALL, JSON.stringify(record));
 };
 
-const renderCard = (props: { isHomeCalm?: boolean; hasGroups?: boolean } = {}) =>
-    render(
-        <InstallAppCard
-            isHomeCalm={props.isHomeCalm ?? true}
-            hasGroups={props.hasGroups ?? true}
-        />,
+const HOME_TITLE = 'Home';
+
+// The page around the card: its heading takes the focus when the card goes (USR-104).
+const HomeWithCard = ({ isHomeCalm = true, hasGroups = true }) => {
+    const titleRef = useRef<HTMLHeadingElement>(null);
+
+    return (
+        <>
+            <h1 ref={titleRef} tabIndex={-1}>
+                {HOME_TITLE}
+            </h1>
+            <InstallAppCard
+                isHomeCalm={isHomeCalm}
+                hasGroups={hasGroups}
+                focusOnHideRef={titleRef}
+            />
+        </>
     );
+};
+
+const renderCard = (props: { isHomeCalm?: boolean; hasGroups?: boolean } = {}) =>
+    render(<HomeWithCard {...props} />);
+
+const SETTINGS_TITLE = 'App settings';
+
+const SettingsWithRow = () => {
+    const sectionRef = useRef<HTMLElement>(null);
+
+    return (
+        <section ref={sectionRef} tabIndex={-1} aria-label={SETTINGS_TITLE}>
+            <InstallAppRow focusOnHideRef={sectionRef} />
+        </section>
+    );
+};
+
+// USR-104: the card (or the row) unmounts under the focus; the focus goes to the page, not body.
+const expectFocusOnHomeTitle = () => {
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: HOME_TITLE }));
+};
 
 const { callPWAInstall } = usePwaStore.getState();
 
-const queryCard = () => screen.queryByRole('region', { name: CARD_NAME });
+// The card is its install row and its ×; the section has no name of its own (the row says it).
+const queryCard = () => screen.queryByRole('button', { name: new RegExp(CARD_NAME) });
 
 beforeEach(() => {
     localStorage.clear();
@@ -107,14 +142,14 @@ test('USR-100 the card waits for a calm Home, online, below lg', () => {
     expect(queryCard()).toBeNull();
 
     isDesktop.value = true;
-    rerender(<InstallAppCard isHomeCalm hasGroups />);
+    rerender(<HomeWithCard />);
     expect(queryCard()).toBeNull();
 
     isDesktop.value = false;
     act(() => {
         useConnectivityStore.setState({ mode: 'offline' });
     });
-    rerender(<InstallAppCard isHomeCalm hasGroups />);
+    rerender(<HomeWithCard />);
     expect(queryCard()).toBeNull();
 
     act(() => {
@@ -134,14 +169,20 @@ test('USR-100 not on the visit of a pending early supporter promo', () => {
     expect(queryCard()).toBeNull();
 });
 
+test('USR-104 the card takes no focus as it shows', () => {
+    storeRecord({ dismissCount: 0, expenseSavedAt: Date.now() });
+    usePwaStore.setState({ pwaInstallPrompt: promptEvent('accepted') });
+    renderCard();
+
+    expect(queryCard()).not.toBeNull();
+    expect(document.activeElement).toBe(document.body);
+});
+
 test('USR-101 Android: the row opens the browser dialog; accepting hides the card', async () => {
     const user = userEvent.setup();
     storeRecord({ dismissCount: 0, expenseSavedAt: Date.now() });
     usePwaStore.setState({ pwaInstallPrompt: promptEvent('accepted') });
     renderCard();
-
-    // USR-104: nothing takes the focus on show.
-    expect(document.activeElement).toBe(document.body);
 
     await user.click(screen.getByRole('button', { name: /Install ChipIn/ }));
 
@@ -150,6 +191,7 @@ test('USR-101 Android: the row opens the browser dialog; accepting hides the car
     });
     expect(usePwaStore.getState().isPwaInstalled).toBe(true);
     expect(getPwaInstallRecord().dismissCount).toBe(0);
+    await waitFor(expectFocusOnHomeTitle);
 });
 
 test('USR-101 Android: Cancel in the browser dialog counts as not now', async () => {
@@ -164,6 +206,7 @@ test('USR-101 Android: Cancel in the browser dialog counts as not now', async ()
         expect(getPwaInstallRecord().dismissCount).toBe(1);
     });
     expect(queryCard()).toBeNull();
+    await waitFor(expectFocusOnHomeTitle);
 });
 
 test('USR-103 × hides the card for 30 days, the second × for good', async () => {
@@ -176,6 +219,7 @@ test('USR-103 × hides the card for 30 days, the second × for good', async () =
 
     expect(queryCard()).toBeNull();
     expect(getPwaInstallRecord()).toMatchObject({ dismissCount: 1 });
+    expectFocusOnHomeTitle();
     unmount();
 
     // 31 days later the card is back; its second × is final.
@@ -189,6 +233,7 @@ test('USR-103 × hides the card for 30 days, the second × for good', async () =
 
     expect(queryCard()).toBeNull();
     expect(getPwaInstallRecord()).toMatchObject({ dismissCount: 2 });
+    expectFocusOnHomeTitle();
 });
 
 test('USR-102 iOS Safari: the row opens the steps; closing them counts as not now', async () => {
@@ -211,13 +256,31 @@ test('USR-102 iOS Safari: the row opens the steps; closing them counts as not no
     });
     expect(queryCard()).toBeNull();
     expect(getPwaInstallRecord().dismissCount).toBe(1);
+    await waitFor(expectFocusOnHomeTitle);
+});
+
+test('USR-102 iOS Safari: closing the steps from the card keeps the focus on the page', async () => {
+    const user = userEvent.setup();
+    stubBrowser(IPHONE_SAFARI, 5);
+    storeRecord({ dismissCount: 0, expenseSavedAt: Date.now() });
+    renderCard();
+
+    await user.click(screen.getByRole('button', { name: /Install ChipIn/ }));
+    await screen.findByRole('dialog', { name: 'Add to Home Screen' });
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(queryCard()).toBeNull();
+    await waitFor(expectFocusOnHomeTitle);
 });
 
 test('USR-099 the Settings row ignores the dismissals and hides once installed', () => {
     storeRecord({ dismissCount: 2, dismissedAt: Date.now() });
     usePwaStore.setState({ pwaInstallPrompt: promptEvent('accepted') });
 
-    const { rerender } = render(<InstallAppRow />);
+    const { rerender } = render(<SettingsWithRow />);
 
     expect(screen.getByRole('button', { name: /Install app/ }).textContent).toContain(
         'Add it to your home screen',
@@ -226,7 +289,7 @@ test('USR-099 the Settings row ignores the dismissals and hides once installed',
     act(() => {
         usePwaStore.setState({ isPwaInstalled: true, pwaInstallPrompt: null });
     });
-    rerender(<InstallAppRow />);
+    rerender(<SettingsWithRow />);
 
     expect(screen.queryByRole('button', { name: /Install app/ })).toBeNull();
 });
@@ -237,7 +300,7 @@ test('USR-099 desktop: the row has an Install button and the own-window wording'
     const prompt = vi.fn(() => Promise.resolve<PwaInstallOutcome>('accepted'));
     usePwaStore.setState({ pwaInstallPrompt: promptEvent('accepted'), callPWAInstall: prompt });
 
-    render(<InstallAppRow />);
+    render(<SettingsWithRow />);
 
     expect(screen.getByText('Open ChipIn in its own window')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Install' }));
@@ -250,7 +313,7 @@ test('USR-099 desktop Safari and Firefox: no row', () => {
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
     );
 
-    const { container } = render(<InstallAppRow />);
+    const { container } = render(<SettingsWithRow />);
 
     expect(container.textContent).toBe('');
 });
@@ -258,9 +321,25 @@ test('USR-099 desktop Safari and Firefox: no row', () => {
 test('USR-102 iOS Safari: the Settings row opens the steps', async () => {
     const user = userEvent.setup();
     stubBrowser(IPHONE_SAFARI, 5);
-    render(<InstallAppRow />);
+    render(<SettingsWithRow />);
 
     await user.click(screen.getByRole('button', { name: /Install app/ }));
 
     expect(await screen.findByRole('dialog', { name: 'Add to Home Screen' })).toBeTruthy();
+});
+
+test('USR-101 Android: Cancel from the Settings row keeps the focus in the section', async () => {
+    const user = userEvent.setup();
+    usePwaStore.setState({ pwaInstallPrompt: promptEvent('dismissed') });
+    render(<SettingsWithRow />);
+
+    await user.click(screen.getByRole('button', { name: /Install app/ }));
+
+    await waitFor(() => {
+        expect(screen.queryByRole('button', { name: /Install app/ })).toBeNull();
+    });
+    // USR-104: the row is gone with the event; the focus is on its section, not on body.
+    await waitFor(() => {
+        expect(document.activeElement).toBe(screen.getByRole('region', { name: SETTINGS_TITLE }));
+    });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { type RefObject, useEffect, useState, useSyncExternalStore } from 'react';
 import { DownloadIcon, XIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -29,6 +29,11 @@ interface Props {
      */
     isHomeCalm: boolean;
     hasGroups: boolean;
+    /**
+     * USR-104: where the focus goes when the card unmounts under it (×, Cancel in the browser's
+     * dialog, the end of the iOS steps), never `<body>`: the page heading (`tabIndex=-1`).
+     */
+    focusOnHideRef: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -37,7 +42,7 @@ interface Props {
  * × is "not now". It shows only after a reason (USR-100), never in the installed app, never with
  * the early supporter promo of this visit, and never moves the focus.
  */
-export const InstallAppCard = ({ isHomeCalm, hasGroups }: Props) => {
+export const InstallAppCard = ({ isHomeCalm, hasGroups, focusOnHideRef }: Props) => {
     const { t } = useTranslation('pwa');
     const { method, prompt } = useInstallApp();
     const isDesktop = useIsDesktop();
@@ -68,6 +73,16 @@ export const InstallAppCard = ({ isHomeCalm, hasGroups }: Props) => {
         setRecord(next);
     };
 
+    // USR-104: the card is gone (or going) with the focused control; never leave the focus on body.
+    const moveFocusOnHide = () => {
+        focusOnHideRef.current?.focus();
+    };
+
+    const onNotNow = () => {
+        dismiss();
+        moveFocusOnHide();
+    };
+
     const onActivate = () => {
         if (method === 'ios-steps') {
             setIsStepsOpen(true);
@@ -77,6 +92,10 @@ export const InstallAppCard = ({ isHomeCalm, hasGroups }: Props) => {
             // USR-101: Cancel in the browser's dialog counts as "not now".
             if (outcome === 'dismissed') {
                 dismiss();
+            }
+            // Accepting installs the app and Cancel snoozes the card: either way it unmounts.
+            if (outcome === 'accepted' || outcome === 'dismissed') {
+                moveFocusOnHide();
             }
         });
     };
@@ -101,7 +120,7 @@ export const InstallAppCard = ({ isHomeCalm, hasGroups }: Props) => {
     return (
         <>
             {isShown && (
-                <section className={styles.card} aria-label={t('install.title')}>
+                <section className={styles.card}>
                     <ListRow
                         as="button"
                         className={styles.row}
@@ -111,13 +130,18 @@ export const InstallAppCard = ({ isHomeCalm, hasGroups }: Props) => {
                         trailing={<RowValue hasChevron />}
                         onClick={onActivate}
                     />
-                    <IconButton aria-label={t('install.notNow')} onClick={dismiss}>
+                    <IconButton aria-label={t('install.notNow')} onClick={onNotNow}>
                         <XIcon />
                     </IconButton>
                 </section>
             )}
             {method === 'ios-steps' && (
-                <IosInstallSheet open={isStepsOpen} onOpenChange={onStepsOpenChange} />
+                <IosInstallSheet
+                    open={isStepsOpen}
+                    onOpenChange={onStepsOpenChange}
+                    // The row it would return to is gone with the card.
+                    onAfterClose={moveFocusOnHide}
+                />
             )}
         </>
     );

@@ -44,6 +44,11 @@ interface TopBarProps {
      * on-screen keyboard), as an overlay focuses its title.
      */
     focusTitleOnOpen?: boolean;
+    /**
+     * large: the title's ref. With it the title is a focus target (`tabIndex=-1`, never tabbed
+     * to): the page moves the focus there when the focused control goes away (KB USR-104).
+     */
+    titleRef?: RefObject<HTMLHeadingElement | null>;
     className?: string;
 }
 
@@ -113,10 +118,12 @@ const TopBar = ({
     collapseTargetRef,
     coverTone = 'photo',
     focusTitleOnOpen = false,
+    titleRef,
     className,
 }: TopBarProps) => {
     // large: its own title; on-cover: the caller's cover; compact never collapses (no target).
-    const largeTitleRef = useRef<HTMLHeadingElement>(null);
+    const ownTitleRef = useRef<HTMLHeadingElement>(null);
+    const largeTitleRef = titleRef ?? ownTitleRef;
     const barRef = useRef<HTMLDivElement>(null);
     const barTitleRef = useRef<HTMLHeadingElement>(null);
     const isTitleFocused = focusTitleOnOpen && variant === 'compact';
@@ -167,7 +174,11 @@ const TopBar = ({
                 )}
             </div>
             {variant === 'large' ? (
-                <Heading ref={largeTitleRef} className={styles.largeTitle}>
+                <Heading
+                    ref={largeTitleRef}
+                    className={styles.largeTitle}
+                    tabIndex={titleRef ? -1 : undefined}
+                >
                     {title}
                 </Heading>
             ) : null}

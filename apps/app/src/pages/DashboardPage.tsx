@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Container, Flex, Spinner, Text } from '@radix-ui/themes';
 import { ChevronsDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
@@ -62,6 +62,8 @@ const DashboardPage = () => {
     const ratesQuery = useCurrencyRatesQuery();
     const groupsList = useGroupsList();
     const groups = groupsList.groups ?? NO_GROUPS;
+    // KB USR-104: the install card gives the focus to the "Home" heading as it goes.
+    const homeTitleRef = useRef<HTMLHeadingElement>(null);
     const knownUsers = useKnownUsers();
     const friends = knownUsers.friends ?? [];
     const selfUser = useSelfUserState();
@@ -215,7 +217,11 @@ const DashboardPage = () => {
         dashboardView === 'error' ? null : (
             <Flex direction="column" gap={isDesktop ? '5' : '4'}>
                 {/* Below `lg` only: above the balance card, in the page flow. */}
-                <InstallAppCard isHomeCalm={isHomeCalm} hasGroups={hasGroups} />
+                <InstallAppCard
+                    isHomeCalm={isHomeCalm}
+                    hasGroups={hasGroups}
+                    focusOnHideRef={homeTitleRef}
+                />
                 <DashboardSummary
                     isLoading={balancesQuery.isLoading}
                     hasExpenseHistory={hasExpenseHistory}
@@ -354,7 +360,7 @@ const DashboardPage = () => {
 
     return (
         <Container size="4" pb="6">
-            <HomeTopBar />
+            <HomeTopBar titleRef={homeTitleRef} />
             {createGroupIntentKey !== null && (
                 <CreateUpdateGroupModal key={createGroupIntentKey} type="create" defaultOpen />
             )}

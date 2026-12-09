@@ -9,6 +9,8 @@ import styles from './IosInstallSheet.module.css';
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    /** After the close has moved the focus: the Home card, gone by then, moves it on (USR-104). */
+    onAfterClose?: () => void;
 }
 
 /**
@@ -16,7 +18,7 @@ interface Props {
  * install event. A Sheet below `sm`, a 560 Dialog from `sm`; no field, so no keyboard. Got it and
  * every other close go through `onOpenChange(false)`.
  */
-export const IosInstallSheet = ({ open, onOpenChange }: Props) => {
+export const IosInstallSheet = ({ open, onOpenChange, onAfterClose }: Props) => {
     const { t } = useTranslation('pwa');
     const steps = [
         <>
@@ -41,6 +43,7 @@ export const IosInstallSheet = ({ open, onOpenChange }: Props) => {
         <Sheet
             open={open}
             onOpenChange={onOpenChange}
+            onAfterClose={onAfterClose}
             title={t('ios.title')}
             size="form-lg"
             footer={
