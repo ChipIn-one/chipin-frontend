@@ -127,6 +127,8 @@
 .bar i {
     display: block;
     flex-basis: 0;
+    /* A side that is not zero (only then rendered) stays visible however small its share. */
+    min-width: 2px;
     height: 100%;
 }
 
@@ -140,10 +142,12 @@
     background: var(--cp-debt-owed);
 }
 
+/* The two sums wrap onto two lines when they do not fit side by side (long amounts, RU). */
 .ends {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--cp-space-2);
+    gap: var(--cp-space-1) var(--cp-space-2);
     font: var(--cp-type-caption);
     font-variant-numeric: tabular-nums;
 }
@@ -162,4 +166,9 @@
 
 .none {
     color: var(--cp-text-muted);
+}
+
+.ends > :last-child {
+    margin-inline-start: auto;
+    text-align: end;
 }

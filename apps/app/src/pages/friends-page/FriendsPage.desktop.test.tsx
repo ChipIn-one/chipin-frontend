@@ -4,25 +4,31 @@
 import { Theme } from '@radix-ui/themes';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { useAuthStore } from 'store/authStore';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
-import { renderWithQueryClient } from 'test/renderWithQueryClient';
+import { setupMswServer } from 'test/mswServer';
+import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
+import { mountAsUserClient } from 'test/userClient';
 
 import { FriendsPage } from './FriendsPage';
 
 import 'i18n/index';
 
-// The viewport: the `lg` query (1280, MEDIA_QUERIES.fromLg) matches only while `isDesktop`.
+// The viewport: the `lg` query (1280, MEDIA_QUERIES.fromLg) matches only while `isDesktop`; a
+// coarse pointer (with `navigator.share`, the native share sheet) only while `isCoarse`.
 const layout = vi.hoisted(() => {
-    const state = { isDesktop: true };
+    const state = { isDesktop: true, isCoarse: false };
 
     Object.defineProperty(window, 'matchMedia', {
         configurable: true,
         value: (query: string) => ({
-            matches: state.isDesktop && query === '(min-width: 1280px)',
+            matches:
+                (state.isDesktop && query === '(min-width: 1280px)') ||
+                (state.isCoarse && query === '(pointer: coarse)'),
             media: query,
             addEventListener: () => undefined,
             removeEventListener: () => undefined,
@@ -35,10 +41,20 @@ const layout = vi.hoisted(() => {
 
 vi.mock('hooks/useSelfUser', async importOriginal => {
     const original = await importOriginal<typeof import('hooks/useSelfUser')>();
+    const self = { id: 'self', inviteToken: 'invite-token-0123456789' };
 
     return {
         ...original,
-        useSelfUser: () => ({ id: 'self', inviteToken: 'invite-token-0123456789' }),
+        useSelfUser: () => self,
+        // The empty list's onboarding (FriendInviteEmptyState) reads the self user's state.
+        useSelfUserState: () => ({
+            user: self,
+            isLoading: false,
+            isFetched: true,
+            isError: false,
+            hasRefreshError: false,
+            refetch: () => undefined,
+        }),
     };
 });
 
@@ -56,8 +72,11 @@ const named = (
     return { ...friend, user: { ...friend.user, displayName } };
 };
 
+const server = setupMswServer();
+
 beforeEach(() => {
     layout.isDesktop = true;
+    layout.isCoarse = false;
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
     seedKnownUsers([
         named('friend-1', 'Jo', [['USD', -45_500_000n]]),
@@ -70,13 +89,18 @@ beforeEach(() => {
     ]);
 });
 
-const renderPage = () =>
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+
+const renderPage = (client = createTestQueryClient()) =>
     renderWithQueryClient(
         <MemoryRouter>
             <Theme>
                 <FriendsPage />
             </Theme>
         </MemoryRouter>,
+        client,
     );
 
 const pane = () => screen.getByRole('complementary', { name: 'Invite and totals' });
@@ -169,4 +193,88 @@ test('USR-014 below `lg` the layout is unchanged: no pane, no folded "Settled up
     expect(screen.queryByRole('complementary', { name: 'Invite and totals' })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'With balances' })).toBeNull();
     expect(screen.getByText('Lee')).toBeTruthy();
+});
+
+test('USR-014 an empty list: the invite onboarding alone, no pane and no Add friend', () => {
+    seedKnownUsers([]);
+    renderPage();
+
+    expect(screen.getByTestId('invite-onboarding-scene')).toBeTruthy();
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add friend' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Search friends' })).toBeNull();
+});
+
+test('USR-014 a failed first load: the load error, no search over no list', async () => {
+    server.use(http.get('*/users/known-users', () => HttpResponse.json({}, { status: 500 })));
+    const client = createTestQueryClient();
+
+    // Not seeded: the friends come only from the failing request.
+    client.removeQueries();
+    mountAsUserClient('user-error', client);
+    renderPage(client);
+
+    expect(await screen.findByText("Couldn't load your friends")).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Search friends' })).toBeNull();
+});
+
+test('USR-014 the pane invite: Share only with the system share sheet', () => {
+    const { unmount } = renderPage();
+
+    expect(within(pane()).getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    expect(within(pane()).queryByRole('button', { name: 'Share' })).toBeNull();
+    unmount();
+
+    vi.stubGlobal('navigator', { ...navigator, share: vi.fn() });
+    layout.isCoarse = true;
+    renderPage();
+
+    expect(within(pane()).getByRole('button', { name: 'Share' })).toBeTruthy();
+});
+
+test('USR-014 the pane invite: Show QR code shows the code in place and says it is expanded', async () => {
+    renderPage();
+
+    const toggle = within(pane()).getByRole('button', { name: 'Show QR code' });
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(within(pane()).queryByRole('img', { name: 'QR code for the invite link' })).toBeNull();
+
+    await userEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle.getAttribute('aria-label')).toBe('Hide QR code');
+    const qr = within(pane()).getByRole('img', { name: 'QR code for the invite link' });
+
+    expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')?.contains(qr)).toBe(
+        true,
+    );
+
+    await userEvent.click(toggle);
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(within(pane()).queryByRole('img', { name: 'QR code for the invite link' })).toBeNull();
+});
+
+test('USR-014 totals by currency stay while a search finds only settled friends', async () => {
+    renderPage();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Search friends' }), 'Lee');
+
+    const totals = within(pane()).getByRole('region', { name: 'Totals by currency' });
+
+    expect(within(totals).queryAllByRole('listitem')).toHaveLength(0);
+});
+
+test('USR-014 an open "Settled up" stays open after a search is typed and cleared', async () => {
+    renderPage();
+
+    await userEvent.click(settledToggle());
+    const search = screen.getByRole('textbox', { name: 'Search friends' });
+
+    await userEvent.type(search, 'Lee');
+    await userEvent.clear(search);
+
+    expect(settledToggle().getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Kai')).toBeTruthy();
 });

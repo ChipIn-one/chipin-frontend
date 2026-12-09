@@ -150,3 +150,16 @@ test('USR-014 totals follow the rows shown: the search and the currency filter',
         },
     ]);
 });
+
+test('USR-014 totals of a settled currency row: both sides zero, an empty bar', () => {
+    const friends = [named('friend-1', 'Jo', [['USD', 0n]])];
+
+    expect(getFriendsCurrencyTotals(getFriendsView(friends, '', 'all').currencyGroups)).toEqual([
+        {
+            currency: 'USD',
+            owe: fromUnits(0n, currencyCode('USD')),
+            owed: fromUnits(0n, currencyCode('USD')),
+            owePercent: 0,
+        },
+    ]);
+});

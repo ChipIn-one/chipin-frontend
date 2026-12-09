@@ -195,6 +195,11 @@ interface Props {
     onFilterChange: (key: string) => void;
     /** The list is still loading: the totals wait for it. */
     isLoading: boolean;
+    /**
+     * Any friend has a non-zero balance, before the search and the filter: the card stays while
+     * a search finds only settled friends (its chips and rows follow the rows shown).
+     */
+    hasBalances: boolean;
 }
 
 /**
@@ -208,8 +213,9 @@ const FriendsPane = ({
     filterKey,
     onFilterChange,
     isLoading,
+    hasBalances,
 }: Props) => {
-    const hasTotals = !isLoading && (currencies.length > 0 || filterKey !== 'all');
+    const hasTotals = !isLoading && (hasBalances || filterKey !== 'all');
 
     return (
         <>

@@ -23,10 +23,15 @@ const SETTLED_STACK_SIZE = 3;
  * 2026-12-08): three avatars, "Settled up", "N friends · nothing owed", Show and a chevron. It
  * expands the list in place under it (`aria-expanded`), Hide folds it again.
  */
-const SettledUpToggle = ({ friends }: { friends: readonly KnownUser[] }) => {
+interface SettledUpToggleProps {
+    friends: readonly KnownUser[];
+    isOpen: boolean;
+    onToggle: () => void;
+}
+
+const SettledUpToggle = ({ friends, isOpen, onToggle }: SettledUpToggleProps) => {
     const { t } = useTranslation(['friends', 'common']);
     const listId = useId();
-    const [isOpen, setIsOpen] = useState(false);
 
     return (
         <ListSection>
@@ -65,7 +70,7 @@ const SettledUpToggle = ({ friends }: { friends: readonly KnownUser[] }) => {
                     }
                     aria-expanded={isOpen}
                     aria-controls={listId}
-                    onClick={() => setIsOpen(open => !open)}
+                    onClick={onToggle}
                 />
             </List>
             <div id={listId} hidden={!isOpen}>
@@ -100,6 +105,9 @@ interface Props {
  */
 const FriendsDesktopSections = ({ currencyGroups, settledFriends, isSearching }: Props) => {
     const { t } = useTranslation('friends');
+    // Held here, not in the row: typing a search swaps the row for the open list, and clearing it
+    // brings the row back as it was.
+    const [isSettledOpen, setIsSettledOpen] = useState(false);
     const entries = currencyGroups.flatMap(group => group.friends);
 
     return (
@@ -133,7 +141,11 @@ const FriendsDesktopSections = ({ currencyGroups, settledFriends, isSearching }:
                 isSearching ? (
                     <SettledUpCard friends={settledFriends} />
                 ) : (
-                    <SettledUpToggle friends={settledFriends} />
+                    <SettledUpToggle
+                        friends={settledFriends}
+                        isOpen={isSettledOpen}
+                        onToggle={() => setIsSettledOpen(open => !open)}
+                    />
                 )
             ) : null}
         </ListSections>

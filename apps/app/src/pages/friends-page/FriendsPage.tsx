@@ -6,6 +6,7 @@ import { getFriendsView } from 'entities/users';
 import { useIsDesktop } from 'hooks/common';
 import { useKnownUsers } from 'hooks/useKnownUsers';
 import { usePullToRefresh } from 'hooks/usePullToRefresh';
+import { isZero } from 'shared/money';
 
 import { SearchField } from 'basics/field';
 import { PullToRefresh } from 'basics/pull-to-refresh';
@@ -31,6 +32,13 @@ const FriendsPage = () => {
     // the network) with nothing cached is an error or offline state; with data the list stays and
     // the offline banner alone says so.
     const isEmptyFriends = friends?.length === 0;
+
+    // USR-014: Totals by currency stays while any friend has a balance, whatever the search finds.
+    const hasBalances = useMemo(
+        () =>
+            friends?.some(friend => friend.balances.some(balance => !isZero(balance.net))) ?? false,
+        [friends],
+    );
 
     const { currencies, currencyGroups, settledFriends } = useMemo(
         () => getFriendsView(friends ?? [], search, filterKey),
@@ -66,6 +74,7 @@ const FriendsPage = () => {
                                 filterKey={filterKey}
                                 onFilterChange={setFilterKey}
                                 isLoading={isLoading}
+                                hasBalances={hasBalances}
                             />
                         )
                     }
@@ -79,7 +88,8 @@ const FriendsPage = () => {
                         onRefresh={pullToRefresh.onRefresh}
                         disabled={pullToRefresh.isDisabled}
                     >
-                        {isEmptyFriends ? null : (
+                        {/* No search over no list: an empty one, or a failed first load. */}
+                        {isEmptyFriends || isError ? null : (
                             // At rest: the keyboard opens only on the user's tap (AGENTS.md 22).
                             <Flex direction="column" mb="5">
                                 <SearchField
