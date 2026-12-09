@@ -39,6 +39,16 @@ const ledger = vi.hoisted(() => ({
     noticeListener: null as ((notice: LedgerConflictNotice) => void) | null,
 }));
 
+// KB NET-009 (M1): "Add as new" of a direct expense needs its friend among the known friends.
+const people = vi.hoisted(() => ({
+    friendIds: ['user-2'] as string[] | undefined,
+}));
+
+vi.mock('hooks/useSelfUser', () => ({ useSelfUser: () => ({ id: 'user-1' }) }));
+vi.mock('hooks/useKnownUsers', () => ({
+    useKnownUsers: () => ({ friends: people.friendIds?.map(id => ({ user: { id } })) }),
+}));
+
 // The real overlay unless a test sets one (flag off: the real one is the empty view).
 vi.mock('entities/ledger', async importOriginal => {
     const actual = await importOriginal<typeof import('entities/ledger')>();
@@ -131,6 +141,7 @@ beforeEach(() => {
     ledger.retry.mockResolvedValue(true);
     ledger.discardDraft.mockResolvedValue(true);
     ledger.recreated.mockReturnValue(null);
+    people.friendIds = ['user-2'];
 });
 
 afterEach(() => {
@@ -192,7 +203,7 @@ describe('03-16a part B OutboxSheet', () => {
         const sheet = await openSheet();
 
         expect(within(sheet).queryByRole('button', { name: /^Discard/ })).toBeNull();
-        expect(within(sheet).queryByRole('button', { name: 'Retry' })).toBeNull();
+        expect(within(sheet).queryByRole('button', { name: /^Retry/ })).toBeNull();
     });
 
     test('Retry of a failed op goes through the outbox Retry', async () => {
@@ -200,7 +211,8 @@ describe('03-16a part B OutboxSheet', () => {
         renderControls();
         const sheet = await openSheet();
 
-        await userEvent.setup().click(within(sheet).getByRole('button', { name: 'Retry' }));
+        // L4: named by its row, like Discard.
+        await userEvent.setup().click(within(sheet).getByRole('button', { name: 'Retry: Taxi' }));
         expect(ledger.retry).toHaveBeenCalledWith(failedCreate);
     });
 
@@ -289,7 +301,7 @@ describe('03-16a part B OutboxSheet', () => {
             ),
         ).toBeTruthy();
         expect(within(sheet).queryByRole('button', { name: /^Discard/ })).toBeNull();
-        expect(within(sheet).queryByRole('button', { name: 'Retry' })).toBeNull();
+        expect(within(sheet).queryByRole('button', { name: /^Retry/ })).toBeNull();
     });
 
     test('C3-10: persisted() === false shows the storage caption', async () => {
@@ -468,8 +480,10 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         const [row] = within(sheet).getAllByRole('listitem');
 
         expect(row?.textContent).toBe('110 USDDeletedDinner at TabernaAdd as newDiscard');
-        expect(within(sheet).queryByRole('button', { name: 'Retry' })).toBeNull();
-        await userEvent.setup().click(within(sheet).getByRole('button', { name: 'Add as new' }));
+        expect(within(sheet).queryByRole('button', { name: /^Retry/ })).toBeNull();
+        await userEvent
+            .setup()
+            .click(within(sheet).getByRole('button', { name: 'Add as new: Dinner at Taberna' }));
 
         expect(ledger.recreated).toHaveBeenCalledWith(expect.anything(), deletedEdit);
         expect(useExpenseModalStore.getState()).toMatchObject({
@@ -490,8 +504,8 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         expect(row?.textContent).toBe(
             "DeletedDinner at TabernaThis expense was deleted and can't be restored.Discard",
         );
-        expect(within(sheet).queryByRole('button', { name: 'Add as new' })).toBeNull();
-        expect(within(sheet).queryByRole('button', { name: 'Retry' })).toBeNull();
+        expect(within(sheet).queryByRole('button', { name: /^Add as new/ })).toBeNull();
+        expect(within(sheet).queryByRole('button', { name: /^Retry/ })).toBeNull();
         expect(
             within(sheet).getByRole('button', { name: 'Discard: Dinner at Taberna' }),
         ).toBeTruthy();
@@ -499,11 +513,14 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
 
     test('NET-009: the prefill no longer readable (the op gone): an error toast, no form', async () => {
         cacheEntry('entry-7');
+        ledger.recreated.mockReturnValue(prefill);
         ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
         renderControls();
         const sheet = await openSheet();
+        const action = within(sheet).getByRole('button', { name: /^Add as new/ });
 
-        await userEvent.setup().click(within(sheet).getByRole('button', { name: 'Add as new' }));
+        ledger.recreated.mockReturnValue(null);
+        await userEvent.setup().click(action);
 
         expect(vi.mocked(toast.error).mock.calls).toEqual([
             ['Could not change the operation, try again'],
@@ -512,9 +529,19 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
     });
 
     test.each([
-        ['another failure of an edit', { reason: 'rejected' as const }, 'Not sent', 'Retry'],
-        ['a stale edit', { reason: 'stale' as const }, 'Too old', 'Send anyway'],
-        ['a deleted create', { kind: 'createExpense' as const }, 'Deleted', 'Retry'],
+        [
+            'another failure of an edit',
+            { reason: 'rejected' as const },
+            'Not sent',
+            'Retry: Dinner at Taberna',
+        ],
+        ['a stale edit', { reason: 'stale' as const }, 'Too old', 'Send anyway: Dinner at Taberna'],
+        [
+            'a deleted create',
+            { kind: 'createExpense' as const },
+            'Deleted',
+            'Retry: Dinner at Taberna',
+        ],
         ['an op of another user', { canRetry: false }, 'Deleted', null],
     ])('NET-009: %s keeps its own actions, no "Add as new"', async (_name, patch, chip, action) => {
         cacheEntry('entry-7');
@@ -523,12 +550,72 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         const sheet = await openSheet();
 
         expect(within(sheet).getByText(chip)).toBeTruthy();
-        expect(within(sheet).queryByRole('button', { name: 'Add as new' })).toBeNull();
+        expect(within(sheet).queryByRole('button', { name: /^Add as new/ })).toBeNull();
         if (action) {
             expect(within(sheet).getByRole('button', { name: action })).toBeTruthy();
         }
         expect(
             within(sheet).getByRole('button', { name: 'Discard: Dinner at Taberna' }),
         ).toBeTruthy();
+    });
+    test('NET-009 (M2): the copy saved with the edit names the row when nothing is cached', async () => {
+        ledger.recreated.mockReturnValue(prefill);
+        ledger.overlay = overlayOf({ failed: [{ ...deletedEdit, description: null }], count: 1 });
+        renderControls();
+        const sheet = await openSheet();
+        const [row] = within(sheet).getAllByRole('listitem');
+
+        expect(row?.textContent).toBe('120 USDDeletedDinner at TabernaAdd as newDiscard');
+    });
+
+    test('NET-009 (M1): a direct expense whose friend is not known: no "Add as new", it cannot be restored', async () => {
+        people.friendIds = ['user-9'];
+        ledger.recreated.mockReturnValue(prefill);
+        ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
+        renderControls();
+        const sheet = await openSheet();
+        const [row] = within(sheet).getAllByRole('listitem');
+
+        expect(row?.textContent).toBe(
+            "120 USDDeletedDinner at TabernaThis expense was deleted and can't be restored.Discard",
+        );
+    });
+
+    test('NET-009 (M1): until the friends load, neither "Add as new" nor the caption', async () => {
+        people.friendIds = undefined;
+        ledger.recreated.mockReturnValue(prefill);
+        ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
+        renderControls();
+        const sheet = await openSheet();
+        const [row] = within(sheet).getAllByRole('listitem');
+
+        expect(row?.textContent).toBe('120 USDDeletedDinner at TabernaDiscard');
+    });
+
+    test('NET-009 (M1): a group expense opens on its group whatever the friends', async () => {
+        people.friendIds = [];
+        ledger.recreated.mockReturnValue({ ...prefill, groupId: 'group-1' });
+        ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
+        renderControls();
+        const sheet = await openSheet();
+
+        expect(within(sheet).getByRole('button', { name: /^Add as new/ })).toBeTruthy();
+    });
+
+    test('NET-009 (L3): while its form is open, "Add as new" of the same edit is disabled', async () => {
+        ledger.recreated.mockReturnValue(prefill);
+        ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
+        renderControls();
+        const sheet = await openSheet();
+        const action = within(sheet).getByRole('button', { name: /^Add as new/ });
+
+        act(() => {
+            useExpenseModalStore.getState().openRecreate(prefill, 'op-7');
+        });
+        expect(action.hasAttribute('disabled')).toBe(true);
+        act(() => {
+            useExpenseModalStore.getState().close();
+        });
+        expect(action.hasAttribute('disabled')).toBe(false);
     });
 });

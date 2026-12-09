@@ -227,10 +227,13 @@
             "stale": "Старше 14 дней"
         },
         "retry": "Повторить",
+        "retryItem": "Повторить: {{name}}",
         "sendAnyway": "Всё равно отправить",
+        "sendAnywayItem": "Всё равно отправить: {{name}}",
         "discard": "Удалить",
         "discardItem": "Удалить: {{name}}",
         "addAsNew": "Добавить заново",
+        "addAsNewItem": "Добавить заново: {{name}}",
         "deletedNoRestore": "Этот расход удалён, восстановить нельзя.",
         "autoSend": "Отправится сам",
         "chip": {

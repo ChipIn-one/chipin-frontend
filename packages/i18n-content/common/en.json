@@ -225,10 +225,13 @@
             "stale": "Older than 14 days"
         },
         "retry": "Retry",
+        "retryItem": "Retry: {{name}}",
         "sendAnyway": "Send anyway",
+        "sendAnywayItem": "Send anyway: {{name}}",
         "discard": "Discard",
         "discardItem": "Discard: {{name}}",
         "addAsNew": "Add as new",
+        "addAsNewItem": "Add as new: {{name}}",
         "deletedNoRestore": "This expense was deleted and can't be restored.",
         "autoSend": "Sends by itself",
         "chip": {

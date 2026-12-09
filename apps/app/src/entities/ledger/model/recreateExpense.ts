@@ -1,11 +1,23 @@
+// KB NET-009 (#1140) "Add as new": a failed edit whose expense was deleted by someone else, as a
+// new expense. The outbox keeps the expense as it was cached when the edit was queued (its
+// snapshot, with each participant's share) on the `updateExpense` op, so the copy survives an app
+// reload; an op queued before the snapshot existed falls back to the cached entry.
+import { z } from 'zod';
+
 import {
-    add,
     compare,
+    currencyCode,
+    fromUnits,
+    isWireAmount,
     ledgerUnitsPerMinor,
     type Money,
+    moneyFromWire,
+    moneyToWire,
     roundToMinor,
-    sub,
+    sign,
+    split,
     sum,
+    type WireAmount,
 } from 'shared/money';
 
 import type {
@@ -18,17 +30,207 @@ import type {
 
 const AUTO: ExpenseDraftSharingMode = { type: 'AUTO' };
 
+/** The expense a queued edit is based on, with each participant's stored share when known. */
+export interface ExpenseSnapshot {
+    readonly groupId: string | null;
+    readonly expense: LedgerEntryExpense;
+    readonly shares?: Readonly<Record<string, Money>>;
+}
+
+/** `ExpenseSnapshot` as the outbox stores it on an `updateExpense` op (amounts as wire decimals). */
+export interface ExpenseSnapshotWire {
+    readonly groupId: string | null;
+    readonly description: string | null;
+    readonly amount: WireAmount;
+    readonly currency: string;
+    readonly date: number;
+    readonly payerId: string;
+    readonly participantIds: readonly string[];
+    readonly category: string | null;
+    readonly shares?: Readonly<Record<string, WireAmount>>;
+}
+
+/** The split of the expense as the edit form opened it (the form's original). */
+export type ExpenseBaseSplit = Pick<ExpenseDraft, 'amount' | 'participantIds' | 'sharingMode'>;
+
+const WireAmountSchema = z.custom<WireAmount>(isWireAmount);
+
+const ExpenseSnapshotWireSchema = z.object({
+    groupId: z.string().nullable(),
+    description: z.string().nullable(),
+    amount: WireAmountSchema,
+    currency: z.string(),
+    date: z.number(),
+    payerId: z.string(),
+    participantIds: z.array(z.string()),
+    category: z.string().nullable(),
+    shares: z.record(z.string(), WireAmountSchema).optional(),
+});
+
+const shareWeight = (mode: ExpenseDraftSharingMode, userId: string): string => {
+    switch (mode.type) {
+        case 'SHARES':
+            return mode.shares[userId] ?? '0';
+        case 'PERCENTAGE':
+            return mode.percentageShares[userId] ?? '0';
+        default:
+            return '1';
+    }
+};
+
+const isSameParticipants = (left: readonly string[], right: readonly string[]): boolean =>
+    left.length === right.length && right.every(id => left.includes(id));
+
+/**
+ * The shares the server stored for the split the form opened with: EXACT as written, the others
+ * through `split` (the backend `distributeAmount`). None when that split is not the cached
+ * expense's (another amount or other participants) or cannot be computed.
+ */
+const baseSplitShares = (
+    expense: LedgerEntryExpense,
+    base: ExpenseBaseSplit | undefined,
+): Readonly<Record<string, Money>> | undefined => {
+    if (
+        !base ||
+        base.amount.currency !== expense.amount.currency ||
+        base.amount.minor !== expense.amount.minor ||
+        !isSameParticipants(expense.participantIds, base.participantIds)
+    ) {
+        return undefined;
+    }
+    const { amount, participantIds, sharingMode } = base;
+
+    if (sharingMode.type === 'EXACT') {
+        return sharingMode.customShares;
+    }
+    try {
+        const shares = split(
+            amount,
+            participantIds.map(userId => ({ userId, weight: shareWeight(sharingMode, userId) })),
+        );
+
+        return Object.fromEntries(
+            shares.map((share, index) => [participantIds[index] ?? '', share]),
+        );
+    } catch {
+        return undefined;
+    }
+};
+
+const mapShares = <From, To>(
+    shares: Readonly<Record<string, From>>,
+    map: (share: From) => To,
+): Record<string, To> =>
+    Object.fromEntries(Object.entries(shares).map(([id, share]) => [id, map(share)]));
+
+/**
+ * The snapshot an `updateExpense` op keeps (KB NET-009): the cached expense when the edit is
+ * queued, with the shares of the split the form opened with. Null without a cached expense or when
+ * it cannot be written.
+ */
+export const toExpenseSnapshotWire = (
+    entry: LedgerEntry | undefined,
+    base?: ExpenseBaseSplit,
+): ExpenseSnapshotWire | null => {
+    const expense = entry?.expense;
+
+    if (!entry || !expense) {
+        return null;
+    }
+    try {
+        const shares = baseSplitShares(expense, base);
+
+        return {
+            groupId: entry.groupId,
+            description: expense.description,
+            amount: moneyToWire(expense.amount),
+            currency: expense.amount.currency,
+            date: expense.date,
+            payerId: expense.payerId,
+            participantIds: [...expense.participantIds],
+            category: expense.category,
+            ...(shares && { shares: mapShares(shares, moneyToWire) }),
+        };
+    } catch {
+        // An amount that cannot be written (moneyToWire reports it): the op keeps no snapshot.
+        return null;
+    }
+};
+
+/** The stored snapshot of an op; null when absent or not readable. */
+export const fromExpenseSnapshotWire = (wire: unknown): ExpenseSnapshot | null => {
+    const parsed = ExpenseSnapshotWireSchema.safeParse(wire);
+
+    if (!parsed.success) {
+        return null;
+    }
+    const { groupId, amount, currency, shares, ...fields } = parsed.data;
+
+    try {
+        const code = currencyCode(currency);
+
+        return {
+            groupId,
+            expense: {
+                description: fields.description,
+                amount: moneyFromWire(amount, code),
+                category: fields.category,
+                date: fields.date,
+                payerId: fields.payerId,
+                participantIds: fields.participantIds,
+            },
+            ...(shares && { shares: mapShares(shares, share => moneyFromWire(share, code)) }),
+        };
+    } catch {
+        // An unreadable amount or currency (moneyFromWire, currencyCode report it).
+        return null;
+    }
+};
+
+/** The cached entry as a snapshot without shares (an op queued before the snapshot existed). */
+export const cachedExpenseSnapshot = (entry: LedgerEntry | undefined): ExpenseSnapshot | null =>
+    entry?.expense ? { groupId: entry.groupId, expense: entry.expense } : null;
+
 type Share = readonly [userId: string, share: Money];
 
 /**
- * KB NET-009: the split of the cached expense as saved on the device. The cached entry has no split
- * mode, only each participant's stored share: equal shares (at most one minor unit apart) are an
- * equal split, other shares the same amounts as an exact split, rounded to the currency minor
- * units with the rounding difference on the largest share so they sum to the amount (the form
- * validates that). Equal also without the shares, or when they do not fit the expense.
+ * KB NET-009 (L1): the shares rounded to the currency minor units by the largest remainder: each
+ * is floored, and the minor units left go one each to the largest remainders (ties by participant
+ * order), as `split` does. Every share stays within one minor unit of its stored value and never
+ * below zero, and they sum to `amount` (a whole number of minor units, shares not negative).
  */
-const savedSharingMode = (expense: LedgerEntryExpense): ExpenseDraftSharingMode => {
-    const { amount, participantIds, shares } = expense;
+const roundSharesToMinor = (amount: Money, stored: readonly Share[]): Share[] => {
+    const step = ledgerUnitsPerMinor(amount.currency);
+    const floors = stored.map(([, share]) => (share.minor / step) * step);
+    const leftover = (amount.minor - floors.reduce((total, units) => total + units, 0n)) / step;
+    const byRemainder = stored
+        .map(([, share], index) => ({ index, remainder: share.minor - (floors[index] ?? 0n) }))
+        .sort((left, right) => {
+            if (left.remainder === right.remainder) {
+                return left.index - right.index;
+            }
+            return left.remainder > right.remainder ? -1 : 1;
+        });
+    const raised = new Set(byRemainder.slice(0, Number(leftover)).map(({ index }) => index));
+
+    return stored.map(([id], index) => [
+        id,
+        fromUnits((floors[index] ?? 0n) + (raised.has(index) ? step : 0n), amount.currency),
+    ]);
+};
+
+/**
+ * KB NET-009: the split as saved. The snapshot has no split mode, only each participant's stored
+ * share: shares at most one minor unit apart are an equal split, other shares the same amounts as
+ * an exact split, rounded to the currency minor units (`roundSharesToMinor`) so they sum to the
+ * amount (the form validates that). Equal also without the shares, or when they do not fit the
+ * expense.
+ */
+const savedSharingMode = (
+    amount: Money,
+    participantIds: readonly string[],
+    shares: Readonly<Record<string, Money>> | undefined,
+): ExpenseDraftSharingMode => {
     const step = ledgerUnitsPerMinor(amount.currency);
     const stored = participantIds.flatMap((id): Share[] => {
         const share = shares?.[id];
@@ -41,7 +243,7 @@ const savedSharingMode = (expense: LedgerEntryExpense): ExpenseDraftSharingMode 
         stored.length === 0 ||
         stored.length !== participantIds.length ||
         amount.minor % step !== 0n ||
-        amounts.some(share => share.currency !== amount.currency) ||
+        amounts.some(share => share.currency !== amount.currency || sign(share) < 0) ||
         compare(sum(amounts, amount.currency), amount) !== 0
     ) {
         return AUTO;
@@ -54,59 +256,79 @@ const savedSharingMode = (expense: LedgerEntryExpense): ExpenseDraftSharingMode 
     if (spread <= step) {
         return AUTO;
     }
-    const rounded = stored.map(([id, share]): Share => [id, roundToMinor(share)]);
-    const difference = sub(
-        amount,
-        sum(
-            rounded.map(([, share]) => share),
-            amount.currency,
-        ),
-    );
-    const largest = rounded.reduce<Share | null>(
-        (top, entry) => (top === null || compare(entry[1], top[1]) > 0 ? entry : top),
-        null,
-    );
+    return { type: 'EXACT', customShares: Object.fromEntries(roundSharesToMinor(amount, stored)) };
+};
 
+interface SnapshotAmounts {
+    readonly amount: Money;
+    readonly shares?: Readonly<Record<string, Money>>;
+}
+
+/**
+ * KB NET-009 (B2): the snapshot's amount and shares in the currency a queued currency-only change
+ * picked, with the same value. An amount off the new currency's minor units is rounded to them and
+ * split equally (no shares). Throws on a currency this app cannot read.
+ */
+const inCurrency = (snapshot: ExpenseSnapshot, currency: string | undefined): SnapshotAmounts => {
+    const { amount } = snapshot.expense;
+
+    if (currency === undefined || currency === amount.currency) {
+        return { amount, ...(snapshot.shares && { shares: snapshot.shares }) };
+    }
+    const code = currencyCode(currency);
+    const moved = fromUnits(amount.minor, code);
+
+    if (moved.minor % ledgerUnitsPerMinor(code) !== 0n) {
+        return { amount: roundToMinor(moved) };
+    }
     return {
-        type: 'EXACT',
-        customShares: Object.fromEntries(
-            rounded.map(([id, share]) => [
-                id,
-                id === largest?.[0] ? add(share, difference) : share,
-            ]),
-        ),
+        amount: moved,
+        ...(snapshot.shares && {
+            shares: mapShares(snapshot.shares, share => fromUnits(share.minor, code)),
+        }),
     };
 };
 
 /**
  * KB NET-009 (#1140): a failed edit whose expense was deleted by someone else, as a new expense:
- * the cached entry with the queued patch applied on top. The split is the patch's when it changed
- * the split block, else the cached expense's as saved (`savedSharingMode`). Null without a cached
- * expense.
+ * the snapshot with the queued patch applied on top. The split is the patch's when it changed the
+ * split block, else the snapshot's as saved (`savedSharingMode`), moved to the patch's currency
+ * when it changed only the currency (`inCurrency`). Null without a snapshot, or with a currency
+ * this app cannot read.
  */
 export const recreatedExpenseDraft = (
-    entry: LedgerEntry | undefined,
+    snapshot: ExpenseSnapshot | null,
     patch: ExpensePatch | null,
 ): ExpenseDraft | null => {
-    const expense = entry?.expense;
-
-    if (!entry || !expense) {
+    if (!snapshot) {
         return null;
     }
+    const { expense, groupId } = snapshot;
     const changes: ExpensePatch = patch ?? {};
     const isSplitChanged =
         changes.sharingMode !== undefined ||
         changes.amount !== undefined ||
         changes.participantIds !== undefined;
+    let base: SnapshotAmounts;
+
+    try {
+        base = inCurrency(snapshot, changes.currency);
+    } catch {
+        return null;
+    }
+    const participantIds = changes.participantIds ?? expense.participantIds;
+    const amount = changes.amount ?? base.amount;
 
     return {
-        ...(entry.groupId !== null && { groupId: entry.groupId }),
+        ...(groupId !== null && { groupId }),
         description: changes.description !== undefined ? changes.description : expense.description,
-        amount: changes.amount ?? expense.amount,
+        amount,
         date: expense.date,
         payerId: changes.payerId ?? expense.payerId,
-        participantIds: changes.participantIds ?? expense.participantIds,
+        participantIds,
         category: changes.category !== undefined ? changes.category : expense.category,
-        sharingMode: isSplitChanged ? (changes.sharingMode ?? AUTO) : savedSharingMode(expense),
+        sharingMode: isSplitChanged
+            ? (changes.sharingMode ?? AUTO)
+            : savedSharingMode(amount, participantIds, base.shares),
     };
 };

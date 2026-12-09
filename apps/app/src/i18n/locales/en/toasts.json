@@ -76,6 +76,7 @@
     "conflictChanged": "This expense was changed by another member",
     "openMyChanges": "Open my changes",
     "conflictNotDeleted": "This expense was changed by another member, so it was not deleted",
-    "conflictDraftDeleted": "The expense was deleted"
+    "conflictDraftDeleted": "The expense was deleted",
+    "recreatedNotDiscarded": "Saved as a new expense. Discard the old change in Not synced yet"
   }
 }

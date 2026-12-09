@@ -232,6 +232,8 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                 groupId: state.editContext.groupId,
                 parentActivityId: state.editContext.parentActivityId,
                 replacesConflictDraft: isDraft,
+                // KB NET-009: the outbox keeps the split as opened, for "Add as new".
+                baseSplit: state.editContext.original,
             })
                 .then(({ queued }) => {
                     settleDraft(queued);
@@ -260,10 +262,18 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
         createExpense({ expense: params, clientEntryId: state.clientEntryId ?? undefined })
             .then(({ queued }) => {
                 // NET-009: the new expense is saved (or queued): the failed edit leaves the outbox.
+                // L3: when it stays (refused, or the write failed), the toast says the expense is
+                // saved and the old edit is still to discard, so it is not added twice.
                 if (recreatedOpId !== null) {
-                    void discardRecreatedOutboxOp(client, recreatedOpId).catch(() => {
-                        toast.error(t('toasts:offline.actionFailed'));
-                    });
+                    const onNotDiscarded = (): void => {
+                        toast.error(t('toasts:offline.recreatedNotDiscarded'));
+                    };
+
+                    void discardRecreatedOutboxOp(client, recreatedOpId).then(isGone => {
+                        if (!isGone) {
+                            onNotDiscarded();
+                        }
+                    }, onNotDiscarded);
                 }
                 onClose();
                 // A queued expense is not on the server yet: its toast is the outbox's (L5).

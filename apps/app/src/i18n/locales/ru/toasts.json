@@ -78,6 +78,7 @@
     "conflictChanged": "Этот расход изменил другой участник",
     "openMyChanges": "Открыть мои изменения",
     "conflictNotDeleted": "Этот расход изменил другой участник, поэтому он не удалён",
-    "conflictDraftDeleted": "Расход был удалён"
+    "conflictDraftDeleted": "Расход был удалён",
+    "recreatedNotDiscarded": "Сохранено как новый расход. Удалите старое изменение в «Ещё не отправлено»"
   }
 }

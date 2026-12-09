@@ -46,6 +46,7 @@ import {
 } from 'shared/offline/outboxStore';
 import { userIdOfClient } from 'shared/offline/userCaches';
 
+import { type ExpenseSnapshotWire, toExpenseSnapshotWire } from '../model/recreateExpense';
 import {
     type ExpenseDraftWire,
     type ExpensePatchWire,
@@ -89,6 +90,11 @@ export type UpdateExpenseOp = OutboxOpBase &
         readonly kind: 'updateExpense';
         readonly baseVersion: string | null;
         readonly patch: ExpensePatchWire;
+        /**
+         * KB NET-009 (#1140): the expense as cached when the edit was queued, for "Add as new"
+         * once it was deleted by someone else. Absent on an op queued before it existed.
+         */
+        readonly snapshot?: ExpenseSnapshotWire;
     };
 export type DeleteExpenseOp = OutboxOpBase &
     LedgerOpFields & { readonly kind: 'deleteExpense'; readonly baseVersion: string | null };
@@ -116,6 +122,9 @@ export const LedgerOutboxOpSchema = z.discriminatedUnion('kind', [
         kind: z.literal('updateExpense'),
         baseVersion: z.string().nullable(),
         patch: z.custom<ExpensePatchWire>(isWireObject),
+        // Checked as an object like the patch; its fields are read on their own when needed
+        // (`fromExpenseSnapshotWire`: an unreadable snapshot is no copy, the op stays readable).
+        snapshot: z.custom<ExpenseSnapshotWire>(isWireObject).optional(),
     }),
     OutboxOpBaseSchema.extend({
         ...ledgerOpFields,
@@ -603,7 +612,14 @@ export const createExpenseViaOutbox = (
 /** The outbox path of an expense edit, or null for the online path. */
 export const updateExpenseViaOutbox = (
     client: QueryClient,
-    { entryId, entry, groupId, parentActivityId, replacesConflictDraft }: UpdateExpenseParams,
+    {
+        entryId,
+        entry,
+        groupId,
+        parentActivityId,
+        replacesConflictDraft,
+        baseSplit,
+    }: UpdateExpenseParams,
 ): QueueLedgerWrite | null =>
     chooseLedgerWritePath(client, { kind: 'update', entryId }) !== 'outbox'
         ? null
@@ -614,14 +630,23 @@ export const updateExpenseViaOutbox = (
                       enqueueLedgerOp(
                           client,
                           { kind: 'updateExpense', entryId, replacesConflictDraft },
-                          ({ base, baseVersion }) => ({
-                              ...base,
-                              kind: 'updateExpense',
-                              groupId: groupId ?? null,
-                              parentActivityId: parentActivityId ?? null,
-                              baseVersion,
-                              patch,
-                          }),
+                          ({ base, baseVersion }) => {
+                              // KB NET-009: read with the base version, under the write lock.
+                              const snapshot = toExpenseSnapshotWire(
+                                  client.getQueryData<LedgerEntry>(ledgerKeys.entry(entryId)),
+                                  baseSplit,
+                              );
+
+                              return {
+                                  ...base,
+                                  kind: 'updateExpense',
+                                  groupId: groupId ?? null,
+                                  parentActivityId: parentActivityId ?? null,
+                                  baseVersion,
+                                  patch,
+                                  ...(snapshot && { snapshot }),
+                              };
+                          },
                           cached => (cached ? optimisticUpdatedEntry(cached, entry) : undefined),
                       ),
                   );

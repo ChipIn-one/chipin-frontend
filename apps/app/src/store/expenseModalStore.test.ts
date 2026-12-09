@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
 import { currencyCode, fromUnits } from 'shared/money';
@@ -1205,4 +1205,96 @@ test('NET-009: a personal expense opens on its friend with the queued split', ()
     // Closing without saving forgets the failed edit.
     useExpenseModalStore.getState().close();
     expect(useExpenseModalStore.getState().recreatedOpId).toBeNull();
+});
+
+describe('NET-009 (M1) late groups or friends keep the "Add as new" prefill', () => {
+    const usd = (minor: bigint) => fromUnits(minor, currencyCode('USD'));
+    const exact70to30 = {
+        type: 'EXACT' as const,
+        customShares: { [currentUser.id]: usd(700_000n), [friend.id]: usd(300_000n) },
+    };
+
+    test('the group loads after the form opened: the payer, participants and split stay', () => {
+        useExpenseModalStore.getState().openRecreate(
+            {
+                groupId: 'group-1',
+                description: 'Dinner',
+                amount: usd(1_000_000n),
+                date: 1_717_200_000,
+                payerId: friend.id,
+                participantIds: [currentUser.id, friend.id],
+                category: null,
+                sharingMode: exact70to30,
+            },
+            'op-1',
+        );
+        // Cold start: no group yet.
+        useExpenseModalStore.getState().initialize({ ...recreateSource, groups: [] });
+        expect(useExpenseModalStore.getState().groupId).toBe('');
+
+        useExpenseModalStore.getState().applyLateGroups(recreateSource);
+        const state = useExpenseModalStore.getState();
+
+        expect(state).toMatchObject({
+            groupId: 'group-1',
+            paidById: friend.id,
+            splitMode: EXPENSE_SPLIT_MODES.AMOUNTS,
+            amountShares: { [currentUser.id]: '70', [friend.id]: '30' },
+            includedParticipantIds: {
+                [currentUser.id]: true,
+                [friend.id]: true,
+                [groupMember.id]: false,
+            },
+        });
+        expect(selectIsSubmitDisabled(state)).toBe(false);
+        expect(selectExpensePayload(state)).toMatchObject({
+            groupId: 'group-1',
+            payerId: friend.id,
+            participantIds: [currentUser.id, friend.id],
+            sharingMode: exact70to30,
+        });
+    });
+
+    test('the friends load after the form opened: the same friend, payer and split stay', () => {
+        const otherFriend = { id: 'user-4', displayName: 'Other', picture: null };
+
+        useExpenseModalStore.getState().openRecreate(
+            {
+                description: 'Taxi',
+                amount: usd(1_000_000n),
+                date: 1_717_200_000,
+                payerId: friend.id,
+                participantIds: [currentUser.id, friend.id],
+                category: null,
+                sharingMode: exact70to30,
+            },
+            'op-2',
+        );
+        // Cold start: another friend known first, the expense's friend not yet.
+        useExpenseModalStore
+            .getState()
+            .initialize({ ...recreateSource, groups: [], knownFriends: [otherFriend] });
+        expect(useExpenseModalStore.getState()).toMatchObject({
+            targetMode: 'friends',
+            selectedFriendId: friend.id,
+            paidById: friend.id,
+        });
+
+        useExpenseModalStore
+            .getState()
+            .applyLateKnownFriends({ ...recreateSource, knownFriends: [otherFriend, friend] });
+        const state = useExpenseModalStore.getState();
+
+        expect(state).toMatchObject({
+            selectedFriendId: friend.id,
+            paidById: friend.id,
+            splitMode: EXPENSE_SPLIT_MODES.AMOUNTS,
+            amountShares: { [currentUser.id]: '70', [friend.id]: '30' },
+        });
+        expect(selectExpensePayload(state)).toMatchObject({
+            payerId: friend.id,
+            participantIds: [currentUser.id, friend.id],
+            sharingMode: exact70to30,
+        });
+    });
 });

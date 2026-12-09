@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import {
     discardOutboxItem,
+    type ExpenseDraft,
     type FailedOutboxItem,
     isRecreatableOutboxItem,
     ledgerEntryQueryOptions,
@@ -15,6 +16,8 @@ import {
     retryOutboxItem,
 } from 'entities/ledger';
 import { toast } from 'helpers/toast';
+import { useKnownUsers } from 'hooks/useKnownUsers';
+import { useSelfUser } from 'hooks/useSelfUser';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
 import { Badge, type BadgeVariant } from 'basics/badges';
@@ -102,7 +105,7 @@ const DiscardOperation = ({ item, name }: { item: Item; name: string }) => {
     );
 };
 
-const RetryOperation = ({ item }: { item: FailedOutboxItem }) => {
+const RetryOperation = ({ item, name }: { item: FailedOutboxItem; name: string }) => {
     const { t } = useTranslation(['common', 'toasts']);
     const [isRequesting, setIsRequesting] = useState(false);
 
@@ -132,6 +135,9 @@ const RetryOperation = ({ item }: { item: FailedOutboxItem }) => {
             loading={isRequesting}
             disabled={isRequesting}
             onClick={onRetry}
+            aria-label={t(item.reason === 'stale' ? 'outbox.sendAnywayItem' : 'outbox.retryItem', {
+                name,
+            })}
         >
             {t(item.reason === 'stale' ? 'outbox.sendAnyway' : 'outbox.retry')}
         </Button>
@@ -140,12 +146,16 @@ const RetryOperation = ({ item }: { item: FailedOutboxItem }) => {
 
 /**
  * KB NET-009 (#1140) "Add as new": a failed edit whose expense was deleted by someone else opens
- * the new expense form prefilled from the cached entry with its queued changes; saving it removes
- * the failed edit. The sheet stays open under the form.
+ * the new expense form prefilled from the copy saved when the edit was queued, with its queued
+ * changes; saving it removes the failed edit. The sheet stays open under the form; while that form
+ * is open the action is disabled (L3: one new expense per failed edit).
  */
-const RecreateOperation = ({ item }: { item: FailedOutboxItem }) => {
+const RecreateOperation = ({ item, name }: { item: FailedOutboxItem; name: string }) => {
     const { t } = useTranslation(['common', 'toasts']);
     const client = useQueryClient();
+    const isOpenForItem = useExpenseModalStore(
+        state => state.isOpened && state.recreatedOpId === item.opId,
+    );
 
     const onRecreate = (): void => {
         const prefill = recreatedOutboxExpense(client, item);
@@ -162,7 +172,9 @@ const RecreateOperation = ({ item }: { item: FailedOutboxItem }) => {
             variant="tertiary"
             size="sm"
             leadingIcon={<PlusIcon aria-hidden="true" />}
+            disabled={isOpenForItem}
             onClick={onRecreate}
+            aria-label={t('outbox.addAsNewItem', { name })}
         >
             {t('outbox.addAsNew')}
         </Button>
@@ -172,10 +184,12 @@ const RecreateOperation = ({ item }: { item: FailedOutboxItem }) => {
 /** The left slot of the actions row: the row's own action, or what the op waits for. */
 const MainAction = ({
     item,
+    name,
     canRecreate,
     isGone,
 }: {
     item: Item;
+    name: string;
     canRecreate: boolean;
     isGone: boolean;
 }) => {
@@ -194,12 +208,38 @@ const MainAction = ({
         return <span className={styles.note}>{t('outbox.retrying')}</span>;
     }
     if (canRecreate) {
-        return <RecreateOperation item={item} />;
+        return <RecreateOperation item={item} name={name} />;
     }
     if (isGone) {
         return null;
     }
-    return item.canRetry ? <RetryOperation item={item} /> : null;
+    return item.canRetry ? <RetryOperation item={item} name={name} /> : null;
+};
+
+type RestoreState = 'restorable' | 'gone' | 'unknown';
+
+/**
+ * KB NET-009 (M1): whether "Add as new" can restore the expense: a copy to prefill from, on a
+ * target the form can open. A group expense opens on its group; a direct one only with its friend
+ * among the known friends (never another person): until they load it is unknown, without the
+ * friend there is no restorable copy.
+ */
+const useRestoreState = (prefill: ExpenseDraft | null): RestoreState => {
+    const selfUserId = useSelfUser()?.id;
+    const { friends } = useKnownUsers();
+
+    if (prefill === null) {
+        return 'gone';
+    }
+    if (prefill.groupId !== undefined) {
+        return 'restorable';
+    }
+    const friendId = prefill.participantIds.find(id => id !== selfUserId) ?? prefill.payerId;
+
+    if (friends === undefined || selfUserId === undefined) {
+        return 'unknown';
+    }
+    return friends.some(friend => friend.user.id === friendId) ? 'restorable' : 'gone';
 };
 
 /**
@@ -210,6 +250,7 @@ const MainAction = ({
  */
 export const OutboxItemRow = ({ item }: { item: Item }) => {
     const { t } = useTranslation('common');
+    const client = useQueryClient();
     // R1 N3: an edit without a new description and a delete name the expense as cached; observed
     // (a later read updates the row) but never fetched here (R2 N2).
     const { data: cached } = useQuery({
@@ -217,23 +258,32 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
         enabled: false,
     });
     const failed = isFailed(item) ? item : null;
-    const name = item.description ?? cached?.expense?.description ?? t(`outbox.kind.${item.kind}`);
-    const amount = item.amount ?? cached?.expense?.amount ?? null;
+    // KB NET-009: an edit of an expense deleted by someone else offers "Add as new" only with a
+    // restorable copy (the op's snapshot, else the cached entry: `cached` re-renders the row when
+    // it changes). Without one the expense is gone for good: no Retry, only Discard and a caption
+    // saying it cannot be restored. The copy also names the row when nothing is cached.
+    const isDeletedEdit = failed?.kind === 'updateExpense' && failed.reason === 'deletedRemotely';
+    const prefill =
+        failed !== null && isRecreatableOutboxItem(failed)
+            ? recreatedOutboxExpense(client, failed)
+            : null;
+    const name =
+        item.description ??
+        cached?.expense?.description ??
+        prefill?.description ??
+        t(`outbox.kind.${item.kind}`);
+    const amount = item.amount ?? cached?.expense?.amount ?? prefill?.amount ?? null;
     const badge = badgeOf(item);
-    // KB NET-009: only with the cached expense to prefill from; without it the expense is gone for
-    // good: no Retry, only Discard and a caption saying it cannot be restored.
-    const hasCachedExpense = Boolean(cached?.expense);
-    const canRecreate = failed !== null && isRecreatableOutboxItem(failed) && hasCachedExpense;
-    const isGone =
-        failed?.kind === 'updateExpense' &&
-        failed.reason === 'deletedRemotely' &&
-        !hasCachedExpense;
+    const restore = useRestoreState(prefill);
+    const canRecreate = isDeletedEdit && restore === 'restorable';
+    const isGone = isDeletedEdit && restore !== 'restorable';
     // The reasons the badge does not name on its own (#1140 designs Too old and Deleted).
-    const reason = isGone
-        ? t('outbox.deletedNoRestore')
-        : failed && failed.reason !== 'stale' && failed.reason !== 'deletedRemotely'
-          ? t(`outbox.reason.${failed.reason}`)
-          : null;
+    const reason =
+        isGone && restore === 'gone'
+            ? t('outbox.deletedNoRestore')
+            : failed && failed.reason !== 'stale' && failed.reason !== 'deletedRemotely'
+              ? t(`outbox.reason.${failed.reason}`)
+              : null;
 
     return (
         <article className={styles.root} role="listitem">
@@ -248,7 +298,7 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
                 {reason && <span className={styles.note}>{reason}</span>}
             </div>
             <div className={styles.actions}>
-                <MainAction item={item} canRecreate={canRecreate} isGone={isGone} />
+                <MainAction item={item} name={name} canRecreate={canRecreate} isGone={isGone} />
                 {item.canCancel && <DiscardOperation item={item} name={name} />}
             </div>
         </article>

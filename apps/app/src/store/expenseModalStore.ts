@@ -327,6 +327,21 @@ let pendingCreateDraft: ExpenseModalDraft | null = null;
 // modal that opens on mount (as a restored create draft does).
 let pendingCreatePrefill: ExpenseDraft | null = null;
 
+// KB NET-009 (M1): the prefill of the open "Add as new" form (while `recreatedOpId` is set). Late
+// groups or friends never replace its payer, participants or split.
+let recreatePrefill: ExpenseDraft | null = null;
+
+/** The prefill's payer, participants and split: what a late group or friends load keeps. */
+const prefilledSplit = ({ payerId, participantIds, sharingMode }: ExpenseDraft) => ({
+    payerId,
+    participantIds,
+    sharingMode,
+});
+
+/** The friend of a direct prefill: the participant who is not the viewer, else the payer. */
+const prefilledFriendId = (source: ExpenseModalSource, prefill: ExpenseDraft): string =>
+    prefill.participantIds.find(id => id !== source.currentUser?.id) ?? prefill.payerId;
+
 /**
  * KB NET-009: a new expense on the prefill's target (its group, else the friend in it) with the
  * prefill's fields; everything else as a new expense opens.
@@ -340,14 +355,18 @@ const getPrefilledState = (
         preferredParticipantIds: _preferredParticipantIds,
         ...rest
     } = source;
-    const friendId =
-        prefill.participantIds.find(id => id !== source.currentUser?.id) ?? prefill.payerId;
+    const friendId = prefilledFriendId(source, prefill);
     const target: ExpenseModalSource = prefill.groupId
         ? { ...rest, context: 'group', defaultGroupId: prefill.groupId }
         : { ...rest, context: 'friends', preferredFriendId: friendId };
+    const initialized = getInitializedState(target);
 
     return {
-        ...applyExpensePatchToEdit(getInitializedState(target), prefill),
+        // M1: the prefill's friend, also before the friends are loaded (never another friend).
+        ...applyExpensePatchToEdit(
+            prefill.groupId ? initialized : { ...initialized, selectedFriendId: friendId },
+            prefill,
+        ),
         date: prefill.date,
         isCurrencyManuallyEdited: true,
     };
@@ -362,6 +381,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             pendingCreateDraft = null;
         }
         pendingCreatePrefill = null;
+        recreatePrefill = null;
         set(state => ({
             ...state,
             isOpened: true,
@@ -378,6 +398,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
     openRecreate: (prefill, opId) => {
         pendingCreateDraft = null;
         pendingCreatePrefill = prefill;
+        recreatePrefill = null;
         set(state => ({
             ...state,
             isOpened: true,
@@ -392,6 +413,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
         }));
     },
     close: () => {
+        recreatePrefill = null;
         set(state => ({
             ...state,
             isOpened: false,
@@ -416,6 +438,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
 
         pendingCreateDraft = null;
         pendingCreatePrefill = null;
+        recreatePrefill = prefill;
         if (prefill) {
             set(state => ({
                 ...state,
@@ -484,7 +507,16 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
                 currency: getAutomaticCurrency(state, withTarget.source, withTarget),
             };
 
-            return groupId ? { ...next, ...getSplitDefaults(next) } : next;
+            if (!groupId) {
+                return next;
+            }
+            const withDefaults: ExpenseModalState = { ...next, ...getSplitDefaults(next) };
+
+            // M1: the "Add as new" form gets its group late: its payer, participants and split
+            // are the prefill's, not the group's defaults.
+            return state.recreatedOpId !== null && recreatePrefill?.groupId === groupId
+                ? applyExpensePatchToEdit(withDefaults, prefilledSplit(recreatePrefill))
+                : withDefaults;
         });
     },
     applyLateKnownFriends: source => {
@@ -547,6 +579,11 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
                 });
             }
 
+            // M1: the "Add as new" form keeps the prefill's friend (never another one) and its split.
+            if (state.recreatedOpId !== null && recreatePrefill !== null) {
+                return withFriends;
+            }
+
             const next: ExpenseModalState = {
                 ...withFriends,
                 selectedFriendId: getDefaultFriendId(withFriends.source),
@@ -556,6 +593,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
         });
     },
     initializeEdit: initialization => {
+        recreatePrefill = null;
         set(state => ({
             ...state,
             ...initialization,
@@ -573,6 +611,8 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
     },
     reset: () => {
         pendingCreateDraft = null;
+        pendingCreatePrefill = null;
+        recreatePrefill = null;
         set(state => ({
             ...state,
             ...INITIAL_EXPENSE_MODAL_STATE,

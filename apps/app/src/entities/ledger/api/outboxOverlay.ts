@@ -36,7 +36,11 @@ import {
 } from 'shared/offline/outboxStore';
 
 import { pendingExpenseAmount, pendingExpenseShare } from '../model/pendingShare';
-import { recreatedExpenseDraft } from '../model/recreateExpense';
+import {
+    cachedExpenseSnapshot,
+    fromExpenseSnapshotWire,
+    recreatedExpenseDraft,
+} from '../model/recreateExpense';
 import { fromExpensePatchWire } from '../model/toExpenseWire';
 import type { ExpenseDraft, LedgerEntry } from '../model/types';
 
@@ -342,9 +346,10 @@ export const isRecreatableOutboxItem = (item: FailedOutboxItem): boolean =>
     item.kind === 'updateExpense' && item.reason === 'deletedRemotely' && item.canRetry;
 
 /**
- * KB NET-009: the new expense "Add as new" opens the form with: the cached entry of the failed
- * edit with its queued patch applied. Null when the op is gone or not recreatable, or the entry is
- * not cached.
+ * KB NET-009: the new expense "Add as new" opens the form with: the expense as saved when the
+ * failed edit was queued (the op's snapshot; for an op queued before it, the cached entry) with
+ * its queued patch applied. Null when the op is gone, not recreatable or not readable, or there is
+ * no copy of the expense.
  */
 export const recreatedOutboxExpense = (
     client: QueryClient,
@@ -359,22 +364,28 @@ export const recreatedOutboxExpense = (
     if (op?.kind !== 'updateExpense') {
         return null;
     }
-    const entry = client.getQueryData<LedgerEntry>(ledgerKeys.entry(op.entryId));
-    const currency = entry?.expense?.amount.currency;
+    const snapshot =
+        fromExpenseSnapshotWire(op.snapshot) ??
+        cachedExpenseSnapshot(client.getQueryData<LedgerEntry>(ledgerKeys.entry(op.entryId)));
 
-    return currency === undefined
-        ? null
-        : recreatedExpenseDraft(entry, fromExpensePatchWire(op.patch, currency));
+    if (!snapshot) {
+        return null;
+    }
+    const patch = fromExpensePatchWire(op.patch, snapshot.expense.amount.currency);
+
+    // An unreadable patch would drop the user's changes: no new expense then.
+    return patch ? recreatedExpenseDraft(snapshot, patch) : null;
 };
 
 /**
  * KB NET-009: once the new expense is saved (sent or queued), the failed edit leaves the outbox and
- * its deleted entry the cache. Resolves whether the op was discarded (flag off: never).
+ * its deleted entry the cache. Resolves whether the failed edit is gone: discarded now, or already
+ * out of the outbox (another tab discarded it); false when it was refused and is still there.
  */
 export const discardRecreatedOutboxOp = (client: QueryClient, opId: string): Promise<boolean> => {
-    // Flag off there is no outbox, so no failed edit to remove.
+    // Flag off there is no outbox, so no failed edit is left.
     if (!isOfflineWritesFlagOn()) {
-        return Promise.resolve(false);
+        return Promise.resolve(true);
     }
     const failed = failedOutboxOps().find(({ op }) => op.opId === opId);
 
@@ -384,6 +395,6 @@ export const discardRecreatedOutboxOp = (client: QueryClient, opId: string): Pro
         if (isDiscarded && failed) {
             client.removeQueries({ queryKey: ledgerKeys.entry(failed.op.entryId), exact: true });
         }
-        return isDiscarded;
+        return isDiscarded || !failedOutboxOps().some(({ op }) => op.opId === opId);
     });
 };
