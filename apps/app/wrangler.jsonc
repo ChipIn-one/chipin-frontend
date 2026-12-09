@@ -1,0 +1,69 @@
+// Cloudflare Workers of the app (docs/architecture/workers-release-flow.md §3). One Worker code,
+// one Wrangler environment per Worker. The top level is the non-prod `chipin-app-dev`, so a call
+// without `--env` never reaches prod; `chipin-app` exists only as `env.production`. No routes and
+// no Custom Domains here: the owner attaches those outside this file (§7). `workers_dev` and
+// `preview_urls` are applied by `wrangler deploy` only (the owner's bootstrap, §11).
+// `WORKER_HOST_CLASS` names the one host class each Worker accepts (cloudflare/hostClass.ts); the
+// API upstream and the `Origin` rewrite follow the request host's class in code, not a variable.
+{
+    "name": "chipin-app-dev",
+    "main": "cloudflare/worker.ts",
+    "compatibility_date": "2026-11-01",
+    "workers_dev": false,
+    "preview_urls": false,
+    "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        // Every unmatched request (navigation or not) reaches the Worker, which mirrors the
+        // vercel.json catch-all: the shell for app paths, 404 for paths with a file extension or
+        // under assets/, _vercel/, .well-known/ (SPA mode would answer navigations with the shell).
+        "not_found_handling": "none",
+        "html_handling": "auto-trailing-slash",
+        "run_worker_first": [
+            "/api",
+            "/api/*",
+            "/es",
+            "/es/*",
+            "/pt-br",
+            "/pt-br/*",
+            "/pt-pt",
+            "/pt-pt/*",
+            "/pt-BR",
+            "/pt-BR/*",
+            "/pt-PT",
+            "/pt-PT/*",
+        ],
+    },
+    "vars": {
+        "WORKER_HOST_CLASS": "dev",
+    },
+    "env": {
+        // app-dev.chipin.one: the `master` tip.
+        "dev": {
+            "name": "chipin-app-dev",
+            "workers_dev": false,
+            "preview_urls": false,
+            "vars": {
+                "WORKER_HOST_CLASS": "dev",
+            },
+        },
+        // app-preview.chipin.one (the pinned version) and the version preview URLs.
+        "preview": {
+            "name": "chipin-app-preview",
+            "workers_dev": true,
+            "preview_urls": true,
+            "vars": {
+                "WORKER_HOST_CLASS": "preview",
+            },
+        },
+        // app.chipin.one: CI only uploads versions; only the owner's promote tool deploys (D7).
+        "production": {
+            "name": "chipin-app",
+            "workers_dev": false,
+            "preview_urls": false,
+            "vars": {
+                "WORKER_HOST_CLASS": "prod",
+            },
+        },
+    },
+}

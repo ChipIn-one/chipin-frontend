@@ -1,6 +1,8 @@
 import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 
+import { parseDeployTarget } from './cloudflare/deployTarget';
+import { workersAssets } from './cloudflare/workersAssets';
 import { rootFavicons } from './integrations/rootFavicons';
 import { seoGuard } from './integrations/seoGuard';
 import { astroLocales, DEFAULT_LOCALE } from './src/i18n/locales';
@@ -65,5 +67,8 @@ export default defineConfig({
         // files do not affect it.
         rootFavicons(),
         seoGuard({ vercelJson: new URL('./vercel.json', import.meta.url) }),
+        // `dist/_headers` and `dist/_redirects` of a Workers deploy build; nothing without
+        // CHIPIN_DEPLOY_TARGET, so the Vercel output is unchanged (workers-release-flow.md §3).
+        workersAssets(parseDeployTarget(process.env.CHIPIN_DEPLOY_TARGET)),
     ],
 });
