@@ -109,5 +109,33 @@
             "on": "Вкл.",
             "off": "Выкл."
         }
+    },
+    "pane": {
+        "label": "Подробности действия",
+        "details": "Подробности",
+        "empty": "Выберите действие, чтобы увидеть подробности.",
+        "openExpense": "Открыть расход",
+        "openSettlement": "Открыть погашение",
+        "edit": "Изменить",
+        "expenseTitle": "Расход",
+        "settlementTitle": "{{from}} заплатил(а) {{to}}",
+        "youLent": "вы одолжили",
+        "youBorrowed": "вы заняли",
+        "split_one": "{{mode}} · {{count}} человек",
+        "split_few": "{{mode}} · {{count}} человека",
+        "split_many": "{{mode}} · {{count}} человек",
+        "split_other": "{{mode}} · {{count}} человека",
+        "you": "{{name}} (вы)",
+        "paid": "заплатил(а)",
+        "moreDetails": "Подробнее",
+        "addedBy": "Добавил(а)",
+        "lastEdit": "Последнее изменение",
+        "change": "Изменение",
+        "amountChange": "Сумма <from/> → <to/>",
+        "byAt": "{{name}} · {{time}}",
+        "settlementTitleYou": "Вы заплатили {{to}}",
+        "youPaid": "вы заплатили",
+        "youPaidMeta": "Вы заплатили",
+        "announcement": "{{title}}, <amount/>"
     }
 }

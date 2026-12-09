@@ -109,5 +109,31 @@
             "on": "On",
             "off": "Off"
         }
+    },
+    "pane": {
+        "label": "Activity details",
+        "details": "Details",
+        "empty": "Select an activity to see its details.",
+        "openExpense": "Open expense",
+        "openSettlement": "Open settlement",
+        "edit": "Edit",
+        "expenseTitle": "Expense",
+        "settlementTitle": "{{from}} paid {{to}}",
+        "youLent": "you lent",
+        "youBorrowed": "you borrowed",
+        "split_one": "{{mode}} · {{count}} person",
+        "split_other": "{{mode}} · {{count}} people",
+        "you": "{{name}} (you)",
+        "paid": "paid",
+        "moreDetails": "More details",
+        "addedBy": "Added by",
+        "lastEdit": "Last edit",
+        "change": "Change",
+        "amountChange": "Amount <from/> → <to/>",
+        "byAt": "{{name}} · {{time}}",
+        "settlementTitleYou": "You paid {{to}}",
+        "youPaid": "you paid",
+        "youPaidMeta": "You paid",
+        "announcement": "{{title}}, <amount/>"
     }
 }

@@ -11,6 +11,7 @@ import { abs, fromUnits, isZero, negate, sign, sub } from 'shared/money';
 import { Amount, LedgerScopeBadge } from 'basics';
 import { Card } from 'basics/card';
 
+import type { ActivityRowLinkProps } from '../activity-event/ActivitySelectionContext';
 import { EventIcon } from '../activity-event/EventIcon';
 
 import { ExpenseIcon } from './components';
@@ -21,9 +22,11 @@ interface Props {
     event: ExpenseActivityEvent;
     /** The activity page to open; the whole card becomes the link. */
     to?: string;
+    /** The desktop Activity page's row selection (ACT-043): the link selects the row. */
+    linkProps?: ActivityRowLinkProps;
 }
 
-const EventExpense = ({ event, to }: Props) => {
+const EventExpense = ({ event, to, linkProps }: Props) => {
     const { t } = useTranslation('activity');
     const user = useSelfUser();
     const { groupId: routeGroupId } = useParams<{ groupId: string }>();
@@ -115,7 +118,7 @@ const EventExpense = ({ event, to }: Props) => {
 
     // The whole card is the link to the activity page (#1012 Card), or a static card.
     return to ? (
-        <Card as="link" to={to} className={styles.card}>
+        <Card as="link" to={to} className={styles.card} {...linkProps}>
             {body}
         </Card>
     ) : (
