@@ -93,6 +93,28 @@ describe('www host classes', () => {
     });
 });
 
+describe('the committed workers.dev subdomain (default)', () => {
+    it('accepts a site preview version host of the zone account', () => {
+        expect(classifyHost('abc123-chipin-site-preview.olegbalah.workers.dev', SITE_HOSTS)).toBe(
+            'preview',
+        );
+    });
+
+    it.each([
+        'chipin-site.olegbalah.workers.dev',
+        'chipin-site-dev.olegbalah.workers.dev',
+        'chipin-site-preview.olegbalah.workers.dev',
+        'abc-chipin-app-preview.olegbalah.workers.dev',
+        'abc-chipin-site-preview.olegbalah-evil.workers.dev',
+        'abc-chipin-site-preview.olegbalah.workers.dev.evil.example',
+        'abc-chipin-site-preview.x.olegbalah.workers.dev',
+        'abc-chipin-site-preview.example.workers.dev',
+    ])('refuses %s', host => {
+        expect(classifyHost(host, SITE_HOSTS)).toBeNull();
+        expect(classifyHost(host, WWW_HOSTS)).toBeNull();
+    });
+});
+
 describe('shared constants', () => {
     it('uses the same workers.dev subdomain as the app Workers', () => {
         expect(constantOf('./hostClass.ts', 'WORKERS_DEV_SUBDOMAIN')).toBe(
@@ -101,6 +123,7 @@ describe('shared constants', () => {
         expect(JSON.stringify(WORKERS_DEV_SUBDOMAIN)).toBe(
             constantOf('./hostClass.ts', 'WORKERS_DEV_SUBDOMAIN')?.replaceAll("'", '"'),
         );
+        expect(WORKERS_DEV_SUBDOMAIN).toBe('olegbalah');
     });
 
     it('has the same deploy target rule as the app', () => {

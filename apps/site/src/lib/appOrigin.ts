@@ -22,6 +22,10 @@ const resolveAppOrigin = ({
 }): string => {
     const target = parseDeployTarget(deployTarget);
 
+    // A Workers build is never a Vercel build: one platform decides, not both (as the app).
+    if (onVercel && target !== undefined) {
+        throw new Error('CHIPIN_DEPLOY_TARGET must not be set in a Vercel build');
+    }
     if (value === undefined || value === '') {
         if (onVercel) {
             throw new Error('PUBLIC_APP_ORIGIN must be set for a Vercel build of the site');

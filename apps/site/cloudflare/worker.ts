@@ -43,13 +43,21 @@ export const STATS_URL_OF_CLASS: Readonly<Record<HostClass, string>> = {
     preview: 'https://api-dev.chipin.one/stats',
 };
 
-/** Client headers the proxy never forwards (spec §3, proxy header hygiene); plus every `Proxy-*`. */
+/**
+ * Client headers the proxy never forwards (spec §3, proxy header hygiene): client-IP aliases,
+ * URL-override headers and hop-by-hop headers; plus every `X-Forwarded-*` and `Proxy-*` (see
+ * `isDroppedRequestHeader`). The Worker then sets its own X-Forwarded-For/-Host/-Proto.
+ */
 export const DROPPED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
-    'x-forwarded-for',
-    'x-forwarded-host',
-    'x-forwarded-proto',
     'x-real-ip',
     'forwarded',
+    'true-client-ip',
+    'x-client-ip',
+    'x-cluster-client-ip',
+    'cf-connecting-ipv6',
+    'x-original-forwarded-for',
+    'x-original-url',
+    'x-rewrite-url',
     'connection',
     'keep-alive',
     'te',
@@ -58,6 +66,12 @@ export const DROPPED_REQUEST_HEADERS: ReadonlySet<string> = new Set([
     'upgrade',
     'host',
 ]);
+
+/** Whether a (lower-case) client header name is dropped before the request goes upstream. */
+export const isDroppedRequestHeader = (name: string): boolean =>
+    DROPPED_REQUEST_HEADERS.has(name) ||
+    name.startsWith('x-forwarded-') ||
+    name.startsWith('proxy-');
 
 // Same locale rule as the app (see apps/app/cloudflare/worker.ts).
 const LOCALE_PATH = /^\/(?:es|pt-br|pt-pt|pt-BR|pt-PT)(?:\/(.*?))?\/?$/;
@@ -117,7 +131,7 @@ export const upstreamHeaders = (request: Request, url: URL): Headers => {
     const headers = new Headers(request.headers);
 
     for (const name of [...headers.keys()]) {
-        if (DROPPED_REQUEST_HEADERS.has(name) || name.startsWith('proxy-')) {
+        if (isDroppedRequestHeader(name)) {
             headers.delete(name);
         }
     }
@@ -206,6 +220,12 @@ export const handleRequest = async (
     subdomain: string = WORKERS_DEV_SUBDOMAIN,
 ): Promise<Response> => {
     const url = new URL(request.url);
+
+    // Plain http is never served (the proxy tells the API `X-Forwarded-Proto: https`, and the
+    // preview Origin rewrite compares against an https origin): 404 before any routing.
+    if (url.protocol !== 'https:') {
+        return plainNotFound(securityHeaders(undefined));
+    }
     const hostClass = classifyHost(url.host, SITE_HOSTS, subdomain);
 
     // Fail closed: an unknown host, or a host of another class than this Worker's, gets 404 with

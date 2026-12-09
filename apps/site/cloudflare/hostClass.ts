@@ -10,11 +10,10 @@ export const HOST_CLASSES = ['prod', 'dev', 'preview'] as const;
 export type HostClass = (typeof HOST_CLASSES)[number];
 
 /**
- * The account's `workers.dev` subdomain (`<sub>`), a committed constant, not a variable; the same
- * value as in apps/app/cloudflare/hostClass.ts (hostClass.test.ts compares them). Until the owner
- * sets it (spec §11, owner step 3), no `workers.dev` host matches the preview class (fail closed).
+ * The zone account's `workers.dev` subdomain (`<sub>`), a committed constant, not a variable; the
+ * same value as in apps/app/cloudflare/hostClass.ts (hostClass.test.ts compares them).
  */
-export const WORKERS_DEV_SUBDOMAIN = '';
+export const WORKERS_DEV_SUBDOMAIN = 'olegbalah';
 
 export interface HostTable {
     prod: readonly string[];

@@ -265,6 +265,17 @@ describe('proxy header hygiene (spoofed forwarding headers)', () => {
         Host: 'evil.example',
         'Proxy-Authorization': 'Basic eA==',
         'Proxy-Connection': 'keep-alive',
+        'X-Forwarded-Port': '8443',
+        'X-Forwarded-Prefix': '/evil',
+        'X-Forwarded-Ssl': 'off',
+        'X-Forwarded-Server': 'evil.example',
+        'X-Original-Forwarded-For': '6.6.6.6',
+        'True-Client-IP': '6.6.6.6',
+        'X-Client-IP': '6.6.6.6',
+        'X-Cluster-Client-IP': '6.6.6.6',
+        'CF-Connecting-IPv6': '2001:db8::6',
+        'X-Original-URL': '/admin',
+        'X-Rewrite-URL': '/admin',
     };
 
     it.each(['prod', 'dev', 'preview'] as const)(
@@ -297,6 +308,17 @@ describe('proxy header hygiene (spoofed forwarding headers)', () => {
                 'upgrade',
                 'proxy-authorization',
                 'proxy-connection',
+                'x-forwarded-port',
+                'x-forwarded-prefix',
+                'x-forwarded-ssl',
+                'x-forwarded-server',
+                'x-original-forwarded-for',
+                'true-client-ip',
+                'x-client-ip',
+                'x-cluster-client-ip',
+                'cf-connecting-ipv6',
+                'x-original-url',
+                'x-rewrite-url',
             ]) {
                 expect(headers.get(name)).toBeNull();
             }
@@ -314,6 +336,46 @@ describe('proxy header hygiene (spoofed forwarding headers)', () => {
         );
 
         expect(upstreamCall(fetchMock).headers.get('x-forwarded-for')).toBeNull();
+    });
+});
+
+describe('plain http (never served)', () => {
+    it.each([
+        ['prod', PROD_HOST],
+        ['dev', DEV_HOST],
+        ['preview', PREVIEW_HOST],
+        ['preview', VERSION_HOST],
+    ] as const)(
+        'a %s Worker answers 404 for http://%s before any routing',
+        async (hostClass, host) => {
+            const fetchMock = stubUpstream();
+            const { env, assetsFetch } = createEnv(hostClass);
+
+            for (const path of ['/api/users/self', '/dashboard', '/es/x']) {
+                const response = await handle(new Request(`http://${host}${path}`), env);
+
+                expect(response.status).toBe(404);
+                expectTargetHeaders(response, undefined);
+            }
+            expect(fetchMock).not.toHaveBeenCalled();
+            expect(assetsFetch).not.toHaveBeenCalled();
+        },
+    );
+
+    it('does not rewrite (or forward) an http version host request with its own http Origin', async () => {
+        const fetchMock = stubUpstream();
+        const { env } = createEnv('preview');
+
+        const response = await handle(
+            new Request(`http://${VERSION_HOST}/api/auth/refresh`, {
+                method: 'POST',
+                headers: { Origin: `http://${VERSION_HOST}`, 'Sec-Fetch-Site': 'same-origin' },
+            }),
+            env,
+        );
+
+        expect(response.status).toBe(404);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });
 

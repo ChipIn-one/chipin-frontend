@@ -127,6 +127,28 @@ describe('host classes (fail closed)', () => {
     );
 });
 
+describe('plain http (never served)', () => {
+    it.each([
+        ['prod', 'chipin.one'],
+        ['dev', DEV_HOST],
+        ['preview', HOST_OF_CLASS.preview],
+    ])('a %s Worker answers 404 for http://%s before any routing', async (hostClass, host) => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        const { env, assetsFetch } = createEnv(hostClass);
+
+        for (const path of ['/api/stats', '/ru', '/ru/', '/es/x', '/join/group/abc']) {
+            const response = await handle(new Request(`http://${host}${path}`), env);
+
+            expect(response.status).toBe(404);
+            expect(response.headers.get('Location')).toBeNull();
+            expectHeaders(response, securityHeaders(undefined));
+        }
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(assetsFetch).not.toHaveBeenCalled();
+    });
+});
+
 describe('/api/stats proxy', () => {
     it.each([
         ['prod', 'https://api.chipin.one/stats'],
@@ -179,6 +201,18 @@ describe('/api/stats proxy', () => {
                         Upgrade: 'websocket',
                         Host: 'evil.example',
                         'Proxy-Authorization': 'Basic eA==',
+                        'Proxy-Connection': 'keep-alive',
+                        'X-Forwarded-Port': '8443',
+                        'X-Forwarded-Prefix': '/evil',
+                        'X-Forwarded-Ssl': 'off',
+                        'X-Forwarded-Server': 'evil.example',
+                        'X-Original-Forwarded-For': '6.6.6.6',
+                        'True-Client-IP': '6.6.6.6',
+                        'X-Client-IP': '6.6.6.6',
+                        'X-Cluster-Client-IP': '6.6.6.6',
+                        'CF-Connecting-IPv6': '2001:db8::6',
+                        'X-Original-URL': '/admin',
+                        'X-Rewrite-URL': '/admin',
                         'CF-Connecting-IP': '203.0.113.7',
                         Origin: 'https://chipin.one',
                     },
@@ -203,6 +237,18 @@ describe('/api/stats proxy', () => {
             'upgrade',
             'host',
             'proxy-authorization',
+            'proxy-connection',
+            'x-forwarded-port',
+            'x-forwarded-prefix',
+            'x-forwarded-ssl',
+            'x-forwarded-server',
+            'x-original-forwarded-for',
+            'true-client-ip',
+            'x-client-ip',
+            'x-cluster-client-ip',
+            'cf-connecting-ipv6',
+            'x-original-url',
+            'x-rewrite-url',
         ]) {
             expect(headers.get(name)).toBeNull();
         }

@@ -10,11 +10,10 @@ export const HOST_CLASSES = ['prod', 'dev', 'preview'] as const;
 export type HostClass = (typeof HOST_CLASSES)[number];
 
 /**
- * The account's `workers.dev` subdomain (`<sub>`), a committed constant, not a variable. The owner
- * reads it from the zone account (spec §11, owner step 3). Until it is set, no `workers.dev` host
- * matches the preview class (fail closed).
+ * The zone account's `workers.dev` subdomain (`<sub>`, hosts `*.olegbalah.workers.dev`), a committed
+ * constant, not a variable. An empty value would match no `workers.dev` host (fail closed).
  */
-export const WORKERS_DEV_SUBDOMAIN = '';
+export const WORKERS_DEV_SUBDOMAIN = 'olegbalah';
 
 /**
  * Temporary smoke host of the rehearsal and the cut-over (spec §9.1, §9.2). PR 5b removes it after

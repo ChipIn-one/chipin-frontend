@@ -69,6 +69,21 @@ describe('resolveAppOrigin in a Workers deploy build (CHIPIN_DEPLOY_TARGET)', ()
         ).toThrow(/Unsupported CHIPIN_DEPLOY_TARGET/);
     });
 
+    test.each(['production', 'development', 'preview'])(
+        'refuses %s in a Vercel build (one platform decides, as the app)',
+        deployTarget => {
+            for (const value of [
+                undefined,
+                'https://app.chipin.one',
+                'https://app-dev.chipin.one',
+            ]) {
+                expect(() => resolveAppOrigin({ value, onVercel: true, deployTarget })).toThrow(
+                    'CHIPIN_DEPLOY_TARGET must not be set in a Vercel build',
+                );
+            }
+        },
+    );
+
     test('an unset or empty target keeps the Vercel, local and CI rules', () => {
         for (const deployTarget of [undefined, '']) {
             expect(resolveAppOrigin({ value: undefined, onVercel: false, deployTarget })).toBe(

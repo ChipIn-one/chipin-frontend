@@ -96,10 +96,26 @@ describe('classifyHost', () => {
         expect(classifyHost('app-preview.chipin.one', '')).toBe('preview');
     });
 
-    it('uses the committed subdomain constant by default', () => {
-        const host = `abc-chipin-app-preview.${WORKERS_DEV_SUBDOMAIN}.workers.dev`;
+    it('uses the committed subdomain constant (the zone account) by default', () => {
+        expect(WORKERS_DEV_SUBDOMAIN).toBe('olegbalah');
+        expect(classifyHost('abc123-chipin-app-preview.olegbalah.workers.dev')).toBe('preview');
+        expect(classifyHost('ABC123-chipin-app-preview.olegbalah.workers.dev:443')).toBe('preview');
+    });
 
-        expect(classifyHost(host)).toBe(WORKERS_DEV_SUBDOMAIN === '' ? null : 'preview');
+    it.each([
+        'chipin-app.olegbalah.workers.dev',
+        'chipin-app-dev.olegbalah.workers.dev',
+        'chipin-app-preview.olegbalah.workers.dev',
+        'abc-chipin-site-preview.olegbalah.workers.dev',
+        'a.b-chipin-app-preview.olegbalah.workers.dev',
+        'abc-chipin-app-preview.olegbalah.workers.dev.evil.example',
+        'abc-chipin-app-preview.olegbalah-evil.workers.dev',
+        'abc-chipin-app-preview.evilolegbalah.workers.dev',
+        'abc-chipin-app-preview.x.olegbalah.workers.dev',
+        'abc-chipin-app-preview.olegbalah.workers.dev.',
+        'abc-chipin-app-preview.example.workers.dev',
+    ])('refuses %s with the committed subdomain', host => {
+        expect(classifyHost(host)).toBeNull();
     });
 });
 
