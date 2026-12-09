@@ -214,7 +214,7 @@ test('NET-003 a pointerdown on a toast or the update screen does not close an op
     await act(() => new Promise(resolve => setTimeout(resolve, 0)));
 
     if (toastElement) {
-        press(toastElement);
+        await press(toastElement);
     }
     expect(setIsOpened).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: DIALOG_TITLE })).toBeTruthy();
@@ -222,11 +222,11 @@ test('NET-003 a pointerdown on a toast or the update screen does not close an op
     act(() => {
         showUpdateRequired();
     });
-    press(screen.getByRole('alertdialog'));
+    await press(screen.getByRole('alertdialog'));
     expect(setIsOpened).not.toHaveBeenCalled();
 
     // Control: a press elsewhere outside the modal still closes it.
-    press(document.body);
+    await press(document.body);
     expect(setIsOpened).toHaveBeenCalledWith(false);
 });
 
