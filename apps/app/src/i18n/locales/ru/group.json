@@ -52,7 +52,7 @@
         "other": "Другое"
     },
     "qr": {
-        "shareText": "Присоединяйтесь к группе {{groupName}} в ChipIn, чтобы вместе учитывать расходы.",
+        "shareText": "Присоединяйтесь к группе {{groupName}} в ChipIn.",
         "shareTitle": "Присоединяйтесь к {{groupName}} в ChipIn"
     },
     "expenses": {

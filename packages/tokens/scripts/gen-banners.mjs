@@ -207,25 +207,26 @@ const MARK = [
 ];
 const SKEW = 'translate(8.4 0) skewX(-12)';
 
-// brand-Lockup.dc.html, align B (canvas px, Math.round), times SCALE.
-const lockupSizes = fs => {
+// brand-Lockup.dc.html, align B (px at `scale`, Math.round), times `scale`. The og card of #1038
+// sets the lockup at its output size (fs 138, scale 1), as the i1038-OgCard board does.
+const lockupSizes = (fs, scale = SCALE) => {
     const ms = Math.round(fs * 1.42);
     return {
-        fs: fs * SCALE,
-        tf: Math.round(fs * 0.36) * SCALE,
-        ms: ms * SCALE,
-        gap: Math.round(fs * 0.03) * SCALE,
-        pt: Math.max(0, Math.round((ms - fs * 1.1) / 2)) * SCALE,
+        fs: fs * scale,
+        tf: Math.round(fs * 0.36) * scale,
+        ms: ms * scale,
+        gap: Math.round(fs * 0.03) * scale,
+        pt: Math.max(0, Math.round((ms - fs * 1.1) / 2)) * scale,
         // Row gap 0; the tagline is tucked up by its negative top margin.
-        up: -Math.round(fs * 0.08) * SCALE,
+        up: -Math.round(fs * 0.08) * scale,
     };
 };
 
 // Lockup B: the mark, then a grid of "Chi" | "p" | "In" (three CSS spans, so no kerning between
 // them); "win-win" sits in the "p" column from its middle (margin-left 50%), with width 0, so it
 // is not counted in the lockup width and the wordmark stays centred.
-const lockup = (canvasFs, width, height, theme) => {
-    const size = lockupSizes(canvasFs);
+const lockup = (canvasFs, width, height, theme, scale) => {
+    const size = lockupSizes(canvasFs, scale);
     const letterSpacing = -0.03 * size.fs;
     const chiWidth = span(BOLD, 'Chi', 0, 0, size.fs, letterSpacing).width;
     const pWidth = span(BOLD, 'p', 0, 0, size.fs, letterSpacing).width;
@@ -292,9 +293,12 @@ const BANNERS = [
         name: 'og',
         width: 1200,
         height: 630,
-        fs: 44,
-        // brand-Banner.dc.html: right -64, bottom -78, size 250 (canvas px).
-        mark: { size: 625, x: 1200 + 160 - 625, y: 630 + 195 - 625 },
+        // #1038 (owner 2026-12-09, brand +25 %): the i1038-OgCard board sets the lockup at fs 138
+        // output px (was canvas 44 x 2.5 = 110) and the watermark at 780 px, right -200, bottom -244
+        // (was brand-Banner.dc.html: right -64, bottom -78, size 250 canvas px x 2.5).
+        fs: 138,
+        scale: 1,
+        mark: { size: 780, x: 1200 + 200 - 780, y: 630 + 244 - 780 },
         what: 'Open Graph image',
         png: PALETTE_PNG,
     },
@@ -328,7 +332,7 @@ for (const banner of BANNERS) {
         const file = `packages/tokens/assets/banners/${banner.name}-${themeName}`;
         const isSiteOg = banner.name === 'og' && themeName === 'light';
         const header = isSiteOg
-            ? `<!-- Source of ${SITE_PNG} (#940, #1037, #1043, #1085); the same bytes as ${file}.svg (ogImage.test.ts). ${TEXT_NOTE} Regenerate the PNG from the repo root: ${oneLiner(SITE_SVG, SITE_PNG, banner.png)} -->`
+            ? `<!-- Source of ${SITE_PNG} (#940, #1037, #1043, #1085, #1038); the same bytes as ${file}.svg (ogImage.test.ts). ${TEXT_NOTE} Regenerate the PNG from the repo root: ${oneLiner(SITE_SVG, SITE_PNG, banner.png)} -->`
             : `<!-- ${banner.what}, ${themeName} (#1043, #1085), ${banner.width}x${banner.height}. ${TEXT_NOTE} Regenerate the PNG from the repo root: ${oneLiner(`${file}.svg`, `${file}.png`, banner.png)} -->`;
         const source = [
             header,
@@ -336,7 +340,7 @@ for (const banner of BANNERS) {
             `  <!-- The "${banner.name}" ${themeName} banner of the Brand page (#1043, #1085): colours from BRAND_MARK_COLORS and BRAND_BANNER_COLORS in @chipin/tokens; the mark is packages/tokens/assets/logo.svg. -->`,
             `  <rect width="${banner.width}" height="${banner.height}" fill="${theme.bg}"/>`,
             ...(banner.mark ? [watermark(banner.mark, theme.green)] : []),
-            lockup(banner.fs, banner.width, banner.height, theme),
+            lockup(banner.fs, banner.width, banner.height, theme, banner.scale),
             '</svg>',
             '',
         ].join('\n');

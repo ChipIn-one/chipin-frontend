@@ -27,6 +27,12 @@ export const detectNativeShare = (): boolean => {
 };
 
 /**
+ * The share text ends with a line break (#1038), so a target that joins text and link into one
+ * message (Chrome on Android sends `text + " " + url`) puts the link on its own line after it.
+ */
+const withLinkOnOwnLine = (text: string): string => (text ? `${text}\n` : text);
+
+/**
  * Attempts to share via the Web Share API, falling back to clipboard copy.
  * Never rejects — all outcomes are encoded as a ShareResult.
  */
@@ -38,7 +44,7 @@ export const shareInvite = (options: ShareOptions): Promise<ShareResult> => {
     return navigator
         .share({
             title: options.title,
-            text: options.text,
+            text: withLinkOnOwnLine(options.text),
             url: options.url,
         })
         .then(
