@@ -1,0 +1,225 @@
+/*
+ * ACT-043 (#1235): the desktop Activity pane card, as the Home and Group pane cards
+ * (pages/group-page/components/GroupPane.module.css): the hero, the split rows on the card
+ * surface, More details under a divider.
+ */
+.card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--cp-touch-target);
+    padding: var(--cp-space-3) var(--cp-space-4) 0;
+}
+
+.cardTitle {
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.empty {
+    margin: 0;
+    padding: var(--cp-space-3) var(--cp-space-4) var(--cp-space-4);
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+.body {
+    padding: var(--cp-space-4);
+}
+
+.hero {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    padding: var(--cp-space-4);
+}
+
+.identity {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    min-width: 0;
+}
+
+.icon {
+    display: flex;
+    flex: none;
+}
+
+.main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    min-width: 0;
+}
+
+.title {
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.meta {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.amount {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+}
+
+.big,
+.bigReversed {
+    font: var(--cp-type-amount-hero);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    color: var(--cp-text-primary);
+}
+
+/* A deleted entry: its total is struck through, the nested amount parts included. */
+.bigReversed,
+.bigReversed span {
+    text-decoration: line-through;
+}
+
+.owing,
+.owed,
+.secondary {
+    font: var(--cp-type-label);
+}
+
+.owing {
+    color: var(--cp-debt-owing);
+}
+
+.owed {
+    color: var(--cp-debt-owed);
+}
+
+.secondary {
+    color: var(--cp-text-secondary);
+}
+
+.actions {
+    display: flex;
+    gap: var(--cp-space-2);
+}
+
+.actions > * {
+    flex: 1;
+}
+
+/* Open under the skeleton or the load error, before the hero can show it. */
+.footActions {
+    display: flex;
+    padding: 0 var(--cp-space-4) var(--cp-space-4);
+}
+
+.splitHead {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--cp-touch-target);
+    padding: 0 var(--cp-space-4);
+    border-top: 1px solid var(--cp-border-default);
+    font: var(--cp-type-label);
+    color: var(--cp-text-secondary);
+}
+
+/*
+ * The split rows sit on the card itself (doubled to beat `List`); the hairline starts under the
+ * name: padding 16 + avatar 32 + gap 12.
+ */
+.list.list {
+    --_divider-start: calc(var(--cp-space-4) + 32px + var(--cp-space-3));
+
+    border-radius: 0;
+    background: transparent;
+}
+
+.share {
+    font: var(--cp-type-body);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    color: var(--cp-text-primary);
+}
+
+.more {
+    border-top: 1px solid var(--cp-border-default);
+}
+
+.summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-2);
+    box-sizing: border-box;
+    min-height: var(--cp-touch-target);
+    padding: 0 var(--cp-space-4);
+    font: var(--cp-type-label);
+    color: var(--cp-text-secondary);
+    list-style: none;
+    cursor: pointer;
+}
+
+.summary::-webkit-details-marker {
+    display: none;
+}
+
+.summary:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
+}
+
+.chevron {
+    flex: none;
+    color: var(--cp-text-muted);
+}
+
+.more[open] .chevron {
+    transform: rotate(90deg);
+}
+
+.details {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: var(--cp-space-2) var(--cp-space-4);
+    margin: 0;
+    padding: 0 var(--cp-space-4) var(--cp-space-4);
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.details dt,
+.details dd {
+    margin: 0;
+}
+
+.details dd {
+    text-align: right;
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+}
+
+.visuallyHidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}

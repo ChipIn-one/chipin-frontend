@@ -11,6 +11,7 @@ import { useSelfUser } from 'hooks/useSelfUser';
 import { Amount, LedgerScopeBadge } from 'basics';
 import { Card } from 'basics/card';
 
+import type { ActivityRowLinkProps } from '../activity-event/ActivitySelectionContext';
 import { EventIcon } from '../activity-event/EventIcon';
 
 import { SettlementParticipants } from './components';
@@ -21,9 +22,11 @@ interface Props {
     event: SettlementActivityEvent;
     /** The activity page to open; the whole card becomes the link. */
     to?: string;
+    /** The desktop Activity page's row selection (ACT-043): the link selects the row. */
+    linkProps?: ActivityRowLinkProps;
 }
 
-const EventSettlement = ({ event, to }: Props) => {
+const EventSettlement = ({ event, to, linkProps }: Props) => {
     const { t } = useTranslation('activity');
     const user = useSelfUser();
     const { groupId: routeGroupId } = useParams<{ groupId: string }>();
@@ -88,7 +91,7 @@ const EventSettlement = ({ event, to }: Props) => {
 
     // The whole card is the link to the activity page (#1012 Card), or a static card.
     return to ? (
-        <Card as="link" to={to} className={styles.card}>
+        <Card as="link" to={to} className={styles.card} {...linkProps}>
             {body}
         </Card>
     ) : (

@@ -159,6 +159,13 @@ const openActivityDetails = async (context: CaptureContext, row: Locator): Promi
     await gotoAfterGroupsList(page, '/activity');
     await scrollUntilVisible(page, row);
     await visibleOne(row).click();
+    // From `lg` a row selects itself for the details pane (ACT-043, #1235): its Open goes on.
+    if (isDesktopLayout(page)) {
+        await page
+            .getByRole('complementary', { name: 'Activity details' })
+            .getByRole('link', { name: /^Open (expense|settlement)$/ })
+            .click();
+    }
     await expect(page).toHaveURL(/\/activity\/[^/?#]+$/);
     const parentActivityId = new URL(page.url()).pathname.split('/').pop();
     if (parentActivityId) {
