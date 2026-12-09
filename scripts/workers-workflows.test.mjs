@@ -275,6 +275,30 @@ describe('cache rule and runners (D6, §4)', () => {
         }
     });
 
+    // A master or dispatched run builds untrusted code in master's cache scope (§4 cache rule; CodeQL actions/cache-poisoning).
+    test('no workflow restores or saves an Actions cache', () => {
+        const offences = [];
+        for (const name of workflowFiles) {
+            for (const step of steps(load(name))) {
+                const uses = String(step.uses ?? '');
+                const label = step.name ?? step.id ?? uses;
+                if (/^actions\/cache(?:\/restore|\/save)?@/u.test(uses)) {
+                    offences.push(`${name}: step "${label}" uses ${uses}`);
+                } else if (/^actions\/setup-(?!node@)/u.test(uses) && step.with?.cache) {
+                    offences.push(`${name}: step "${label}" (${uses}) sets with.cache`);
+                } else if (
+                    uses.startsWith('gradle/actions/setup-gradle@') &&
+                    step.with?.['cache-disabled'] !== true
+                ) {
+                    offences.push(
+                        `${name}: step "${label}" (${uses}) must set cache-disabled: true`,
+                    );
+                }
+            }
+        }
+        expect(offences).toEqual([]);
+    });
+
     test('only a same-repository pull request build may use the self-hosted runner variable', () => {
         expect(build.jobs.build['runs-on']).toBe(
             `\${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && fromJSON(vars.CHIPIN_PREVIEW_RUNS_ON || '"ubuntu-24.04"') || 'ubuntu-24.04' }}`,
