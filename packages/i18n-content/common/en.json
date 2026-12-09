@@ -229,6 +229,7 @@
         "discard": "Discard",
         "discardItem": "Discard: {{name}}",
         "addAsNew": "Add as new",
+        "deletedNoRestore": "This expense was deleted and can't be restored.",
         "autoSend": "Sends by itself",
         "chip": {
             "stale": "Too old",

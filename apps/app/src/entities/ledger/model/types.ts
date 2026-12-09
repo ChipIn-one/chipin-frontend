@@ -48,6 +48,11 @@ export interface LedgerEntryExpense {
     readonly date: number;
     readonly payerId: string;
     readonly participantIds: readonly string[];
+    /**
+     * KB NET-009: each participant's stored share (the server's `participantShares`, ledger scale
+     * 4). Absent when the answer had none or it was not readable, and in a cache written before it.
+     */
+    readonly shares?: Readonly<Record<string, Money>>;
 }
 
 /** `ledger.entry(id)`: the entry's type and version decide the outbox path and its `If-Match`. */

@@ -1141,6 +1141,39 @@ test('NET-009: "Add as new" opens a create on the expense group with its fields,
     });
 });
 
+test('NET-009: a saved 70/30 split comes back as exact amounts the form accepts', () => {
+    const usd = (minor: bigint) => fromUnits(minor, currencyCode('USD'));
+
+    useExpenseModalStore.getState().openRecreate(
+        {
+            description: 'Taxi',
+            amount: usd(1_000_000n),
+            date: 1_717_200_000,
+            payerId: currentUser.id,
+            participantIds: [currentUser.id, friend.id],
+            category: null,
+            sharingMode: {
+                type: 'EXACT',
+                customShares: { [currentUser.id]: usd(700_000n), [friend.id]: usd(300_000n) },
+            },
+        },
+        'op-3',
+    );
+    useExpenseModalStore.getState().initialize(recreateSource);
+    const state = useExpenseModalStore.getState();
+
+    expect(state).toMatchObject({
+        amount: '100',
+        splitMode: EXPENSE_SPLIT_MODES.AMOUNTS,
+        amountShares: { [currentUser.id]: '70', [friend.id]: '30' },
+    });
+    expect(selectIsSubmitDisabled(state)).toBe(false);
+    expect(selectExpensePayload(state)?.sharingMode).toEqual({
+        type: 'EXACT',
+        customShares: { [currentUser.id]: usd(700_000n), [friend.id]: usd(300_000n) },
+    });
+});
+
 test('NET-009: a personal expense opens on its friend with the queued split', () => {
     useExpenseModalStore.getState().openRecreate(
         {

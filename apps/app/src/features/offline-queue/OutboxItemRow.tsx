@@ -170,7 +170,15 @@ const RecreateOperation = ({ item }: { item: FailedOutboxItem }) => {
 };
 
 /** The left slot of the actions row: the row's own action, or what the op waits for. */
-const MainAction = ({ item, canRecreate }: { item: Item; canRecreate: boolean }) => {
+const MainAction = ({
+    item,
+    canRecreate,
+    isGone,
+}: {
+    item: Item;
+    canRecreate: boolean;
+    isGone: boolean;
+}) => {
     const { t } = useTranslation('common');
 
     if (!isFailed(item)) {
@@ -188,13 +196,17 @@ const MainAction = ({ item, canRecreate }: { item: Item; canRecreate: boolean })
     if (canRecreate) {
         return <RecreateOperation item={item} />;
     }
+    if (isGone) {
+        return null;
+    }
     return item.canRetry ? <RetryOperation item={item} /> : null;
 };
 
 /**
  * One op of `OutboxSheet` (card layout B, #1140): the amount and a status badge, the expense, then
  * a hairline and the actions: the row's own action (Send anyway, Retry, Add as new) or what it
- * waits for ("Sends by itself"), and Discard.
+ * waits for ("Sends by itself"), and Discard. A deleted expense this device has not saved offers
+ * only Discard (KB NET-009).
  */
 export const OutboxItemRow = ({ item }: { item: Item }) => {
     const { t } = useTranslation('common');
@@ -208,14 +220,20 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
     const name = item.description ?? cached?.expense?.description ?? t(`outbox.kind.${item.kind}`);
     const amount = item.amount ?? cached?.expense?.amount ?? null;
     const badge = badgeOf(item);
-    // KB NET-009: only with the cached expense to prefill from; without it the row keeps Retry.
-    const canRecreate =
-        failed !== null && isRecreatableOutboxItem(failed) && Boolean(cached?.expense);
+    // KB NET-009: only with the cached expense to prefill from; without it the expense is gone for
+    // good: no Retry, only Discard and a caption saying it cannot be restored.
+    const hasCachedExpense = Boolean(cached?.expense);
+    const canRecreate = failed !== null && isRecreatableOutboxItem(failed) && hasCachedExpense;
+    const isGone =
+        failed?.kind === 'updateExpense' &&
+        failed.reason === 'deletedRemotely' &&
+        !hasCachedExpense;
     // The reasons the badge does not name on its own (#1140 designs Too old and Deleted).
-    const reason =
-        failed && failed.reason !== 'stale' && failed.reason !== 'deletedRemotely'
-            ? t(`outbox.reason.${failed.reason}`)
-            : null;
+    const reason = isGone
+        ? t('outbox.deletedNoRestore')
+        : failed && failed.reason !== 'stale' && failed.reason !== 'deletedRemotely'
+          ? t(`outbox.reason.${failed.reason}`)
+          : null;
 
     return (
         <article className={styles.root} role="listitem">
@@ -230,7 +248,7 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
                 {reason && <span className={styles.note}>{reason}</span>}
             </div>
             <div className={styles.actions}>
-                <MainAction item={item} canRecreate={canRecreate} />
+                <MainAction item={item} canRecreate={canRecreate} isGone={isGone} />
                 {item.canCancel && <DiscardOperation item={item} name={name} />}
             </div>
         </article>

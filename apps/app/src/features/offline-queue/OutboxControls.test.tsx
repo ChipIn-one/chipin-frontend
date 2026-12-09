@@ -481,14 +481,20 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         expect(useOutboxSheetStore.getState().isOpen).toBe(true);
     });
 
-    test('NET-009: without the cached entry there is nothing to prefill: the row keeps Retry', async () => {
+    test('NET-009: without the cached entry it cannot be restored: only Discard and a caption', async () => {
         ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
         renderControls();
         const sheet = await openSheet();
+        const [row] = within(sheet).getAllByRole('listitem');
 
-        expect(within(sheet).getByText('Deleted')).toBeTruthy();
+        expect(row?.textContent).toBe(
+            "DeletedDinner at TabernaThis expense was deleted and can't be restored.Discard",
+        );
         expect(within(sheet).queryByRole('button', { name: 'Add as new' })).toBeNull();
-        expect(within(sheet).getByRole('button', { name: 'Retry' })).toBeTruthy();
+        expect(within(sheet).queryByRole('button', { name: 'Retry' })).toBeNull();
+        expect(
+            within(sheet).getByRole('button', { name: 'Discard: Dinner at Taberna' }),
+        ).toBeTruthy();
     });
 
     test('NET-009: the prefill no longer readable (the op gone): an error toast, no form', async () => {
