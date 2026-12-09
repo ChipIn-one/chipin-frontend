@@ -29,6 +29,7 @@ import {
     OutboxOpBaseSchema,
     OutboxStateSchema,
     type PersistedOutboxState,
+    RecreatingSchema,
     RetryRequestedSchema,
     SendingSchema,
     VersionsSchema,
@@ -94,6 +95,24 @@ export const OUTBOX_STATUSES = [
 
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 
+/**
+ * #1274 S4: how long an "Add as new" claim holds (`OutboxState.recreating`). A save takes one
+ * request (or one append write); a claim older than this was left by a closed or crashed tab and
+ * counts as free. A claim stamped in the future (a clock moved back) counts as live only within
+ * the same span.
+ */
+export const RECREATE_CLAIM_TTL_MS = 2 * 60 * 1000;
+
+/** #1274 S4: one "Add as new" save holds the failed edit (`claimRecreate`). */
+export interface RecreateClaimRecord {
+    readonly claimId: string;
+    readonly claimedAt: number;
+}
+
+/** Whether the claim still holds at `now` (`RECREATE_CLAIM_TTL_MS`). */
+export const isLiveRecreateClaim = (claim: RecreateClaimRecord, now = Date.now()): boolean =>
+    Math.abs(now - claim.claimedAt) < RECREATE_CLAIM_TTL_MS;
+
 /** `outboxRestore` of §1.6: this tab's first read of the owner's keys. */
 export type OutboxRestore = 'pending' | 'ok' | 'failed';
 
@@ -110,6 +129,8 @@ export interface OutboxState {
     sending: PersistedOutboxState['sending'];
     /** By entry id (§2.6). */
     conflictDrafts: Map<string, ConflictDraft>;
+    /** #1274 S4: the "Add as new" claims, by the failed edit's op id. */
+    recreating: Map<string, RecreateClaimRecord>;
     /** Keys of a newer build: kept and written back. */
     unknownFields: Record<string, unknown>;
 }
@@ -153,6 +174,7 @@ const emptyState = (): OutboxState => ({
     retryRequested: [],
     sending: null,
     conflictDrafts: new Map(),
+    recreating: new Map(),
     unknownFields: {},
 });
 
@@ -271,6 +293,7 @@ const toState = (outboxValue: unknown, failedValue: unknown): OutboxState => {
         retryRequested,
         sending,
         conflictDrafts,
+        recreating,
         ...unknownFields
     } = persisted;
     const versionEntries = Object.entries(VersionsSchema.catch({}).parse(versions ?? {}));
@@ -280,13 +303,15 @@ const toState = (outboxValue: unknown, failedValue: unknown): OutboxState => {
     const parsedSending = SendingSchema.safeParse(sending ?? null);
     const parsedRetries = RetryRequestedSchema.safeParse(retryRequested ?? []);
     const drafts = readConflictDrafts(conflictDrafts);
+    const parsedRecreating = RecreatingSchema.safeParse(recreating ?? {});
 
     if (
         !VersionsSchema.safeParse(versions ?? {}).success ||
         validVersions.length !== versionEntries.length ||
         !parsedSending.success ||
         !parsedRetries.success ||
-        !drafts.isValid
+        !drafts.isValid ||
+        !parsedRecreating.success
     ) {
         reportInvalidFields();
     }
@@ -295,6 +320,9 @@ const toState = (outboxValue: unknown, failedValue: unknown): OutboxState => {
     state.retryRequested = parsedRetries.success ? parsedRetries.data : [];
     state.sending = parsedSending.success ? parsedSending.data : null;
     state.conflictDrafts = drafts.drafts;
+    state.recreating = new Map(
+        parsedRecreating.success ? Object.entries(parsedRecreating.data) : [],
+    );
     state.unknownFields = unknownFields;
     return state;
 };
@@ -306,6 +334,8 @@ const entryIdsOf = (draft: OutboxState): Set<string> =>
 
 const toPersisted = (draft: OutboxState): PersistedOutboxState => {
     const entries = entryIdsOf(draft);
+    // #1274 S4: a claim is kept only while its failed edit is (it leaves with the edit).
+    const recreating = [...draft.recreating].filter(([opId]) => draft.failed.has(opId));
 
     return {
         ...draft.unknownFields,
@@ -317,6 +347,7 @@ const toPersisted = (draft: OutboxState): PersistedOutboxState => {
         retryRequested: draft.retryRequested,
         sending: draft.sending,
         conflictDrafts: Object.fromEntries(draft.conflictDrafts),
+        ...(recreating.length > 0 && { recreating: Object.fromEntries(recreating) }),
     };
 };
 
@@ -755,6 +786,39 @@ export interface OutboxAppendView {
 }
 
 /**
+ * #1274 S4: an append of the "Add as new" create was refused: the failed edit is claimed by
+ * another live save (this save's claim expired and was taken). Nothing was appended.
+ */
+export class RecreateClaimLostError extends Error {
+    override readonly name = 'RecreateClaimLostError';
+
+    constructor() {
+        super('The failed edit is being added as new by another save');
+    }
+}
+
+/** #1274 S4: the "Add as new" save that holds the failed edit (`claimRecreate`). */
+export interface RecreateClaimRef {
+    readonly opId: string;
+    readonly claimId: string;
+    /** The failed edit's entry and `seq`, read under the lock when claimed (`EntryOpsFallback`). */
+    readonly entryId: string;
+    readonly seq: number;
+}
+
+export interface OutboxAppendOptions {
+    /** §2.6: an edit saved from a form opened on the entry's conflict draft (it replaces it). */
+    replacesConflictDraft?: boolean;
+    /**
+     * #1274 S4: the create of an "Add as new" save. The same write checks its claim (another live
+     * claim refuses the append, `RecreateClaimLostError`) and discards the failed edit with the
+     * later ops of its entry, deletes kept (`discardOpsOfEntry`): the create is never queued
+     * without the failed edit leaving, nor the other way round.
+     */
+    recreates?: RecreateClaimRef;
+}
+
+/**
  * Appends the op that `build` makes with the next `seq` (C2-16), resolving once the write has
  * landed. A create of an entry that already has the same create in the queue (a repeated submit of
  * the same form, §2.7) is not appended: it resolves with the built op and writes nothing; with
@@ -766,11 +830,14 @@ export interface OutboxAppendView {
  */
 export const appendOutboxOp = <Op extends OutboxOpBase>(
     build: (seq: number, queue: OutboxAppendView) => Op,
-    { replacesConflictDraft = false }: { replacesConflictDraft?: boolean } = {},
+    { replacesConflictDraft = false, recreates }: OutboxAppendOptions = {},
 ): Promise<Op> =>
     writeOutbox(draft => {
         if (countOps(draft) >= OUTBOX_LIMIT) {
             throw new OutboxLimitError();
+        }
+        if (recreates && isClaimedByAnother(draft, recreates.opId, recreates.claimId)) {
+            throw new RecreateClaimLostError();
         }
         const op = build(draft.nextSeq, {
             hasPendingCreateOf: entryId => hasPendingCreateIn(draft, entryId),
@@ -786,17 +853,33 @@ export const appendOutboxOp = <Op extends OutboxOpBase>(
         if (op.kind === 'deleteExpense' || (op.kind === 'updateExpense' && replacesConflictDraft)) {
             draft.conflictDrafts.delete(op.entryId);
         }
-        return op;
-    }).catch((error: unknown) => {
-        throw toAppendError(error);
-    });
+        const discard = recreates
+            ? discardInDraft(
+                  draft,
+                  entryGroupIn(draft, recreates.opId, recreates, { keepDeletes: true }),
+              )
+            : null;
+
+        return { op, discard };
+    }).then(
+        ({ op, discard }) => {
+            if (discard) {
+                afterDiscard(discard);
+            }
+            return op;
+        },
+        (error: unknown) => {
+            throw toAppendError(error);
+        },
+    );
 
 // Why an append was refused, as its caller shows it (§2.8).
 const toAppendError = (error: unknown): Error => {
     if (
         error instanceof OutboxLimitError ||
         error instanceof OutboxWriteStoppedError ||
-        error instanceof OutboxCreateSentError
+        error instanceof OutboxCreateSentError ||
+        error instanceof RecreateClaimLostError
     ) {
         return error;
     }
@@ -1251,7 +1334,52 @@ export interface EntryOpsDiscardOptions {
     readonly keepDeletes?: boolean;
     /** #1274 S3: an op of the group being sent refuses the whole group, nothing is discarded. */
     readonly isAllOrNothing?: boolean;
+    /**
+     * #1274 S4: the "Add as new" save discarding the failed edit it claimed. Any other caller (a
+     * Discard), or a save whose claim was taken meanwhile, is refused while another live claim
+     * holds the failed edit: nothing is discarded.
+     */
+    readonly recreateClaimId?: string;
 }
+
+// The failed edit and the ops of its entry a discard takes, read from the draft (`discardOpsOfEntry`).
+const entryGroupIn = (
+    draft: OutboxState,
+    failedOpId: string,
+    fallback: EntryOpsFallback | undefined,
+    { keepDeletes = false }: EntryOpsDiscardOptions,
+): string[] => {
+    const failedOp = draft.failed.get(failedOpId)?.op;
+    const entryId = failedOp?.entryId ?? fallback?.entryId;
+    const afterSeq = failedOp || !fallback ? Number.NEGATIVE_INFINITY : fallback.seq;
+
+    return entryId === undefined
+        ? []
+        : [...draft.ops, ...[...draft.failed.values()].map(({ op }) => op)]
+              .filter(
+                  op =>
+                      op.entryId === entryId &&
+                      (op.opId === failedOpId || op.seq > afterSeq) &&
+                      !(keepDeletes && op.kind === 'deleteExpense'),
+              )
+              .map(op => op.opId);
+};
+
+// #1274 S4: the failed edit is held by a live "Add as new" claim other than `claimId`.
+const isClaimedByAnother = (
+    draft: OutboxState,
+    opId: string,
+    claimId: string | undefined,
+): boolean => {
+    const claim = draft.recreating.get(opId);
+
+    return (
+        draft.failed.has(opId) &&
+        claim !== undefined &&
+        claim.claimId !== claimId &&
+        isLiveRecreateClaim(claim)
+    );
+};
 
 /**
  * KB NET-009, a failed edit whose expense was deleted by someone else: one write discards it and
@@ -1259,36 +1387,82 @@ export interface EntryOpsDiscardOptions {
  * another tab appended since this tab's last read is in it). The expense is gone on the server, so
  * a later edit of it would only fail as `deletedRemotely` too and offer "Add as new" again (a
  * duplicate, #1274 F2) or bring discarded changes back (#1274 S3). When the failed op is already
- * gone (another tab), `fallback` names its entry and the ops queued after it (#1274 L2). An op
- * being sent (or waiting for its removal) is refused, the others are discarded (`isAllOrNothing`:
- * nothing is).
+ * gone (another tab), `fallback` names its entry and the ops queued after it (#1274 L2): it only
+ * locates the later ops, never stands for the failed edit (or its claim). An op being sent (or
+ * waiting for its removal) is refused, the others are discarded (`isAllOrNothing`: nothing is).
+ * While another live "Add as new" claim holds the failed edit (#1274 S4, `recreateClaimId`) the
+ * failed edit is refused and nothing is discarded.
  */
 export const discardOpsOfEntry = (
     failedOpId: string,
     fallback?: EntryOpsFallback,
-    { keepDeletes = false, isAllOrNothing = false }: EntryOpsDiscardOptions = {},
+    options: EntryOpsDiscardOptions = {},
 ): Promise<DiscardResult> =>
     writeOutboxFirst((draft): DraftDiscard => {
-        const failedOp = draft.failed.get(failedOpId)?.op;
-        const entryId = failedOp?.entryId ?? fallback?.entryId;
-        const afterSeq = failedOp || !fallback ? Number.NEGATIVE_INFINITY : fallback.seq;
-        const group =
-            entryId === undefined
-                ? []
-                : [...draft.ops, ...[...draft.failed.values()].map(({ op }) => op)]
-                      .filter(
-                          op =>
-                              op.entryId === entryId &&
-                              (op.opId === failedOpId || op.seq > afterSeq) &&
-                              !(keepDeletes && op.kind === 'deleteExpense'),
-                      )
-                      .map(op => op.opId);
+        const { isAllOrNothing = false, recreateClaimId } = options;
+
+        // #1274 S4: another save is adding the failed edit as new: it leaves with that save.
+        if (isClaimedByAnother(draft, failedOpId, recreateClaimId)) {
+            return { discarded: [], refused: [failedOpId], entries: new Set(), pendingIds: [] };
+        }
+        const group = entryGroupIn(draft, failedOpId, fallback, options);
         const refused = group.filter(opId => isSentIn(draft, opId));
 
         return isAllOrNothing && refused.length > 0
             ? { discarded: [], refused, entries: new Set(), pendingIds: [] }
             : discardInDraft(draft, group);
     }).then(afterDiscard);
+
+/** #1274 S4: what `claimRecreate` decided. */
+export type RecreateClaimResult =
+    | { readonly status: 'claimed'; readonly claim: RecreateClaimRef }
+    | { readonly status: 'taken' | 'gone' };
+
+/**
+ * #1274 S4, "Add as new" across tabs (the outbox is shared by every tab of the profile): before the
+ * create, one compare-and-set under the write lock claims the failed edit for this save
+ * (`recreating[opId] = { claimId, claimedAt }`). `gone`: the failed edit is no longer stored (added
+ * or discarded elsewhere); `taken`: another save's claim is live (`isLiveRecreateClaim`). Only
+ * `claimed` lets the save create the expense; the claim carries the failed edit's entry and `seq`
+ * as read under the lock, which later locate its later ops. Rejects only when the write failed.
+ * The claim leaves with the failed edit (`discardOpsOfEntry`, `appendOutboxOp`), or is released by
+ * a failed save (`releaseRecreateClaim`), or expires (`RECREATE_CLAIM_TTL_MS`). While it is live
+ * any other discard of the failed edit is refused.
+ */
+export const claimRecreate = (opId: string, claimId: string): Promise<RecreateClaimResult> =>
+    writeOutbox((draft): RecreateClaimResult => {
+        const failed = draft.failed.get(opId);
+
+        if (failed?.reason !== 'deletedRemotely' || failed.op.kind !== 'updateExpense') {
+            return { status: 'gone' };
+        }
+        if (isClaimedByAnother(draft, opId, claimId)) {
+            return { status: 'taken' };
+        }
+        draft.recreating.set(opId, { claimId, claimedAt: Date.now() });
+        return {
+            status: 'claimed',
+            claim: { opId, claimId, entryId: failed.op.entryId, seq: failed.op.seq },
+        };
+    });
+
+/**
+ * #1274 S4: a failed save gives its claim back (compare-and-clear: never another save's claim);
+ * the row is offered again.
+ */
+export const releaseRecreateClaim = ({ opId, claimId }: RecreateClaimRef): Promise<void> =>
+    writeOutbox(draft => {
+        if (draft.recreating.get(opId)?.claimId === claimId) {
+            draft.recreating.delete(opId);
+        }
+    });
+
+/** #1274 S4: the live "Add as new" claim of a failed edit, as last read; null when free. */
+export const recreateClaimOf = (opId: string): RecreateClaimRecord | null => {
+    const claim = state.recreating.get(opId);
+
+    return claim && state.failed.has(opId) && isLiveRecreateClaim(claim) ? claim : null;
+};
 
 /**
  * "Retry" of failed ops from any tab (§2.3): their ids join `retryRequested` in one write; the drain

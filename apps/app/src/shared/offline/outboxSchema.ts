@@ -39,7 +39,7 @@ export const OutboxOpBaseSchema = z.looseObject({
  * or conflict draft is dropped (the op then asks the server for the version, §2.1), an invalid
  * `sending` claim or `retryRequested` list is reset. Unknown keys of a newer build are kept and
  * written back. `retryRequested` and `sending` are the multi-tab fields of 03-15c,
- * `conflictDrafts` of 03-16b.
+ * `conflictDrafts` of 03-16b, `recreating` of #1274 S4.
  */
 export const OutboxStateSchema = z.looseObject({
     nextSeq: z.number().int().positive(),
@@ -49,6 +49,7 @@ export const OutboxStateSchema = z.looseObject({
     retryRequested: z.unknown(),
     sending: z.unknown(),
     conflictDrafts: z.unknown(),
+    recreating: z.unknown().optional(),
 });
 
 export const SendingSchema = z.object({ opId: z.string(), session: z.string() }).nullable();
@@ -58,6 +59,16 @@ export const RetryRequestedSchema = z.array(z.string());
 export const VersionsSchema = z.record(z.string(), z.unknown());
 
 export const ConflictDraftsSchema = z.record(z.string(), z.unknown());
+
+/**
+ * #1274 S4: the "Add as new" claims, by the failed edit's op id: which save (`claimId`) is
+ * creating the new expense and since when (`claimedAt`, ms). Written only while one is stored; an
+ * invalid value is dropped (the claim is then free).
+ */
+export const RecreatingSchema = z.record(
+    z.string(),
+    z.object({ claimId: z.string().min(1), claimedAt: z.number() }),
+);
 
 /**
  * A conflict draft (§2.6, D28): the changed fields of the user's edits of an entry the server
@@ -83,6 +94,8 @@ export interface PersistedOutboxState {
     retryRequested: string[];
     sending: z.infer<typeof SendingSchema>;
     conflictDrafts: Record<string, unknown>;
+    /** #1274 S4: only while a claim is stored. */
+    recreating?: Record<string, { claimId: string; claimedAt: number }>;
 }
 
 /** A failed record; `op` is checked separately (an `unreadable` op is kept as it was read). */

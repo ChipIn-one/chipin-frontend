@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { activityKeys } from 'entities/activity';
 import {
     capabilitiesQueryOptions,
+    claimRecreatedOutboxOp,
     discardRecreatedOutboxOp,
     type ExpenseDraftSharingMode,
     ledgerKeys,
@@ -846,7 +847,9 @@ describe('03-16a with offline writes on', () => {
         });
 
         test('NET-009 (L3): the failed edit not removed: the toast says the expense is saved and what is left', async () => {
-            await openRecreate();
+            const client = await openRecreate();
+            // Sent online (a queued create takes the failed edit out in its own append write).
+            client.setQueryData(capabilitiesQueryOptions().queryKey, []);
             serveLedger();
             vi.mocked(discardRecreatedOutboxOp).mockResolvedValueOnce(false);
             const onClose = vi.fn();
@@ -876,6 +879,80 @@ describe('03-16a with offline writes on', () => {
             });
             expect(onClose).toHaveBeenCalledOnce();
             expect(toast.error).not.toHaveBeenCalled();
+        });
+
+        // #1274 S4: the outbox is shared by every tab; another tab's save is another claim of
+        // the same store.
+        test('NET-009 (#1274 S4): another tab is adding the failed edit: the toast says so, the form closes, nothing is created', async () => {
+            await openRecreate();
+            const sent = serveLedger();
+            const onClose = vi.fn();
+
+            await expect(claimRecreatedOutboxOp('op-d')).resolves.toMatchObject({
+                status: 'claimed',
+            });
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(onClose).toHaveBeenCalledOnce();
+            });
+            expect(vi.mocked(toast.error).mock.calls).toEqual([
+                ['Already being added in another tab'],
+            ]);
+            expect(toast.success).not.toHaveBeenCalled();
+            expect(sent).toEqual([]);
+            expect(pendingOutboxOps()).toEqual([]);
+            expect(failedOutboxOps()).toEqual([
+                expect.objectContaining({ op: expect.objectContaining({ opId: 'op-d' }) }),
+            ]);
+        });
+
+        test('NET-009 (#1274 S4): the failed edit already added in another tab: nothing is created', async () => {
+            const client = await openRecreate();
+            const sent = serveLedger();
+            const onClose = vi.fn();
+            const claimed = await claimRecreatedOutboxOp('op-d');
+
+            // The other tab saved: its create left the failed edit out of the outbox.
+            await discardRecreatedOutboxOp(
+                client,
+                claimed.status === 'claimed' ? claimed.claim : null,
+            );
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(onClose).toHaveBeenCalledOnce();
+            });
+            expect(vi.mocked(toast.error).mock.calls).toEqual([
+                ['Already added or discarded in another tab'],
+            ]);
+            expect(sent).toEqual([]);
+            expect(pendingOutboxOps()).toEqual([]);
+        });
+
+        test('NET-009 (#1274 S4): a failed create releases the claim; the row is offered again', async () => {
+            const client = await openRecreate();
+            // Without the backend capabilities the create goes online.
+            client.setQueryData(capabilitiesQueryOptions().queryKey, []);
+            const sent = serveLedger({ status: 400 });
+            const onClose = vi.fn();
+
+            submit(onClose);
+
+            await waitFor(() => {
+                expect(toastLedgerWriteError).toHaveBeenCalled();
+            });
+            expect(sent).toHaveLength(1);
+            expect(onClose).not.toHaveBeenCalled();
+            expect(failedOutboxOps()).toEqual([
+                expect.objectContaining({ op: expect.objectContaining({ opId: 'op-d' }) }),
+            ]);
+            // Released: another save can claim it.
+            await waitFor(async () => {
+                await expect(claimRecreatedOutboxOp('op-d')).resolves.toMatchObject({
+                    status: 'claimed',
+                });
+            });
         });
     });
 

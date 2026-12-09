@@ -11,6 +11,9 @@ import {
     failedOutboxOps,
     notifyOutboxChange,
     pendingOutboxOps,
+    RECREATE_CLAIM_TTL_MS,
+    RecreateClaimLostError,
+    type RecreateClaimRef,
     resetOutbox,
     writeOutbox,
 } from 'shared/offline/outboxStore';
@@ -24,10 +27,12 @@ import type { ExpenseDraft } from '../model/types';
 import type { LedgerWriteEffects } from './mutations';
 import { createExpenseViaOutbox, startLedgerOutbox, updateExpenseViaOutbox } from './outbox';
 import {
+    claimRecreatedOutboxOp,
     discardOutboxItem,
     discardRecreatedOutboxOp,
     isRecreatableOutboxItem,
     recreatedOutboxExpense,
+    releaseRecreatedOutboxOp,
     retryOutboxItem,
     useOutboxOverlay,
 } from './outboxOverlay';
@@ -120,6 +125,16 @@ const queueEdit = (entryId: string, description: string): Promise<void> => {
 };
 
 const opIds = (): string[] => pendingOutboxOps().map(({ opId }) => opId);
+
+// #1274 S4: an "Add as new" save claims the failed edit before it creates the expense.
+const claimOf = async (opId = 'op-d'): Promise<RecreateClaimRef> => {
+    const outcome = await claimRecreatedOutboxOp(opId);
+
+    if (outcome.status !== 'claimed' || outcome.claim === null) {
+        throw new Error(`Expected the claim, got ${outcome.status}`);
+    }
+    return outcome.claim;
+};
 
 beforeEach(async () => {
     client = mountAsUserClient('user-1', getDefaultTestQueryClient());
@@ -666,18 +681,20 @@ describe('NET-009 (#1140) "Add as new" for a failed edit whose expense was delet
         cacheEntry();
         const { result } = await failedItems('deletedRemotely');
 
-        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        const claim = await claimOf();
+
+        await expect(act(() => discardRecreatedOutboxOp(client, claim))).resolves.toBe(true);
         await waitFor(() => {
             expect(result.current.count).toBe(0);
         });
         expect(failedOutboxOps()).toEqual([]);
         expect(client.getQueryData(ledgerKeys.entry('entry-d'))).toBeUndefined();
         // L3: already gone (another tab discarded it) still counts as gone.
-        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        await expect(act(() => discardRecreatedOutboxOp(client, claim))).resolves.toBe(true);
     });
 
     test('NET-009: flag off there is no failed edit left', async () => {
-        await expect(discardRecreatedOutboxOp(client, 'op-d')).resolves.toBe(true);
+        await expect(discardRecreatedOutboxOp(client, null)).resolves.toBe(true);
     });
 });
 
@@ -721,11 +738,13 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         pending = [],
         retryRequested = [],
         otherFailed = [],
+        recreating,
     }: {
         opFields?: Record<string, unknown>;
         pending?: readonly unknown[];
         retryRequested?: readonly string[];
         otherFailed?: readonly unknown[];
+        recreating?: Record<string, unknown>;
     }): Promise<void> => {
         const record = failedRecord('op-d', 'entry-d', 'updateExpense', 'deletedRemotely');
 
@@ -739,6 +758,7 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
                 retryRequested,
                 sending: null,
                 conflictDrafts: {},
+                ...(recreating && { recreating }),
             }),
         );
         await set(
@@ -808,7 +828,9 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
             category: 'food',
         });
 
-        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        const claim = await claimOf();
+
+        await expect(act(() => discardRecreatedOutboxOp(client, claim))).resolves.toBe(true);
 
         expect(failedOutboxOps()).toEqual([]);
         expect(opIds()).toEqual(['op-other']);
@@ -826,7 +848,9 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
             draft.sending = { opId: 'op-e', session: 'another-tab' };
         });
 
-        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(false);
+        const claim = await claimOf();
+
+        await expect(act(() => discardRecreatedOutboxOp(client, claim))).resolves.toBe(false);
         expect(failedOutboxOps()).toEqual([]);
         expect(opIds()).toEqual(['op-e']);
     });
@@ -847,7 +871,9 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         await expect(act(() => retryOutboxItem(failed))).resolves.toBe(false);
         expect(result.current.failed[0]?.isRetrying).toBe(false);
 
-        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        const claim = await claimOf();
+
+        await expect(act(() => discardRecreatedOutboxOp(client, claim))).resolves.toBe(true);
         expect(failedOutboxOps()).toEqual([]);
         expect(sent).toEqual([]);
     });
@@ -985,10 +1011,12 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
             ],
         });
         await failedItem();
+        const claim = await claimOf();
+
         // Another tab removed the failed edit; this tab has not read it yet.
         await set(outboxFailedKey('user-1'), persistCodec.stringify([]));
 
-        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        await expect(act(() => discardRecreatedOutboxOp(client, claim))).resolves.toBe(true);
         expect(failedOutboxOps()).toEqual([]);
         expect(opIds()).toEqual(['op-other']);
     });
@@ -1028,7 +1056,9 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         });
         await failedItem();
 
-        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        const claim = await claimOf();
+
+        await expect(act(() => discardRecreatedOutboxOp(client, claim))).resolves.toBe(true);
         expect(failedOutboxOps()).toEqual([]);
         expect(opIds()).toEqual(['op-del']);
     });
@@ -1064,5 +1094,116 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
                 customShares: { 'user-1': eur(250_000n), 'user-2': eur(150_000n) },
             },
         });
+    });
+
+    // #1274 S4: the outbox is shared by every tab and window of the profile; "Add as new" claims
+    // the failed edit in the store before it creates the expense.
+    const queueRecreate = (claim: RecreateClaimRef, entryId = 'entry-new'): Promise<void> => {
+        const queue = createExpenseViaOutbox(client, {
+            expense,
+            clientEntryId: entryId,
+            recreates: claim,
+        });
+
+        if (!queue) {
+            throw new Error('Expected the outbox path');
+        }
+        return queue();
+    };
+
+    const otherTabClaim = (claimedAt: number) => ({
+        'op-d': { claimId: 'other-tab', claimedAt },
+    });
+
+    test('NET-009 (#1274 S4): two saves claim the failed edit: the second is refused, so only one creates', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({ pending: [laterEdit('op-e', 3, 'entry-d', { category: 'food' })] });
+        const { result } = await failedItem();
+        const claim = await claimOf();
+
+        await expect(claimRecreatedOutboxOp('op-d')).resolves.toEqual({ status: 'taken' });
+        await waitFor(() => {
+            expect(result.current.failed[0]?.recreatingUntil).toEqual(expect.any(Number));
+        });
+
+        // The first save queues its create: the same write takes the failed edit and its later
+        // edit out of the outbox (no window where both exist).
+        await act(() => queueRecreate(claim));
+        expect(failedOutboxOps()).toEqual([]);
+        expect(pendingOutboxOps()).toEqual([
+            expect.objectContaining({ kind: 'createExpense', entryId: 'entry-new' }),
+        ]);
+        await expect(act(() => discardRecreatedOutboxOp(client, claim))).resolves.toBe(true);
+        // A later save (the second tab pressing again) finds nothing to add.
+        await expect(claimRecreatedOutboxOp('op-d')).resolves.toEqual({ status: 'gone' });
+    });
+
+    test('NET-009 (#1274 S4): a failed create releases the claim: the row is offered again', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({});
+        const { result } = await failedItem();
+        const claim = await claimOf();
+
+        await act(() => releaseRecreatedOutboxOp(claim));
+        await waitFor(() => {
+            expect(result.current.failed[0]?.recreatingUntil).toBeNull();
+        });
+        expect(failedOutboxOps().map(({ op }) => op.opId)).toEqual(['op-d']);
+        // Free again: another save may claim it.
+        await expect(claimOf()).resolves.toMatchObject({ opId: 'op-d', entryId: 'entry-d' });
+    });
+
+    test("NET-009 (#1274 S4): a release never clears another save's claim; a queued create whose claim was taken is refused", async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({ recreating: otherTabClaim(Date.now()) });
+        await failedItem();
+        const stale = { opId: 'op-d', claimId: 'this-tab', entryId: 'entry-d', seq: 2 };
+
+        await releaseRecreatedOutboxOp(stale);
+        await expect(claimRecreatedOutboxOp('op-d')).resolves.toEqual({ status: 'taken' });
+        await expect(queueRecreate(stale)).rejects.toBeInstanceOf(RecreateClaimLostError);
+        expect(pendingOutboxOps()).toEqual([]);
+        expect(failedOutboxOps().map(({ op }) => op.opId)).toEqual(['op-d']);
+    });
+
+    test('NET-009 (#1274 S4): an expired claim (a closed tab) counts as free and can be taken', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({
+            recreating: otherTabClaim(Date.now() - RECREATE_CLAIM_TTL_MS - 1),
+        });
+        const { failed } = await failedItem();
+
+        expect(failed.recreatingUntil).toBeNull();
+        await expect(claimOf()).resolves.toMatchObject({ opId: 'op-d' });
+    });
+
+    test('NET-009 (#1274 S4): Discard is refused while another save holds the failed edit; allowed once it is released', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        const claimedAt = Date.now();
+
+        await storeOutbox({
+            pending: [laterEdit('op-e', 3, 'entry-d', { category: 'food' })],
+            recreating: otherTabClaim(claimedAt),
+        });
+        const { failed } = await failedItem();
+
+        expect(failed.recreatingUntil).toBe(claimedAt + RECREATE_CLAIM_TTL_MS);
+        await expect(act(() => discardOutboxItem(client, failed))).resolves.toBe(false);
+        expect(failedOutboxOps().map(({ op }) => op.opId)).toEqual(['op-d']);
+        expect(opIds()).toEqual(['op-e']);
+
+        await releaseRecreatedOutboxOp({
+            opId: 'op-d',
+            claimId: 'other-tab',
+            entryId: 'entry-d',
+            seq: 2,
+        });
+        await expect(act(() => discardOutboxItem(client, failed))).resolves.toBe(true);
+        expect(failedOutboxOps()).toEqual([]);
     });
 });

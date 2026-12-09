@@ -16,6 +16,7 @@ import { mutationOptions } from '@tanstack/react-query';
 import { isAuthSessionCurrent } from 'helpers/authSession';
 import { api, InvalidPathSegmentError } from 'shared/api/client';
 import { MoneyWireError } from 'shared/money';
+import type { RecreateClaimRef } from 'shared/offline/outboxStore';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 
 import type { ExpenseBaseSplit } from '../model/recreateExpense';
@@ -58,6 +59,11 @@ export interface CreateExpenseParams {
      * online create never carries an `id`).
      */
     clientEntryId?: string;
+    /**
+     * #1274 S4: the claim of the "Add as new" save; a queued create discards the claimed failed
+     * edit in its own append write. The online path ignores it.
+     */
+    recreates?: RecreateClaimRef;
 }
 
 export interface CreateSettlementParams {

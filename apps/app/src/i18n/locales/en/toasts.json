@@ -77,6 +77,8 @@
     "openMyChanges": "Open my changes",
     "conflictNotDeleted": "This expense was changed by another member, so it was not deleted",
     "conflictDraftDeleted": "The expense was deleted",
-    "recreatedNotDiscarded": "Saved as a new expense. Discard the old change in Not synced yet"
+    "recreatedNotDiscarded": "Saved as a new expense. Discard the old change in Not synced yet",
+    "recreateTaken": "Already being added in another tab",
+    "recreateGone": "Already added or discarded in another tab"
   }
 }

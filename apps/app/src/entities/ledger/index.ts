@@ -55,12 +55,15 @@ export type {
     OutboxItemStatus,
     OutboxOverlay,
     PendingOutboxItem,
+    RecreateClaimOutcome,
 } from './api/outboxOverlay';
 export {
+    claimRecreatedOutboxOp,
     discardOutboxItem,
     discardRecreatedOutboxOp,
     isRecreatableOutboxItem,
     recreatedOutboxExpense,
+    releaseRecreatedOutboxOp,
     retryOutboxItem,
     useOutboxOverlay,
 } from './api/outboxOverlay';

@@ -244,6 +244,7 @@
         },
         "recreateBanner": "Deleted by someone else. Saving adds it back as new.",
         "retrying": "Retrying…",
+        "recreating": "Being added as new…",
         "cancelTitle": "Cancel this operation?",
         "cancelDescription": "It will not be sent. This cannot be undone.",
         "cancelDescriptionDeletedEdit": "It will not be sent, and neither will the other unsent changes to this expense. This cannot be undone.",

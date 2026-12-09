@@ -502,6 +502,26 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         expect(useOutboxSheetStore.getState().isOpen).toBe(true);
     });
 
+    test('NET-009 (#1274 S4): while another tab adds it as new the row says so, with no "Add as new" and no Discard, until the claim expires', async () => {
+        cacheEntry('entry-7');
+        ledger.recreated.mockReturnValue(prefill);
+        ledger.overlay = overlayOf({
+            failed: [{ ...deletedEdit, recreatingUntil: Date.now() + 300 }],
+            count: 1,
+        });
+        renderControls();
+        const sheet = await openSheet();
+        const [row] = within(sheet).getAllByRole('listitem');
+
+        expect(row?.textContent).toBe('110 USDDeletedDinner at TabernaBeing added as new…');
+        expect(within(sheet).queryByRole('button', { name: /^Add as new/ })).toBeNull();
+        expect(within(sheet).queryByRole('button', { name: /^Discard/ })).toBeNull();
+        // A closed or crashed tab: the claim expires and the row is offered again.
+        await waitFor(() => {
+            expect(row?.textContent).toBe('110 USDDeletedDinner at TabernaAdd as newDiscard');
+        });
+    });
+
     test('NET-009: without the cached entry it cannot be restored: only Discard and a caption', async () => {
         ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
         renderControls();

@@ -585,7 +585,7 @@ export type QueueLedgerWrite = () => Promise<void>;
 /** The outbox path of an expense create, or null for the online path. */
 export const createExpenseViaOutbox = (
     client: QueryClient,
-    { expense, parentActivityId, clientEntryId }: CreateExpenseParams,
+    { expense, parentActivityId, clientEntryId, recreates }: CreateExpenseParams,
 ): QueueLedgerWrite | null =>
     chooseLedgerWritePath(client, { kind: 'create' }) !== 'outbox'
         ? null
@@ -599,7 +599,7 @@ export const createExpenseViaOutbox = (
                   .then(wire =>
                       enqueueLedgerOp(
                           client,
-                          { kind: 'createExpense', entryId },
+                          { kind: 'createExpense', entryId, recreates },
                           ({ base }) => ({
                               ...base,
                               kind: 'createExpense',

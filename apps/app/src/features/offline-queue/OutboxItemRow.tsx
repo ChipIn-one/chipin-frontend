@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PlusIcon, RotateCcwIcon } from 'lucide-react';
@@ -187,17 +187,45 @@ const RecreateOperation = ({ item, name }: { item: FailedOutboxItem; name: strin
     );
 };
 
+/**
+ * #1274 S4: whether an "Add as new" save (of any tab) holds the failed edit now. The claim expires
+ * without a write (a closed tab), so the row re-renders itself when it does.
+ */
+const useIsRecreating = (until: number | null): boolean => {
+    const [now, setNow] = useState(Date.now);
+
+    useEffect(() => {
+        if (until === null) {
+            return undefined;
+        }
+        const timer = setTimeout(
+            () => {
+                setNow(Date.now());
+            },
+            Math.max(0, until - Date.now()),
+        );
+
+        return () => {
+            clearTimeout(timer);
+        };
+    }, [until]);
+
+    return until !== null && now < until;
+};
+
 /** The left slot of the actions row: the row's own action, or what the op waits for. */
 const MainAction = ({
     item,
     name,
     canRecreate,
     isGone,
+    isRecreating,
 }: {
     item: Item;
     name: string;
     canRecreate: boolean;
     isGone: boolean;
+    isRecreating: boolean;
 }) => {
     const { t } = useTranslation('common');
 
@@ -212,6 +240,9 @@ const MainAction = ({
     }
     if (item.isRetrying) {
         return <span className={styles.note}>{t('outbox.retrying')}</span>;
+    }
+    if (isRecreating) {
+        return <span className={styles.note}>{t('outbox.recreating')}</span>;
     }
     if (canRecreate) {
         return <RecreateOperation item={item} name={name} />;
@@ -299,6 +330,8 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
     const canRecreate = isDeletedEdit && restore === 'restorable';
     const isGone = isDeletedEdit && restore !== 'restorable';
     const restoreCaption = isGone ? RESTORE_CAPTIONS[restore] : undefined;
+    // #1274 S4: while an "Add as new" save holds it, the row says so: no "Add as new", no Discard.
+    const isRecreating = useIsRecreating(failed?.recreatingUntil ?? null);
     // The reasons the badge does not name on its own (#1140 designs Too old and Deleted).
     const reason = restoreCaption
         ? t(`outbox.${restoreCaption}`)
@@ -319,8 +352,14 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
                 {reason && <span className={styles.note}>{reason}</span>}
             </div>
             <div className={styles.actions}>
-                <MainAction item={item} name={name} canRecreate={canRecreate} isGone={isGone} />
-                {item.canCancel && <DiscardOperation item={item} name={name} />}
+                <MainAction
+                    item={item}
+                    name={name}
+                    canRecreate={canRecreate}
+                    isGone={isGone}
+                    isRecreating={isRecreating}
+                />
+                {item.canCancel && !isRecreating && <DiscardOperation item={item} name={name} />}
             </div>
         </article>
     );
