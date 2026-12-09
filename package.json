@@ -57,7 +57,7 @@
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
-        "@tanstack/eslint-plugin-query": "5.108.4",
+        "@tanstack/eslint-plugin-query": "5.108.7",
         "@types/node": "^24.19.4",
         "eslint": "^10.16.0",
         "eslint-config-prettier": "^10.1.9",
