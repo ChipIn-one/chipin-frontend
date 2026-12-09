@@ -379,7 +379,7 @@
                 "coverLabel": "Cover photo",
                 "coverHint": "Shown at the top of the group page",
                 "dangerZone": "Danger zone",
-                "leaveHint": "You stop seeing {{name}}.",
+                "leaveHint": "You'll stop seeing {{name}}.",
                 "deleteGroup": "Delete group",
                 "deleteHint": "Deletes {{name}} for every member.",
                 "coverError": "The photo could not be uploaded. Try again."

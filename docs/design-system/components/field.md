@@ -36,6 +36,7 @@ Source: [`basics/field/`](../../../apps/app/src/basics/field/).
 | `label`             | `ReactNode`                   | required  | Visible `<label htmlFor>` above the control                                                                                               |
 | `isLabelHidden`     | `boolean`                     | `false`   | The label is read by assistive technology only (inline split rows)                                                                        |
 | `labelPlacement`    | `'above' \| 'side'`           | `'above'` | `side` (GRP-066 desktop settings): label and hint in a left column, the control and its error right; the hint stays while the error shows |
+| `describedBy`       | `string`                      | —         | Ids of other texts that describe the control, first in its `aria-describedby` (the offline reason of a form, NET-006)                     |
 | `hint`              | `ReactNode`                   | —         | Caption below; `${id}-hint`; the error replaces it while shown                                                                            |
 | `error`             | `ReactNode`                   | —         | The validation message; shown after blur or a submit attempt                                                                              |
 | `isSubmitAttempted` | `boolean`                     | `false`   | The form was submitted once: the error shows without a blur                                                                               |
@@ -94,9 +95,10 @@ Try again opens the picker), `isDisabled`, `unavailableReasonId` (offline: the a
 16:7), `onFileSelect(file | null)` (a file that passed `validateImageFile`: JPEG, PNG or WebP up to
 5 MB, `helpers/imageFile.ts`; `null` when a pick was rejected, so the earlier pick is dropped),
 `onRemove` (shows Remove), `isLabelHidden` (the label for assistive technology only, where a form
-shows it beside the field, GRP-066).
+shows it beside the field, GRP-066), `describedBy` (the id of a text beside it that also describes
+the picker and Change).
 
-`Field`: `id`, `label`, `isLabelHidden`, `labelPlacement`, `hint`, `counter`, `error` (shown as given),
+`Field`: `id`, `label`, `isLabelHidden`, `labelPlacement`, `describedBy`, `hint`, `counter`, `error` (shown as given),
 `errorLive`, `className`, and `children(control)` that spreads `{ id, aria-describedby,
 aria-invalid }` on the control. `FieldBox`: `size`, `shape` (`'pill'` for search),
 `isInvalid`, `isDisabled`, `isReadOnly`, `isMultiline`.

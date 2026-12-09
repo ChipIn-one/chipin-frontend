@@ -36,6 +36,11 @@ interface PhotoFieldProps {
      * (GRP-066, the desktop group settings).
      */
     isLabelHidden?: boolean;
+    /**
+     * The id of a text that also describes the field (a form's hint beside it, GRP-066): on the
+     * empty box's picker and on Change.
+     */
+    describedBy?: string;
     /** The current photo; none: the empty box with "Add photo". */
     previewUrl?: string | null;
     /**
@@ -85,6 +90,7 @@ interface FileErrorState {
 const PhotoField = ({
     label,
     isLabelHidden = false,
+    describedBy,
     previewUrl,
     previewAlt,
     emptyArt,
@@ -242,6 +248,10 @@ const PhotoField = ({
                         <div className={styles.actions}>
                             <Button
                                 {...unavailableProps}
+                                aria-describedby={
+                                    [unavailableReasonId, describedBy].filter(Boolean).join(' ') ||
+                                    undefined
+                                }
                                 variant="secondary"
                                 disabled={isDisabled}
                                 onClick={openPicker}
@@ -276,6 +286,7 @@ const PhotoField = ({
                         aria-describedby={
                             [
                                 unavailableReasonId,
+                                describedBy,
                                 hasError ? errorId : hintId,
                                 hasEmptyArt ? emptyArtDescriptionId : undefined,
                             ]

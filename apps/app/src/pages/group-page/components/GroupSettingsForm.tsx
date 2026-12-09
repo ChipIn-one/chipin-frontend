@@ -2,6 +2,7 @@ import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } f
 import { CheckIcon, LogOutIcon, Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { GROUP_DESCRIPTION_MAX_LENGTH, GROUP_NAME_MAX_LENGTH } from 'constants/groupFields';
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import type { Group, GroupType } from 'entities/groups';
 import { GROUP_TYPES } from 'entities/groups';
@@ -28,10 +29,6 @@ import { GroupSimplifyDebtsRow } from './GroupSimplifyDebtsRow';
 
 import styles from './GroupSettingsForm.module.css';
 
-// GRP-002: the API accepts group names of up to 100 characters; the description, as in the Edit
-// group dialog, takes up to 160.
-const NAME_MAX_LENGTH = 100;
-const DESCRIPTION_MAX_LENGTH = 160;
 /** How long the card head says "Saved" after a save. */
 const SAVED_VISIBLE_MS = 2000;
 
@@ -60,17 +57,27 @@ const isSaveKey = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>)
  * so and briefly confirms a save; a failed save shows under its field. No field takes the focus
  * when the tab opens. Members and Add people are in the supporting pane only.
  */
-const GroupSettingsForm = ({ group }: Props) => {
+const GroupSettingsForm = ({ group }: Props) => (
+    // One form per group: drafts, errors, a pending type or a failed cover pick of one group never
+    // reach another (the group route is not keyed).
+    <GroupSettingsFormContent key={group.id} group={group} />
+);
+
+const GroupSettingsFormContent = ({ group }: Props) => {
     const { t } = useTranslation(['group', 'common', 'toasts']);
     const { updateGroup, isPending: isUpdating } = useUpdateGroup();
     const { uploadGroupCover, isPending: isUploadingCover } = useUploadGroupCover();
-    // KB NET-006: group writes need the network; offline the fields are disabled and say why.
+    // KB NET-006: group writes need the network. Offline the text fields turn read-only (they keep
+    // the focus and the typed text, so a blur still fires) and the type select is disabled; each
+    // is described by the card head, which says why. A draft is kept and saved on the next blur
+    // or Enter once online.
     const isUpdateBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupUpdate);
     const isCoverBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupCover);
     const groupHeadingId = useId();
     const dangerHeadingId = useId();
     const statusId = useId();
     const defaultCoverCaptionId = useId();
+    const coverHintId = useId();
     const isGroupOwner = group.role === 'OWNER';
 
     // ── The card head: "Changes save automatically", "Saving…", then "Saved" for a moment ──
@@ -108,6 +115,9 @@ const GroupSettingsForm = ({ group }: Props) => {
         const trimmedName = nameDraft.trim();
 
         setIsNameSubmitted(true);
+        if (isUpdateBlocked) {
+            return;
+        }
         if (!trimmedName) {
             // The required error shows; nothing is sent.
             return;
@@ -118,6 +128,7 @@ const GroupSettingsForm = ({ group }: Props) => {
         }
         const sentDraft = nameDraft;
 
+        setNameSaveError(undefined);
         void updateGroup({ groupId: group.id, groupName: trimmedName }).then(
             () => {
                 setNameDraft(draft => (draft === sentDraft ? null : draft));
@@ -139,12 +150,16 @@ const GroupSettingsForm = ({ group }: Props) => {
         }
         const trimmedDescription = descriptionDraft.trim();
 
+        if (isUpdateBlocked) {
+            return;
+        }
         if (trimmedDescription === savedDescription) {
             setDescriptionDraft(null);
             return;
         }
         const sentDraft = descriptionDraft;
 
+        setDescriptionSaveError(undefined);
         void updateGroup({ groupId: group.id, groupDescription: trimmedDescription }).then(
             () => {
                 setDescriptionDraft(draft => (draft === sentDraft ? null : draft));
@@ -252,6 +267,15 @@ const GroupSettingsForm = ({ group }: Props) => {
 
     const coverUrl = coverPick?.previewUrl ?? (group.coverUrl || undefined);
 
+    // A field that holds text not saved yet (or a failed save): the head drops its check mark.
+    const hasUnsavedChange =
+        nameDraft !== null ||
+        descriptionDraft !== null ||
+        nameSaveError !== undefined ||
+        descriptionSaveError !== undefined ||
+        typeSaveError !== undefined ||
+        coverPick?.error !== undefined;
+    const blockedReasonId = isUpdateBlocked ? statusId : undefined;
     let status = t('group:page.settings.form.autosave');
 
     if (isUpdateBlocked) {
@@ -261,7 +285,8 @@ const GroupSettingsForm = ({ group }: Props) => {
     } else if (isSavedShown) {
         status = t('group:page.settings.form.saved');
     }
-    const isStatusChecked = !isUpdateBlocked && !isUpdating && !isUploadingCover;
+    const isStatusChecked =
+        !isUpdateBlocked && !isUpdating && !isUploadingCover && !hasUnsavedChange;
 
     return (
         <div className={styles.form}>
@@ -282,7 +307,7 @@ const GroupSettingsForm = ({ group }: Props) => {
                         label={t('group:page.settings.form.nameLabel')}
                         hint={t('group:page.settings.form.nameHint')}
                         value={name}
-                        maxLength={NAME_MAX_LENGTH}
+                        maxLength={GROUP_NAME_MAX_LENGTH}
                         hasCounter={false}
                         required
                         error={
@@ -290,7 +315,8 @@ const GroupSettingsForm = ({ group }: Props) => {
                             (name.trim() ? undefined : t('group:modal.fields.nameRequired'))
                         }
                         isSubmitAttempted={isNameSubmitted}
-                        disabled={isUpdateBlocked}
+                        readOnly={isUpdateBlocked}
+                        describedBy={blockedReasonId}
                         onChange={event => {
                             setNameDraft(event.target.value);
                             setNameSaveError(undefined);
@@ -311,11 +337,12 @@ const GroupSettingsForm = ({ group }: Props) => {
                         label={t('common:fields.description')}
                         hint={t('group:page.settings.form.descriptionHint')}
                         value={description}
-                        maxLength={DESCRIPTION_MAX_LENGTH}
+                        maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
                         placeholder={t('group:modal.fields.descriptionPlaceholder')}
                         error={descriptionSaveError}
                         isErrorVisible={descriptionSaveError !== undefined}
-                        disabled={isUpdateBlocked}
+                        readOnly={isUpdateBlocked}
+                        describedBy={blockedReasonId}
                         onChange={event => {
                             setDescriptionDraft(event.target.value);
                             setDescriptionSaveError(undefined);
@@ -337,6 +364,7 @@ const GroupSettingsForm = ({ group }: Props) => {
                         label={t('group:modal.type.editLabel')}
                         hint={t('group:modal.type.editNote')}
                         error={typeSaveError}
+                        describedBy={blockedReasonId}
                     >
                         {control => (
                             <Select
@@ -359,7 +387,7 @@ const GroupSettingsForm = ({ group }: Props) => {
                         <span className={styles.label}>
                             {t('group:page.settings.form.coverLabel')}
                         </span>
-                        <span className={styles.hint}>
+                        <span id={coverHintId} className={styles.hint}>
                             {t('group:page.settings.form.coverHint')}
                         </span>
                     </div>
@@ -367,6 +395,7 @@ const GroupSettingsForm = ({ group }: Props) => {
                         <PhotoField
                             label={t('group:page.settings.form.coverLabel')}
                             isLabelHidden
+                            describedBy={coverHintId}
                             previewUrl={coverUrl}
                             previewAlt={t('group:modal.cover.previewLabel')}
                             emptyArtDescriptionId={defaultCoverCaptionId}
@@ -395,7 +424,7 @@ const GroupSettingsForm = ({ group }: Props) => {
                 </div>
 
                 <List className={styles.list}>
-                    <GroupSimplifyDebtsRow group={group} onSaved={onSaved} />
+                    <GroupSimplifyDebtsRow group={group} onSaved={onSaved} pendingStatus="own" />
                 </List>
             </section>
 

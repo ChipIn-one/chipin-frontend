@@ -14,6 +14,11 @@ interface Props {
     group: Group;
     /** The switch's change was saved (the desktop form's card head confirms it, GRP-066). */
     onSaved?: () => void;
+    /**
+     * When the row says "Updating debt simplification…": `any` group update (the list, as before
+     * GRP-066), or only its `own` write (the desktop form, where the other fields save too).
+     */
+    pendingStatus?: 'any' | 'own';
 }
 
 /**
@@ -21,7 +26,7 @@ interface Props {
  * it; a member sees it disabled with the reason). A row of a `List`; the phone tab and the desktop
  * form (GRP-066) both show it.
  */
-const GroupSimplifyDebtsRow = ({ group, onSaved }: Props) => {
+const GroupSimplifyDebtsRow = ({ group, onSaved, pendingStatus = 'any' }: Props) => {
     const { t } = useTranslation(['group', 'common', 'toasts']);
     const { updateGroup, isPending: isGroupUpdatePending } = useUpdateGroup();
     const isGroupOwner = group.role === 'OWNER';
@@ -29,9 +34,9 @@ const GroupSimplifyDebtsRow = ({ group, onSaved }: Props) => {
     const isSimplifyDebtsSupported = typeof simplifyDebtsValue === 'boolean';
     const isSimplifyDebtsEnabled = isSimplifyDebtsSupported && simplifyDebtsValue;
     const isGroupUpdateBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupUpdate);
-    // Its own write only: another field of the form saving does not say "Updating debt
-    // simplification" (any group update still disables the switch while it runs).
+    // Any group update disables the switch while it runs; the status line follows `pendingStatus`.
     const [isOwnUpdatePending, setIsOwnUpdatePending] = useState(false);
+    const isUpdatingShown = pendingStatus === 'own' ? isOwnUpdatePending : isGroupUpdatePending;
 
     const onSimplifyDebtsChange = (nextValue: boolean): void => {
         if (
@@ -86,7 +91,7 @@ const GroupSimplifyDebtsRow = ({ group, onSaved }: Props) => {
                             {simplifyDebtsNote}
                         </Text>
                     ) : null}
-                    {isOwnUpdatePending ? (
+                    {isUpdatingShown ? (
                         <Flex as="span" align="center" gap="1" role="status">
                             <Spinner size="1" aria-hidden="true" />
                             <Text as="span" size="1">

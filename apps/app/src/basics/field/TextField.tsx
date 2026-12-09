@@ -22,6 +22,8 @@ interface TextFieldProps extends Omit<
     isLabelHidden?: boolean;
     /** `side`: label and hint on the left, the control on the right (`Field`). */
     labelPlacement?: FieldLabelPlacement;
+    /** Ids of other texts that describe the control (`Field` `describedBy`). */
+    describedBy?: string;
     hint?: ReactNode;
     /** The validation message; shown after blur or a submit attempt (#1025). */
     error?: ReactNode;
@@ -50,6 +52,7 @@ const TextField = ({
     label,
     isLabelHidden,
     labelPlacement,
+    describedBy,
     hint,
     error,
     isSubmitAttempted,
@@ -92,6 +95,7 @@ const TextField = ({
             label={label}
             isLabelHidden={isLabelHidden}
             labelPlacement={labelPlacement}
+            describedBy={describedBy}
             hint={hint}
             counter={counter}
             error={visibleError}

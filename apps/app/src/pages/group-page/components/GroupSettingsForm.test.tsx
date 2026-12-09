@@ -237,17 +237,110 @@ test('GRP-066 a refused save (offline) is a toast, not a field error', async () 
     expect(screen.queryByRole('alert')).toBeNull();
 });
 
-test('GRP-066 NET-006 offline the fields are disabled and the card head says why', () => {
+test('GRP-066 NET-006 offline the fields keep the focus, read-only, described by the card head that says why; nothing is sent', async () => {
+    const user = userEvent.setup();
     act(() => {
         onlineManager.setOnline(false);
     });
     renderForm();
 
+    const status = within(groupCard())
+        .getAllByRole('status')
+        .find(element => element.textContent === 'An internet connection is required');
+    if (!status) {
+        throw new Error('offline status not found');
+    }
+    for (const field of [nameField(), descriptionField()]) {
+        expect(field).toHaveProperty('readOnly', true);
+        expect(field).toHaveProperty('disabled', false);
+        expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(status.id);
+    }
     expect(
-        within(groupCard())
-            .getAllByRole('status')
-            .map(status => status.textContent),
-    ).toContain('An internet connection is required');
-    expect(nameField()).toHaveProperty('disabled', true);
-    expect(descriptionField()).toHaveProperty('disabled', true);
+        screen.getByRole('combobox', { name: 'Type' }).getAttribute('aria-describedby')?.split(' '),
+    ).toContain(status.id);
+
+    await user.click(nameField());
+    await user.keyboard('{Enter}');
+    await user.tab();
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(updateGroup).not.toHaveBeenCalled();
+});
+
+test('GRP-066 another group gets a fresh form: no draft, error or failed photo of the last one', async () => {
+    const user = userEvent.setup();
+    const file = new File(['cover'], 'cover.png', { type: 'image/png' });
+    updateGroup.mockRejectedValue(new Error('Update failed'));
+    uploadGroupCover.mockRejectedValue(new Error('Upload failed'));
+    const { rerender } = renderForm();
+
+    await user.clear(descriptionField());
+    await user.type(descriptionField(), 'Groceries');
+    await user.tab();
+    await screen.findByText('Something went wrong while updating the group.');
+    const input = document.querySelector('input[type="file"]');
+    if (!(input instanceof HTMLInputElement)) {
+        throw new Error('cover file input not found');
+    }
+    await user.upload(input, file);
+    await screen.findByText('The photo could not be uploaded. Try again.');
+    await user.clear(nameField());
+    await user.type(nameField(), 'Draft of A');
+
+    const other = testGroup('group-2', { name: 'Lisbon', description: null, type: 'TRIP' });
+    rerender(<GroupSettingsForm group={other} />);
+
+    expect(nameField()).toHaveProperty('value', 'Lisbon');
+    expect(descriptionField()).toHaveProperty('value', '');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Type' }).textContent).toContain('Trip');
+
+    updateGroup.mockClear();
+    await user.click(nameField());
+    await user.keyboard('{Enter}');
+    expect(updateGroup).not.toHaveBeenCalled();
+});
+
+test('GRP-066 a save that failed, then succeeds without an edit, clears its error', async () => {
+    const user = userEvent.setup();
+    updateGroup
+        .mockRejectedValueOnce(new Error('Update failed'))
+        .mockResolvedValueOnce({ ...group, name: 'Home' });
+    renderForm();
+
+    await user.clear(nameField());
+    await user.type(nameField(), 'Home');
+    await user.tab();
+    await screen.findByRole('alert');
+
+    await user.click(nameField());
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(updateGroup).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+});
+
+test('GRP-066 the card head drops its check mark while a field holds unsaved text', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    const head = () => within(groupCard()).getByText('Changes save automatically');
+
+    expect(head().querySelector('svg')).not.toBeNull();
+
+    await user.type(nameField(), 'x');
+
+    expect(head().querySelector('svg')).toBeNull();
+});
+
+test('GRP-066 the cover picker is described by the hint beside it', () => {
+    renderForm();
+
+    const hint = screen.getByText('Shown at the top of the group page');
+    expect(
+        screen
+            .getByLabelText(/^Cover photo/)
+            .getAttribute('aria-describedby')
+            ?.split(' '),
+    ).toContain(hint.id);
 });

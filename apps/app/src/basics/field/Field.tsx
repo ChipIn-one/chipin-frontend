@@ -33,6 +33,11 @@ interface FieldProps {
     labelPlacement?: FieldLabelPlacement;
     /** A caption under the control (`side`: under the label); the error replaces it while shown. */
     hint?: ReactNode;
+    /**
+     * The ids of other texts that also describe the control (the reason a form is unavailable
+     * offline, NET-006); they come first in its `aria-describedby`.
+     */
+    describedBy?: string;
     /** A caption at the end of the hint row ("12/60"). */
     counter?: ReactNode;
     /** The error to show now; the timing is the caller's (`useFieldError`). */
@@ -55,6 +60,7 @@ const Field = ({
     label,
     isLabelHidden = false,
     labelPlacement = 'above',
+    describedBy: extraDescribedBy,
     hint,
     counter,
     error,
@@ -71,7 +77,9 @@ const Field = ({
     const hasHint = hint !== undefined && hint !== null && hint !== '';
     // Beside the label the hint has its own place, so the error does not replace it.
     const isHintShown = hasHint && (isSide || !isInvalid);
-    const describedBy = [isHintShown && hintId, isInvalid && errorId].filter(Boolean).join(' ');
+    const describedBy = [extraDescribedBy, isHintShown && hintId, isInvalid && errorId]
+        .filter(Boolean)
+        .join(' ');
     const isAlertShown = isInvalid && errorLive === 'alert';
     const errorMessage = isInvalid && (
         <span className={styles.error}>
