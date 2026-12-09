@@ -23,6 +23,7 @@ import { useSelfUserState } from 'hooks/useSelfUser';
 
 import { Button } from 'basics/buttons';
 import { PullToRefresh } from 'basics/pull-to-refresh';
+import { useTitleFocusLatch } from 'basics/top-bar';
 import { DashboardOnboarding } from 'components/dashboard-onboarding';
 import { DashboardSummary } from 'components/dashboard-summary';
 import { EmptyStatePreset } from 'components/empty-state-preset';
@@ -105,6 +106,9 @@ const DashboardPage = () => {
     // From `lg` the Home feed shows only expenses and settlements, by type (DSH-030, #1235); below
     // `lg` it is unchanged.
     const isDesktop = useIsDesktop();
+    // DSH-029: the title takes the focus once per Home open, not again when the window crosses
+    // `lg` (the two layouts are different trees, so the TopBar remounts).
+    const titleFocusLatch = useTitleFocusLatch();
     const [feedFilter, setFeedFilter] = useState<ActivityFilter>('all');
     const feedPreviews = useMemo(
         () => (isDesktop ? getLedgerPreviewEvents(activityEvents, feedFilter) : activityEvents),
@@ -353,8 +357,8 @@ const DashboardPage = () => {
             <Container size="4" pb="6">
                 {createGroupModal}
                 <SupportingPaneLayout pane={sidePanel} paneLabel={t('pane.label')}>
-                    {/* The focus goes to the page title when Home opens. */}
-                    <HomeTopBar focusTitleOnOpen />
+                    {/* The focus goes to the page title when Home opens at this width. */}
+                    <HomeTopBar focusTitleOnOpen titleFocusLatch={titleFocusLatch} />
                     <PullToRefresh
                         onRefresh={pullToRefresh.onRefresh}
                         disabled={pullToRefresh.isDisabled}
@@ -389,7 +393,8 @@ const DashboardPage = () => {
         <Container size="4" pb="6">
             {/* First in both layouts: an open create-group modal survives crossing `lg`. */}
             {createGroupModal}
-            <HomeTopBar />
+            {/* Decides the open too: widening across `lg` later takes no focus (DSH-029). */}
+            <HomeTopBar titleFocusLatch={titleFocusLatch} />
             <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
                 <InternalPageColumnsFromSm sidePanel={sidePanel}>
                     {refreshErrorRow}

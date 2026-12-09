@@ -7,7 +7,7 @@ import { cx } from 'helpers/cx';
 
 import { IconButton } from 'basics/buttons';
 
-import { useFocusTitleOnOpen } from './useFocusTitleOnOpen';
+import { type TitleFocusLatch, useFocusTitleOnOpen } from './useFocusTitleOnOpen';
 import { useIsScrolledPast } from './useIsScrolledPast';
 
 import styles from './TopBar.module.css';
@@ -46,6 +46,11 @@ interface TopBarProps {
      * (desktop Home, DSH-029).
      */
     focusTitleOnOpen?: boolean;
+    /**
+     * The page's title focus latch (useTitleFocusLatch): a page that swaps its tree at `lg`
+     * passes it to the TopBar of both layouts, so the title takes the focus once per open.
+     */
+    titleFocusLatch?: TitleFocusLatch;
     className?: string;
 }
 
@@ -115,6 +120,7 @@ const TopBar = ({
     collapseTargetRef,
     coverTone = 'photo',
     focusTitleOnOpen = false,
+    titleFocusLatch,
     className,
 }: TopBarProps) => {
     // large: its own title; on-cover: the caller's cover; compact never collapses (no target).
@@ -130,8 +136,9 @@ const TopBar = ({
             <BackLink to={backTo} variant={isOnCover ? 'on-media' : 'ghost'} />
         );
 
-    useFocusTitleOnOpen(barTitleRef, isTitleFocused && variant === 'compact');
-    useFocusTitleOnOpen(largeTitleRef, isTitleFocused && variant === 'large');
+    useFocusTitleOnOpen(variant === 'large' ? largeTitleRef : barTitleRef, isTitleFocused, {
+        latch: titleFocusLatch,
+    });
 
     // large and on-cover show the title in the bar only once collapsed; it repeats a heading that
     // stays in the page (the large title, the cover), so it is hidden from assistive technology.

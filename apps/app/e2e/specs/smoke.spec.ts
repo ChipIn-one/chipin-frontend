@@ -13,6 +13,7 @@ import {
     openGroupTab,
     openGroupWithGroupsList,
     selectGroupTab,
+    settledStatus,
     uniqueSuffix,
     visibleAddExpenseOpener,
 } from '../support/ui';
@@ -90,7 +91,8 @@ test.describe('SMOKE-SHORT', () => {
 
         const balancesAfter = await selectGroupTab(page, 'Balances');
         await expect(balancesAfter.getByText('Settled up')).toHaveCount(0);
-        await expect(balancesAfter.getByText('Settled', { exact: true })).toHaveCount(0);
+        // The settled status of the layout (the `Settled` badge, or from `lg` the pane line).
+        await expect(settledStatus(balancesAfter)).toHaveCount(0);
         await expect(balancesAfter.getByText(/^You are owed/)).toHaveText(
             exactBalance('You are owed', '5'),
         );

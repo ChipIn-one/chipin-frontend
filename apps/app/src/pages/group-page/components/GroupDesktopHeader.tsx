@@ -10,7 +10,12 @@ import { useIsMobile } from 'hooks/common';
 
 import { AvatarStack } from 'basics/avatar';
 import { IconButton } from 'basics/buttons';
-import { BackLink, useFocusTitleOnOpen, useIsScrolledPast } from 'basics/top-bar';
+import {
+    BackLink,
+    type TitleFocusLatch,
+    useFocusTitleOnOpen,
+    useIsScrolledPast,
+} from 'basics/top-bar';
 import { AddExpenseButton } from 'components/AddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 
@@ -35,6 +40,11 @@ interface Props {
     onInvite?: () => void;
     /** GRP-064 from `lg`: the round Add people after the avatars opens the page's Add people. */
     onAddPeople?: () => void;
+    /**
+     * GRP-064: the page's title focus latch (useTitleFocusLatch), so the focus is taken once per
+     * group opened: not again when the header remounts as the window crosses `lg`.
+     */
+    titleFocusLatch?: TitleFocusLatch;
 }
 
 /**
@@ -54,6 +64,7 @@ const GroupDesktopHeader = ({
     isDesktop = false,
     onInvite,
     onAddPeople,
+    titleFocusLatch,
 }: Props) => {
     const { t } = useTranslation(['group', 'dashboard']);
     const cardRef = useRef<HTMLDivElement>(null);
@@ -70,8 +81,9 @@ const GroupDesktopHeader = ({
     // #1180: "N members · Type" (the count alone for OTHER).
     const meta = useGroupMeta(group);
 
-    // GRP-064 from `lg` (DSH-029): the focus goes to the page title when the group opens.
-    useFocusTitleOnOpen(titleRef, isDesktop);
+    // GRP-064 from `lg` (DSH-029): the focus goes to the page title when the group opens, once
+    // per group (another group on the same page is a new open), never on a resize across `lg`.
+    useFocusTitleOnOpen(titleRef, isDesktop, { latch: titleFocusLatch, openKey: group.id });
     const pageActions = (
         <>
             {isOneMember ? null : <SettleUpModal source="group" group={group} />}

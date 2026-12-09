@@ -12,7 +12,7 @@ import type { Group as GroupModel } from 'entities/groups';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { toTestGroup } from 'test/groupFixtures';
 
-import { TopBar } from 'basics/top-bar';
+import { type TitleFocusLatch, TopBar, useTitleFocusLatch } from 'basics/top-bar';
 
 import { GroupCoverSection } from './GroupCoverSection';
 import { GroupDesktopHeader } from './GroupDesktopHeader';
@@ -115,11 +115,13 @@ const Header = ({
     isOneMember,
     isDesktop,
     onAddPeople,
+    titleFocusLatch,
 }: {
     group: GroupModel;
     isOneMember?: boolean;
     isDesktop?: boolean;
     onAddPeople?: () => void;
+    titleFocusLatch?: TitleFocusLatch;
 }) => (
     <GroupDesktopHeader
         group={shown}
@@ -127,6 +129,7 @@ const Header = ({
         isOneMember={isOneMember}
         isDesktop={isDesktop}
         onAddPeople={onAddPeople}
+        titleFocusLatch={titleFocusLatch}
     />
 );
 
@@ -254,7 +257,7 @@ afterEach(() => {
     });
 });
 
-test('DSH-021 GRP-018 from lg: no back link (#1146); the name on the card stays the level-1 heading', () => {
+test('GRP-018 from lg: no back link (#1146); the name on the card stays the level-1 heading', () => {
     renderDesktop();
 
     expect(screen.queryByRole('link', { name: 'buttons.back' })).toBeNull();
@@ -820,4 +823,86 @@ test('GRP-064 below lg the title takes no focus on open', () => {
 
     expect(heading.hasAttribute('tabindex')).toBe(false);
     expect(document.activeElement).not.toBe(heading);
+});
+
+const OUTSIDE = 'Outside';
+
+// The page around the header: it keeps the latch, and `layout` stands for its tree, which it
+// swaps at `lg` (the header remounts).
+const FocusPage = ({ target, isDesktop }: { target: Group; isDesktop: boolean }) => {
+    const latch = useTitleFocusLatch();
+
+    return (
+        <MemoryRouter>
+            <button type="button">{OUTSIDE}</button>
+            <Header
+                key={isDesktop ? 'desktop' : 'tablet'}
+                group={toTestGroup(target)}
+                isDesktop={isDesktop}
+                titleFocusLatch={latch}
+            />
+        </MemoryRouter>
+    );
+};
+
+const PORTO = { ...group, id: 'group-2', name: 'Porto trip' } satisfies Group;
+
+test('GRP-064 opened below lg, widening the window across lg does not take the focus', () => {
+    const view = render(<FocusPage target={group} isDesktop={false} />, { wrapper: Theme });
+    const outside = screen.getByRole('button', { name: OUTSIDE });
+
+    outside.focus();
+    view.rerender(<FocusPage target={group} isDesktop />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Lisbon trip' })).toBeTruthy();
+    expect(document.activeElement).toBe(outside);
+});
+
+test('GRP-064 opened from lg, the title is focused once: not again after narrowing and widening', () => {
+    const view = render(<FocusPage target={group} isDesktop />, { wrapper: Theme });
+
+    expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 1, name: 'Lisbon trip' }),
+    );
+
+    const outside = screen.getByRole('button', { name: OUTSIDE });
+
+    outside.focus();
+    view.rerender(<FocusPage target={group} isDesktop={false} />);
+    view.rerender(<FocusPage target={group} isDesktop />);
+
+    expect(document.activeElement).toBe(outside);
+});
+
+test('GRP-064 from lg, going to another group on the same page focuses the new title', () => {
+    const view = render(<FocusPage target={group} isDesktop />, { wrapper: Theme });
+
+    screen.getByRole('button', { name: OUTSIDE }).focus();
+    view.rerender(<FocusPage target={PORTO} isDesktop />);
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Porto trip' });
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+});
+
+test('GRP-064 without a page latch the header still focuses once: isDesktop turning true later takes no focus', () => {
+    const view = render(
+        <MemoryRouter>
+            <button type="button">{OUTSIDE}</button>
+            <Header group={toTestGroup(group)} />
+        </MemoryRouter>,
+        { wrapper: Theme },
+    );
+    const outside = screen.getByRole('button', { name: OUTSIDE });
+
+    outside.focus();
+    view.rerender(
+        <MemoryRouter>
+            <button type="button">{OUTSIDE}</button>
+            <Header group={toTestGroup(group)} isDesktop />
+        </MemoryRouter>,
+    );
+
+    expect(document.activeElement).toBe(outside);
 });

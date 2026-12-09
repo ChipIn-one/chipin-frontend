@@ -17,7 +17,7 @@ import { useSelfUser } from 'hooks/useSelfUser';
 import { useCreatedExpenseStore } from 'store/createdExpenseStore';
 import { useUiPrefsStore } from 'store/ui-prefs';
 
-import { TopBar } from 'basics/top-bar';
+import { type TitleFocusLatch, TopBar, useTitleFocusLatch } from 'basics/top-bar';
 import { EmptyStatePreset } from 'components/empty-state-preset';
 import { getStartedProgress } from 'components/get-started-guide';
 import { GroupsCards } from 'components/GroupsCards';
@@ -66,6 +66,8 @@ interface GroupPageLayoutProps {
     onInvite?: () => void;
     /** GRP-064 from `lg`: the header's round Add people opens the page's Add people sheet. */
     onAddPeople?: () => void;
+    /** GRP-064: the page's title focus latch (one focus per group opened, not per layout). */
+    titleFocusLatch?: TitleFocusLatch;
 }
 
 // The page grid: the cover under its TopBar and the main column, and on sm+ a side column.
@@ -79,6 +81,7 @@ const GroupPageLayout = ({
     pane,
     onInvite,
     onAddPeople,
+    titleFocusLatch,
 }: GroupPageLayoutProps) => {
     const { t } = useTranslation('group');
     const coverRef = useRef<HTMLDivElement>(null);
@@ -115,6 +118,7 @@ const GroupPageLayout = ({
                     isDesktop={isDesktop}
                     onInvite={onInvite}
                     onAddPeople={onAddPeople}
+                    titleFocusLatch={titleFocusLatch}
                 />
             ) : null}
             <Box
@@ -177,6 +181,9 @@ const GroupPage = () => {
     const setLastGroupId = useUiPrefsStore(state => state.setLastGroupId);
     const isGroupDataLoading = detail.isLoading;
     const isDesktop = useIsDesktop();
+    // GRP-064: the title takes the focus once per group opened, not again when the window crosses
+    // `lg` (the two layouts are different trees, so the header remounts).
+    const titleFocusLatch = useTitleFocusLatch();
     const selfId = useSelfUser()?.id;
     const location = useLocation();
     const navigate = useNavigate();
@@ -351,6 +358,7 @@ const GroupPage = () => {
             group={routeGroup}
             isOneMember={isNextStep}
             isDesktop={isDesktop}
+            titleFocusLatch={titleFocusLatch}
             pane={
                 isNextStep ? (
                     // DSH-017 from `lg`: the waiting group's Invite people card.
