@@ -13,6 +13,7 @@
         "vite.config.test.ts",
         "pwa.config.ts",
         "pwa.config.test.ts",
+        "socialPreview.test.ts",
         "vitest.config.ts",
         "vitest.contract.config.ts",
         "pwa-assets.config.ts",

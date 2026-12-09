@@ -41,7 +41,7 @@
     },
     "invite": {
         "shareTitle": "Join me on ChipIn",
-        "shareText": "Add me as a friend on ChipIn to track shared expenses together.",
+        "shareText": "Add me as a friend on ChipIn.",
         "sheetTitle": "Invite a friend",
         "qrCaption": "Scan with a phone camera to add me"
     },
