@@ -7,6 +7,7 @@ import {
     LS_KEY_INVITE_SHARED_GROUPS,
     LS_KEY_KEPT_OUTBOX_USERS,
     type LS_KEY_LOCALE,
+    LS_KEY_PWA_INSTALL,
     type LS_KEY_SW_UPDATE_DISMISSED_AT,
     type LS_KEY_SW_WAITING_SINCE,
     type LS_KEY_THEME,
@@ -105,6 +106,7 @@ type StorageSchema = {
     [LS_KEY_KEPT_OUTBOX_USERS]: string[];
     [LS_KEY_EXPENSE_MORE_OPTIONS]: boolean;
     [LS_KEY_INVITE_SHARED_GROUPS]: string[];
+    [LS_KEY_PWA_INSTALL]: PwaInstallRecord;
 };
 
 type StorageKey = keyof StorageSchema;
@@ -473,6 +475,50 @@ const clearEarlySupporterPromo = (userId: string): void => {
     }
 };
 
+/**
+ * #1133 (KB USR-100, USR-103): the install suggestion on this device. Times are epoch ms.
+ * `dismissCount` counts the dismissals of the Home card (×, a cancelled install dialog, closed
+ * iOS steps); `dismissedAt` is the last one.
+ */
+interface PwaInstallRecord {
+    expenseSavedAt?: number;
+    firstSeenAt?: number;
+    dismissCount: number;
+    dismissedAt?: number;
+}
+
+const EMPTY_PWA_INSTALL_RECORD: PwaInstallRecord = { dismissCount: 0 };
+
+const isTime = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+// Validated on read (invariant 6), field by field: an invalid time is dropped, an invalid count
+// reads as no dismissal; anything but an object reads as empty.
+const parsePwaInstallRecord = (value: unknown): PwaInstallRecord => {
+    if (!isRecord(value)) {
+        return EMPTY_PWA_INSTALL_RECORD;
+    }
+    const { expenseSavedAt, firstSeenAt, dismissCount, dismissedAt } = value;
+    const count =
+        typeof dismissCount === 'number' && Number.isInteger(dismissCount) && dismissCount > 0
+            ? dismissCount
+            : 0;
+
+    return {
+        ...(isTime(expenseSavedAt) ? { expenseSavedAt } : {}),
+        ...(isTime(firstSeenAt) ? { firstSeenAt } : {}),
+        dismissCount: count,
+        ...(count > 0 && isTime(dismissedAt) ? { dismissedAt } : {}),
+    };
+};
+
+const getPwaInstallRecord = (): PwaInstallRecord =>
+    parsePwaInstallRecord(getStorageValue<unknown>(LS_KEY_PWA_INSTALL));
+
+const setPwaInstallRecord = (record: PwaInstallRecord): void => {
+    LocalStorage.set(LS_KEY_PWA_INSTALL, record);
+};
+
 export {
     addKeptOutboxUser,
     clearEarlySupporterPromo,
@@ -484,6 +530,7 @@ export {
     getInviteSharedGroups,
     getKeptOutboxUsers,
     getLocalUser,
+    getPwaInstallRecord,
     getTabUserId,
     hasAuthSessionHint,
     LocalStorage,
@@ -496,12 +543,14 @@ export {
     setEarlySupporterPromo,
     setExpenseMoreOptionsOpen,
     setInviteSharedGroups,
+    setPwaInstallRecord,
     subscribeTabUserId,
     toLocalUser,
 };
 export type {
     DisplaySettings,
     EarlySupporterPromoRecord,
+    PwaInstallRecord,
     SessionStorageKey,
     StorageKey,
     StorageSchema,

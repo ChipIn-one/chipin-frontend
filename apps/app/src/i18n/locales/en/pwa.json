@@ -10,5 +10,21 @@
     "action": "Update",
     "checking": "Looking for the update…",
     "notPublished": "The update has not been published yet, try again later"
+  },
+  "install": {
+    "title": "Install ChipIn",
+    "body": "Open it from your home screen",
+    "button": "Install",
+    "notNow": "Not now"
+  },
+  "ios": {
+    "title": "Add to Home Screen",
+    "step1": "Tap Share in Safari.",
+    "step1Hint": "On iOS 26 it is under ••• next to the address.",
+    "share": "Share",
+    "step2": "Scroll down and choose",
+    "addToHome": "Add to Home Screen",
+    "step3": "Tap Add in the top right corner.",
+    "gotIt": "Got it"
   }
 }

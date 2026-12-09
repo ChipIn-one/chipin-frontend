@@ -15,6 +15,7 @@ import { usePwaStore } from 'store/pwaStore';
 import { Button } from 'basics/buttons';
 import { List, ListRow, ListRowSkeleton, ListSection, SectionHeader } from 'basics/list';
 import { SegmentedControl } from 'basics/SegmentedControl';
+import { InstallAppRow } from 'components/install-app';
 import { OnlineOnlyGroup } from 'components/online-only';
 
 import styles from './AppSettingsSection.module.css';
@@ -54,6 +55,8 @@ const AppSettingsSection = ({ isLoading }: Props) => {
                     </>
                 ) : (
                     <>
+                        {/* #1133 (KB USR-099): first while ChipIn can be installed here. */}
+                        <InstallAppRow />
                         {/* The theme row: its title, then the full-width control under it. */}
                         <div>
                             <ListRow

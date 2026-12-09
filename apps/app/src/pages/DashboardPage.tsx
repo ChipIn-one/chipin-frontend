@@ -29,6 +29,7 @@ import { EmptyStatePreset } from 'components/empty-state-preset';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { GroupsCards } from 'components/GroupsCards';
 import { HomeTopBar } from 'components/home-top-bar';
+import { InstallAppCard } from 'components/install-app';
 import { InternalPageColumnsFromSm, SupportingPaneLayout } from 'components/internal-page-layout';
 import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
 import { OnlineOnly } from 'components/online-only';
@@ -202,9 +203,19 @@ const DashboardPage = () => {
         onLoadMore();
     };
 
+    // #1133 (KB USR-100): the install card waits for a calm Home: the data shown, no refresh
+    // error, no first task opening (`next=create-group`).
+    const isHomeCalm =
+        dashboardView === 'dashboard' &&
+        !hasNonBlockingRefreshError &&
+        !isCreateGroupIntent &&
+        createGroupIntentKey === null;
+
     const sidePanel =
         dashboardView === 'error' ? null : (
             <Flex direction="column" gap={isDesktop ? '5' : '4'}>
+                {/* Below `lg` only: above the balance card, in the page flow. */}
+                <InstallAppCard isHomeCalm={isHomeCalm} hasGroups={hasGroups} />
                 <DashboardSummary
                     isLoading={balancesQuery.isLoading}
                     hasExpenseHistory={hasExpenseHistory}

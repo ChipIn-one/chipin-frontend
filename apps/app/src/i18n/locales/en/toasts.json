@@ -41,7 +41,7 @@
     "inviteJoinError": "Failed to add friend. Check the invite link and try again."
   },
   "pwa": {
-    "installing": "Installing application on your home screen..."
+    "installing": "Installing ChipIn…"
   },
   "settings": {
     "logoutOtherDevicesSuccess": "Signed out on all other devices. You’re still signed in here.",

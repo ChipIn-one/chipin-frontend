@@ -433,7 +433,7 @@ const pwaStoreState: Parameters<Parameters<typeof usePwaStore>[0]>[0] = {
     pwaInstallPrompt: null,
     isSwUpdateAvailable: false,
     setIsSwUpdateAvailable: vi.fn(),
-    callPWAInstall: vi.fn(() => Promise.resolve()),
+    callPWAInstall: vi.fn(() => Promise.resolve('unavailable' as const)),
     ...pwaStoreActions,
 };
 
