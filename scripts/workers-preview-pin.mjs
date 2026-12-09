@@ -7,7 +7,7 @@ import {
     PREVIEW_PIN_ENVIRONMENT,
     WORKERS_PREVIEW_ENVIRONMENTS,
 } from './deployment-environments.mjs';
-import { PR_PATTERN, SHA_PATTERN, WORKERS } from './workers-artifact.mjs';
+import { PR_PATTERN, SHA_PATTERN, WORKERS, WORKERS_DEV_SUBDOMAIN } from './workers-artifact.mjs';
 import { createGitHub } from './workers-preview-deploy.mjs';
 
 // The pin of the fixed preview host app-preview.chipin.one (chipin-frontend#1215,
@@ -23,11 +23,16 @@ import { createGitHub } from './workers-preview-deploy.mjs';
 
 export const PIN_WORKER = WORKERS.app.preview;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-/** The immutable version preview URL of chipin-app-preview (one label, `<sub>` a plain workers.dev subdomain). */
+/** The immutable version preview URL of chipin-app-preview on the account's workers.dev subdomain. */
 export const PIN_PREVIEW_URL = new RegExp(
-    `^https://([0-9a-f]{8})-${PIN_WORKER}\\.[a-z0-9]+(?:-[a-z0-9]+)*\\.workers\\.dev$`,
+    `^https://([0-9a-f]{8})-${PIN_WORKER}\\.${WORKERS_DEV_SUBDOMAIN}\\.workers\\.dev$`,
     'u',
 );
+/**
+ * Payload sources ranked first (review L8): a `master` or dispatched build always ran on a GitHub-hosted runner; a
+ * `pr` build (or one without a source) may have run on the self-hosted runner.
+ */
+const PREFERRED_SOURCES = new Set(['master', 'dispatch']);
 
 const runGit = args =>
     execFileSync('git', args, {
@@ -68,15 +73,19 @@ export const resolveTarget = async ({ target, github, repository, git = runGit }
 
 /**
  * The version id of the newest `success` Deployment `Workers Preview – chipin-app` of `sha` whose URL and payload
- * have the exact shape the deploy workflow writes. A hint only: the caller verifies it on Cloudflare.
+ * have the exact shape the deploy workflow writes, a payload source `master` or `dispatch` first. A hint only: the
+ * caller verifies it on Cloudflare.
  */
 export const findPreviewVersion = async ({ github, repository, sha }) => {
     const environment = encodeURIComponent(WORKERS_PREVIEW_ENVIRONMENTS.app);
     const deployments = await github.get(
         `/repos/${repository}/deployments?sha=${sha}&environment=${environment}&per_page=100`,
     );
-    const sorted = (Array.isArray(deployments) ? deployments : []).sort((left, right) =>
-        String(right?.created_at ?? '').localeCompare(String(left?.created_at ?? '')),
+    const rank = deployment => (PREFERRED_SOURCES.has(deployment?.payload?.source) ? 0 : 1);
+    const sorted = (Array.isArray(deployments) ? deployments : []).sort(
+        (left, right) =>
+            rank(left) - rank(right) ||
+            String(right?.created_at ?? '').localeCompare(String(left?.created_at ?? '')),
     );
     for (const deployment of sorted) {
         if (

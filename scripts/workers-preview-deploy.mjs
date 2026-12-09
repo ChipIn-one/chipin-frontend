@@ -2,7 +2,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 import { WORKERS_PREVIEW_ENVIRONMENTS } from './deployment-environments.mjs';
-import { PR_PATTERN, SHA_PATTERN } from './workers-artifact.mjs';
+import { APPS, PR_PATTERN, SHA_PATTERN, WORKERS } from './workers-artifact.mjs';
 
 // The token side of the Workers previews (chipin-frontend#1215, docs/architecture/workers-release-flow.md §5.1 and
 // §6.1, DEPLOYMENT.md "Workers previews"). .github/workflows/workers-preview-deploy.yml runs the `master` copy of
@@ -12,12 +12,20 @@ import { PR_PATTERN, SHA_PATTERN } from './workers-artifact.mjs';
 // artifact: the SHA is `head_sha`, the PR number is `pull_requests[0].number` or the single open PR of the SHA in
 // this repository. A fork PR gets no upload; the only path for it (and for Dependabot) is the maintainer dispatch of
 // workers-preview.yml on `master`, whose `run-name` carries the PR and SHA into `display_title`.
+//
+// Deviation from spec §5.1 "every commit gets its version and its Deployment" (DEPLOYMENT.md "Workers previews"):
+// the build of a pull request is cancelled by a newer push to it, and a run whose PR head has moved on is skipped
+// with a notice; the newer commit's run uploads instead. master pushes and dispatches are never cancelled.
 
 export const OWNER = 'syllik';
 export const BUILD_WORKFLOW_PATH = '.github/workflows/workers-preview.yml';
 export const DEPENDABOT = 'dependabot[bot]';
+export const DEPENDABOT_BRANCH_PREFIX = 'dependabot/';
+/** The build kinds of a Deployment payload `source` (review L8). */
+export const SOURCES = Object.freeze(['pr', 'master', 'dispatch']);
 export const DISPATCH_TITLE = /^preview-dispatch pr-([1-9][0-9]{0,6}) ([0-9a-f]{40})$/u;
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/u;
+const ALIAS_PATTERN = /^(?:master|pr-[1-9][0-9]{0,6})$/u;
 
 // --- GitHub REST ---
 
@@ -35,7 +43,9 @@ export const createGitHub = ({ token, apiUrl = 'https://api.github.com', fetchIm
             body: body ? JSON.stringify(body) : undefined,
         });
         if (!response.ok) {
-            throw new Error(`GitHub ${method} ${path}: HTTP ${response.status}`);
+            const error = new Error(`GitHub ${method} ${path}: HTTP ${response.status}`);
+            error.status = response.status;
+            throw error;
         }
         return response.status === 204 ? null : response.json();
     };
@@ -45,20 +55,20 @@ export const createGitHub = ({ token, apiUrl = 'https://api.github.com', fetchIm
     };
 };
 
-/** The open pull requests of this repository whose head is `sha` in this repository. */
-const sameRepositoryOpenPulls = (pulls, { sha, repository }) =>
+/** The open pull requests of this repository whose head repository is this one. */
+const sameRepositoryOpenPulls = (pulls, { repository }) =>
     pulls.filter(
         pull =>
             pull?.state === 'open' &&
-            pull?.head?.sha === sha &&
             pull?.head?.repo?.full_name === repository &&
             pull?.base?.repo?.full_name === repository,
     );
 
 /**
- * The PR number of a same-repository `pull_request` run: `workflow_run.pull_requests` when it names exactly one PR
- * with that head, else the API lookup `GET /repos/{repo}/commits/{sha}/pulls` (open, head repository = this one).
- * More than one open PR with that head SHA is refused (review r2 N-g), none too.
+ * The PR of a same-repository `pull_request` run: `workflow_run.pull_requests` when it names exactly one PR with that
+ * head, else the API lookup `GET /repos/{repo}/commits/{sha}/pulls` (open, head repository = this one). Returns
+ * `{ pr }`, or `{ skip }` when no open PR has that head any more (it moved on, or the PR was closed: the newer run
+ * uploads, review L2). More than one open PR with that head SHA is refused (review r2 N-g).
  */
 export const lookupPullRequest = async ({ github, repository, sha, eventPulls }) => {
     // workflow_run.pull_requests entries name repositories only by API URL.
@@ -72,17 +82,38 @@ export const lookupPullRequest = async ({ github, repository, sha, eventPulls })
     if (fromEvent.length === 1) {
         const number = String(fromEvent[0].number);
         if (!PR_PATTERN.test(number)) throw new Error('The event PR number is malformed');
-        return number;
+        return { pr: number };
     }
     const pulls = await github.get(`/repos/${repository}/commits/${sha}/pulls?per_page=100`);
-    const open = sameRepositoryOpenPulls(Array.isArray(pulls) ? pulls : [], { sha, repository });
-    if (open.length > 1) {
+    const open = sameRepositoryOpenPulls(Array.isArray(pulls) ? pulls : [], { repository });
+    const exact = open.filter(pull => pull?.head?.sha === sha);
+    if (exact.length > 1) {
         throw new Error(`More than one open pull request has the head ${sha}; refusing`);
     }
-    if (open.length === 0) {
-        throw new Error(`No open pull request of this repository has the head ${sha}`);
+    if (exact.length === 1) {
+        const number = String(exact[0].number);
+        if (!PR_PATTERN.test(number)) throw new Error('The PR number is malformed');
+        return { pr: number };
     }
-    return String(open[0].number);
+    if (open.length > 0) {
+        return {
+            skip: `the head of ${open.map(pull => `#${pull.number}`).join(', ')} moved on from ${sha}; its newer run uploads`,
+        };
+    }
+    return {
+        skip: `no open pull request of this repository has the head ${sha} (closed or merged)`,
+    };
+};
+
+/** True when `sha` is on `master` of `repository` (compare `master...sha` is identical or behind). */
+export const isOnMaster = async ({ github, repository, sha }) => {
+    try {
+        const comparison = await github.get(`/repos/${repository}/compare/master...${sha}`);
+        return comparison?.status === 'identical' || comparison?.status === 'behind';
+    } catch (error) {
+        if (error?.status === 404 || error?.status === 422) return false;
+        throw error;
+    }
 };
 
 /**
@@ -97,7 +128,11 @@ export const resolveEvent = async ({ env, github }) => {
     const repository = env.REPOSITORY ?? '';
     if (!REPOSITORY_PATTERN.test(repository)) throw new Error('REPOSITORY is malformed');
     if (env.WORKFLOW_PATH !== BUILD_WORKFLOW_PATH) {
-        throw new Error(`The run is of ${String(env.WORKFLOW_PATH)}, not ${BUILD_WORKFLOW_PATH}`);
+        // Any workflow named "Workers preview" (a fork's, a branch's) triggers this run: no upload, no red run.
+        return {
+            kind: 'skip',
+            reason: `the run is of ${String(env.WORKFLOW_PATH)}, not ${BUILD_WORKFLOW_PATH}`,
+        };
     }
     if (env.CONCLUSION !== 'success') {
         return { kind: 'skip', reason: `the build run concluded ${String(env.CONCLUSION)}` };
@@ -137,11 +172,16 @@ export const resolveEvent = async ({ env, github }) => {
 
     // Dependabot: its runs get no secrets; the same is expected of a workflow_run chained from them (Q15). Its PRs
     // get a preview only by maintainer dispatch, whatever GitHub does.
-    if (actors.includes(DEPENDABOT)) {
-        return {
-            kind: 'skip',
-            reason: 'a Dependabot run; dispatch workers-preview.yml with pr and sha for a preview',
-        };
+    // A Dependabot branch counts even when a person pushed to it (review L6); its PR author is checked below.
+    const dependabotSkip = {
+        kind: 'skip',
+        reason: 'a Dependabot pull request or run; dispatch workers-preview.yml with pr and sha for a preview',
+    };
+    if (
+        actors.includes(DEPENDABOT) ||
+        String(env.HEAD_BRANCH ?? '').startsWith(DEPENDABOT_BRANCH_PREFIX)
+    ) {
+        return dependabotSkip;
     }
     if (!sameRepository) {
         return {
@@ -154,6 +194,10 @@ export const resolveEvent = async ({ env, github }) => {
         if (env.HEAD_BRANCH !== 'master') {
             return { kind: 'skip', reason: `a push to ${String(env.HEAD_BRANCH)}, not master` };
         }
+        // head_branch alone is not proof (a tag named master reports it too, review L7).
+        if (!(await isOnMaster({ github, repository, sha: headSha }))) {
+            return { kind: 'skip', reason: `${headSha} is not on master` };
+        }
         return { kind: 'master', sha: headSha, pr: '' };
     }
     if (event === 'pull_request') {
@@ -163,8 +207,17 @@ export const resolveEvent = async ({ env, github }) => {
         } catch {
             throw new Error('PULL_REQUESTS is not JSON');
         }
-        const pr = await lookupPullRequest({ github, repository, sha: headSha, eventPulls });
-        return { kind: 'pr', sha: headSha, pr };
+        const found = await lookupPullRequest({ github, repository, sha: headSha, eventPulls });
+        if (found.skip) return { kind: 'skip', reason: found.skip };
+        const pull = await github.get(`/repos/${repository}/pulls/${found.pr}`);
+        if (pull?.user?.login === DEPENDABOT) return dependabotSkip;
+        if (pull?.state !== 'open' || pull?.head?.sha !== headSha) {
+            return {
+                kind: 'skip',
+                reason: `the head of #${found.pr} moved on from ${headSha} (or it closed); its newer run uploads`,
+            };
+        }
+        return { kind: 'pr', sha: headSha, pr: found.pr };
     }
     throw new Error(`Unexpected event ${event || '(none)'}`);
 };
@@ -217,6 +270,42 @@ export const aliasSha = (text, alias) => {
     return marked.length > 0 ? versionSha(marked[0]) : '';
 };
 
+/** The app of a preview Worker name, or throws. */
+const previewApp = worker => {
+    const app = APPS.find(name => WORKERS[name].preview === worker);
+    if (!app) throw new Error(`${String(worker)} is not a preview Worker`);
+    return app;
+};
+
+/**
+ * The fallback when no version in the `versions list` window marks a move of `alias` (review L3: the list is
+ * bounded): the SHA of the newest other successful upload for that alias, from our `Workers Preview – <app>`
+ * Deployments (payload `alias_url` of this alias and Worker, a version id), or ''. The descendant rule then keeps an
+ * older run from moving the alias back over a newer upload (best effort: that newer upload moves it itself).
+ */
+export const aliasDeploymentSha = async ({ github, repository, worker, alias, sha }) => {
+    const environment = WORKERS_PREVIEW_ENVIRONMENTS[previewApp(worker)];
+    if (!ALIAS_PATTERN.test(String(alias))) throw new Error(`Malformed alias ${String(alias)}`);
+    const deployments = await github.get(
+        `/repos/${repository}/deployments?environment=${encodeURIComponent(environment)}&per_page=100`,
+    );
+    const prefix = `https://${alias}-${worker}.`;
+    const newest = (Array.isArray(deployments) ? deployments : [])
+        .filter(
+            deployment =>
+                deployment?.environment === environment &&
+                SHA_PATTERN.test(String(deployment?.sha)) &&
+                deployment.sha !== sha &&
+                deployment?.payload?.worker === worker &&
+                typeof deployment?.payload?.version_id === 'string' &&
+                String(deployment?.payload?.alias_url ?? '').startsWith(prefix),
+        )
+        .sort((left, right) =>
+            String(right?.created_at ?? '').localeCompare(String(left?.created_at ?? '')),
+        );
+    return newest.length > 0 ? newest[0].sha : '';
+};
+
 // --- Ordering ---
 
 /**
@@ -225,13 +314,30 @@ export const aliasSha = (text, alias) => {
  * (`GET /repos/{repo}/compare/{sha}...{liveSha}`: `ahead` or `identical`), the same answer as
  * `git merge-base --is-ancestor sha liveSha` without a history checkout next to the token.
  */
-export const liveIsDescendant = async ({ github, repository, sha, liveSha }) => {
+export const liveIsDescendant = async ({
+    github,
+    repository,
+    sha,
+    liveSha,
+    warn = message => process.stdout.write(`::warning::${message}\n`),
+}) => {
     if (!liveSha) return false;
     if (!SHA_PATTERN.test(sha) || !SHA_PATTERN.test(liveSha)) {
         throw new Error('The compared SHAs must be full SHAs');
     }
     if (liveSha === sha) return true;
-    const comparison = await github.get(`/repos/${repository}/compare/${sha}...${liveSha}`);
+    let comparison;
+    try {
+        comparison = await github.get(`/repos/${repository}/compare/${sha}...${liveSha}`);
+    } catch (error) {
+        // A live SHA unknown to the repository (a manual deploy, a garbage-collected fork commit) must not block
+        // every later move (review L4): not a descendant, so the move goes ahead.
+        if (error?.status === 404 || error?.status === 422) {
+            warn(`Cannot compare ${sha} with the live ${liveSha} (HTTP ${error.status}); moving`);
+            return false;
+        }
+        throw error;
+    }
     return comparison?.status === 'ahead' || comparison?.status === 'identical';
 };
 
@@ -267,9 +373,11 @@ export const writePreviewDeployment = async ({
     aliasUrl,
     state,
     logUrl,
+    source,
 }) => {
     const environment = WORKERS_PREVIEW_ENVIRONMENTS[app];
     if (!environment) throw new Error(`Unknown app ${String(app)}`);
+    if (!SOURCES.includes(source)) throw new Error(`Unknown source ${String(source)}`);
     if (!SHA_PATTERN.test(sha)) throw new Error('The SHA is not a full SHA');
     if (state !== 'success' && state !== 'failure') throw new Error(`Unknown state ${state}`);
     const deployment = await github.post(`/repos/${repository}/deployments`, {
@@ -284,6 +392,7 @@ export const writePreviewDeployment = async ({
             worker,
             version_id: versionId || null,
             alias_url: aliasUrl || null,
+            source,
         },
     });
     if (!Number.isInteger(deployment?.id)) throw new Error('GitHub returned no Deployment id');
@@ -345,6 +454,7 @@ export const main = async ({ argv = process.argv.slice(2), env = process.env, gi
                 aliasUrl: env.ALIAS_URL ?? '',
                 state: env.STATE ?? '',
                 logUrl: env.LOG_URL ?? '',
+                source: env.SOURCE,
             });
             writeOutputs(env, { deployment_id: id });
             return id;
@@ -389,9 +499,24 @@ export const main = async ({ argv = process.argv.slice(2), env = process.env, gi
             writeOutputs(env, { version_id: id });
             return id;
         }
-        // alias-sha <versions-list.json> <alias>: the SHA of the newest move of the alias, or ''.
+        // alias-sha <versions-list.json> <alias>: the SHA of the newest move of the alias in the list, else of the
+        // newest other upload for the alias from the Deployments (WORKER, SHA), or ''.
         case 'alias-sha': {
-            const sha = aliasSha(readFileSync(args[0], 'utf8'), args[1]);
+            let sha = aliasSha(readFileSync(args[0], 'utf8'), args[1]);
+            if (!sha) {
+                sha = await aliasDeploymentSha({
+                    github: client,
+                    repository: env.REPOSITORY ?? '',
+                    worker: env.WORKER,
+                    alias: args[1],
+                    sha: env.SHA ?? '',
+                });
+                if (sha) {
+                    process.stdout.write(
+                        `::notice::No move of ${args[1]} in the version list; comparing with the newest upload for it, ${sha}\n`,
+                    );
+                }
+            }
             writeOutputs(env, { live_sha: sha });
             return sha;
         }

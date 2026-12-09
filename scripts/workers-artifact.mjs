@@ -15,8 +15,9 @@ import { pathToFileURL } from 'node:url';
 //   <app>/worker/worker.js    the Worker bundle of `wrangler deploy --dry-run --outdir` (plus its modules)
 //   <app>/asset-manifest.json asset path → SHA-256 of every file under <app>/dist
 //
-// Nothing else: no symlink, no `wrangler*.json*` / `wrangler*.toml` and no `.wrangler/` anywhere, so no config of
-// the built commit can reach `wrangler` next to the token.
+// Nothing else: no symlink (the directories themselves included), no `wrangler*.json*` / `wrangler*.toml`, no
+// `.wrangler/` and no source map (`*.map`) anywhere, so no config of the built commit can reach `wrangler` next to
+// the token. Every name is printable ASCII, so no name can inject a workflow command into a log line.
 
 export const APPS = Object.freeze(['app', 'site']);
 
@@ -34,12 +35,21 @@ export const META_FILE = 'meta.json';
 export const SHA_PATTERN = /^[0-9a-f]{40}$/u;
 export const PR_PATTERN = /^[1-9][0-9]{0,6}$/u;
 export const SCOPE_PATTERN = /^(app|site|app\+site)$/u;
+/**
+ * The account's `workers.dev` subdomain (spec §11 step 3, 2026-12-10). Must equal `WORKERS_DEV_SUBDOMAIN` of
+ * apps/app/cloudflare/hostClass.ts (PR 1); the token scripts import no app code, so it is repeated here.
+ */
+export const WORKERS_DEV_SUBDOMAIN = 'olegbalah';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
-/** Bundle files `wrangler deploy --dry-run --outdir` may write: modules, source maps and its README. */
-const BUNDLE_FILE = /^(?:[A-Za-z0-9_][A-Za-z0-9._-]*\.(?:js|mjs|cjs|map|wasm)|README\.md)$/u;
+/** Bundle files `wrangler deploy --dry-run --outdir` may write: modules and its README (no source map). */
+const BUNDLE_FILE = /^(?:[A-Za-z0-9_][A-Za-z0-9._-]*\.(?:js|mjs|cjs|wasm)|README\.md)$/u;
 /** Never allowed anywhere in the artifact: a Wrangler config or its state directory. */
 const FORBIDDEN_NAME = /^(?:wrangler.*\.(?:json|jsonc|toml)|\.wrangler)$/iu;
+/** Never allowed anywhere in the artifact: a source map (the preview builds emit none; `.assetsignore` too). */
+const SOURCE_MAP = /\.map$/iu;
+/** Printable ASCII only (review L9): no newline or control character can reach a log line of the token job. */
+const PRINTABLE_NAME = /^[\x20-\x7e]+$/u;
 
 /** The apps of a scope string. */
 export const scopeApps = scope => {
@@ -49,11 +59,21 @@ export const scopeApps = scope => {
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
-/** Every regular file under `dir` as a sorted list of POSIX paths relative to it; throws on anything else. */
+/**
+ * Every regular file under `dir` as a sorted list of POSIX paths relative to it. Throws on a symlink (`dir` itself
+ * included), a special file, a forbidden or non-printable name.
+ */
 const listFiles = dir => {
+    const root = lstatSync(dir, { throwIfNoEntry: false });
+    if (!root || root.isSymbolicLink() || !root.isDirectory()) {
+        throw new Error(`${dir} is not a directory (or is a symlink)`);
+    }
     const files = [];
     const walk = relative => {
         for (const name of readdirSync(join(dir, relative)).sort()) {
+            if (!PRINTABLE_NAME.test(name)) {
+                throw new Error(`A name outside printable ASCII in ${relative || '.'}`);
+            }
             const path = relative ? posix.join(relative, name) : name;
             if (FORBIDDEN_NAME.test(name)) throw new Error(`Forbidden entry ${path}`);
             const stat = lstatSync(join(dir, path));
@@ -141,10 +161,12 @@ const sameList = (actual, expected) =>
  * artifact (meta.json required, its scope decides the apps), else `scope` names the apps.
  */
 export const checkArtifact = (root, { withMeta, scope }) => {
-    const top = readdirSync(root);
-    for (const name of top) {
-        if (lstatSync(join(root, name)).isSymbolicLink()) throw new Error(`Symlink ${name}`);
+    // One walk over the whole artifact first (review M1): no symlink at any depth, the `dist` and `worker`
+    // directories themselves included, no special file, no forbidden or non-printable name, no source map.
+    for (const file of listFiles(root)) {
+        if (SOURCE_MAP.test(file)) throw new Error(`Source map ${file}`);
     }
+    const top = readdirSync(root);
     let apps;
     let meta;
     if (withMeta) {
@@ -163,14 +185,13 @@ export const checkArtifact = (root, { withMeta, scope }) => {
     const digests = {};
     for (const app of apps) {
         const appDir = join(root, app);
-        if (!lstatSync(appDir).isDirectory()) throw new Error(`${app} is not a directory`);
         const entries = readdirSync(appDir);
         if (!sameList(entries, ['dist', BUNDLE_DIR, MANIFEST_FILE])) {
             throw new Error(
                 `${app}/ holds ${entries.join(', ')}; expected dist, worker, ${MANIFEST_FILE}`,
             );
         }
-        // listFiles refuses symlinks, special files and forbidden names below each directory.
+        // listFiles refuses a symlinked `dist` or `worker` too (and the walk above already did).
         const assets = assetManifest(join(appDir, 'dist'));
         const bundle = listFiles(join(appDir, BUNDLE_DIR));
         for (const file of bundle) {
@@ -245,13 +266,13 @@ export const checkWranglerConfig = (text, { env, worker }) => {
 
 const previewUrlPattern = worker =>
     new RegExp(
-        `^https://([0-9a-f]{8})-${worker}\\.([a-z0-9]+(?:-[a-z0-9]+)*)\\.workers\\.dev$`,
+        `^https://([0-9a-f]{8})-${worker}\\.(${WORKERS_DEV_SUBDOMAIN})\\.workers\\.dev$`,
         'u',
     );
 
 /**
  * Reads the single `version-upload` entry of Wrangler's NDJSON output file: the version id (a UUID) and the version
- * preview URL `https://<version8>-<worker>.<sub>.workers.dev`, never scraped from the log.
+ * preview URL `https://<version8>-<worker>.olegbalah.workers.dev`, never scraped from the log.
  */
 export const readVersionUpload = (text, { worker }) => {
     const entries = text

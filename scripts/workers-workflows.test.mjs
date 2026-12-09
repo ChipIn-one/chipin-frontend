@@ -23,25 +23,55 @@ const WORKERS_FILES = {
 
 const steps = workflow => Object.values(workflow.jobs).flatMap(job => job.steps ?? []);
 
-/** Every wrangler command line of a workflow (continuation lines joined), with its job id. */
+/**
+ * Every `wrangler` invocation token: the word `wrangler` (not `.wrangler`, `wrangler.jsonc`, `-wrangler`) followed by
+ * whitespace and anything but `--version`. It matches anywhere on a line (review L1): after `then`, `else`, `env A=1`,
+ * a path such as `node_modules/.bin/`, a pipe or a subshell.
+ */
+const WRANGLER_TOKEN = /(?<![\w.-])wrangler\s+(?!--version\b)(?=\S)/gu;
+
+/** The shell lines of a run: block, continuations joined, comment lines and trailing comments dropped. */
+const shellLines = run =>
+    String(run ?? '')
+        .replace(/\s*\\\n\s*/gu, ' ')
+        .split('\n')
+        .map(line => line.trim())
+        .filter(line => line && !line.startsWith('#'))
+        // A trailing comment could hold an `--env`; dropping it only ever makes the check stricter.
+        .map(line => line.replace(/\s#.*$/u, ''));
+
+/** Every wrangler call of a workflow, one per token (a line with two calls yields two segments), with its job id. */
 const wranglerCalls = workflow =>
-    Object.entries(workflow.jobs).flatMap(([jobId, job]) =>
+    Object.entries(workflow.jobs ?? {}).flatMap(([jobId, job]) =>
         (job.steps ?? []).flatMap(step =>
-            String(step.run ?? '')
-                .replace(/\s*\\\n\s*/gu, ' ')
-                .split('\n')
-                .map(line => line.trim())
-                // A command position: line start (after VAR=value prefixes), or after ; & | ( or $(.
-                .filter(line =>
-                    /(?:^(?:[A-Z_]+=\S+\s+)*|[;&|(]\s*)wrangler\s+(?!--version\b)/u.test(line),
-                )
-                .map(line => ({ jobId, line })),
+            shellLines(step.run).flatMap(line => {
+                const starts = [...line.matchAll(WRANGLER_TOKEN)].map(match => match.index);
+                return starts.map((start, index) => ({
+                    jobId,
+                    line: line.slice(start, starts[index + 1] ?? line.length).trim(),
+                    full: line,
+                }));
+            }),
         ),
     );
+
+/** Ways to run wrangler that bypass the line scan or the pinned install (review L1). */
+const forbiddenWrangler = (text, workflow) => [
+    ...[
+        ...text.matchAll(
+            /^.*\b(?:npx|npm\s+exec|pnpm\s+dlx|yarn\s+dlx|bunx)\b.*\bwrangler\b.*$/gmu,
+        ),
+    ].map(([line]) => `npx/exec: ${line.trim()}`),
+    ...Object.values(workflow.jobs ?? {})
+        .flatMap(job => job.steps ?? [])
+        .filter(step => /cloudflare\/wrangler-action/iu.test(String(step.uses ?? '')))
+        .map(step => `action: ${step.uses}`),
+];
 
 describe('every wrangler call names its environment (NS7)', () => {
     test.each(workflowFiles)('%s', name => {
         const workflow = load(name);
+        expect(forbiddenWrangler(read(name), workflow)).toEqual([]);
         for (const { jobId, line } of wranglerCalls(workflow)) {
             const envs = [...line.matchAll(/--env[ =]([^\s)]+)/gu)].map(([, value]) => value);
             expect({ line, envs: envs.length }).toEqual({ line, envs: 1 });
@@ -52,7 +82,7 @@ describe('every wrangler call names its environment (NS7)', () => {
                     name: 'release.yml',
                     jobId: 'upload',
                 });
-                expect(line).toMatch(/\bwrangler versions upload\b/u);
+                expect(line).toMatch(/^wrangler versions upload\b/u);
             } else {
                 expect({ line, env }).toEqual({
                     line,
@@ -60,11 +90,11 @@ describe('every wrangler call names its environment (NS7)', () => {
                 });
             }
             // `wrangler deploy` only bundles (--dry-run); traffic moves only with versions deploy.
-            if (/\bwrangler deploy\b/u.test(line)) expect(line).toContain('--dry-run');
+            if (/^wrangler\s+deploy\b/u.test(line)) expect(line).toContain('--dry-run');
         }
     });
 
-    test('the line scan finds calls behind env prefixes, subshells and continuations', () => {
+    test('the scan finds calls behind env prefixes, keywords, paths, subshells and continuations', () => {
         const synthetic = {
             jobs: {
                 a: {
@@ -72,22 +102,68 @@ describe('every wrangler call names its environment (NS7)', () => {
                         {
                             run: [
                                 '# wrangler deploy in a comment',
-                                'echo "::error::wrangler --dry-run failed"',
                                 'wrangler --version',
+                                'node_modules/.bin/wrangler --version',
+                                'node x.mjs config wrangler.jsonc preview w',
+                                "find . -name .wrangler -o -iname 'wrangler*.json*'",
                                 'OUT=x wrangler versions upload w.js \\',
                                 '  --env preview --no-bundle',
                                 '(cd apps/app && wrangler deploy --dry-run --outdir o)',
                                 'x="$(wrangler versions list --json)"',
+                                'if [[ -n "$v" ]]; then wrangler versions deploy v@100; fi',
+                                'else wrangler versions deploy v@100',
+                                'env A=1 wrangler versions upload w.js',
+                                'node_modules/.bin/wrangler deployments status',
+                                'wrangler versions view v --env dev && wrangler versions deploy v@100',
+                                'echo "::error::wrangler deploy failed"',
+                                'wrangler versions deploy v@100 # --env dev',
                             ].join('\n'),
                         },
                     ],
                 },
             },
         };
-        expect(wranglerCalls(synthetic).map(({ line }) => line)).toEqual([
-            'OUT=x wrangler versions upload w.js --env preview --no-bundle',
-            '(cd apps/app && wrangler deploy --dry-run --outdir o)',
-            'x="$(wrangler versions list --json)"',
+        const calls = wranglerCalls(synthetic).map(({ line }) => line);
+        expect(calls).toEqual([
+            'wrangler versions upload w.js --env preview --no-bundle',
+            'wrangler deploy --dry-run --outdir o)',
+            'wrangler versions list --json)"',
+            'wrangler versions deploy v@100; fi',
+            'wrangler versions deploy v@100',
+            'wrangler versions upload w.js',
+            'wrangler deployments status',
+            'wrangler versions view v --env dev &&',
+            'wrangler versions deploy v@100',
+            'wrangler deploy failed"',
+            'wrangler versions deploy v@100',
+        ]);
+        // Every call without exactly one --env is caught (the dry-run and the view are the only good ones).
+        const missing = calls.filter(line => [...line.matchAll(/--env[ =]/gu)].length !== 1);
+        expect(missing.length).toBe(calls.length - 2);
+    });
+
+    test('npx, npm exec and the wrangler action are refused', () => {
+        const text = [
+            'run: npx wrangler versions deploy v@100 --env preview',
+            'run: npm exec -- wrangler deploy',
+            'run: npx --yes wrangler@4 deploy',
+            'run: node_modules/.bin/wrangler --version',
+        ].join('\n');
+        const workflow = {
+            jobs: {
+                a: {
+                    steps: [
+                        { uses: 'cloudflare/wrangler-action@v3', with: { command: 'deploy' } },
+                        { uses: 'actions/checkout@v4' },
+                    ],
+                },
+            },
+        };
+        expect(forbiddenWrangler(text, workflow)).toEqual([
+            'npx/exec: run: npx wrangler versions deploy v@100 --env preview',
+            'npx/exec: run: npm exec -- wrangler deploy',
+            'npx/exec: run: npx --yes wrangler@4 deploy',
+            'action: cloudflare/wrangler-action@v3',
         ]);
     });
 
@@ -95,6 +171,28 @@ describe('every wrangler call names its environment (NS7)', () => {
         expect(wranglerCalls(build).length).toBeGreaterThanOrEqual(2);
         expect(wranglerCalls(deploy).length).toBeGreaterThanOrEqual(8);
         expect(wranglerCalls(pin).length).toBeGreaterThanOrEqual(2);
+    });
+
+    test('every wrangler call in an app directory has a dist directory first', () => {
+        for (const workflow of [deploy, pin]) {
+            for (const step of steps(workflow).filter(s =>
+                /^apps\//u.test(s['working-directory'] ?? ''),
+            )) {
+                const run = String(step.run ?? '');
+                const first = run.search(WRANGLER_TOKEN);
+                if (first === -1) continue;
+                const dist = ['mkdir -p dist', 'cp -R "$ARTIFACT/dist" dist']
+                    .map(marker => run.indexOf(marker))
+                    .filter(index => index !== -1);
+                expect({
+                    step: step.name,
+                    dist: dist.length > 0 && Math.min(...dist) < first,
+                }).toEqual({
+                    step: step.name,
+                    dist: true,
+                });
+            }
+        }
     });
 
     test('no script spawns wrangler outside a workflow line', () => {
@@ -109,6 +207,43 @@ describe('every wrangler call names its environment (NS7)', () => {
             });
         }
     });
+});
+
+describe('the pinned wrangler (review L5)', () => {
+    const manifest = JSON.parse(readFileSync('tools/wrangler/package.json', 'utf8'));
+    const lock = JSON.parse(readFileSync('tools/wrangler/package-lock.json', 'utf8'));
+
+    test('tools/wrangler pins one exact wrangler and its lockfile resolves it', () => {
+        expect(manifest.private).toBe(true);
+        expect(manifest.dependencies).toEqual({
+            wrangler: expect.stringMatching(/^\d+\.\d+\.\d+$/u),
+        });
+        expect(lock.packages[''].dependencies).toEqual(manifest.dependencies);
+        expect(lock.packages['node_modules/wrangler'].version).toBe(manifest.dependencies.wrangler);
+        for (const [path, entry] of Object.entries(lock.packages)) {
+            if (!path) continue;
+            expect({ path, integrity: /^sha512-/u.test(String(entry.integrity)) }).toEqual({
+                path,
+                integrity: true,
+            });
+        }
+    });
+
+    test.each(Object.keys(WORKERS_FILES))(
+        '%s installs wrangler only with npm ci --ignore-scripts',
+        name => {
+            const text = read(name);
+            expect(text).not.toMatch(/npm\s+(?:install|i)\b[^\n]*wrangler/u);
+            const installs = steps(WORKERS_FILES[name]).filter(
+                step => step.name === 'Install wrangler',
+            );
+            expect(installs.length).toBeGreaterThan(0);
+            for (const step of installs) {
+                expect(step['working-directory']).toBe('tools/wrangler');
+                expect(step.run).toContain('npm ci --ignore-scripts --no-audit --no-fund');
+            }
+        },
+    );
 });
 
 describe('cache rule and runners (D6, §4)', () => {
@@ -136,9 +271,9 @@ describe('cache rule and runners (D6, §4)', () => {
         }
     });
 
-    test('only a pull request build may use the self-hosted runner variable', () => {
+    test('only a same-repository pull request build may use the self-hosted runner variable', () => {
         expect(build.jobs.build['runs-on']).toBe(
-            `\${{ github.event_name == 'pull_request' && fromJSON(vars.CHIPIN_PREVIEW_RUNS_ON || '"ubuntu-24.04"') || 'ubuntu-24.04' }}`,
+            `\${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && fromJSON(vars.CHIPIN_PREVIEW_RUNS_ON || '"ubuntu-24.04"') || 'ubuntu-24.04' }}`,
         );
         expect(build.jobs.scope['runs-on']).toBe('ubuntu-24.04');
         for (const workflow of [deploy, pin]) {
@@ -147,10 +282,19 @@ describe('cache rule and runners (D6, §4)', () => {
         }
     });
 
-    test('a fork pull request is not built', () => {
+    test('a fork pull request is not built, and its code is not checked out by the scope job', () => {
         expect(build.jobs.build.if).toContain(
             'github.event.pull_request.head.repo.full_name == github.repository',
         );
+        const scope = build.jobs.scope.steps;
+        expect(scope[0].run).toContain('fork=true');
+        for (const step of scope.filter(s =>
+            /^actions\/(?:checkout|setup-node)@/u.test(String(s.uses)),
+        )) {
+            expect(step.if).toContain("steps.event.outputs.fork == 'false'");
+        }
+        const decide = scope.find(step => step.name === 'Decide the scope').run;
+        expect(decide.indexOf('scope=none')).toBeLessThan(decide.indexOf('deploy-scope.mjs'));
     });
 
     test('the build holds no secret and no token beyond contents: read', () => {
@@ -274,7 +418,7 @@ describe('workers-preview-deploy.yml (token)', () => {
                 const paths = step.with['sparse-checkout'].trim().split('\n');
                 for (const path of paths) {
                     expect(path).toMatch(
-                        /^(?:apps\/(?:app|site)\/wrangler\.jsonc|scripts\/[a-z-]+\.mjs)$/u,
+                        /^(?:apps\/(?:app|site)\/wrangler\.jsonc|scripts\/[a-z-]+\.mjs|tools\/wrangler\/package(?:-lock)?\.json)$/u,
                     );
                 }
                 // Every module a listed script imports is listed too.
@@ -329,6 +473,24 @@ describe('workers-preview-deploy.yml (token)', () => {
         ).toBe(true);
     });
 
+    test('every Deployment records its build kind as the payload source (review L8)', () => {
+        const records = deploy.jobs.upload.steps.filter(step =>
+            String(step.run).includes('workers-preview-deploy.mjs deployment'),
+        );
+        expect(records.length).toBe(2);
+        for (const step of records) {
+            expect(step.env.SOURCE).toBe('${{ steps.event.outputs.kind }}');
+        }
+    });
+
+    test('the alias fallback may read Deployments', () => {
+        expect(deploy.jobs['traffic-preview'].permissions).toEqual({
+            contents: 'read',
+            actions: 'read',
+            deployments: 'read',
+        });
+    });
+
     test('the artifact is checked before wrangler sees it', () => {
         const names = deploy.jobs.upload.steps.map(step => step.name);
         expect(names.indexOf('Check the preview artifact')).toBeLessThan(
@@ -364,6 +526,7 @@ describe('workers-preview-pin.yml', () => {
             'Verify the version on Cloudflare',
             'Check the release QA pin',
             'Pin the version',
+            'Log the forced replace in the QA Issue',
             'Record the pin',
         ].map(name => names.indexOf(name));
         expect(order.every(index => index >= 0)).toBe(true);

@@ -1,4 +1,13 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+    cpSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    renameSync,
+    rmSync,
+    symlinkSync,
+    writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -13,6 +22,7 @@ import {
     parseMeta,
     readVersionUpload,
     serializeManifest,
+    WORKERS_DEV_SUBDOMAIN,
     writeAssetManifest,
 } from './workers-artifact.mjs';
 
@@ -123,6 +133,58 @@ describe('checkArtifact (the allowlist)', () => {
         ],
         ['a symlink in dist', root => symlinkSync('/etc/passwd', join(root, 'app/dist/link'))],
         ['a symlinked bundle', root => symlinkSync('/tmp', join(root, 'site/worker/x.js'))],
+        // Review M1: the directories themselves, with a manifest that matches what they point to.
+        [
+            'a symlinked dist directory',
+            root => {
+                const real = mkdtempSync(join(tmpdir(), 'workers-real-dist-'));
+                cpSync(join(root, 'app/dist'), real, { recursive: true });
+                rmSync(join(root, 'app/dist'), { recursive: true });
+                symlinkSync(real, join(root, 'app/dist'));
+            },
+        ],
+        [
+            'a symlinked worker directory',
+            root => {
+                const real = mkdtempSync(join(tmpdir(), 'workers-real-worker-'));
+                cpSync(join(root, 'site/worker'), real, { recursive: true });
+                rmSync(join(root, 'site/worker'), { recursive: true });
+                symlinkSync(real, join(root, 'site/worker'));
+            },
+        ],
+        [
+            'a symlinked app directory',
+            root => {
+                const real = join(mkdtempSync(join(tmpdir(), 'workers-real-app-')), 'app');
+                renameSync(join(root, 'app'), real);
+                symlinkSync(real, join(root, 'app'));
+            },
+        ],
+        // Carried from the PR 1 review: no source map anywhere.
+        ['a source map in the bundle', root => write(root, 'app/worker/worker.js.map', '{}')],
+        [
+            'a source map in dist (manifest updated)',
+            root => {
+                write(root, 'site/dist/assets/index.js.map', '{}');
+                writeAssetManifest(join(root, 'site/dist'), join(root, 'site/asset-manifest.json'));
+            },
+        ],
+        // Review L9: names are printable ASCII only.
+        [
+            'a name with a newline (manifest updated)',
+            root => {
+                write(root, 'app/dist/a\n::warning::x.txt');
+                writeFileSync(
+                    join(root, 'app/asset-manifest.json'),
+                    serializeManifest({
+                        ...JSON.parse(readFileSync(join(root, 'app/asset-manifest.json'), 'utf8')),
+                        'a\n::warning::x.txt': '0'.repeat(64),
+                    }),
+                );
+            },
+        ],
+        ['a name with a control character', root => write(root, 'site/dist/a\u0007.txt')],
+        ['a name outside ASCII', root => write(root, 'site/dist/caf\u00e9.txt')],
     ])('refuses %s', (_, mutate) => {
         const root = artifact();
         mutate(root);
@@ -135,6 +197,28 @@ describe('checkArtifact (the allowlist)', () => {
         expect(() => checkArtifact(noMain, { withMeta: true })).toThrow(/no worker\.js/u);
         const noMeta = artifact({ meta: false });
         expect(() => checkArtifact(noMeta, { withMeta: true })).toThrow(/meta\.json/u);
+    });
+
+    test('names the reason for a symlinked dist, a source map and a control character', () => {
+        const linked = artifact();
+        const real = mkdtempSync(join(tmpdir(), 'workers-real-dist-'));
+        cpSync(join(linked, 'app/dist'), real, { recursive: true });
+        rmSync(join(linked, 'app/dist'), { recursive: true });
+        symlinkSync(real, join(linked, 'app/dist'));
+        expect(() => checkArtifact(linked, { withMeta: true })).toThrow(/Symlink app\/dist/u);
+        const map = artifact();
+        write(map, 'app/worker/worker.js.map', '{}');
+        expect(() => checkArtifact(map, { withMeta: true })).toThrow(/Source map/u);
+        const control = artifact();
+        write(control, 'app/dist/x\ry');
+        expect(() => checkArtifact(control, { withMeta: true })).toThrow(/printable ASCII/u);
+    });
+
+    test('accepts a dot file such as .assetsignore in dist', () => {
+        const root = artifact({ apps: ['app'] });
+        write(root, 'app/dist/.assetsignore', '*.map\n.assetsignore\n');
+        writeAssetManifest(join(root, 'app/dist'), join(root, 'app/asset-manifest.json'));
+        expect(checkArtifact(root, { withMeta: true }).apps).toEqual(['app']);
     });
 });
 
@@ -182,6 +266,11 @@ describe('wrangler.jsonc of the trusted ref', () => {
     });
 });
 
+test('the workers.dev subdomain is the account one', () => {
+    // Must equal WORKERS_DEV_SUBDOMAIN of apps/app/cloudflare/hostClass.ts once PR 1 (#1277) is on master.
+    expect(WORKERS_DEV_SUBDOMAIN).toBe('olegbalah');
+});
+
 describe("Wrangler's output file", () => {
     const line = entry => JSON.stringify(entry);
     const upload = (overrides = {}) =>
@@ -193,7 +282,7 @@ describe("Wrangler's output file", () => {
                 worker_name: 'chipin-app-preview',
                 worker_tag: 'tag',
                 version_id: VERSION,
-                preview_url: 'https://1234abcd-chipin-app-preview.sub-domain.workers.dev',
+                preview_url: 'https://1234abcd-chipin-app-preview.olegbalah.workers.dev',
                 ...overrides,
             }),
         ].join('\n');
@@ -201,8 +290,8 @@ describe("Wrangler's output file", () => {
     test('reads the version id and preview URL', () => {
         expect(readVersionUpload(upload(), { worker: 'chipin-app-preview' })).toEqual({
             versionId: VERSION,
-            previewUrl: 'https://1234abcd-chipin-app-preview.sub-domain.workers.dev',
-            subdomain: 'sub-domain',
+            previewUrl: 'https://1234abcd-chipin-app-preview.olegbalah.workers.dev',
+            subdomain: 'olegbalah',
             aliasUrl: null,
         });
     });
@@ -212,15 +301,19 @@ describe("Wrangler's output file", () => {
         ['a malformed version id', { version_id: 'nope' }],
         [
             'a URL of another version',
-            { preview_url: 'https://ffffffff-chipin-app-preview.s.workers.dev' },
+            { preview_url: 'https://ffffffff-chipin-app-preview.olegbalah.workers.dev' },
         ],
         [
             'a URL with an extra label',
-            { preview_url: 'https://1234abcd-chipin-app-preview.a.b.workers.dev' },
+            { preview_url: 'https://1234abcd-chipin-app-preview.a.olegbalah.workers.dev' },
+        ],
+        [
+            'a URL on another workers.dev subdomain',
+            { preview_url: 'https://1234abcd-chipin-app-preview.s.workers.dev' },
         ],
         [
             'a URL on another host',
-            { preview_url: 'https://1234abcd-chipin-app-preview.s.workers.dev.evil' },
+            { preview_url: 'https://1234abcd-chipin-app-preview.olegbalah.workers.dev.evil' },
         ],
     ])('refuses %s', (_, overrides) => {
         expect(() =>

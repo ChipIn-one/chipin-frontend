@@ -79,7 +79,8 @@ describe('findPreviewVersion', () => {
     });
     const ok = {
         state: 'success',
-        environment_url: 'https://1234abcd-chipin-app-preview.sub.workers.dev',
+        // `olegbalah` must equal WORKERS_DEV_SUBDOMAIN of apps/app/cloudflare/hostClass.ts once PR 1 is on master.
+        environment_url: 'https://1234abcd-chipin-app-preview.olegbalah.workers.dev',
     };
 
     test('takes the newest successful Deployment with the exact URL and payload shape', async () => {
@@ -95,11 +96,46 @@ describe('findPreviewVersion', () => {
         expect(await findPreviewVersion({ github, repository: REPO, sha: SHA })).toBe(VERSION);
     });
 
+    test('prefers a master or dispatched build over a newer pull request build of the SHA', async () => {
+        const OTHER_VERSION = 'abcdef12-0000-4000-8000-000000000002';
+        const github = fakeGitHub({
+            [list]: [
+                deployment(1, {
+                    payload: {
+                        worker: 'chipin-app-preview',
+                        version_id: VERSION,
+                        source: 'master',
+                    },
+                }),
+                deployment(2, {
+                    payload: {
+                        worker: 'chipin-app-preview',
+                        version_id: OTHER_VERSION,
+                        source: 'pr',
+                    },
+                }),
+            ],
+            ...status(1, ok),
+            ...status(2, {
+                ...ok,
+                environment_url: 'https://abcdef12-chipin-app-preview.olegbalah.workers.dev',
+            }),
+        });
+        expect(await findPreviewVersion({ github, repository: REPO, sha: SHA })).toBe(VERSION);
+        expect(github.calls.map(call => call.path)).not.toContain(
+            `/repos/${REPO}/deployments/2/statuses?per_page=1`,
+        );
+    });
+
     test.each([
         ['an app.chipin.one URL', { state: 'success', environment_url: 'https://app.chipin.one' }],
         [
             'a URL of another version',
-            { ...ok, environment_url: 'https://ffffffff-chipin-app-preview.sub.workers.dev' },
+            { ...ok, environment_url: 'https://ffffffff-chipin-app-preview.olegbalah.workers.dev' },
+        ],
+        [
+            'another workers.dev subdomain',
+            { ...ok, environment_url: 'https://1234abcd-chipin-app-preview.sub.workers.dev' },
         ],
         [
             'an extra label',

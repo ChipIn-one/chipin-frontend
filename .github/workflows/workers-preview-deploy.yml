@@ -8,14 +8,18 @@ name: Workers preview deploy
 # - Every value that names the build comes from the event, through env:, validated by
 #   scripts/workers-preview-deploy.mjs (SHA = head_sha, PR = the single PR of that head in this repository; the
 #   maintainer dispatch reads pr and sha from display_title). meta.json of the artifact is only a cross-check.
-# - Fork pull requests and Dependabot runs get no upload (a notice); a maintainer dispatch of workers-preview.yml is
-#   their only path. master → chipin-app-dev / chipin-site-dev only for a same-repository push to master.
+# - Fork pull requests, Dependabot runs, branches and PRs, a PR whose head moved on since the build and a run of
+#   another workflow file get no upload (a notice); a maintainer dispatch of workers-preview.yml is the only path for
+#   forks and Dependabot. master → chipin-app-dev / chipin-site-dev only for a same-repository push to master whose
+#   SHA is on master (compare API).
 # - The artifact (from the secret-free build) is checked against the allowlist of scripts/workers-artifact.mjs
 #   before anything reaches wrangler; wrangler.jsonc comes from master's sparse checkout and is refused with a
 #   `build` key. The bundle is uploaded with --no-bundle: no build step and no pull request code runs here.
-# - The upload and its Deployment run outside any concurrency group (every commit gets its version and its
-#   Deployment); only the traffic steps (alias move, -dev deploy) run in a group per target, and skip when what is
-#   live there already descends from this SHA.
+# - The upload and its Deployment (payload source pr, master or dispatch) run outside any concurrency group (every
+#   built commit gets its version and its Deployment); only the traffic steps (alias move, -dev deploy) run in a
+#   group per target, and skip when what is live there already descends from this SHA.
+# - wrangler comes from the committed lockfile tools/wrangler/package-lock.json (`npm ci --ignore-scripts`), so its
+#   whole dependency tree is pinned next to the token.
 on:
   workflow_run:
     workflows:
@@ -24,9 +28,6 @@ on:
       - completed
 
 permissions: {}
-
-env:
-  WRANGLER_VERSION: 4.165.0
 
 jobs:
   upload:
@@ -52,7 +53,7 @@ jobs:
       app_dev_version: ${{ steps.app_dev.outputs.version_id }}
       site_dev_version: ${{ steps.site_dev.outputs.version_id }}
     steps:
-      # master's own scripts and config only; no install.
+      # master's own scripts and config only; the only install is the locked wrangler.
       - name: Checkout master's scripts and config
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -62,6 +63,8 @@ jobs:
             scripts/workers-artifact.mjs
             scripts/workers-preview-deploy.mjs
             scripts/deployment-environments.mjs
+            tools/wrangler/package.json
+            tools/wrangler/package-lock.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Setup Node
@@ -145,14 +148,16 @@ jobs:
           SCOPE: app+site
           ARTIFACT: ${{ runner.temp }}/development
         run: node scripts/workers-artifact.mjs check "$ARTIFACT" development
-      # Exact version from the npm registry, no install scripts.
+      # The locked tree of master's tools/wrangler, no install scripts.
       - name: Install wrangler
         if: steps.check.outcome == 'success'
+        working-directory: tools/wrangler
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global --no-audit --no-fund --ignore-scripts "wrangler@${WRANGLER_VERSION}"
-          wrangler --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
 
       - name: Upload the app preview
         id: app_preview
@@ -187,6 +192,7 @@ jobs:
           PREVIEW_URL: ${{ steps.app_preview.outputs.preview_url }}
           ALIAS_URL: ${{ steps.app_preview.outputs.alias_url }}
           STATE: ${{ steps.app_preview.outcome }}
+          SOURCE: ${{ steps.event.outputs.kind }}
           LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/workers-preview-deploy.mjs deployment
 
@@ -223,6 +229,7 @@ jobs:
           PREVIEW_URL: ${{ steps.site_preview.outputs.preview_url }}
           ALIAS_URL: ${{ steps.site_preview.outputs.alias_url }}
           STATE: ${{ steps.site_preview.outcome }}
+          SOURCE: ${{ steps.event.outputs.kind }}
           LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/workers-preview-deploy.mjs deployment
 
@@ -270,7 +277,8 @@ jobs:
 
   # The alias move (pr-<n> or master) on the preview Workers: a second upload of the same bundle with
   # --preview-alias (assets are deduplicated by hash). One group per alias, never cancelled in progress; a cancelled
-  # pending move is replaced by the newer one.
+  # pending move is replaced by the newer one. What is live on the alias: the newest version marked for it in
+  # `versions list` (a bounded window), else the newest other upload for it from our Deployments (review L3).
   traffic-preview:
     name: traffic (preview alias)
     needs: upload
@@ -283,6 +291,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      deployments: read
     steps:
       - name: Checkout master's scripts and config
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -293,6 +302,8 @@ jobs:
             scripts/workers-artifact.mjs
             scripts/workers-preview-deploy.mjs
             scripts/deployment-environments.mjs
+            tools/wrangler/package.json
+            tools/wrangler/package-lock.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Setup Node
@@ -314,11 +325,13 @@ jobs:
           ARTIFACT: ${{ runner.temp }}/preview
         run: node scripts/workers-artifact.mjs check "$ARTIFACT" preview
       - name: Install wrangler
+        working-directory: tools/wrangler
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global --no-audit --no-fund --ignore-scripts "wrangler@${WRANGLER_VERSION}"
-          wrangler --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
       - name: Move the app alias
         if: needs.upload.outputs.app == 'true'
         working-directory: apps/app
@@ -337,6 +350,7 @@ jobs:
         run: |
           set -euo pipefail
           node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
+          mkdir -p dist
           wrangler versions list --env preview --json > "$RUNNER_TEMP/app-versions.json"
           live="$(node ../../scripts/workers-preview-deploy.mjs alias-sha "$RUNNER_TEMP/app-versions.json" "$ALIAS" | sed -n 's/^live_sha=//p')"
           skip="$(LIVE_SHA="$live" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
@@ -364,6 +378,7 @@ jobs:
         run: |
           set -euo pipefail
           node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
+          mkdir -p dist
           wrangler versions list --env preview --json > "$RUNNER_TEMP/site-versions.json"
           live="$(node ../../scripts/workers-preview-deploy.mjs alias-sha "$RUNNER_TEMP/site-versions.json" "$ALIAS" | sed -n 's/^live_sha=//p')"
           skip="$(LIVE_SHA="$live" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
@@ -397,6 +412,8 @@ jobs:
             scripts/workers-artifact.mjs
             scripts/workers-preview-deploy.mjs
             scripts/deployment-environments.mjs
+            tools/wrangler/package.json
+            tools/wrangler/package-lock.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Setup Node
@@ -405,11 +422,13 @@ jobs:
           node-version: 24.21.0
           package-manager-cache: false
       - name: Install wrangler
+        working-directory: tools/wrangler
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global --no-audit --no-fund --ignore-scripts "wrangler@${WRANGLER_VERSION}"
-          wrangler --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
       - name: Deploy chipin-app-dev
         working-directory: apps/app
         env:

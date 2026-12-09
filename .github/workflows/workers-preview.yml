@@ -9,10 +9,13 @@ name: Workers preview
 # .github/workflows/workers-preview-deploy.yml, runs on `workflow_run` of this workflow from master, holds the
 # Cloudflare token and uploads the bundle with --no-bundle; it takes every value from the event, never from here.
 #
-# Runners (D6): a pull request build may run on the self-hosted runner when the repository variable
-# CHIPIN_PREVIEW_RUNS_ON names it; the master build (it feeds app-dev) and the maintainer dispatch run only on
-# GitHub-hosted runners. No job restores or saves a cache (package-manager-cache: false, no actions/cache): the cache
-# of a master or dispatched run is master's cache scope (§4 cache rule).
+# Runners (D6): a same-repository pull request build may run on the self-hosted runner when the repository variable
+# CHIPIN_PREVIEW_RUNS_ON names it; the master build (it feeds app-dev), the maintainer dispatch and anything from a
+# fork run only on GitHub-hosted runners. A pull_request run uses the PR's own copy of this file, so a fork can change
+# these rules: set CHIPIN_PREVIEW_RUNS_ON only once the repository is private with approval required for outside
+# collaborators (DEPLOYMENT.md "Workers previews", Runners). No job restores or saves a cache
+# (package-manager-cache: false, no actions/cache): the cache of a master or dispatched run is master's cache scope
+# (§4 cache rule).
 #
 # Maintainer dispatch (the only preview path for a fork or Dependabot pull request): after reading its diff, the
 # owner runs this workflow on master with the PR number and its full head SHA. The run name carries both to part 2.
@@ -49,11 +52,10 @@ permissions: {}
 
 concurrency:
   group: workers-preview-build-${{ github.event.pull_request.number || github.run_id }}
-  # A newer push to a pull request replaces its build; master pushes and dispatches are never cancelled.
+  # A newer push to a pull request replaces its build; master pushes and dispatches are never cancelled. Declared
+  # deviation from spec §5.1 (DEPLOYMENT.md "Workers previews"): a superseded PR commit gets no version and no
+  # Deployment.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-env:
-  WRANGLER_VERSION: 4.165.0
 
 jobs:
   scope:
@@ -73,6 +75,8 @@ jobs:
         id: event
         env:
           EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           GIT_REF: ${{ github.ref }}
           PUSH_SHA: ${{ github.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -103,15 +107,19 @@ jobs:
             echo "::error::The PR number is malformed"; exit 1
           fi
           if [[ "$EVENT_NAME" == "push" ]]; then ref="$sha"; else ref="refs/pull/${pr}/head"; fi
+          # A fork pull request is never built here (no upload for it), so its code is not even checked out.
+          fork=false
+          if [[ "$EVENT_NAME" == "pull_request" && "$PR_HEAD_REPOSITORY" != "$REPOSITORY" ]]; then fork=true; fi
           {
             echo "sha=$sha"
             echo "pr=$pr"
             echo "ref=$ref"
+            echo "fork=$fork"
           } >> "$GITHUB_OUTPUT"
       # Full history (no blob filter: a private repository cannot fetch blobs lazily without credentials), so the
       # merge base and the Dependabot lockfiles are local.
       - name: Checkout the pull request head
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.event.outputs.fork == 'false'
         timeout-minutes: 5
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -119,7 +127,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Setup Node
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.event.outputs.fork == 'false'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24.21.0
@@ -128,13 +136,17 @@ jobs:
         id: scope
         env:
           EVENT_NAME: ${{ github.event_name }}
+          FORK: ${{ steps.event.outputs.fork }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ steps.event.outputs.sha }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+          if [[ "$FORK" == "true" ]]; then
+            echo "::notice::A fork pull request is not built; the owner dispatches this workflow for it"
+            { echo "app=false"; echo "site=false"; echo "scope=none"; } >> "$GITHUB_OUTPUT"
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
             node scripts/deploy-scope.mjs
           else
             echo "deploy-scope: $EVENT_NAME builds both"
@@ -147,9 +159,9 @@ jobs:
     # A fork pull request gets no upload, so its code is not built here (and never on the self-hosted runner); the
     # maintainer dispatch builds it on a GitHub-hosted runner.
     if: needs.scope.outputs.scope != 'none' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    # D6: only a pull request build may use the self-hosted runner (repository variable CHIPIN_PREVIEW_RUNS_ON, a
-    # JSON runs-on value); master and dispatched builds are always GitHub-hosted.
-    runs-on: ${{ github.event_name == 'pull_request' && fromJSON(vars.CHIPIN_PREVIEW_RUNS_ON || '"ubuntu-24.04"') || 'ubuntu-24.04' }}
+    # D6: only a same-repository pull request build may use the self-hosted runner (repository variable
+    # CHIPIN_PREVIEW_RUNS_ON, a JSON runs-on value); master, dispatched and fork builds are always GitHub-hosted.
+    runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && fromJSON(vars.CHIPIN_PREVIEW_RUNS_ON || '"ubuntu-24.04"') || 'ubuntu-24.04' }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -181,13 +193,16 @@ jobs:
       - name: Install dependencies
         timeout-minutes: 10
         run: npm ci
-      # Used here only to bundle (--dry-run, no token, no network deploy).
+      # Used here only to bundle (--dry-run, no token, no network deploy). The pinned wrangler and its whole tree
+      # come from the committed lockfile, without install scripts.
       - name: Install wrangler
+        working-directory: tools/wrangler
         shell: bash
         run: |
           set -euo pipefail
-          npm install --global --no-audit --no-fund --ignore-scripts "wrangler@${WRANGLER_VERSION}"
-          wrangler --version
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
       # Per target: build each app in scope, bundle its Worker with the commit's own config, and stage
       # <stage>/<app>/{dist,worker,asset-manifest.json}. The bundle step proves on every run that
       # --dry-run --outdir writes no wrangler*.json (the token job's artifact check refuses one anyway).
@@ -230,7 +245,7 @@ jobs:
               ls -la "$out/$app/worker"
               configs="$(find "$out/$app/worker" \( -iname 'wrangler*.json*' -o -iname 'wrangler*.toml' -o -name .wrangler \) -print)"
               if [[ -n "$configs" ]]; then
-                echo "::error::wrangler --dry-run --outdir wrote a config into the bundle: $configs"
+                echo "::error::The dry-run bundle step wrote a config into the bundle: $configs"
                 exit 1
               fi
               cp -R "apps/$app/dist" "$out/$app/dist"

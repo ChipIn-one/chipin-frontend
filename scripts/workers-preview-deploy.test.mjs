@@ -2,9 +2,11 @@ import { describe, expect, test, vi } from 'vitest';
 
 import {
     activeVersion,
+    aliasDeploymentSha,
     aliasMessage,
     aliasSha,
     createGitHub,
+    isOnMaster,
     liveIsDescendant,
     lookupPullRequest,
     resolveEvent,
@@ -58,34 +60,75 @@ const eventPull = (number, sha = SHA) => ({
 const apiPull = (number, overrides = {}) => ({
     number,
     state: 'open',
+    user: { login: 'syllik' },
     head: { sha: SHA, repo: { full_name: REPO } },
     base: { repo: { full_name: REPO } },
     ...overrides,
 });
 
+/** The `GET /pulls/<n>` route of the PR author and head check. */
+const pullRoute = (number, overrides = {}) => ({
+    [`GET /repos/${REPO}/pulls/${number}`]: apiPull(number, overrides),
+});
+const commitPulls = `GET /repos/${REPO}/commits/${SHA}/pulls?per_page=100`;
+
 describe('resolveEvent', () => {
     test('a same-repository pull request takes SHA and PR from the event', async () => {
-        const github = fakeGitHub();
+        const github = fakeGitHub(pullRoute(12));
         const result = await resolveEvent({
             env: baseEnv({ PULL_REQUESTS: JSON.stringify([eventPull(12)]) }),
             github,
         });
         expect(result).toEqual({ kind: 'pr', sha: SHA, pr: '12' });
-        expect(github.calls).toEqual([]);
+        // Only the author and head check of that PR.
+        expect(github.calls.map(call => call.path)).toEqual([`/repos/${REPO}/pulls/12`]);
     });
 
     test('without event pull requests it looks the single open PR up by SHA', async () => {
         const github = fakeGitHub({
-            [`GET /repos/${REPO}/commits/${SHA}/pulls?per_page=100`]: [
+            [commitPulls]: [
                 apiPull(5),
                 apiPull(6, { state: 'closed' }),
                 apiPull(7, { head: { sha: SHA, repo: { full_name: 'fork/x' } } }),
             ],
+            ...pullRoute(5),
         });
         expect(await resolveEvent({ env: baseEnv(), github })).toMatchObject({ pr: '5' });
     });
 
-    test('refuses more than one open PR with that head (event or API) and none', async () => {
+    test('a PR whose head moved on, or that closed, is skipped with a notice (review L2)', async () => {
+        const moved = fakeGitHub({
+            [commitPulls]: [apiPull(5, { head: { sha: OTHER, repo: { full_name: REPO } } })],
+        });
+        expect(await resolveEvent({ env: baseEnv(), github: moved })).toEqual({
+            kind: 'skip',
+            reason: expect.stringMatching(/#5 moved on/u),
+        });
+        // The event names the PR with this head, but the API shows it moved since.
+        const movedSince = fakeGitHub(
+            pullRoute(12, { head: { sha: OTHER, repo: { full_name: REPO } } }),
+        );
+        expect(
+            await resolveEvent({
+                env: baseEnv({ PULL_REQUESTS: JSON.stringify([eventPull(12)]) }),
+                github: movedSince,
+            }),
+        ).toMatchObject({ kind: 'skip', reason: expect.stringMatching(/moved on/u) });
+        const closed = fakeGitHub(pullRoute(12, { state: 'closed' }));
+        expect(
+            await resolveEvent({
+                env: baseEnv({ PULL_REQUESTS: JSON.stringify([eventPull(12)]) }),
+                github: closed,
+            }),
+        ).toMatchObject({ kind: 'skip' });
+        const none = fakeGitHub({ [commitPulls]: [] });
+        expect(await resolveEvent({ env: baseEnv(), github: none })).toMatchObject({
+            kind: 'skip',
+            reason: expect.stringMatching(/no open pull request/u),
+        });
+    });
+
+    test('refuses more than one open PR with that head (event or API)', async () => {
         await expect(
             resolveEvent({
                 env: baseEnv({ PULL_REQUESTS: JSON.stringify([eventPull(1), eventPull(2)]) }),
@@ -98,8 +141,6 @@ describe('resolveEvent', () => {
         await expect(resolveEvent({ env: baseEnv(), github: two })).rejects.toThrow(
             /More than one open/u,
         );
-        const none = fakeGitHub({ [`GET /repos/${REPO}/commits/${SHA}/pulls?per_page=100`]: [] });
-        await expect(resolveEvent({ env: baseEnv(), github: none })).rejects.toThrow(/No open/u);
     });
 
     test('an event pull request of another head or repository does not count', async () => {
@@ -118,7 +159,7 @@ describe('resolveEvent', () => {
                     },
                 ],
             }),
-        ).resolves.toBe('9');
+        ).resolves.toEqual({ pr: '9' });
     });
 
     test('a fork pull request and a Dependabot run are skipped with a reason', async () => {
@@ -142,29 +183,58 @@ describe('resolveEvent', () => {
         ).toMatchObject({ kind: 'skip' });
     });
 
-    test('a failed build and another workflow file are refused', async () => {
+    test('a Dependabot branch pushed by a person and a Dependabot-authored PR are skipped (review L6)', async () => {
+        expect(
+            await resolveEvent({
+                env: baseEnv({
+                    HEAD_BRANCH: 'dependabot/npm_and_yarn/vite-8.0.1',
+                    PULL_REQUESTS: JSON.stringify([eventPull(12)]),
+                }),
+                github: fakeGitHub(),
+            }),
+        ).toMatchObject({ kind: 'skip', reason: expect.stringMatching(/Dependabot/u) });
+        expect(
+            await resolveEvent({
+                env: baseEnv({ PULL_REQUESTS: JSON.stringify([eventPull(12)]) }),
+                github: fakeGitHub(pullRoute(12, { user: { login: 'dependabot[bot]' } })),
+            }),
+        ).toMatchObject({ kind: 'skip', reason: expect.stringMatching(/Dependabot/u) });
+    });
+
+    test('a failed build and another workflow file are skipped, a malformed SHA refused', async () => {
         expect(
             await resolveEvent({ env: baseEnv({ CONCLUSION: 'failure' }), github: fakeGitHub() }),
         ).toMatchObject({ kind: 'skip' });
-        await expect(
-            resolveEvent({
+        // Any workflow named "Workers preview" triggers the run: a notice, not a red run.
+        expect(
+            await resolveEvent({
                 env: baseEnv({ WORKFLOW_PATH: '.github/workflows/evil.yml' }),
                 github: fakeGitHub(),
             }),
-        ).rejects.toThrow(/not \.github/u);
+        ).toEqual({ kind: 'skip', reason: expect.stringMatching(/not \.github/u) });
         await expect(
             resolveEvent({ env: baseEnv({ HEAD_SHA: 'abc' }), github: fakeGitHub() }),
         ).rejects.toThrow(/full SHA/u);
     });
 
     describe('master', () => {
+        const compareMaster = status => ({
+            [`GET /repos/${REPO}/compare/master...${SHA}`]: { status },
+        });
+
         test('only a same-repository push to master deploys -dev', async () => {
             expect(
                 await resolveEvent({
                     env: baseEnv({ EVENT: 'push', HEAD_BRANCH: 'master' }),
-                    github: fakeGitHub(),
+                    github: fakeGitHub(compareMaster('identical')),
                 }),
             ).toEqual({ kind: 'master', sha: SHA, pr: '' });
+            expect(
+                await resolveEvent({
+                    env: baseEnv({ EVENT: 'push', HEAD_BRANCH: 'master' }),
+                    github: fakeGitHub(compareMaster('behind')),
+                }),
+            ).toMatchObject({ kind: 'master' });
             // A fork's branch named master has the same head_branch.
             expect(
                 await resolveEvent({
@@ -189,9 +259,36 @@ describe('resolveEvent', () => {
                         HEAD_BRANCH: 'master',
                         PULL_REQUESTS: JSON.stringify([eventPull(3)]),
                     }),
-                    github: fakeGitHub(),
+                    github: fakeGitHub(pullRoute(3)),
                 }),
             ).toMatchObject({ kind: 'pr' });
+        });
+
+        test.each([
+            ['ahead of master', compareMaster('ahead')],
+            ['diverged from master', compareMaster('diverged')],
+        ])('a push whose SHA is %s is skipped (review L7)', async (_, routes) => {
+            expect(
+                await resolveEvent({
+                    env: baseEnv({ EVENT: 'push', HEAD_BRANCH: 'master' }),
+                    github: fakeGitHub(routes),
+                }),
+            ).toEqual({ kind: 'skip', reason: `${SHA} is not on master` });
+        });
+
+        test('isOnMaster treats an unknown SHA (404, 422) as not on master', async () => {
+            const failing = status => ({
+                get: () => Promise.reject(Object.assign(new Error('x'), { status })),
+            });
+            expect(await isOnMaster({ github: failing(404), repository: REPO, sha: SHA })).toBe(
+                false,
+            );
+            expect(await isOnMaster({ github: failing(422), repository: REPO, sha: SHA })).toBe(
+                false,
+            );
+            await expect(
+                isOnMaster({ github: failing(500), repository: REPO, sha: SHA }),
+            ).rejects.toThrow();
         });
     });
 
@@ -204,7 +301,7 @@ describe('resolveEvent', () => {
                 DISPLAY_TITLE: `preview-dispatch pr-42 ${SHA}`,
                 ...overrides,
             });
-        const pullRoute = pull => ({ [`GET /repos/${REPO}/pulls/42`]: pull });
+        const dispatchPull = pull => ({ [`GET /repos/${REPO}/pulls/42`]: pull });
         const forkPull = (overrides = {}) =>
             apiPull(42, {
                 head: { sha: SHA, repo: { full_name: 'fork/chipin-frontend' } },
@@ -215,7 +312,7 @@ describe('resolveEvent', () => {
             expect(
                 await resolveEvent({
                     env: dispatchEnv(),
-                    github: fakeGitHub(pullRoute(forkPull())),
+                    github: fakeGitHub(dispatchPull(forkPull())),
                 }),
             ).toEqual({
                 kind: 'dispatch',
@@ -237,7 +334,7 @@ describe('resolveEvent', () => {
             await expect(
                 resolveEvent({
                     env: dispatchEnv(overrides),
-                    github: fakeGitHub(pullRoute(forkPull())),
+                    github: fakeGitHub(dispatchPull(forkPull())),
                 }),
             ).rejects.toThrow();
         });
@@ -249,7 +346,7 @@ describe('resolveEvent', () => {
             ['a PR to another repository', forkPull({ base: { repo: { full_name: 'x/y' } } })],
         ])('refuses %s', async (_, pull) => {
             await expect(
-                resolveEvent({ env: dispatchEnv(), github: fakeGitHub(pullRoute(pull)) }),
+                resolveEvent({ env: dispatchEnv(), github: fakeGitHub(dispatchPull(pull)) }),
             ).rejects.toThrow();
         });
 
@@ -260,7 +357,7 @@ describe('resolveEvent', () => {
                         DISPLAY_TITLE: `preview-dispatch pr-1 ${OTHER}`,
                         PULL_REQUESTS: JSON.stringify([eventPull(12)]),
                     }),
-                    github: fakeGitHub(),
+                    github: fakeGitHub(pullRoute(12)),
                 }),
             ).toEqual({ kind: 'pr', sha: SHA, pr: '12' });
         });
@@ -306,6 +403,89 @@ describe('Wrangler JSON', () => {
         expect(aliasSha(JSON.stringify(list), 'pr-3')).toBe(SHA);
         expect(aliasSha(JSON.stringify(list), 'master')).toBe('');
     });
+
+    describe('aliasDeploymentSha (the alias marker fell out of the version list, review L3)', () => {
+        const env = encodeURIComponent('Workers Preview – chipin-app');
+        const list = `GET /repos/${REPO}/deployments?environment=${env}&per_page=100`;
+        const THIRD = 'c'.repeat(40);
+        const deployment = (sha, created, overrides = {}) => ({
+            sha,
+            environment: 'Workers Preview – chipin-app',
+            created_at: created,
+            payload: {
+                worker: 'chipin-app-preview',
+                version_id: '1234abcd-0000-4000-8000-000000000001',
+                alias_url: 'https://pr-3-chipin-app-preview.olegbalah.workers.dev',
+                source: 'pr',
+            },
+            ...overrides,
+        });
+        const find = (deployments, sha = SHA) =>
+            aliasDeploymentSha({
+                github: fakeGitHub({ [list]: deployments }),
+                repository: REPO,
+                worker: 'chipin-app-preview',
+                alias: 'pr-3',
+                sha,
+            });
+
+        test('takes the newest other successful upload for the alias', async () => {
+            expect(
+                await find([
+                    deployment(OTHER, '2026-12-10T00:00:01Z'),
+                    deployment(THIRD, '2026-12-10T00:00:03Z'),
+                    deployment(SHA, '2026-12-10T00:00:09Z'),
+                    // A failed upload, another alias (pr-31 shares the prefix pr-3 without the dash).
+                    deployment(OTHER, '2026-12-10T00:00:05Z', {
+                        payload: { worker: 'chipin-app-preview', version_id: null },
+                    }),
+                    deployment(OTHER, '2026-12-10T00:00:06Z', {
+                        payload: {
+                            worker: 'chipin-app-preview',
+                            version_id: 'v',
+                            alias_url: 'https://pr-31-chipin-app-preview.olegbalah.workers.dev',
+                        },
+                    }),
+                ]),
+            ).toBe(THIRD);
+        });
+
+        test('is empty when there is no other upload for the alias', async () => {
+            expect(await find([deployment(SHA, '2026-12-10T00:00:01Z')])).toBe('');
+            expect(await find([])).toBe('');
+        });
+
+        test('the older run then does not move the alias back over a newer upload', async () => {
+            const live = await find([deployment(OTHER, '2026-12-10T00:00:05Z')]);
+            const github = fakeGitHub({
+                [`GET /repos/${REPO}/compare/${SHA}...${OTHER}`]: { status: 'ahead' },
+            });
+            expect(
+                await liveIsDescendant({ github, repository: REPO, sha: SHA, liveSha: live }),
+            ).toBe(true);
+        });
+
+        test('refuses a Worker that is not a preview Worker and a malformed alias', async () => {
+            await expect(
+                aliasDeploymentSha({
+                    github: fakeGitHub(),
+                    repository: REPO,
+                    worker: 'chipin-app-dev',
+                    alias: 'pr-3',
+                    sha: SHA,
+                }),
+            ).rejects.toThrow(/not a preview Worker/u);
+            await expect(
+                aliasDeploymentSha({
+                    github: fakeGitHub(),
+                    repository: REPO,
+                    worker: 'chipin-app-preview',
+                    alias: 'pr-3.evil',
+                    sha: SHA,
+                }),
+            ).rejects.toThrow(/Malformed alias/u);
+        });
+    });
 });
 
 describe('ordering', () => {
@@ -328,6 +508,35 @@ describe('ordering', () => {
         expect(
             await liveIsDescendant({ github: behind, repository: REPO, sha: SHA, liveSha: OTHER }),
         ).toBe(false);
+    });
+
+    test.each([404, 422])(
+        'a compare HTTP %i is "not a descendant" with a warning (review L4)',
+        async status => {
+            const warn = vi.fn();
+            const github = {
+                get: () => Promise.reject(Object.assign(new Error('x'), { status })),
+            };
+            expect(
+                await liveIsDescendant({
+                    github,
+                    repository: REPO,
+                    sha: SHA,
+                    liveSha: OTHER,
+                    warn,
+                }),
+            ).toBe(false);
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining(`HTTP ${status}`));
+        },
+    );
+
+    test('another compare error still fails the step', async () => {
+        const github = {
+            get: () => Promise.reject(Object.assign(new Error('x'), { status: 500 })),
+        };
+        await expect(
+            liveIsDescendant({ github, repository: REPO, sha: SHA, liveSha: OTHER, warn: vi.fn() }),
+        ).rejects.toThrow();
     });
 
     test('finds the artifacts of the build run', async () => {
@@ -363,6 +572,7 @@ describe('writePreviewDeployment', () => {
             aliasUrl: 'https://pr-3-chipin-app-preview.s.workers.dev',
             state: 'success',
             logUrl: 'https://github.com/run',
+            source: 'pr',
         });
         expect(github.calls[0].body).toEqual({
             ref: SHA,
@@ -376,6 +586,7 @@ describe('writePreviewDeployment', () => {
                 worker: 'chipin-app-preview',
                 version_id: 'v-1',
                 alias_url: 'https://pr-3-chipin-app-preview.s.workers.dev',
+                source: 'pr',
             },
         });
         expect(github.calls[1].body).toMatchObject({
@@ -400,16 +611,39 @@ describe('writePreviewDeployment', () => {
             aliasUrl: '',
             state: 'failure',
             logUrl: 'u',
+            source: 'master',
         });
         expect(github.calls[0].body.environment).toBe('Workers Preview – chipin-site');
         expect(github.calls[1].body).not.toHaveProperty('environment_url');
         expect(github.calls[1].body.state).toBe('failure');
+        expect(github.calls[0].body.payload.source).toBe('master');
+    });
+
+    test('refuses an unknown source (review L8)', async () => {
+        await expect(
+            writePreviewDeployment({
+                github: fakeGitHub(),
+                repository: REPO,
+                app: 'app',
+                sha: SHA,
+                worker: 'chipin-app-preview',
+                versionId: 'v',
+                previewUrl: '',
+                aliasUrl: '',
+                state: 'success',
+                logUrl: 'u',
+                source: 'skip',
+            }),
+        ).rejects.toThrow(/Unknown source/u);
     });
 });
 
 test('createGitHub sends the token and fails on an HTTP error', async () => {
     const fetchImpl = vi.fn(async () => ({ ok: false, status: 404 }));
     const github = createGitHub({ token: 't', fetchImpl });
-    await expect(github.get('/x')).rejects.toThrow(/HTTP 404/u);
+    await expect(github.get('/x')).rejects.toMatchObject({
+        message: expect.stringMatching(/HTTP 404/u),
+        status: 404,
+    });
     expect(fetchImpl.mock.calls[0][1].headers.authorization).toBe('Bearer t');
 });
