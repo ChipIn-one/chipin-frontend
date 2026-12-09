@@ -803,3 +803,21 @@ test('GRP-019 over the default cover the card text starts under the art; the pho
     expect(plainRule).toContain('min(25%, 120px)');
     expect(headerCss).not.toMatch(/data-tone='photo'\] \.cardText/);
 });
+
+test('GRP-064 DSH-029 from lg the focus goes to the page title when the group opens, never a field', () => {
+    renderDesktop();
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Lisbon trip' });
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+});
+
+test('GRP-064 below lg the title takes no focus on open', () => {
+    renderTablet();
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Lisbon trip' });
+
+    expect(heading.hasAttribute('tabindex')).toBe(false);
+    expect(document.activeElement).not.toBe(heading);
+});

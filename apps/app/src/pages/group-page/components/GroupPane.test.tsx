@@ -1,7 +1,8 @@
 // GRP-064 (#1235): the group page's supporting pane from `lg` (the #1098 rail's balances, then
 // Members with Add people and the Invite card).
 import { Theme } from '@radix-ui/themes';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -9,6 +10,7 @@ import type { UserSettings } from 'api/chipin.types';
 import { currencyRatesKeys } from 'entities/currency-rates';
 import type { SelfUser } from 'entities/users';
 import { saveLocalUser } from 'helpers/localStorage';
+import { useExpenseModalStore } from 'store/expenseModalStore';
 import { groupBalances, groupUser, testGroup } from 'test/groupFixtures';
 import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 import { seedSelfUser } from 'test/selfUserSeed';
@@ -135,6 +137,7 @@ beforeEach(() => {
     saveLocalUser({ role: 'USER', settings });
     seedSelfUser(self);
     clipboard.copyTextToClipboard.mockClear();
+    useExpenseModalStore.getState().reset();
 });
 
 test('GRP-064 the pane: the balance card and the per-person balances, matching the Balances tab', () => {
@@ -257,4 +260,137 @@ test('GRP-064 on the first read (no group yet) the pane shows only the placehold
         ),
     ).toBe(true);
     expect(within(pane).queryByRole('region', { name: 'Members' })).toBeNull();
+});
+
+const membersOf = () => within(paneOf()).getByRole('region', { name: 'Members' });
+
+const openMemberMenu = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    act(() => {
+        within(membersOf())
+            .getByRole('button', { name: `More for ${name}` })
+            .focus();
+    });
+    await user.keyboard('{Enter}');
+
+    return screen.findByRole('menu');
+};
+
+const menuItemNames = (menu: HTMLElement): string[] =>
+    within(menu)
+        .getAllByRole('menuitem')
+        .map(item => item.textContent ?? '');
+
+test('GRP-064 each other member row has a More button; the viewer row has none', () => {
+    renderPane({ group, isLoading: false, canAddExpense: true });
+
+    const members = membersOf();
+
+    for (const name of ['Sam', 'Jordan', 'Riley']) {
+        expect(within(members).getByRole('button', { name: `More for ${name}` })).toBeTruthy();
+    }
+    expect(within(members).queryByRole('button', { name: 'More for Alex' })).toBeNull();
+});
+
+test('GRP-064 the owner sees Settle up, Add expense and Remove from group for a member with a debt', async () => {
+    const user = userEvent.setup();
+
+    renderPane({ group, isLoading: false, canAddExpense: true });
+
+    const menu = await openMemberMenu(user, 'Sam');
+
+    expect(menuItemNames(menu)).toEqual(['Settle up', 'Add expense', 'Remove from group']);
+});
+
+test('GRP-064 Settle up opens the settle-up flow on the member debt, skipping Choose a debt', async () => {
+    const user = userEvent.setup();
+
+    renderPane({ group, isLoading: false, canAddExpense: true });
+
+    const menu = await openMemberMenu(user, 'Sam');
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Settle up' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Settle up' });
+
+    // The payment of Sam's one debt, not the list of debts to choose from.
+    expect(within(dialog).queryByRole('heading', { name: 'Choose a debt' })).toBeNull();
+    expect(dialog.textContent).toContain('Sam');
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+});
+
+test('GRP-064 Add expense opens the expense editor for the group', async () => {
+    const user = userEvent.setup();
+
+    renderPane({ group, isLoading: false, canAddExpense: true });
+
+    const menu = await openMemberMenu(user, 'Jordan');
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Add expense' }));
+
+    await waitFor(() => expect(useExpenseModalStore.getState().isOpened).toBe(true));
+});
+
+test('GRP-064 Remove from group asks the kick confirmation; Cancel returns the focus to More', async () => {
+    const user = userEvent.setup();
+
+    renderPane({ group, isLoading: false, canAddExpense: true });
+
+    const menu = await openMemberMenu(user, 'Riley');
+
+    act(() => {
+        within(menu).getByRole('menuitem', { name: 'Remove from group' }).focus();
+    });
+    await user.keyboard('{Enter}');
+
+    const dialog = await screen.findByRole('alertdialog');
+
+    expect(dialog.textContent).toContain('Riley');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(document.activeElement).toBe(
+        within(membersOf()).getByRole('button', { name: 'More for Riley' }),
+    );
+});
+
+test('GRP-064 a member (not the owner) gets no Remove, and no Settle up without a debt', async () => {
+    const user = userEvent.setup();
+    const owner = groupUser('sam', 'Sam');
+
+    renderPane({
+        group: {
+            ...group,
+            creator: owner,
+            members: [
+                { user: viewer, balancesByCurrency: {} },
+                { user: owner, balancesByCurrency: {} },
+            ],
+        },
+        isLoading: false,
+        canAddExpense: true,
+    });
+
+    const menu = await openMemberMenu(user, 'Sam');
+
+    expect(menuItemNames(menu)).toEqual(['Add expense']);
+});
+
+test('GRP-064 a row without any item has no More button', () => {
+    const owner = groupUser('sam', 'Sam');
+
+    renderPane({
+        group: {
+            ...group,
+            creator: owner,
+            members: [
+                { user: viewer, balancesByCurrency: {} },
+                { user: owner, balancesByCurrency: {} },
+            ],
+        },
+        isLoading: false,
+        canAddExpense: false,
+    });
+
+    expect(within(membersOf()).queryByRole('button', { name: /^More for/ })).toBeNull();
 });

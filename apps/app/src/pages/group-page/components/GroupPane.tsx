@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Group } from 'entities/groups';
 import { useGroupInvite } from 'hooks/pwaHooks';
 import { useSelfUser } from 'hooks/useSelfUser';
+import { selectGroupSettlementOptions } from 'store/groupsSelectors';
 
 import { BalanceSummaryCard } from 'basics/balance-summary-card';
 import { Button, IconButton } from 'basics/buttons';
@@ -13,6 +14,7 @@ import { MemberRow } from 'components/list-rows';
 import { OfflineQRCode } from 'components/OfflineQRCode';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
+import { GroupMemberMenu } from './GroupMemberMenu';
 import { GroupSummary } from './GroupSummary';
 
 import styles from './GroupPane.module.css';
@@ -110,19 +112,34 @@ interface Props {
     isLoading: boolean;
     /** Opens the page's Add people sheet (GRP-063). */
     onAddPeople?: () => void;
+    /** The group is an expense target (EXP-060): a member's menu has Add expense. */
+    canAddExpense?: boolean;
 }
 
 /**
  * GRP-064, the group page's supporting pane from `lg` (#1235): the viewer's balance in the group,
  * the per-person Balances (the same component and data as the Balances tab below `lg`, without
- * the per-row Settle up), Members with Add people (friends already in ChipIn), and the Invite card
- * (a link or QR for people not in ChipIn yet). While the group loads: the balance placeholder and
+ * the per-row Settle up), Members with Add people (friends already in ChipIn) and a More on each
+ * other member's row (GroupMemberMenu), and the Invite card (a link or QR for people not in
+ * ChipIn yet). While the group loads: the balance placeholder and
  * placeholder rows. The page wraps it in the pane landmark (SupportingPaneLayout).
  */
-const GroupPane = ({ group, isLoading, onAddPeople }: Props) => {
+const GroupPane = ({ group, isLoading, onAddPeople, canAddExpense = false }: Props) => {
     const { t } = useTranslation('group');
     const selfId = useSelfUser()?.id;
     const isPlaceholder = !group || isLoading;
+    // The members the viewer has a debt with (either way): their menu has Settle up.
+    const debtMemberIds = new Set<string>();
+
+    if (group && selfId) {
+        const { youOwe, owedToYou } = selectGroupSettlementOptions(group, selfId);
+
+        for (const option of [...youOwe, ...owedToYou]) {
+            debtMemberIds.add(option.user.id);
+        }
+    }
+    // The same owner check as the Settings tab's kick.
+    const isViewerOwner = Boolean(group && selfId && group.creator.id === selfId);
 
     return (
         <>
@@ -162,14 +179,29 @@ const GroupPane = ({ group, isLoading, onAddPeople }: Props) => {
                         }
                     >
                         <List dividerInset="leading" className={styles.list}>
-                            {group.members.map(member => (
-                                <MemberRow
-                                    key={member.user.id}
-                                    user={member.user}
-                                    isOwner={member.user.id === group.creator.id}
-                                    isCurrentUser={member.user.id === selfId}
-                                />
-                            ))}
+                            {group.members.map(member => {
+                                const isCurrentUser = member.user.id === selfId;
+
+                                return (
+                                    <MemberRow
+                                        key={member.user.id}
+                                        user={member.user}
+                                        isOwner={member.user.id === group.creator.id}
+                                        isCurrentUser={isCurrentUser}
+                                        trailing={
+                                            isCurrentUser || !selfId ? undefined : (
+                                                <GroupMemberMenu
+                                                    group={group}
+                                                    member={member.user}
+                                                    hasDebt={debtMemberIds.has(member.user.id)}
+                                                    canAddExpense={canAddExpense}
+                                                    canRemove={isViewerOwner}
+                                                />
+                                            )
+                                        }
+                                    />
+                                );
+                            })}
                         </List>
                     </PaneCard>
                     <GroupPaneInvite group={group} />

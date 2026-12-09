@@ -343,7 +343,8 @@ const DashboardPage = () => {
 
     return (
         <Container size="4" pb="6">
-            <HomeTopBar />
+            {/* DSH-029 from `lg`: the focus goes to the page title when Home opens. */}
+            <HomeTopBar focusTitleOnOpen={isDesktop} />
             {createGroupIntentKey !== null && (
                 <CreateUpdateGroupModal key={createGroupIntentKey} type="create" defaultOpen />
             )}

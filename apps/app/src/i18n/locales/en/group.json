@@ -392,7 +392,9 @@
         "pane": {
             "label": "Group balances and members",
             "inviteText": "Anyone with the link can join this group.",
-            "copyLink": "Copy link"
+            "copyLink": "Copy link",
+            "memberMore": "More for {{name}}",
+            "removeMember": "Remove from group"
         }
     },
     "leaveModal": {

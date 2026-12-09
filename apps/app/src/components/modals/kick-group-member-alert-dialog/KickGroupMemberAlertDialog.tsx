@@ -12,15 +12,30 @@ import { Banner } from 'basics/banner';
 import { BaseAlertDialog } from '../base-alert-dialog';
 
 interface Props {
-    children: ReactNode;
+    /** The trigger; omitted when the dialog is controlled (opened from a menu item). */
+    children?: ReactNode;
     groupId: string;
     member: GroupUser;
+    /** Controlled open state (GRP-064: the pane's member menu opens it). */
+    isOpened?: boolean;
+    onOpenChange?: (isOpen: boolean) => void;
 }
 
-const KickGroupMemberAlertDialog = ({ children, groupId, member }: Props) => {
+const KickGroupMemberAlertDialog = ({
+    children,
+    groupId,
+    member,
+    isOpened: isOpenedProp,
+    onOpenChange,
+}: Props) => {
     const { t } = useTranslation(['common', 'group', 'toasts']);
     const { kickGroupMember, isPending: isKickingMember } = useKickGroupMember();
-    const [isOpened, setIsOpened] = useState(false);
+    const [isOpenedInternal, setIsOpenedInternal] = useState(false);
+    const isOpened = isOpenedProp ?? isOpenedInternal;
+    const setIsOpened = (isOpen: boolean) => {
+        setIsOpenedInternal(isOpen);
+        onOpenChange?.(isOpen);
+    };
 
     const onKickGroupMember = () => {
         return kickGroupMember({ groupId, userId: member.id })

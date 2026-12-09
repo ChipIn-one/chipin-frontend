@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
+import { type MouseEvent, type ReactNode, type RefObject, useRef } from 'react';
 import { ChevronLeftIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, type To, useNavigate } from 'react-router-dom';
@@ -7,6 +7,7 @@ import { cx } from 'helpers/cx';
 
 import { IconButton } from 'basics/buttons';
 
+import { useFocusTitleOnOpen } from './useFocusTitleOnOpen';
 import { useIsScrolledPast } from './useIsScrolledPast';
 
 import styles from './TopBar.module.css';
@@ -40,8 +41,9 @@ interface TopBarProps {
      */
     coverTone?: 'photo' | 'plain';
     /**
-     * compact: the title takes the focus when the page opens (`tabIndex=-1`, never a field, so no
-     * on-screen keyboard), as an overlay focuses its title.
+     * compact and large: the title takes the focus when the page opens (`tabIndex=-1`, never a
+     * field, so no on-screen keyboard), as an overlay focuses its title. large: its own title
+     * (desktop Home, DSH-029).
      */
     focusTitleOnOpen?: boolean;
     className?: string;
@@ -119,7 +121,7 @@ const TopBar = ({
     const largeTitleRef = useRef<HTMLHeadingElement>(null);
     const barRef = useRef<HTMLDivElement>(null);
     const barTitleRef = useRef<HTMLHeadingElement>(null);
-    const isTitleFocused = focusTitleOnOpen && variant === 'compact';
+    const isTitleFocused = focusTitleOnOpen && variant !== 'on-cover';
     const isCollapsed = useIsScrolledPast(collapseTargetRef ?? largeTitleRef, barRef);
     const isOnCover = variant === 'on-cover';
     const Heading = headingLevel === 1 ? 'h1' : 'h2';
@@ -128,11 +130,8 @@ const TopBar = ({
             <BackLink to={backTo} variant={isOnCover ? 'on-media' : 'ghost'} />
         );
 
-    useLayoutEffect(() => {
-        if (isTitleFocused) {
-            barTitleRef.current?.focus({ preventScroll: true });
-        }
-    }, [isTitleFocused]);
+    useFocusTitleOnOpen(barTitleRef, isTitleFocused && variant === 'compact');
+    useFocusTitleOnOpen(largeTitleRef, isTitleFocused && variant === 'large');
 
     // large and on-cover show the title in the bar only once collapsed; it repeats a heading that
     // stays in the page (the large title, the cover), so it is hidden from assistive technology.
@@ -167,7 +166,11 @@ const TopBar = ({
                 )}
             </div>
             {variant === 'large' ? (
-                <Heading ref={largeTitleRef} className={styles.largeTitle}>
+                <Heading
+                    ref={largeTitleRef}
+                    className={styles.largeTitle}
+                    tabIndex={isTitleFocused ? -1 : undefined}
+                >
                     {title}
                 </Heading>
             ) : null}

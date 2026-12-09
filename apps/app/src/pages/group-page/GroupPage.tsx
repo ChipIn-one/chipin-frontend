@@ -360,6 +360,7 @@ const GroupPage = () => {
                         group={routeGroup}
                         isLoading={isGroupDataLoading}
                         onAddPeople={openAddPeople}
+                        canAddExpense={canAddExpense}
                     />
                 )
             }

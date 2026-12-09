@@ -105,6 +105,19 @@ test('compact: without focusTitleOnOpen the title is not focusable', () => {
     expect(screen.getByRole('heading', { level: 1 }).hasAttribute('tabindex')).toBe(false);
 });
 
+test('large: focusTitleOnOpen focuses the large title heading on open (DSH-029)', () => {
+    render(
+        <MemoryRouter>
+            <TopBar variant="large" title="Home" focusTitleOnOpen />
+        </MemoryRouter>,
+    );
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Home' });
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+});
+
 // The real browser history: React Router keeps the entry index (`idx`) in `history.state`.
 const renderInBrowserRouter = () => {
     window.history.replaceState(null, '', '/start');

@@ -5,6 +5,7 @@ import {
     type TopBarProps,
     type TopBarVariant,
 } from './TopBar';
+import { useFocusTitleOnOpen } from './useFocusTitleOnOpen';
 import { useIsScrolledPast } from './useIsScrolledPast';
 
 export {
@@ -13,5 +14,6 @@ export {
     TopBar,
     type TopBarProps,
     type TopBarVariant,
+    useFocusTitleOnOpen,
     useIsScrolledPast,
 };

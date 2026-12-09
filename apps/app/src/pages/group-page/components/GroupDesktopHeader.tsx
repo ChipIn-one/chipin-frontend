@@ -10,7 +10,7 @@ import { useIsMobile } from 'hooks/common';
 
 import { AvatarStack } from 'basics/avatar';
 import { IconButton } from 'basics/buttons';
-import { BackLink, useIsScrolledPast } from 'basics/top-bar';
+import { BackLink, useFocusTitleOnOpen, useIsScrolledPast } from 'basics/top-bar';
 import { AddExpenseButton } from 'components/AddExpenseButton';
 import { SettleUpModal } from 'components/modals/settle-up-modal';
 
@@ -57,6 +57,7 @@ const GroupDesktopHeader = ({
 }: Props) => {
     const { t } = useTranslation(['group', 'dashboard']);
     const cardRef = useRef<HTMLDivElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
     const barRef = useRef<HTMLDivElement>(null);
     // Below `sm` the phone header and its TopBar are the page's; no second bar there.
     const isMobile = useIsMobile();
@@ -68,6 +69,9 @@ const GroupDesktopHeader = ({
     const members = group.members.map(member => member.user);
     // #1180: "N members · Type" (the count alone for OTHER).
     const meta = useGroupMeta(group);
+
+    // GRP-064 from `lg` (DSH-029): the focus goes to the page title when the group opens.
+    useFocusTitleOnOpen(titleRef, isDesktop);
     const pageActions = (
         <>
             {isOneMember ? null : <SettleUpModal source="group" group={group} />}
@@ -123,7 +127,13 @@ const GroupDesktopHeader = ({
                     </div>
                 )}
                 <div className={styles.cardText}>
-                    <h1 className={styles.title}>{group.name}</h1>
+                    <h1
+                        ref={titleRef}
+                        className={styles.title}
+                        tabIndex={isDesktop ? -1 : undefined}
+                    >
+                        {group.name}
+                    </h1>
                     {group.description ? (
                         <p className={styles.description}>{group.description}</p>
                     ) : null}
