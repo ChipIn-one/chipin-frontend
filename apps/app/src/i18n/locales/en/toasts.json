@@ -81,6 +81,6 @@
     "recreateTaken": "Already being added in another tab",
     "recreateGone": "Already added or discarded in another tab",
     "recreateAlreadyAdded": "Added earlier and deleted since",
-    "recreateReplayDiffers": "Already added earlier, check the amounts"
+    "recreateReplayDiffers": "Already added earlier, check the expense"
   }
 }

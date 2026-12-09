@@ -85,7 +85,12 @@ interface LedgerOpFields {
 }
 
 export type CreateExpenseOp = OutboxOpBase &
-    LedgerOpFields & { readonly kind: 'createExpense'; readonly draft: ExpenseDraftWire };
+    LedgerOpFields & {
+        readonly kind: 'createExpense';
+        readonly draft: ExpenseDraftWire;
+        /** #1274 R5: an "Add as new" create; absent on any other. */
+        readonly recreated?: true;
+    };
 export type UpdateExpenseOp = OutboxOpBase &
     LedgerOpFields & {
         readonly kind: 'updateExpense';
@@ -120,6 +125,9 @@ export const LedgerOutboxOpSchema = z.discriminatedUnion('kind', [
         ...ledgerOpFields,
         kind: z.literal('createExpense'),
         draft: z.custom<ExpenseDraftWire>(isWireObject),
+        // #1274 R5: the create of an "Add as new" save (its id is derived from the failed edit);
+        // only its answer is checked for a different replay (R4 SF-1). Absent on any other create.
+        recreated: z.literal(true).optional(),
     }),
     OutboxOpBaseSchema.extend({
         ...ledgerOpFields,
@@ -410,32 +418,45 @@ const opContext = (op: LedgerOutboxOp) => ({
     entryId: op.entryId,
 });
 
-// #1274 R4 SF-1: a sent create answered with another stored expense: a 200 replay of an earlier
-// create of its id ("Add as new" of the same failed edit saved before with other values).
-const isDifferentQueuedReplay = (op: LedgerOutboxOp, entry: unknown): boolean => {
-    if (op.kind !== 'createExpense') {
-        return false;
+// #1274 R4 SF-1: the group (null: between friends) of the expense stored for a sent "Add as new"
+// create (`recreated`) when the answer is another expense than the op: a 200 replay of an earlier
+// create of its id saved with other values. Undefined for any other op or answer.
+const differentReplayGroup = (op: LedgerOutboxOp, entry: unknown): string | null | undefined => {
+    if (op.kind !== 'createExpense' || op.recreated !== true) {
+        return undefined;
     }
     const amount = pendingExpenseAmount(op.draft);
+    const answered = readLedgerEntry(entry);
 
-    return (
-        amount !== null &&
-        isDifferentReplay(readLedgerEntry(entry), {
+    return amount !== null &&
+        answered !== null &&
+        isDifferentReplay(answered, {
             groupId: op.groupId,
             amount,
             payerId: op.draft.payerId,
             participantIds: op.draft.participantIds,
         })
-    );
+        ? answered.groupId
+        : undefined;
 };
 
-// #1274 R4 SF-1: after a sent create answered by such a replay, the views of the stored entry (its
-// group, from the answer), not the op's.
-const answeredContext = (op: LedgerOutboxOp, entry: unknown) => {
+// After a sent op: its views; after a different replay (`replayGroup`) also the stored entry's
+// group, when it is another one (R5: the op's group may show the optimistic expense).
+const refreshAnswered = (
+    refresh: LedgerWriteEffects['onEntryWritten'],
+    op: LedgerOutboxOp,
+    replayGroup: string | null | undefined,
+    client: QueryClient,
+): Promise<void> => {
     const context = opContext(op);
-    const answered = isDifferentQueuedReplay(op, entry) ? readLedgerEntry(entry) : null;
+    const storedGroupId = replayGroup === undefined ? context.groupId : (replayGroup ?? undefined);
 
-    return answered ? { ...context, groupId: answered.groupId ?? undefined } : context;
+    return storedGroupId === context.groupId
+        ? refresh(context, client)
+        : Promise.all([
+              refresh(context, client),
+              refresh({ ...context, groupId: storedGroupId }, client),
+          ]).then(() => undefined);
 };
 
 /**
@@ -497,18 +518,20 @@ export const registerLedgerOutboxDefaults = (
                 return (error ? Promise.resolve() : writeAnsweredEntry(client, variables, entry))
                     .then(() => {
                         announceOutboxSettled(variables, error ? 'failed' : 'sent', entry);
+                        if (error) {
+                            return refresh(opContext(variables), client);
+                        }
+                        const replayGroup = differentReplayGroup(variables, entry);
+
                         // R4 SF-1: told once, by the drain tab.
-                        if (!error && isDifferentQueuedReplay(variables, entry)) {
+                        if (replayGroup !== undefined) {
                             noticeLedgerConflict({
                                 kind: 'differentReplay',
                                 entryId: variables.entryId,
                                 parentActivityId: variables.parentActivityId,
                             });
                         }
-                        return refresh(
-                            error ? opContext(variables) : answeredContext(variables, entry),
-                            client,
-                        );
+                        return refreshAnswered(refresh, variables, replayGroup, client);
                     })
                     .catch(() => undefined);
             },
@@ -553,7 +576,14 @@ const ledgerDrainHooks = (
         }
         if (result === 'sent') {
             void writeAnsweredEntry(client, op, entry)
-                .then(() => effects.onEntryWritten(answeredContext(op, entry), client))
+                .then(() =>
+                    refreshAnswered(
+                        effects.onEntryWritten,
+                        op,
+                        differentReplayGroup(op, entry),
+                        client,
+                    ),
+                )
                 .catch(() => undefined);
             return;
         }
@@ -646,6 +676,8 @@ export const createExpenseViaOutbox = (
                               groupId: wire.groupId ?? null,
                               parentActivityId: parentActivityId ?? null,
                               draft: wire.expense,
+                              // R5: only an "Add as new" answer is checked for a different replay.
+                              ...(recreates && { recreated: true as const }),
                           }),
                           cached => cached ?? optimisticCreatedEntry(entryId, expense),
                       ),

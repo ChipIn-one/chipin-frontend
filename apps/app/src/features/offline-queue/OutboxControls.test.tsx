@@ -417,7 +417,7 @@ describe('03-16b conflict drafts (§2.6, D28)', () => {
             'This expense was changed by another member',
             'This expense was changed by another member, so it was not deleted',
             'The expense was deleted',
-            'Already added earlier, check the amounts',
+            'Already added earlier, check the expense',
         ]);
         expect(screen.queryByRole('dialog')).toBeNull();
         const action = calls[0]?.[1]?.action;

@@ -7,11 +7,13 @@ import { currencyCode, fromUnits } from 'shared/money';
 import { ledgerEntryKey } from 'shared/offline/outboxRegistry';
 import {
     appendOutboxOp,
+    claimRecreate,
     failedOutboxOps,
     pendingOutboxOps,
     resetOutbox,
 } from 'shared/offline/outboxStore';
 import { setupMswServer } from 'test/mswServer';
+import { storeFailedOps } from 'test/outbox';
 import { getDefaultTestQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
 
@@ -207,15 +209,44 @@ describe('NET-009 (#1274 R4 SF-1) a queued create answered with a 200 replay', (
         );
     };
 
-    const sendCreate = async (): Promise<LedgerConflictNotice[]> => {
+    // A failed edit of entry-d whose expense was deleted by someone else: "Add as new" of it.
+    const storeDeletedEdit = (): Promise<void> =>
+        storeFailedOps('user-1', [
+            {
+                op: {
+                    opId: 'op-d',
+                    seq: 1,
+                    owner: 'user-1',
+                    entryKind: 'expense',
+                    createdAt: 1,
+                    schema: 1,
+                    kind: 'updateExpense',
+                    entryId: 'entry-d',
+                    groupId: 'group-1',
+                    parentActivityId: null,
+                    baseVersion: '1',
+                    patch: { description: 'Dinner' },
+                },
+                reason: 'deletedRemotely',
+                failedAt: 1,
+            },
+        ]);
+
+    // Queues the create (an "Add as new" one when `isRecreate`) and waits for its answer.
+    const sendCreate = async ({ isRecreate = true } = {}): Promise<LedgerConflictNotice[]> => {
         const notices: LedgerConflictNotice[] = [];
 
         stopNotices = onLedgerConflictNotice(notice => {
             notices.push(notice);
         });
+        await storeDeletedEdit();
         await startOutbox();
         withCapabilities(client);
-        await createExpenseViaOutbox(client, { expense })?.();
+        const claimed = isRecreate ? await claimRecreate('op-d', 'claim-1') : null;
+        const recreates = claimed?.status === 'claimed' ? claimed.claim : undefined;
+
+        expect(recreates === undefined).toBe(!isRecreate);
+        await createExpenseViaOutbox(client, { expense, ...(recreates && { recreates }) })?.();
         await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalled());
         return notices;
     };
@@ -238,13 +269,25 @@ describe('NET-009 (#1274 R4 SF-1) a queued create answered with a 200 replay', (
         );
     });
 
-    test("NET-009 (#1274 R4 SF-1): a replay that differs is told, and the stored entry's group is read again", async () => {
+    test("NET-009 (#1274 R4 SF-1): a replay that differs is told; the op's group and the stored entry's group are read again", async () => {
         serveStored('group-2', 100);
         const notices = await sendCreate();
 
         expect(notices).toEqual([expect.objectContaining({ kind: 'differentReplay' })]);
+        await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalledTimes(2));
+        expect(
+            vi.mocked(effects.onEntryWritten).mock.calls.map(([context]) => context.groupId),
+        ).toEqual(['group-1', 'group-2']);
+    });
+
+    test('NET-009 (#1274 R5): a plain queued create (not "Add as new") answered with another expense raises no notice', async () => {
+        serveStored('group-2', 100);
+        const notices = await sendCreate({ isRecreate: false });
+
+        expect(notices).toEqual([]);
+        expect(effects.onEntryWritten).toHaveBeenCalledTimes(1);
         expect(effects.onEntryWritten).toHaveBeenCalledWith(
-            expect.objectContaining({ groupId: 'group-2' }),
+            expect.objectContaining({ groupId: 'group-1' }),
             client,
         );
     });

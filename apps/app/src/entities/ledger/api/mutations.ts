@@ -149,9 +149,9 @@ const refreshAfterWrite = (
 
 // §2.7: `id` only while the backend has `ledger.clientEntryId`. R4 N-2: an "Add as new" create
 // reads the capabilities when they are not cached yet (a failed read: no `id`), so a cold cache
-// does not drop its id.
+// does not drop its id. R5: one attempt, so a failing read does not hold the save in retries.
 const hasClientEntryIds = (client: QueryClient): Promise<boolean> =>
-    client.ensureQueryData(capabilitiesQueryOptions()).then(
+    client.ensureQueryData({ ...capabilitiesQueryOptions(), retry: false }).then(
         capabilities => capabilities.includes('ledger.clientEntryId'),
         () => false,
     );

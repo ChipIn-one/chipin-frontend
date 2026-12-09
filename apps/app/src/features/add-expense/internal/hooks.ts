@@ -291,19 +291,20 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
             // NET-009: the new expense is saved, queued or already added: the failed edit leaves
             // the outbox. L3: when it stays (refused, or the write failed), the toast says the
             // expense is saved and the old edit is still to discard, so it is not added twice.
-            // R4 N-3: `isQuiet` when another toast already says what happened (no second one).
-            const discardRecreated = ({ isQuiet = false } = {}): void => {
+            // R4 N-3, R5: `onDone` is the branch's own toast; when the failed edit stays, the
+            // "discard the old change" toast shows instead (exactly one toast either way).
+            const discardRecreated = (onDone?: () => void): void => {
                 if (recreatedOpId === null) {
                     return;
                 }
                 const onNotDiscarded = (): void => {
-                    if (!isQuiet) {
-                        toast.error(t('toasts:offline.recreatedNotDiscarded'));
-                    }
+                    toast.error(t('toasts:offline.recreatedNotDiscarded'));
                 };
 
                 void discardRecreatedOutboxOp(client, claim).then(isGone => {
-                    if (!isGone) {
+                    if (isGone) {
+                        onDone?.();
+                    } else {
                         onNotDiscarded();
                     }
                 }, onNotDiscarded);
@@ -325,10 +326,11 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                     // R4 SF-1: a 200 replay of the expense added earlier from this failed edit,
                     // stored with other values: nothing new was created, the stored one is to check.
                     if (isDifferentReplay) {
-                        discardRecreated({ isQuiet: true });
+                        discardRecreated(() => {
+                            toast.warning(t('toasts:offline.recreateReplayDiffers'));
+                        });
                         createdExpenses.endCreate();
                         onClose();
-                        toast.warning(t('toasts:offline.recreateReplayDiffers'));
                         return;
                     }
                     discardRecreated();
@@ -358,8 +360,9 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                     // a request that carried its id, R4 N-1): nothing is created again, the
                     // failed edit leaves; one toast says so (R4 N-3).
                     if (recreatedOpId !== null && isRecreatedEntryDeleted(error)) {
-                        discardRecreated({ isQuiet: true });
-                        toast.error(t('toasts:offline.recreateAlreadyAdded'));
+                        discardRecreated(() => {
+                            toast.error(t('toasts:offline.recreateAlreadyAdded'));
+                        });
                         onClose();
                         return;
                     }

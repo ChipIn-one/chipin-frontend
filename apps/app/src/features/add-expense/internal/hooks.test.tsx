@@ -1044,7 +1044,7 @@ describe('03-16a with offline writes on', () => {
             });
         });
 
-        test('NET-009 (#1274 R4 SF-1): a 200 replay that differs from the form: "added earlier, check the amounts", the stored group is read again, the failed edit leaves', async () => {
+        test('NET-009 (#1274 R4 SF-1): a 200 replay that differs from the form: "added earlier, check the expense", the stored group is read again, the failed edit leaves', async () => {
             const client = await openRecreate();
             const sent = serveCreate(200, storedEntry('group-1', 100));
             const groupReads: string[] = [];
@@ -1066,9 +1066,11 @@ describe('03-16a with offline writes on', () => {
                 expect(onClose).toHaveBeenCalledOnce();
             });
             expect(sent).toHaveLength(1);
-            expect(vi.mocked(toast.warning).mock.calls).toEqual([
-                ['Already added earlier, check the amounts'],
-            ]);
+            await waitFor(() => {
+                expect(vi.mocked(toast.warning).mock.calls).toEqual([
+                    ['Already added earlier, check the expense'],
+                ]);
+            });
             expect(toast.success).not.toHaveBeenCalled();
             expect(toast.error).not.toHaveBeenCalled();
             expect(groupReads).not.toEqual([]);
@@ -1076,6 +1078,38 @@ describe('03-16a with offline writes on', () => {
                 expect(failedOutboxOps()).toEqual([]);
             });
         });
+
+        test.each([
+            ['a 410', 410, { code: 'LEDGER.ENTRY_DELETED' }],
+            ['a replay that differs', 200, null],
+        ])(
+            'NET-009 (#1274 R5): %s whose failed edit is not discarded: the one toast says what is left',
+            async (_name, status, body) => {
+                const client = await openRecreate();
+
+                serveCreate(status, body ?? storedEntry('group-1', 100));
+                server.use(
+                    http.get('*/groups/group-1', () => HttpResponse.json(wireGroup('group-1'))),
+                    http.get('*/groups/group-1/activity-previews', () =>
+                        HttpResponse.json({ items: [], nextCursor: null }),
+                    ),
+                );
+                vi.mocked(discardRecreatedOutboxOp).mockResolvedValueOnce(false);
+                const onClose = vi.fn();
+
+                goOnlineWithClientEntryIds(client);
+                submit(onClose);
+
+                await waitFor(() => {
+                    expect(vi.mocked(toast.error).mock.calls).toEqual([
+                        ['Saved as a new expense. Discard the old change in Not synced yet'],
+                    ]);
+                });
+                expect(toast.warning).not.toHaveBeenCalled();
+                expect(toast.success).not.toHaveBeenCalled();
+                expect(onClose).toHaveBeenCalledOnce();
+            },
+        );
 
         test('NET-009 (#1274 R4 N-5): the queued append refused as gone (added elsewhere after this claim): one toast, the form closes', async () => {
             const client = await openRecreate();
@@ -1118,9 +1152,11 @@ describe('03-16a with offline writes on', () => {
                 expect(onClose).toHaveBeenCalledOnce();
             });
             expect(sent).toHaveLength(1);
-            expect(vi.mocked(toast.error).mock.calls).toEqual([
-                ['Added earlier and deleted since'],
-            ]);
+            await waitFor(() => {
+                expect(vi.mocked(toast.error).mock.calls).toEqual([
+                    ['Added earlier and deleted since'],
+                ]);
+            });
             expect(toast.success).not.toHaveBeenCalled();
             expect(toastLedgerWriteError).not.toHaveBeenCalled();
             expect(pendingOutboxOps()).toEqual([]);
