@@ -7,6 +7,7 @@ import { expect, test } from '../support/fixtures';
 import type { ProvisioningClient } from '../support/provisioning';
 import {
     escapeRegExp,
+    groupSettleUpOpener,
     openExpenseSplitSheet,
     openGroupTab,
     openGroupWithGroupsList,
@@ -138,7 +139,7 @@ test.describe('OVL system Back on overlays', () => {
         const balances = await openGroupTab(page, groupId, 'Balances');
         const pageUrl = page.url();
 
-        await balances.getByRole('button', { name: 'Settle up' }).click();
+        await groupSettleUpOpener(balances).click();
         const chooseDebt = page.getByRole('dialog', { name: 'Choose a debt' });
         await chooseDebt
             .getByRole('button', { name: new RegExp(escapeRegExp(friend.displayName)) })
