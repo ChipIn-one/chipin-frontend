@@ -1,0 +1,24 @@
+/* #1133 Home install card (i1133 board A1): the Settings row pattern in an outlined card, plus ×.
+   No icon tile, no Install button: the whole row is the action. Tokens only. */
+.card {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    padding-right: var(--cp-space-1);
+    border: 1px solid var(--cp-border-default);
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+}
+
+.row {
+    flex: 1;
+    min-width: 0;
+    padding-right: var(--cp-space-1);
+}
+
+.icon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--cp-accent-text);
+}

@@ -120,6 +120,10 @@ test.each([
 
 const amountMessage = () => i18n.t('group:expenses.modal.submitFeedback.amount');
 
+/** The text of what describes the amount input (its hint or its error). */
+const describedText = () =>
+    document.getElementById(amountInput().getAttribute('aria-describedby') ?? '')?.textContent;
+
 test('#1025 EXP-064 shows no amount error on open', () => {
     renderFields();
 
@@ -150,7 +154,9 @@ test('#966 #1025 EXP-064 shows the amount error below the field once it is left,
     fireEvent.change(amountInput(), { target: { value: '10' } });
     expect(screen.queryByText(amountMessage())).toBeNull();
     expect(amountInput().getAttribute('aria-invalid')).toBeNull();
-    expect(amountInput().getAttribute('aria-describedby')).toBeNull();
+    // #1025: the EXP-074 currency note (the field hint) is back in the error's place.
+    expect(describedText()).not.toBe(amountMessage());
+    expect(describedText()).toMatch(/currency/);
 
     fireEvent.change(amountInput(), { target: { value: '' } });
     expect(screen.getByRole('alert').textContent).toBe(amountMessage());
@@ -178,7 +184,7 @@ test('#966 EXP-064 leaves another first blocker off the amount field', () => {
 
     expect(screen.queryByText(i18n.t('group:expenses.modal.submitFeedback.amount'))).toBeNull();
     expect(amountInput().getAttribute('aria-invalid')).toBeNull();
-    expect(amountInput().getAttribute('aria-describedby')).toBeNull();
+    expect(describedText()).toMatch(/currency/);
 });
 
 test('#1009 the currency chip opens the currency picker and a pick sets the expense currency', async () => {

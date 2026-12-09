@@ -35,7 +35,7 @@ describe('buildPwaOptions: the table of spec 04 §2.11', () => {
         expect(manifest && manifest.theme_color).toBeUndefined();
     });
 
-    test('the served manifest JSON has no theme_color under the vite-plugin-pwa 1.3.0 merge (#1132)', () => {
+    test('the served manifest JSON has no theme_color under the vite-plugin-pwa 2.0.0 merge (#1132)', () => {
         // vite-plugin-pwa: `Object.assign({}, defaultManifest, options.manifest)`, then
         // `JSON.stringify` into manifest.webmanifest.
         // eslint-disable-next-line no-restricted-syntax -- the vite-plugin-pwa default it must override

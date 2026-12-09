@@ -187,12 +187,12 @@ const toSavedEditSource = (state: ExpenseModalState): ExpenseModalSource => {
 };
 
 const toDraft = (state: ExpenseModalState): ExpenseModalDraft => {
-    // The submit attempt and the amount alert's announcement are transient: not saved (EXP-064).
+    // The submit attempt and the touched amount are transient: not saved (EXP-064).
     const {
         isOpened: _isOpened,
         source: _source,
         isSubmitAttempted: _isSubmitAttempted,
-        isAmountErrorAnnouncedOnBlur: _isAmountErrorAnnouncedOnBlur,
+        isAmountTouched: _isAmountTouched,
         ...fields
     } = state;
 

@@ -102,12 +102,11 @@ export interface ExpenseModalState {
      */
     isSubmitAttempted: boolean;
     /**
-     * KB EXP-064: the amount error appeared as the focus left the amount input for a button or
-     * nothing (the press of the primary blurs it first), so its alert was just announced. That
-     * press leaves the focus where it is (moving it back would read the error twice). Transient:
-     * not saved with the draft; false again on open, close, reset and every initialize.
+     * KB EXP-064 (#1025): the user left the amount input once (not for More options), so its error
+     * shows from then on and the bar hint gives way to it. Transient: not saved with the draft;
+     * false again on open, close, reset and every initialize.
      */
-    isAmountErrorAnnouncedOnBlur: boolean;
+    isAmountTouched: boolean;
 }
 
 /**
@@ -116,7 +115,7 @@ export interface ExpenseModalState {
  */
 export type ExpenseModalDraft = Omit<
     ExpenseModalState,
-    'isOpened' | 'source' | 'isSubmitAttempted' | 'isAmountErrorAnnouncedOnBlur'
+    'isOpened' | 'source' | 'isSubmitAttempted' | 'isAmountTouched'
 > & {
     source: ExpenseModalSource | null;
 };
@@ -167,8 +166,8 @@ interface ExpenseModalActions {
     setAmount: (amount: string) => void;
     /** KB EXP-064: a press of the primary that the first blocking condition stopped. */
     attemptSubmit: () => void;
-    /** The amount input's blur showed its error (`true`), or the focus came back to it (`false`). */
-    setAmountErrorAnnouncedOnBlur: (isAnnounced: boolean) => void;
+    /** KB EXP-064 (#1025): the user left the amount input (its blur). */
+    markAmountTouched: () => void;
     setDate: (date: number) => void;
     setCurrency: (currency: string) => void;
     setCategory: (category: string) => void;

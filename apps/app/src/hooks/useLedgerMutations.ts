@@ -38,6 +38,7 @@ import {
 } from 'entities/ledger';
 import { getAuthSessionVersion, isAuthSessionCurrent } from 'helpers/authSession';
 import { resolveApiErrorMessageFromError } from 'helpers/errors';
+import { markInstallExpenseSaved } from 'helpers/pwaInstall';
 import { toast } from 'helpers/toast';
 import { isNetworkUsable } from 'shared/offline/network';
 import {
@@ -273,8 +274,17 @@ export const useCreateExpense = () => {
         mutateAsync,
         createExpenseViaOutbox,
     );
+    const createExpense = useCallback(
+        (params: CreateExpenseParams): Promise<LedgerWriteResult> =>
+            write(params).then(result => {
+                // #1133 (KB USR-100): a saved expense is the reason to suggest installing the app.
+                markInstallExpenseSaved(Date.now());
+                return result;
+            }),
+        [write],
+    );
 
-    return { createExpense: write, isPending };
+    return { createExpense, isPending };
 };
 
 /** Resolves once what shows the updated expense has reloaded. */

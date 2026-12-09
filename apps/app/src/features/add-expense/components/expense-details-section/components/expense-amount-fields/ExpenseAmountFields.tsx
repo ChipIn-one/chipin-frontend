@@ -1,6 +1,3 @@
-import { useId } from 'react';
-import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Text } from '@radix-ui/themes';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -12,21 +9,15 @@ import {
 } from 'store/expenseModalSelectors';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 
-import { AmountField, TextField } from 'basics/field';
+import { AmountField, fieldHintId, TextField } from 'basics/field';
 import { CurrencyCombobox } from 'components/CurrencyCombobox';
 
 import { EXPENSE_AMOUNT_INPUT_ID } from '../../../../internal/hooks';
 
 import styles from './ExpenseAmountFields.module.css';
 
-/**
- * The blur is the one of a press of the primary (`data-expense-submit` on the editor's submit) or
- * leaves the focus nowhere (a browser that does not focus a pressed button). Any other target
- * (another field, the currency chip) means a later press is not the press that blurred it.
- */
-const isSubmitPressBlur = (element: EventTarget | null): boolean =>
-    element === null ||
-    (element instanceof HTMLElement && element.hasAttribute('data-expense-submit'));
+/** The EXP-074 currency note is the amount field's hint. */
+const CURRENCY_NOTE_ID = fieldHintId(EXPENSE_AMOUNT_INPUT_ID);
 
 /** The More options row of the short form (KB EXP-075): moving there is not leaving the amount. */
 const isMoreOptionsBlur = (element: EventTarget | null): boolean =>
@@ -34,7 +25,6 @@ const isMoreOptionsBlur = (element: EventTarget | null): boolean =>
 
 const ExpenseAmountFields = () => {
     const { t } = useTranslation('group');
-    const currencySourceId = useId();
     const {
         amount,
         currency,
@@ -42,11 +32,11 @@ const ExpenseAmountFields = () => {
         fractionDigits,
         description,
         isAmountBlocking,
-        isSubmitAttempted,
+        isAmountErrorShown,
         setAmount,
         setCurrency,
         setDescription,
-        setAmountErrorAnnouncedOnBlur,
+        markAmountTouched,
     } = useExpenseModalStore(
         useShallow(state => ({
             amount: state.amount,
@@ -60,22 +50,34 @@ const ExpenseAmountFields = () => {
             // sits below the amount field (ExpenseButtons leaves it out of the form-level status).
             isAmountBlocking:
                 selectExpenseSubmitFeedback(state)?.reason === EXPENSE_SUBMIT_BLOCKERS.AMOUNT,
-            isSubmitAttempted: state.isSubmitAttempted,
+            // #1025: the field was left once or the primary was pressed. In the store, so the bar
+            // hint of ExpenseButtons gives way to this error (one explanation at a time).
+            isAmountErrorShown: state.isAmountTouched || state.isSubmitAttempted,
             setAmount: state.setAmount,
             setCurrency: state.setCurrency,
             setDescription: state.setDescription,
-            setAmountErrorAnnouncedOnBlur: state.setAmountErrorAnnouncedOnBlur,
+            markAmountTouched: state.markAmountTouched,
         })),
     );
+
+    const amountError = isAmountBlocking ? t('expenses.modal.submitFeedback.amount') : undefined;
+    const currencySourceNote = currencySource
+        ? t(`expenses.modal.currencySource.${currencySource}`)
+        : undefined;
+    // The Field renders the hint under this id while no error replaces it.
+    const isCurrencyNoteShown =
+        currencySourceNote !== undefined && !(isAmountErrorShown && amountError);
 
     return (
         <div className={styles.root}>
             {/* KB EXP-064 (#1025): never on open; the error shows once the field is left or the
                 primary was pressed, and then follows the input. It mounts only at that moment, so
                 it is a `role="alert"` (the default): announced once as it appears, never with the
-                dialog. The chip shows the code and opens the currency picker (#1009, the same
-                Combobox and store setter as the Currency row of an edit, #1014); the EXP-074
-                source note below describes it. */}
+                dialog. It takes the place of the EXP-074 currency note (the field hint, one slot
+                of fixed height, so nothing below moves); the note comes back when the error
+                clears. The chip shows the code and opens the currency picker (#1009, the same
+                Combobox and store setter as the Currency row of an edit, #1014); the note
+                describes it while shown. */}
             <AmountField
                 id={EXPENSE_AMOUNT_INPUT_ID}
                 label={t('common:fields.amount')}
@@ -85,39 +87,18 @@ const ExpenseAmountFields = () => {
                 renderCurrencyPicker={chip => (
                     <CurrencyCombobox value={currency} trigger={chip} onChange={setCurrency} />
                 )}
-                currencyDescribedBy={currencySource ? currencySourceId : undefined}
-                isBlurIgnored={isMoreOptionsBlur}
+                hint={currencySourceNote}
+                currencyDescribedBy={isCurrencyNoteShown ? CURRENCY_NOTE_ID : undefined}
                 maxFractionDigits={fractionDigits}
-                error={isAmountBlocking ? t('expenses.modal.submitFeedback.amount') : undefined}
-                isSubmitAttempted={isSubmitAttempted}
-                // The alert appears on this blur (it was not shown before): a press of the primary
-                // that caused the blur leaves the focus where it is, so it is read once (EXP-064).
-                // One-shot: any other blur clears it, so a later press still moves the focus.
-                onBlur={event =>
-                    setAmountErrorAnnouncedOnBlur(
-                        isAmountBlocking &&
-                            event.currentTarget.getAttribute('aria-invalid') !== 'true' &&
-                            isSubmitPressBlur(event.relatedTarget),
-                    )
-                }
-                onFocus={() => setAmountErrorAnnouncedOnBlur(false)}
+                error={amountError}
+                isErrorVisible={isAmountErrorShown}
+                // A move to More options is not leaving the amount (KB EXP-075).
+                onBlur={event => {
+                    if (!isMoreOptionsBlur(event.relatedTarget)) {
+                        markAmountTouched();
+                    }
+                }}
             />
-
-            {/* KB EXP-074: where the automatic currency came from (a new expense only); wraps on
-                narrow screens. */}
-            {currencySource ? (
-                <Text
-                    as="p"
-                    id={currencySourceId}
-                    size="2"
-                    color={PROP_COLOR.neutral}
-                    m="0"
-                    wrap="pretty"
-                    className={styles.currencySource}
-                >
-                    {t(`expenses.modal.currencySource.${currencySource}`)}
-                </Text>
-            ) : null}
 
             <TextField
                 label={t('common:fields.description')}

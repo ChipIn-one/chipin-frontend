@@ -1,6 +1,7 @@
 import { formatPremiumDate, formatPromoCount, isPremiumActive } from './earlySupporter';
 import { EarlySupporterHero, EarlySupporterTile } from './EarlySupporterHero';
 import { EarlySupporterPromoModal } from './EarlySupporterPromoModal';
+import { isPromoThisVisit, subscribePromo } from './promoState';
 
 export {
     EarlySupporterHero,
@@ -9,4 +10,6 @@ export {
     formatPremiumDate,
     formatPromoCount,
     isPremiumActive,
+    isPromoThisVisit,
+    subscribePromo,
 };

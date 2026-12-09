@@ -17,6 +17,9 @@ updates:
       # needs the TS API (#1193). Minor and patch updates still flow.
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
+      # radix-ui 1.8.4 breaks Dialog/Sheet backdrop close; see ChipIn-one/chipin-frontend#1259
+      - dependency-name: 'radix-ui'
+        versions: ['>= 1.8.2']
     groups:
       npm-minor-and-patch:
         applies-to: 'version-updates'
@@ -42,6 +45,21 @@ updates:
   # same branch as version updates; see docs/dependabot-security-updates.md.
   - package-ecosystem: 'npm'
     directory: '/'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 0
+    # No radix-ui ignore here: a security fix must still open a PR. If it bumps
+    # radix-ui past 1.8.1, Dialog/Sheet/TopLayer tests catch #1259 in CI.
+    groups:
+      npm-security:
+        applies-to: 'security-updates'
+        patterns:
+          - '*'
+
+  # Bubblewrap CLI for the Android TWA build (android/twa/build.sh): security
+  # updates only; open-pull-requests-limit 0 turns off version-update PRs.
+  - package-ecosystem: 'npm'
+    directory: '/android/twa'
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 0

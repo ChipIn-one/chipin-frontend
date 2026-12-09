@@ -21,6 +21,14 @@ interface Props {
     namePlaceholder?: string;
     /** The helper under the name (New group: "Everyone in the group sees this", #1180). */
     nameHint?: string;
+    /** The id of the name input (New group scrolls it into view after a blocked press, #1025). */
+    nameId?: string;
+    /**
+     * Overrides the name error timing (#1025): New group shows it after the name's blur or a press
+     * of its dimmed primary, and hides its bar hint then.
+     */
+    isNameErrorVisible?: boolean;
+    onNameBlur?: () => void;
     onDescriptionChange: (description: string) => void;
     onNameChange: (name: string) => void;
 }
@@ -33,6 +41,9 @@ const GroupDetailsFields = ({
     name,
     namePlaceholder,
     nameHint,
+    nameId,
+    isNameErrorVisible,
+    onNameBlur,
     onDescriptionChange,
     onNameChange,
 }: Props) => {
@@ -43,6 +54,7 @@ const GroupDetailsFields = ({
     return (
         <>
             <TextField
+                id={nameId}
                 label={t('common:fields.groupName')}
                 value={name}
                 maxLength={GROUP_NAME_MAX_LENGTH}
@@ -51,9 +63,11 @@ const GroupDetailsFields = ({
                 // The native maxLength stops typing past the limit, so the failing check a user
                 // can reach is the empty name; it shows after blur (#1025).
                 error={name.trim() ? undefined : t('modal.fields.nameRequired')}
+                isErrorVisible={isNameErrorVisible}
                 placeholder={namePlaceholder ?? t('modal.fields.namePlaceholder')}
                 disabled={isSaving}
                 onChange={event => onNameChange(event.target.value)}
+                onBlur={onNameBlur}
             />
 
             <div className={styles.description}>
