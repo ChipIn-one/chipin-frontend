@@ -166,14 +166,19 @@ Docs that describe the Vercel flow: `DEPLOYMENT.md`, `docs/e2e-tests.md`,
 
 All Workers in the zone account (D1). One `wrangler.jsonc` per app with Wrangler environments, so
 the Worker code is one file per app. What differs per host (API upstream, `Origin` rewrite, robots
-headers) is decided in code by the host class, not by a Wrangler variable.
+headers) is decided in code by the host class, not by a Wrangler variable. Each Worker learns only
+its own class from the per-environment Wrangler var `WORKER_HOST_CLASS` (`prod`, `dev`, `preview`;
+pinned by `wrangler.test.ts`); a wrong value can only cause 404, because the upstream and the
+`Origin` rewrite still follow the class of the request host.
 
 **No prod Worker at the top level (review r2 NS7).** The top level (default environment) of each
 `wrangler.jsonc` names a non-prod Worker (`chipin-app-dev`, `chipin-site-dev`); the prod Workers
 exist only as an explicit `env.production`. A call that drops `--env` therefore never reaches prod.
 A test over `.github/workflows` asserts that every `wrangler` call carries `--env dev` or
 `--env preview`, and that `--env production` appears only with `versions upload` in the upload job
-of `release.yml`. This shapes PR 1's `wrangler.jsonc`.
+of `release.yml`. This shapes PR 1's `wrangler.jsonc`. `chipin-www` has its own config,
+`apps/site/wrangler.www.jsonc`, with no `dev` or `preview` environment: its only valid call is
+`versions upload --env production -c wrangler.www.jsonc`, and the workflow test covers it too.
 
 | Worker                | Serves                                                       | `/api` upstream              | `workers_dev` / `preview_urls` | Deployed version                      |
 | --------------------- | ------------------------------------------------------------ | ---------------------------- | ------------------------------ | ------------------------------------- |
@@ -212,11 +217,13 @@ Rules carried over from the pilot and tightened:
   `api.chipin.one` to the host today.
 - **`Origin` rewrite only in the `preview` class** (section 5.3); tests prove that the `prod` and
   `dev` classes never rewrite.
-- **Proxy header hygiene.** The `/api` and `/api/stats` proxies drop the client's forwarding and
-  hop-by-hop headers (`X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Real-IP`,
-  `Forwarded`, `Connection`, `Keep-Alive`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`,
-  `Proxy-*`), then set `X-Forwarded-For` from the incoming `CF-Connecting-IP` and `X-Forwarded-Host`
-  from the request host. Which header the API trusts for the client IP is a backend confirmation
+- **Proxy header hygiene.** The `/api` and `/api/stats` proxies drop the client's forwarding,
+  client-IP alias, URL-override and hop-by-hop headers (every `X-Forwarded-*`, `X-Real-IP`,
+  `Forwarded`, `True-Client-IP`, `X-Client-IP`, `X-Cluster-Client-IP`, `CF-Connecting-IPv6`,
+  `X-Original-Forwarded-For`, `X-Original-URL`, `X-Rewrite-URL`, `Connection`, `Keep-Alive`, `TE`,
+  `Trailer`, `Transfer-Encoding`, `Upgrade`, `Host`, `Proxy-*`), then set `X-Forwarded-For` from the
+  incoming `CF-Connecting-IP`, `X-Forwarded-Host` from the request host and
+  `X-Forwarded-Proto: https`. A plain `http:` request gets 404 before any routing. Which header the API trusts for the client IP is a backend confirmation
   (section 12). Unit tests cover spoofed headers; the rehearsal (section 9.1) checks what the prod
   API sees.
 - **Static assets are served before Worker code** on every host routed to a Worker, so the host
@@ -238,7 +245,8 @@ Rules carried over from the pilot and tightened:
 
   A test per target compares the generated headers with the `vercel.json` headers of the matching
   host and checks both outputs are equal; the smoke asserts the robots header per host (section
-  6.2).
+  6.2). The build writes `dist/_headers` (and the site's `dist/_redirects`, literal paths only) only
+  when `CHIPIN_DEPLOY_TARGET` is set; a Vercel build with the variable set fails.
 
 ## 4. Build and trust split
 
@@ -247,7 +255,7 @@ the runner rule of D6) → **artifact check** (only `app/dist` and/or `site/dist
 directory of each built Worker (fixed names, set in PR 2), the `asset-manifest.json`
 files and, for previews, `meta.json`; no symlink, no `wrangler*.json*` or `.wrangler/` anywhere;
 review r3 N6) → **upload or deploy** (GitHub-hosted, pinned `wrangler`, sparse
-checkout of `wrangler.jsonc` only, token from a repository secret, D7). The prod promote is not a
+checkout of the `wrangler.jsonc` files and `apps/site/wrangler.www.jsonc` only, token from a repository secret, D7). The prod promote is not a
 workflow step: the owner runs it locally (section 6.2).
 
 Which code and config the token job runs (review r2 NS6):
@@ -1205,7 +1213,8 @@ the extra Worker; it then lives outside the repository. Check:
   sign-in or any `POST`, because the prod `Origin` allowlist rejects these hosts: the first prod
   sign-in on Workers happens live in step 3 of section 9.2, which is one more reason to keep the
   14-day window. The `*-cutover` hosts serve the prod headers, so the site there carries no
-  `noindex`: an unlinked, short-lived duplicate, accepted. They are removed in the cut-over session
+  `noindex` and is indexable: an unlinked, short-lived duplicate with a canonical to `chipin.one`,
+  accepted. They are removed in the cut-over session
   (section 9.2 step 5). After the rehearsal the owner updates `WORKERS_DRIFT_BASELINE` (section 6.2).
 - The owner records the current DNS records of `app.chipin.one`, `chipin.one` and `www.chipin.one`
   (type, value, proxy status, TTL) in the cut-over Issue; they are the rollback values.
@@ -1406,8 +1415,10 @@ One precise message to the backend owner, together with the `app-preview` allowl
    subdomain? They share one site with our version preview hosts.
 3. **Client IP (S5).** Which header does the API trust for the client IP (rate limits on sign-in,
    invites, provisioning; audit logs): `X-Forwarded-For` (which hop), `CF-Connecting-IP` or another?
-   How does `CF-Connecting-IP` arrive on a same-zone subrequest from a Worker? The proxy will strip
-   client-supplied forwarding headers and set `X-Forwarded-For` from `CF-Connecting-IP` (section 3).
+   How does `CF-Connecting-IP` arrive on a same-zone subrequest from a Worker? Does the API read
+   `X-Forwarded-Proto` (or other `X-Forwarded-*`) to build URLs? The proxy strips every
+   client-supplied forwarding and client-IP header and sets `X-Forwarded-For` from
+   `CF-Connecting-IP`, `X-Forwarded-Host` and `X-Forwarded-Proto: https` (section 3).
    The rehearsal (section 9.1) can show what the prod API sees only through the backend owner's
    logs; we ask him to read them during the rehearsal.
 4. **`Origin` use (Q3).** Is `Origin` used only for CORS/CSRF decisions, never to build redirects,

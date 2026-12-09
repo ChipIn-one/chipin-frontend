@@ -27,6 +27,7 @@ const { home } = messages(locale).meta;
 const appOrigin = resolveAppOrigin({
     value: import.meta.env.PUBLIC_APP_ORIGIN,
     onVercel: process.env.VERCEL === '1',
+    deployTarget: process.env.CHIPIN_DEPLOY_TARGET,
 });
 const signInUrl = appLoginUrl(appOrigin, locale);
 ---

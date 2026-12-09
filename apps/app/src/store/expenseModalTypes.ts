@@ -1,5 +1,6 @@
 import type { User } from 'api/chipin.types';
 import type { ExpenseSplitMode } from 'constants/chipin';
+import type { ExpenseDraft } from 'entities/ledger';
 
 import type { ExpenseModalOriginalState } from './expenseModalUpdate';
 
@@ -107,6 +108,12 @@ export interface ExpenseModalState {
      * false again on open, close, reset and every initialize.
      */
     isAmountTouched: boolean;
+    /**
+     * KB NET-009 (#1140): the failed edit (its op id) of an expense deleted by someone else that
+     * this create adds back as new ("Add as new"); saving removes it from the outbox. Null for any
+     * other opening; not saved with the draft.
+     */
+    recreatedOpId: string | null;
 }
 
 /**
@@ -115,7 +122,7 @@ export interface ExpenseModalState {
  */
 export type ExpenseModalDraft = Omit<
     ExpenseModalState,
-    'isOpened' | 'source' | 'isSubmitAttempted' | 'isAmountTouched'
+    'isOpened' | 'source' | 'isSubmitAttempted' | 'isAmountTouched' | 'recreatedOpId'
 > & {
     source: ExpenseModalSource | null;
 };
@@ -142,6 +149,11 @@ export interface ExpenseModalEditInitialization {
 
 interface ExpenseModalActions {
     open: (options?: ExpenseModalOpenOptions) => void;
+    /**
+     * KB NET-009 (#1140): opens a new expense prefilled with `prefill` (its target, amount,
+     * description, payer, split, category and date) that re-creates the failed edit `opId`.
+     */
+    openRecreate: (prefill: ExpenseDraft, opId: string) => void;
     close: () => void;
     setIsOpened: (isOpened: boolean) => void;
     initialize: (source: ExpenseModalSource) => void;

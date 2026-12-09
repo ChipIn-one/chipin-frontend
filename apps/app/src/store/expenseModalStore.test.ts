@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
 import { currencyCode, fromUnits } from 'shared/money';
@@ -1070,4 +1070,231 @@ test('GRP-064 a group list that arrives after the opening still gets the presele
         [otherMember.id]: false,
     });
     expect(state.paidById).toBe(currentUser.id);
+});
+
+const recreateSource: ExpenseModalSource = {
+    context: 'dashboard',
+    currentUser,
+    defaultCurrency: 'USD',
+    defaultCategory: 'food',
+    skipCategory: false,
+    groups: [{ id: 'group-1', members: [currentUser, friend, groupMember] }],
+    knownFriends: [friend],
+    defaultGroupId: 'group-1',
+};
+
+test('NET-009: "Add as new" opens a create on the expense group with its fields, once', () => {
+    const store = useExpenseModalStore.getState();
+
+    store.openRecreate(
+        {
+            groupId: 'group-1',
+            description: 'Dinner',
+            amount: fromUnits(1_200_000n, currencyCode('EUR')),
+            date: 1_717_200_000,
+            payerId: friend.id,
+            participantIds: [currentUser.id, friend.id],
+            category: 'transport',
+            sharingMode: { type: 'AUTO' },
+        },
+        'op-1',
+    );
+    useExpenseModalStore.getState().initialize(recreateSource);
+    const state = useExpenseModalStore.getState();
+
+    expect(state).toMatchObject({
+        isOpened: true,
+        mode: 'create',
+        recreatedOpId: 'op-1',
+        targetMode: 'group',
+        groupId: 'group-1',
+        description: 'Dinner',
+        amount: '120',
+        currency: 'EUR',
+        isCurrencyManuallyEdited: true,
+        category: 'transport',
+        paidById: friend.id,
+        date: 1_717_200_000,
+        splitMode: EXPENSE_SPLIT_MODES.EQUAL,
+        editContext: null,
+    });
+    expect(state.includedParticipantIds).toEqual({
+        [currentUser.id]: true,
+        [friend.id]: true,
+        [groupMember.id]: false,
+    });
+    expect(selectExpensePayload(state)).toMatchObject({
+        groupId: 'group-1',
+        description: 'Dinner',
+        payerId: friend.id,
+        participantIds: [currentUser.id, friend.id],
+    });
+
+    // The prefill is used once: a plain create opened next starts empty and re-creates nothing.
+    useExpenseModalStore.getState().close();
+    useExpenseModalStore.getState().open();
+    useExpenseModalStore.getState().initialize(recreateSource);
+    expect(useExpenseModalStore.getState()).toMatchObject({
+        recreatedOpId: null,
+        description: '',
+        amount: '',
+    });
+});
+
+test('NET-009: a saved 70/30 split comes back as exact amounts the form accepts', () => {
+    const usd = (minor: bigint) => fromUnits(minor, currencyCode('USD'));
+
+    useExpenseModalStore.getState().openRecreate(
+        {
+            description: 'Taxi',
+            amount: usd(1_000_000n),
+            date: 1_717_200_000,
+            payerId: currentUser.id,
+            participantIds: [currentUser.id, friend.id],
+            category: null,
+            sharingMode: {
+                type: 'EXACT',
+                customShares: { [currentUser.id]: usd(700_000n), [friend.id]: usd(300_000n) },
+            },
+        },
+        'op-3',
+    );
+    useExpenseModalStore.getState().initialize(recreateSource);
+    const state = useExpenseModalStore.getState();
+
+    expect(state).toMatchObject({
+        amount: '100',
+        splitMode: EXPENSE_SPLIT_MODES.AMOUNTS,
+        amountShares: { [currentUser.id]: '70', [friend.id]: '30' },
+    });
+    expect(selectIsSubmitDisabled(state)).toBe(false);
+    expect(selectExpensePayload(state)?.sharingMode).toEqual({
+        type: 'EXACT',
+        customShares: { [currentUser.id]: usd(700_000n), [friend.id]: usd(300_000n) },
+    });
+});
+
+test('NET-009: a personal expense opens on its friend with the queued split', () => {
+    useExpenseModalStore.getState().openRecreate(
+        {
+            description: null,
+            amount: fromUnits(300_000n, currencyCode('USD')),
+            date: 1_717_200_000,
+            payerId: currentUser.id,
+            participantIds: [currentUser.id, friend.id],
+            category: null,
+            sharingMode: {
+                type: 'PERCENTAGE',
+                percentageShares: { [currentUser.id]: '70', [friend.id]: '30' },
+            },
+        },
+        'op-2',
+    );
+    useExpenseModalStore.getState().initialize(recreateSource);
+
+    expect(useExpenseModalStore.getState()).toMatchObject({
+        recreatedOpId: 'op-2',
+        targetMode: 'friends',
+        selectedFriendId: friend.id,
+        description: '',
+        amount: '30',
+        category: '',
+        splitMode: EXPENSE_SPLIT_MODES.PERCENT,
+        percentShares: { [currentUser.id]: '70', [friend.id]: '30' },
+    });
+    // Closing without saving forgets the failed edit.
+    useExpenseModalStore.getState().close();
+    expect(useExpenseModalStore.getState().recreatedOpId).toBeNull();
+});
+
+describe('NET-009 (M1) late groups or friends keep the "Add as new" prefill', () => {
+    const usd = (minor: bigint) => fromUnits(minor, currencyCode('USD'));
+    const exact70to30 = {
+        type: 'EXACT' as const,
+        customShares: { [currentUser.id]: usd(700_000n), [friend.id]: usd(300_000n) },
+    };
+
+    test('the group loads after the form opened: the payer, participants and split stay', () => {
+        useExpenseModalStore.getState().openRecreate(
+            {
+                groupId: 'group-1',
+                description: 'Dinner',
+                amount: usd(1_000_000n),
+                date: 1_717_200_000,
+                payerId: friend.id,
+                participantIds: [currentUser.id, friend.id],
+                category: null,
+                sharingMode: exact70to30,
+            },
+            'op-1',
+        );
+        // Cold start: no group yet.
+        useExpenseModalStore.getState().initialize({ ...recreateSource, groups: [] });
+        expect(useExpenseModalStore.getState().groupId).toBe('');
+
+        useExpenseModalStore.getState().applyLateGroups(recreateSource);
+        const state = useExpenseModalStore.getState();
+
+        expect(state).toMatchObject({
+            groupId: 'group-1',
+            paidById: friend.id,
+            splitMode: EXPENSE_SPLIT_MODES.AMOUNTS,
+            amountShares: { [currentUser.id]: '70', [friend.id]: '30' },
+            includedParticipantIds: {
+                [currentUser.id]: true,
+                [friend.id]: true,
+                [groupMember.id]: false,
+            },
+        });
+        expect(selectIsSubmitDisabled(state)).toBe(false);
+        expect(selectExpensePayload(state)).toMatchObject({
+            groupId: 'group-1',
+            payerId: friend.id,
+            participantIds: [currentUser.id, friend.id],
+            sharingMode: exact70to30,
+        });
+    });
+
+    test('the friends load after the form opened: the same friend, payer and split stay', () => {
+        const otherFriend = { id: 'user-4', displayName: 'Other', picture: null };
+
+        useExpenseModalStore.getState().openRecreate(
+            {
+                description: 'Taxi',
+                amount: usd(1_000_000n),
+                date: 1_717_200_000,
+                payerId: friend.id,
+                participantIds: [currentUser.id, friend.id],
+                category: null,
+                sharingMode: exact70to30,
+            },
+            'op-2',
+        );
+        // Cold start: another friend known first, the expense's friend not yet.
+        useExpenseModalStore
+            .getState()
+            .initialize({ ...recreateSource, groups: [], knownFriends: [otherFriend] });
+        expect(useExpenseModalStore.getState()).toMatchObject({
+            targetMode: 'friends',
+            selectedFriendId: friend.id,
+            paidById: friend.id,
+        });
+
+        useExpenseModalStore
+            .getState()
+            .applyLateKnownFriends({ ...recreateSource, knownFriends: [otherFriend, friend] });
+        const state = useExpenseModalStore.getState();
+
+        expect(state).toMatchObject({
+            selectedFriendId: friend.id,
+            paidById: friend.id,
+            splitMode: EXPENSE_SPLIT_MODES.AMOUNTS,
+            amountShares: { [currentUser.id]: '70', [friend.id]: '30' },
+        });
+        expect(selectExpensePayload(state)).toMatchObject({
+            payerId: friend.id,
+            participantIds: [currentUser.id, friend.id],
+            sharingMode: exact70to30,
+        });
+    });
 });

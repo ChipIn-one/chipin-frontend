@@ -187,12 +187,14 @@ const toSavedEditSource = (state: ExpenseModalState): ExpenseModalSource => {
 };
 
 const toDraft = (state: ExpenseModalState): ExpenseModalDraft => {
-    // The submit attempt and the touched amount are transient: not saved (EXP-064).
+    // The submit attempt and the touched amount are transient: not saved (EXP-064); so is the
+    // failed edit a create re-creates (NET-009): a restored create leaves it in the outbox.
     const {
         isOpened: _isOpened,
         source: _source,
         isSubmitAttempted: _isSubmitAttempted,
         isAmountTouched: _isAmountTouched,
+        recreatedOpId: _recreatedOpId,
         ...fields
     } = state;
 

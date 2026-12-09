@@ -22,6 +22,7 @@ import { ExpenseDirectNoFriendState } from './components/expense-direct-no-frien
 import { ExpenseShortForm } from './components/expense-short-form/ExpenseShortForm';
 import { ExpenseSplitSheet } from './components/expense-split-sheet/ExpenseSplitSheet';
 import { ExpenseTargetSection } from './components/expense-target-section/ExpenseTargetSection';
+import { RecreateNotice } from './components/recreate-notice/RecreateNotice';
 import { useExpenseModalOpenChange, useExpenseModalSource } from './internal/hooks';
 
 /**
@@ -190,6 +191,7 @@ const AddExpenseModal = () => {
         >
             <Flex direction="column" gap="4">
                 <ConflictDraftNotice />
+                <RecreateNotice />
                 {/* KB EXP-075: a new expense opens in the short view; an edit shows every option. */}
                 {mode === 'edit' ? (
                     <>

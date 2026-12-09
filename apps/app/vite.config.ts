@@ -6,9 +6,14 @@ import svgr from 'vite-plugin-svgr';
 
 import { resolveAppVersionInfo } from '../../scripts/version-resolver.mjs';
 
+import { type DeployTarget, parseDeployTarget } from './cloudflare/deployTarget.ts';
+import { workersHeadersPlugin } from './cloudflare/headers.ts';
 import { buildPwaOptions } from './pwa.config.ts';
 import { brandPlugin, themeInitPlugin } from './scripts/brand-plugin.ts';
-import { shouldUploadSourcemaps } from './scripts/sentry-sourcemaps.ts';
+import {
+    shouldEmitWorkersSourcemaps,
+    shouldUploadSourcemaps,
+} from './scripts/sentry-sourcemaps.ts';
 
 // https://vite.dev/config/
 
@@ -25,9 +30,41 @@ interface SentryUploadConfig {
     project: string;
 }
 
-const resolveSentryBuildConfig = (env: Record<string, string>): SentryBuildConfig => {
+/**
+ * Sentry of a Workers deploy build (`CHIPIN_DEPLOY_TARGET`, docs/architecture/workers-release-flow.md
+ * §4): `VITE_CHIPIN_ENV` is required, `production` only with `prod` and a release tag, the others
+ * only with `dev`. The Vercel rules below stay unchanged until the Vercel removal (PR 6).
+ */
+const resolveWorkersSentryBuildConfig = (
+    deployTarget: DeployTarget,
+    chipInEnvironment: string | undefined,
+    isRelease: boolean,
+): SentryBuildConfig => {
+    if (deployTarget === 'production') {
+        if (chipInEnvironment !== 'prod') {
+            throw new Error('VITE_CHIPIN_ENV must be "prod" for CHIPIN_DEPLOY_TARGET=production');
+        }
+        if (!isRelease) {
+            throw new Error('CHIPIN_DEPLOY_TARGET=production requires a release tag on the commit');
+        }
+
+        return { enabled: true, environment: 'production' };
+    }
+
+    if (chipInEnvironment !== 'dev') {
+        throw new Error(`VITE_CHIPIN_ENV must be "dev" for CHIPIN_DEPLOY_TARGET=${deployTarget}`);
+    }
+
+    return { enabled: true, environment: deployTarget };
+};
+
+export const resolveSentryBuildConfig = (
+    env: Record<string, string>,
+    isRelease: boolean,
+): SentryBuildConfig => {
     const chipInEnvironment = env.VITE_CHIPIN_ENV;
     const vercelEnvironment = env.VERCEL_ENV;
+    const deployTarget = parseDeployTarget(env.CHIPIN_DEPLOY_TARGET);
 
     if (
         chipInEnvironment !== undefined &&
@@ -35,6 +72,15 @@ const resolveSentryBuildConfig = (env: Record<string, string>): SentryBuildConfi
         chipInEnvironment !== 'prod'
     ) {
         throw new Error(`Unsupported ChipIn environment: ${chipInEnvironment}`);
+    }
+
+    if (deployTarget !== undefined) {
+        // A Workers build is never a Vercel build: one platform decides, not both.
+        if (vercelEnvironment !== undefined || env.VERCEL === '1') {
+            throw new Error('CHIPIN_DEPLOY_TARGET must not be set in a Vercel build');
+        }
+
+        return resolveWorkersSentryBuildConfig(deployTarget, chipInEnvironment, isRelease);
     }
 
     if (vercelEnvironment === 'preview') {
@@ -71,7 +117,7 @@ const resolveSentryBuildConfig = (env: Record<string, string>): SentryBuildConfi
     };
 };
 
-const resolveSentryUploadConfig = (
+export const resolveSentryUploadConfig = (
     env: Record<string, string>,
     sentryBuildConfig: SentryBuildConfig,
     isRelease: boolean,
@@ -100,14 +146,43 @@ const resolveSentryUploadConfig = (
     };
 };
 
+/**
+ * The tagged Workers production build (release.yml, spec §6.2 and §8): hidden source maps with
+ * Sentry debug IDs, uploaded by the separate `sentry` job, never by the build. The build job holds
+ * no Sentry token; a token in its environment is refused, so the plugin cannot upload from it.
+ */
+export const resolveWorkersSourcemaps = (
+    env: Record<string, string>,
+    sentryBuildConfig: SentryBuildConfig,
+    isRelease: boolean,
+): boolean => {
+    if (!shouldEmitWorkersSourcemaps(env, isRelease) || !sentryBuildConfig.enabled) {
+        return false;
+    }
+
+    if (env.SENTRY_AUTH_TOKEN) {
+        throw new Error(
+            'The Workers production build uploads no source maps: SENTRY_AUTH_TOKEN must not be set',
+        );
+    }
+
+    return true;
+};
+
 const appVersionInfo = resolveAppVersionInfo();
 const appVersion = appVersionInfo.version;
 
 export default defineConfig(({ command, mode }) => {
     const buildEnvironment = loadEnv(mode, '.', '');
     const pwaAppName = buildEnvironment.VITE_CHIPIN_ENV === 'dev' ? 'ChipIn DEV' : 'ChipIn';
-    const sentryBuildConfig = resolveSentryBuildConfig(buildEnvironment);
+    const deployTarget = parseDeployTarget(buildEnvironment.CHIPIN_DEPLOY_TARGET);
+    const sentryBuildConfig = resolveSentryBuildConfig(buildEnvironment, appVersionInfo.isRelease);
     const sentryUploadConfig = resolveSentryUploadConfig(
+        buildEnvironment,
+        sentryBuildConfig,
+        appVersionInfo.isRelease,
+    );
+    const workersSourcemaps = resolveWorkersSourcemaps(
         buildEnvironment,
         sentryBuildConfig,
         appVersionInfo.isRelease,
@@ -171,6 +246,27 @@ export default defineConfig(({ command, mode }) => {
                       }),
                   ]
                 : []),
+            ...(workersSourcemaps
+                ? [
+                      // Debug IDs only: no auth token, no release, no upload (spec §8).
+                      sentryVitePlugin({
+                          telemetry: false,
+                          release: {
+                              name: appVersion,
+                              inject: false,
+                              create: false,
+                              finalize: false,
+                              setCommits: false,
+                          },
+                          sourcemaps: {
+                              assets: './dist/**',
+                              ignore: ['**/node_modules/**', './dist/assets/rolldown-runtime-*.js'],
+                          },
+                      }),
+                  ]
+                : []),
+            // `dist/_headers` of a Workers deploy build; nothing without a target (spec §3).
+            workersHeadersPlugin(deployTarget),
             // The anti-FOUC theme script becomes the first element of `<head>` in index.html: its hook
             // runs late (`order: 'post'`), and no hook after it prepends to `<head>`.
             themeInitPlugin(),
@@ -184,8 +280,9 @@ export default defineConfig(({ command, mode }) => {
         },
 
         build: {
-            // Emit hidden source maps only for the Sentry upload, which deletes them from dist afterwards.
-            sourcemap: sentryUploadConfig ? 'hidden' : false,
+            // Emit hidden source maps only for the Sentry upload, which deletes them from dist afterwards,
+            // or for the tagged Workers production build, whose release job moves them out of dist.
+            sourcemap: sentryUploadConfig || workersSourcemaps ? 'hidden' : false,
             rolldownOptions: {
                 input: 'index.html',
                 output: {
