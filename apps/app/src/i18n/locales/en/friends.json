@@ -75,7 +75,8 @@
             "youOwe": "you owe",
             "owedToYou": "owed to you",
             "nothingYouOwe": "nothing you owe",
-            "nothingOwedToYou": "nothing owed to you"
+            "nothingOwedToYou": "nothing owed to you",
+            "noneFound": "No balances among the friends found"
         }
     }
 }

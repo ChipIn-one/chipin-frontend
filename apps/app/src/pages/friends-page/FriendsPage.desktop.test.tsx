@@ -90,7 +90,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-    vi.unstubAllGlobals();
+    delete (navigator as { share?: unknown }).share;
 });
 
 const renderPage = (client = createTestQueryClient()) =>
@@ -225,11 +225,19 @@ test('USR-014 the pane invite: Share only with the system share sheet', () => {
     expect(within(pane()).queryByRole('button', { name: 'Share' })).toBeNull();
     unmount();
 
-    vi.stubGlobal('navigator', { ...navigator, share: vi.fn() });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn() });
     layout.isCoarse = true;
     renderPage();
 
     expect(within(pane()).getByRole('button', { name: 'Share' })).toBeTruthy();
+});
+
+test('USR-014 the pane invite: no Share with `navigator.share` but a fine pointer', () => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn() });
+    layout.isCoarse = false;
+    renderPage();
+
+    expect(within(pane()).queryByRole('button', { name: 'Share' })).toBeNull();
 });
 
 test('USR-014 the pane invite: Show QR code shows the code in place and says it is expanded', async () => {
@@ -264,6 +272,7 @@ test('USR-014 totals by currency stay while a search finds only settled friends'
     const totals = within(pane()).getByRole('region', { name: 'Totals by currency' });
 
     expect(within(totals).queryAllByRole('listitem')).toHaveLength(0);
+    expect(within(totals).getByText('No balances among the friends found')).toBeTruthy();
 });
 
 test('USR-014 an open "Settled up" stays open after a search is typed and cleared', async () => {

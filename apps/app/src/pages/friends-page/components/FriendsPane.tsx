@@ -183,7 +183,9 @@ const FriendsPaneTotals = ({
                         );
                     })}
                 </ul>
-            ) : null}
+            ) : (
+                <p className={styles.none}>{t('desktop.totals.noneFound')}</p>
+            )}
         </PaneCard>
     );
 };

@@ -79,7 +79,8 @@
             "youOwe": "вы должны",
             "owedToYou": "должны вам",
             "nothingYouOwe": "вы ничего не должны",
-            "nothingOwedToYou": "вам ничего не должны"
+            "nothingOwedToYou": "вам ничего не должны",
+            "noneFound": "Среди найденных друзей нет долгов"
         }
     }
 }

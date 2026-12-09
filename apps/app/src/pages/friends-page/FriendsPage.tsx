@@ -34,6 +34,7 @@ const FriendsPage = () => {
     const isEmptyFriends = friends?.length === 0;
 
     // USR-014: Totals by currency stays while any friend has a balance, whatever the search finds.
+    // `hasBalances` counts readable, non-zero balances, so friends with only unreadable or zero-net balances do not show the card.
     const hasBalances = useMemo(
         () =>
             friends?.some(friend => friend.balances.some(balance => !isZero(balance.net))) ?? false,
