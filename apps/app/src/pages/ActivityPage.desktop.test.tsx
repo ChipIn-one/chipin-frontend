@@ -1,6 +1,6 @@
 // ACT-043 (#1235): from `lg` the Activity page is list-detail: the title row, the type filter and
 // the feed in the content pane, the selected row's details in the supporting pane.
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -127,13 +127,60 @@ test('ACT-043 a click selects the row for the pane instead of leaving the page',
     expect(first.getAttribute('aria-current')).toBe('true');
     expect(second.hasAttribute('aria-current')).toBe(false);
     expect(
-        within(screen.getByRole('complementary', { name: 'Activity details' })).getByRole('status'),
-    ).toBeTruthy();
+        within(screen.getByRole('complementary', { name: 'Activity details' }))
+            .getAllByRole('status')
+            .some(item => item.getAttribute('aria-busy') === 'true'),
+    ).toBe(true);
 
     await userEvent.click(second);
 
     expect(first.hasAttribute('aria-current')).toBe(false);
     expect(second.getAttribute('aria-current')).toBe('true');
+});
+
+const feedRows = (): [HTMLElement, HTMLElement] => {
+    const [first, second] = within(screen.getByTestId('activity-list')).getAllByRole('link');
+
+    if (!first || !second) {
+        throw new Error('the feed has two rows');
+    }
+    return [first, second];
+};
+
+test('ACT-043 a ctrl or meta click is left to the browser: no selection, no preventDefault', () => {
+    renderPage();
+
+    const [first, second] = feedRows();
+
+    // `fireEvent` returns false when a handler called preventDefault.
+    expect(fireEvent.click(first, { ctrlKey: true })).toBe(true);
+    expect(fireEvent.click(second, { metaKey: true })).toBe(true);
+    expect(first.hasAttribute('aria-current')).toBe(false);
+    expect(second.hasAttribute('aria-current')).toBe(false);
+});
+
+test('ACT-043 Enter on a focused row selects it and keeps the focus on the row', async () => {
+    renderPage();
+
+    const [first] = feedRows();
+
+    first.focus();
+    await userEvent.keyboard('{Enter}');
+
+    expect(first.getAttribute('aria-current')).toBe('true');
+    expect(document.activeElement).toBe(first);
+    expect(screen.queryByTestId('navigated')).toBeNull();
+});
+
+test('ACT-043 the selected row keeps its real href', async () => {
+    renderPage();
+
+    const [first] = feedRows();
+
+    await userEvent.click(first);
+
+    expect(first.getAttribute('aria-current')).toBe('true');
+    expect(first.getAttribute('href')).toBe('/activity/p1');
 });
 
 test('ACT-043 below `lg` a row still opens its page and there is no pane', async () => {

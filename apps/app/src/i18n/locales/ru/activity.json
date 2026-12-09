@@ -132,6 +132,10 @@
         "lastEdit": "Последнее изменение",
         "change": "Изменение",
         "amountChange": "Сумма <from/> → <to/>",
-        "byAt": "{{name}} · {{time}}"
+        "byAt": "{{name}} · {{time}}",
+        "settlementTitleYou": "Вы заплатили {{to}}",
+        "youPaid": "вы заплатили",
+        "youPaidMeta": "Вы заплатили",
+        "announcement": "{{title}}, <amount/>"
     }
 }

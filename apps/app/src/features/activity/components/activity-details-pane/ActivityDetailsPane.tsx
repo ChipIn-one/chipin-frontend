@@ -1,4 +1,5 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar as RadixAvatar } from '@radix-ui/themes';
 import { ArrowLeftRightIcon, ChevronRightIcon, PencilIcon, ReceiptTextIcon } from 'lucide-react';
@@ -123,6 +124,14 @@ const PaneEditButton = ({ parentEvent, childEvents, parentActivityId, canChange 
 
         useConflictDraftStore.getState().setOpened(opened.isDraft ? entryId : null);
         initializeEdit(opened.initialization);
+
+        // R2-L1 (as ActivitySubeventsButtons): a manual Edit answers a waiting "Open my changes"
+        // request of this entry too.
+        const store = useConflictDraftStore.getState();
+
+        if (store.requestedEntryId === entryId) {
+            store.clearRequest();
+        }
     };
 
     return (
@@ -168,8 +177,17 @@ const OpenLink = ({ activityId, isSettlement }: OpenLinkProps) => {
     );
 };
 
+/**
+ * The pane's one live region (always mounted at its root): the loaded selection's summary is
+ * portalled into it, so selecting another row is announced while the focus stays on the row.
+ */
+const Announcement = ({ target, children }: { target: HTMLElement | null; children: ReactNode }) =>
+    target ? createPortal(children, target) : null;
+
 interface LedgerDetailsProps {
     activityId: string;
+    /** The pane's live region. */
+    statusTarget: HTMLElement | null;
     /** The selected row's kind: names Open before the chain has loaded. */
     isSettlement: boolean;
 }
@@ -179,7 +197,7 @@ interface LedgerDetailsProps {
  * page, ACT-004): the hero (icon, title, one meta line, the total and the viewer's part, Open and
  * Edit), the split with each share, and More details (who added it and the last edit), closed.
  */
-const LedgerDetails = ({ activityId, isSettlement }: LedgerDetailsProps) => {
+const LedgerDetails = ({ activityId, isSettlement, statusTarget }: LedgerDetailsProps) => {
     const { t, i18n } = useTranslation(['activity', 'skeletons']);
     const titleId = useId();
     const user = useSelfUser();
@@ -280,7 +298,9 @@ const LedgerDetails = ({ activityId, isSettlement }: LedgerDetailsProps) => {
         title = expense.description || t('pane.expenseTitle');
         meta = [
             scope,
-            t('event.paidAmount', { payer: isPayer ? t('event.you') : expense.payerDisplayName }),
+            isPayer
+                ? t('pane.youPaidMeta')
+                : t('event.paidAmount', { payer: expense.payerDisplayName }),
             formatTime(originalEvent),
         ].join(' · ');
 
@@ -304,12 +324,21 @@ const LedgerDetails = ({ activityId, isSettlement }: LedgerDetailsProps) => {
                 fallback={<ArrowLeftRightIcon size={28} />}
             />
         );
-        title = t('pane.settlementTitle', {
-            from: settlement.fromDisplayName,
-            to: settlement.toDisplayName,
-        });
+        // Only the payer is known by id: the viewer who paid reads "You paid …".
+        const isPayer = Boolean(user) && settlement.payerId === user?.id;
+
+        title = isPayer
+            ? t('pane.settlementTitleYou', { to: settlement.toDisplayName })
+            : t('pane.settlementTitle', {
+                  from: settlement.fromDisplayName,
+                  to: settlement.toDisplayName,
+              });
         meta = [scope, formatTime(originalEvent)].join(' · ');
-        word = <span className={styles.secondary}>{t('event.payment')}</span>;
+        word = (
+            <span className={styles.secondary}>
+                {t(isPayer ? 'pane.youPaid' : 'event.payment')}
+            </span>
+        );
     } else {
         return null;
     }
@@ -319,8 +348,19 @@ const LedgerDetails = ({ activityId, isSettlement }: LedgerDetailsProps) => {
 
     return (
         <PaneCard titleId={titleId}>
-            {/* The hero is announced when another row is selected (the focus stays on the row). */}
-            <div className={styles.hero} aria-live="polite">
+            <Announcement target={statusTarget}>
+                {amount ? (
+                    <Trans
+                        t={t}
+                        i18nKey="pane.announcement"
+                        values={{ title }}
+                        components={{ amount: renderAmount(amount) }}
+                    />
+                ) : (
+                    title
+                )}
+            </Announcement>
+            <div className={styles.hero}>
                 <div className={styles.identity}>
                     <span className={styles.icon}>{icon}</span>
                     <div className={styles.main}>
@@ -411,7 +451,8 @@ const LedgerDetails = ({ activityId, isSettlement }: LedgerDetailsProps) => {
                 </>
             ) : null}
 
-            <details className={styles.more}>
+            {/* Keyed by the entry: another selected row starts with More details closed. */}
+            <details key={activityId} className={styles.more}>
                 <summary className={styles.summary}>
                     {t('pane.moreDetails')}
                     <ChevronRightIcon className={styles.chevron} size={16} aria-hidden="true" />
@@ -459,17 +500,24 @@ const LedgerDetails = ({ activityId, isSettlement }: LedgerDetailsProps) => {
     );
 };
 
+interface GroupUpdateDetailsProps {
+    event: GroupActivityEvent;
+    /** The pane's live region. */
+    statusTarget: HTMLElement | null;
+}
+
 /** ACT-043: a selected group update shows what changed (ACT-042), as its event screen does. */
-const GroupUpdateDetails = ({ event }: { event: GroupActivityEvent }) => {
+const GroupUpdateDetails = ({ event, statusTarget }: GroupUpdateDetailsProps) => {
     const { t } = useTranslation('activity');
     const titleId = useId();
 
     return (
         <PaneCard titleId={titleId}>
+            <Announcement target={statusTarget}>{t('event.groupUpdatedTitle')}</Announcement>
             <h2 id={titleId} className={styles.visuallyHidden}>
                 {t('event.groupUpdatedTitle')}
             </h2>
-            <div className={styles.body} aria-live="polite">
+            <div className={styles.body}>
                 <GroupUpdatedDetails event={event} />
             </div>
         </PaneCard>
@@ -481,12 +529,7 @@ interface Props {
     selection: ActivitySelectionItem | null;
 }
 
-/**
- * ACT-043 (#1235): the supporting pane of the desktop Activity page, list-detail: the details of
- * the row selected in the feed, or, with none, a card that asks to select one. Selecting moves
- * the pane's content, not the focus.
- */
-const ActivityDetailsPane = ({ selection }: Props) => {
+const PaneContent = ({ selection, statusTarget }: Props & { statusTarget: HTMLElement | null }) => {
     const { t } = useTranslation('activity');
     const titleId = useId();
 
@@ -504,14 +547,32 @@ const ActivityDetailsPane = ({ selection }: Props) => {
     }
 
     if (isGroupUpdatedEvent(selection.event)) {
-        return <GroupUpdateDetails event={selection.event} />;
+        return <GroupUpdateDetails event={selection.event} statusTarget={statusTarget} />;
     }
 
     return (
         <LedgerDetails
             activityId={selection.activityId}
+            statusTarget={statusTarget}
             isSettlement={isSettlementEvent(selection.event)}
         />
+    );
+};
+
+/**
+ * ACT-043 (#1235): the supporting pane of the desktop Activity page, list-detail: the details of
+ * the row selected in the feed, or, with none, a card that asks to select one. Selecting moves
+ * the pane's content, not the focus.
+ */
+const ActivityDetailsPane = ({ selection }: Props) => {
+    // The live region stays mounted across every branch below, so a change of its text is announced.
+    const [statusTarget, setStatusTarget] = useState<HTMLElement | null>(null);
+
+    return (
+        <>
+            <div ref={setStatusTarget} role="status" className={styles.visuallyHidden} />
+            <PaneContent selection={selection} statusTarget={statusTarget} />
+        </>
     );
 };
 

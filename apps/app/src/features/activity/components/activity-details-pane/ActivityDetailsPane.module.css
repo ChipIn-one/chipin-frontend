@@ -211,7 +211,7 @@
 }
 
 .details dd {
-    text-align: right;
+    text-align: end;
     font-variant-numeric: var(--cp-font-numeric-tabular);
 }
 

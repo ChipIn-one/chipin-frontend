@@ -130,6 +130,10 @@
         "lastEdit": "Last edit",
         "change": "Change",
         "amountChange": "Amount <from/> → <to/>",
-        "byAt": "{{name}} · {{time}}"
+        "byAt": "{{name}} · {{time}}",
+        "settlementTitleYou": "You paid {{to}}",
+        "youPaid": "you paid",
+        "youPaidMeta": "You paid",
+        "announcement": "{{title}}, <amount/>"
     }
 }
