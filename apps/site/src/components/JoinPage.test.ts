@@ -54,6 +54,23 @@ describe.each(['group', 'friend'])('the %s invite landing', kind => {
         ).toBe(true);
     });
 
+    // #1038: one line in every link preview, EN for every reader (the page renders the default
+    // locale's head; the locale blocks only switch the body text).
+    test('#1038 the preview description is "Join a group or add a friend." in EN', () => {
+        const meta = (key: string, value: string) =>
+            all()
+                .filter(
+                    element =>
+                        element.tagName === 'meta' &&
+                        element.attrs.some(attr => attr.name === key && attr.value === value),
+                )
+                .map(element => element.attrs.find(attr => attr.name === 'content')?.value);
+
+        expect(meta('property', 'og:description')).toEqual(['Join a group or add a friend.']);
+        expect(meta('name', 'twitter:description')).toEqual(['Join a group or add a friend.']);
+        expect(meta('property', 'og:image:alt')).toEqual(['ChipIn logo with “win-win”']);
+    });
+
     test('#950 without JavaScript each locale links back to the home page', () => {
         // Parsed with scripting off, so `<noscript>` holds elements, as a browser without JS sees it.
         const noscripts = elements(

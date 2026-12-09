@@ -52,7 +52,7 @@
         "other": "Other"
     },
     "qr": {
-        "shareText": "Join {{groupName}} on ChipIn to share expenses together.",
+        "shareText": "Join {{groupName}} on ChipIn.",
         "shareTitle": "Join {{groupName}} on ChipIn"
     },
     "expenses": {
