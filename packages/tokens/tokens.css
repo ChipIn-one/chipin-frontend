@@ -170,6 +170,10 @@
     --cp-z-content: 0;
     --cp-z-raised: 1;
     --cp-z-floating: 2;
+    /* The app navigation (the phone and tablet tab bar, #1253): above every in-page sticky or fixed
+       element (raised), so page content never draws over it. Overlays portal outside the root
+       theme's stacking context, so their raised still covers it. */
+    --cp-z-nav: var(--cp-z-floating);
     /* Toasts: above dialogs (their content is 1) and the offline status (floating) */
     --cp-z-toast: 3;
     /* Blocking full-screen states (update required): above everything, toasts included */
