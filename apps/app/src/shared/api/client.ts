@@ -8,7 +8,12 @@ import { isAxiosError, isCancel } from 'axios';
 
 import type { PublicOperations } from 'shared/api/generated/publicOperations';
 import type { paths } from 'shared/api/generated/schema';
-import { ApiError, ApiResponseFormatError, getApiErrorPayload } from 'shared/lib/apiError';
+import {
+    ApiError,
+    ApiResponseFormatError,
+    getApiErrorPayload,
+    GROUP_UNSETTLED_DEBTS_CODE,
+} from 'shared/lib/apiError';
 
 import {
     apiInstance,
@@ -144,8 +149,16 @@ export const toApiError = (error: unknown): unknown => {
         'current' in data
             ? data.current
             : undefined;
+    const blockingDebts: unknown =
+        status === 409 &&
+        payload?.code === GROUP_UNSETTLED_DEBTS_CODE &&
+        typeof data === 'object' &&
+        data !== null &&
+        'blockingDebts' in data
+            ? data.blockingDebts
+            : undefined;
 
-    return new ApiError({ status, payload, current, cause: error });
+    return new ApiError({ status, payload, current, blockingDebts, cause: error });
 };
 
 const request = async <P extends keyof paths, M extends MethodOf<P>>(

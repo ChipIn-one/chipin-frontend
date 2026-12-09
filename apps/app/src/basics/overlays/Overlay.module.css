@@ -301,6 +301,11 @@
         color: var(--cp-status-danger-text);
     }
 
+    .panel[data-kind='confirm'] .tile[data-tone='warning'] {
+        background: var(--cp-status-warning-surface);
+        color: var(--cp-status-warning-text);
+    }
+
     .panel[data-kind='confirm'] .tile svg {
         width: var(--cp-icon-lg);
         height: var(--cp-icon-lg);

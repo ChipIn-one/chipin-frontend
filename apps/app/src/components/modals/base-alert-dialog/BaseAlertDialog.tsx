@@ -9,6 +9,10 @@ interface Props {
     content?: ReactNode;
     /** A lucide icon for the 48 tile of the phone action sheet. */
     icon?: ReactNode;
+    /** The tile in the warning roles (a blocked action). */
+    tileTone?: 'warning';
+    /** Replaces "Cancel". */
+    cancelLabel?: string;
     title: string;
     description: string;
     actionLabel: string;
@@ -30,6 +34,8 @@ const BaseAlertDialog = ({
     triggerElement,
     content,
     icon,
+    tileTone,
+    cancelLabel,
     title,
     description,
     actionLabel,
@@ -45,6 +51,8 @@ const BaseAlertDialog = ({
         onOpenChange={setIsOpened}
         trigger={isValidElement(triggerElement) ? triggerElement : undefined}
         icon={icon}
+        tileTone={tileTone}
+        cancelLabel={cancelLabel}
         title={title}
         description={description}
         actionLabel={actionLabel}

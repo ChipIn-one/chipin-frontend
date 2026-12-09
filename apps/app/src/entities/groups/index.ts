@@ -34,6 +34,8 @@ export {
     useGroupDetailQuery,
     useGroupsListQuery,
 } from './api/queries';
+export type { BlockingDebt } from './model/blockingDebts';
+export { readBlockingDebts, selfBlockingDebts } from './model/blockingDebts';
 export type { GroupActivityData } from './model/groupActivity';
 export { flattenGroupActivity } from './model/groupActivity';
 export type { GroupsListData } from './model/groupsList';

@@ -152,7 +152,7 @@ const GroupSettingsTab = ({ group, hasEditGroup = false }: Props) => {
                                     trailing={
                                         isUserOwner && !isCurrentUser ? (
                                             <KickGroupMemberAlertDialog
-                                                groupId={group.id}
+                                                group={group}
                                                 member={member.user}
                                             >
                                                 <OnlineOnly action={ONLINE_ONLY_ACTIONS.groupKick}>

@@ -417,6 +417,30 @@
         "confirm": "Are you sure you want to kick {{name}} from this group?",
         "transferExpensesWarning": "If this user has unsettled expenses, they will be moved to friends expenses."
     },
+    "exitBlocked": {
+        "leaveTitle": "Settle up before leaving",
+        "leaveBody": "You have debts here with people who aren't your friends in ChipIn.",
+        "kickTitle": "Can't remove {{name}} yet",
+        "kickBody": "{{name}} has debts here with people who aren't their friends in ChipIn.",
+        "deleteTitle": "Can't delete {{name}} yet",
+        "deleteBody": "Some members owe each other and aren't friends in ChipIn.",
+        "checking": "Checking balances…",
+        "friendsNote": "Debts with your ChipIn friends don't block leaving: they move to your friends balance, and you can settle them there later.",
+        "friendsNoteOthers": "Debts between ChipIn friends don't block this: they move to their friends balance.",
+        "youOwe": "You owe",
+        "owesYou": "Owes you",
+        "formerMember": "Former member",
+        "pair": "{{debtor}} → {{creditor}}",
+        "onlyThey": "Only they can settle this",
+        "left_one": "{{count}} debt left to settle",
+        "left_other": "{{count}} debts left to settle",
+        "changed": "Balances just changed. Settle up first.",
+        "allSettled": {
+            "leave": "All settled. You can leave now.",
+            "kick": "All settled. You can remove the member now.",
+            "delete": "All settled. You can delete the group now."
+        }
+    },
     "join": {
         "title": "Join this group by invite?",
         "description": "Group members will see your name and avatar.",

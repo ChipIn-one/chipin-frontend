@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group, GroupUser } from 'api/chipin.types';
 import { useAuthStore } from 'store/authStore';
+import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
 
@@ -75,7 +76,7 @@ test('waits for confirmation before kicking a group member', () => {
     );
 
     render(
-        <KickGroupMemberAlertDialog groupId={group.id} member={member}>
+        <KickGroupMemberAlertDialog group={toTestGroup(group)} member={member}>
             <button type="button">{OPEN_KICK_LABEL}</button>
         </KickGroupMemberAlertDialog>,
     );

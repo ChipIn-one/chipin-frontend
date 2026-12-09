@@ -350,6 +350,41 @@ describe('ApiError', () => {
         ).toBe(3659630323463555n);
     });
 
+    test('BAL-037 a 409 unsettled-debts rejection carries blockingDebts with WireAmount money', async () => {
+        reply = {
+            status: 409,
+            data: '{"code":"GROUP.UNSETTLED_DEBTS_WITH_NON_KNOWN_USERS","blockingDebts":[{"debtorId":"a","creditorId":"b","amount":42.7500,"currency":"USD"}]}',
+            contentType: 'application/json',
+        };
+        const error: unknown = await api('post', '/groups/{id}/leave', {
+            params: { id: UUID },
+            body: {},
+        }).catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(ApiError);
+        expect(error).toMatchObject({ status: 409, current: undefined });
+        const [debt] = (error as ApiError).blockingDebts as { amount: unknown }[];
+
+        expect(
+            debt && isWireAmount(debt.amount) ? moneyFromWire(debt.amount, USD).minor : undefined,
+        ).toBe(427500n);
+    });
+
+    test('blockingDebts is read only from its own 409 code', async () => {
+        reply = {
+            status: 409,
+            data: '{"code":"SYSTEM.CONFLICT","blockingDebts":[]}',
+            contentType: 'application/json',
+        };
+        const error: unknown = await api('post', '/groups/{id}/leave', {
+            params: { id: UUID },
+            body: {},
+        }).catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(ApiError);
+        expect((error as ApiError).blockingDebts).toBeUndefined();
+    });
+
     test('an HTML 502 keeps its status; a network error is rejected as Axios gives it', async () => {
         reply = { status: 502, data: '<html>Bad gateway</html>', contentType: 'text/html' };
         await expect(

@@ -195,3 +195,27 @@ test('on a phone a dismissing swipe keeps the drag offset, so the exit starts wh
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(panel.style.getPropertyValue('--_drag-y')).toBe('200px');
 });
+
+test('#1076 a blocked confirm: the warning tile, Close instead of Cancel, the action disabled', () => {
+    render(
+        <ConfirmSheet
+            open
+            onOpenChange={vi.fn()}
+            title="Settle up before leaving"
+            description="You have debts here with people who aren't your friends in ChipIn."
+            actionLabel="Leave group"
+            icon={<Trash2Icon />}
+            tileTone="warning"
+            cancelLabel="Close"
+            isActionDisabled
+            onAction={vi.fn()}
+        />,
+    );
+
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map(button => button.textContent)).toEqual(['Close', 'Leave group']);
+    expect(buttons[1]).toHaveProperty('disabled', true);
+    expect(
+        screen.getByRole('alertdialog').querySelector('[data-tone]')?.getAttribute('data-tone'),
+    ).toBe('warning');
+});

@@ -119,7 +119,7 @@ const GroupMemberMenu = ({ group, member, hasDebt, canAddExpense, canRemove }: P
             ) : null}
             {canRemove ? (
                 <KickGroupMemberAlertDialog
-                    groupId={group.id}
+                    group={group}
                     member={member}
                     isOpened={isRemoveOpened}
                     onOpenChange={setIsRemoveOpened}

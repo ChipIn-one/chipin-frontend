@@ -5,6 +5,12 @@ export interface ApiErrorPayload {
     details?: Record<string, unknown>;
 }
 
+/**
+ * The 409 of leave, kick and group deletion while a debt with a user who is not a known user
+ * remains (KB BAL-036); its body lists them in `blockingDebts` (BAL-037).
+ */
+export const GROUP_UNSETTLED_DEBTS_CODE = 'GROUP.UNSETTLED_DEBTS_WITH_NON_KNOWN_USERS';
+
 /** A backend error response from `api()`. `details`/`current` keep the wire shape (`WireAmount`). */
 export class ApiError extends Error {
     override readonly name = 'ApiError';
@@ -17,6 +23,11 @@ export class ApiError extends Error {
      * (`writeConflictEntry` in `entities/ledger/api/outbox.ts`).
      */
     readonly current?: unknown;
+    /**
+     * Only for a 409 `GROUP_UNSETTLED_DEBTS_CODE`: the body's `blockingDebts`, unread (amounts as
+     * `WireAmount`). `readBlockingDebts` in `entities/groups` parses it.
+     */
+    readonly blockingDebts?: unknown;
     /** The Axios error (the ES2022 `cause`, which the target lib does not type yet). */
     readonly cause: unknown;
 
@@ -24,6 +35,7 @@ export class ApiError extends Error {
         status: number;
         payload: ApiErrorPayload | undefined;
         current?: unknown;
+        blockingDebts?: unknown;
         cause: unknown;
     }) {
         super(`API request failed with status ${init.status}`);
@@ -33,6 +45,9 @@ export class ApiError extends Error {
         this.cause = init.cause;
         if (init.current !== undefined) {
             this.current = init.current;
+        }
+        if (init.blockingDebts !== undefined) {
+            this.blockingDebts = init.blockingDebts;
         }
     }
 }

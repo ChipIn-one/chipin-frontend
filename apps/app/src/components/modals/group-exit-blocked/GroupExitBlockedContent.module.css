@@ -1,0 +1,15 @@
+/* The blocked state of the leave, kick and delete confirms (#1076). */
+.root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+}
+
+.note,
+.hint {
+    margin: 0;
+    padding: 0 var(--cp-space-2);
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-caption);
+    text-align: center;
+}

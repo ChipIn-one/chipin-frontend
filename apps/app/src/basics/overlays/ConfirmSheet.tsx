@@ -29,6 +29,10 @@ interface ConfirmSheetProps {
     tone?: ConfirmSheetTone;
     /** A lucide icon for the 48 tile on phone; no tile without it. */
     icon?: ReactNode;
+    /** Draws the tile in the warning roles instead of the `tone` ones (an action that is blocked). */
+    tileTone?: 'warning';
+    /** Replaces "Cancel" ("Close" while the action is blocked and cannot run). */
+    cancelLabel?: string;
     /**
      * Pending from outside (a mutation in flight): same as a pending `onAction` promise. Passing
      * it (even `false`) makes the consumer own the close after a void `onAction`.
@@ -63,6 +67,8 @@ const ConfirmSheet = ({
     onAction,
     tone = 'destructive',
     icon,
+    tileTone,
+    cancelLabel,
     pending,
     isActionDisabled = false,
     children,
@@ -144,7 +150,11 @@ const ConfirmSheet = ({
                         <div className={styles.grabber} aria-hidden {...swipe} />
                         <div className={styles.confirmText}>
                             {icon && (
-                                <span className={styles.tile} data-tone={tone} aria-hidden>
+                                <span
+                                    className={styles.tile}
+                                    data-tone={tileTone ?? tone}
+                                    aria-hidden
+                                >
                                     {icon}
                                 </span>
                             )}
@@ -161,7 +171,7 @@ const ConfirmSheet = ({
                         <div className={styles.confirmActions}>
                             <AlertDialogPrimitive.Cancel asChild>
                                 <Button variant="tertiary" disabled={isPending}>
-                                    {t('buttons.cancel')}
+                                    {cancelLabel ?? t('buttons.cancel')}
                                 </Button>
                             </AlertDialogPrimitive.Cancel>
                             <Button
