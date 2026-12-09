@@ -61,6 +61,8 @@
         },
         "currencyCount_one": "{{count}} currency",
         "currencyCount_other": "{{count}} currencies",
+        "currencyCountLabel_one": "{{name}}: {{count}} currency",
+        "currencyCountLabel_other": "{{name}}: {{count}} currencies",
         "settled": {
             "summary_one": "{{count}} friend · nothing owed",
             "summary_other": "{{count}} friends · nothing owed",

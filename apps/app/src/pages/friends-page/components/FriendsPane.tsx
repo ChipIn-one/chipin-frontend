@@ -202,7 +202,8 @@ interface TotalsProps {
  * missing) with its caption, then the bar split between the converted sums the viewer owes and is
  * owed, those sums at its ends, and `By currency` (collapsed) with the exact sums per currency,
  * never converted. The conversion is the Dashboard summary's (`summarizeDashboard`, DSH-028).
- * With a rate missing there is no bar and the per-currency sums are shown open.
+ * With a rate missing or a friend's balance unreadable the net is `N/A`, there is no bar and the
+ * per-currency sums are shown open.
  */
 const FriendsPaneTotals = ({ balanceFriends, currencyGroups }: TotalsProps) => {
     const { t } = useTranslation(['friends', 'dashboard']);
@@ -224,7 +225,11 @@ const FriendsPaneTotals = ({ balanceFriends, currencyGroups }: TotalsProps) => {
         ({ owe, owed }) => !isZero(owe) || !isZero(owed),
     );
 
-    if (balances.length === 0) {
+    // An unreadable balance makes the net unknown as a missing rate does (DSH-001: no partial
+    // totals), and its direction too; it still counts as a balance.
+    const hasUnreadable = balanceFriends.some(friend => friend.hasUnreadableBalance);
+
+    if (balances.length === 0 && !hasUnreadable) {
         return (
             <PaneCard title={t('friends:desktop.totals.title')}>
                 <div className={styles.body}>
@@ -234,14 +239,16 @@ const FriendsPaneTotals = ({ balanceFriends, currencyGroups }: TotalsProps) => {
         );
     }
 
-    const isUnavailable = summary.hasUnconverted;
+    const isUnavailable = hasUnreadable || summary.hasUnconverted;
     const net = summary.netTotalInBase;
     const netDirection = getBalanceDirection(net);
-    const direction = isUnavailable
-        ? singleCurrencyDirection(totals)
-        : netDirection === 'settled'
-          ? null
-          : netDirection;
+    const direction = hasUnreadable
+        ? null
+        : isUnavailable
+          ? singleCurrencyDirection(totals)
+          : netDirection === 'settled'
+            ? null
+            : netDirection;
     let caption: string | null = null;
 
     if (direction !== null) {
@@ -275,7 +282,7 @@ const FriendsPaneTotals = ({ balanceFriends, currencyGroups }: TotalsProps) => {
                         ) : (
                             <Amount
                                 money={net}
-                                tokenCode={defaultCurrency}
+                                tokenCode={net.currency}
                                 customPrefix={summary.isNetConverted ? '~' : undefined}
                                 type="summary"
                             />

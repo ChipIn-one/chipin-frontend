@@ -5,7 +5,7 @@
 import { Theme } from '@radix-ui/themes';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
@@ -70,8 +70,9 @@ const named = (
     id: string,
     displayName: string,
     balances: Parameters<typeof createKnownUser>[1] = [],
+    overrides: Parameters<typeof createKnownUser>[2] = {},
 ) => {
-    const friend = createKnownUser(id, balances);
+    const friend = createKnownUser(id, balances, overrides);
 
     return { ...friend, user: { ...friend.user, displayName } };
 };
@@ -101,14 +102,17 @@ afterEach(() => {
 // The display rates against USD (the default currency): 1 USD = 0.5 EUR, so 25 EUR is ~50 USD.
 let rates: Record<string, string> = { EUR: '0.5' };
 
-const renderPage = (client = createTestQueryClient()) => {
-    client.setQueryData(currencyRatesKeys.all, {
-        base: 'USD',
-        rates,
-        timestamp: 1,
-        fetchedAt: 1,
-        stale: false,
-    });
+/** `areRatesLoaded: false`: the rates' first load stays pending. */
+const renderPage = (client = createTestQueryClient(), { areRatesLoaded = true } = {}) => {
+    if (areRatesLoaded) {
+        client.setQueryData(currencyRatesKeys.all, {
+            base: 'USD',
+            rates,
+            timestamp: 1,
+            fetchedAt: 1,
+            stale: false,
+        });
+    }
 
     return renderWithQueryClient(
         <MemoryRouter>
@@ -188,7 +192,7 @@ test('USR-014 one row per friend with a converted `~` net; "Settled up" is folde
 test('USR-014 the multi-currency toggle opens the statement in place', async () => {
     renderPage();
 
-    const toggle = screen.getByRole('button', { name: '2 currencies' });
+    const toggle = screen.getByRole('button', { name: 'Mia: 2 currencies' });
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('list', { name: 'Balances with Mia by currency' })).toBeNull();
@@ -209,7 +213,7 @@ test('USR-014 the multi-currency toggle opens the statement in place', async () 
             .getAllByRole('listitem')
             .map(line => line.textContent),
     ).toEqual([
-        expect.stringMatching(/^EUR25(\.00)? EUR owes you≈ 50(\.00)? USD$/),
+        expect.stringMatching(/^EUR25(\.00)? EUR owes you~50(\.00)? USD$/),
         expect.stringMatching(/^USD71(\.00)? USD owes you$/),
     ]);
 
@@ -228,10 +232,14 @@ test('USR-014 N/A on a missing rate: the row, the totals net, no bar, By currenc
     // A single-currency friend in the default currency needs no rate.
     expect(friendRow('Jo').textContent).toMatch(/4\.55K.*USD.*you owe/);
 
-    await userEvent.click(screen.getByRole('button', { name: '2 currencies' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mia: 2 currencies' }));
     const statement = screen.getByRole('list', { name: 'Balances with Mia by currency' });
 
-    expect(within(statement).getAllByRole('listitem')[0]?.textContent).not.toContain('≈');
+    // The EUR line has no rate: `N/A` where its converted amount goes; USD needs none.
+    expect(within(statement).getAllByRole('listitem')[0]?.textContent).toMatch(
+        /^EUR25(\.00)? EUR owes youN\/A$/,
+    );
+    expect(within(statement).getAllByRole('listitem')[1]?.textContent).not.toContain('N/A');
 
     const totals = within(pane()).getByRole('region', { name: 'Totals' });
 
@@ -336,7 +344,7 @@ test('USR-014 at a phone width the "2 currencies" toggle opens the statement in 
     layout.isDesktop = false;
     renderPage();
 
-    const toggle = screen.getByRole('button', { name: '2 currencies' });
+    const toggle = screen.getByRole('button', { name: 'Mia: 2 currencies' });
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
 
@@ -452,4 +460,121 @@ test('USR-014 an open "Settled up" stays open after a search is typed and cleare
 
     expect(settledToggle().getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('Kai')).toBeTruthy();
+});
+
+test('USR-014 a friend whose balances net to zero is under Settled up, not a "0" row', async () => {
+    seedKnownUsers([
+        named('friend-1', 'Jo', [['USD', -45_500_000n]]),
+        named('friend-5', 'Zed', [
+            ['USD', 0n],
+            ['EUR', 0n],
+        ]),
+    ]);
+    renderPage();
+
+    expect(screen.queryByText('Zed')).toBeNull();
+    expect(within(settledToggle()).getByText('1 friend · nothing owed')).toBeTruthy();
+
+    await userEvent.click(settledToggle());
+
+    expect(screen.getByText('Zed')).toBeTruthy();
+});
+
+test('USR-014 one balance in another currency: its exact amount under the name, no toggle', () => {
+    seedKnownUsers([named('friend-5', 'Eve', [['EUR', 250_000n]])]);
+    renderPage();
+
+    expect(friendRow('Eve').textContent).toMatch(/Eve25(\.00)? EUR~50.*USD.*owes you$/);
+    expect(screen.queryByRole('button', { name: /\d currenc/ })).toBeNull();
+});
+
+test('USR-014 DSH-001 a single-currency N/A row keeps its direction words and its exact amount', () => {
+    rates = {};
+    seedKnownUsers([named('friend-5', 'Gus', [['GBP', -250_000n]])]);
+    renderPage();
+
+    expect(friendRow('Gus').textContent).toMatch(/Gus25(\.00)? GBPN\/Ayou owe$/);
+    expect(screen.queryByRole('button', { name: /\d currenc/ })).toBeNull();
+});
+
+test('USR-014 debts that cancel out: a neutral zero row and the Totals "debts cancel out"', () => {
+    // 25 EUR owed to the viewer (~50 USD) against 50 USD the viewer owes.
+    seedKnownUsers([
+        named('friend-5', 'Ada', [
+            ['EUR', 250_000n],
+            ['USD', -500_000n],
+        ]),
+    ]);
+    renderPage();
+
+    expect(friendRow('Ada').textContent).toMatch(/~0.*USD$/);
+    expect(friendRow('Ada').textContent).not.toMatch(/owes you|you owe/);
+
+    const totals = within(pane()).getByRole('region', { name: 'Totals' });
+
+    expect(totals.textContent).toContain('debts cancel out');
+    expect(totals.textContent).not.toContain('in total');
+});
+
+test('USR-014 DSH-001 an unreadable balance: the row and the Totals net are N/A, By currency open', () => {
+    seedKnownUsers([
+        named('friend-1', 'Jo', [['USD', -45_500_000n]]),
+        named('friend-5', 'Uma', [['USD', -100_000n]], { hasUnreadableBalance: true }),
+    ]);
+    renderPage();
+
+    // No partial total and no direction words beside it.
+    expect(friendRow('Uma').textContent).toMatch(/UmaN\/A$/);
+    expect(friendRow('Jo').textContent).toMatch(/4\.55K.*USD.*you owe/);
+
+    const totals = within(pane()).getByRole('region', { name: 'Totals' });
+
+    expect(within(totals).getByText('N/A')).toBeTruthy();
+    expect(totals.textContent).not.toContain('in total');
+    expect(within(totals).queryByRole('button', { name: 'By currency' })).toBeNull();
+    expect(within(totals).getByRole('list', { name: 'By currency' })).toBeTruthy();
+});
+
+test('USR-014 the list shows its skeleton while the rates first load', () => {
+    server.use(
+        http.get('*/currency-rates', async () => {
+            await delay('infinite');
+            return HttpResponse.json({});
+        }),
+    );
+    renderPage(createTestQueryClient(), { areRatesLoaded: false });
+
+    expect(screen.getByRole('status', { name: 'Loading friends' })).toBeTruthy();
+    expect(screen.queryByText('Mia')).toBeNull();
+    expect(within(pane()).queryByRole('region', { name: 'Totals' })).toBeNull();
+});
+
+test('USR-014 a friend with only unreadable balances is listed with N/A and shows Totals', () => {
+    seedKnownUsers([
+        named('friend-5', 'Uma', [], { hasUnreadableBalance: true }),
+        named('friend-3', 'Lee'),
+    ]);
+    renderPage();
+
+    expect(screen.getByRole('heading', { name: 'With balances' })).toBeTruthy();
+    expect(friendRow('Uma').textContent).toMatch(/UmaN\/A$/);
+    expect(within(settledToggle()).getByText('1 friend · nothing owed')).toBeTruthy();
+
+    const totals = within(pane()).getByRole('region', { name: 'Totals' });
+
+    expect(within(totals).getByText('N/A')).toBeTruthy();
+    expect(totals.textContent).not.toContain('No balances among the friends found');
+    expect(within(totals).queryByRole('button', { name: 'By currency' })).toBeNull();
+});
+
+test('USR-014 zero balances plus an unreadable one: an N/A row, not Settled up', () => {
+    seedKnownUsers([named('friend-5', 'Uma', [['USD', 0n]], { hasUnreadableBalance: true })]);
+    renderPage();
+
+    expect(friendRow('Uma').textContent).toMatch(/UmaN\/A$/);
+    expect(friendRow('Uma').textContent).not.toMatch(/owes you|you owe/);
+    expect(screen.queryByRole('button', { name: /^Settled up/ })).toBeNull();
+    expect(
+        within(within(pane()).getByRole('region', { name: 'Totals' })).getByText('N/A'),
+    ).toBeTruthy();
 });

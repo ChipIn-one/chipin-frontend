@@ -1,5 +1,6 @@
-// The friends page view (spec 03 §4.4): friends grouped by the currency of their direct balance,
-// each group with its exact total (`entities/balance` aggregation), plus the settled friends.
+// The friends page view (spec 03 §4.4): the friends with a balance, one row each, and their
+// balances grouped by the currency (`entities/balance` aggregation, the Totals' "By currency"),
+// plus the settled friends.
 // USR-014: each friend's net in the default currency, converted for display only.
 import { GROUP_NET_CONVERSION_STATES, type GroupNetConversionState } from 'constants/groups';
 import {
@@ -15,8 +16,6 @@ import type { KnownUser } from './types';
 
 export interface FriendCurrencyGroup {
     readonly currency: string;
-    /** The exact sum of the friends' balances in `currency`. */
-    readonly net: Balance['net'];
     readonly friends: readonly { readonly friend: KnownUser; readonly balance: Balance }[];
 }
 
@@ -25,7 +24,10 @@ export interface FriendsView {
     readonly currencyGroups: readonly FriendCurrencyGroup[];
     /** Matching friends with nothing outstanding. */
     readonly settledFriends: readonly KnownUser[];
-    /** USR-014: matching friends with a readable balance, once each, in source order. */
+    /**
+     * USR-014: matching friends with a non-zero or an unreadable balance, once each, in source
+     * order (an unreadable balance shows `N/A`: such a friend never drops out of the list).
+     */
     readonly balanceFriends: readonly KnownUser[];
 }
 
@@ -42,11 +44,10 @@ export const getFriendsView = (friends: readonly KnownUser[], search: string): F
         if (filterFn && !filterFn([friend.user.displayName])) {
             continue;
         }
-        // A friend whose only balances are unreadable is not settled: they stay out of both lists.
-        if (friend.balances.length === 0) {
-            if (!friend.hasUnreadableBalance) {
-                settledFriends.push(friend);
-            }
+        // Every balance readable and at zero (or none): settled up, not a "0" row under With
+        // balances. An unreadable balance is never settled: the friend is listed with `N/A`.
+        if (!friend.hasUnreadableBalance && friend.balances.every(balance => isZero(balance.net))) {
+            settledFriends.push(friend);
             continue;
         }
         balanceFriends.push(friend);
@@ -57,7 +58,7 @@ export const getFriendsView = (friends: readonly KnownUser[], search: string): F
     }
 
     const currencyGroups = aggregateByCurrency(entries, entry => entry.balance.net).map(
-        ({ total, items }) => ({ currency: total.currency, net: total, friends: items }),
+        ({ total, items }) => ({ currency: total.currency, friends: items }),
     );
 
     return { currencyGroups, settledFriends, balanceFriends };
@@ -123,7 +124,10 @@ export interface FriendBalanceLine {
 /** A friend's DSH-001 net as the desktop row shows it (USR-014). */
 export interface FriendNet {
     readonly friend: KnownUser;
-    /** The net in the default currency; `null` when a needed rate is unavailable (`N/A`). */
+    /**
+     * The net in the default currency; `null` when a needed rate is unavailable or a balance is
+     * unreadable (`N/A`, no partial totals).
+     */
     readonly net: Money | null;
     /** `converted`: a rate contributed (`~`); `unavailable`: `N/A`. */
     readonly conversionState: GroupNetConversionState;
@@ -163,14 +167,18 @@ export const getFriendNet = (
         return { balance, converted: line.unconverted.length > 0 ? null : line.net };
     });
 
-    if (summary.unconverted.length > 0) {
+    // An unreadable balance: the net is unknown, so is its direction (DSH-001, no partial totals).
+    if (friend.hasUnreadableBalance || summary.unconverted.length > 0) {
         const [only] = balances;
 
         return {
             friend,
             net: null,
             conversionState: GROUP_NET_CONVERSION_STATES.UNAVAILABLE,
-            direction: balances.length === 1 && only ? directionOf(only) : null,
+            direction:
+                !friend.hasUnreadableBalance && balances.length === 1 && only
+                    ? directionOf(only)
+                    : null,
             lines,
         };
     }

@@ -40,7 +40,8 @@
     align-items: center;
     gap: var(--cp-space-1);
     margin: 0;
-    padding: 0;
+    /* A taller touch target; the inline sides stay flush with the name. */
+    padding: var(--cp-space-1) 0;
     border: 0;
     border-radius: var(--cp-radius-control);
     background: none;
@@ -93,7 +94,11 @@
 
 .lineAmount {
     min-width: 0;
-    overflow-wrap: anywhere;
+}
+
+/* An amount never breaks inside: only the words beside it wrap. */
+.nowrap {
+    white-space: nowrap;
 }
 
 .converted {

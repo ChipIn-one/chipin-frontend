@@ -63,6 +63,10 @@
         "currencyCount_few": "{{count}} валюты",
         "currencyCount_many": "{{count}} валют",
         "currencyCount_other": "{{count}} валюты",
+        "currencyCountLabel_one": "{{name}}: {{count}} валюта",
+        "currencyCountLabel_few": "{{name}}: {{count}} валюты",
+        "currencyCountLabel_many": "{{name}}: {{count}} валют",
+        "currencyCountLabel_other": "{{name}}: {{count}} валюты",
         "settled": {
             "summary_one": "{{count}} друг · долгов нет",
             "summary_few": "{{count}} друга · долгов нет",

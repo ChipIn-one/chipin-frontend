@@ -23,7 +23,7 @@ const named = (
     return { ...friend, user: { ...friend.user, displayName } };
 };
 
-test('builds the friends page view: groups by currency with exact totals, then settled', () => {
+test('builds the friends page view: balances grouped by currency, then settled', () => {
     const friends = [
         named('friend-1', 'Alex', [
             ['USD', 100_000n],
@@ -38,12 +38,10 @@ test('builds the friends page view: groups by currency with exact totals, then s
         currencyGroups: [
             {
                 currency: 'USD',
-                net: fromUnits(100_000n, currencyCode('USD')),
                 friends: [{ friend: alex, balance: getOrThrow(alex.balances, 0) }],
             },
             {
                 currency: 'EUR',
-                net: fromUnits(-20_000n, currencyCode('EUR')),
                 friends: [{ friend: alex, balance: getOrThrow(alex.balances, 1) }],
             },
         ],
@@ -52,28 +50,30 @@ test('builds the friends page view: groups by currency with exact totals, then s
     });
 });
 
-test('sums a currency group exactly, beyond 2^39 and to zero', () => {
+test('sums a currency of By currency exactly, beyond 2^39', () => {
     const friends = [
         createKnownUser('friend-1', [['USD', 8_999_999_999_999_997n]]),
         createKnownUser('friend-2', [['USD', 3n]]),
-        createKnownUser('friend-3', [['EUR', 1_000n]]),
-        createKnownUser('friend-4', [['EUR', -1_000n]]),
     ];
 
-    const groups = getFriendsView(friends, '').currencyGroups;
-
-    expect(groups.map(group => group.net)).toEqual([
-        fromUnits(9_000_000_000_000_000n, currencyCode('USD')),
-        fromUnits(0n, currencyCode('EUR')),
+    expect(getFriendsCurrencyTotals(getFriendsView(friends, '').currencyGroups)).toEqual([
+        {
+            currency: 'USD',
+            owe: fromUnits(0n, currencyCode('USD')),
+            owed: fromUnits(9_000_000_000_000_000n, currencyCode('USD')),
+        },
     ]);
 });
 
-test('a friend whose only balances are unreadable is neither settled nor grouped', () => {
-    const unreadable = createKnownUser('friend-1', [], { hasUnreadableBalance: true });
+test('a friend whose balances all net to zero is settled up, not a "0" row', () => {
+    const zero = createKnownUser('friend-1', [
+        ['USD', 0n],
+        ['EUR', 0n],
+    ]);
 
-    expect(getFriendsView([unreadable], '')).toEqual({
+    expect(getFriendsView([zero], '')).toEqual({
         currencyGroups: [],
-        settledFriends: [],
+        settledFriends: [zero],
         balanceFriends: [],
     });
 });
@@ -143,14 +143,17 @@ test('USR-014 By currency follows the friends shown by the search', () => {
     ]);
 });
 
-test('USR-014 totals of a settled currency row: both sides zero, an empty bar', () => {
-    const friends = [named('friend-1', 'Jo', [['USD', 0n]])];
+test('USR-014 totals of a currency whose balances cancel out: both sides kept apart', () => {
+    const friends = [
+        named('friend-1', 'Jo', [['EUR', 1_000n]]),
+        named('friend-2', 'Sam', [['EUR', -1_000n]]),
+    ];
 
     expect(getFriendsCurrencyTotals(getFriendsView(friends, '').currencyGroups)).toEqual([
         {
-            currency: 'USD',
-            owe: fromUnits(0n, currencyCode('USD')),
-            owed: fromUnits(0n, currencyCode('USD')),
+            currency: 'EUR',
+            owe: fromUnits(1_000n, currencyCode('EUR')),
+            owed: fromUnits(1_000n, currencyCode('EUR')),
         },
     ]);
 });
@@ -235,4 +238,48 @@ test('USR-014 opposing balances that cancel out: a neutral zero net with no dire
         direction: null,
     });
     expect(getFriendNet(friend, USD, rateOf).net?.minor).toBe(0n);
+});
+
+test('USR-014 DSH-001 an unreadable balance beside readable ones: the net is N/A, no direction', () => {
+    const friend = createKnownUser('friend-1', [['USD', -40_000n]], {
+        hasUnreadableBalance: true,
+    });
+
+    expect(getFriendsView([friend], '').balanceFriends).toEqual([friend]);
+    expect(getFriendNet(friend, USD, rateOf)).toMatchObject({
+        net: null,
+        conversionState: 'unavailable',
+        direction: null,
+        lines: [{ balance: fromUnits(-40_000n, USD), converted: null }],
+    });
+});
+
+test('USR-014 zero readable balances with an unreadable one: listed with an N/A net, not settled', () => {
+    const friend = createKnownUser('friend-1', [['USD', 0n]], { hasUnreadableBalance: true });
+    const view = getFriendsView([friend], '');
+
+    expect(view.settledFriends).toEqual([]);
+    expect(view.balanceFriends).toEqual([friend]);
+    expect(getFriendNet(friend, USD, rateOf)).toMatchObject({
+        net: null,
+        conversionState: 'unavailable',
+        direction: null,
+        lines: [],
+    });
+});
+
+test('USR-014 a friend whose only balances are unreadable is listed with an N/A net', () => {
+    const unreadable = createKnownUser('friend-1', [], { hasUnreadableBalance: true });
+
+    expect(getFriendsView([unreadable], '')).toEqual({
+        currencyGroups: [],
+        settledFriends: [],
+        balanceFriends: [unreadable],
+    });
+    expect(getFriendNet(unreadable, USD, rateOf)).toMatchObject({
+        net: null,
+        conversionState: 'unavailable',
+        direction: null,
+        lines: [],
+    });
 });

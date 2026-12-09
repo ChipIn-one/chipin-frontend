@@ -106,8 +106,8 @@ const SettledUpToggle = ({ friends, isOpen, onToggle }: SettledUpToggleProps) =>
 };
 
 const ROW_TONE = { owed: 'owed', owe: 'owing' } as const;
-/** Before a statement line's converted amount ("≈ 50 USD"): approximately, for display only. */
-const CONVERTED_PREFIX = '≈ ';
+/** Before a statement line's converted amount ("~50 USD"): as the row's net (DSH-001). */
+const CONVERTED_PREFIX = '~';
 
 interface FriendNetItemProps {
     friend: KnownUser;
@@ -121,8 +121,9 @@ interface FriendNetItemProps {
  * debt colour and words, a neutral zero when debts cancel out), and the actions menu. A friend
  * with balances in several currencies says how many as a toggle under the name; it opens the
  * statement in place under the row: each currency's exact amount and, for another currency than
- * the default, its converted amount. The row is static (its controls are its menu and the
- * toggle), so no control sits inside another.
+ * the default, its converted amount (`N/A` without a rate). A friend with one balance in another
+ * currency shows its exact amount under the name instead ("25.00 EUR"), with no toggle. The row
+ * is static (its controls are its menu and the toggle), so no control sits inside another.
  */
 const FriendNetItem = ({ friend, target, rateOf }: FriendNetItemProps) => {
     const { t } = useTranslation(['friends', 'dashboard']);
@@ -130,6 +131,10 @@ const FriendNetItem = ({ friend, target, rateOf }: FriendNetItemProps) => {
     const [isOpen, setIsOpen] = useState(false);
     const { net, conversionState, direction, lines } = getFriendNet(friend, target, rateOf);
     const isMulti = lines.length > 1;
+    const [onlyLine] = lines;
+    // One balance in another currency than the default: its exact amount under the name.
+    const foreignLine =
+        lines.length === 1 && onlyLine && onlyLine.balance.currency !== target ? onlyLine : null;
     // Settle up opens on the default currency's balance when there is one, else the first.
     const settleBalance =
         friend.balances.find(({ net: money }) => money.currency === target && !isZero(money)) ??
@@ -185,6 +190,10 @@ const FriendNetItem = ({ friend, target, rateOf }: FriendNetItemProps) => {
                         <button
                             type="button"
                             className={styles.currencies}
+                            aria-label={t('friends:desktop.currencyCountLabel', {
+                                name: friend.user.displayName,
+                                count: lines.length,
+                            })}
                             aria-expanded={isOpen}
                             aria-controls={statementId}
                             onClick={() => setIsOpen(open => !open)}
@@ -197,6 +206,11 @@ const FriendNetItem = ({ friend, target, rateOf }: FriendNetItemProps) => {
                                 data-open={isOpen}
                             />
                         </button>
+                    ) : foreignLine ? (
+                        <Amount
+                            money={foreignLine.balance}
+                            tokenCode={foreignLine.balance.currency}
+                        />
                     ) : undefined
                 }
                 trailing={
@@ -227,19 +241,29 @@ const FriendNetItem = ({ friend, target, rateOf }: FriendNetItemProps) => {
                                         <span
                                             className={cx(styles.lineAmount, kind && styles[kind])}
                                         >
-                                            <Amount money={balance} tokenCode={balance.currency} />{' '}
+                                            {/* The amount stays on one line; only the words wrap. */}
+                                            <span className={styles.nowrap}>
+                                                <Amount
+                                                    money={balance}
+                                                    tokenCode={balance.currency}
+                                                />
+                                            </span>{' '}
                                             {kind ? word(kind) : null}
                                         </span>
-                                        {converted ? (
+                                        {balance.currency === target ? null : (
                                             <span className={styles.converted}>
-                                                <Amount
-                                                    money={converted}
-                                                    tokenCode={target}
-                                                    customPrefix={CONVERTED_PREFIX}
-                                                    type="summary"
-                                                />
+                                                {converted ? (
+                                                    <Amount
+                                                        money={converted}
+                                                        tokenCode={target}
+                                                        customPrefix={CONVERTED_PREFIX}
+                                                        type="summary"
+                                                    />
+                                                ) : (
+                                                    t('dashboard:groupsCard.unavailable')
+                                                )}
                                             </span>
-                                        ) : null}
+                                        )}
                                     </li>
                                 );
                             })}
