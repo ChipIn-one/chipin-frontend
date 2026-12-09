@@ -89,8 +89,12 @@ describe('every wrangler call names its environment (NS7)', () => {
                     env: expect.stringMatching(/^(?:dev|preview)$/u),
                 });
             }
-            // `wrangler deploy` only bundles (--dry-run); traffic moves only with versions deploy.
-            if (/^wrangler\s+deploy\b/u.test(line)) expect(line).toContain('--dry-run');
+            // `wrangler deploy` only bundles (--dry-run); traffic moves only with versions deploy. The bundle has
+            // no source map (review r2 H1): the artifact check refuses any *.map.
+            if (/^wrangler\s+deploy\b/u.test(line)) {
+                expect(line).toContain('--dry-run');
+                expect(line).toMatch(/--upload-source-maps=false(?:\s|\)|$)/u);
+            }
         }
     });
 
@@ -307,6 +311,16 @@ describe('cache rule and runners (D6, §4)', () => {
 });
 
 describe('workers-preview.yml (build)', () => {
+    test('both dry-run bundle calls write no source map (review r2 H1)', () => {
+        const bundles = wranglerCalls(build).filter(({ line }) =>
+            /^wrangler\s+deploy\b/u.test(line),
+        );
+        expect(bundles.map(({ line }) => line.replace(/\)$/u, ''))).toEqual([
+            'wrangler deploy --dry-run --outdir "$out/$app/worker" --upload-source-maps=false --env preview',
+            'wrangler deploy --dry-run --outdir "$out/$app/worker" --upload-source-maps=false --env dev',
+        ]);
+    });
+
     test('runs on pull requests to master, master pushes and the maintainer dispatch', () => {
         expect(Object.keys(build.on).sort()).toEqual(['pull_request', 'push', 'workflow_dispatch']);
         expect(build.on.push).toEqual({ branches: ['master'] });
@@ -480,6 +494,32 @@ describe('workers-preview-deploy.yml (token)', () => {
         expect(records.length).toBe(2);
         for (const step of records) {
             expect(step.env.SOURCE).toBe('${{ steps.event.outputs.kind }}');
+        }
+    });
+
+    test('the GitHub token reaches only the node calls of a traffic step, never wrangler (review r2 nit)', () => {
+        const traffic = ['traffic-preview', 'traffic-dev'].flatMap(job =>
+            deploy.jobs[job].steps.filter(step =>
+                /\bwrangler\s+versions\b/u.test(String(step.run)),
+            ),
+        );
+        expect(traffic.length).toBe(4);
+        for (const step of traffic) {
+            expect(step.env.GITHUB_TOKEN).toBeUndefined();
+            expect(step.env.NODE_GITHUB_TOKEN).toBe('${{ github.token }}');
+            const lines = shellLines(step.run);
+            expect(lines.slice(0, 3)).toEqual([
+                'set -euo pipefail',
+                'github_token="$NODE_GITHUB_TOKEN"',
+                'unset NODE_GITHUB_TOKEN',
+            ]);
+            for (const line of lines.slice(3)) {
+                if (/workers-preview-deploy\.mjs (?:alias-sha|descendant)\b/u.test(line)) {
+                    expect(line).toContain('GITHUB_TOKEN="$github_token" node ');
+                } else {
+                    expect(line).not.toMatch(/github_token|GITHUB_TOKEN/u);
+                }
+            }
         }
     });
 

@@ -237,10 +237,12 @@ jobs:
               fi
               mkdir -p "$out/$app"
               # Every wrangler call names its environment literally (scripts/workers-workflows.test.mjs).
+              # --upload-source-maps=false: no worker.js.map and no sourceMappingURL in the bundle (the artifact
+              # check refuses any *.map).
               if [[ "$target" == "preview" ]]; then
-                (cd "apps/$app" && wrangler deploy --dry-run --outdir "$out/$app/worker" --env preview)
+                (cd "apps/$app" && wrangler deploy --dry-run --outdir "$out/$app/worker" --upload-source-maps=false --env preview)
               else
-                (cd "apps/$app" && wrangler deploy --dry-run --outdir "$out/$app/worker" --env dev)
+                (cd "apps/$app" && wrangler deploy --dry-run --outdir "$out/$app/worker" --upload-source-maps=false --env dev)
               fi
               ls -la "$out/$app/worker"
               configs="$(find "$out/$app/worker" \( -iname 'wrangler*.json*' -o -iname 'wrangler*.toml' -o -name .wrangler \) -print)"

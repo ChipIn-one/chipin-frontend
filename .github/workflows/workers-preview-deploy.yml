@@ -278,7 +278,8 @@ jobs:
   # The alias move (pr-<n> or master) on the preview Workers: a second upload of the same bundle with
   # --preview-alias (assets are deduplicated by hash). One group per alias, never cancelled in progress; a cancelled
   # pending move is replaced by the newer one. What is live on the alias: the newest version marked for it in
-  # `versions list` (a bounded window), else the newest other upload for it from our Deployments (review L3).
+  # `versions list` (a bounded window). When none is listed, the newest other upload for it from our Deployments
+  # (review L3) is only reported and the move goes ahead: that upload's own move may have been cancelled (r2 L2).
   traffic-preview:
     name: traffic (preview alias)
     needs: upload
@@ -338,7 +339,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ github.token }}
+          NODE_GITHUB_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           ARTIFACT: ${{ runner.temp }}/preview/app
           WORKER: chipin-app-preview
@@ -349,11 +350,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The GitHub token goes only to the node calls, never into wrangler's environment.
+          github_token="$NODE_GITHUB_TOKEN"
+          unset NODE_GITHUB_TOKEN
           node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
           mkdir -p dist
           wrangler versions list --env preview --json > "$RUNNER_TEMP/app-versions.json"
-          live="$(node ../../scripts/workers-preview-deploy.mjs alias-sha "$RUNNER_TEMP/app-versions.json" "$ALIAS" | sed -n 's/^live_sha=//p')"
-          skip="$(LIVE_SHA="$live" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
+          live="$(GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs alias-sha "$RUNNER_TEMP/app-versions.json" "$ALIAS" | sed -n 's/^live_sha=//p')"
+          skip="$(LIVE_SHA="$live" GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
           if [[ "$skip" == "true" ]]; then
             echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
             exit 0
@@ -366,7 +370,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ github.token }}
+          NODE_GITHUB_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           ARTIFACT: ${{ runner.temp }}/preview/site
           WORKER: chipin-site-preview
@@ -377,11 +381,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The GitHub token goes only to the node calls, never into wrangler's environment.
+          github_token="$NODE_GITHUB_TOKEN"
+          unset NODE_GITHUB_TOKEN
           node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
           mkdir -p dist
           wrangler versions list --env preview --json > "$RUNNER_TEMP/site-versions.json"
-          live="$(node ../../scripts/workers-preview-deploy.mjs alias-sha "$RUNNER_TEMP/site-versions.json" "$ALIAS" | sed -n 's/^live_sha=//p')"
-          skip="$(LIVE_SHA="$live" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
+          live="$(GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs alias-sha "$RUNNER_TEMP/site-versions.json" "$ALIAS" | sed -n 's/^live_sha=//p')"
+          skip="$(LIVE_SHA="$live" GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
           if [[ "$skip" == "true" ]]; then
             echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
             exit 0
@@ -434,7 +441,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ github.token }}
+          NODE_GITHUB_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           WORKER: chipin-app-dev
           SHA: ${{ needs.upload.outputs.sha }}
@@ -443,6 +450,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The GitHub token goes only to the node calls, never into wrangler's environment.
+          github_token="$NODE_GITHUB_TOKEN"
+          unset NODE_GITHUB_TOKEN
           if [[ ! "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
             echo "::error::No uploaded chipin-app-dev version"; exit 1
           fi
@@ -455,7 +465,7 @@ jobs:
             wrangler versions view "$active" --env dev --json > "$RUNNER_TEMP/app-active.json"
             live="$(node ../../scripts/workers-preview-deploy.mjs version-sha "$RUNNER_TEMP/app-active.json" | sed -n 's/^live_sha=//p')"
           fi
-          skip="$(LIVE_SHA="$live" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
+          skip="$(LIVE_SHA="$live" GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
           if [[ "$skip" == "true" ]]; then
             echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
             exit 0
@@ -466,7 +476,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ github.token }}
+          NODE_GITHUB_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           WORKER: chipin-site-dev
           SHA: ${{ needs.upload.outputs.sha }}
@@ -475,6 +485,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The GitHub token goes only to the node calls, never into wrangler's environment.
+          github_token="$NODE_GITHUB_TOKEN"
+          unset NODE_GITHUB_TOKEN
           if [[ ! "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
             echo "::error::No uploaded chipin-site-dev version"; exit 1
           fi
@@ -487,7 +500,7 @@ jobs:
             wrangler versions view "$active" --env dev --json > "$RUNNER_TEMP/site-active.json"
             live="$(node ../../scripts/workers-preview-deploy.mjs version-sha "$RUNNER_TEMP/site-active.json" | sed -n 's/^live_sha=//p')"
           fi
-          skip="$(LIVE_SHA="$live" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
+          skip="$(LIVE_SHA="$live" GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
           if [[ "$skip" == "true" ]]; then
             echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
             exit 0

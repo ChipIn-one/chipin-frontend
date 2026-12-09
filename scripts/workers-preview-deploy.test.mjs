@@ -1,14 +1,20 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, test, vi } from 'vitest';
 
 import {
     activeVersion,
     aliasDeploymentSha,
+    aliasLive,
     aliasMessage,
     aliasSha,
     createGitHub,
     isOnMaster,
     liveIsDescendant,
     lookupPullRequest,
+    main,
     resolveEvent,
     runArtifacts,
     versionSha,
@@ -218,8 +224,11 @@ describe('resolveEvent', () => {
     });
 
     describe('master', () => {
+        const TIP = 'd'.repeat(40);
+        const masterRef = { ref: 'refs/heads/master', object: { sha: TIP, type: 'commit' } };
         const compareMaster = status => ({
-            [`GET /repos/${REPO}/compare/master...${SHA}`]: { status },
+            [`GET /repos/${REPO}/git/ref/heads/master`]: masterRef,
+            [`GET /repos/${REPO}/compare/${TIP}...${SHA}`]: { status },
         });
 
         test('only a same-repository push to master deploys -dev', async () => {
@@ -276,9 +285,38 @@ describe('resolveEvent', () => {
             ).toEqual({ kind: 'skip', reason: `${SHA} is not on master` });
         });
 
+        test('isOnMaster compares with the branch tip SHA, never the name master (review r2 L1)', async () => {
+            const github = fakeGitHub(compareMaster('identical'));
+            expect(await isOnMaster({ github, repository: REPO, sha: SHA })).toBe(true);
+            expect(github.calls.map(call => call.path)).toEqual([
+                `/repos/${REPO}/git/ref/heads/master`,
+                `/repos/${REPO}/compare/${TIP}...${SHA}`,
+            ]);
+            expect(github.calls.some(call => call.path.includes('compare/master'))).toBe(false);
+        });
+
+        test('isOnMaster refuses a missing or malformed branch tip', async () => {
+            for (const ref of [
+                null,
+                { ref: 'refs/heads/master', object: { sha: 'abc' } },
+                { ref: 'refs/tags/master', object: { sha: TIP } },
+            ]) {
+                await expect(
+                    isOnMaster({
+                        github: fakeGitHub({ [`GET /repos/${REPO}/git/ref/heads/master`]: ref }),
+                        repository: REPO,
+                        sha: SHA,
+                    }),
+                ).rejects.toThrow(/master branch tip/u);
+            }
+        });
+
         test('isOnMaster treats an unknown SHA (404, 422) as not on master', async () => {
             const failing = status => ({
-                get: () => Promise.reject(Object.assign(new Error('x'), { status })),
+                get: path =>
+                    path.endsWith('/git/ref/heads/master')
+                        ? Promise.resolve(masterRef)
+                        : Promise.reject(Object.assign(new Error('x'), { status })),
             });
             expect(await isOnMaster({ github: failing(404), repository: REPO, sha: SHA })).toBe(
                 false,
@@ -455,14 +493,65 @@ describe('Wrangler JSON', () => {
             expect(await find([])).toBe('');
         });
 
-        test('the older run then does not move the alias back over a newer upload', async () => {
-            const live = await find([deployment(OTHER, '2026-12-10T00:00:05Z')]);
-            const github = fakeGitHub({
-                [`GET /repos/${REPO}/compare/${SHA}...${OTHER}`]: { status: 'ahead' },
+        test('aliasLive skips only on a marked move; the fallback is reported, the move goes ahead (review r2 L2)', async () => {
+            const marked = JSON.stringify([
+                {
+                    annotations: { 'workers/message': aliasMessage(`PR #3 ${OTHER}`, 'pr-3') },
+                    metadata: { created_on: '2026-12-10T00:00:00Z' },
+                },
+            ]);
+            const args = {
+                alias: 'pr-3',
+                repository: REPO,
+                worker: 'chipin-app-preview',
+                sha: SHA,
+            };
+            // A marked move: no Deployments lookup.
+            expect(await aliasLive({ ...args, text: marked, github: fakeGitHub() })).toEqual({
+                liveSha: OTHER,
+                fallbackSha: '',
             });
+            // No marked move: the newer upload's own move may have been cancelled, so it must not skip this one.
+            const fallback = await aliasLive({
+                ...args,
+                text: '[]',
+                github: fakeGitHub({ [list]: [deployment(OTHER, '2026-12-10T00:00:05Z')] }),
+            });
+            expect(fallback).toEqual({ liveSha: '', fallbackSha: OTHER });
             expect(
-                await liveIsDescendant({ github, repository: REPO, sha: SHA, liveSha: live }),
-            ).toBe(true);
+                await liveIsDescendant({
+                    github: fakeGitHub(),
+                    repository: REPO,
+                    sha: SHA,
+                    liveSha: fallback.liveSha,
+                }),
+            ).toBe(false);
+        });
+
+        test('the alias-sha command outputs an empty live_sha and the fallback_sha', async () => {
+            const dir = mkdtempSync(join(tmpdir(), 'alias-sha-'));
+            const versions = join(dir, 'versions.json');
+            const output = join(dir, 'output');
+            writeFileSync(versions, '[]');
+            writeFileSync(output, '');
+            const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+            try {
+                const live = await main({
+                    argv: ['alias-sha', versions, 'pr-3'],
+                    env: {
+                        REPOSITORY: REPO,
+                        WORKER: 'chipin-app-preview',
+                        SHA,
+                        GITHUB_OUTPUT: output,
+                    },
+                    github: fakeGitHub({ [list]: [deployment(OTHER, '2026-12-10T00:00:05Z')] }),
+                });
+                expect(live).toBe('');
+                expect(write).toHaveBeenCalledWith(expect.stringContaining('moving anyway'));
+            } finally {
+                write.mockRestore();
+            }
+            expect(readFileSync(output, 'utf8')).toBe(`live_sha=\nfallback_sha=${OTHER}\n`);
         });
 
         test('refuses a Worker that is not a preview Worker and a malformed alias', async () => {

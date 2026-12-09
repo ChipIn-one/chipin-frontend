@@ -331,9 +331,9 @@ Two workflows, so the Cloudflare token never meets pull request code:
      already live there is this one or a descendant (compare API). For an
      alias, the live SHA is the newest version marked for it in
      `wrangler versions list` (a bounded window); when none is listed, the
-     newest other upload for that alias from our Deployments stands in, so an
-     older run never moves the alias back over a newer upload (best effort: that
-     newer run moves it). A compare answering 404 or 422 (a live SHA unknown to
+     newest other upload for that alias from our Deployments is only reported
+     and the move goes ahead (that upload's own move may have been cancelled as
+     a pending job). A compare answering 404 or 422 (a live SHA unknown to
      the repository) counts as "not a descendant" with a warning, so one manual
      deploy cannot block every later move.
 

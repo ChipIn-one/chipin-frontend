@@ -105,10 +105,19 @@ export const lookupPullRequest = async ({ github, repository, sha, eventPulls })
     };
 };
 
-/** True when `sha` is on `master` of `repository` (compare `master...sha` is identical or behind). */
+/**
+ * True when `sha` is on `master` of `repository`: the branch tip SHA comes from `git/ref/heads/master`, and compare
+ * `<tip>...<sha>` is identical or behind. Never compares by the name `master`, which a tag of that name may shadow
+ * (review r2 L1).
+ */
 export const isOnMaster = async ({ github, repository, sha }) => {
+    const ref = await github.get(`/repos/${repository}/git/ref/heads/master`);
+    const tip = ref?.object?.sha;
+    if (ref?.ref !== 'refs/heads/master' || !SHA_PATTERN.test(String(tip))) {
+        throw new Error('The master branch tip is not a full SHA');
+    }
     try {
-        const comparison = await github.get(`/repos/${repository}/compare/master...${sha}`);
+        const comparison = await github.get(`/repos/${repository}/compare/${tip}...${sha}`);
         return comparison?.status === 'identical' || comparison?.status === 'behind';
     } catch (error) {
         if (error?.status === 404 || error?.status === 422) return false;
@@ -280,8 +289,9 @@ const previewApp = worker => {
 /**
  * The fallback when no version in the `versions list` window marks a move of `alias` (review L3: the list is
  * bounded): the SHA of the newest other successful upload for that alias, from our `Workers Preview – <app>`
- * Deployments (payload `alias_url` of this alias and Worker, a version id), or ''. The descendant rule then keeps an
- * older run from moving the alias back over a newer upload (best effort: that newer upload moves it itself).
+ * Deployments (payload `alias_url` of this alias and Worker, a version id), or ''. It is only reported, never used to
+ * skip (review r2 L2): an upload is not a move, and its own move may have been cancelled as a pending job of the
+ * alias's concurrency group, so skipping on it could leave the alias stale. See `aliasLive`.
  */
 export const aliasDeploymentSha = async ({ github, repository, worker, alias, sha }) => {
     const environment = WORKERS_PREVIEW_ENVIRONMENTS[previewApp(worker)];
@@ -297,6 +307,8 @@ export const aliasDeploymentSha = async ({ github, repository, worker, alias, sh
                 SHA_PATTERN.test(String(deployment?.sha)) &&
                 deployment.sha !== sha &&
                 deployment?.payload?.worker === worker &&
+                // The Deployment's status is not read: a failed upload is excluded only because
+                // writePreviewDeployment records it with `version_id: null`.
                 typeof deployment?.payload?.version_id === 'string' &&
                 String(deployment?.payload?.alias_url ?? '').startsWith(prefix),
         )
@@ -304,6 +316,19 @@ export const aliasDeploymentSha = async ({ github, repository, worker, alias, sh
             String(right?.created_at ?? '').localeCompare(String(left?.created_at ?? '')),
         );
     return newest.length > 0 ? newest[0].sha : '';
+};
+
+/**
+ * What is live on `alias` for the descendant rule: `{ liveSha, fallbackSha }`. `liveSha` is the SHA of the newest
+ * version marked as a move of the alias in `versions list` (the only source that may skip a move), else ''.
+ * `fallbackSha` is the Deployments fallback (`aliasDeploymentSha`), looked up only when no marked move is listed and
+ * only reported: with it the move goes ahead (review r2 L2).
+ */
+export const aliasLive = async ({ text, alias, github, repository, worker, sha }) => {
+    const liveSha = aliasSha(text, alias);
+    if (liveSha) return { liveSha, fallbackSha: '' };
+    const fallbackSha = await aliasDeploymentSha({ github, repository, worker, alias, sha });
+    return { liveSha: '', fallbackSha };
 };
 
 // --- Ordering ---
@@ -499,26 +524,25 @@ export const main = async ({ argv = process.argv.slice(2), env = process.env, gi
             writeOutputs(env, { version_id: id });
             return id;
         }
-        // alias-sha <versions-list.json> <alias>: the SHA of the newest move of the alias in the list, else of the
-        // newest other upload for the alias from the Deployments (WORKER, SHA), or ''.
+        // alias-sha <versions-list.json> <alias>: the SHA of the newest move of the alias in the list, or ''. When
+        // none is listed, the newest other upload for the alias from the Deployments (WORKER, SHA) is only reported
+        // (fallback_sha) and the move goes ahead (review r2 L2).
         case 'alias-sha': {
-            let sha = aliasSha(readFileSync(args[0], 'utf8'), args[1]);
-            if (!sha) {
-                sha = await aliasDeploymentSha({
-                    github: client,
-                    repository: env.REPOSITORY ?? '',
-                    worker: env.WORKER,
-                    alias: args[1],
-                    sha: env.SHA ?? '',
-                });
-                if (sha) {
-                    process.stdout.write(
-                        `::notice::No move of ${args[1]} in the version list; comparing with the newest upload for it, ${sha}\n`,
-                    );
-                }
+            const { liveSha, fallbackSha } = await aliasLive({
+                text: readFileSync(args[0], 'utf8'),
+                alias: args[1],
+                github: client,
+                repository: env.REPOSITORY ?? '',
+                worker: env.WORKER,
+                sha: env.SHA ?? '',
+            });
+            if (fallbackSha) {
+                process.stdout.write(
+                    `::notice::No move of ${args[1]} in the version list; the newest upload for it is ${fallbackSha}, moving anyway\n`,
+                );
             }
-            writeOutputs(env, { live_sha: sha });
-            return sha;
+            writeOutputs(env, { live_sha: liveSha, fallback_sha: fallbackSha });
+            return liveSha;
         }
         default:
             throw new Error(`Unknown command ${String(command)}`);
