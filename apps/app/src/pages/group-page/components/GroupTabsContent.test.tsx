@@ -4,10 +4,11 @@ import type { ReactNode } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
+import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { ActivityPreview } from 'entities/activity';
 import { legacyActivityPreview } from 'entities/balance';
 import type { GroupActivityResult } from 'hooks/useGroupDetail';
-import { legacyPreview } from 'test/activityFixtures';
+import { domainPreview, legacyPreview } from 'test/activityFixtures';
 import { toTestGroup } from 'test/groupFixtures';
 
 import { GroupTabsContent } from './GroupTabsContent';
@@ -67,7 +68,21 @@ vi.mock('features/activity', () => ({
         children?: ReactNode;
         emptyState?: ReactNode;
         previews: readonly ActivityPreview[];
-    }) => (previews.length === 0 ? <>{emptyState}</> : <>{children}</>),
+    }) =>
+        previews.length === 0 ? (
+            <>
+                {emptyState}
+                {children}
+            </>
+        ) : (
+            <>
+                <div
+                    data-testid="feed-rows"
+                    data-ids={previews.map(preview => preview.parent.id).join(',')}
+                />
+                {children}
+            </>
+        ),
 }));
 
 const addExpenseAction = vi.hoisted(() => ({ isVisible: true }));
@@ -82,8 +97,8 @@ vi.mock('components/EmptyStateAddExpenseButton', () => ({
 
 vi.mock('./GroupBalancesTab', () => ({ GroupBalancesTab: () => null }));
 vi.mock('./GroupSettingsTab', () => ({
-    GroupSettingsTab: ({ hasDangerActions = true }: { hasDangerActions?: boolean }) => (
-        <div data-testid="group-settings" data-danger={String(hasDangerActions)} />
+    GroupSettingsTab: ({ hasEditGroup = false }: { hasEditGroup?: boolean }) => (
+        <div data-testid="group-settings" data-edit-group={String(hasEditGroup)} />
     ),
 }));
 
@@ -164,13 +179,11 @@ const renderTabs = (
         isGroupDataLoading = false,
         isOnlyMember = false,
         isDesktop = false,
-        aside,
         ...overrides
     }: Partial<GroupActivityResult> & {
         isGroupDataLoading?: boolean;
         isOnlyMember?: boolean;
         isDesktop?: boolean;
-        aside?: ReactNode;
     } = {},
 ) =>
     render(
@@ -181,7 +194,6 @@ const renderTabs = (
             onRefresh={() => Promise.resolve()}
             isOnlyMember={isOnlyMember}
             isDesktop={isDesktop}
-            aside={aside}
         />,
     );
 
@@ -381,18 +393,22 @@ const tabNames = (): (string | null)[] =>
         .getAllByRole('tab')
         .map(tab => tab.textContent);
 
-test('DSH-021 from lg the tabs read Expenses, Balances, Members; Members is Settings without Leave and Delete', async () => {
+test('GRP-064 from lg the tabs read Expenses, Settlements, Settings; Settings has Edit group', async () => {
     const user = userEvent.setup();
     renderTabs(groupWithTwoMembers, { isDesktop: true });
 
-    expect(tabNames()).toEqual(['page.tabs.expenses', 'page.tabs.balances', 'page.tabs.members']);
+    expect(tabNames()).toEqual([
+        'page.tabs.expenses',
+        'page.tabs.settlements',
+        'page.tabs.settings',
+    ]);
 
-    await user.click(screen.getByRole('tab', { name: 'page.tabs.members' }));
+    await user.click(screen.getByRole('tab', { name: 'page.tabs.settings' }));
 
-    expect(screen.getByTestId('group-settings').dataset.danger).toBe('false');
+    expect(screen.getByTestId('group-settings').dataset.editGroup).toBe('true');
 });
 
-test('DSH-021 below lg the tabs read Expenses, Balances, Settings with Leave and Delete', async () => {
+test('GRP-064 below lg the tabs read Expenses, Balances, Settings without Edit group', async () => {
     const user = userEvent.setup();
     renderTabs(groupWithTwoMembers);
 
@@ -400,10 +416,63 @@ test('DSH-021 below lg the tabs read Expenses, Balances, Settings with Leave and
 
     await user.click(screen.getByRole('tab', { name: 'page.tabs.settings' }));
 
-    expect(screen.getByTestId('group-settings').dataset.danger).toBe('true');
+    expect(screen.getByTestId('group-settings').dataset.editGroup).toBe('false');
 });
 
-test('DSH-021 crossing lg keeps the Settings/Members tab open, never an empty panel', async () => {
+/** An expense (`e-*`) or settlement (`s-*`) preview: the chain's creating event sets the kind. */
+const ledgerPreview = (parentId: string): ActivityPreview => {
+    const preview = domainPreview(parentId);
+    const action: string = ACTIVITY_ACTIONS.SETTLEMENT_CREATED;
+
+    return parentId.startsWith('s-')
+        ? {
+              parent: { ...preview.parent, action, metadata: null },
+              lastEvent: { ...preview.lastEvent, action, metadata: null },
+          }
+        : preview;
+};
+
+const feedIds = () => screen.getByTestId('feed-rows').dataset.ids;
+
+test('GRP-064 from lg Expenses lists only expenses and Settlements only settlements', async () => {
+    const user = userEvent.setup();
+    renderTabs(groupWithTwoMembers, {
+        isDesktop: true,
+        items: [ledgerPreview('e-1'), ledgerPreview('s-1'), ledgerPreview('e-2')],
+    });
+
+    expect(feedIds()).toBe('e-1,e-2');
+
+    await user.click(screen.getByRole('tab', { name: 'page.tabs.settlements' }));
+
+    expect(feedIds()).toBe('s-1');
+});
+
+test('GRP-064 from lg an empty Settlements tab says so; the feed keeps loading older pages', async () => {
+    const user = userEvent.setup();
+    renderTabs(groupWithTwoMembers, {
+        isDesktop: true,
+        hasMore: true,
+        items: [ledgerPreview('e-1')],
+    });
+
+    await user.click(screen.getByRole('tab', { name: 'page.tabs.settlements' }));
+
+    expect(screen.getByText('page.settlements.emptyTitle')).toBeTruthy();
+    expect(useInfiniteScrollMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ hasMore: true }),
+    );
+});
+
+test('GRP-064 below lg the Expenses tab keeps every entry', () => {
+    renderTabs(groupWithTwoMembers, {
+        items: [ledgerPreview('e-1'), ledgerPreview('s-1')],
+    });
+
+    expect(feedIds()).toBe('e-1,s-1');
+});
+
+test('GRP-064 crossing lg keeps Settings open and shows Expenses for a tab the width does not have', async () => {
     const user = userEvent.setup();
     const props = {
         group: toTestGroup(groupWithTwoMembers),
@@ -412,34 +481,22 @@ test('DSH-021 crossing lg keeps the Settings/Members tab open, never an empty pa
         onRefresh: () => Promise.resolve(),
     };
     const { rerender } = render(<GroupTabsContent {...props} />);
+    const selected = (name: string) =>
+        screen.getByRole('tab', { name }).getAttribute('aria-selected');
 
     await user.click(screen.getByRole('tab', { name: 'page.tabs.settings' }));
     rerender(<GroupTabsContent {...props} isDesktop />);
 
-    expect(
-        screen.getByRole('tab', { name: 'page.tabs.members' }).getAttribute('aria-selected'),
-    ).toBe('true');
-    expect(screen.getByTestId('group-settings').dataset.danger).toBe('false');
+    expect(selected('page.tabs.settings')).toBe('true');
+    expect(screen.getByTestId('group-settings').dataset.editGroup).toBe('true');
 
+    await user.click(screen.getByRole('tab', { name: 'page.tabs.settlements' }));
     rerender(<GroupTabsContent {...props} />);
 
-    expect(
-        screen.getByRole('tab', { name: 'page.tabs.settings' }).getAttribute('aria-selected'),
-    ).toBe('true');
-    expect(screen.getByTestId('group-settings').dataset.danger).toBe('true');
-});
+    expect(selected('page.tabs.expenses')).toBe('true');
 
-test('DSH-020 the desktop rail sits next to the tab panels, under the tab list', () => {
-    renderTabs(groupWithTwoMembers, {
-        isDesktop: true,
-        aside: <aside aria-label="rail" />,
-    });
+    await user.click(screen.getByRole('tab', { name: 'page.tabs.balances' }));
+    rerender(<GroupTabsContent {...props} isDesktop />);
 
-    const rail = screen.getByRole('complementary', { name: 'rail' });
-
-    expect(
-        screen.getByRole('tablist').compareDocumentPosition(rail) &
-            Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(rail.parentElement?.className).toMatch(/columns/);
+    expect(selected('page.tabs.expenses')).toBe('true');
 });

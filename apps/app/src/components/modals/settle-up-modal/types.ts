@@ -20,6 +20,13 @@ export interface GroupSettleUpProps {
     source: 'group';
     group: Group;
     memberId?: string;
+    /**
+     * Controlled open state, without a trigger (GRP-064: the pane's member menu opens it). With
+     * `memberId` and exactly one debt with that member it opens on the payment, skipping Choose a
+     * debt.
+     */
+    isOpened?: boolean;
+    onOpenChange?: (isOpen: boolean) => void;
 }
 
 export type SettleUpModalProps = FriendSettleUpProps | GroupSettleUpProps;

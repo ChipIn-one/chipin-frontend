@@ -290,7 +290,7 @@ test('DSH-031 desktop Home without groups shows the No groups state with Create 
     expect(within(pane).queryByRole('region', { name: 'groups.title' })).toBeNull();
 });
 
-test('DSH-029 on desktop the Home title row comes first, above and outside both panes', () => {
+test('DSH-029 on desktop the Home title row is the first row of the content pane, level with the supporting pane', () => {
     layout.isDesktop = true;
     seedDashboard();
     renderPage();
@@ -299,15 +299,21 @@ test('DSH-029 on desktop the Home title row comes first, above and outside both 
     const pane = screen.getByRole('complementary', { name: 'pane.label' });
     const feedHeading = screen.getByRole('heading', { level: 2, name: 'pane.recentActivity' });
     const feed = screen.getByTestId('activity-list');
-    // The content pane: the panes' common parent holds it and the aside.
-    const contentPane = pane.parentElement?.firstElementChild;
+    // The panes' common parent holds the content pane, then the aside: both start the row.
+    const panes = pane.parentElement;
+    const contentPane = panes?.firstElementChild;
 
+    expect(contentPane).not.toBe(pane);
+    expect(panes?.lastElementChild).toBe(pane);
+    expect(contentPane?.contains(title)).toBe(true);
     expect(contentPane?.contains(feed)).toBe(true);
-    expect(contentPane?.contains(title)).toBe(false);
     expect(pane.contains(title)).toBe(false);
+    // The title row (HomeTopBar, mocked as its title) opens the content pane.
+    expect(contentPane?.firstElementChild).toBe(title);
     expect(
         title.compareDocumentPosition(feedHeading) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(title.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(title.compareDocumentPosition(pane) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Nothing of the page sits above the two panes.
+    expect(panes?.previousElementSibling).toBeNull();
 });

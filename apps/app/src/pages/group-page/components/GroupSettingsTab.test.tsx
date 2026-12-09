@@ -35,6 +35,7 @@ const translations: Record<string, string> = {
     'group:page.settings.simplifyDebtsUpdating': 'Updating debt simplification...',
     'toasts:common.requestFailed': 'Request failed',
     'toasts:group.updateError': 'Could not update the group.',
+    'group:modal.titleEdit': 'Edit group',
 };
 
 vi.mock('react-i18next', () => ({
@@ -87,6 +88,12 @@ vi.mock('components/modals/kick-group-member-alert-dialog', () => ({
             </AlertDialog.Content>
         </AlertDialog.Root>
     ),
+}));
+
+// GRP-064: the Edit group row opens the existing Edit group dialog (its own tests cover it).
+vi.mock('components/modals/create-update-group-modal', () => ({
+    CreateUpdateGroupModal: ({ isOpened }: { isOpened?: boolean }) =>
+        isOpened ? <div role="dialog" aria-label="edit-group-dialog" /> : null,
 }));
 
 vi.mock('components/modals/leave-group-alert-dialog', () => ({
@@ -384,17 +391,30 @@ test('GRP-044 a member who is not the owner sees no kick buttons', () => {
     expect(screen.queryByRole('button', { name: /^Kick / })).toBeNull();
 });
 
-test('DSH-021 the desktop Members tab body: Add people, members with kick, simplify debts; no Leave or Delete', () => {
+test('GRP-064 from lg an Edit group row comes first and opens the Edit group dialog', async () => {
+    const user = userEvent.setup();
+
     signInAsOwner();
-    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} hasDangerActions={false} />, {
+    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} hasEditGroup />, {
         wrapper: Theme,
     });
 
+    const edit = screen.getByRole('button', { name: 'Edit group' });
+
+    expect(edit.getAttribute('aria-haspopup')).toBe('dialog');
+    // The rest of the Settings tab stays: Add people, the members, Leave and Delete.
     expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
-    expect(screen.getByText('MEMBERS')).toBeTruthy();
     expect(kickBob()).toBeTruthy();
-    expect(screen.getByRole('switch', { name: 'Simplify group debts' })).toBeTruthy();
-    // The header's `More group actions` menu has them from `lg`.
-    expect(screen.queryByRole('button', { name: 'Leave group' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Remove group' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Leave group' })).toBeTruthy();
+
+    await user.click(edit);
+
+    expect(screen.getByRole('dialog', { name: 'edit-group-dialog' })).toBeTruthy();
+});
+
+test('GRP-064 below lg there is no Edit group row', () => {
+    signInAsOwner();
+    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} />, { wrapper: Theme });
+
+    expect(screen.queryByRole('button', { name: 'Edit group' })).toBeNull();
 });

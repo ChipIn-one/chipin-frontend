@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Flex, Text } from '@radix-ui/themes';
 import { ArrowLeftRightIcon } from 'lucide-react';
@@ -31,11 +31,18 @@ const SETTLEMENT_ROUTES = {
 
 type SettlementRouteId = (typeof SETTLEMENT_ROUTES)[keyof typeof SETTLEMENT_ROUTES];
 
-const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
+const GroupSettleUpFlow = ({
+    group,
+    memberId,
+    isOpened: isOpenedProp,
+    onOpenChange: onOpenChangeProp,
+}: GroupSettleUpProps) => {
     const { t } = useTranslation(['group', 'common', 'friends']);
     const currentUser = useSelfUser();
     const { createSettlement } = useCreateSettlement();
-    const [isOpened, setIsOpened] = useState(false);
+    const isControlled = isOpenedProp !== undefined;
+    const [isOpenedInternal, setIsOpenedInternal] = useState(false);
+    const isOpened = isOpenedProp ?? isOpenedInternal;
     const [selectedDebt, setSelectedDebt] = useState<DebtOption | null>(null);
     const [isSettlementPending, setIsSettlementPending] = useState(false);
     const [isYouOweExpanded, setIsYouOweExpanded] = useState(false);
@@ -60,6 +67,17 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
     const owedToYou = getDebtOptions(settlementOptions.owedToYou);
     const debts = [...youOwe, ...owedToYou];
     const isSettledMember = Boolean(memberId) && debts.length === 0;
+    // GRP-064: opened from a member's menu with one debt, the flow starts on its payment.
+    const preselectedDebt = isControlled && memberId && debts.length === 1 ? debts[0] : null;
+    const [wasOpened, setWasOpened] = useState(isOpened);
+
+    if (wasOpened !== isOpened) {
+        setWasOpened(isOpened);
+
+        if (isOpened && preselectedDebt) {
+            setSelectedDebt(preselectedDebt);
+        }
+    }
     // Prevent submitting stale debt data. Retain the snapshot only while
     // this modal's already-started settlement request is completing.
     const selectedOption = selectedDebt
@@ -71,7 +89,8 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
         : undefined;
 
     const onOpenChange = (isOpen: boolean) => {
-        setIsOpened(isOpen);
+        setIsOpenedInternal(isOpen);
+        onOpenChangeProp?.(isOpen);
 
         if (!isOpen) {
             setSelectedDebt(null);
@@ -82,10 +101,19 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
 
     // §2.9: the network went away with the flow open: it is closed (and stays closed when the
     // network comes back), as if the user closed it.
-    // N4: a payment already sent finishes first.
-    if (isOpened && isOnlineRequired && !isSettlementPending) {
+    // N4: a payment already sent finishes first. A controlled flow is closed by its owner (an
+    // effect: a parent's state is not set while this renders); until then it shows closed.
+    const isClosedOffline = isOpened && isOnlineRequired && !isSettlementPending;
+
+    if (isClosedOffline && !isControlled) {
         onOpenChange(false);
     }
+
+    useEffect(() => {
+        if (isClosedOffline && isControlled) {
+            onOpenChangeProp?.(false);
+        }
+    }, [isClosedOffline, isControlled, onOpenChangeProp]);
 
     const renderRefusal = (
         navigation: ModalNavigation<SettlementRouteId>,
@@ -156,7 +184,7 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
 
     // BAL-023: a member with nothing left to settle gets a status badge, not a disabled action. An
     // open flow stays mounted (a payment that just settled the debt finishes and closes it).
-    if (isSettledMember && !isOpened) {
+    if (isSettledMember && !isOpened && !isControlled) {
         // The wrapper takes the row's stretch on mobile, so the badge keeps its own width.
         return (
             <Flex flexShrink="0">
@@ -167,24 +195,26 @@ const GroupSettleUpFlow = ({ group, memberId }: GroupSettleUpProps) => {
 
     return (
         <ModalRouter<SettlementRouteId>
-            isOpened={isOpened}
+            isOpened={isOpened && !isClosedOffline}
             onOpenChange={onOpenChange}
-            initialRoute={SETTLEMENT_ROUTES.CHOOSE}
+            initialRoute={preselectedDebt ? SETTLEMENT_ROUTES.PAYMENT : SETTLEMENT_ROUTES.CHOOSE}
             routes={routes}
             // #1010: while the payment is recorded nothing dismisses the flow or steps back.
             isCloseDisabled={isSettlementPending}
             isBackDisabled={isSettlementPending}
             triggerElement={
-                <OnlineOnly action={ONLINE_ONLY_ACTIONS.settleUp}>
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        leadingIcon={<ArrowLeftRightIcon aria-hidden="true" />}
-                        disabled={debts.length === 0}
-                    >
-                        {t('common:buttons.settleUp')}
-                    </Button>
-                </OnlineOnly>
+                isControlled ? undefined : (
+                    <OnlineOnly action={ONLINE_ONLY_ACTIONS.settleUp}>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            leadingIcon={<ArrowLeftRightIcon aria-hidden="true" />}
+                            disabled={debts.length === 0}
+                        >
+                            {t('common:buttons.settleUp')}
+                        </Button>
+                    </OnlineOnly>
+                )
             }
         />
     );

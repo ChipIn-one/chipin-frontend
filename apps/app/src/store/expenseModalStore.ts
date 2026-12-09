@@ -63,6 +63,7 @@ const INITIAL_EXPENSE_MODAL_STATE: ExpenseModalState = {
     mode: 'create',
     openingContext: undefined,
     openingFriendId: undefined,
+    openingParticipantIds: undefined,
     source: EMPTY_SOURCE,
     targetMode: 'group',
     groupId: '',
@@ -180,11 +181,46 @@ const createEqualPercentages = (users: ExpenseParticipant[]) => {
     );
 };
 
+/**
+ * GRP-064: the viewer and the preferred members of a group expense opened from a member's menu,
+ * for the opened group only (`defaultGroupId`); null (all members) without a preselection, for
+ * another group, or when the viewer or every preferred member is not in the group.
+ */
+const getPreselectedGroupParticipantIds = (
+    state: ExpenseModalState,
+    members: ExpenseParticipant[],
+): Set<string> | null => {
+    const { currentUser, defaultGroupId, preferredParticipantIds } = state.source;
+
+    if (
+        state.targetMode !== 'group' ||
+        !currentUser ||
+        !preferredParticipantIds?.length ||
+        state.groupId !== defaultGroupId
+    ) {
+        return null;
+    }
+
+    const memberIds = new Set(members.map(member => member.id));
+    const preferredIds = preferredParticipantIds.filter(
+        id => id !== currentUser.id && memberIds.has(id),
+    );
+
+    return memberIds.has(currentUser.id) && preferredIds.length > 0
+        ? new Set([currentUser.id, ...preferredIds])
+        : null;
+};
+
 const getSplitDefaults = (state: ExpenseModalState) => {
     const members = selectUsers(state);
+    const preselectedIds = getPreselectedGroupParticipantIds(state, members);
     const includedParticipantIds =
         state.targetMode === 'group'
-            ? createUserValues(members, true)
+            ? preselectedIds
+                ? Object.fromEntries(
+                      members.map(member => [member.id, preselectedIds.has(member.id)]),
+                  )
+                : createUserValues(members, true)
             : Object.fromEntries(
                   members.map(member => [
                       member.id,
@@ -194,7 +230,7 @@ const getSplitDefaults = (state: ExpenseModalState) => {
               );
     const includedMembers = members.filter(member => includedParticipantIds[member.id]);
     const paidById =
-        state.targetMode === 'friends'
+        state.targetMode === 'friends' || preselectedIds
             ? (state.source.currentUser?.id ?? members[0]?.id ?? '')
             : (members[0]?.id ?? '');
 
@@ -259,6 +295,7 @@ const getInitializedState = (source: ExpenseModalSource): ExpenseModalState => {
         mode: 'create',
         openingContext: source.context === 'friends' ? 'friends' : undefined,
         openingFriendId: source.preferredFriendId,
+        openingParticipantIds: source.preferredParticipantIds,
         source,
         clientEntryId: newClientEntryId(),
         ownerId: source.currentUser?.id ?? getLocalUser()?.id ?? null,
@@ -286,6 +323,11 @@ let pendingCreateDraft: ExpenseModalDraft | null = null;
 export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
     ...INITIAL_EXPENSE_MODAL_STATE,
     open: options => {
+        // GRP-064: an explicit preselection opens a new editor, never a create draft restored
+        // before an app reload that no editor initialized yet.
+        if (options?.participantIds) {
+            pendingCreateDraft = null;
+        }
         set(state => ({
             ...state,
             isOpened: true,
@@ -295,6 +337,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             isAmountErrorAnnouncedOnBlur: false,
             openingContext: options?.context,
             openingFriendId: options?.friendId,
+            openingParticipantIds: options?.participantIds,
         }));
     },
     close: () => {
@@ -304,6 +347,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             isAmountErrorAnnouncedOnBlur: false,
             openingContext: undefined,
             openingFriendId: undefined,
+            openingParticipantIds: undefined,
         }));
     },
     setIsOpened: isOpened => {
@@ -461,6 +505,7 @@ export const useExpenseModalStore = create<ExpenseModalStore>((set, get) => ({
             isAmountErrorAnnouncedOnBlur: false,
             openingContext: undefined,
             openingFriendId: undefined,
+            openingParticipantIds: undefined,
         }));
     },
     reset: () => {

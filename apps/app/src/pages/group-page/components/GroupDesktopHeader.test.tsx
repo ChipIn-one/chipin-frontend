@@ -12,7 +12,7 @@ import type { Group as GroupModel } from 'entities/groups';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { toTestGroup } from 'test/groupFixtures';
 
-import { TopBar } from 'basics/top-bar';
+import { type TitleFocusLatch, TopBar, useTitleFocusLatch } from 'basics/top-bar';
 
 import { GroupCoverSection } from './GroupCoverSection';
 import { GroupDesktopHeader } from './GroupDesktopHeader';
@@ -114,16 +114,22 @@ const Header = ({
     group: shown,
     isOneMember,
     isDesktop,
+    onAddPeople,
+    titleFocusLatch,
 }: {
     group: GroupModel;
     isOneMember?: boolean;
     isDesktop?: boolean;
+    onAddPeople?: () => void;
+    titleFocusLatch?: TitleFocusLatch;
 }) => (
     <GroupDesktopHeader
         group={shown}
         cover={useGroupCover(shown)}
         isOneMember={isOneMember}
         isDesktop={isDesktop}
+        onAddPeople={onAddPeople}
+        titleFocusLatch={titleFocusLatch}
     />
 );
 
@@ -194,10 +200,19 @@ test('DSH-017 a one-member group has no Settle up in the header; invite and More
 
 const MORE = 'group:page.moreActions';
 
-const renderDesktop = (target: Group = group) =>
+const renderDesktop = (target: Group = group, onAddPeople?: () => void) =>
     render(
         <MemoryRouter>
-            <Header group={toTestGroup(target)} isDesktop />
+            <Header group={toTestGroup(target)} isDesktop onAddPeople={onAddPeople} />
+        </MemoryRouter>,
+        { wrapper: Theme },
+    );
+
+// From `sm` up to `lg` the card keeps invite and More group actions (GRP-018).
+const renderTablet = (target: Group = group) =>
+    render(
+        <MemoryRouter>
+            <Header group={toTestGroup(target)} />
         </MemoryRouter>,
         { wrapper: Theme },
     );
@@ -242,7 +257,7 @@ afterEach(() => {
     });
 });
 
-test('DSH-021 GRP-018 from lg: no back link (#1146); the name on the card stays the level-1 heading', () => {
+test('GRP-018 from lg: no back link (#1146); the name on the card stays the level-1 heading', () => {
     renderDesktop();
 
     expect(screen.queryByRole('link', { name: 'buttons.back' })).toBeNull();
@@ -250,21 +265,77 @@ test('DSH-021 GRP-018 from lg: no back link (#1146); the name on the card stays 
     expect(screen.getByRole('heading', { level: 1, name: 'Lisbon trip' })).toBeTruthy();
 });
 
-test('DSH-021 GRP-018 from lg: Settle up, Add expense, and invite and one More group actions button on the card; no edit button', () => {
-    renderDesktop();
+test('GRP-064 from lg: no buttons on the card; the 32 avatars, a round Add people, Settle up and Add expense under it', async () => {
+    const onAddPeople = vi.fn();
 
+    renderDesktop(group, onAddPeople);
+
+    expect(within(card()).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'common:buttons.invitePeople' })).toBeNull();
+    // More group actions stays only in the compact bar (hidden until the card has gone).
+    expect(screen.queryByRole('button', { name: MORE })).toBeNull();
     expect(screen.getByRole('button', { name: SETTLE_UP })).toBeTruthy();
     expect(screen.getByRole('button', { name: ADD_EXPENSE }).getAttribute('data-type')).toBe(
         'desktop',
     );
-    expect(screen.getByRole('button', { name: MORE })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'common:buttons.invitePeople' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'modal.titleEdit' })).toBeNull();
+
+    const stack = screen.getByRole('img', { name: 'members.stackLabel' });
+    const addPeople = screen.getByRole('button', { name: 'group:addPeople.row' });
+
+    expect(stack.dataset.size).toBe('32');
+    // Add people comes right after the avatars.
+    expect(stack.nextElementSibling).toBe(addPeople);
+    expect(addPeople.dataset.variant).toBe('neutral-soft');
+
+    await userEvent.click(addPeople);
+
+    expect(onAddPeople).toHaveBeenCalledTimes(1);
 });
 
-test('DSH-021 GRP-018 the card menu opens by keyboard: Edit, Leave and, for the owner, Delete; no second Invite', async () => {
-    const user = userEvent.setup();
+test('GRP-065 from lg the card shows the name, the description and the member count, in that order', () => {
+    renderDesktop({ ...group, description: 'Spring trip' });
+
+    const cover = card();
+    const heading = within(cover).getByRole('heading', { level: 1, name: 'Lisbon trip' });
+    const description = within(cover).getByText('Spring trip');
+    const count = within(cover).getByText('dashboard:groupsCard.members');
+
+    expect(heading.nextElementSibling).toBe(description);
+    expect(description.nextElementSibling).toBe(count);
+    expect(description.className).toMatch(/description/);
+    expect(count.className).toMatch(/memberCount/);
+});
+
+test('GRP-065 from lg without a description the member count follows the name', () => {
     renderDesktop();
+
+    const heading = within(card()).getByRole('heading', { level: 1, name: 'Lisbon trip' });
+
+    expect(heading.nextElementSibling?.textContent).toBe('dashboard:groupsCard.members');
+});
+
+test('GRP-065 the desktop card clamps the description to two lines; the tones keep their colours', () => {
+    // jsdom applies no CSS: the rule text of one selector.
+    const rule = (selector: string): string => {
+        const start = headerCss.indexOf(`\n${selector} {`);
+
+        return start === -1 ? '' : headerCss.slice(start, headerCss.indexOf('}', start));
+    };
+
+    expect(rule('.card[data-desktop] .description')).toContain('-webkit-line-clamp: 2');
+    expect(rule('.card[data-desktop] .description')).toContain('font: var(--cp-type-body-sm)');
+    expect(rule('.memberCount')).toContain('font: var(--cp-type-caption)');
+    expect(rule(".card[data-desktop][data-tone='plain'] .memberCount")).toContain(
+        'var(--cp-text-muted)',
+    );
+    expect(rule(".card[data-desktop][data-tone='photo'] .memberCount")).toContain(
+        'var(--cp-media-on)',
+    );
+});
+
+test('DSH-021 GRP-018 below lg the card menu opens by keyboard: Edit, Leave and, for the owner, Delete; no second Invite', async () => {
+    const user = userEvent.setup();
+    renderTablet();
 
     const menu = await openMenuByKeyboard(user);
 
@@ -277,7 +348,7 @@ test('DSH-021 GRP-018 the card menu opens by keyboard: Edit, Leave and, for the 
 
 test('DSH-021 a member who is not the owner has no Delete group', async () => {
     const user = userEvent.setup();
-    renderDesktop({ ...group, role: 'MEMBER' });
+    renderTablet({ ...group, role: 'MEMBER' });
 
     const menu = await openMenuByKeyboard(user);
 
@@ -286,7 +357,7 @@ test('DSH-021 a member who is not the owner has no Delete group', async () => {
 
 test('DSH-021 choosing Leave group opens the leave dialog', async () => {
     const user = userEvent.setup();
-    renderDesktop();
+    renderTablet();
 
     const menu = await openMenuByKeyboard(user);
     await user.click(within(menu).getByRole('menuitem', { name: 'common:buttons.leaveGroup' }));
@@ -297,7 +368,7 @@ test('DSH-021 choosing Leave group opens the leave dialog', async () => {
 
 test('DSH-021 Edit and Delete open their dialogs', async () => {
     const user = userEvent.setup();
-    renderDesktop();
+    renderTablet();
 
     await user.click(
         within(await openMenuByKeyboard(user)).getByRole('menuitem', {
@@ -319,7 +390,7 @@ test('DSH-021 NET-006 offline: Edit, Leave and Delete are disabled and say why; 
     act(() => {
         onlineManager.setOnline(false);
     });
-    renderDesktop();
+    renderTablet();
 
     const menu = await openMenuByKeyboard(user);
     const item = (name: RegExp) => within(menu).getByRole('menuitem', { name });
@@ -346,8 +417,8 @@ const card = (): HTMLElement => {
     return element;
 };
 
-test('GRP-018 the cover card: the photo under the scrim, name and description on it; members and page actions under it', () => {
-    renderDesktop({
+test('GRP-018 below lg the cover card: the photo under the scrim, name and description on it; members and page actions under it', () => {
+    renderTablet({
         ...group,
         coverUrl: 'https://cdn.example.com/group.webp',
         description: 'Spring trip',
@@ -734,4 +805,104 @@ test('GRP-019 over the default cover the card text starts under the art; the pho
 
     expect(plainRule).toContain('min(25%, 120px)');
     expect(headerCss).not.toMatch(/data-tone='photo'\] \.cardText/);
+});
+
+test('GRP-064 DSH-029 from lg the focus goes to the page title when the group opens, never a field', () => {
+    renderDesktop();
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Lisbon trip' });
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+});
+
+test('GRP-064 below lg the title takes no focus on open', () => {
+    renderTablet();
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Lisbon trip' });
+
+    expect(heading.hasAttribute('tabindex')).toBe(false);
+    expect(document.activeElement).not.toBe(heading);
+});
+
+const OUTSIDE = 'Outside';
+
+// The page around the header: it keeps the latch, and `layout` stands for its tree, which it
+// swaps at `lg` (the header remounts).
+const FocusPage = ({ target, isDesktop }: { target: Group; isDesktop: boolean }) => {
+    const latch = useTitleFocusLatch();
+
+    return (
+        <MemoryRouter>
+            <button type="button">{OUTSIDE}</button>
+            <Header
+                key={isDesktop ? 'desktop' : 'tablet'}
+                group={toTestGroup(target)}
+                isDesktop={isDesktop}
+                titleFocusLatch={latch}
+            />
+        </MemoryRouter>
+    );
+};
+
+const PORTO = { ...group, id: 'group-2', name: 'Porto trip' } satisfies Group;
+
+test('GRP-064 opened below lg, widening the window across lg does not take the focus', () => {
+    const view = render(<FocusPage target={group} isDesktop={false} />, { wrapper: Theme });
+    const outside = screen.getByRole('button', { name: OUTSIDE });
+
+    outside.focus();
+    view.rerender(<FocusPage target={group} isDesktop />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Lisbon trip' })).toBeTruthy();
+    expect(document.activeElement).toBe(outside);
+});
+
+test('GRP-064 opened from lg, the title is focused once: not again after narrowing and widening', () => {
+    const view = render(<FocusPage target={group} isDesktop />, { wrapper: Theme });
+
+    expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 1, name: 'Lisbon trip' }),
+    );
+
+    const outside = screen.getByRole('button', { name: OUTSIDE });
+
+    outside.focus();
+    view.rerender(<FocusPage target={group} isDesktop={false} />);
+    view.rerender(<FocusPage target={group} isDesktop />);
+
+    expect(document.activeElement).toBe(outside);
+});
+
+test('GRP-064 from lg, going to another group on the same page focuses the new title', () => {
+    const view = render(<FocusPage target={group} isDesktop />, { wrapper: Theme });
+
+    screen.getByRole('button', { name: OUTSIDE }).focus();
+    view.rerender(<FocusPage target={PORTO} isDesktop />);
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Porto trip' });
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+});
+
+test('GRP-064 without a page latch the header still focuses once: isDesktop turning true later takes no focus', () => {
+    const view = render(
+        <MemoryRouter>
+            <button type="button">{OUTSIDE}</button>
+            <Header group={toTestGroup(group)} />
+        </MemoryRouter>,
+        { wrapper: Theme },
+    );
+    const outside = screen.getByRole('button', { name: OUTSIDE });
+
+    outside.focus();
+    view.rerender(
+        <MemoryRouter>
+            <button type="button">{OUTSIDE}</button>
+            <Header group={toTestGroup(group)} isDesktop />
+        </MemoryRouter>,
+    );
+
+    expect(document.activeElement).toBe(outside);
 });

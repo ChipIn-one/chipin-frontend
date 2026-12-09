@@ -22,9 +22,11 @@ interface Props {
      * it: a per-row Settle up there is the undecided #1076 A/B.
      */
     hasRowActions?: boolean;
+    /** The list's class: the desktop supporting pane (#1235) draws its rows on its own card. */
+    listClassName?: string;
 }
 
-const GroupBalancesTab = ({ group, hasRowActions = true }: Props) => {
+const GroupBalancesTab = ({ group, hasRowActions = true, listClassName }: Props) => {
     const { t } = useTranslation('group');
     const user = useSelfUser();
 
@@ -57,7 +59,7 @@ const GroupBalancesTab = ({ group, hasRowActions = true }: Props) => {
     }
 
     return (
-        <List dividerInset="leading">
+        <List dividerInset="leading" className={listClassName}>
             {otherMembers.map(member => (
                 <MemberRow
                     key={member.user.id}

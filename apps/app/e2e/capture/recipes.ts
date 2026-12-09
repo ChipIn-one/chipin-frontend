@@ -10,8 +10,10 @@ import type { ScreenEntry } from '../../src/test/screenManifest';
 import {
     escapeRegExp,
     expectExpenseDialogMembers,
+    groupSettleUpOpener,
     openExpenseSplitSheet,
     openGroupTab,
+    settledStatus,
     visibleOne,
 } from '../support/ui';
 
@@ -295,11 +297,11 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     }),
     'group.balances': recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Balances');
-        await expect(panel.getByRole('button', { name: 'Settle up' })).toBeVisible();
+        await expect(groupSettleUpOpener(panel)).toBeVisible();
     }),
     'group.balances.settled': recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Balances');
-        await expect(panel.getByText('Settled', { exact: true })).toBeVisible();
+        await expect(settledStatus(panel)).toBeVisible();
     }),
     'group.settings': recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Settings');
@@ -422,7 +424,7 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         async context => {
             const { page } = context;
             const panel = await openGroupTab(page, groupId(context), 'Balances');
-            await panel.getByRole('button', { name: 'Settle up' }).click();
+            await groupSettleUpOpener(panel).click();
             await dialog(page, 'Choose a debt')
                 .getByRole('button', { name: new RegExp(escapeRegExp('E2E A')) })
                 .click();
@@ -570,12 +572,12 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     }),
     'modal.settle-up.choose-debt': recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Balances');
-        await panel.getByRole('button', { name: 'Settle up' }).click();
+        await groupSettleUpOpener(panel).click();
         await expect(dialog(context.page, 'Choose a debt')).toBeVisible();
     }),
     'modal.settle-up.record-payment': recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Balances');
-        await panel.getByRole('button', { name: 'Settle up' }).click();
+        await groupSettleUpOpener(panel).click();
         await dialog(context.page, 'Choose a debt')
             .getByRole('button', { name: new RegExp(escapeRegExp('E2E A')) })
             .click();

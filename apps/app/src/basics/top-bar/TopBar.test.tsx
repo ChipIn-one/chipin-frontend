@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { TopBar } from './TopBar';
+import { useTitleFocusLatch } from './useFocusTitleOnOpen';
 import { useIsScrolledPast } from './useIsScrolledPast';
 
 import 'i18n/index';
@@ -103,6 +104,66 @@ test('compact: without focusTitleOnOpen the title is not focusable', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1 }).hasAttribute('tabindex')).toBe(false);
+});
+
+test('large: focusTitleOnOpen focuses the large title heading on open (DSH-029)', () => {
+    render(
+        <MemoryRouter>
+            <TopBar variant="large" title="Home" focusTitleOnOpen />
+        </MemoryRouter>,
+    );
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Home' });
+
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(document.activeElement).toBe(heading);
+});
+
+const OUTSIDE = 'Outside';
+
+// A page that swaps its tree at `lg` (Home): the TopBar of each layout, one latch for both.
+const LatchedHome = ({ isDesktop }: { isDesktop: boolean }) => {
+    const latch = useTitleFocusLatch();
+
+    return (
+        <MemoryRouter>
+            <button type="button">{OUTSIDE}</button>
+            {isDesktop ? (
+                <div>
+                    <TopBar variant="large" title="Home" focusTitleOnOpen titleFocusLatch={latch} />
+                </div>
+            ) : (
+                <TopBar variant="large" title="Home" titleFocusLatch={latch} />
+            )}
+        </MemoryRouter>
+    );
+};
+
+test('large: DSH-029 opened below lg, widening across lg does not take the focus', () => {
+    const view = render(<LatchedHome isDesktop={false} />);
+    const outside = screen.getByRole('button', { name: OUTSIDE });
+
+    outside.focus();
+    view.rerender(<LatchedHome isDesktop />);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' }).getAttribute('tabindex')).toBe(
+        '-1',
+    );
+    expect(document.activeElement).toBe(outside);
+});
+
+test('large: DSH-029 opened from lg, the title is focused once, not again after crossing lg twice', () => {
+    const view = render(<LatchedHome isDesktop />);
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Home' }));
+
+    const outside = screen.getByRole('button', { name: OUTSIDE });
+
+    outside.focus();
+    view.rerender(<LatchedHome isDesktop={false} />);
+    view.rerender(<LatchedHome isDesktop />);
+
+    expect(document.activeElement).toBe(outside);
 });
 
 // The real browser history: React Router keeps the entry index (`idx`) in `history.state`.

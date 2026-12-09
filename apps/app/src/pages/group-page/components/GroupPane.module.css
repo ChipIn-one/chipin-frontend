@@ -1,0 +1,77 @@
+/*
+ * GRP-064 (#1235): the cards of the group supporting pane, as the Home pane's Groups card
+ * (components/GroupsCards.module.css `.paneCard`): a title-3 heading, rows or a body on the card
+ * surface, an optional footer under a divider.
+ */
+.card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    min-height: var(--cp-touch-target);
+    padding: var(--cp-space-3) var(--cp-space-4) 0;
+    box-sizing: border-box;
+}
+
+.title {
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The rows sit on the card itself: no second surface or radius (doubled to beat `List`). */
+.list.list {
+    border-radius: 0;
+    background: transparent;
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-3) var(--cp-space-4) var(--cp-space-4);
+}
+
+.text {
+    margin: 0;
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cp-space-2);
+}
+
+.qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-2);
+}
+
+.qr[hidden] {
+    display: none;
+}
+
+.caption {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.foot {
+    display: flex;
+    padding: var(--cp-space-1) var(--cp-space-2);
+    border-top: 1px solid var(--cp-border-default);
+}
