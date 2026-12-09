@@ -844,7 +844,7 @@ test('EXP-064 #1025 a submit attempt is kept until the editor opens again or res
     expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 });
 
-test('EXP-064 the amount error announced on blur is transient: open, close, reset and initialize clear it', () => {
+test('#1025 EXP-064 the touched amount is transient: open, close, reset and initialize clear it', () => {
     const store = useExpenseModalStore.getState();
     const source = {
         context: 'group' as const,
@@ -856,29 +856,29 @@ test('EXP-064 the amount error announced on blur is transient: open, close, rese
         knownFriends: [friend],
         defaultGroupId: 'group-1',
     };
-    const isAnnounced = () => useExpenseModalStore.getState().isAmountErrorAnnouncedOnBlur;
+    const isTouched = () => useExpenseModalStore.getState().isAmountTouched;
 
     store.initialize(source);
-    expect(isAnnounced()).toBe(false);
+    expect(isTouched()).toBe(false);
 
-    store.setAmountErrorAnnouncedOnBlur(true);
-    expect(isAnnounced()).toBe(true);
+    store.markAmountTouched();
+    expect(isTouched()).toBe(true);
     store.close();
-    expect(isAnnounced()).toBe(false);
+    expect(isTouched()).toBe(false);
 
-    store.setAmountErrorAnnouncedOnBlur(true);
+    store.markAmountTouched();
     store.reset();
-    expect(isAnnounced()).toBe(false);
+    expect(isTouched()).toBe(false);
 
-    store.setAmountErrorAnnouncedOnBlur(true);
+    store.markAmountTouched();
     store.open();
-    expect(isAnnounced()).toBe(false);
+    expect(isTouched()).toBe(false);
 
-    store.setAmountErrorAnnouncedOnBlur(true);
+    store.markAmountTouched();
     store.initialize(source);
-    expect(isAnnounced()).toBe(false);
+    expect(isTouched()).toBe(false);
 
-    store.setAmountErrorAnnouncedOnBlur(true);
+    store.markAmountTouched();
     store.attemptSubmit();
     store.initializeEdit({
         mode: 'edit',
@@ -911,20 +911,20 @@ test('EXP-064 the amount error announced on blur is transient: open, close, rese
             },
         },
     });
-    expect(isAnnounced()).toBe(false);
+    expect(isTouched()).toBe(false);
     expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 
     // A restored draft starts with neither flag, whatever the stored object carries.
     const { isOpened: _isOpened, source: _source, ...fields } = useExpenseModalStore.getState();
-    store.setAmountErrorAnnouncedOnBlur(true);
+    store.markAmountTouched();
     store.attemptSubmit();
     store.restoreDraft({
         ...fields,
         source: null,
         isSubmitAttempted: true,
-        isAmountErrorAnnouncedOnBlur: true,
+        isAmountTouched: true,
     } as Parameters<typeof store.restoreDraft>[0]);
-    expect(isAnnounced()).toBe(false);
+    expect(isTouched()).toBe(false);
     expect(useExpenseModalStore.getState().isSubmitAttempted).toBe(false);
 });
 

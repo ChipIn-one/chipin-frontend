@@ -50,9 +50,10 @@ the outbox are Sheets, and `BaseAlertDialog` (`components/modals`) is an adapter
   (and the scrim, Escape, swipe). Only ConfirmSheet has Cancel, and a destructive confirm always
   keeps Cancel + the action.
 - **Single select closes the Sheet:** picking a row closes it, so there is no Done and no action bar.
-- **StickyActionBar** holds one primary (L8). On forms the primary stays enabled-looking and shows
-  the errors on submit (#1025); a disabled primary at `--cp-opacity-disabled` (40 %) with a `hint`
-  is only for gated steps, never on forms.
+- **StickyActionBar** holds one primary (L8). On forms a primary blocked by a missing value is
+  dimmed with `aria-disabled` (still focusable; a press shows the errors) and a calm `primaryHint`
+  under it (#1025, [forms.md](../patterns/forms.md#buttons)); a natively disabled primary at
+  `--cp-opacity-disabled` (40 %) with a `hint` is only for gated steps, never on forms.
 - **Menu** never opens by right-click or long press only. A danger item opens a ConfirmSheet; it
   never acts at once.
 - **Tooltip** never is the only label: the button keeps its `aria-label`. Not on touch.
@@ -100,12 +101,14 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 
 ### StickyActionBar
 
-| Prop       | Type        | Default  | Description                                                                                                                               |
-| ---------- | ----------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `primary`  | `ReactNode` | required | The one primary `Button` (not `fullWidth`: the bar stretches it on phone)                                                                 |
-| `tertiary` | `ReactNode` | none     | A tertiary `Button` under the primary (left of it from `sm`)                                                                              |
-| `hint`     | `ReactNode` | none     | A caption above the primary, only on a gated step with a disabled primary                                                                 |
-| `summary`  | `ReactNode` | none     | A status that stays in view above the primary (left of it from `sm`): the Split sheet's `SplitProgress` (#469); the primary stays enabled |
+| Prop            | Type        | Default  | Description                                                                                                                               |
+| --------------- | ----------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `primary`       | `ReactNode` | required | The one primary `Button` (not `fullWidth`: the bar stretches it on phone)                                                                 |
+| `tertiary`      | `ReactNode` | none     | A tertiary `Button` under the primary (left of it from `sm`)                                                                              |
+| `hint`          | `ReactNode` | none     | A caption above the primary, only on a gated step with a disabled primary                                                                 |
+| `primaryHint`   | `ReactNode` | none     | A form's calm hint under its `aria-disabled` primary (left of it from `sm`), not live (#1025)                                             |
+| `primaryHintId` | `string`    | none     | The hint's id, for the primary's `aria-describedby`                                                                                       |
+| `summary`       | `ReactNode` | none     | A status that stays in view above the primary (left of it from `sm`): the Split sheet's `SplitProgress` (#469); the primary stays enabled |
 
 ### Menu
 
@@ -133,6 +136,7 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 | Busy            | Close disabled; scrim, Escape and swipe do nothing                                                                                                                                                                                                                                           |
 | Confirm pending | The action shows `loading` (`aria-busy`), Cancel is disabled, the scrim, Escape and swipe do not dismiss; the panel is `aria-busy`                                                                                                                                                           |
 | Gated bar       | `hint` caption above a disabled primary (40 %); gated steps only                                                                                                                                                                                                                             |
+| Form blocked    | `primaryHint` caption under an `aria-disabled` primary (40 %, still focusable, a press is a submit attempt); hidden once a field error explains it (#1025)                                                                                                                                   |
 | Keyboard open   | Below `sm` the panel shrinks by the keyboard height from `visualViewport` (sheet `bottom`, task height), the body stays scrollable, the bar sits on the keyboard without the safe-area padding; a pinch zoom is not read as a keyboard; from `sm` and without `visualViewport` nothing moves |
 | Menu item       | Hover / keyboard highlight `--cp-fill-hover`; danger `--cp-status-danger-text`; disabled at `--cp-opacity-disabled`                                                                                                                                                                          |
 

@@ -10,7 +10,8 @@
             "nameRequired": "Enter a group name.",
             "descriptionOptional": "(optional)",
             "descriptionPlaceholder": "Add a note about this group...",
-            "nameHint": "Everyone in the group sees this"
+            "nameHint": "Everyone in the group sees this",
+            "createHint": "Enter a name to create the group"
         },
         "type": {
             "label": "What's it for?",
@@ -244,6 +245,10 @@
                 "pet_items": "pet toys, leash, collar, litter, cage, pet carrier, pet bed, scratching post, aquarium, litter box, pet bowl, harness, muzzle, pet clothes, dog toys"
             },
             "currentUser": "You",
+            "saveHint": {
+                "amount": "Enter an amount to add the expense",
+                "amountEdit": "Enter an amount to save"
+            },
             "submitFeedback": {
                 "amount": "Enter an amount greater than zero.",
                 "currency": "Select a valid currency for this expense.",

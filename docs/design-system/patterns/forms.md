@@ -38,8 +38,9 @@ icon; the invalid box has a 1.5 `--cp-field-invalid-border`.
   in Settle up) shows the error while typing.
 - `useFieldError` (`basics/field`) implements this for custom controls; the Field family
   components use it inside.
-- Until #1025 lands in a form, a form-level blocker that keeps the primary disabled may stay
-  visible from open (Add expense, KB EXP-064, in a polite region).
+- Nothing is announced on open: no `role="alert"` and no filled live region at mount. While
+  input blocks the save, the explanation before any interaction is the calm bar hint under the
+  dimmed primary (see Buttons), not an error.
 
 - Every field has a visible label above it, tied to the control (the Field family renders a
   `<label htmlFor>` from its `label` prop). A placeholder is never the label. A search box is
@@ -51,12 +52,12 @@ icon; the invalid box has a 1.5 `--cp-field-invalid-border`.
   message ids, only those shown (the Field family, `SettlementAmountField`,
   `ExpenseAmountFields`).
 - `ExpenseAmountFields` shows the expense's "amount greater than zero" blocker below the
-  `AmountField` from the first render, as the form-level blocker message did (KB EXP-064: one
-  visible explanation while save is disabled; `isErrorVisible`); `ExpenseButtons` leaves that
-  blocker out of its form-level status, which keeps every other blocker. Because it is visible
-  from open, it sits in an always-mounted `aria-live="polite"` `aria-atomic` region
-  (`errorLive="polite"`), not `role="alert"`: an alert would be announced assertively as the
-  dialog mounts and again when the user focuses the input.
+  `AmountField` on the #1025 timing (after the amount's blur or a press of the primary; the
+  store's `isAmountTouched`, so the bar hint gives way to it), mounted with `role="alert"`. It
+  takes the place of the EXP-074 currency note, which is the field's hint (one caption slot,
+  nothing below moves); the note comes back when the error clears. Before any interaction the
+  explanation is the bar hint (KB EXP-064). `ExpenseButtons` leaves that blocker out of its
+  form-level status, which keeps every other blocker after a press.
 - `SettlementAmountField` has no `role="alert"`; fix when touched.
 
 - Required fields set `required` and pass the "empty" message as `error` while the value is
@@ -75,10 +76,24 @@ Buttons are the DS `Button` (`basics/buttons`, [button.md](../components/button.
   X. Only a confirmation has Cancel (`ConfirmSheet`, tertiary, under the action on phone).
 - `destructive` only on the confirm button of a destructive confirmation (`ConfirmSheet` /
   `BaseAlertDialog`, see below), never as a form submit.
-- The primary is `disabled` while the form is invalid (today's rule, KB EXP-064) and shows
-  `loading` while it saves; loading keeps the focus (`aria-busy`, `aria-disabled`, no native
-  `disabled`). Do not hide it. #1025 later changes the invalid case: the primary stays enabled and
-  the errors show on submit.
+- While input blocks the save the primary is `aria-disabled` (dimmed at `--cp-opacity-disabled`,
+  still focusable and pressable) with a calm hint in the `StickyActionBar` (`primaryHint`: under
+  the primary, left of it from `sm`; secondary caption, no icon, no danger colour, not a live
+  region; the primary's `aria-describedby` names it). Every blocker dims it, an unchanged edit
+  included ("Make a change to save this expense."); only an unchanged edit opened on a conflict
+  draft keeps Save undimmed, with no hint, since its save drops the draft. The hint hides once a
+  field error explains the same thing (after the field's blur or a press); the primary's
+  `aria-describedby` then names that error (`${id}-error`), so a later press is not silent, and
+  the bar keeps the hint's line (`isPrimaryHintReserved`) so the primary does not move under the
+  press on phone. A press is a submit attempt: nothing is sent and the focus stays on the
+  primary, so the keyboard opens only on the user's tap. The amount (Add expense) and the group
+  name (New group) show their error and scroll into view (`scrollIntoView({ block: 'center' })`);
+  every other blocker is explained in the polite status line next to the primary, with no
+  scroll. Native `disabled` is never used for validation (Tab and screen readers skip it). Add
+  expense and New group follow this (#1025, KB EXP-064, GRP-002). The primary shows `loading`
+  while it saves; loading keeps the focus (`aria-busy`, `aria-disabled`, no native `disabled`).
+  Do not hide it. Offline, the `OnlineOnly` explanation replaces the hint only when the save
+  cannot be queued; while the outbox can queue it, the hint stays (KB NET-007).
 - Online-only submits are wrapped in `OnlineOnly` ([states.md](states.md#offline)).
 - After a failed submit the form stays open with the user's input; the result goes to a toast
   ([states.md](states.md#toasts)).

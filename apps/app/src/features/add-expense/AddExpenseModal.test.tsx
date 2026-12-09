@@ -106,7 +106,7 @@ test('does not render a single-member notice in the modal', () => {
     expect(screen.queryByText(/invite.*members/i)).toBeNull();
 });
 
-test('#1025 EXP-064 nothing is shown on open and the primary stays enabled', () => {
+test('#1025 EXP-064 opens with no error and a dimmed primary that a calm hint explains', () => {
     renderWithQueryClient(
         <MemoryRouter initialEntries={['/group/group-1']}>
             <AddExpenseModal />
@@ -114,12 +114,36 @@ test('#1025 EXP-064 nothing is shown on open and the primary stays enabled', () 
         ratesClient(),
     );
 
+    // Nothing is announced on open: no alert, an empty status, no aria-invalid.
     expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.queryByText('Enter an amount greater than zero.')).toBeNull();
     const amountInput = screen.getByRole('textbox', { name: 'Amount' });
     expect(amountInput.getAttribute('aria-invalid')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Add expense' })).toHaveProperty('disabled', false);
+    // The primary is dimmed but focusable (never native disabled) and described by the hint.
+    const primary = screen.getByRole('button', { name: 'Add expense' });
+    expect(primary).toHaveProperty('disabled', false);
+    expect(primary.getAttribute('aria-disabled')).toBe('true');
+    const hint = screen.getByText('Enter an amount to add the expense');
+    expect(primary.getAttribute('aria-describedby')).toBe(hint.id);
+    expect(hint.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+});
+
+test('#1025 EXP-064 a valid amount enables the primary and removes the hint', () => {
+    seedGroupsList([tripGroup]);
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+    enterAmount('10');
+
+    const primary = screen.getByRole('button', { name: 'Add expense' });
+    expect(primary.getAttribute('aria-disabled')).toBeNull();
+    expect(primary.getAttribute('aria-describedby')).toBeNull();
+    expect(screen.queryByText('Enter an amount to add the expense')).toBeNull();
 });
 
 test('#1123 opening Add expense focuses no text field: the keyboard opens on a tap', async () => {
@@ -143,7 +167,7 @@ test('#1123 opening Add expense focuses no text field: the keyboard opens on a t
     expect(document.activeElement).toBe(amountInput);
 });
 
-test('#1025 EXP-064 a blocked press sends no request, shows the amount error and focuses the amount', async () => {
+test('#1025 EXP-064 a press on the dimmed primary sends no request, shows the amount error and keeps the focus', async () => {
     const user = userEvent.setup();
     const client = ratesClient();
     renderWithQueryClient(
@@ -153,10 +177,12 @@ test('#1025 EXP-064 a blocked press sends no request, shows the amount error and
         client,
     );
     const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+    const primary = screen.getByRole('button', { name: 'Add expense' });
+    const scrollIntoView = vi.spyOn(amountInput, 'scrollIntoView');
 
-    // The focus is in another field: the press moves it to the amount input.
+    // The focus is in another field; the amount was never touched.
     await user.click(screen.getByRole('textbox', { name: 'Description' }));
-    await user.click(screen.getByRole('button', { name: 'Add expense' }));
+    await user.click(primary);
 
     expect(client.getMutationCache().getAll()).toEqual([]);
     expect(useExpenseModalStore.getState().isOpened).toBe(true);
@@ -169,14 +195,46 @@ test('#1025 EXP-064 a blocked press sends no request, shows the amount error and
     expect(amountInput.getAttribute('aria-describedby')).toBe(
         screen.getByText('Enter an amount greater than zero.').id,
     );
-    expect(document.activeElement).toBe(amountInput);
+    // The hint gave way to the error; the primary stays dimmed and keeps the focus (#1123: no
+    // keyboard by itself), the amount is scrolled into view.
+    expect(screen.queryByText('Enter an amount to add the expense')).toBeNull();
+    expect(primary.getAttribute('aria-disabled')).toBe('true');
+    // The dimmed primary names the amount error, so a later press is not silent.
+    expect(primary.getAttribute('aria-describedby')).toBe(
+        screen.getByText('Enter an amount greater than zero.').id,
+    );
+    expect(document.activeElement).toBe(primary);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
 
-    // From then on the feedback follows the input.
+    // From then on the feedback follows the input: this one-member group's next blocker shows
+    // in the form-level status, and the primary stays dimmed.
     enterAmount('10');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/^Select eligible participants/);
+    expect(primary.getAttribute('aria-disabled')).toBe('true');
+    expect(primary.getAttribute('aria-describedby')).toBe(screen.getByRole('status').id);
+});
+
+test('#1025 EXP-064 before a press, a blocker the user caused is the hint under the dimmed primary', () => {
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+    // A one-member group: with an amount, the participants blocker is next.
+    enterAmount('10');
+
+    const primary = screen.getByRole('button', { name: 'Add expense' });
+    const hint = screen.getByText(/^Select eligible participants/);
+    expect(primary.getAttribute('aria-disabled')).toBe('true');
+    expect(primary.getAttribute('aria-describedby')).toBe(hint.id);
+    expect(screen.getByRole('status').textContent).toBe('');
     expect(screen.queryByRole('alert')).toBeNull();
 });
 
-test('#1025 EXP-064 a press from the focused amount reads the error once: it appears on the blur and the focus stays', async () => {
+test('#1025 EXP-064 a press from the focused amount shows the error once and leaves the focus on the primary', async () => {
     const user = userEvent.setup();
     renderWithQueryClient(
         <MemoryRouter initialEntries={['/group/group-1']}>
@@ -191,19 +249,17 @@ test('#1025 EXP-064 a press from the focused amount reads the error once: it app
     await user.click(amountInput);
     await user.click(primary);
 
-    // Leaving the amount for the press announced the alert; moving the focus back to the input it
-    // describes would read it a second time.
     expect(screen.getByRole('alert').textContent).toBe('Enter an amount greater than zero.');
     expect(amountInput.getAttribute('aria-invalid')).toBe('true');
-    expect(document.activeElement).not.toBe(amountInput);
+    expect(document.activeElement).toBe(primary);
 
-    // A later press (the error already shown, not just announced) moves the focus there.
+    // A later press changes nothing: one message, the focus stays.
     await user.click(primary);
-    expect(document.activeElement).toBe(amountInput);
+    expect(document.activeElement).toBe(primary);
     expect(screen.getAllByText('Enter an amount greater than zero.')).toHaveLength(1);
 });
 
-test('#1025 EXP-064 tabbing from the empty amount through the chip to Description does not keep the error as announced', async () => {
+test('#1025 EXP-064 leaving the empty amount shows its error in place of the hints', async () => {
     const user = userEvent.setup();
     renderWithQueryClient(
         <MemoryRouter initialEntries={['/group/group-1']}>
@@ -212,18 +268,22 @@ test('#1025 EXP-064 tabbing from the empty amount through the chip to Descriptio
         ratesClient(),
     );
     const amountInput = screen.getByRole('textbox', { name: 'Amount' });
-    const description = screen.getByRole('textbox', { name: 'Description' });
 
     await user.click(amountInput);
-    // Leaving the amount for the currency chip is not a press of the primary.
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Leaving the amount (for the currency chip) is the blur that shows the error.
     await user.tab();
-    expect(document.activeElement).not.toBe(amountInput);
-    expect(document.activeElement).not.toBe(description);
-    await user.tab();
-    expect(document.activeElement).toBe(description);
 
-    await user.click(screen.getByRole('button', { name: 'Add expense' }));
-    expect(document.activeElement).toBe(amountInput);
+    expect(screen.getByRole('alert').textContent).toBe('Enter an amount greater than zero.');
+    expect(amountInput.getAttribute('aria-invalid')).toBe('true');
+    // The bar hint hides: one explanation at a time.
+    expect(screen.queryByText('Enter an amount to add the expense')).toBeNull();
+    const primary = screen.getByRole('button', { name: 'Add expense' });
+    expect(primary.getAttribute('aria-disabled')).toBe('true');
+    // The dimmed primary names the amount error, so a later press is not silent.
+    expect(primary.getAttribute('aria-describedby')).toBe(
+        screen.getByText('Enter an amount greater than zero.').id,
+    );
 });
 
 test('#1025 EXP-064 a submit attempt is forgotten when the editor opens again', () => {
@@ -348,8 +408,13 @@ test('uses the edit title and Save action in edit mode', () => {
     );
 
     expect(screen.getByText('Edit expense')).not.toBeNull();
-    // KB EXP-064 (#1025): enabled while the input is invalid; a press explains.
-    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false);
+    // KB EXP-064 (#1025): dimmed but not disabled while the amount is missing; the hint names Save.
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveProperty('disabled', false);
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(save.getAttribute('aria-describedby')).toBe(
+        screen.getByText('Enter an amount to save').id,
+    );
 });
 
 // Spec 03 §4.3 (03-14b): the form has no date field (removed in #327), so an edit never changes
@@ -1182,6 +1247,30 @@ test('EXP-074 on the short form the currency note describes the amount chip', ()
     expect(noteId).not.toBeNull();
     const note = document.getElementById(noteId ?? '');
     expect(note?.textContent).toMatch(/^Your (last selected|default) currency/);
+});
+
+test('#1025 EXP-074 the amount error takes the place of the currency note and gives it back', () => {
+    seedSelfUser(selfUser);
+    openShortForm();
+    const amountInput = screen.getByRole('textbox', { name: 'Amount' });
+    const noteText = /^Your (last selected|default) currency/;
+
+    expect(screen.getByText(noteText)).toBeTruthy();
+
+    fireEvent.focus(amountInput);
+    fireEvent.blur(amountInput, {
+        relatedTarget: screen.getByRole('textbox', { name: 'Description' }),
+    });
+
+    // One caption slot: the error replaces the note, and the chip no longer points at it.
+    expect(screen.getByRole('alert').textContent).toBe('Enter an amount greater than zero.');
+    expect(screen.queryByText(noteText)).toBeNull();
+    expect(currencyChip().getAttribute('aria-describedby')).toBeNull();
+
+    enterAmount('5');
+    expect(screen.queryByRole('alert')).toBeNull();
+    const noteId = currencyChip().getAttribute('aria-describedby');
+    expect(document.getElementById(noteId ?? '')?.textContent).toMatch(noteText);
 });
 
 test('EXP-074 on the short form a manual currency pick removes the note', () => {

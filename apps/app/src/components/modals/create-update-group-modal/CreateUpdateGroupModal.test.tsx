@@ -1728,21 +1728,76 @@ test('#1180 New group: type chips, the name with its helper, the cover row colla
     expect(screen.getByLabelText(COVER_INPUT_NAME)).toBeTruthy();
 });
 
-test('#1180 GRP-002 New group: Create is disabled until there is a name', async () => {
+test('#1180 #1025 GRP-002 New group: Create is dimmed with a calm hint until there is a name', async () => {
     const interaction = userEvent.setup();
 
     renderModal('create');
     await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
     const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
+    const name = screen.getByRole('textbox', { name: 'common:fields.groupName' });
 
-    expect(create).toHaveProperty('disabled', true);
-    await interaction.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), '  ');
-    expect(create).toHaveProperty('disabled', true);
-    await interaction.type(
-        screen.getByRole('textbox', { name: 'common:fields.groupName' }),
-        'Lisbon',
-    );
+    // Never native disabled (Tab and screen readers skip it): aria-disabled, described by the hint.
     expect(create).toHaveProperty('disabled', false);
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    const hint = screen.getByText('modal.fields.createHint');
+    expect(create.getAttribute('aria-describedby')).toBe(hint.id);
+    // Nothing invalid or announced on open.
+    expect(name.getAttribute('aria-invalid')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await interaction.type(name, '  ');
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    await interaction.type(name, 'Lisbon');
+    expect(create.getAttribute('aria-disabled')).toBeNull();
+    expect(create.getAttribute('aria-describedby')).toBeNull();
+    expect(screen.queryByText('modal.fields.createHint')).toBeNull();
+});
+
+test('#1025 GRP-002 a press on the dimmed Create shows the name error, sends nothing and keeps the focus', async () => {
+    const interaction = userEvent.setup();
+
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
+    const name = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+    const scrollIntoView = vi.spyOn(name, 'scrollIntoView');
+
+    await interaction.click(create);
+
+    expect(createGroup).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe('modal.fields.nameRequired');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    // The error replaces the hint; no field is focused by code (#1123).
+    expect(screen.queryByText('modal.fields.createHint')).toBeNull();
+    expect(document.activeElement).toBe(create);
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+    expect(create.getAttribute('aria-describedby')).toBe(`${name.id}-error`);
+
+    await interaction.type(name, 'Lisbon');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(name.getAttribute('aria-invalid')).toBeNull();
+});
+
+test('#1025 GRP-002 leaving the empty name shows its error and hides the hint', async () => {
+    const interaction = userEvent.setup();
+
+    renderModal('create');
+    await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+    const name = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+
+    await interaction.click(name);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await interaction.tab();
+
+    expect(screen.getByRole('alert').textContent).toBe('modal.fields.nameRequired');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.queryByText('modal.fields.createHint')).toBeNull();
+    const create = screen.getByRole('button', { name: 'common:buttons.createGroup' });
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    // The dimmed Create names the name error instead, so a later press is not silent.
+    const describedBy = create.getAttribute('aria-describedby') ?? '';
+    expect(describedBy).toBe(`${name.id}-error`);
+    expect(document.getElementById(describedBy)?.textContent).toBe('modal.fields.nameRequired');
 });
 
 test('#1180 Q1 A: a created group opens with the new-group state, so its InviteSheet opens', async () => {

@@ -64,6 +64,50 @@ test('holds the primary, a tertiary under it and a gated-step hint', () => {
     expect(buttons).toEqual(['Add expense', 'Not now']);
 });
 
+test('#1025 a form hint sits under its dimmed primary, which it describes, and is not live', () => {
+    render(
+        <StickyActionBar
+            primaryHint="Enter an amount to add the expense"
+            primaryHintId="bar-hint"
+            primary={
+                <button type="button" aria-disabled="true" aria-describedby="bar-hint">
+                    {ADD_EXPENSE}
+                </button>
+            }
+        />,
+    );
+
+    const primary = screen.getByRole('button', { name: ADD_EXPENSE });
+    const hint = screen.getByText('Enter an amount to add the expense');
+    expect(hint.id).toBe('bar-hint');
+    expect(primary.compareDocumentPosition(hint)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(hint.closest('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+});
+
+test('#1025 a reserved hint keeps its line (empty, hidden from assistive tech) so the primary does not move under a press', () => {
+    const primary = <button type="button">{ADD_EXPENSE}</button>;
+    const { container, rerender } = render(
+        <StickyActionBar
+            primaryHint="Enter an amount to add the expense"
+            primaryHintId="bar-hint"
+            primary={primary}
+        />,
+    );
+    const lines = (): number => container.querySelectorAll('p').length;
+    expect(lines()).toBe(1);
+
+    // The field's error replaced the hint: its line stays, without the text or the id.
+    rerender(<StickyActionBar primaryHintId="bar-hint" isPrimaryHintReserved primary={primary} />);
+    const reserved = container.querySelector('p');
+    expect(lines()).toBe(1);
+    expect(reserved?.getAttribute('aria-hidden')).toBe('true');
+    expect(reserved?.id).toBe('');
+    expect(reserved?.textContent).toBe('\u00a0');
+
+    rerender(<StickyActionBar primaryHintId="bar-hint" primary={primary} />);
+    expect(lines()).toBe(0);
+});
+
 test('on a phone the keyboard shrinks the panel, so the body scrolls and the bar sits on it', () => {
     emulatePhone();
     const viewport = installViewport();

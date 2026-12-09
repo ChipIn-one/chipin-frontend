@@ -115,11 +115,6 @@ type AmountFieldProps = Omit<
         /** The id of a note about the currency (where it came from): the chip's description. */
         currencyDescribedBy?: string;
         /**
-         * A blur towards this target does not count as leaving the field for the error timing
-         * (#1025): a control that only shows more of the form (KB EXP-075 More options).
-         */
-        isBlurIgnored?: (relatedTarget: EventTarget | null) => boolean;
-        /**
          * Fraction digits allowed while typing; `null`: no limit. Default 2, or with `max` the
          * minor units of its currency.
          */
@@ -147,7 +142,6 @@ const AmountField = ({
     onCurrencyClick,
     renderCurrencyPicker,
     currencyDescribedBy,
-    isBlurIgnored,
     maxFractionDigits: maxFractionDigitsProp,
     variant = 'hero',
     hint,
@@ -258,9 +252,7 @@ const AmountField = ({
     };
 
     const onInputBlur = (event: FocusEvent<HTMLInputElement>) => {
-        if (!isBlurIgnored?.(event.relatedTarget)) {
-            markTouched();
-        }
+        markTouched();
         onBlur?.(event);
     };
 
