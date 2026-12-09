@@ -213,6 +213,13 @@ html:has(.g-lsheet[open]) {
 }
 
 /* ---------- header ---------- */
+/* The edge-to-edge pages (viewport-fit=cover) are drawn under the status bar on iOS 26 Safari and
+   in the home-screen app: the field fills the inset and the bar starts below it (#1223). The inset
+   is 0 on other pages and devices. */
+.g-top {
+    padding-top: env(safe-area-inset-top);
+}
+
 .g-bar {
     position: relative;
     z-index: 3;

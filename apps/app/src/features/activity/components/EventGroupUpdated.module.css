@@ -11,3 +11,8 @@
     flex: none;
     color: var(--cp-text-muted);
 }
+
+/* ACT-043: the selected row of the desktop Activity page (the Radix card paints its own surface). */
+.link[aria-current='true'] {
+    --card-background-color: var(--cp-accent-surface-subtle);
+}

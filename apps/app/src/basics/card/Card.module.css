@@ -39,3 +39,8 @@
     outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
     outline-offset: var(--cp-focus-ring-offset-inset);
 }
+
+/* The selected card of a list whose pane shows it (list-detail, `aria-current`; ACT-043). */
+.interactive[aria-current='true'] {
+    background-color: var(--cp-accent-surface-subtle);
+}

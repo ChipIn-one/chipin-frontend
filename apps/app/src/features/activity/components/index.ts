@@ -1,4 +1,10 @@
-import { ActivityEvent } from './activity-event';
+import { ActivityDetailsPane } from './activity-details-pane/ActivityDetailsPane';
+import {
+    ActivityEvent,
+    type ActivitySelection,
+    ActivitySelectionContext,
+    type ActivitySelectionItem,
+} from './activity-event';
 import { ActivityEventsList } from './activity-events-list';
 import { ActivityDateDivider } from './ActivityDateDivider';
 import { EventExpense } from './event-expense';
@@ -14,8 +20,12 @@ import { GroupUpdatedDetails } from './group-updated-details/GroupUpdatedDetails
 
 export {
     ActivityDateDivider,
+    ActivityDetailsPane,
     ActivityEvent,
     ActivityEventsList,
+    type ActivitySelection,
+    ActivitySelectionContext,
+    type ActivitySelectionItem,
     EventExpense,
     EventExpenseTransferred,
     EventGroupCreated,

@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { GroupActivityEvent } from 'entities/activity';
 
+import type { ActivityRowLinkProps } from './activity-event/ActivitySelectionContext';
 import { EventActorInlineAvatar, EventIcon } from './activity-event/EventIcon';
 
 import styles from './EventGroupUpdated.module.css';
@@ -27,6 +28,8 @@ interface Props {
     event: GroupActivityEvent;
     /** The event screen with the changes (ACT-042); the whole row becomes the link. */
     to?: string;
+    /** The desktop Activity page's row selection (ACT-043): the link selects the row. */
+    linkProps?: ActivityRowLinkProps;
 }
 
 /**
@@ -34,7 +37,7 @@ interface Props {
  * day header is enough; the time is on the event screen). With `to` the row is one link with a
  * chevron; without it (no change to show) a plain row.
  */
-const EventGroupUpdated = ({ event, to }: Props) => {
+const EventGroupUpdated = ({ event, to, linkProps }: Props) => {
     const { t } = useTranslation('activity');
     const actor = event.actorSnapshot.displayName;
     const middleText = t('event.groupUpdatedMiddleText');
@@ -79,6 +82,8 @@ const EventGroupUpdated = ({ event, to }: Props) => {
     return to ? (
         <Card size="1" mb="2" asChild>
             <Link
+                {...linkProps}
+                className={styles.link}
                 to={to}
                 state={GROUP_UPDATED_LINK_STATE}
                 aria-label={`${actor} ${middleText} ${groupName}`}

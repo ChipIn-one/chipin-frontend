@@ -17,6 +17,8 @@ import { EventMembersAdded } from '../EventMembersAdded';
 import { EventOwnershipTransferred } from '../EventOwnershipTransferred';
 import { EventUnknown } from '../EventUnknown';
 
+import { useActivityRowLinkProps } from './ActivitySelectionContext';
+
 interface Props {
     event: ActivityEventModel;
     isNavigable?: boolean;
@@ -24,6 +26,15 @@ interface Props {
 }
 
 const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) => {
+    // The page a linked row opens: the chain's (an expense or a settlement) or the event's own (a
+    // group update, ACT-042).
+    const activityId =
+        event.action === ACTIVITY_ACTIONS.GROUP_UPDATED
+            ? event.id
+            : (parentActivityId ?? event.parentActivityId ?? event.id);
+    // ACT-043: in the desktop Activity page a linked row selects itself for the pane.
+    const linkProps = useActivityRowLinkProps(event, activityId);
+
     if (!event.metadata) {
         return <EventUnknown event={event} />;
     }
@@ -32,7 +43,6 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
         case ACTIVITY_ACTIONS.EXPENSE_CREATED:
         case ACTIVITY_ACTIONS.EXPENSE_UPDATED:
         case ACTIVITY_ACTIONS.EXPENSE_REVERSED: {
-            const activityId = parentActivityId ?? event.parentActivityId ?? event.id;
             const isLinked =
                 isNavigable &&
                 (event.action === ACTIVITY_ACTIONS.EXPENSE_CREATED ||
@@ -42,6 +52,7 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
                 <EventExpense
                     event={event}
                     to={isLinked ? buildActivitySubeventsRoute(activityId) : undefined}
+                    linkProps={linkProps}
                 />
             );
         }
@@ -51,13 +62,13 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
         case ACTIVITY_ACTIONS.SETTLEMENT_CREATED:
         case ACTIVITY_ACTIONS.SETTLEMENT_UPDATED:
         case ACTIVITY_ACTIONS.SETTLEMENT_REVERSED: {
-            const activityId = parentActivityId ?? event.parentActivityId ?? event.id;
             const isLinked = isNavigable && event.action !== ACTIVITY_ACTIONS.SETTLEMENT_REVERSED;
 
             return (
                 <EventSettlement
                     event={event}
                     to={isLinked ? buildActivitySubeventsRoute(activityId) : undefined}
+                    linkProps={linkProps}
                 />
             );
         }
@@ -82,7 +93,8 @@ const ActivityEvent = ({ event, isNavigable = true, parentActivityId }: Props) =
             return (
                 <EventGroupUpdated
                     event={event}
-                    to={isLinked ? buildActivitySubeventsRoute(event.id) : undefined}
+                    to={isLinked ? buildActivitySubeventsRoute(activityId) : undefined}
+                    linkProps={linkProps}
                 />
             );
         }
