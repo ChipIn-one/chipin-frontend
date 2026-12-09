@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Container, Flex, Spinner, Text } from '@radix-ui/themes';
 import { ChevronsDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
@@ -30,6 +30,7 @@ import { EmptyStatePreset } from 'components/empty-state-preset';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { GroupsCards } from 'components/GroupsCards';
 import { HomeTopBar } from 'components/home-top-bar';
+import { InstallAppCard } from 'components/install-app';
 import { InternalPageColumnsFromSm, SupportingPaneLayout } from 'components/internal-page-layout';
 import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
 import { OnlineOnly } from 'components/online-only';
@@ -62,6 +63,8 @@ const DashboardPage = () => {
     const ratesQuery = useCurrencyRatesQuery();
     const groupsList = useGroupsList();
     const groups = groupsList.groups ?? NO_GROUPS;
+    // KB USR-104: the install card gives the focus to the "Home" heading as it goes.
+    const homeTitleRef = useRef<HTMLHeadingElement>(null);
     const knownUsers = useKnownUsers();
     const friends = knownUsers.friends ?? [];
     const selfUser = useSelfUserState();
@@ -206,9 +209,23 @@ const DashboardPage = () => {
         onLoadMore();
     };
 
+    // #1133 (KB USR-100): the install card waits for a calm Home: the data shown, no refresh
+    // error, no first task opening (`next=create-group`).
+    const isHomeCalm =
+        dashboardView === 'dashboard' &&
+        !hasNonBlockingRefreshError &&
+        !isCreateGroupIntent &&
+        createGroupIntentKey === null;
+
     const sidePanel =
         dashboardView === 'error' ? null : (
             <Flex direction="column" gap={isDesktop ? '5' : '4'}>
+                {/* Below `lg` only: above the balance card, in the page flow. */}
+                <InstallAppCard
+                    isHomeCalm={isHomeCalm}
+                    hasGroups={hasGroups}
+                    focusOnHideRef={homeTitleRef}
+                />
                 <DashboardSummary
                     isLoading={balancesQuery.isLoading}
                     hasExpenseHistory={hasExpenseHistory}
@@ -358,7 +375,11 @@ const DashboardPage = () => {
                 {createGroupModal}
                 <SupportingPaneLayout pane={sidePanel} paneLabel={t('pane.label')}>
                     {/* The focus goes to the page title when Home opens at this width. */}
-                    <HomeTopBar focusTitleOnOpen titleFocusLatch={titleFocusLatch} />
+                    <HomeTopBar
+                        titleRef={homeTitleRef}
+                        focusTitleOnOpen
+                        titleFocusLatch={titleFocusLatch}
+                    />
                     <PullToRefresh
                         onRefresh={pullToRefresh.onRefresh}
                         disabled={pullToRefresh.isDisabled}
@@ -394,7 +415,7 @@ const DashboardPage = () => {
             {/* First in both layouts: an open create-group modal survives crossing `lg`. */}
             {createGroupModal}
             {/* Decides the open too: widening across `lg` later takes no focus (DSH-029). */}
-            <HomeTopBar titleFocusLatch={titleFocusLatch} />
+            <HomeTopBar titleRef={homeTitleRef} titleFocusLatch={titleFocusLatch} />
             <PullToRefresh onRefresh={pullToRefresh.onRefresh} disabled={pullToRefresh.isDisabled}>
                 <InternalPageColumnsFromSm sidePanel={sidePanel}>
                     {refreshErrorRow}

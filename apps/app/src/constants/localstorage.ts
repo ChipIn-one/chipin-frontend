@@ -17,6 +17,12 @@ export const LS_KEY_EXPENSE_MORE_OPTIONS = `${PROJECT_NAME}_expenseMoreOptions` 
  */
 export const LS_KEY_INVITE_SHARED_GROUPS = `${PROJECT_NAME}_inviteSharedGroups` as const;
 /**
+ * #1133 (KB USR-100, USR-103): the install suggestion on this device: when an expense was first
+ * saved here, the first Home visit, and the dismissals of the Home card. A device setting, not
+ * user data: it outlives a sign-out.
+ */
+export const LS_KEY_PWA_INSTALL = `${PROJECT_NAME}_pwaInstall` as const;
+/**
  * KB USR-037: the early supporter promo of one user on this device (pending until shown, then
  * seen). Per user id; it is user data, so a sign-out or an account switch removes it (invariant 12).
  */

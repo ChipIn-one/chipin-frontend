@@ -93,6 +93,9 @@
     "app": {
         "title": "Настройки приложения",
         "description": "Внешний вид и информация о приложении.",
+        "installTitle": "Установить приложение",
+        "installDescription": "Добавьте на главный экран",
+        "installDescriptionDesktop": "Открывайте ChipIn в отдельном окне",
         "themeTitle": "Тема",
         "themeDescription": "Выберите, как выглядит ChipIn на вашем устройстве.",
         "themeOptions": {

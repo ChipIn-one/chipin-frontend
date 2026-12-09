@@ -310,6 +310,26 @@
             "notes": "noMatchingGroups preset (one line + Show all) in the side groups section"
         },
         {
+            "id": "dashboard.install-card",
+            "app": "app",
+            "routeId": "dashboard",
+            "path": "/dashboard",
+            "kind": "state",
+            "parent": "dashboard",
+            "auth": "signed-in",
+            "capture": "manual",
+            "setup": {
+                "scenario": "group-with-expense",
+                "fixture": "signIn(A)",
+                "steps": [
+                    "phone width; a stored beforeinstallprompt (Chromium) or an iPhone Safari user agent",
+                    "localStorage chipin_pwaInstall = {\"dismissCount\":0,\"expenseSavedAt\":1}",
+                    "reload Home"
+                ]
+            },
+            "notes": "KB USR-100: the install card above the balance card, below lg only, in a browser tab that is not the installed app; hidden after ×"
+        },
+        {
             "id": "group",
             "app": "app",
             "routeId": "group",
@@ -1779,6 +1799,22 @@
                 ]
             },
             "notes": "KB USR-039: the row shows only while Premium is active; Your number only when the promo stored it on this device"
+        },
+        {
+            "id": "modal.install-app-ios",
+            "app": "app",
+            "routeId": "settings",
+            "path": "/settings",
+            "kind": "modal",
+            "parent": "settings",
+            "auth": "signed-in",
+            "capture": "manual",
+            "setup": {
+                "scenario": "new-user",
+                "fixture": "signIn(A)",
+                "steps": ["an iPhone Safari user agent", "click Install app in App Settings"]
+            },
+            "notes": "KB USR-102: the Add to Home Screen steps sheet (560 Dialog from sm); the Home install card opens it too"
         },
         {
             "id": "site.home",

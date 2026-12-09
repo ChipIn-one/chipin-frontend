@@ -93,6 +93,9 @@
     "app": {
         "title": "App Settings",
         "description": "Appearance and app information.",
+        "installTitle": "Install app",
+        "installDescription": "Add it to your home screen",
+        "installDescriptionDesktop": "Open ChipIn in its own window",
         "themeTitle": "Theme",
         "themeDescription": "Choose how ChipIn looks on your device.",
         "themeOptions": {

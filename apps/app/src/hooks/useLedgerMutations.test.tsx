@@ -10,6 +10,7 @@ import { http, HttpResponse } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { LS_KEY_PWA_INSTALL } from 'constants/localstorage';
 import { activityKeys, selfActivityPreviewsQueryOptions } from 'entities/activity';
 import { dashboardKeys } from 'entities/dashboard';
 import { groupsKeys } from 'entities/groups';
@@ -28,7 +29,7 @@ import {
     invalidateAuthSession,
     isAuthSessionSwitchedSince,
 } from 'helpers/authSession';
-import { clearLocalUserIdentity, saveLocalUser } from 'helpers/localStorage';
+import { clearLocalUserIdentity, getPwaInstallRecord, saveLocalUser } from 'helpers/localStorage';
 import { toast } from 'helpers/toast';
 import { ApiError } from 'shared/api/client';
 import { createQueryClient } from 'shared/api/queryClient';
@@ -388,6 +389,24 @@ test('after an expense between friends the dashboard, the friends balances and t
     expect(isFeedStale(client)).toBe(true);
     expect(isStale(client, historyKey)).toBe(false);
     expect(sent).toEqual(['POST /ledger/entries']);
+});
+
+test('USR-100 a saved expense marks the install reason on this device; a refused one does not', async () => {
+    localStorage.removeItem(LS_KEY_PWA_INSTALL);
+    const signedOut = renderHook(() => useCreateExpense());
+
+    await expect(signedOut.result.current.createExpense({ expense })).rejects.toEqual(
+        new LedgerWriteRefusedError('session'),
+    );
+    expect(getPwaInstallRecord().expenseSavedAt).toBeUndefined();
+
+    signIn();
+    serve();
+    const { result } = renderHook(() => useCreateExpense());
+
+    await act(() => result.current.createExpense({ expense }));
+
+    expect(getPwaInstallRecord().expenseSavedAt).toBeTypeOf('number');
 });
 
 test('after a group expense the group card, its page and its feed are read again', async () => {

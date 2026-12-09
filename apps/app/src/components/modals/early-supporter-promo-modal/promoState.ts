@@ -17,6 +17,8 @@ interface OpenPromo {
 // The stored records live in localStorage; this module tells the mounted promo when this tab wrote
 // one, and holds the promo that is open (it stays open after its record turned `seen`).
 let openPromo: OpenPromo | null = null;
+// #1133: a promo opened since this page load; the install card waits for the next visit.
+let wasOpenedThisLoad = false;
 const listeners = new Set<() => void>();
 
 const notify = (): void => {
@@ -85,6 +87,7 @@ const openPendingPromo = (userId: string): void => {
         return;
     }
     openPromo = { userId, position: position ?? null, limit: limit ?? null };
+    wasOpenedThisLoad = true;
     notify();
 };
 
@@ -95,11 +98,21 @@ const closePromo = (): void => {
     }
 };
 
+/**
+ * #1133 (KB USR-100): the promo takes this visit (open, opened since the page load, or pending for
+ * `userId`), so other Home suggestions wait. Re-read on `subscribePromo`.
+ */
+const isPromoThisVisit = (userId: string | undefined): boolean =>
+    openPromo !== null ||
+    wasOpenedThisLoad ||
+    (userId !== undefined && readPromoStatus(userId) === 'pending');
+
 export {
     addPromoPlace,
     closePromo,
     dropPromo,
     getOpenPromo,
+    isPromoThisVisit,
     markPromoPending,
     openPendingPromo,
     type OpenPromo,

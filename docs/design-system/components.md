@@ -43,6 +43,7 @@ states, accessibility and i18n, example.
 - [InviteSheet](components/invite-sheet.md) (with the page-local `GroupInviteSheet`)
 - [InAppBrowserNotice](components/in-app-browser-notice.md) (with `InAppBrowserActions`)
 - [EarlySupporterHero](components/early-supporter.md) (with `EarlySupporterTile`)
+- [InstallAppCard](components/install-app.md) (with `InstallAppRow` and the iOS steps sheet)
 - [Button, IconButton and Fab](components/button.md)
 - [Banner](components/banner.md) (with `BannerAction`)
 - [Toast](components/toast.md) (`toast` from `helpers/toast`, `AppToaster`)
@@ -151,6 +152,7 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `GroupCard`, `GroupNetRow`                                                                          | `components/group-card`                                                          | One group as a `Card` link with its net; `GroupNetRow`: the same net as a Home pane row                                      |
 | `FriendPicker`                                                                                      | `components/friend-picker`                                                       | Friends to add to a group: avatar grid, search from 11, limit 50 ([card](components/friend-picker.md))                       |
 | `GroupTypePicker`, `DefaultGroupCover`                                                              | `components/group-type-picker`                                                   | Group type chips (single select, icons) and the default cover of each type ([card](components/group-type-picker.md))         |
+| `InstallAppCard`, `InstallAppRow`                                                                   | `components/install-app`                                                         | The install suggestion: Home card below `lg` and the Settings › App row; iOS steps sheet ([card](components/install-app.md)) |
 | `InAppBrowserNotice`, `InAppBrowserActions`                                                         | `components/in-app-browser-notice/InAppBrowserNotice`, `.../InAppBrowserActions` | One-line in-app-browser notice and its way-out actions instead of Google ([card](components/in-app-browser-notice.md))       |
 | `LandingNav`, `LandingMobileMenu`                                                                   | `components/header/LandingNav`, `components/header/LandingMobileMenu`            | Public header navigation, desktop and mobile                                                                                 |
 | `GroupRow`, `MemberRow`, `FriendRow`, `ExpenseRow`, `SettlementRow`, `OwnDebtAmount`                | `components/list-rows`                                                           | Row recipes on `ListRow`; debt colours only for the viewer's own debts ([card](components/list-rows.md))                     |

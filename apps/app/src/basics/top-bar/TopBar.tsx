@@ -47,6 +47,11 @@ interface TopBarProps {
      */
     focusTitleOnOpen?: boolean;
     /**
+     * large: the title's ref. With it the title is a focus target (`tabIndex=-1`, never tabbed
+     * to): the page moves the focus there when the focused control goes away (KB USR-104).
+     */
+    titleRef?: RefObject<HTMLHeadingElement | null>;
+    /**
      * The page's title focus latch (useTitleFocusLatch): a page that swaps its tree at `lg`
      * passes it to the TopBar of both layouts, so the title takes the focus once per open.
      */
@@ -120,11 +125,13 @@ const TopBar = ({
     collapseTargetRef,
     coverTone = 'photo',
     focusTitleOnOpen = false,
+    titleRef,
     titleFocusLatch,
     className,
 }: TopBarProps) => {
     // large: its own title; on-cover: the caller's cover; compact never collapses (no target).
-    const largeTitleRef = useRef<HTMLHeadingElement>(null);
+    const ownTitleRef = useRef<HTMLHeadingElement>(null);
+    const largeTitleRef = titleRef ?? ownTitleRef;
     const barRef = useRef<HTMLDivElement>(null);
     const barTitleRef = useRef<HTMLHeadingElement>(null);
     const isTitleFocused = focusTitleOnOpen && variant !== 'on-cover';
@@ -176,7 +183,7 @@ const TopBar = ({
                 <Heading
                     ref={largeTitleRef}
                     className={styles.largeTitle}
-                    tabIndex={isTitleFocused ? -1 : undefined}
+                    tabIndex={titleRef || isTitleFocused ? -1 : undefined}
                 >
                     {title}
                 </Heading>
