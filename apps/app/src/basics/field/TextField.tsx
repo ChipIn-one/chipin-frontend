@@ -2,7 +2,13 @@ import type { ComponentPropsWithRef, FocusEvent, ReactNode } from 'react';
 
 import { cx } from 'helpers/cx';
 
-import { Field, FIELD_INPUT_CLASS, FieldBox, type FieldSize } from './Field';
+import {
+    Field,
+    FIELD_INPUT_CLASS,
+    FieldBox,
+    type FieldLabelPlacement,
+    type FieldSize,
+} from './Field';
 import { useFieldError } from './useFieldError';
 
 import styles from './Field.module.css';
@@ -14,6 +20,10 @@ interface TextFieldProps extends Omit<
     id?: string;
     label: ReactNode;
     isLabelHidden?: boolean;
+    /** `side`: label and hint on the left, the control on the right (`Field`). */
+    labelPlacement?: FieldLabelPlacement;
+    /** Ids of other texts that describe the control (`Field` `describedBy`). */
+    describedBy?: string;
     hint?: ReactNode;
     /** The validation message; shown after blur or a submit attempt (#1025). */
     error?: ReactNode;
@@ -41,6 +51,8 @@ const TextField = ({
     id,
     label,
     isLabelHidden,
+    labelPlacement,
+    describedBy,
     hint,
     error,
     isSubmitAttempted,
@@ -82,6 +94,8 @@ const TextField = ({
             id={id}
             label={label}
             isLabelHidden={isLabelHidden}
+            labelPlacement={labelPlacement}
+            describedBy={describedBy}
             hint={hint}
             counter={counter}
             error={visibleError}

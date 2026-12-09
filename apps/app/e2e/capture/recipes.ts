@@ -11,6 +11,7 @@ import {
     escapeRegExp,
     expectExpenseDialogMembers,
     groupSettleUpOpener,
+    isDesktopLayout,
     openExpenseSplitSheet,
     openGroupTab,
     settledStatus,
@@ -305,6 +306,11 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     }),
     'group.settings': recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Settings');
+        // GRP-066: from `lg` the Settings tab is the form of section cards (Group, Danger zone).
+        if (isDesktopLayout(context.page)) {
+            await expect(panel.getByRole('region', { name: 'Danger zone' })).toBeVisible();
+            return;
+        }
         await expect(
             visibleOne(panel.getByRole('button', { name: 'Invite people', exact: true })),
         ).toBeVisible();
@@ -597,7 +603,8 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'modal.kick-member': settingsDialog('Kick'),
     'modal.leave-group': settingsDialog('Leave group'),
     'modal.leave-group.owner': settingsDialog('Leave group'),
-    'modal.delete-group': settingsDialog('Remove group'),
+    // The list's Remove group; from `lg` the form's Delete group (GRP-066).
+    'modal.delete-group': settingsDialog(/^(Remove|Delete) group$/),
     'modal.user-avatar': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, 'Change photo');

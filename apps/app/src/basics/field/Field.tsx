@@ -10,6 +10,13 @@ import styles from './Field.module.css';
 /** md 48 (every phone field), dense 40 from md only (desktop toolbars), inline 44 (split rows). */
 type FieldSize = 'md' | 'dense' | 'inline';
 
+/**
+ * `above` (default): label, control, then the hint row. `side` (desktop settings forms, GRP-066):
+ * the label and the hint in a column on the left, the control and its error or counter on the
+ * right; the hint stays while an error shows.
+ */
+type FieldLabelPlacement = 'above' | 'side';
+
 /** What the control inside a `Field` takes: its id and the ids that describe it. */
 interface FieldControlProps {
     id: string;
@@ -22,8 +29,15 @@ interface FieldProps {
     /** Always a visible label above the control unless `isLabelHidden` (search, inline amounts). */
     label: ReactNode;
     isLabelHidden?: boolean;
-    /** A caption under the control; the error replaces it while shown. */
+    /** Where the label and the hint sit (see `FieldLabelPlacement`). */
+    labelPlacement?: FieldLabelPlacement;
+    /** A caption under the control (`side`: under the label); the error replaces it while shown. */
     hint?: ReactNode;
+    /**
+     * The ids of other texts that also describe the control (the reason a form is unavailable
+     * offline, NET-006); they come first in its `aria-describedby`.
+     */
+    describedBy?: string;
     /** A caption at the end of the hint row ("12/60"). */
     counter?: ReactNode;
     /** The error to show now; the timing is the caller's (`useFieldError`). */
@@ -45,6 +59,8 @@ const Field = ({
     id,
     label,
     isLabelHidden = false,
+    labelPlacement = 'above',
+    describedBy: extraDescribedBy,
     hint,
     counter,
     error,
@@ -52,13 +68,18 @@ const Field = ({
     className,
     children,
 }: FieldProps) => {
+    const isSide = labelPlacement === 'side';
     const generatedId = useId();
     const controlId = id ?? generatedId;
     const hintId = fieldHintId(controlId);
     const errorId = `${controlId}-error`;
     const isInvalid = hasError(error);
-    const isHintShown = !isInvalid && hint !== undefined && hint !== null && hint !== '';
-    const describedBy = [isHintShown && hintId, isInvalid && errorId].filter(Boolean).join(' ');
+    const hasHint = hint !== undefined && hint !== null && hint !== '';
+    // Beside the label the hint has its own place, so the error does not replace it.
+    const isHintShown = hasHint && (isSide || !isInvalid);
+    const describedBy = [extraDescribedBy, isHintShown && hintId, isInvalid && errorId]
+        .filter(Boolean)
+        .join(' ');
     const isAlertShown = isInvalid && errorLive === 'alert';
     const errorMessage = isInvalid && (
         <span className={styles.error}>
@@ -68,39 +89,71 @@ const Field = ({
         </span>
     );
 
+    const labelElement = (
+        <label
+            htmlFor={controlId}
+            className={cx(styles.label, isLabelHidden && styles.labelHidden)}
+        >
+            {label}
+        </label>
+    );
+    const hintElement = isHintShown && (
+        <span id={hintId} className={styles.hint}>
+            {hint}
+        </span>
+    );
+    const alertElement = isAlertShown && <div role="alert">{errorMessage}</div>;
+    const counterElement = counter !== undefined && (
+        <span className={styles.counter}>{counter}</span>
+    );
+    // Outside the hint row: while empty it is `display: none`, so it adds no gap.
+    const liveElement = errorLive === 'polite' && (
+        <div className={styles.live} aria-live="polite" aria-atomic="true">
+            {errorMessage}
+        </div>
+    );
+    const control = children({
+        id: controlId,
+        'aria-describedby': describedBy || undefined,
+        'aria-invalid': isInvalid || undefined,
+    });
+
+    if (isSide) {
+        return (
+            <div className={cx(styles.field, styles.side, className)}>
+                <div className={styles.sideLabel}>
+                    {labelElement}
+                    {hintElement}
+                </div>
+                <div className={styles.sideControl}>
+                    {control}
+                    {(isAlertShown || counter !== undefined) && (
+                        <div className={styles.hintRow}>
+                            {alertElement}
+                            {counterElement}
+                        </div>
+                    )}
+                    {liveElement}
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className={cx(styles.field, className)}>
-            <label
-                htmlFor={controlId}
-                className={cx(styles.label, isLabelHidden && styles.labelHidden)}
-            >
-                {label}
-            </label>
+            {labelElement}
 
-            {children({
-                id: controlId,
-                'aria-describedby': describedBy || undefined,
-                'aria-invalid': isInvalid || undefined,
-            })}
+            {control}
 
             {(isHintShown || isAlertShown || counter !== undefined) && (
                 <div className={styles.hintRow}>
-                    {isHintShown && (
-                        <span id={hintId} className={styles.hint}>
-                            {hint}
-                        </span>
-                    )}
-                    {isAlertShown && <div role="alert">{errorMessage}</div>}
-                    {counter !== undefined && <span className={styles.counter}>{counter}</span>}
+                    {hintElement}
+                    {alertElement}
+                    {counterElement}
                 </div>
             )}
 
-            {/* Outside the hint row: while empty it is `display: none`, so it adds no gap. */}
-            {errorLive === 'polite' && (
-                <div className={styles.live} aria-live="polite" aria-atomic="true">
-                    {errorMessage}
-                </div>
-            )}
+            {liveElement}
         </div>
     );
 };
@@ -172,6 +225,7 @@ export {
     FieldBox,
     type FieldControlProps,
     fieldHintId,
+    type FieldLabelPlacement,
     type FieldProps,
     type FieldSize,
 };

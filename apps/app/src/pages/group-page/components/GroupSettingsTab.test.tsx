@@ -90,12 +90,6 @@ vi.mock('components/modals/kick-group-member-alert-dialog', () => ({
     ),
 }));
 
-// GRP-064: the Edit group row opens the existing Edit group dialog (its own tests cover it).
-vi.mock('components/modals/create-update-group-modal', () => ({
-    CreateUpdateGroupModal: ({ isOpened }: { isOpened?: boolean }) =>
-        isOpened ? <div role="dialog" aria-label="edit-group-dialog" /> : null,
-}));
-
 vi.mock('components/modals/leave-group-alert-dialog', () => ({
     LeaveGroupAlertDialog: ({ children }: { children?: ReactNode }) => children,
 }));
@@ -391,28 +385,7 @@ test('GRP-044 a member who is not the owner sees no kick buttons', () => {
     expect(screen.queryByRole('button', { name: /^Kick / })).toBeNull();
 });
 
-test('GRP-064 from lg an Edit group row comes first and opens the Edit group dialog', async () => {
-    const user = userEvent.setup();
-
-    signInAsOwner();
-    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} hasEditGroup />, {
-        wrapper: Theme,
-    });
-
-    const edit = screen.getByRole('button', { name: 'Edit group' });
-
-    expect(edit.getAttribute('aria-haspopup')).toBe('dialog');
-    // The rest of the Settings tab stays: Add people, the members, Leave and Delete.
-    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
-    expect(kickBob()).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Leave group' })).toBeTruthy();
-
-    await user.click(edit);
-
-    expect(screen.getByRole('dialog', { name: 'edit-group-dialog' })).toBeTruthy();
-});
-
-test('GRP-064 below lg there is no Edit group row', () => {
+test('GRP-066 the list Settings (below lg, and the Group settings sheet) has no Edit group row', () => {
     signInAsOwner();
     render(<GroupSettingsTab group={toTestGroup(groupWithBob)} />, { wrapper: Theme });
 

@@ -2,15 +2,14 @@ import { useState } from 'react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { GROUP_DESCRIPTION_MAX_LENGTH, GROUP_NAME_MAX_LENGTH } from 'constants/groupFields';
+
 import { Button } from 'basics/buttons';
 import { TextArea, TextField } from 'basics/field';
-
-import { GROUP_NAME_MAX_LENGTH } from '../../internal/constants';
 
 import styles from './GroupDetailsFields.module.css';
 
 const DESCRIPTION_FIELD_ID = 'group-description-field';
-const DESCRIPTION_MAX_LENGTH = 160;
 
 interface Props {
     description: string;
@@ -99,7 +98,7 @@ const GroupDetailsFields = ({
                             label={t('common:fields.description')}
                             hint={t('modal.fields.descriptionOptional')}
                             value={description}
-                            maxLength={DESCRIPTION_MAX_LENGTH}
+                            maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
                             placeholder={t('modal.fields.descriptionPlaceholder')}
                             disabled={isSaving}
                             onChange={event => onDescriptionChange(event.target.value)}

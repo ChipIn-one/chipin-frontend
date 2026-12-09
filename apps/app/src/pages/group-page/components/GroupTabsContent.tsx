@@ -31,6 +31,7 @@ import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
 import { GroupInviteSheet } from './GroupInviteSheet';
+import { GroupSettingsForm } from './GroupSettingsForm';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
 interface Props {
@@ -228,7 +229,12 @@ const GroupTabsContent = ({
                         </TabsContent>
                     )}
                     <TabsContent value="settings">
-                        <GroupSettingsTab group={group} hasEditGroup={isDesktop} />
+                        {/* GRP-066: from `lg` the settings are a form of section cards. */}
+                        {isDesktop ? (
+                            <GroupSettingsForm group={group} />
+                        ) : (
+                            <GroupSettingsTab group={group} />
+                        )}
                     </TabsContent>
                 </Box>
             </Tabs>
