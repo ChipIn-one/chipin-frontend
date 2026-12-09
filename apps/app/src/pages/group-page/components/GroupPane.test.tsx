@@ -7,11 +7,15 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { UserSettings } from 'api/chipin.types';
-import { currencyRatesKeys } from 'entities/currency-rates';
+import { EXPENSE_SPLIT_MODES } from 'constants/chipin';
+import { currencyRatesKeys, EMPTY_CURRENCY_RATES } from 'entities/currency-rates';
 import type { SelfUser } from 'entities/users';
+import { AddExpenseModal } from 'features/add-expense';
 import { saveLocalUser } from 'helpers/localStorage';
+import { useAuthStore } from 'store/authStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import { groupBalances, groupUser, testGroup } from 'test/groupFixtures';
+import { seedGroupsList } from 'test/groupsList';
 import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 import { seedSelfUser } from 'test/selfUserSeed';
 
@@ -318,16 +322,46 @@ test('GRP-064 Settle up opens the settle-up flow on the member debt, skipping Ch
     expect(document.activeElement?.tagName).not.toBe('INPUT');
 });
 
-test('GRP-064 Add expense opens the expense editor for the group', async () => {
+test('GRP-064 Add expense opens the group editor split between you and the member, the others unselected', async () => {
     const user = userEvent.setup();
+    const client = createTestQueryClient();
 
-    renderPane({ group, isLoading: false, canAddExpense: true });
+    client.setQueryData(currencyRatesKeys.all, EMPTY_CURRENCY_RATES);
+    useAuthStore.setState({ status: 'authenticated' });
+    seedGroupsList([group]);
+    renderWithQueryClient(
+        <Theme>
+            <MemoryRouter initialEntries={[`/group/${group.id}`]}>
+                {paneTree({ group, isLoading: false, canAddExpense: true })}
+                <AddExpenseModal />
+            </MemoryRouter>
+        </Theme>,
+        client,
+    );
 
     const menu = await openMemberMenu(user, 'Jordan');
 
     await user.click(within(menu).getByRole('menuitem', { name: 'Add expense' }));
 
-    await waitFor(() => expect(useExpenseModalStore.getState().isOpened).toBe(true));
+    const dialog = await screen.findByRole('dialog', { name: 'New expense' });
+
+    await waitFor(() => expect(useExpenseModalStore.getState().groupId).toBe(group.id));
+    const state = useExpenseModalStore.getState();
+
+    expect(state.targetMode).toBe('group');
+    // Every member is listed; only you and Jordan are in the equal split, you paid.
+    expect(state.includedParticipantIds).toEqual({
+        alex: true,
+        jordan: true,
+        sam: false,
+        riley: false,
+    });
+    expect(state.paidById).toBe('alex');
+    expect(state.splitMode).toBe(EXPENSE_SPLIT_MODES.EQUAL);
+    // #1123: opening the editor focuses no text field.
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).not.toBeInstanceOf(HTMLInputElement);
+    expect(document.activeElement).not.toBeInstanceOf(HTMLTextAreaElement);
 });
 
 test('GRP-064 Remove from group asks the kick confirmation; Cancel returns the focus to More', async () => {

@@ -38,6 +38,8 @@ export const useExpenseModalOpenChange = (isOpened: boolean, onOpenChange: () =>
 interface ExpenseModalSourceOptions {
     context?: 'friends';
     friendId?: string;
+    /** GRP-064: the group expense's preselected members (`ExpenseModalOpenOptions`). */
+    participantIds?: string[];
 }
 
 interface ExpenseModalSubmitResult {
@@ -75,6 +77,7 @@ const getRouteGroupId = (pathname: string): string | undefined =>
 export const useExpenseModalSource = ({
     context,
     friendId,
+    participantIds,
 }: ExpenseModalSourceOptions): ExpenseModalSource => {
     const location = useLocation();
     const user = useSelfUser();
@@ -113,6 +116,7 @@ export const useExpenseModalSource = ({
                     ? getRouteGroupId(location.pathname)
                     : (selectedGroupId ?? groups[0]?.id),
             preferredFriendId: friendId,
+            ...(participantIds ? { preferredParticipantIds: participantIds } : {}),
         }),
         [
             defaultCurrency,
@@ -122,6 +126,7 @@ export const useExpenseModalSource = ({
             groups,
             location.pathname,
             openingContext,
+            participantIds,
             selectedGroupId,
             skipCategory,
             user,

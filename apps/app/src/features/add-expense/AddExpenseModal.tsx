@@ -96,6 +96,7 @@ const AddExpenseModal = () => {
         isOpened,
         openingContext,
         openingFriendId,
+        openingParticipantIds,
         mode,
         setIsOpened,
         close,
@@ -112,6 +113,7 @@ const AddExpenseModal = () => {
             isOpened: state.isOpened,
             openingContext: state.openingContext,
             openingFriendId: state.openingFriendId,
+            openingParticipantIds: state.openingParticipantIds,
             mode: state.mode,
             setIsOpened: state.setIsOpened,
             close: state.close,
@@ -148,6 +150,7 @@ const AddExpenseModal = () => {
     const source = useExpenseModalSource({
         context: openingContext,
         friendId: openingFriendId,
+        participantIds: openingParticipantIds,
     });
     const onReset = useCallback(() => {
         if (isOpened) {

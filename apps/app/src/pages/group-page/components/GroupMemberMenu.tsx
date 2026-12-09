@@ -28,7 +28,9 @@ interface Props {
 /**
  * GRP-064, the trailing More of a member's row in the pane's Members card (the DS `Menu`: a
  * popover from `sm`, an action sheet on a phone). Settle up (a debt with the member) opens the
- * group settle-up flow on that member's debt, Add expense opens the editor for this group, and
+ * group settle-up flow on that member's debt, Add expense opens the editor for this group with the
+ * split preselected to the viewer and the member (paid by the viewer, every other member listed
+ * unselected), and
  * Remove from group (the owner) asks the same confirmation as the Settings tab's kick. Without
  * an item there is no button. Each dialog is controlled: the menu runs an item once the focus is
  * back on its trigger, so the dialog returns the focus there when it closes.
@@ -62,7 +64,7 @@ const GroupMemberMenu = ({ group, member, hasDebt, canAddExpense, canRemove }: P
                       value: 'add-expense',
                       label: t('common:buttons.addExpense'),
                       icon: <PlusIcon size={16} />,
-                      onSelect: () => openExpenseModal(),
+                      onSelect: () => openExpenseModal({ participantIds: [member.id] }),
                   },
               ]
             : []),
