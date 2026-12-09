@@ -4,5 +4,11 @@
     "description": "Pinned Bubblewrap CLI for android/twa/build.sh (chipin-frontend#1177); not a workspace of the root package.",
     "devDependencies": {
         "@bubblewrap/cli": "1.28.1"
+    },
+    "overrides": {
+        "tar": "^8.0.2",
+        "googleapis-common": {
+            "gaxios": "^7.3.1"
+        }
     }
 }
