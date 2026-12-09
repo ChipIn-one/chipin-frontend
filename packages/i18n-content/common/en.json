@@ -233,6 +233,7 @@
         "addAsNew": "Add as new",
         "addAsNewItem": "Add as new: {{name}}",
         "deletedNoRestore": "This expense was deleted and can't be restored.",
+        "restoreNeedsFriends": "Add as new needs your friends list, which loads when you're online.",
         "autoSend": "Sends by itself",
         "chip": {
             "stale": "Too old",

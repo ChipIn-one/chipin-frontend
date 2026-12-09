@@ -216,17 +216,18 @@ const MainAction = ({
     return item.canRetry ? <RetryOperation item={item} name={name} /> : null;
 };
 
-type RestoreState = 'restorable' | 'gone' | 'unknown';
+type RestoreState = 'restorable' | 'gone' | 'loading' | 'unknown';
 
 /**
  * KB NET-009 (M1): whether "Add as new" can restore the expense: a copy to prefill from, on a
  * target the form can open. A group expense opens on its group; a direct one only with its friend
- * among the known friends (never another person): until they load it is unknown, without the
- * friend there is no restorable copy.
+ * among the known friends (never another person): while they load it is `loading`; not loaded and
+ * not loading (offline after a reload, a failed load) it is `unknown` (#1274 F6: the row says why);
+ * without the friend there is no restorable copy.
  */
 const useRestoreState = (prefill: ExpenseDraft | null): RestoreState => {
     const selfUserId = useSelfUser()?.id;
-    const { friends } = useKnownUsers();
+    const { friends, isLoading } = useKnownUsers();
 
     if (prefill === null) {
         return 'gone';
@@ -237,10 +238,17 @@ const useRestoreState = (prefill: ExpenseDraft | null): RestoreState => {
     const friendId = prefill.participantIds.find(id => id !== selfUserId) ?? prefill.payerId;
 
     if (friends === undefined || selfUserId === undefined) {
-        return 'unknown';
+        return isLoading ? 'loading' : 'unknown';
     }
     return friends.some(friend => friend.user.id === friendId) ? 'restorable' : 'gone';
 };
+
+/** The caption of a deleted expense "Add as new" cannot restore now (KB NET-009, #1274 F6). */
+const RESTORE_CAPTIONS: Partial<Record<RestoreState, 'deletedNoRestore' | 'restoreNeedsFriends'>> =
+    {
+        gone: 'deletedNoRestore',
+        unknown: 'restoreNeedsFriends',
+    };
 
 /**
  * One op of `OutboxSheet` (card layout B, #1140): the amount and a status badge, the expense, then
@@ -261,7 +269,8 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
     // KB NET-009: an edit of an expense deleted by someone else offers "Add as new" only with a
     // restorable copy (the op's snapshot, else the cached entry: `cached` re-renders the row when
     // it changes). Without one the expense is gone for good: no Retry, only Discard and a caption
-    // saying it cannot be restored. The copy also names the row when nothing is cached.
+    // saying it cannot be restored; with the friend list not loaded, a caption saying what it
+    // waits for (#1274 F6). The copy also names the row when nothing is cached.
     const isDeletedEdit = failed?.kind === 'updateExpense' && failed.reason === 'deletedRemotely';
     const prefill =
         failed !== null && isRecreatableOutboxItem(failed)
@@ -277,13 +286,13 @@ export const OutboxItemRow = ({ item }: { item: Item }) => {
     const restore = useRestoreState(prefill);
     const canRecreate = isDeletedEdit && restore === 'restorable';
     const isGone = isDeletedEdit && restore !== 'restorable';
+    const restoreCaption = isGone ? RESTORE_CAPTIONS[restore] : undefined;
     // The reasons the badge does not name on its own (#1140 designs Too old and Deleted).
-    const reason =
-        isGone && restore === 'gone'
-            ? t('outbox.deletedNoRestore')
-            : failed && failed.reason !== 'stale' && failed.reason !== 'deletedRemotely'
-              ? t(`outbox.reason.${failed.reason}`)
-              : null;
+    const reason = restoreCaption
+        ? t(`outbox.${restoreCaption}`)
+        : failed && failed.reason !== 'stale' && failed.reason !== 'deletedRemotely'
+          ? t(`outbox.reason.${failed.reason}`)
+          : null;
 
     return (
         <article className={styles.root} role="listitem">

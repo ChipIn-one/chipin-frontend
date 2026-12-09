@@ -46,7 +46,7 @@ import {
 } from 'shared/offline/outboxStore';
 import { userIdOfClient } from 'shared/offline/userCaches';
 
-import { type ExpenseSnapshotWire, toExpenseSnapshotWire } from '../model/recreateExpense';
+import { toExpenseSnapshotWire } from '../model/recreateExpense';
 import {
     type ExpenseDraftWire,
     type ExpensePatchWire,
@@ -92,9 +92,12 @@ export type UpdateExpenseOp = OutboxOpBase &
         readonly patch: ExpensePatchWire;
         /**
          * KB NET-009 (#1140): the expense as cached when the edit was queued, for "Add as new"
-         * once it was deleted by someone else. Absent on an op queued before it existed.
+         * once it was deleted by someone else. Absent on an op queued before it existed. Written
+         * as an `ExpenseSnapshotWire`; read as any value (#1274 F1) and only through
+         * `fromExpenseSnapshotWire`, so a stored value it cannot read is no copy, never an
+         * unreadable op.
          */
-        readonly snapshot?: ExpenseSnapshotWire;
+        readonly snapshot?: unknown;
     };
 export type DeleteExpenseOp = OutboxOpBase &
     LedgerOpFields & { readonly kind: 'deleteExpense'; readonly baseVersion: string | null };
@@ -122,9 +125,9 @@ export const LedgerOutboxOpSchema = z.discriminatedUnion('kind', [
         kind: z.literal('updateExpense'),
         baseVersion: z.string().nullable(),
         patch: z.custom<ExpensePatchWire>(isWireObject),
-        // Checked as an object like the patch; its fields are read on their own when needed
-        // (`fromExpenseSnapshotWire`: an unreadable snapshot is no copy, the op stays readable).
-        snapshot: z.custom<ExpenseSnapshotWire>(isWireObject).optional(),
+        // Any value (#1274 F1: a null or an array must not make the op unreadable): it is read on
+        // its own when needed (`fromExpenseSnapshotWire`: an unreadable snapshot is no copy).
+        snapshot: z.unknown().optional(),
     }),
     OutboxOpBaseSchema.extend({
         ...ledgerOpFields,

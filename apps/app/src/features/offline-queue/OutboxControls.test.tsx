@@ -42,11 +42,15 @@ const ledger = vi.hoisted(() => ({
 // KB NET-009 (M1): "Add as new" of a direct expense needs its friend among the known friends.
 const people = vi.hoisted(() => ({
     friendIds: ['user-2'] as string[] | undefined,
+    isLoading: false,
 }));
 
 vi.mock('hooks/useSelfUser', () => ({ useSelfUser: () => ({ id: 'user-1' }) }));
 vi.mock('hooks/useKnownUsers', () => ({
-    useKnownUsers: () => ({ friends: people.friendIds?.map(id => ({ user: { id } })) }),
+    useKnownUsers: () => ({
+        friends: people.friendIds?.map(id => ({ user: { id } })),
+        isLoading: people.isLoading,
+    }),
 }));
 
 // The real overlay unless a test sets one (flag off: the real one is the empty view).
@@ -142,6 +146,7 @@ beforeEach(() => {
     ledger.discardDraft.mockResolvedValue(true);
     ledger.recreated.mockReturnValue(null);
     people.friendIds = ['user-2'];
+    people.isLoading = false;
 });
 
 afterEach(() => {
@@ -581,8 +586,9 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         );
     });
 
-    test('NET-009 (M1): until the friends load, neither "Add as new" nor the caption', async () => {
+    test('NET-009 (M1): while the friends load, neither "Add as new" nor a caption', async () => {
         people.friendIds = undefined;
+        people.isLoading = true;
         ledger.recreated.mockReturnValue(prefill);
         ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
         renderControls();
@@ -590,6 +596,36 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         const [row] = within(sheet).getAllByRole('listitem');
 
         expect(row?.textContent).toBe('120 USDDeletedDinner at TabernaDiscard');
+    });
+
+    test('NET-009 (#1274 F6): the friends not loaded and not loading (offline after a reload): the caption says why only Discard is offered', async () => {
+        people.friendIds = undefined;
+        ledger.recreated.mockReturnValue(prefill);
+        ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
+        renderControls();
+        const sheet = await openSheet();
+        const [row] = within(sheet).getAllByRole('listitem');
+
+        expect(row?.textContent).toBe(
+            "120 USDDeletedDinner at TabernaAdd as new needs your friends list, which loads when you're online.Discard",
+        );
+        expect(within(sheet).queryByRole('button', { name: /^Add as new/ })).toBeNull();
+        expect(within(sheet).queryByRole('button', { name: /^Retry/ })).toBeNull();
+    });
+
+    test('NET-009 (#1274 F6): the friends load later: the caption gives way to "Add as new"', async () => {
+        people.friendIds = undefined;
+        ledger.recreated.mockReturnValue(prefill);
+        ledger.overlay = overlayOf({ failed: [deletedEdit], count: 1 });
+        const view = renderControls();
+        const sheet = await openSheet();
+
+        expect(within(sheet).getByText(/^Add as new needs your friends list/)).toBeTruthy();
+        people.friendIds = ['user-2'];
+        view.rerender(<OutboxControls />);
+
+        expect(within(sheet).queryByText(/^Add as new needs your friends list/)).toBeNull();
+        expect(within(sheet).getByRole('button', { name: /^Add as new/ })).toBeTruthy();
     });
 
     test('NET-009 (M1): a group expense opens on its group whatever the friends', async () => {

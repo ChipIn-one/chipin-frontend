@@ -854,13 +854,32 @@ export const isOpCancelledInKey = (opId: string): boolean => state.cancelled.has
 
 export const cancelledInKey = (): readonly string[] => [...state.cancelled];
 
+/**
+ * Whether a Retry may send a failed op again. Not an edit whose expense was deleted by someone
+ * else (`deletedRemotely`, KB NET-009, #1274 F3): a resend can only be answered 404 again, and a
+ * Retry from another tab would race the user's "Add as new" (it could claim the op the new
+ * expense discards, which then comes back offering "Add as new" twice). "Add as new" or Discard is
+ * its only way out of the outbox.
+ */
+const isRetryable = (failed: FailedOp | undefined): failed is FailedOp =>
+    failed !== undefined && failed.reason !== 'deletedRemotely';
+
 /** A failed op whose Retry was requested (by any tab) and not yet settled. */
 export const isRetryRequested = (opId: string): boolean =>
-    state.failed.has(opId) && state.retryRequested.includes(opId);
+    isRetryable(state.failed.get(opId)) && state.retryRequested.includes(opId);
 
-/** The failed ops under "Retry", by `seq` (the drain tab adopts them, §2.3). */
+/**
+ * The failed ops under "Retry", by `seq` (the drain tab adopts them, §2.3). A stored request of an
+ * op no Retry may send (`isRetryable`) is ignored.
+ */
 export const retryRequestedOps = (): readonly OutboxOpBase[] =>
-    state.retryRequested.flatMap(opId => state.failed.get(opId)?.op ?? []).sort(bySeq);
+    state.retryRequested
+        .flatMap(opId => {
+            const failed = state.failed.get(opId);
+
+            return isRetryable(failed) ? [failed.op] : [];
+        })
+        .sort(bySeq);
 
 const unreadableEntryIds = (): string[] =>
     state.unreadable.flatMap(({ entryId }) => (entryId === null ? [] : [entryId]));
@@ -1214,9 +1233,29 @@ export const discardEntryOps = (createOpId: string): Promise<DiscardResult> =>
     }).then(afterDiscard);
 
 /**
+ * KB NET-009 "Add as new" saved (#1274 F2): one write discards the failed edit and every other
+ * queued or failed op of its entry, read from the draft under the write lock (an op another tab
+ * appended since this tab's last read is in it). The expense is gone on the server, so a later
+ * edit of it would only fail as `deletedRemotely` too and offer "Add as new" again (a duplicate).
+ * An op being sent (or waiting for its removal) is refused, the others are discarded.
+ */
+export const discardOpsOfEntry = (failedOpId: string): Promise<DiscardResult> =>
+    writeOutboxFirst((draft): DraftDiscard => {
+        const entryId = draft.failed.get(failedOpId)?.op.entryId;
+        const group =
+            entryId === undefined
+                ? []
+                : [...draft.ops, ...[...draft.failed.values()].map(({ op }) => op)]
+                      .filter(op => op.entryId === entryId)
+                      .map(op => op.opId);
+
+        return discardInDraft(draft, group);
+    }).then(afterDiscard);
+
+/**
  * "Retry" of failed ops from any tab (§2.3): their ids join `retryRequested` in one write; the drain
  * tab adopts them on the `changed` ping. An op that may not be sent (another owner, `isSendable`
- * false) is not requested. Resolves with the ids that are failed and now requested.
+ * false, not `isRetryable`: decided from the draft under the write lock) is not requested. Resolves with the ids that are failed and now requested.
  */
 export const requestRetry = (
     opIds: readonly string[],
@@ -1226,7 +1265,7 @@ export const requestRetry = (
         const requested = opIds.filter(opId => {
             const failed = draft.failed.get(opId);
 
-            return failed !== undefined && failed.op.owner === ownerId && isSendable(failed.op);
+            return isRetryable(failed) && failed.op.owner === ownerId && isSendable(failed.op);
         });
 
         draft.retryRequested = [...new Set([...draft.retryRequested, ...requested])];

@@ -680,3 +680,187 @@ describe('NET-009 (#1140) "Add as new" for a failed edit whose expense was delet
         await expect(discardRecreatedOutboxOp(client, 'op-d')).resolves.toBe(true);
     });
 });
+
+// #1274 prerequisites (R2 of #1276): F1 an unreadable snapshot value, F2 the later edits of a
+// recreated expense, F3 a Retry of the deleted edit from another tab.
+describe('NET-009 (#1274) "Add as new" hardening', () => {
+    const cacheEntry = (): void => {
+        client.setQueryData(ledgerKeys.entry('entry-d'), {
+            id: 'entry-d',
+            type: 'EXPENSE',
+            version: '1',
+            updatedAt: 1,
+            groupId: 'group-1',
+            expense: {
+                description: 'Taxi',
+                amount: fromUnits(300_000n, currencyCode('USD')),
+                category: 'transport',
+                date: 1_717_200_000,
+                payerId: 'user-2',
+                participantIds: ['user-1', 'user-2'],
+            },
+        });
+    };
+
+    // A later edit of `entryId` (seq 3+), queued after the failed one (seq 2).
+    const laterEdit = (opId: string, seq: number, entryId: string, patch: object) => ({
+        ...failedRecord(opId, entryId, 'updateExpense', 'rejected').op,
+        seq,
+        patch,
+    });
+
+    const storeOutbox = async ({
+        opFields = {},
+        pending = [],
+        retryRequested = [],
+    }: {
+        opFields?: Record<string, unknown>;
+        pending?: readonly unknown[];
+        retryRequested?: readonly string[];
+    }): Promise<void> => {
+        const record = failedRecord('op-d', 'entry-d', 'updateExpense', 'deletedRemotely');
+
+        await set(
+            outboxStateKey('user-1'),
+            persistCodec.stringify({
+                nextSeq: 10,
+                ops: pending,
+                versions: {},
+                cancelled: [],
+                retryRequested,
+                sending: null,
+                conflictDrafts: {},
+            }),
+        );
+        await set(
+            outboxFailedKey('user-1'),
+            persistCodec.stringify([{ ...record, op: { ...record.op, ...opFields } }]),
+        );
+    };
+
+    const failedItem = async () => {
+        await startOutbox();
+        const { result } = renderHook(useOutboxOverlay);
+
+        await waitFor(() => {
+            expect(result.current.failed).toHaveLength(1);
+        });
+        const [failed] = result.current.failed;
+
+        if (!failed) {
+            throw new Error('Expected the failed op');
+        }
+        return { failed, result };
+    };
+
+    test.each([
+        ['null', null],
+        ['an array', []],
+    ])(
+        'NET-009 (F1): a stored snapshot that is %s keeps the op readable; the cached entry is the copy',
+        async (_name, snapshot) => {
+            onlineManager.setOnline(false);
+            await storeOutbox({ opFields: { snapshot } });
+            const { failed, result } = await failedItem();
+
+            expect(result.current.unreadableCount).toBe(0);
+            expect(failed).toMatchObject({ reason: 'deletedRemotely', canRetry: true });
+            expect(isRecreatableOutboxItem(failed)).toBe(true);
+            expect(recreatedOutboxExpense(client, failed)).toBeNull();
+            cacheEntry();
+            expect(recreatedOutboxExpense(client, failed)?.description).toBe('Taxi home');
+        },
+    );
+
+    test('NET-009 (F2): the later queued edits of the expense are in the new expense and leave the outbox with the failed edit', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({
+            pending: [
+                laterEdit('op-e', 3, 'entry-d', { category: 'food' }),
+                laterEdit('op-f', 4, 'entry-d', { description: 'Taxi to the airport' }),
+                laterEdit('op-other', 5, 'entry-x', { description: 'Other' }),
+            ],
+        });
+        const { failed, result } = await failedItem();
+
+        expect(
+            result.current.pending.map(({ opId, status }) => [opId, status === 'blocked']),
+        ).toEqual([
+            ['op-e', true],
+            ['op-f', true],
+            ['op-other', false],
+        ]);
+        expect(recreatedOutboxExpense(client, failed)).toMatchObject({
+            description: 'Taxi to the airport',
+            category: 'food',
+        });
+
+        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+
+        expect(failedOutboxOps()).toEqual([]);
+        expect(opIds()).toEqual(['op-other']);
+        await waitFor(() => {
+            expect(result.current.count).toBe(1);
+        });
+    });
+
+    test('NET-009 (F2): a later edit being sent (claimed by another tab) is refused: the old change is still to discard', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({ pending: [laterEdit('op-e', 3, 'entry-d', { category: 'food' })] });
+        await failedItem();
+        await writeOutbox(draft => {
+            draft.sending = { opId: 'op-e', session: 'another-tab' };
+        });
+
+        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(false);
+        expect(failedOutboxOps()).toEqual([]);
+        expect(opIds()).toEqual(['op-e']);
+    });
+
+    test('NET-009 (F3): a Retry of the deleted edit (any tab) is refused, so "Add as new" is the only write', async () => {
+        const sent: string[] = [];
+
+        server.use(
+            http.patch('*/ledger/entries/:id', ({ params }) => {
+                sent.push(`PATCH ${String(params.id)}`);
+                return HttpResponse.json({ code: 'LEDGER.NOT_FOUND' }, { status: 404 });
+            }),
+        );
+        cacheEntry();
+        await storeOutbox({});
+        const { failed, result } = await failedItem();
+
+        await expect(act(() => retryOutboxItem(failed))).resolves.toBe(false);
+        expect(result.current.failed[0]?.isRetrying).toBe(false);
+
+        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        expect(failedOutboxOps()).toEqual([]);
+        expect(sent).toEqual([]);
+    });
+
+    test('NET-009 (F3): a stored Retry request of the deleted edit is never sent', async () => {
+        const sent: string[] = [];
+
+        server.use(
+            http.patch('*/ledger/entries/:id', ({ params }) => {
+                sent.push(`PATCH ${String(params.id)}`);
+                return HttpResponse.json({ code: 'LEDGER.NOT_FOUND' }, { status: 404 });
+            }),
+        );
+        await storeOutbox({ retryRequested: ['op-d'] });
+        const { result } = await failedItem();
+
+        expect(result.current.failed[0]).toMatchObject({
+            reason: 'deletedRemotely',
+            isRetrying: false,
+        });
+        // The drain settles what it adopted; nothing of the deleted edit goes out.
+        await new Promise(resolve => {
+            setTimeout(resolve, 50);
+        });
+        expect(sent).toEqual([]);
+        expect(failedOutboxOps().map(({ op }) => op.opId)).toEqual(['op-d']);
+    });
+});

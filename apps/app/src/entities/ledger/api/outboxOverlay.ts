@@ -12,6 +12,7 @@ import { isOfflineWritesFlagOn } from 'shared/offline/offlineWrites';
 import {
     discardOutboxEntry,
     discardOutboxOps,
+    discardOutboxOpsOfEntry,
     outboxOpStatus,
     retryOutboxOps,
 } from 'shared/offline/outboxDrain';
@@ -41,10 +42,10 @@ import {
     fromExpenseSnapshotWire,
     recreatedExpenseDraft,
 } from '../model/recreateExpense';
-import { fromExpensePatchWire } from '../model/toExpenseWire';
+import { type ExpensePatchWire, fromExpensePatchWire } from '../model/toExpenseWire';
 import type { ExpenseDraft, LedgerEntry } from '../model/types';
 
-import { type LedgerOutboxOp, LedgerOutboxOpSchema } from './outbox';
+import { type LedgerOutboxOp, LedgerOutboxOpSchema, type UpdateExpenseOp } from './outbox';
 import { ledgerKeys } from './queries';
 
 /**
@@ -346,10 +347,25 @@ export const isRecreatableOutboxItem = (item: FailedOutboxItem): boolean =>
     item.kind === 'updateExpense' && item.reason === 'deletedRemotely' && item.canRetry;
 
 /**
+ * #1274 F2: the failed edit's patch with the patches of the later edits of its entry (queued or
+ * failed, readable) merged on top in `seq` order, like a conflict draft (§2.6): they leave the
+ * outbox with the failed edit once the new expense is saved, so their changes go into it.
+ */
+const mergedEntryPatch = (op: UpdateExpenseOp): ExpensePatchWire =>
+    [...pendingOutboxOps(), ...failedOutboxOps().map(failed => failed.op)]
+        .filter(other => other.entryId === op.entryId && other.seq > op.seq)
+        .sort((left, right) => left.seq - right.seq)
+        .reduce<ExpensePatchWire>((merged, other) => {
+            const later = asLedgerOp(other);
+
+            return later?.kind === 'updateExpense' ? { ...merged, ...later.patch } : merged;
+        }, op.patch);
+
+/**
  * KB NET-009: the new expense "Add as new" opens the form with: the expense as saved when the
  * failed edit was queued (the op's snapshot; for an op queued before it, the cached entry) with
- * its queued patch applied. Null when the op is gone, not recreatable or not readable, or there is
- * no copy of the expense.
+ * its queued patch and those of the later edits of the expense applied (`mergedEntryPatch`). Null
+ * when the op is gone, not recreatable or not readable, or there is no copy of the expense.
  */
 export const recreatedOutboxExpense = (
     client: QueryClient,
@@ -371,16 +387,18 @@ export const recreatedOutboxExpense = (
     if (!snapshot) {
         return null;
     }
-    const patch = fromExpensePatchWire(op.patch, snapshot.expense.amount.currency);
+    const patch = fromExpensePatchWire(mergedEntryPatch(op), snapshot.expense.amount.currency);
 
     // An unreadable patch would drop the user's changes: no new expense then.
     return patch ? recreatedExpenseDraft(snapshot, patch) : null;
 };
 
 /**
- * KB NET-009: once the new expense is saved (sent or queued), the failed edit leaves the outbox and
- * its deleted entry the cache. Resolves whether the failed edit is gone: discarded now, or already
- * out of the outbox (another tab discarded it); false when it was refused and is still there.
+ * KB NET-009: once the new expense is saved (sent or queued), the failed edit leaves the outbox
+ * with every later op of its entry (#1274 F2: one write, `discardOutboxOpsOfEntry`), and its
+ * deleted entry the cache. Resolves whether nothing of the old expense is left: the failed edit
+ * discarded now or already out of the outbox (another tab discarded it), and no op of the entry
+ * refused; false when something was refused (being sent) and is still there.
  */
 export const discardRecreatedOutboxOp = (client: QueryClient, opId: string): Promise<boolean> => {
     // Flag off there is no outbox, so no failed edit is left.
@@ -389,12 +407,15 @@ export const discardRecreatedOutboxOp = (client: QueryClient, opId: string): Pro
     }
     const failed = failedOutboxOps().find(({ op }) => op.opId === opId);
 
-    return discardOutboxOps([opId]).then(({ discarded }) => {
+    return discardOutboxOpsOfEntry(opId).then(({ discarded, refused }) => {
         const isDiscarded = discarded.includes(opId);
 
         if (isDiscarded && failed) {
             client.removeQueries({ queryKey: ledgerKeys.entry(failed.op.entryId), exact: true });
         }
-        return isDiscarded || !failedOutboxOps().some(({ op }) => op.opId === opId);
+        return (
+            refused.length === 0 &&
+            (isDiscarded || !failedOutboxOps().some(({ op }) => op.opId === opId))
+        );
     });
 };
