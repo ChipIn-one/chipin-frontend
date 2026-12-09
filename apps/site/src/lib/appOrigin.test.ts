@@ -29,6 +29,68 @@ describe('resolveAppOrigin', () => {
     });
 });
 
+// docs/architecture/workers-release-flow.md §4: required whenever CHIPIN_DEPLOY_TARGET is set; the
+// Vercel rule above stays as it is.
+describe('resolveAppOrigin in a Workers deploy build (CHIPIN_DEPLOY_TARGET)', () => {
+    test.each([
+        ['production', 'https://app.chipin.one'],
+        ['development', 'https://app-dev.chipin.one'],
+        ['preview', 'https://app-dev.chipin.one'],
+    ])('%s accepts %s', (deployTarget, value) => {
+        expect(resolveAppOrigin({ value, onVercel: false, deployTarget })).toBe(value);
+    });
+
+    test.each(['production', 'development', 'preview'])('%s must set it', deployTarget => {
+        expect(() => resolveAppOrigin({ value: undefined, onVercel: false, deployTarget })).toThrow(
+            /PUBLIC_APP_ORIGIN must be set for CHIPIN_DEPLOY_TARGET/,
+        );
+        expect(() => resolveAppOrigin({ value: '', onVercel: false, deployTarget })).toThrow(
+            /must be set/,
+        );
+    });
+
+    test.each([
+        ['production', 'https://app-dev.chipin.one'],
+        ['development', 'https://app.chipin.one'],
+        ['preview', 'https://app.chipin.one'],
+    ])('%s refuses %s', (deployTarget, value) => {
+        expect(() => resolveAppOrigin({ value, onVercel: false, deployTarget })).toThrow(
+            /does not match CHIPIN_DEPLOY_TARGET/,
+        );
+    });
+
+    test('refuses an unknown target', () => {
+        expect(() =>
+            resolveAppOrigin({
+                value: 'https://app.chipin.one',
+                onVercel: false,
+                deployTarget: 'staging',
+            }),
+        ).toThrow(/Unsupported CHIPIN_DEPLOY_TARGET/);
+    });
+
+    test('an unset or empty target keeps the Vercel, local and CI rules', () => {
+        for (const deployTarget of [undefined, '']) {
+            expect(resolveAppOrigin({ value: undefined, onVercel: false, deployTarget })).toBe(
+                PROD_APP_ORIGIN,
+            );
+            expect(() =>
+                resolveAppOrigin({ value: undefined, onVercel: true, deployTarget }),
+            ).toThrow(/Vercel build/);
+            expect(
+                resolveAppOrigin({ value: 'https://app.chipin.one', onVercel: true, deployTarget }),
+            ).toBe('https://app.chipin.one');
+            expect(
+                resolveAppOrigin({
+                    value: 'https://app-dev.chipin.one',
+                    onVercel: true,
+                    deployTarget,
+                }),
+            ).toBe('https://app-dev.chipin.one');
+        }
+    });
+});
+
 // Spec 04 §4.4 (row 04-3b1): the site's sign-in buttons.
 describe('appLoginUrl', () => {
     test('"Sign in/Get started" opens the app sign-in in the page language', () => {
