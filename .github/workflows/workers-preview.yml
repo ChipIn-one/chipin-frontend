@@ -1,0 +1,263 @@
+name: Workers preview
+
+# Part 1 of the Cloudflare Workers previews (chipin-frontend#1215, docs/architecture/workers-release-flow.md §4,
+# §5.1, §5.4, §6.1; DEPLOYMENT.md "Workers previews"): the secret-free build. No secret, no environment, no token
+# beyond `contents: read`. It builds the app and/or the site with the preview settings, bundles each Worker with the
+# config of the commit it builds (`wrangler deploy --dry-run --outdir`) and uploads the artifact
+# `workers-preview-<sha>` (dist, Worker bundle, asset manifest per app, meta.json). On a master push it also builds
+# `workers-development-<sha>` for chipin-app-dev / chipin-site-dev. Part 2,
+# .github/workflows/workers-preview-deploy.yml, runs on `workflow_run` of this workflow from master, holds the
+# Cloudflare token and uploads the bundle with --no-bundle; it takes every value from the event, never from here.
+#
+# Runners (D6): a pull request build may run on the self-hosted runner when the repository variable
+# CHIPIN_PREVIEW_RUNS_ON names it; the master build (it feeds app-dev) and the maintainer dispatch run only on
+# GitHub-hosted runners. No job restores or saves a cache (package-manager-cache: false, no actions/cache): the cache
+# of a master or dispatched run is master's cache scope (§4 cache rule).
+#
+# Maintainer dispatch (the only preview path for a fork or Dependabot pull request): after reading its diff, the
+# owner runs this workflow on master with the PR number and its full head SHA. The run name carries both to part 2.
+on:
+  pull_request:
+    branches:
+      - master
+    # Docs and Markdown outside the shipped trees skip the run; scripts/deploy-scope.mjs decides the rest.
+    paths:
+      - '**'
+      - '!docs/**'
+      - '!**/*.md'
+      - 'apps/app/public/**'
+      - 'apps/site/public/**'
+      - 'apps/site/src/content/**'
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number (a fork or Dependabot pull request whose diff you have read)
+        required: true
+        type: string
+      sha:
+        description: Full head SHA of that pull request (the dispatch fails if the head moved)
+        required: true
+        type: string
+
+# Part 2 parses only the dispatch form, and only for a workflow_dispatch run on master started by the owner.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('preview-dispatch pr-{0} {1}', inputs.pr, inputs.sha) || format('Workers preview {0} {1}', github.event_name, github.event.pull_request.number || github.ref_name) }}
+
+permissions: {}
+
+concurrency:
+  group: workers-preview-build-${{ github.event.pull_request.number || github.run_id }}
+  # A newer push to a pull request replaces its build; master pushes and dispatches are never cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  WRANGLER_VERSION: 4.165.0
+
+jobs:
+  scope:
+    name: scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.event.outputs.sha }}
+      pr: ${{ steps.event.outputs.pr }}
+      ref: ${{ steps.event.outputs.ref }}
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      # Every value reaches the shell only through env and is validated here.
+      - name: Read the event
+        id: event
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GIT_REF: ${{ github.ref }}
+          PUSH_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          INPUT_PR: ${{ inputs.pr }}
+          INPUT_SHA: ${{ inputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$EVENT_NAME" in
+            pull_request) sha="$PR_HEAD_SHA"; pr="$PR_NUMBER" ;;
+            push)
+              if [[ "$GIT_REF" != "refs/heads/master" ]]; then
+                echo "::error::Pushes build only on master"; exit 1
+              fi
+              sha="$PUSH_SHA"; pr="" ;;
+            workflow_dispatch)
+              if [[ "$GIT_REF" != "refs/heads/master" ]]; then
+                echo "::error::Dispatch this workflow on master"; exit 1
+              fi
+              sha="$INPUT_SHA"; pr="$INPUT_PR" ;;
+            *) echo "::error::Unexpected event $EVENT_NAME"; exit 1 ;;
+          esac
+          if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The head SHA is not a full lowercase SHA"; exit 1
+          fi
+          if [[ -n "$pr" && ! "$pr" =~ ^[1-9][0-9]{0,6}$ ]]; then
+            echo "::error::The PR number is malformed"; exit 1
+          fi
+          if [[ "$EVENT_NAME" == "push" ]]; then ref="$sha"; else ref="refs/pull/${pr}/head"; fi
+          {
+            echo "sha=$sha"
+            echo "pr=$pr"
+            echo "ref=$ref"
+          } >> "$GITHUB_OUTPUT"
+      # Full history (no blob filter: a private repository cannot fetch blobs lazily without credentials), so the
+      # merge base and the Dependabot lockfiles are local.
+      - name: Checkout the pull request head
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ steps.event.outputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node
+        if: github.event_name == 'pull_request'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Decide the scope
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ steps.event.outputs.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            node scripts/deploy-scope.mjs
+          else
+            echo "deploy-scope: $EVENT_NAME builds both"
+            { echo "app=true"; echo "site=true"; echo "scope=app+site"; } >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: build
+    needs: scope
+    # A fork pull request gets no upload, so its code is not built here (and never on the self-hosted runner); the
+    # maintainer dispatch builds it on a GitHub-hosted runner.
+    if: needs.scope.outputs.scope != 'none' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    # D6: only a pull request build may use the self-hosted runner (repository variable CHIPIN_PREVIEW_RUNS_ON, a
+    # JSON runs-on value); master and dispatched builds are always GitHub-hosted.
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON(vars.CHIPIN_PREVIEW_RUNS_ON || '"ubuntu-24.04"') || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      # Full history and tags: scripts/version-resolver.mjs labels the build from the local tags.
+      - name: Checkout the built commit
+        timeout-minutes: 5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.scope.outputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the checked-out commit
+        env:
+          EXPECTED_SHA: ${{ needs.scope.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          head="$(git rev-parse HEAD)"
+          if [[ "$head" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Checked out $head, expected $EXPECTED_SHA (the pull request head moved?)"
+            exit 1
+          fi
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Install dependencies
+        timeout-minutes: 10
+        run: npm ci
+      # Used here only to bundle (--dry-run, no token, no network deploy).
+      - name: Install wrangler
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --global --no-audit --no-fund --ignore-scripts "wrangler@${WRANGLER_VERSION}"
+          wrangler --version
+      # Per target: build each app in scope, bundle its Worker with the commit's own config, and stage
+      # <stage>/<app>/{dist,worker,asset-manifest.json}. The bundle step proves on every run that
+      # --dry-run --outdir writes no wrangler*.json (the token job's artifact check refuses one anyway).
+      - name: Build and bundle
+        timeout-minutes: 25
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCOPE: ${{ needs.scope.outputs.scope }}
+          SHA: ${{ needs.scope.outputs.sha }}
+          PR: ${{ needs.scope.outputs.pr }}
+          STAGE: ${{ runner.temp }}/workers
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          VITE_FEATURE_OFFLINE_WRITES: ${{ vars.VITE_FEATURE_OFFLINE_WRITES }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          targets=(preview)
+          if [[ "$EVENT_NAME" == "push" ]]; then targets+=(development); fi
+          apps=()
+          [[ "$SCOPE" == "app" || "$SCOPE" == "app+site" ]] && apps+=(app)
+          [[ "$SCOPE" == "site" || "$SCOPE" == "app+site" ]] && apps+=(site)
+          for target in "${targets[@]}"; do
+            out="$STAGE/$target"
+            mkdir -p "$out"
+            for app in "${apps[@]}"; do
+              rm -rf "apps/$app/dist"
+              if [[ "$app" == "app" ]]; then
+                VITE_CHIPIN_ENV=dev CHIPIN_DEPLOY_TARGET="$target" npm run build -w @chipin/app
+              else
+                CHIPIN_DEPLOY_TARGET="$target" PUBLIC_APP_ORIGIN=https://app-dev.chipin.one \
+                  npm run build -w @chipin/site
+              fi
+              mkdir -p "$out/$app"
+              # Every wrangler call names its environment literally (scripts/workers-workflows.test.mjs).
+              if [[ "$target" == "preview" ]]; then
+                (cd "apps/$app" && wrangler deploy --dry-run --outdir "$out/$app/worker" --env preview)
+              else
+                (cd "apps/$app" && wrangler deploy --dry-run --outdir "$out/$app/worker" --env dev)
+              fi
+              ls -la "$out/$app/worker"
+              configs="$(find "$out/$app/worker" \( -iname 'wrangler*.json*' -o -iname 'wrangler*.toml' -o -name .wrangler \) -print)"
+              if [[ -n "$configs" ]]; then
+                echo "::error::wrangler --dry-run --outdir wrote a config into the bundle: $configs"
+                exit 1
+              fi
+              cp -R "apps/$app/dist" "$out/$app/dist"
+              digest="$(node scripts/workers-artifact.mjs manifest "$out/$app/dist" "$out/$app/asset-manifest.json" | sed -n 's/^assets_sha256=//p')"
+              echo "$target $app asset-manifest.json sha256 $digest" | tee -a "$GITHUB_STEP_SUMMARY"
+            done
+          done
+          META_SHA="$SHA" META_PR="$PR" META_SCOPE="$SCOPE" \
+            node scripts/workers-artifact.mjs meta "$STAGE/preview/meta.json"
+          EXPECTED_SHA="$SHA" EXPECTED_PR="$PR" node scripts/workers-artifact.mjs check "$STAGE/preview" preview
+          if [[ -d "$STAGE/development" ]]; then
+            SCOPE="$SCOPE" node scripts/workers-artifact.mjs check "$STAGE/development" development
+          fi
+      - name: Upload the preview artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workers-preview-${{ needs.scope.outputs.sha }}
+          path: ${{ runner.temp }}/workers/preview
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the development artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workers-development-${{ needs.scope.outputs.sha }}
+          path: ${{ runner.temp }}/workers/development
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

@@ -258,6 +258,102 @@ Production rollback is a Vercel action independent of git: Instant Rollback, or
 Promote of the previous production deployment.
 Before rolling back past 04-5a, read [Domains and rollback](#domains-and-rollback).
 
+## Workers previews
+
+Cloudflare Workers previews and the `-dev` deploy run next to Vercel during the
+move ([#1215](https://github.com/ChipIn-one/chipin-frontend/issues/1215), spec
+[workers-release-flow.md](docs/architecture/workers-release-flow.md) §4, §5,
+§6.1). Vercel delivery above is unchanged; production stays on Vercel until the
+cut-over.
+
+Two workflows, so the Cloudflare token never meets pull request code:
+
+1. `workers-preview.yml` (no secret, `contents: read`) runs on pull requests to
+   `master`, `master` pushes and the maintainer dispatch. Job `scope` runs
+   `scripts/deploy-scope.mjs`; job `build` runs `npm ci`, builds each app in
+   scope with `VITE_CHIPIN_ENV=dev`, `CHIPIN_DEPLOY_TARGET=preview` and the site
+   `PUBLIC_APP_ORIGIN=https://app-dev.chipin.one`, bundles each Worker with the
+   commit's own `wrangler.jsonc` (`wrangler deploy --dry-run --outdir`, which
+   deploys nothing; the step fails if it ever writes a `wrangler*.json`) and
+   uploads the artifact `workers-preview-<sha>`: per app `dist/`, `worker/`
+   (the bundle) and `asset-manifest.json` (asset path → SHA-256), plus
+   `meta.json` (`sha`, `pr`, `scope`). A `master` push also builds
+   `workers-development-<sha>` (`CHIPIN_DEPLOY_TARGET=development`, both apps).
+2. `workers-preview-deploy.yml` runs on `workflow_run` of (1), always from
+   `master`, with the repository secret `CLOUDFLARE_API_TOKEN_DEV` and the
+   variable `CLOUDFLARE_ACCOUNT_ID`:
+   - The SHA and PR come from the event (`head_sha`; the PR from
+     `pull_requests` or the single open PR of that head in this repository; two
+     open PRs with one head are refused). `meta.json` is only a cross-check.
+   - The artifact is checked by `scripts/workers-artifact.mjs` before anything
+     reaches `wrangler`: only `meta.json` and `app/`/`site/` with `dist`,
+     `worker` (modules, source maps, Wrangler's README; `worker.js` required)
+     and `asset-manifest.json`, which must match `dist`; no symlink, no
+     `wrangler*.json*`/`wrangler*.toml`, no `.wrangler/` anywhere.
+   - `wrangler.jsonc` comes from a sparse checkout of `master` (a PR's change
+     to it takes effect after merge; its Worker code is in its bundle) and is
+     refused with a `build` key. Each app is uploaded with
+     `wrangler versions upload <bundle> --env preview --no-bundle --tag <sha12> --message "PR #<n> <sha>"`
+     (`master <sha>` on `master`); version id and preview URL come from
+     Wrangler's output file.
+   - Our GitHub Deployment `Workers Preview – chipin-app` /
+     `Workers Preview – chipin-site` (transient, not production, payload
+     `{worker, version_id, alias_url}`) gets `success` with the immutable URL
+     `https://<version8>-chipin-<app>-preview.<sub>.workers.dev`, or `failure`.
+   - Upload and Deployment run outside any `concurrency` group. The traffic
+     steps run in a group per target, never cancelled in progress: the alias
+     `pr-<n>` / `master` (a second upload of the same bundle with
+     `--preview-alias`, group `workers-preview-<alias>`) and, for a
+     same-repository push to `master` only, `wrangler versions deploy <version>@100 --env dev`
+     to `chipin-app-dev` and `chipin-site-dev` (group `workers-dev`). A traffic
+     step is skipped with a notice when the SHA already live there is this one
+     or a descendant (compare API).
+
+Every `wrangler` call in `.github/workflows` names `--env dev` or
+`--env preview`; `--env production` is allowed only with `versions upload` in
+the upload job of `release.yml` (`scripts/workers-workflows.test.mjs`). No
+workflow job restores or saves a cache.
+
+- **Scope** (`scripts/deploy-scope.mjs`, from `vercel-ignore-build.mjs`, which
+  stays for Vercel): the same app and site inputs, test and docs exclusions and
+  Dependabot runtime-tree rule as
+  [Preview builds only for changed projects](#preview-builds-only-for-changed-projects-1114),
+  plus the Workers build files (`deploy-scope.mjs`, `workers-artifact.mjs`,
+  `workers-preview.yml`), compared from the merge base of the PR base SHA to
+  its head. `master` pushes and dispatches build both. Force with
+  `[preview build]`, `[preview build app]` or `[preview build site]` in the
+  head commit message. Undecidable cases build. Docs and Markdown outside the
+  shipped trees do not start the workflow on a pull request.
+- **Runners** (D6): a pull request build may run on the self-hosted runner
+  when the repository variable `CHIPIN_PREVIEW_RUNS_ON` holds a JSON `runs-on`
+  value (for example `["self-hosted","chipin-box"]`); the `master` build and
+  dispatched builds always run GitHub-hosted, and the token jobs always do.
+- **Fork and Dependabot pull requests** get no upload (a notice in the run).
+  After reading the diff, the owner dispatches `workers-preview.yml` on
+  `master` with `pr` and the full head `sha`; the run name
+  `preview-dispatch pr-<pr> <sha>` carries both to the deploy run, which
+  requires event `workflow_dispatch`, branch `master` of this repository,
+  actor `syllik`, an open PR whose head is still that SHA, then uploads it like
+  any PR. Dependabot runs are skipped whether or not GitHub would give their
+  `workflow_run` the secrets (spec Q15).
+- **Pin `app-preview.chipin.one`**: run `workers-preview-pin.yml` on `master`
+  with a PR number (head in this repository) or a full SHA on a branch of this
+  repository. It finds the SHA's `Workers Preview – chipin-app` Deployment,
+  verifies the version on Cloudflare (`wrangler versions view`: tag `sha12`,
+  message naming the SHA), refuses to replace an open release QA pin unless
+  `force` is set (a forced replace is logged in the QA Issue), runs
+  `wrangler versions deploy <version>@100 --env preview` and records the
+  Deployment `Preview pin – app-preview.chipin.one`. One pin at a time.
+- **Build label**: with `CHIPIN_DEPLOY_TARGET` set,
+  `scripts/version-resolver.mjs` labels the checked-out `HEAD` from the local
+  tags only (full-history checkout), never from `GITHUB_SHA` or the remote.
+- Owner setup: repository secret `CLOUDFLARE_API_TOKEN_DEV`, variables
+  `CLOUDFLARE_ACCOUNT_ID`, `VITE_SENTRY_DSN`, `VITE_FEATURE_OFFLINE_WRITES` and
+  optionally `CHIPIN_PREVIEW_RUNS_ON`; the Workers `chipin-app-preview`,
+  `chipin-site-preview`, `chipin-app-dev` and `chipin-site-dev` bootstrapped
+  (spec §11 steps 3–5). Until PR 1's `wrangler.jsonc` is on `master` the
+  deploy workflow fails at the config check.
+
 ## Domains and rollback
 
 The app moved to its own host in two steps (spec 04 §4.5,
