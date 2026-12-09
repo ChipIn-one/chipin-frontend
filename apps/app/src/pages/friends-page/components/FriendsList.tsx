@@ -10,6 +10,7 @@ import { FriendsPageSkeleton } from 'components/skeletons';
 
 import { CurrencyGroupCard } from './CurrencyGroupCard';
 import { FriendInviteEmptyState } from './FriendInviteEmptyState';
+import { FriendsDesktopSections } from './FriendsDesktopSections';
 import { SettledUpCard } from './SettledUpCard';
 
 interface Props {
@@ -22,6 +23,10 @@ interface Props {
     isOffline: boolean;
     onRetry: () => void;
     settledFriends: readonly KnownUser[];
+    /** USR-014 from `lg`: "With balances" and the folded "Settled up" in place of the currency cards. */
+    isDesktop?: boolean;
+    /** A search is typed (desktop: the settled friends it finds are listed open). */
+    isSearching?: boolean;
 }
 
 // USR-013: loading -> skeleton, a failed first load -> error with Retry, offline with nothing
@@ -34,6 +39,8 @@ const FriendsList = ({
     isOffline,
     onRetry,
     settledFriends,
+    isDesktop = false,
+    isSearching = false,
 }: Props) => {
     const { t } = useTranslation('friends');
     let content: ReactNode;
@@ -53,6 +60,14 @@ const FriendsList = ({
         );
     } else if (isEmpty) {
         content = <FriendInviteEmptyState />;
+    } else if (isDesktop) {
+        content = (
+            <FriendsDesktopSections
+                currencyGroups={currencyGroups}
+                settledFriends={settledFriends}
+                isSearching={isSearching}
+            />
+        );
     } else {
         // #1008: list sections stack 24 apart.
         content = (

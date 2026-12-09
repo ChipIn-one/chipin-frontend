@@ -28,8 +28,8 @@ export {
     usersKeys,
     useSelfUserQuery,
 } from './api/queries';
-export type { FriendCurrencyGroup, FriendsView } from './model/friendsView';
-export { getFriendsView, hasOutstandingDebt } from './model/friendsView';
+export type { FriendCurrencyGroup, FriendCurrencyTotal, FriendsView } from './model/friendsView';
+export { getFriendsCurrencyTotals, getFriendsView, hasOutstandingDebt } from './model/friendsView';
 export {
     canRoleAccessSolo,
     isAdminRole,

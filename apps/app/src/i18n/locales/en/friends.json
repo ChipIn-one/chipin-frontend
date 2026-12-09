@@ -55,5 +55,27 @@
         "invalidDescription": "Ask the person who shared it for a new link.",
         "goHome": "Go to home",
         "sessionLoadError": "We couldn't load your account. Try again."
+    },
+    "desktop": {
+        "paneLabel": "Invite and totals",
+        "withBalances": "With balances",
+        "currencyCount_one": "{{count}} currency",
+        "currencyCount_other": "{{count}} currencies",
+        "settled": {
+            "summary_one": "{{count}} friend · nothing owed",
+            "summary_other": "{{count}} friends · nothing owed",
+            "show": "Show",
+            "hide": "Hide"
+        },
+        "invite": {
+            "text": "Share your link. Friends who join appear here and can be added to groups."
+        },
+        "totals": {
+            "title": "Totals by currency",
+            "youOwe": "you owe",
+            "owedToYou": "owed to you",
+            "nothingYouOwe": "nothing you owe",
+            "nothingOwedToYou": "nothing owed to you"
+        }
     }
 }

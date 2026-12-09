@@ -55,5 +55,31 @@
         "invalidDescription": "Попросите того, кто ею поделился, прислать новую ссылку.",
         "goHome": "На главную",
         "sessionLoadError": "Не удалось загрузить ваш аккаунт. Попробуйте ещё раз."
+    },
+    "desktop": {
+        "paneLabel": "Приглашение и итоги",
+        "withBalances": "С балансом",
+        "currencyCount_one": "{{count}} валюта",
+        "currencyCount_few": "{{count}} валюты",
+        "currencyCount_many": "{{count}} валют",
+        "currencyCount_other": "{{count}} валюты",
+        "settled": {
+            "summary_one": "{{count}} друг · долгов нет",
+            "summary_few": "{{count}} друга · долгов нет",
+            "summary_many": "{{count}} друзей · долгов нет",
+            "summary_other": "{{count}} друга · долгов нет",
+            "show": "Показать",
+            "hide": "Скрыть"
+        },
+        "invite": {
+            "text": "Поделитесь ссылкой. Друзья, которые присоединятся, появятся здесь, и их можно будет добавить в группы."
+        },
+        "totals": {
+            "title": "Итоги по валютам",
+            "youOwe": "вы должны",
+            "owedToYou": "должны вам",
+            "nothingYouOwe": "вы ничего не должны",
+            "nothingOwedToYou": "вам ничего не должны"
+        }
     }
 }

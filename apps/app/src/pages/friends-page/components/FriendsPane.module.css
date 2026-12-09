@@ -1,0 +1,165 @@
+/*
+ * USR-014 (#1235): the cards of the Friends supporting pane, as the group pane's
+ * (pages/group-page/components/GroupPane.module.css): a title-3 heading and a body on the card
+ * surface. Totals by currency: board d1235 Friends 1440, variant B (owner 2026-12-08).
+ */
+.card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    min-height: var(--cp-touch-target);
+    padding: var(--cp-space-3) var(--cp-space-4) 0;
+    box-sizing: border-box;
+}
+
+.title {
+    margin: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-3) var(--cp-space-4) var(--cp-space-4);
+}
+
+.text {
+    margin: 0;
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cp-space-2);
+}
+
+.qr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-2);
+}
+
+.qr[hidden] {
+    display: none;
+}
+
+.caption {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.chips {
+    padding: var(--cp-space-3) var(--cp-space-4);
+}
+
+.totals {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.total {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-3) var(--cp-space-4);
+}
+
+.total + .total {
+    border-top: 1px solid var(--cp-border-default);
+}
+
+/* The 40 currency code tile. */
+.code {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-space-7);
+    height: var(--cp-space-7);
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-surface-muted);
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.split {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+    min-width: 0;
+}
+
+/*
+ * The 8 px split bar: owing then owed, 2 apart, on the muted track. `--_owe-share` (0 to 100) is
+ * set on the element from the totals.
+ */
+.bar {
+    --_owe-share: 0;
+
+    display: flex;
+    gap: 2px;
+    height: var(--cp-space-2);
+    overflow: hidden;
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-surface-muted);
+}
+
+.bar i {
+    display: block;
+    flex-basis: 0;
+    height: 100%;
+}
+
+.owe {
+    flex-grow: var(--_owe-share);
+    background: var(--cp-debt-owing);
+}
+
+.owed {
+    flex-grow: calc(100 - var(--_owe-share));
+    background: var(--cp-debt-owed);
+}
+
+.ends {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--cp-space-2);
+    font: var(--cp-type-caption);
+    font-variant-numeric: tabular-nums;
+}
+
+.sum {
+    font: var(--cp-type-label);
+}
+
+.oweText {
+    color: var(--cp-debt-owing);
+}
+
+.owedText {
+    color: var(--cp-debt-owed);
+}
+
+.none {
+    color: var(--cp-text-muted);
+}

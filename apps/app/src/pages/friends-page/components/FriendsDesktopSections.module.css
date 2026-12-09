@@ -1,0 +1,26 @@
+/* USR-014 (#1235): the desktop friends list, board d1235 Friends 1440. */
+.withBalances {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+}
+
+/* The 32 avatar stack sits in the row's leading slot as one block. */
+.stack {
+    display: inline-flex;
+}
+
+.toggleTrailing {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+}
+
+.chevron {
+    flex: none;
+    color: var(--cp-text-muted);
+}
+
+.chevron[data-open='true'] {
+    transform: rotate(180deg);
+}
