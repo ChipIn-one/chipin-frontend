@@ -7,9 +7,9 @@ Issue: ChipIn-one/chipin-frontend#1215 (parent #1054). Inputs: the
 the pilot branch `pilot/cf-dev-next` (`3b6bf94f`) and the backend owner's answers of 2026-12-08.
 
 Status: spec, revised after the deep architecture review r1 (changes requested: B1–B4, S1–S9,
-N1–N10, Q2–Q11) and the owner decision D7 of 2026-12-09. Waiting for the re-review of the changed
-sections and the backend confirmations of [section 12](#12-backend-confirmations-for-1217). Nothing
-here is built.
+N1–N10, Q2–Q11), the owner decision D7 of 2026-12-09 and the re-review r2 (NB1, NS1–NS7, N-a–N-l).
+Waiting for the re-review of the r2 changes and the backend confirmations of
+[section 12](#12-backend-confirmations-for-1217). Nothing here is built.
 Production stays on Vercel until the cut-over release in [section 9](#9-cut-over-and-rollback).
 
 ## 1. Decisions this spec builds on
@@ -31,23 +31,39 @@ access, and no environment can gate a job on the owner. Therefore:
 
 - No GitHub environment protects a token, and no `production` / `cf-production` environment gate
   exists. CI secrets are repository secrets (section 11).
-- The production promote is a repository script the owner runs on his machine,
-  `npm run release:promote -- <tag>` (section 6.2), with his own token and the pinned `wrangler` of
-  the repository. Rollback is the same script with an older tag.
+- The production promote is a repository tool the owner runs on his machine,
+  `npm run release:promote -- <tag>` (section 6.2), with his own token. It always runs from the
+  `master` tip (`tools/release-promote/`, Node built-ins and its own pinned `wrangler`), never from
+  the code of the tag it promotes. Rollback is the same tool with an older tag.
 - CI only **uploads** versions to the prod Workers (`wrangler versions upload`, no traffic change).
   No workflow runs `versions deploy` or `deploy` against `chipin-app`, `chipin-site` or `chipin-www`.
+- The production receipts are written by `release-after-promote.yml` with `GITHUB_TOKEN`, only
+  after it has verified on Cloudflare that each prod Worker serves the recorded version at 100%
+  (section 6.2).
 
-**Residual risk (accepted).** The CI token has Workers Scripts Edit on the account, the minimum
-scope Cloudflare offers, so it can technically upload to and deploy the prod Workers too. Whoever has
-write access to the repository can read it from a branch workflow. Mitigations:
+**Residual risk (accepted).** The CI tokens have Workers Scripts Edit on the account, the minimum
+scope Cloudflare offers, so they can technically do anything to the prod Workers: upload and deploy
+a version, **delete a prod Worker** (an outage until the owner re-creates it and re-promotes), and
+change its settings, for example turn `workers_dev` on, which exposes the prod build on
+`workers.dev`. Both CI tokens are repository secrets, so any workflow on any branch can read them.
+That exposure is the risk itself, not a mitigation:
 
-- CI only uploads versions; no workflow deploys to a prod Worker (a test over `.github/workflows`
-  asserts it).
+- Write access is limited to the owner, but agents act as the owner: every agent session with the
+  owner's `gh` can push a branch workflow that reads both CI tokens. A branch workflow runs on push,
+  without review or merge.
+- The test over `.github/workflows` ("no workflow deploys to a prod Worker") guards only reviewed
+  code on `master`. A branch workflow bypasses it.
+
+What limits the damage:
+
 - Tokens named per purpose, so the Cloudflare audit log shows which one acted; 90-day expiry with a
-  renewal reminder; no Zone or DNS permission.
-- Write access to the repository is limited to the owner (agents act as the owner).
-- A scheduled read-only drift check (`workers-drift.yml`, section 6.2) alerts when the active
-  deployment of a prod Worker differs from the last owner promote.
+  renewal reminder; no Zone or DNS permission (so no CI token can move a domain).
+- The promote identifies its candidate by the `release.yml` run, not by Cloudflare's free-text tag
+  and message (section 6.2, NB1), and refuses when an unknown deployment happened since the last
+  receipt.
+- A scheduled read-only drift check (`workers-drift.yml`, section 6.2) compares the full deployment
+  history and the `workers_dev` / `preview_urls` settings of the prod Workers with the last receipt
+  and alerts outside the repository. It detects; it does not prevent.
 
 Splitting dev and preview into another Cloudflare account is not possible while `app-dev` and
 `app-preview` are Custom Domains on the `chipin.one` zone in the backend owner's account (D1).
@@ -73,16 +89,16 @@ Verified on `master` with `git grep -Ili vercel` and
 
 ### 2.1 Workflows (`.github/workflows/`)
 
-| Workflow                            | Vercel dependency                                                                                                                         | Fate                                                                             |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `release-on-production.yml`         | `deployment_status` from `vercel[bot]` Production; job `redeploy` with `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID`              | Replaced by `release.yml` (PR 4); deleted in PR 6                                |
-| `forward-production-deployment.yml` | `deployment_status`, creator `vercel[bot]`, app Production                                                                                | Becomes a job of `release.yml` (PR 4); deleted in PR 6                           |
-| `prepare-release-qa.yml`            | `VERCEL_AUTOMATION_BYPASS_SECRET`; candidate = `vercel[bot]` Preview through `scripts/release-qa/runtime.mjs`                             | Reads our Preview Deployment, no bypass secret (PR 3)                            |
-| `e2e-run.yml`                       | secret input `VERCEL_AUTOMATION_BYPASS_SECRET`, passed into the container and scanned as `VERCEL_BYPASS`                                  | Secret input removed (PR 3)                                                      |
-| `e2e-sw.yml`                        | Preview of the PR from `scripts/e2e-sw-resolve-preview.mjs`; `pull_request.paths` lists `apps/app/vercel.json`, `vercel-ignore-build.mjs` | Resolver reads our Deployment; paths list the Worker files (PR 3)                |
-| `indexnow.yml`                      | `deployment_status`, creator `vercel[bot]`, `Production – chipin-site`                                                                    | Called by `release.yml` after the site promote (PR 4); keeps `workflow_dispatch` |
-| `e2e-smoke.yml`                     | comment only (line 49: "never … the Vercel bypass secret"); runs on the dev server                                                        | Comment fix (PR 6)                                                               |
-| `screen-capture.yml`                | comment only (line 111); runs on the dev server and `astro preview`                                                                       | Comment fix (PR 6)                                                               |
+| Workflow                            | Vercel dependency                                                                                                                         | Fate                                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `release-on-production.yml`         | `deployment_status` from `vercel[bot]` Production; job `redeploy` with `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, `VERCEL_PROJECT_ID`              | Replaced by `release.yml` (PR 4); deleted in PR 6                                                        |
+| `forward-production-deployment.yml` | `deployment_status`, creator `vercel[bot]`, app Production                                                                                | Its `frontend-production-deployed` dispatch moves to `release-after-promote.yml` (PR 4); deleted in PR 6 |
+| `prepare-release-qa.yml`            | `VERCEL_AUTOMATION_BYPASS_SECRET`; candidate = `vercel[bot]` Preview through `scripts/release-qa/runtime.mjs`                             | Reads our Preview Deployment, no bypass secret (PR 3)                                                    |
+| `e2e-run.yml`                       | secret input `VERCEL_AUTOMATION_BYPASS_SECRET`, passed into the container and scanned as `VERCEL_BYPASS`                                  | Secret input removed (PR 3)                                                                              |
+| `e2e-sw.yml`                        | Preview of the PR from `scripts/e2e-sw-resolve-preview.mjs`; `pull_request.paths` lists `apps/app/vercel.json`, `vercel-ignore-build.mjs` | Resolver reads our Deployment; paths list the Worker files (PR 3)                                        |
+| `indexnow.yml`                      | `deployment_status`, creator `vercel[bot]`, `Production – chipin-site`                                                                    | Called by `release-after-promote.yml` after the site promote (PR 4); keeps `workflow_dispatch`           |
+| `e2e-smoke.yml`                     | comment only (line 49: "never … the Vercel bypass secret"); runs on the dev server                                                        | Comment fix (PR 6)                                                                                       |
+| `screen-capture.yml`                | comment only (line 111); runs on the dev server and `astro preview`                                                                       | Comment fix (PR 6)                                                                                       |
 
 ### 2.2 Scripts (`scripts/`) and their tests
 
@@ -130,6 +146,13 @@ All Workers in the zone account (D1). One `wrangler.jsonc` per app with Wrangler
 the Worker code is one file per app. What differs per host (API upstream, `Origin` rewrite, robots
 headers) is decided in code by the host class, not by a Wrangler variable.
 
+**No prod Worker at the top level (review r2 NS7).** The top level (default environment) of each
+`wrangler.jsonc` names a non-prod Worker (`chipin-app-dev`, `chipin-site-dev`); the prod Workers
+exist only as an explicit `env.production`. A call that drops `--env` therefore never reaches prod.
+A test over `.github/workflows` asserts that every `wrangler` call carries `--env dev` or
+`--env preview`, and that `--env production` appears only with `versions upload` in the upload job
+of `release.yml`. This shapes PR 1's `wrangler.jsonc`.
+
 | Worker                | Serves                                                       | `/api` upstream              | `workers_dev` / `preview_urls` | Deployed version                      |
 | --------------------- | ------------------------------------------------------------ | ---------------------------- | ------------------------------ | ------------------------------------- |
 | `chipin-app`          | Custom Domain `app.chipin.one`                               | `https://api.chipin.one`     | off / off                      | the promoted release                  |
@@ -144,8 +167,11 @@ Rules carried over from the pilot and tightened:
 
 - **Host classes in code.** The Worker lowercases the `Host` (port stripped) and maps it to one
   class; anything else is a 404 (fail-closed `ALLOWED_HOSTS`):
-  - `prod`: `app.chipin.one` (site: `chipin.one`), plus `app-cutover.chipin.one` only while the
-    rehearsal of section 9.1 runs (a code constant, removed in PR 5).
+  - `prod`: `app.chipin.one` (site: `chipin.one`; www Worker: `www.chipin.one`), plus the temporary
+    smoke hosts `app-cutover.chipin.one`, `site-cutover.chipin.one` and `www-cutover.chipin.one`
+    (a code constant). They exist for the rehearsal and the cut-over (sections 9.1, 9.2); the tag
+    used there must contain them. PR 5 removes the constant, which takes effect only with the next
+    tag; the Custom Domains themselves are removed in the cut-over session.
   - `dev`: `app-dev.chipin.one` (site: `dev.chipin.one`, `site-dev.chipin.one`).
   - `preview`: `app-preview.chipin.one` and hosts matching exactly
     `^[a-z0-9-]+-chipin-app-preview\.<sub>\.workers\.dev$` (site: `-chipin-site-preview`), one label,
@@ -197,8 +223,22 @@ Rules carried over from the pilot and tightened:
 Every deploy workflow has the pilot's three steps: **build** (no secret, no environment, `npm ci`;
 the runner rule of D6) → **artifact check** (only `app/dist` and/or `site/dist`, no symlink, no
 `wrangler*.json*` or `.wrangler/`) → **upload or deploy** (GitHub-hosted, pinned `wrangler`, sparse
-checkout of `wrangler.jsonc` and `cloudflare/` only, token from a repository secret, D7). The prod
-promote is not a workflow step: the owner runs it locally (section 6.2).
+checkout of `wrangler.jsonc` only, token from a repository secret, D7). The prod promote is not a
+workflow step: the owner runs it locally (section 6.2).
+
+Which code and config the token job runs (review r2 NS6):
+
+- The secret-free build job also bundles the Worker (`wrangler deploy --dry-run --outdir`, with the
+  config of the commit it builds) and ships the bundle in the artifact next to `dist`, plus an
+  `asset-manifest.json` (asset path → SHA-256, `index.html` included) and its digest.
+- The token job uploads that bundle with `--no-bundle`, so no Worker source and no build step runs
+  next to the token. Its `wrangler.jsonc` comes from a sparse checkout of a trusted ref:
+  - `workers-preview.yml` (section 5.1): `master`'s config. A PR's Worker code is in its bundle, so
+    previews contain the PR's Worker changes; a PR's changes to `wrangler.jsonc` itself (bindings,
+    compatibility date) take effect only after merge.
+  - `release.yml` (section 6.2): config and bundle both come from the tag, which is on `master`.
+- The token job refuses a config with a `build` key (custom build) and any `wrangler` call without
+  `--env` (section 3).
 
 Runners (D6): the build of a PR preview may run on the self-hosted runner. The `master` build (it
 feeds `app-dev`, which is same-site with prod, section 5.3) and the production build of
@@ -247,25 +287,41 @@ New workflow `workers-preview.yml`, in two parts so the token never meets pull r
    - SHA: `github.event.workflow_run.head_sha`.
    - PR number: `workflow_run.pull_requests[0].number`, else an API lookup of the SHA's pull requests
      in this repository (`GET /repos/{repo}/commits/{sha}/pulls`, open, head repository = this one).
+     The job refuses when more than one open PR has that head SHA (review r2 N-g).
    - Fork rule: the job uploads only when
      `workflow_run.head_repository.full_name == github.repository`. A fork PR gets no upload
      (Vercel's Git Fork Protection is what blocks fork previews today; forks stay possible for
-     collaborators after the repository goes private).
-     A maintainer may upload one fork PR by dispatching `workers-preview.yml` with inputs `pr` and the
-     full head `sha` after reading the diff; the run refuses if the PR head moved. This follows the
-     `e2e-sw` rule that refuses a fork PR on its own (`docs/e2e-tests.md`).
+     collaborators after the repository goes private). This follows the `e2e-sw` rule that refuses a
+     fork PR on its own (`docs/e2e-tests.md`).
+   - Maintainer dispatch (review r2 N-j), the only path for a fork PR (and for Dependabot, below):
+     after reading the diff, the owner dispatches `workers-preview.yml` on `master` with inputs `pr`
+     and the full head `sha`. The workflow sets `run-name: preview-dispatch pr-<pr> <sha>` from the
+     inputs, so the values reach the `workflow_run` job as `workflow_run.display_title`, an event
+     value the build cannot change. That job then requires event `workflow_dispatch`, head branch
+     `master`, head repository = this one and actor = the owner; parses `display_title` with the regexes below; and checks with the
+     API that PR `pr` is open, its head SHA is still `sha` (refuses if the PR head moved), and its
+     head repository is the fork the PR names. The usual "head repository = this one" lookup rule
+     does not apply to this path; the dispatch rules replace it. The build of a dispatched run runs
+     only on a GitHub-hosted runner, never on the persistent self-hosted one (D6).
+   - Dependabot (review r2 N-i): GitHub gives Dependabot-triggered runs no secrets and a read-only
+     token, and the same restriction is expected to reach a `workflow_run` chained from them. PR 2
+     verifies this. If it holds, the upload job skips Dependabot PRs with a notice, and
+     `e2e-sw-resolve-preview.mjs` refuses a `dependabot[bot]` PR at once (as it refuses a fork PR)
+     instead of waiting for a Deployment that never comes. A Dependabot PR that needs a preview gets
+     it by maintainer dispatch.
    - `meta.json` is only a cross-check: each field must match its regex (SHA `^[0-9a-f]{40}$`, PR
      `^[1-9][0-9]{0,6}$`, scope `^(app|site|app\+site)$`) and equal the event value, or the job fails.
    - All values reach `run:` only through `env:` and are validated there; none is interpolated with
      `${{ }}` into a script.
 
    Then it downloads and checks the artifact, and for each built app runs
-   `wrangler versions upload --env preview --tag <sha12> --message "PR #<n> <sha>" --preview-alias pr-<n>`
-   (on `master`: alias `master`). The version id and preview URL come from Wrangler's output file
-   (`WRANGLER_OUTPUT_FILE_PATH`, event `version-upload`), never from scraping the log.
+   `wrangler versions upload --env preview --no-bundle --tag <sha12> --message "PR #<n> <sha>"`
+   with the bundle of the artifact (section 4). The version id and preview URL come from Wrangler's
+   output file (`WRANGLER_OUTPUT_FILE_PATH`, event `version-upload`), never from scraping the log.
 
 3. The same job writes **our GitHub Deployment** for the event's head SHA with the REST API:
-   environment `Preview – chipin-app` or `Preview – chipin-site`, `transient_environment: true`,
+   environment `Workers Preview – chipin-app` or `Workers Preview – chipin-site`,
+   `transient_environment: true`,
    `production_environment: false`, `required_contexts: []`, payload
    `{worker, version_id, alias_url}`, and a `success` status whose `environment_url` is the
    immutable version preview URL (`https://<version8>-chipin-app-preview.<sub>.workers.dev`). A failed
@@ -275,36 +331,50 @@ On a `master` push the same build (GitHub-hosted, D6) also produces the `develop
 (`CHIPIN_DEPLOY_TARGET=development`, section 6.1): two artifacts from one job, because `app-dev`
 reports Sentry `development`.
 
-Ordering: two quick pushes, or two PR commits, can finish out of order. Uploads and deploys run in a
-`concurrency` group per target (`workers-dev`, `workers-preview-pr-<n>`, `workers-preview-master`)
-with `cancel-in-progress: false`, and a deploy or alias move is skipped (with a notice) when the SHA
-already live there is a descendant of this one (`git merge-base --is-ancestor`). The version is still
-uploaded and its Deployment written, so the per-commit lookup works.
+Ordering: two quick pushes, or two PR commits, can finish out of order. GitHub keeps at most one
+pending run per `concurrency` group and cancels the older pending one even with
+`cancel-in-progress: false` (review r2 N-f). So the upload and its Deployment run **outside** any
+group: every commit gets its version and its Deployment, and the per-commit lookup works. Only the
+traffic step runs inside a group per target (`workers-dev`, `workers-preview-pr-<n>`,
+`workers-preview-master`) with `cancel-in-progress: false`: the `-dev` `versions deploy` (section
+6.1) and the alias move (`pr-<n>`, `master`; a second `versions upload --no-bundle` of the same
+bundle with `--preview-alias`, cheap because assets are deduplicated by hash, unless Cloudflare
+offers moving an alias onto an existing version). A cancelled pending traffic step is harmless,
+because a newer one replaces it; a traffic step is skipped (with a notice) when the SHA already live
+there is a descendant of this one (`git merge-base --is-ancestor`).
 
 Note: events created with `GITHUB_TOKEN` start no other workflow (GitHub rule). Nothing may wait
 for a `deployment_status` of our own Deployments; consumers poll (5.2) or are called directly (6.2).
 
 ### 5.2 Preview lookup for e2e, release QA and screen capture
 
-`scripts/deployment-environments.mjs` gets the Workers names (`Preview – chipin-app`,
-`Production – chipin-app`, the site's) and their creators: `github-actions[bot]` for Preview
-Deployments, the owner's account for Production Deployments (the promote script, section 6.2). The
-Preview creator and the status `log_url` are not proof: every workflow with `deployments: write` posts as
-`github-actions[bot]`, a same-repository branch can declare that permission, and `log_url` is free
-text. So:
+`scripts/deployment-environments.mjs` gets the Workers names `Workers Preview – chipin-app`,
+`Workers Preview – chipin-site`, `Workers Production – chipin-app`, `Workers Production – chipin-site`
+and `Workers Production – chipin-www`. The `Workers` prefix is needed (review r2 N-h):
+`Production – chipin-site` and `Preview – chipin-site` are already the Vercel site project's names
+(`SITE_ENVIRONMENTS`), so readers would otherwise have to filter by creator. All Workers
+Deployments are created by `github-actions[bot]`: previews by `workers-preview.yml`, production
+receipts by `release-after-promote.yml` (section 6.2). The creator and the status `log_url` are not
+proof: every workflow with `deployments: write` posts as `github-actions[bot]`, a same-repository
+branch can declare that permission, and `log_url` is free text. So:
 
 - Consumers treat the Deployment as a hint and check `environment_url` against the exact preview-host
   regex of section 3.
 - Jobs that act with a token on a Deployment's payload (the pin of section 5.3, the release QA pin)
   verify the version on Cloudflare, the source of truth for the account:
   `wrangler versions view <version_id> --json` must show the tag equal to the expected `sha12` and a
-  message naming the expected full SHA, on the expected Worker.
+  message naming the expected full SHA, on the expected Worker. For previews this is enough: any
+  CI-token holder could forge it, but the same population can forge the Deployment anyway. The prod
+  promote does not rely on it (section 6.2, run record).
+- Production receipts are trusted only through the run that wrote them: the payload cites the
+  `release-after-promote.yml` run, which the reader verifies (`verifyWorkflowRunReceipt` in
+  `ChipIn-one/.github`, section 6.2).
 
 The consumers keep their logic and change only the source:
 
 | Consumer                                                                | Change                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/e2e-sw-resolve-preview.mjs` / `e2e-sw.yml`                     | Wait for our `Preview – chipin-app` Deployment of the head SHA (or of the earlier equivalent PR commit, same rule). The "refused build" path reads our `failure` status instead of the `Vercel – chipin-frontend` commit status. Fork PRs stay refused.                                                                                 |
+| `scripts/e2e-sw-resolve-preview.mjs` / `e2e-sw.yml`                     | Wait for our `Workers Preview – chipin-app` Deployment of the head SHA (or of the earlier equivalent PR commit, same rule). The "refused build" path reads our `failure` status instead of the `Vercel – chipin-frontend` commit status. Fork and Dependabot PRs are refused at once (section 5.1).                                     |
 | `scripts/release-qa/core.mjs`, `runtime.mjs` / `prepare-release-qa.yml` | Environment and URL check as above; the zero-input walk picks the newest `master` SHA with green `frontend-ci` and a `success` Preview; the pin verifies the version on Cloudflare; `probePublicPreview` without the bypass secret.                                                                                                     |
 | `e2e-run.yml`, `apps/app/e2e/support/config.ts`                         | Allowlist only version and alias hosts `https://<label>-chipin-app-preview.<sub>.workers.dev` (one label, `<sub>` a constant). `app-preview.chipin.one` is **not** in the e2e allowlist: its content changes with every pin (section 5.3). The Vercel pattern stays until PR 6; bypass secret removed. Production hosts stay forbidden. |
 | `screen-capture.yml`, `screen-capture-pr.yml`                           | No change: captures run on the dev server and `astro preview`.                                                                                                                                                                                                                                                                          |
@@ -348,7 +418,7 @@ Mitigations: pinning refuses fork PRs and SHAs that are on no branch of this rep
 `force`, secret `CLOUDFLARE_API_TOKEN_DEV`, `concurrency: app-preview-pin` without cancel):
 
 1. Refuses a fork PR and a SHA that is on no branch of this repository.
-2. Resolves the SHA's `Preview – chipin-app` Deployment and verifies the version on Cloudflare
+2. Resolves the SHA's `Workers Preview – chipin-app` Deployment and verifies the version on Cloudflare
    (section 5.2).
 3. Refuses to replace an open release QA pin unless `force` is set (logged in the QA Issue).
 4. Runs `wrangler versions deploy <version_id>@100 --env preview`. No rebuild: the version already
@@ -408,9 +478,10 @@ head, not per previous deployment. Outputs `app` and `site` (`true`/`false`) gat
 
 ### 6.1 `master` → `app-dev`, `dev.chipin.one`
 
-The `workflow_run` job of `workers-preview.yml` deploys the `development` artifact with
-`wrangler deploy --env dev` to `chipin-app-dev` and `chipin-site-dev` (both always, section 5.4) only
-when all of these hold: `workflow_run.event == 'push'`,
+The `workflow_run` job of `workers-preview.yml` uploads the `development` bundle with
+`wrangler versions upload --env dev --no-bundle` and moves traffic with
+`wrangler versions deploy <version_id>@100 --env dev` (inside the `workers-dev` group, section 5.1)
+to `chipin-app-dev` and `chipin-site-dev` (both always, section 5.4) only when all of these hold: `workflow_run.event == 'push'`,
 `workflow_run.head_repository.full_name == github.repository`, `workflow_run.head_branch == 'master'`
 and `workflow_run.conclusion == 'success'`. The branch name alone is not enough: a fork's branch named
 `master` has the same `head_branch`. The SHA is the event's `head_sha` (section 5.1); the
@@ -427,11 +498,14 @@ access is limited to him, D7). Inputs:
 
 - `mode`: `release` (default) or `deploy_existing_tag` (input `tag`). `deploy_existing_tag`
   rebuilds and uploads a tag that already exists: no engine `apply`, no Release. It serves the
-  cut-over (section 9.2), a rollback past version retention (rollback below) and the rehearsal.
+  cut-over (section 9.2), a rollback past version or record retention (rollback below) and the
+  rehearsal.
 - `dry_run` (boolean): engine with `apply: false`; with `deploy_existing_tag` it is the rehearsal of
   section 9.1.
 - `candidate_sha` (full SHA, default: the SHA of the passed release QA round, else required) and
-  `targets` (`app+site` default, `app`, `site`).
+  `targets` (`app+site` default, `app`, `site`; `site` always includes `chipin-www`).
+- `skip_qa_check` (boolean, default `false`): skips the release QA verdict of the guard; set only by
+  the owner and logged in the job summary (review r2 N-e).
 
 No GitHub environment is used: GitHub environment names are case-insensitive, the Vercel-created
 `Production` environment already exists, and on Free a private repository gets no protection from an
@@ -443,103 +517,213 @@ Jobs:
 1. **guard** (read-only): the guard of today's `release-on-production.yml`, unchanged in substance:
    the SHA is on `master`, not older than the newest tag, its `.github/workflows` equals the `master`
    tip if untagged (#838), `frontend-ci` green on it. Plus: the release QA verdict of the SHA is
-   `passed` or `NO_MANUAL_QA_REQUIRED` (`scripts/release-qa-*`), unless the input `skip_qa_check`
-   is set by the owner (logged).
+   `passed` or `NO_MANUAL_QA_REQUIRED` (`scripts/release-qa-*`), unless `skip_qa_check` is set.
 2. **release**: the org engine `ChipIn-one/.github/.github/workflows/release.yml` (pinned), as today:
    version from `## Version impact`, tag `vX.Y.Z` and GitHub Release on the SHA. The tag comes
    **before** the build, so the single production build carries the version and the Sentry release.
-   This removes today's second "tagged redeploy" build. Decision (review r1, Q6): if the engine's
-   `apply: false` plan outputs the next tag, PR 4 builds with it and runs `apply: true` from the
-   promote script after the promote; otherwise tag-first is accepted (status quo, not blocking).
+   This removes today's second "tagged redeploy" build. Decision (review r2 N-d, Q6): **tag-first**.
+   The engine is applied here, before the build; a failed smoke leaves a tag and Release without a
+   production deployment, as a failed redeploy does today.
 3. **build** (no secret; GitHub-hosted or ephemeral, D6): checkout of the tag with tags,
    `VITE_CHIPIN_ENV=prod`, `CHIPIN_DEPLOY_TARGET=production`, site
    `PUBLIC_APP_ORIGIN=https://app.chipin.one`; the Sentry plugin injects debug IDs and writes
    `hidden` source maps but uploads nothing (no token in this job); the maps go to a separate
    artifact with `retention-days: 1` and are removed from `dist`. The job fails if the built version
-   label is not the tag (`0.0.0-dev-…` is a red job, replacing the owner's manual check).
+   label is not the tag (`0.0.0-dev-…` is a red job, replacing the owner's manual check). It also
+   bundles each Worker and writes `asset-manifest.json` per Worker (asset path → SHA-256) and its
+   digest `assets_sha256` (section 4).
 4. **sentry** (repository secret `SENTRY_AUTH_TOKEN`, scoped to `project:releases`): pinned
    `sentry-cli`, no `npm ci`; creates the release `vX.Y.Z`, uploads the maps, finalizes. Source maps
    never reach Cloudflare.
 5. **upload** (repository secret `CLOUDFLARE_API_TOKEN_RELEASE`, see section 11): artifact check,
-   then `wrangler versions upload` to `chipin-app` / `chipin-site` / `chipin-www` with
-   `--tag <sha12>` and `--message "vX.Y.Z <sha>"`. Upload only: the version gets no traffic, and no
-   job runs `versions deploy` on a prod Worker (D7). The job summary names the version ids and the
-   command for the owner.
+   then `wrangler versions upload --env production --no-bundle` to `chipin-app` / `chipin-site` /
+   `chipin-www` with `--tag <sha12>` and `--message "vX.Y.Z <sha>"`. Upload only: the version gets
+   no traffic, and no job runs `versions deploy` on a prod Worker (D7). The job writes the **run
+   record** `release-versions.json` (review r2 NB1):
+   `{tag, sha, run_id, workers: {<worker>: version_id}, assets_sha256: {<worker>: digest}}`, with the
+   version ids from Wrangler's output file and the digests from the secret-free build job. It goes
+   out as an artifact (`retention-days: 90`) together with the asset manifests, and in the job
+   summary with the command for the owner.
 
-**Promote (owner, locally): `npm run release:promote -- <tag>`** (`scripts/release-promote.mjs`,
-pinned `wrangler` from the repository, the owner's own token from his environment, never from
-GitHub). For each target of the tag:
+**Promote (owner, locally): `npm run release:promote -- <tag>`** (review r2 NS2). The tool lives in
+`tools/release-promote/` and always runs from the `master` tip, with the tag as an argument, never
+from the tag's own code:
 
-1. Resolves the tag to its SHA and finds the version on the prod Worker whose tag is the `sha12` and
-   whose message names the tag and full SHA (`wrangler versions list/view --json`); refuses if none.
-2. Adds it with no traffic: `wrangler versions deploy <current>@100 <new>@0`. Preview URLs stay off
-   on the prod Workers (section 3), so the version is reached through the override header.
-3. **Smoke** against `https://app.chipin.one` and `https://chipin.one` with
-   `Cloudflare-Workers-Version-Overrides: chipin-app="<new>"` on every request, assets included:
-   - headers per host, including `X-Robots-Tag` absent on `https://chipin.one/` and `/ru/` and
-     present under `/join/*`;
-   - the HTML body (or its hash) equal to the build's `index.html`, so zone rewrites (Email
-     Obfuscation, Rocket Loader, Web Analytics injection) are caught, not only headers;
-   - asset bodies equal to the new build's manifest (proves assets follow the override, Q4);
-   - redirects, asset revalidation, `/api` reachable with a read-only call, version label = tag;
-   - `/.well-known/assetlinks.json` on `app.chipin.one` and `chipin.one` (TWA of #1177): content
-     type `application/json` and body equal to the repository file;
-   - `chipin-app.<sub>.workers.dev` and `chipin-site.<sub>.workers.dev` serve no app.
+- **Trusted code.** It refuses to run unless the checkout is clean and `HEAD` equals the fetched
+  `origin/master`. The script uses Node built-ins only. `wrangler` comes from the tool's own minimal
+  lockfile (`tools/release-promote/package-lock.json`), installed with `npm ci --ignore-scripts`;
+  no `npm ci` of the monorepo, so no dependency install script runs on the machine. PR 4 verifies
+  that `versions` and `deployments` commands work without the `workerd` postinstall. A rollback to an
+  older tag therefore runs today's tool, and tags cut before PR 4 (the cut-over tag included) can be
+  promoted.
+- **Token.** The owner's Cloudflare token is read at start (prompt or keychain), never exported to
+  the shell, and passed only into the environment of the `wrangler` child processes. `gh` (signed in
+  as the owner) only reads runs and artifacts and dispatches `release-after-promote.yml`. No Sentry
+  token is needed locally.
+
+Steps, per target in the order `chipin-app`, `chipin-site`, `chipin-www` (order rule below):
+
+1. **Preflight.** Reads each prod Worker's deployment history since the last receipt and applies the
+   drift rules below; refuses, with a report, when an unknown deployment happened (`--accept-drift`
+   after the owner has read the report). Refuses when `workers-drift.yml` is disabled or has no
+   successful run in the last 12 hours.
+2. **Identify the candidate by run, not by text (review r2 NB1).** With `gh`, finds the `release.yml`
+   run for the tag: `path` `.github/workflows/release.yml`, `event` `workflow_dispatch`,
+   `head_branch` `master`, `conclusion` `success`, actor the owner, and the newest such run whose
+   `release-versions.json` names the tag (or the run given by `--run <id>`). It downloads the record
+   and the asset manifests and checks each manifest against `assets_sha256`. Then, on Cloudflare
+   (`wrangler versions view --json`), each recorded `version_id` must exist on its Worker with the
+   expected tag and message. When Cloudflare holds more than one version with that `sha12` tag (the
+   rehearsal and the cut-over upload the same tag twice; `deploy_existing_tag` re-uploads), the tool
+   refuses unless `--run <id>` names the run explicitly. Cloudflare's tag and message alone are never
+   enough: any CI-token holder can set them.
+3. Adds the version with no traffic: `wrangler versions deploy <current>@100 <new>@0 --env production`.
+   Preview URLs stay off on the prod Workers (section 3), so the version is reached through the
+   override header.
+4. **Smoke** with `Cloudflare-Workers-Version-Overrides: <worker>="<new>"` on every request, assets
+   included. Hosts: `app.chipin.one`, `chipin.one`, `www.chipin.one` for a normal release;
+   `app-cutover`, `site-cutover`, `www-cutover.chipin.one` with `--rehearsal` and `--cutover`
+   (review r2 NS1: before the DNS switch the real hosts still resolve to Vercel, which ignores the
+   override header). Checks:
+   - headers per host, including `X-Robots-Tag` absent on the site's `/` and `/ru/` and present
+     under `/join/*`;
+   - the HTML body hash equal to the `index.html` entry of the run's asset manifest, so zone rewrites
+     (Email Obfuscation, Rocket Loader, Web Analytics injection) are caught, not only headers;
+   - asset bodies equal to the run's asset manifest (proves assets follow the override, Q4, and that
+     the version is the one CI built, NB1);
+   - redirects, asset revalidation, `/api` reachable with a read-only call, version label = tag,
+     `/api/stats` and `/join/...` on the site;
+   - `/.well-known/assetlinks.json` on the app and site hosts (TWA of #1177): content type
+     `application/json` and body equal to the repository file;
+   - `chipin-www` (review r2 N-l): `301`, `Location` = `https://chipin.one` + the same path and query,
+     the site's HSTS header;
+   - `chipin-app.<sub>.workers.dev`, `chipin-site.<sub>.workers.dev` and
+     `chipin-www.<sub>.workers.dev` serve nothing.
 
    Prod data is only read. A failed smoke returns the version to 0% (deployment back to
    `<current>@100`) and stops.
 
-4. **Promote**: `wrangler versions deploy <new>@100`, the tested version without a rebuild.
-5. **Post-promote smoke** (the same checks without the override header); on failure the script runs
-   `wrangler versions deploy <previous>@100` and stops with an error.
-6. **Records, as the owner via `gh`**: our Deployment `Production – chipin-app` /
-   `Production – chipin-site` with `production_environment: true` and a `success` status on the SHA
-   (the completion receipt for the org sweep, PR G of section 10), a Sentry deploy of `vX.Y.Z`, and
-   a dispatch of `release-after-promote.yml` with the tag.
+5. **Promote**: `wrangler versions deploy <new>@100 --env production`, the tested version without a
+   rebuild.
+6. **Post-promote smoke** (the same checks without the override header, same hosts); on failure the
+   tool runs `wrangler versions deploy <previous>@100` and stops with an error.
+7. **Records**: after the last target, the tool dispatches `release-after-promote.yml` with the tag,
+   the `release.yml` run id, the targets and the kind (`release`, `rollback` or `cutover`). It writes
+   nothing itself. `--rehearsal` dispatches nothing.
 
-`release-after-promote.yml` (`workflow_dispatch`, input tag; read token only for checks): verifies
-that the owner's `Production – chipin-*` Deployment for the tag's SHA exists, then runs
-`release-qa-close.mjs`, IndexNow (`indexnow.yml` as `workflow_call`) when the site was promoted and
-`release-notify.mjs` (the "redeploy" outcome becomes "promote"). A Deployment created with the
-owner's token, unlike one created with `GITHUB_TOKEN`, does fire `deployment_status`, but nothing
-relies on it; the dispatch is explicit.
+Further modes: `--verify <tag>` runs only the post-promote smoke and checks that each Worker is at
+100% on the recorded version, with no traffic change (used after the DNS switches of section 9.2).
+
+**Order, failure and resume (review r2 NS5).**
+
+- Targets run in the order `chipin-app`, `chipin-site`, `chipin-www`. The first failure stops the
+  run; the tool reports the version each Worker is on and which steps are done.
+- Re-running the same command is safe: a Worker already at 100% on the recorded version skips steps
+  3–6; a leftover `<new>@0` resumes at the smoke; missing records are written by the dispatch at the
+  end. An interruption (laptop sleep, network) between promote and records is therefore fixed by
+  running the command again; until then the drift check alerts and the QA Issue stays open.
+- When a release changed what app and site share and one target failed, the tool asks whether to
+  roll back the other one too (the rule below); it never does it silently.
+
+**What release QA covers (review r2 NB1).** Release QA certifies the _preview_ build of the SHA
+(`VITE_CHIPIN_ENV=dev`). The prod artifact is tested only by the override smoke and the post-promote
+smoke. This holds permanently, not only during the dual run (R1 in section 13).
+
+`release-after-promote.yml` (review r2 NS4; `workflow_dispatch` on `master`, inputs tag, run id,
+targets, kind; permissions `contents: read`, `actions: read`, `deployments: write`,
+`issues: write`; secrets `CLOUDFLARE_API_TOKEN_READ`, `SENTRY_AUTH_TOKEN`,
+`CHIPIN_COMPLETION_DISPATCH_TOKEN`):
+
+1. **Verify.** Checks that the run id is a `release.yml` run that meets the rules of promote step 2,
+   reads its `release-versions.json`, and verifies on Cloudflare with the read token that each target
+   Worker serves the recorded `version_id` at 100%. Anything else fails the run and writes nothing.
+2. **Receipts.** With `GITHUB_TOKEN`, writes `Workers Production – chipin-app` / `– chipin-site` /
+   `– chipin-www` Deployments on the SHA with `production_environment: true`, a `success` status, and
+   the payload `{run_id, path, release_run_id, tag, sha, workers: {<worker>: version_id}}`, where
+   `run_id` and `path` cite this run. The org sweep trusts them through `verifyWorkflowRunReceipt`
+   (`workflow_dispatch`, `master`, newest run; PR G). For `kind=rollback` the previous SHA's
+   Deployments are marked `inactive`.
+3. **Sentry deploy** of `vX.Y.Z` (or of the older tag for a rollback).
+4. **Completion dispatch** (`kind=release` only): the `frontend-production-deployed`
+   `repository_dispatch` to `ChipIn-one/.github` with `CHIPIN_COMPLETION_DISPATCH_TOKEN`, as
+   `forward-production-deployment.yml` sends it today. Without it, completion falls back to the
+   throttled schedule (about 5–6 hours).
+5. `kind=release`: `release-qa-close.mjs`, IndexNow (`indexnow.yml` as `workflow_call`) when the site
+   was promoted, and `release-notify.mjs` (the "redeploy" outcome becomes "promote").
+   `kind=rollback`: the notify with outcome "rolled back", listing the Issues the bad release
+   completed for a manual check (no completion dispatch). `kind=cutover`: receipts and Sentry deploy
+   only.
+
+Anyone with write access can dispatch this workflow, but it writes a receipt only for a state that
+Cloudflare actually shows; that state is set by the owner's promote, or by abuse of a CI token, which
+the drift check reports. Receipts written with `GITHUB_TOKEN` fire no `deployment_status`, and
+nothing relies on one.
 
 A failed CI run or a failed smoke leaves the tag and Release without a production deployment (same
 state as a failed redeploy today); rerun the upload, or release the next SHA.
 
-Detective check: a scheduled `workers-drift.yml` (repository secret `CLOUDFLARE_API_TOKEN_READ`,
-Workers Scripts Read) compares the active deployment of `chipin-app`, `chipin-site` and `chipin-www`
-(`wrangler deployments list --json`) with the last owner promote (the newest `Production – chipin-*`
-Deployment created by the owner) and opens an alert Issue on a mismatch: a deploy that did not come
-from the promote script, for example with the CI token.
+**Drift check (review r2 NS3).** `workers-drift.yml`, schedule `23 */6 * * *` (four runs a day,
+about 120 GitHub-hosted minutes a month), repository secret `CLOUDFLARE_API_TOKEN_READ` (Workers
+Scripts Read). For `chipin-app`, `chipin-site` and `chipin-www` it checks:
 
-Rollback of a release: the owner runs the same script with an older tag,
-`npm run release:promote -- <older tag>`: it finds that tag's version on the Worker, smokes it under
-the override, promotes it and records the Deployment (the bad SHA's Deployment is marked
-`inactive`), the Sentry deploy and the notify with outcome "rolled back", listing the Issues the bad
-release completed for a manual check (the org completion receipt is not re-sent). The dashboard
-**Deployments → Rollback** is the manual equivalent, followed by the records. No rebuild; the tag
-stays, as today.
+- the active deployment is 100% on the version of the newest verified `Workers Production – chipin-*`
+  receipt;
+- the **full** `wrangler deployments list --json` history since that receipt, not only the active
+  deployment, so a deploy-and-revert inside one interval is seen. Each deployment may only use
+  versions from a verified `release.yml` run record (the 0% step, the promote, a smoke revert). A
+  deployment newer than the receipt with no newer receipt after 6 hours also alerts (an unfinished
+  promote);
+- `workers_dev` and `preview_urls` are off;
+- if the author signal of section 11 step 5 is available, no deployment was authored by a CI token.
+
+Before the first receipt (from PR 4's merge to the cut-over) the expected state is the repository
+variable `WORKERS_DRIFT_BASELINE` (`{<worker>: version_id}`), which the owner sets after the
+bootstrap and updates after the rehearsal (`--rehearsal` prints the new value).
+
+Alert channel: the run fails, and GitHub mails the owner about the failed scheduled run. That mail
+leaves the repository, so closing an Issue cannot silence it. Disabling the workflow
+(`actions: write`) can; that is why the promote preflight refuses when the workflow is disabled or
+has not run green for 12 hours. A second channel outside GitHub is an open question (Q12).
+
+**Rollback of a release:** the owner runs the same tool with an older tag,
+`npm run release:promote -- <older tag>` (today's tool from the `master` tip, NS2): it finds that
+tag's newest qualifying `release.yml` run, smokes the version under the override, promotes it and
+dispatches `release-after-promote.yml` with `kind=rollback`. No rebuild; the tag stays, as today.
+When the older version is past Cloudflare's version retention, or its run record past artifact
+retention, the owner first runs `release.yml` with `mode=deploy_existing_tag` and that tag (a
+rebuild, upload and new record), then the tool.
 
 App and site roll back independently by default (`--targets app` or `site`). Both roll back when the
 bad release changed what they share (links from the site into app routes, the `/join` flow, shared
-i18n or tokens) or when unsure. When the older version is past Cloudflare's version retention, the
-owner first runs `release.yml` with `mode=deploy_existing_tag` and that tag (a rebuild and upload),
-then the script.
+i18n or tokens) or when unsure; the tool asks (above).
+
+**Owner unavailable (review r2 NS5).** Only the owner promotes and rolls back; agents must not, and
+no workflow may. Consequences, stated plainly:
+
+- Recovery time from a bad release that passed the post-promote smoke is bounded by the owner's
+  availability.
+- **Break-glass (named option):** the backend owner, who owns the Cloudflare account, rolls back in
+  the dashboard (**Workers → the Worker → Deployments → Rollback** to the previous version). The
+  owner afterwards runs `npm run release:promote -- <older tag>`, which finds that version already
+  active and only writes the records. The drift alert in between is expected. This needs the backend
+  owner's agreement (section 11 step 15).
+- No release can happen while the owner is away. Tags do not pile up, because the engine tags only
+  inside the owner's own `release.yml` dispatch.
 
 ## 7. Custom Domains and the `www` redirect
 
 Records in the existing zone (report section 7); Email Routing MX and TXT records stay untouched.
 Custom Domains are attached by the owner (dashboard or API), never by `wrangler.jsonc` (section 3).
 
-| Host                                    | Today                                      | Target                               | When            |
-| --------------------------------------- | ------------------------------------------ | ------------------------------------ | --------------- |
-| `app-preview.chipin.one`                | none                                       | Custom Domain → `chipin-app-preview` | PR 2            |
-| `app-dev.chipin.one`                    | CNAME to Vercel                            | Custom Domain → `chipin-app-dev`     | after PR 2 soak |
-| `dev.chipin.one`, `site-dev.chipin.one` | Vercel (`chipin-site` Preview)             | Custom Domains → `chipin-site-dev`   | after PR 2 soak |
-| `app.chipin.one`                        | CNAME `cname.vercel-dns-017.com`           | Custom Domain → `chipin-app`         | cut-over        |
-| `chipin.one`                            | Vercel (`chipin-site` Production)          | Custom Domain → `chipin-site`        | cut-over        |
-| `www.chipin.one`                        | Vercel, `301` from `apps/site/vercel.json` | Custom Domain → `chipin-www`         | cut-over        |
+| Host                                                    | Today                                      | Target                                                               | When                                                    |
+| ------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------- |
+| `app-preview.chipin.one`                                | none                                       | Custom Domain → `chipin-app-preview`                                 | PR 2                                                    |
+| `app-dev.chipin.one`                                    | CNAME to Vercel                            | Custom Domain → `chipin-app-dev`                                     | after PR 2 soak                                         |
+| `dev.chipin.one`, `site-dev.chipin.one`                 | Vercel (`chipin-site` Preview)             | Custom Domains → `chipin-site-dev`                                   | after PR 2 soak                                         |
+| `app.chipin.one`                                        | CNAME `cname.vercel-dns-017.com`           | Custom Domain → `chipin-app`                                         | cut-over                                                |
+| `chipin.one`                                            | Vercel (`chipin-site` Production)          | Custom Domain → `chipin-site`                                        | cut-over                                                |
+| `www.chipin.one`                                        | Vercel, `301` from `apps/site/vercel.json` | Custom Domain → `chipin-www`                                         | cut-over                                                |
+| `app-cutover`, `site-cutover`, `www-cutover.chipin.one` | none                                       | temporary Custom Domains → `chipin-app`, `chipin-site`, `chipin-www` | rehearsal to the end of the cut-over session (9.1, 9.2) |
 
 A Custom Domain cannot be added while a CNAME or A/AAAA record for the host exists: the existing
 record is deleted first, then the Custom Domain is created (Cloudflare creates the proxied record and
@@ -548,7 +732,7 @@ the edge certificate). Expect under a minute without a valid answer per host.
 `www` → apex: a minimal Worker `chipin-www` (`apps/site/cloudflare/www-redirect.ts`, tested like the
 other workers) answers every request with `301` to `https://chipin.one` + the same path and query,
 with the site's HSTS header. It keeps decision #499 ("reviewed and rolled back with the site build"):
-the rule lives in the repository, is uploaded by `release.yml` and promoted by the owner's script with the site. Putting `www` on
+the rule lives in the repository, is uploaded by `release.yml` and promoted by the owner's promote tool with the site. Putting `www` on
 `chipin-site` itself does not work, because static assets are served before Worker code and `www`
 would serve duplicate pages. A zone Redirect Rule is the fallback if the owner's token cannot create
 the extra Worker; it then lives outside the repository. Check:
@@ -574,22 +758,34 @@ the extra Worker; it then lives outside the repository. Check:
 
 ### 9.1 Before the cut-over
 
-- PR 1–4 and the `ChipIn-one/.github` PR merged; `app-dev`, `dev.chipin.one` and `app-preview` on
-  Workers for at least one week of normal work; at least one release QA round run against a Workers
-  Preview.
+- PR 1–4 and the `ChipIn-one/.github` PR G merged; `app-dev`, `dev.chipin.one` and `app-preview`
+  on Workers for at least one week of normal work; at least one release QA round run against a
+  Workers Preview.
+- **Cut-over tag T (review r2 N-c).** The rehearsal and the cut-over use the tag Vercel Production
+  serves. T must contain PR 1 (Worker code, `_headers` generator, `CHIPIN_DEPLOY_TARGET`, the
+  temporary `*-cutover` hosts in the `prod` class) and ideally PR 4. In practice: a normal Vercel
+  release cut after PR 4's merge, before the rehearsal. The promote tool itself runs from the
+  `master` tip (section 6.2), so T does not need to contain it.
 - Accepted risk between PR 3 and the cut-over: release QA certifies the Workers preview build of a
   SHA while Vercel ships production from its own build of that SHA. The existing post-promote check
-  of Vercel Production stays until the cut-over.
-- A rehearsal on the prod Workers before they own any domain: `release.yml` with
-  `mode=deploy_existing_tag`, the tag Vercel Production serves, and `dry_run` (no tag or Release),
-  then `npm run release:promote -- <tag> --rehearsal` (smoke host `app-cutover.chipin.one`, no
-  GitHub Deployment, Sentry deploy or after-promote dispatch, so nothing public changes). A temporary
-  Custom Domain `app-cutover.chipin.one` (`noindex`, in the `prod` host class only for the rehearsal)
-  proves upload, the owner's local token and script, 0% deploy, override smoke, promote and the
-  post-promote smoke, plus what client IP the prod API sees behind the proxy (section 12). It cannot exercise Google sign-in or any `POST`, because the
-  prod `Origin` allowlist rejects that host: the first prod sign-in on Workers happens live in step 3
-  of section 9.2, which is one more reason to keep the 14-day window. The host is removed after the
-  cut-over.
+  of Vercel Production stays until the cut-over. After the cut-over the same gap stays in a smaller
+  form: release QA certifies the preview build, and only the smokes test the prod artifact (section
+  6.2, R1).
+- **Rehearsal** on the prod Workers before they own any public domain: `release.yml` with
+  `mode=deploy_existing_tag`, tag T and `dry_run` (no tag or Release), then
+  `npm run release:promote -- T --rehearsal` (no records, no dispatch, so nothing public changes).
+  The owner first attaches three temporary Custom Domains in the `prod` host class:
+  `app-cutover.chipin.one` → `chipin-app`, `site-cutover.chipin.one` → `chipin-site` and
+  `www-cutover.chipin.one` → `chipin-www` (review r2 NS1). The rehearsal proves upload, the run
+  record, the owner's local token and tool, the 0% deploy, the override smoke, promote and the
+  post-promote smoke for all three Workers, including the B4 robots rule, `/api/stats`, `/join` and
+  the `www` redirect on the prod build. It also shows what client IP the prod API sees behind the
+  proxy; reading that needs the backend owner's logs (section 12 item 3). It cannot exercise Google
+  sign-in or any `POST`, because the prod `Origin` allowlist rejects these hosts: the first prod
+  sign-in on Workers happens live in step 3 of section 9.2, which is one more reason to keep the
+  14-day window. The `*-cutover` hosts serve the prod headers, so the site there carries no
+  `noindex`: an unlinked, short-lived duplicate, accepted. They are removed in the cut-over session
+  (section 9.2 step 5). After the rehearsal the owner updates `WORKERS_DRIFT_BASELINE` (section 6.2).
 - The owner records the current DNS records of `app.chipin.one`, `chipin.one` and `www.chipin.one`
   (type, value, proxy status, TTL) in the cut-over Issue; they are the rollback values.
 - Vercel stays as is: projects, domains in the Vercel project settings, Git integration and
@@ -600,20 +796,30 @@ the extra Worker; it then lives outside the repository. Check:
 0. Disable the Vercel `deployment_status` workflows (`gh workflow disable release-on-production.yml`,
    `forward-production-deployment.yml`) so a stray Vercel Promote cannot tag. Do not delete them
    yet. `indexnow.yml` stays enabled: `release-after-promote.yml` calls it.
-1. Run `release.yml` with `mode=deploy_existing_tag` and the tag Vercel Production serves at that
-   moment (upload only), then `npm run release:promote -- <tag> --cutover` (promotes on the prod
-   Workers, which own no public domain yet; records the `Production – chipin-*` Deployments but
-   dispatches no QA close, IndexNow or notify for work that is already live). Both origins then serve
-   the same version, so DNS propagation mixes no shells, service workers or lazy chunks of two
-   versions.
-2. Delete the record of `app.chipin.one`, add the Custom Domain → `chipin-app`.
-3. Check the app: shell, headers, Google sign-in (first prod sign-in on Workers), `/api`, the
-   version in Settings, `/.well-known/assetlinks.json`.
-4. Same for `chipin.one` → `chipin-site`, then `www.chipin.one` → `chipin-www`. Check pages
-   (no `X-Robots-Tag` outside `/join/*`), `/join/...`, `/api/stats`, the `www` redirect, IndexNow key
-   file, `/.well-known/assetlinks.json`.
+1. Run `release.yml` with `mode=deploy_existing_tag` and tag T, the tag Vercel Production serves at
+   that moment (upload only), then `npm run release:promote -- T --run <id> --cutover` (`--run`
+   because the rehearsal uploaded T before). It promotes on the prod Workers, which own no public
+   domain yet, and smokes against the `*-cutover` hosts (the real hosts still resolve to Vercel,
+   which ignores the override header). `release-after-promote.yml` runs with `kind=cutover`:
+   receipts and Sentry deploy, no completion dispatch, QA close, IndexNow or notify for work that
+   is already live. Both origins then serve the same version, so DNS propagation mixes no shells,
+   service workers or lazy chunks of two versions.
 
-The next normal release goes through `release.yml` in `mode=release` and the owner's promote script.
+   **Abort path (review r2 N-k)**: until step 2, nothing public has changed. To abort, re-enable the
+   two workflows of step 0 with `gh workflow enable`; the prod Workers keep T without a public
+   domain, and the `*-cutover` domains are removed as in step 5.
+
+2. Delete the record of `app.chipin.one`, add the Custom Domain → `chipin-app`. Then
+   `npm run release:promote -- --verify T --targets app` against the real host.
+3. Check the app by hand: Google sign-in (first prod sign-in on Workers), the version in Settings.
+4. Same for `chipin.one` → `chipin-site`, then `www.chipin.one` → `chipin-www`, then
+   `npm run release:promote -- --verify T --targets site` (pages without `X-Robots-Tag` outside
+   `/join/*`, `/join/...`, `/api/stats`, the `www` redirect, `/.well-known/assetlinks.json`). Check
+   the IndexNow key file by hand.
+5. Remove the Custom Domains `app-cutover`, `site-cutover` and `www-cutover.chipin.one` (review r2
+   N-b). The host constant leaves the code with PR 5, effective from the next tag.
+
+The next normal release goes through `release.yml` in `mode=release` and the owner's promote tool.
 
 ### 9.3 Rollback to Vercel (record switch back)
 
@@ -636,19 +842,21 @@ removes the Vercel path and the owner disconnects the Vercel projects.
 
 ## 10. Follow-up PRs (order and scope)
 
-Each PR keeps Vercel production untouched until PR 5; each is reviewed as usual, PR 2 and PR 4 with
-a deep review (deploy tokens, release). PR 2 starts only after the re-review of this spec confirms
-the B1–B3 rules above.
+Order 1 → 2 → 3 → 4 → G → 5 → 6. Nothing public changes before PR 5: the rehearsal writes no
+Deployment or Release, and PR G only accepts receipts that nobody writes before the cut-over. Each PR
+keeps Vercel production untouched until PR 5; each is reviewed as usual, PR 2, PR 4 and PR G with a
+deep review (deploy tokens, release, completion receipts). The "Needs" column lists the spec rules
+each PR depends on (review r2, PR plan); they are written into this revision.
 
-| #   | PR                                        | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Needs                                               |
-| --- | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| 1   | Workers code on `master`                  | Bring `apps/{app,site}/cloudflare/` and `wrangler.jsonc` from the pilot with the environments of section 3 (no Custom Domains in the file): host classes and exact preview regex with `<sub>` as a constant, API upstream and preview `Origin` rewrite by host class, proxy header hygiene, the per-target `_headers` / `SECURITY_HEADERS` generator, `chipin-www` redirect worker; tests (host classes, rewrite conditions, spoofed forwarding headers, headers per target against `vercel.json` per host); `CHIPIN_DEPLOY_TARGET` in `vite.config.ts` / `sentry-sourcemaps.ts` / site `appOrigin` next to the Vercel rules, with tests that keep the Vercel behaviour unchanged. No workflow, no deploy. | Owner step 3 (the `<sub>` value)                    |
-| 2   | Preview and dev deploy                    | `workers-preview.yml` (build with the D6 runner rule, `workflow_run` upload with SHA/PR from the event, `meta.json` cross-check, `env:`-only values, no fork upload except maintainer dispatch, `concurrency` and descendant skip, our Deployments, `master` → `chipin-*-dev` only for same-repository `push` events), `workers-preview-pin.yml` (lock, `force`, Cloudflare version check, fork/branch refusal), `scripts/deploy-scope.mjs` (from `vercel-ignore-build.mjs`, which stays for Vercel), Workers names in `deployment-environments.mjs`, local-tag `version-resolver.mjs` path, DEPLOYMENT.md section "Workers previews".                                                                     | Owner steps 1–6, 8; section 12 answers; deep review |
-| 3   | Preview lookup on Workers                 | `e2e-sw-resolve-preview.mjs`, `release-qa/{core,runtime,impact-rules,ui-paths}.mjs`, `prepare-release-qa.yml` (pin the candidate with the Cloudflare check), `release-qa-close.mjs` (pinned SHA re-check), `e2e-run.yml` and `e2e/support/config.ts` (version and alias hosts only, no bypass secret), `e2e-sw.yml` paths; tests; `docs/e2e-tests.md`, `docs/engineering/release-qa.md` (Settings build label check). Vercel Previews of PRs can be turned off afterwards (owner step 12).                                                                                                                                                                                                                 | PR 2 live for some days                             |
-| 4   | Release on Workers                        | `release.yml` (modes `release` / `deploy_existing_tag`, `dry_run`; guard, engine, tagged build on GitHub-hosted/ephemeral runner, Sentry job, upload-only job, no environment); `scripts/release-promote.mjs` and `npm run release:promote` (owner's local token, version lookup by `sha12`, 0% + override smoke, promote, post-promote smoke with automatic rollback, `--rehearsal` / `--cutover`, records via `gh` as the owner; rollback = older tag); `release-after-promote.yml` (QA close, IndexNow `workflow_call`, notify); `workers-drift.yml`; a test that no workflow deploys to a prod Worker; `release-notify.mjs` texts; rehearsal on `app-cutover.chipin.one`.                              | Owner steps 4–7, 9–10; deep review                  |
-| G   | `ChipIn-one/.github`: Workers receipts    | `frontend-production-completion.yml` accepts `Production – chipin-app` / `Production – chipin-site` created by the owner's account (the promote script, D7) with `production_environment: true`, next to the Vercel receipt. Merged before PR 5.                                                                                                                                                                                                                                                                                                                                                                                                                                                           | PR 4 merged                                         |
-| 5   | Cut-over                                  | Docs-only PR merged right before the cut-over session: `DEPLOYMENT.md` describes Workers as production, Vercel as the rollback path, the runbook of section 9 and the record table; removes `app-cutover.chipin.one` from the `prod` host class. The session itself is section 9.2.                                                                                                                                                                                                                                                                                                                                                                                                                        | PR 4 rehearsal green; PR G merged; owner step 11    |
-| 6   | Remove Vercel (after the rollback window) | Delete `release-on-production.yml`, `forward-production-deployment.yml`, `redeploy-tagged-production.mjs`, `vercel-ignore-build.mjs`, `move-to-workspace.sh`, both `vercel.json` and their tests; Vercel rules out of `env.ts`, `telemetry.ts`, `vite.config.ts`, `sentry-sourcemaps.ts`, `version-resolver.mjs`, site `onVercel`; `seoGuard` and `theme-init.test.ts` read the `_headers` generator; `vercel-build` scripts, `@vercel/routing-utils`, `.prettierignore`; e2e Vercel pattern; docs and comments of section 2; privacy text (owner-approved). `@vercel/analytics` goes with #1216.                                                                                                          | Owner confirms the window closed                    |
+| #   | PR                                        | Scope                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Needs                                                                                          |
+| --- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 1   | Workers code on `master`                  | Bring `apps/{app,site}/cloudflare/` and `wrangler.jsonc` from the pilot with the environments of section 3: top level a non-prod Worker, prod only in `env.production` (NS7), no Custom Domains in the file; host classes (with the temporary `*-cutover` hosts) and exact preview regex with `<sub>` as a constant, API upstream and preview `Origin` rewrite by host class, proxy header hygiene, the per-target `_headers` / `SECURITY_HEADERS` generator, `chipin-www` redirect worker; tests (host classes, rewrite conditions, spoofed forwarding headers, headers per target against `vercel.json` per host); `CHIPIN_DEPLOY_TARGET` in `vite.config.ts` / `sentry-sourcemaps.ts` / site `appOrigin` next to the Vercel rules, with tests that keep the Vercel behaviour unchanged. No workflow, no deploy.                                                                                                                                                                                                                                                                                                                              | Owner step 3 (the `<sub>` value); NS7 (section 3)                                              |
+| 2   | Preview and dev deploy                    | `workers-preview.yml` (build with the D6 runner rule and the Worker bundle, `workflow_run` upload of the bundle with `master`'s config and `--no-bundle`, SHA/PR from the event, single-PR lookup, `meta.json` cross-check, `env:`-only values, no fork upload except the `run-name` maintainer dispatch, Dependabot behaviour verified, upload and Deployment outside `concurrency`, traffic step inside with descendant skip, `Workers Preview – *` Deployments, `master` → `chipin-*-dev` only for same-repository `push` events), `workers-preview-pin.yml` (lock, `force`, Cloudflare version check, fork/branch refusal), `scripts/deploy-scope.mjs` (from `vercel-ignore-build.mjs`, which stays for Vercel), Workers names in `deployment-environments.mjs`, local-tag `version-resolver.mjs` path, the `--env` workflow test, DEPLOYMENT.md section "Workers previews".                                                                                                                                                                                                                                                                | Owner steps 1–6, 8; section 12 answers; NS6, N-f, N-g, N-i, N-j (sections 4, 5.1); deep review |
+| 3   | Preview lookup on Workers                 | `e2e-sw-resolve-preview.mjs`, `release-qa/{core,runtime,impact-rules,ui-paths}.mjs`, `prepare-release-qa.yml` (pin the candidate with the Cloudflare check), `release-qa-close.mjs` (pinned SHA re-check), `e2e-run.yml` and `e2e/support/config.ts` (version and alias hosts only, no bypass secret), `e2e-sw.yml` paths; tests; `docs/e2e-tests.md`, `docs/engineering/release-qa.md` (Settings build label check). Vercel Previews of PRs can be turned off afterwards (owner step 12).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | PR 2 live for some days                                                                        |
+| 4   | Release on Workers                        | `release.yml` (modes `release` / `deploy_existing_tag`, `dry_run`, `skip_qa_check`; guard, engine (tag-first), tagged build and bundle on GitHub-hosted/ephemeral runner with asset manifests, Sentry job, upload-only job writing `release-versions.json`, no environment); `tools/release-promote/` and `npm run release:promote` (runs from the `master` tip, Node built-ins, own `wrangler` lockfile with `--ignore-scripts`, token only in the child process; preflight drift check, candidate by `release.yml` run, 0% + override smoke against the manifest, promote, post-promote smoke with automatic revert, `--rehearsal` / `--cutover` on the `*-cutover` hosts, `--verify`, `--run`, order app → site → www, idempotent re-run; rollback = older tag); `release-after-promote.yml` (Cloudflare verification, `Workers Production – *` receipts with `GITHUB_TOKEN`, Sentry deploy, completion dispatch, QA close, IndexNow `workflow_call`, notify); `workers-drift.yml` (history, settings, baseline variable); a test that no workflow deploys to a prod Worker; `release-notify.mjs` texts; rehearsal on the `*-cutover` hosts. | Owner steps 4–7, 9–10; NB1, NS1–NS5 (sections 1, 6.2, 9); deep review                          |
+| G   | `ChipIn-one/.github`: Workers receipts    | Engine, registry and tests change in `ChipIn-one/.github`, not only the workflow file: `automation/completion.mjs` `validateProductionReceipt` today compares the creator with one registry `productionEvidence.creator` string. It gets per-environment evidence (or a creator list): `vercel[bot]` receipts as today, and `Workers Production – chipin-app` receipts created by `github-actions[bot]` and accepted only through `verifyWorkflowRunReceipt` (payload `run_id`, `path` `.github/workflows/release-after-promote.yml`, event `workflow_dispatch`, `master`, newest run). The frontend registry record names both. Both stay accepted until PR 6, because the fallback of section 9.3 brings `vercel[bot]` receipts back. Tests for both kinds and for forged payloads. Merged before PR 5.                                                                                                                                                                                                                                                                                                                                       | Receipt design of section 6.2 (NS4), settled before PR 4 starts; PR 4 merged; deep review      |
+| 5   | Cut-over                                  | PR merged right before the cut-over session: `DEPLOYMENT.md` describes Workers as production, Vercel as the rollback path, the runbook of section 9 and the record table; one code change, the removal of the `*-cutover` hosts from the `prod` host class, which takes effect only from the next tag (T still carries them; their Custom Domains are removed in the session, section 9.2 step 5). Not docs-only (N-b). The session itself is section 9.2.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | PR 4 rehearsal green; PR G merged; owner step 11                                               |
+| 6   | Remove Vercel (after the rollback window) | Delete `release-on-production.yml`, `forward-production-deployment.yml`, `redeploy-tagged-production.mjs`, `vercel-ignore-build.mjs`, `move-to-workspace.sh`, both `vercel.json` and their tests; Vercel rules out of `env.ts`, `telemetry.ts`, `vite.config.ts`, `sentry-sourcemaps.ts`, `version-resolver.mjs`, site `onVercel`; `seoGuard` and `theme-init.test.ts` read the `_headers` generator; `vercel-build` scripts, `@vercel/routing-utils`, `.prettierignore`; e2e Vercel pattern; docs and comments of section 2; privacy text (owner-approved). `@vercel/analytics` goes with #1216.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Owner confirms the window closed                                                               |
 
 ## 11. Owner steps
 
@@ -660,9 +868,12 @@ the B1–B3 rules above.
 3. Read the account's `workers.dev` subdomain and give it to the PR 1 author (it is committed as a
    constant, section 3); set `CLOUDFLARE_ACCOUNT_ID` as a repository variable.
 4. **Bootstrap the seven Workers** once: a first `wrangler deploy` of a placeholder for each Worker
-   of section 3 with `workers_dev` and `preview_urls` as in the table (repeated only when those
-   settings change). Attach Custom Domains outside `wrangler.jsonc` (section 7). Check that
-   `chipin-app.<sub>.workers.dev` and `chipin-site.<sub>.workers.dev` serve nothing.
+   of section 3, always with an explicit `--env` (the top level is non-prod, section 3), with
+   `workers_dev` and `preview_urls` as in the table (repeated only when those settings change).
+   Attach Custom Domains outside `wrangler.jsonc` (section 7). Check that
+   `chipin-app.<sub>.workers.dev`, `chipin-site.<sub>.workers.dev` and
+   `chipin-www.<sub>.workers.dev` serve nothing. Then set the repository variable
+   `WORKERS_DRIFT_BASELINE` to the placeholder versions (section 6.2).
 5. **API tokens** on that account only, each with a 90-day expiry and a renewal reminder, named per
    purpose so the Cloudflare audit log shows which one acted, none with Zone or DNS permissions:
    - `chipin-workers-ci-dev` (Workers Scripts Edit): repository secret `CLOUDFLARE_API_TOKEN_DEV`,
@@ -674,16 +885,25 @@ the B1–B3 rules above.
    - `chipin-workers-owner-promote` (Workers Scripts Edit): only on the owner's machine (password
      manager or keychain), never in GitHub; used by `npm run release:promote`.
 
-   Cloudflare scopes Workers Scripts to the account, not to a Worker, so both CI tokens could deploy
-   a prod Worker; this is the residual risk of D7 (decision, section 13 Q5).
+   Cloudflare scopes Workers Scripts to the account, not to a Worker, so both CI tokens could
+   deploy, delete or reconfigure a prod Worker; this is the residual risk of D7 (section 1, section
+   13 Q5).
+
+   Optional, verify first (review r2 NB1, Q14): create the CI tokens as account-owned tokens and the
+   promote token as the owner's user token. If Cloudflare's version and deployment `author_email`
+   then differ between them, the promote tool also refuses a version not authored by the release
+   token, and the drift check alerts on a deployment authored by a CI token: a signal GitHub cannot
+   forge.
 
 6. **GitHub settings** (D7): repository private on Free; write access only for the owner; no
    environments; repository secrets of step 5 plus `SENTRY_AUTH_TOKEN` (scoped to
-   `project:releases`); repository variables `CLOUDFLARE_ACCOUNT_ID`, `VITE_SENTRY_DSN`, feature
+   `project:releases`) and the existing `CHIPIN_COMPLETION_DISPATCH_TOKEN` (now used by
+   `release-after-promote.yml`); repository variables `CLOUDFLARE_ACCOUNT_ID`, `VITE_SENTRY_DSN`, feature
    flags; repository default workflow token permission read-only.
-7. **Local promote setup**: a clean checkout of the tag, `npm ci` (pinned `wrangler`), `gh` signed in
-   as the owner, the owner's Cloudflare token and a Sentry token in the shell environment only for
-   the run.
+7. **Local promote setup** (review r2 NS2): a clean checkout of the `master` tip (never of the tag),
+   `npm ci --ignore-scripts` inside `tools/release-promote/` only (no monorepo `npm ci`), `gh`
+   signed in as the owner, and the owner's Cloudflare token in the keychain or password manager; the
+   tool reads it at start and passes it only to `wrangler`. No Sentry token is needed locally.
 8. **Ask the backend owner** in one message (#1217): add `https://app-preview.chipin.one` to staging
    `OAUTH_ALLOWED_REDIRECT_ORIGINS` and `CORS_ALLOWED_ORIGINS` (already agreed), plus the
    confirmations of section 12 and, if wanted, the optional `app-qa.chipin.one`.
@@ -692,12 +912,17 @@ the B1–B3 rules above.
    WAF rules. Settings that rewrite HTML or block API calls are turned off for the frontend hosts;
    the smoke compares HTML bodies (section 6.2).
 10. Before PR 4: confirm the production Sentry project and token scope.
-11. Record the DNS rollback values and run the cut-over session (section 9).
+11. Before the rehearsal: attach the temporary Custom Domains `app-cutover`, `site-cutover` and
+    `www-cutover.chipin.one` (section 9.1). Record the DNS rollback values and run the cut-over
+    session (section 9), which ends with removing the temporary domains.
 12. After PR 3: turn off Vercel Previews of non-`master` branches (keeps the Vercel daily limit free
     during the dual run). After PR 6: disconnect both Vercel projects, delete `VERCEL_TOKEN`,
     `VERCEL_AUTOMATION_BYPASS_SECRET` and the Vercel variables.
 13. Remove the pilot (report section 8), including the pilot origin on staging, once PR 2 is live.
 14. Approve the privacy text change (hosting and analytics processors).
+15. **Break-glass agreement** (review r2 NS5) with the backend owner before the cut-over: when the
+    owner is unreachable and a release is broken, he may roll back in the Cloudflare dashboard
+    (section 6.2, "Owner unavailable") and tells the owner; the owner writes the records afterwards.
 
 ## 12. Backend confirmations (for #1217)
 
@@ -715,6 +940,8 @@ One precise message to the backend owner, together with the `app-preview` allowl
    invites, provisioning; audit logs): `X-Forwarded-For` (which hop), `CF-Connecting-IP` or another?
    How does `CF-Connecting-IP` arrive on a same-zone subrequest from a Worker? The proxy will strip
    client-supplied forwarding headers and set `X-Forwarded-For` from `CF-Connecting-IP` (section 3).
+   The rehearsal (section 9.1) can show what the prod API sees only through the backend owner's
+   logs; we ask him to read them during the rehearsal.
 4. **`Origin` use (Q3).** Is `Origin` used only for CORS/CSRF decisions, never to build redirects,
    links or emails? The preview Worker rewrites a same-origin `Origin` to
    `https://app-preview.chipin.one` (section 5.3).
@@ -723,21 +950,25 @@ One precise message to the backend owner, together with the `app-preview` allowl
 
 ## 13. Risks and decisions
 
-Decisions after the deep review r1 and the owner decision D7 (2026-12-09). Q11: re-review only the
-changed sections once B1–B4 and S1–S6 are in (this revision).
+Decisions after the deep review r1, the owner decision D7 (2026-12-09) and the re-review r2. Q11:
+re-review only the r2 changes (this revision). Q12–Q15 are open questions for the owner.
 
-| #   | Item                                                                                                                                                       | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Q1  | Resolved 2026-12-09: the owner has Workers permissions in the zone account (chipin.one).                                                                   | No longer blocks; PR 2 deploys and Custom Domains can proceed.                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Q2  | The org completion sweep (`ChipIn-one/.github` `frontend-production-completion.yml`) re-reads the Vercel Production receipt written by `vercel[bot]`.      | Confirmed hard dependency: PR G of section 10 (`ChipIn-one/.github`) accepts the owner-created `Production – chipin-*` receipt; merged before PR 5. Without it no frontend Issue auto-completes after the cut-over.                                                                                                                                                                                                                                                        |
-| Q3  | The preview Worker's `Origin` rewrite (5.3) relaxes staging CORS for same-origin requests from version preview hosts.                                      | Accepted with the conditions of section 5.3 (exact match, `Sec-Fetch-Site`, `preview` class only, tests, backend confirmation 4 of section 12). The larger risk is PR code on a `chipin.one` host (section 5.3 threat).                                                                                                                                                                                                                                                    |
-| Q4  | Static assets under a 0% version with the override header.                                                                                                 | Prove in the rehearsal: the override header on every request, asset bodies compared with the build manifest. Every promote (owner script) also runs the post-promote smoke with automatic `versions deploy <previous>@100` (section 6.2).                                                                                                                                                                                                                                  |
-| Q5  | Account-wide Workers tokens: in the private repository (D7) the CI tokens are repository secrets and could deploy the prod Workers.                        | Accepted as the residual risk of D7 (account-wide Scripts Edit is the minimum scope; a second account is impossible while `app-dev` / `app-preview` are Custom Domains on the zone). Only the owner promotes, locally, with a token outside GitHub; CI only uploads (tested); B1 rules (5.1); D6 runners; per-purpose token names, 90-day expiry, no Zone/DNS (owner step 5); write access only for the owner; scheduled drift check against the last owner promote (6.2). |
-| Q6  | Tag before promote: a failed smoke leaves a tag and Release without a production deployment.                                                               | Use the engine's `apply: false` plan for the next tag if it outputs one, `apply: true` from the promote script after the promote; else accept tag-first (status quo).                                                                                                                                                                                                                                                                                                      |
-| Q7  | Cloudflare keeps a limited number of versions per Worker; old PR previews may disappear. PR aliases outlive closed PRs and keep a public build on staging. | Accepted for previews (rerun `workers-preview.yml` for the PR); stale aliases accepted, they only reach staging. For prod: `release.yml` `mode=deploy_existing_tag` rebuilds and uploads a tag past retention, then the owner promotes it (6.2).                                                                                                                                                                                                                           |
-| Q8  | One `app-preview` host for PR QA and release QA.                                                                                                           | Keep one host with the lock of section 5.3 (`concurrency`, `force`, end-of-round re-check). Optional `app-qa.chipin.one` asked in the same #1217 message (section 12).                                                                                                                                                                                                                                                                                                     |
-| Q9  | Dual run doubles builds (Vercel and Workers) and keeps the Vercel daily limit in play.                                                                     | Accepted; owner step 12 after PR 3.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Q10 | Rollback window length and who pays the Workers plan.                                                                                                      | 14 days, provided at least one normal Workers release happens inside it and Vercel Production stays on the cut-over tag (9.3). Cost is low (Workers Paid $5/month; static-asset requests are free). Who pays: owner's call with the backend owner.                                                                                                                                                                                                                         |
-| Q11 | Deep review of this spec before any implementation PR (issue acceptance).                                                                                  | Review r1 done (changes requested); re-review of the changed sections pending.                                                                                                                                                                                                                                                                                                                                                                                             |
-| R1  | Release QA certifies Workers builds while Vercel ships production (PR 3 to cut-over).                                                                      | Accepted (section 9.1); the Vercel post-promote check stays.                                                                                                                                                                                                                                                                                                                                                                                                               |
-| R2  | No prod sign-in or `POST` before the cut-over (the rehearsal host is not in the prod `Origin` allowlist).                                                  | Accepted; first prod sign-in checked live in 9.2 step 3; 14-day window kept.                                                                                                                                                                                                                                                                                                                                                                                               |
+| #   | Item                                                                                                                                                       | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Resolved 2026-12-09: the owner has Workers permissions in the zone account (chipin.one).                                                                   | No longer blocks; PR 2 deploys and Custom Domains can proceed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Q2  | The org completion sweep (`ChipIn-one/.github` `frontend-production-completion.yml`) re-reads the Vercel Production receipt written by `vercel[bot]`.      | Confirmed hard dependency: PR G of section 10 changes the `ChipIn-one/.github` engine (`validateProductionReceipt` accepts one creator today), the registry and the tests, so that `Workers Production – chipin-app` receipts written by `release-after-promote.yml` with `GITHUB_TOKEN` are accepted through `verifyWorkflowRunReceipt`, next to `vercel[bot]` receipts until PR 6. The `frontend-production-deployed` dispatch moves to `release-after-promote.yml`. Merged before PR 5; without it no frontend Issue auto-completes after the cut-over.                                                                                                                                                                                                     |
+| Q3  | The preview Worker's `Origin` rewrite (5.3) relaxes staging CORS for same-origin requests from version preview hosts.                                      | Accepted with the conditions of section 5.3 (exact match, `Sec-Fetch-Site`, `preview` class only, tests, backend confirmation 4 of section 12). The larger risk is PR code on a `chipin.one` host (section 5.3 threat).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Q4  | Static assets under a 0% version with the override header.                                                                                                 | Prove in the rehearsal on the `*-cutover` hosts: the override header on every request, asset bodies compared with the run's asset manifest. Every promote (owner tool) also runs the post-promote smoke with automatic `versions deploy <previous>@100` (section 6.2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Q5  | Account-wide Workers tokens: in the private repository (D7) the CI tokens are repository secrets and could deploy the prod Workers.                        | Accepted as the residual risk of D7 (account-wide Scripts Edit is the minimum scope; a second account is impossible while `app-dev` / `app-preview` are Custom Domains on the zone). The CI tokens can deploy, delete and reconfigure prod Workers, and any branch workflow (any agent session with the owner's `gh`) can read them; the workflow test guards only `master`. Limits: only the owner promotes, locally, with a token outside GitHub, identifying the candidate by the `release.yml` run; B1 rules (5.1); D6 runners; per-purpose token names, 90-day expiry, no Zone/DNS (owner step 5); preflight and scheduled drift check over the full deployment history and the `workers_dev` / `preview_urls` settings (6.2). Detection, not prevention. |
+| Q6  | Tag before promote: a failed smoke leaves a tag and Release without a production deployment.                                                               | Tag-first (review r2 N-d): the engine tags before the build, as today and as section 4 requires (`production` needs a release tag). No plan-tag branch.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Q7  | Cloudflare keeps a limited number of versions per Worker; old PR previews may disappear. PR aliases outlive closed PRs and keep a public build on staging. | Accepted for previews (rerun `workers-preview.yml` for the PR); stale aliases accepted, they only reach staging. For prod: `release.yml` `mode=deploy_existing_tag` rebuilds and uploads a tag past retention, then the owner promotes it (6.2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Q8  | One `app-preview` host for PR QA and release QA.                                                                                                           | Keep one host with the lock of section 5.3 (`concurrency`, `force`, end-of-round re-check). Optional `app-qa.chipin.one` asked in the same #1217 message (section 12).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Q9  | Dual run doubles builds (Vercel and Workers) and keeps the Vercel daily limit in play.                                                                     | Accepted; owner step 12 after PR 3.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Q10 | Rollback window length and who pays the Workers plan.                                                                                                      | 14 days, provided at least one normal Workers release happens inside it and Vercel Production stays on the cut-over tag (9.3). Cost is low (Workers Paid $5/month; static-asset requests are free). Who pays: owner's call with the backend owner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Q11 | Deep review of this spec before any implementation PR (issue acceptance).                                                                                  | Review r1 done (changes requested); re-review r2 done (NB1, NS1–NS7, N-a–N-l, resolved in this revision); re-review of the r2 changes pending.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| R1  | Release QA certifies the Workers **preview** build of a SHA (`VITE_CHIPIN_ENV=dev`), never the prod artifact.                                              | Accepted, permanently (not only PR 3 to cut-over): the prod artifact is tested only by the override smoke and the post-promote smoke against the run's asset manifest (section 6.2). Until the cut-over the Vercel post-promote check also stays.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| R2  | No prod sign-in or `POST` before the cut-over (the rehearsal host is not in the prod `Origin` allowlist).                                                  | Accepted; first prod sign-in checked live in 9.2 step 3; 14-day window kept.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Q12 | Drift alert channel outside GitHub.                                                                                                                        | Open, owner: is the failed-run mail from GitHub enough, or add a mail through a transactional mail API (one more secret, readable by branch workflows too)? Proposal: GitHub mail plus the promote preflight check of the drift workflow (section 6.2).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Q13 | Break-glass rollback by the backend owner (section 6.2, owner step 15).                                                                                    | Open, owner: agree it with the backend owner before the cut-over; otherwise recovery waits for the owner.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Q14 | Cloudflare `author_email` as a signal that GitHub cannot forge (owner step 5).                                                                             | Open, owner: verify whether account-owned CI tokens and the owner's user token show different authors on versions and deployments; if yes, PR 4 uses it in the promote tool and the drift check.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Q15 | Dependabot PR previews (section 5.1).                                                                                                                      | Open, PR 2: verify whether a `workflow_run` chained from a Dependabot run gets no secrets; if so, Dependabot PRs get previews only by maintainer dispatch and `e2e-sw` refuses them at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
