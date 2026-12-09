@@ -224,6 +224,11 @@ const buildOverlay = (): OutboxOverlay => {
     };
     const statusByOpId = new Map<string, OutboxItemStatus>();
     const blockedEntryIds = failedEntryIds();
+    // #1274 R2 L1: the other failed ops of an expense deleted by someone else cannot be retried
+    // (the store refuses them); only the deleted edit's own Discard or "Add as new" is offered.
+    const deletedEntryIds = new Set(
+        failedOps.filter(({ op, reason }) => isDeletedEdit(op, reason)).map(({ op }) => op.entryId),
+    );
     const pending = pendingOps.map((op): PendingOutboxItem => {
         const remote = outboxOpStatus(op.opId);
         const status: OutboxItemStatus =
@@ -254,7 +259,8 @@ const buildOverlay = (): OutboxOverlay => {
             reason !== 'unreadable' &&
             reason !== 'conflict' &&
             op.owner === owner &&
-            asLedgerOp(op) !== null,
+            asLedgerOp(op) !== null &&
+            (isDeletedEdit(op, reason) || !deletedEntryIds.has(op.entryId)),
     }));
     const pendingUpdatesByEntryId = new Map<string, number>();
     const unreadableCount = unreadableOutboxCount();
@@ -343,7 +349,7 @@ const entryOpsFallback = (opId: string): EntryOpsFallback | undefined => {
  * #1274 S3: the Discard of a failed edit whose expense was deleted by someone else takes the other
  * edits of the expense with it, all or nothing (one being sent refuses the Discard): the next one
  * would fail as deleted too and offer "Add as new" with the discarded changes. A queued delete of
- * the expense stays and ends as a 404 no-op (#1274 S1).
+ * the expense stays and ends as a no-op (204, or a 404) (#1274 S1).
  */
 const discardDeletedEdit = (opId: string): Promise<DiscardResult> =>
     discardOutboxOpsOfEntry(opId, entryOpsFallback(opId), {
@@ -356,8 +362,9 @@ const discardDeletedEdit = (opId: string): Promise<DiscardResult> =>
  * the store under the write lock (`discardOutboxEntry`); an edit or a delete alone. Resolves
  * whether the item was cancelled: false when it is being sent, already sent or gone (nothing of
  * a create's entry is cancelled then). A failed edit of an expense deleted by someone else goes
- * with the other edits of its entry (`discardDeletedEdit`, #1274 S3). A cancelled create leaves no entry in `ledger.entry(id)`;
- * a cancelled edit's entry is read again (its optimistic patch is gone, R1 N4).
+ * with the other edits of its entry (`discardDeletedEdit`, #1274 S3): done also when another tab
+ * already removed it and nothing was refused (#1274 R2 L2). A cancelled create leaves no entry in
+ * `ledger.entry(id)`; a cancelled edit's entry is read again (its optimistic patch is gone, R1 N4).
  */
 export const discardOutboxItem = (client: QueryClient, item: OutboxItemBase): Promise<boolean> =>
     (item.kind === 'createExpense'
@@ -365,16 +372,20 @@ export const discardOutboxItem = (client: QueryClient, item: OutboxItemBase): Pr
         : isEntryDiscardItem(item)
           ? discardDeletedEdit(item.opId)
           : discardOutboxOps([item.opId])
-    ).then(({ discarded }) => {
+    ).then(({ discarded, refused }) => {
         const isDiscarded = discarded.includes(item.opId);
         const queryKey = ledgerKeys.entry(item.entryId);
+        const isDone = isEntryDiscardItem(item)
+            ? refused.length === 0 &&
+              (isDiscarded || !failedOutboxOps().some(({ op }) => op.opId === item.opId))
+            : isDiscarded;
 
         if (isDiscarded && item.kind === 'createExpense') {
             client.removeQueries({ queryKey, exact: true });
-        } else if (isDiscarded) {
+        } else if (isDone) {
             void client.invalidateQueries({ queryKey, exact: true });
         }
-        return isDiscarded;
+        return isDone;
     });
 
 /** "Retry" of a failed op (§2.5): resolves whether it was requested. */
@@ -415,7 +426,7 @@ const mergedEntryPatch = (op: UpdateExpenseOp): ExpensePatchWire =>
  * its queued patch and those of the later edits of the expense applied (`mergedEntryPatch`). Null
  * when the op is gone, not recreatable or not readable, or there is no copy of the expense; and
  * when the user deleted the expense after the edit (#1274 S1: a later delete of the entry is
- * queued or failed): only Discard then, and the delete ends as a 404 no-op.
+ * queued or failed): only Discard then, and the delete ends as a no-op (204, or a 404).
  */
 export const recreatedOutboxExpense = (
     client: QueryClient,
@@ -460,15 +471,21 @@ export const discardRecreatedOutboxOp = (client: QueryClient, opId: string): Pro
     }
     const failed = failedOutboxOps().find(({ op }) => op.opId === opId);
 
-    return discardOutboxOpsOfEntry(opId, entryOpsFallback(opId)).then(({ discarded, refused }) => {
-        const isDiscarded = discarded.includes(opId);
+    // A queued delete of the expense stays, as on Discard (#1274 R2: one rule for deletes).
+    return discardOutboxOpsOfEntry(opId, entryOpsFallback(opId), { keepDeletes: true }).then(
+        ({ discarded, refused }) => {
+            const isDiscarded = discarded.includes(opId);
 
-        if (isDiscarded && failed) {
-            client.removeQueries({ queryKey: ledgerKeys.entry(failed.op.entryId), exact: true });
-        }
-        return (
-            refused.length === 0 &&
-            (isDiscarded || !failedOutboxOps().some(({ op }) => op.opId === opId))
-        );
-    });
+            if (isDiscarded && failed) {
+                client.removeQueries({
+                    queryKey: ledgerKeys.entry(failed.op.entryId),
+                    exact: true,
+                });
+            }
+            return (
+                refused.length === 0 &&
+                (isDiscarded || !failedOutboxOps().some(({ op }) => op.opId === opId))
+            );
+        },
+    );
 };

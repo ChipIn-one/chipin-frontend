@@ -889,7 +889,7 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
 
         expect(isRecreatableOutboxItem(failed)).toBe(true);
         expect(recreatedOutboxExpense(client, failed)).toBeNull();
-        // The confirmation names the later edit, not the delete (it still goes out: a 404 no-op).
+        // The confirmation names the later edit, not the delete (it still goes out: a no-op, 204 or 404).
         expect(failed.relatedOpIds).toEqual(['op-e']);
 
         await expect(act(() => discardOutboxItem(client, failed))).resolves.toBe(true);
@@ -939,7 +939,7 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         expect(opIds()).toEqual(['op-e']);
     });
 
-    test('NET-009 (#1274 L1): "Send anyway" of a later edit of the deleted expense is refused', async () => {
+    test('NET-009 (#1274 L1): "Send anyway" of a later edit of the deleted expense is not offered and refused', async () => {
         const sent: string[] = [];
 
         server.use(
@@ -957,10 +957,13 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
                 },
             ],
         });
-        const { result } = await failedItem(2);
+        const { failed, result } = await failedItem(2);
         const stale = result.current.failed.find(({ opId }) => opId === 'op-s');
 
-        expect(stale).toMatchObject({ reason: 'stale', canRetry: true });
+        // R2 L1: the row offers no Retry for it; the deleted edit keeps its own (for "Add as new").
+        expect(stale).toMatchObject({ reason: 'stale', canRetry: false });
+        expect(failed.canRetry).toBe(true);
+        expect(isRecreatableOutboxItem(failed)).toBe(true);
         if (!stale) {
             throw new Error('Expected the stale op');
         }
@@ -988,6 +991,46 @@ describe('NET-009 (#1274) "Add as new" hardening', () => {
         await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
         expect(failedOutboxOps()).toEqual([]);
         expect(opIds()).toEqual(['op-other']);
+    });
+
+    test('NET-009 (#1274 R2 L2): Discard of the deleted edit already gone (another tab): the later edits leave, the Discard is done', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({
+            pending: [
+                laterEdit('op-e', 3, 'entry-d', { category: 'food' }),
+                laterEdit('op-other', 4, 'entry-x', { description: 'Other' }),
+            ],
+        });
+        const { failed } = await failedItem();
+        const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+        // Another tab removed the failed edit; this tab has not read it yet.
+        await set(outboxFailedKey('user-1'), persistCodec.stringify([]));
+
+        await expect(act(() => discardOutboxItem(client, failed))).resolves.toBe(true);
+        expect(failedOutboxOps()).toEqual([]);
+        expect(opIds()).toEqual(['op-other']);
+        expect(invalidate).toHaveBeenCalledWith({
+            queryKey: ledgerKeys.entry('entry-d'),
+            exact: true,
+        });
+    });
+
+    test('NET-009 (#1274 R2): "Add as new" saved keeps a queued delete of the expense, as Discard does', async () => {
+        onlineManager.setOnline(false);
+        cacheEntry();
+        await storeOutbox({
+            pending: [
+                laterEdit('op-e', 3, 'entry-d', { category: 'food' }),
+                laterDelete('op-del', 4, 'entry-d'),
+            ],
+        });
+        await failedItem();
+
+        await expect(act(() => discardRecreatedOutboxOp(client, 'op-d'))).resolves.toBe(true);
+        expect(failedOutboxOps()).toEqual([]);
+        expect(opIds()).toEqual(['op-del']);
     });
 
     test('NET-009 (#1274 F2): a split changed by the failed edit and a currency-only later edit merge into the new expense', async () => {

@@ -1247,7 +1247,7 @@ export interface EntryOpsFallback {
 }
 
 export interface EntryOpsDiscardOptions {
-    /** #1274 S1/S3: a queued delete of the expense is kept (it ends as a 404 no-op). */
+    /** #1274 S1/S3: a queued delete of the expense is kept (it ends as a no-op (204, or a 404)). */
     readonly keepDeletes?: boolean;
     /** #1274 S3: an op of the group being sent refuses the whole group, nothing is discarded. */
     readonly isAllOrNothing?: boolean;

@@ -653,6 +653,41 @@ describe('NET-009 (#1140) a failed edit whose expense was deleted remotely', () 
         });
     });
 
+    test('NET-009 (#1274 R2 L1): the other failed edits of the deleted expense offer no Retry or Send anyway, only Discard', async () => {
+        cacheEntry('entry-7');
+        ledger.recreated.mockReturnValue(prefill);
+        // As the overlay builds them: the deleted edit keeps `canRetry`, its siblings lose it.
+        const staleSibling: FailedOutboxItem = {
+            ...deletedEdit,
+            opId: 'op-8',
+            description: 'Stale edit',
+            reason: 'stale',
+            canRetry: false,
+        };
+        const rejectedSibling: FailedOutboxItem = {
+            ...deletedEdit,
+            opId: 'op-9',
+            description: 'Rejected edit',
+            reason: 'rejected',
+            canRetry: false,
+        };
+
+        ledger.overlay = overlayOf({
+            failed: [deletedEdit, staleSibling, rejectedSibling],
+            count: 3,
+        });
+        renderControls();
+        const sheet = await openSheet();
+
+        expect(within(sheet).queryByRole('button', { name: /^Send anyway/ })).toBeNull();
+        expect(within(sheet).queryByRole('button', { name: /^Retry/ })).toBeNull();
+        expect(
+            within(sheet).getByRole('button', { name: 'Add as new: Dinner at Taberna' }),
+        ).toBeTruthy();
+        expect(within(sheet).getByRole('button', { name: 'Discard: Stale edit' })).toBeTruthy();
+        expect(within(sheet).getByRole('button', { name: 'Discard: Rejected edit' })).toBeTruthy();
+    });
+
     test('NET-009 (#1274 F6): the friends load later: the caption gives way to "Add as new"', async () => {
         people.friendIds = undefined;
         ledger.recreated.mockReturnValue(prefill);
