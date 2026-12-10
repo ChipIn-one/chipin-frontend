@@ -1,13 +1,17 @@
 // #1235: from `lg` Settings is a desktop form of section cards in the content pane and the
 // profile, Premium and sign out in the supporting pane; below `lg` the page does not change.
 import { Theme } from '@radix-ui/themes';
-import { render, screen, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { currencyRatesKeys, EMPTY_CURRENCY_RATES } from 'entities/currency-rates';
 import type { SelfUser } from 'entities/users';
+import { toast } from 'helpers/toast';
+import { useAuthStore } from 'store/authStore';
 import { usePwaStore } from 'store/pwaStore';
 import { signInWithSelf } from 'test/selfUser';
 
@@ -32,6 +36,12 @@ const layout = vi.hoisted(() => {
     });
     return state;
 });
+
+const signOut = vi.hoisted(() => ({ requestSignOut: vi.fn() }));
+
+vi.mock('components/sign-out-confirm', () => ({
+    useSignOutConfirm: () => ({ requestSignOut: signOut.requestSignOut, dialog: null }),
+}));
 
 vi.mock('constants/version', () => ({ APP_VERSION: '1.42.0' }));
 
@@ -91,6 +101,9 @@ beforeEach(() => {
 
 afterEach(() => {
     usePwaStore.setState({ isSwUpdateAvailable: false });
+    onlineManager.setOnline(true);
+    vi.restoreAllMocks();
+    signOut.requestSignOut.mockClear();
 });
 
 test('USR-105 shows the settings cards in the content pane and the profile in the pane', () => {
@@ -233,4 +246,55 @@ test('USR-108 the Profile card has the photo, the name field and gender with its
 
     expect(hint?.children).toHaveLength(2);
     expect(hint?.textContent).toContain('Only for grammar');
+});
+
+test('USR-105 offline: the settings and the profile are disabled; Sign out still works', async () => {
+    const user = userEvent.setup();
+    const logoutOtherDevices = vi.fn(() => Promise.resolve());
+    const success = vi.spyOn(toast, 'success').mockImplementation(() => '');
+
+    signIn(createUser({}));
+    useAuthStore.setState({ logoutOtherDevices });
+    onlineManager.setOnline(false);
+    renderInRouter(<SettingsPage />);
+
+    const pane = screen.getByRole('complementary', { name: 'Profile, Premium and sign out' });
+
+    // The profile card: its field and its gender radios are disabled (the online-only fieldset).
+    expect(
+        within(pane)
+            .getByRole('textbox', { name: /Display name/ })
+            .matches(':disabled'),
+    ).toBe(true);
+    const radios = within(pane).getAllByRole('radio');
+
+    expect(radios.length).toBeGreaterThan(0);
+    for (const radio of radios) {
+        expect(radio.matches(':disabled')).toBe(true);
+    }
+    // A Radix select ignores the fieldset: each select is disabled itself and cannot open.
+    for (const name of ['Interface language', 'Default currency', 'Default category']) {
+        expect(screen.getByRole('combobox', { name }).hasAttribute('disabled')).toBe(true);
+    }
+
+    const otherDevices = within(pane).getByRole('button', { name: /Sign out on other devices/ });
+    const hint = document.getElementById(otherDevices.getAttribute('aria-describedby') ?? '');
+
+    expect(otherDevices.hasAttribute('disabled')).toBe(true);
+    expect(hint?.textContent).toBe('An internet connection is required');
+    await user.click(otherDevices);
+    expect(logoutOtherDevices).not.toHaveBeenCalled();
+
+    await user.click(within(pane).getByRole('button', { name: 'Sign out' }));
+    expect(signOut.requestSignOut).toHaveBeenCalledOnce();
+
+    // Back online: Sign out on other devices runs once and confirms.
+    act(() => {
+        onlineManager.setOnline(true);
+    });
+    await user.click(within(pane).getByRole('button', { name: /Sign out on other devices/ }));
+    await waitFor(() => {
+        expect(success).toHaveBeenCalledOnce();
+    });
+    expect(logoutOtherDevices).toHaveBeenCalledOnce();
 });

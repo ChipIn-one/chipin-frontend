@@ -32,6 +32,7 @@ import { cx } from 'helpers/cx';
 import { matchLocale, SUPPORTED_LOCALES } from 'helpers/locale';
 import { SITE_PATHS } from 'helpers/sitePaths';
 import { detectDeviceTimezone, formatUtcOffset } from 'helpers/time';
+import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useCanAccessSolo, useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 import { usePwaStore } from 'store/pwaStore';
@@ -192,6 +193,8 @@ const RegionalCard = ({ isLoading }: Props) => {
     const isUserTime24H = useUserSetting(isTime24H);
     const language = useUserSetting(userLanguage);
     const { updateSelf } = useUpdateSelf();
+    // §2.9: a Radix select ignores the card's disabled fieldset, so offline it is disabled here.
+    const isBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.userSettings);
     const languageItems = SUPPORTED_LOCALES.map(locale => ({
         value: locale,
         label: <span lang={locale}>{t(`language.options.${locale}`)}</span>,
@@ -218,17 +221,13 @@ const RegionalCard = ({ isLoading }: Props) => {
                 hint={t('desktop.languageHint')}
                 items={languageItems}
                 value={matchLocale(language) ?? 'en'}
-                isDisabled={isLoading}
+                isDisabled={isLoading || isBlocked}
                 onChange={onLanguageChange}
             />
             <ControlRow label={t('regional.autoTimezone')} hint={[t('regional.autoTimezoneHint')]}>
-                {({ labelId, hintId }) => (
-                    <span
-                        className={styles.readOnly}
-                        role="group"
-                        aria-labelledby={labelId}
-                        aria-describedby={hintId}
-                    >
+                {/* A read-only value, not a control: its label and hint are the text beside it. */}
+                {() => (
+                    <span className={styles.readOnly}>
                         {t('regional.timezoneValue', {
                             offset: formatUtcOffset(new Date().getTimezoneOffset()),
                             zone: detectDeviceTimezone(),
@@ -264,6 +263,8 @@ const ExpenseCard = ({ isLoading }: Props) => {
     const skipCategory = useUserSetting(userSkipCategory);
     const simplifyDebts = useUserSetting(userSimplifyDebts);
     const { updateSelf } = useUpdateSelf();
+    // §2.9: a Radix select ignores the card's disabled fieldset, so offline it is disabled here.
+    const isBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.userSettings);
     const { data: currencyRates = EMPTY_CURRENCY_RATES } = useCurrencyRatesQuery();
 
     const currencyItems = useMemo(() => {
@@ -290,7 +291,7 @@ const ExpenseCard = ({ isLoading }: Props) => {
                 hint={t('desktop.currencyHint')}
                 items={currencyItems}
                 value={defaultCurrency}
-                isDisabled={isLoading}
+                isDisabled={isLoading || isBlocked}
                 onChange={value => void updateSelf({ settings: { defaultCurrency: value } })}
             />
             <SelectRow
@@ -299,14 +300,14 @@ const ExpenseCard = ({ isLoading }: Props) => {
                 hint={skipCategory ? t('desktop.categorySkippedHint') : t('desktop.categoryHint')}
                 items={categoryItems}
                 value={skipCategory ? DEFAULT_EXPENSE_CATEGORY : defaultCategory}
-                isDisabled={isLoading || skipCategory}
+                isDisabled={isLoading || isBlocked || skipCategory}
                 onChange={value => void updateSelf({ settings: { defaultCategory: value } })}
             />
             <SwitchRow
                 label={t('expense.skipCategoryTitle')}
                 hint={[t('desktop.skipCategoryHint.line1'), t('desktop.skipCategoryHint.line2')]}
                 checked={skipCategory}
-                isDisabled={isLoading}
+                isDisabled={isLoading || isBlocked}
                 onCheckedChange={isEnabled =>
                     void updateSelf({ settings: { skipCategory: isEnabled } })
                 }
@@ -319,7 +320,7 @@ const ExpenseCard = ({ isLoading }: Props) => {
                     t('desktop.simplifyDebtsHint.line3'),
                 ]}
                 checked={simplifyDebts}
-                isDisabled={isLoading}
+                isDisabled={isLoading || isBlocked}
                 onCheckedChange={isEnabled =>
                     void updateSelf({ settings: { simplifyDebts: isEnabled } })
                 }

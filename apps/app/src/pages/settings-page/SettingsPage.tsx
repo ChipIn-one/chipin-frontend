@@ -42,7 +42,8 @@ const SettingsPage = () => {
 
     if (isDesktop) {
         // #1235 from `lg`: the settings form in the content pane; the profile, Premium and sign
-        // out in the supporting pane.
+        // out in the supporting pane. The two layouts are different trees: crossing `lg` while
+        // editing Display name drops the unsaved draft (accepted in review).
         return (
             <Container size="4" pb="6">
                 <SupportingPaneLayout
