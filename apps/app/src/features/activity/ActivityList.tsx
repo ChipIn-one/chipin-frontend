@@ -10,7 +10,7 @@ import { useSelfActivityLog } from 'hooks/useSelfActivity';
 
 import { Button } from 'basics/buttons';
 import { EmptyStatePreset } from 'components/empty-state-preset';
-import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
+import { EmptyFeedNextStep } from 'components/EmptyFeedNextStep';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import type { ActivityFilter } from './ActivityHeader';
@@ -39,7 +39,6 @@ const ActivityList = ({ activeFilter, onShowAll, isDayCards = false }: Props) =>
         loadMore,
         reload,
     } = useSelfActivityLog();
-    const addExpenseAction = useEmptyStateAddExpenseAction();
 
     const filteredEvents = useMemo(() => {
         if (activeFilter === 'expenses') {
@@ -93,11 +92,11 @@ const ActivityList = ({ activeFilter, onShowAll, isDayCards = false }: Props) =>
         return <EmptyStatePreset name="offline" />;
     }
 
-    // A type filter that leaves nothing offers Show all (EXP-066); the unfiltered feed, Add Expense
-    // (EXP-065).
+    // A type filter that leaves nothing offers Show all (EXP-066); the unfiltered feed, the next
+    // step by account state, with the texts of the Home card (EXP-065, DSH-032).
     const emptyState =
         activeFilter === 'all' ? (
-            <EmptyStatePreset name="noActivity" size="hero" action={addExpenseAction} />
+            <EmptyFeedNextStep surface="activity" />
         ) : (
             <EmptyStatePreset
                 name="noFilteredActivity"
