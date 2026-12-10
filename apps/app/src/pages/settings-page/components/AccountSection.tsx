@@ -18,9 +18,10 @@ import { SegmentedControl } from 'basics/SegmentedControl';
 import { UserAvatarModal } from 'components/modals/user-avatar-modal';
 import { OnlineOnly } from 'components/online-only';
 
+import { SEX_OPTIONS, useProfileSettings } from '../hooks/useProfileSettings';
+
 import { DisplayNameField } from './DisplayNameField';
 import { PremiumRow } from './PremiumRow';
-import { SEX_OPTIONS, useProfileSettings } from './useProfileSettings';
 
 import styles from './AccountSection.module.css';
 

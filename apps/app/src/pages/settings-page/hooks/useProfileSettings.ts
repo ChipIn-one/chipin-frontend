@@ -5,7 +5,7 @@ import { toast } from 'helpers/toast';
 import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { useUpdateSelf } from 'hooks/useUserMutations';
 
-const SEX_OPTIONS = ['male', 'female'] as const;
+export const SEX_OPTIONS = ['male', 'female'] as const;
 /** One failure toast for the gender setting: a newer choice dismisses it (#470 R1). */
 const SEX_SAVE_TOAST_ID = 'settings-sex-save';
 
@@ -17,7 +17,7 @@ const isSex = (value: string): value is Sex => value === 'male' || value === 'fe
  * The Profile settings of the phone section and the desktop Profile card (#470, #1235): the
  * display name commit and the gender choice with its failure toast (USR-096).
  */
-const useProfileSettings = () => {
+export const useProfileSettings = () => {
     const user = useSelfUser();
     const sex = useUserSetting(userSex);
     const { updateSelf } = useUpdateSelf();
@@ -60,5 +60,3 @@ const useProfileSettings = () => {
 
     return { user, sex, onDisplayNameCommit, onSexChange };
 };
-
-export { SEX_OPTIONS, useProfileSettings };
