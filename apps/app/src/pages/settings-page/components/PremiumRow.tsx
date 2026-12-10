@@ -18,15 +18,22 @@ import {
 
 import styles from './PremiumRow.module.css';
 
+interface PremiumDetail {
+    /** The end of the premium term, Unix seconds. */
+    subscriptionUntil: number;
+    locale: string;
+    /** "#128 of 500" when the promo stored the place on this device; otherwise null. */
+    number: string | null;
+}
+
 /**
- * KB USR-039: Settings › Account › Premium while Premium is active (hidden from the expiry date).
- * The row opens a read-only detail: status, the end date, and the user's place in the promo when
- * the promo stored it on this device. From the cached self user, so offline too.
+ * KB USR-039: the Premium status while it is active (null from the expiry date): the end date and
+ * the user's place in the promo when the promo stored it on this device. From the cached self user,
+ * so offline too. The phone row and the desktop Premium card (#1235) both read it.
  */
-const PremiumRow = () => {
+const usePremiumDetail = (): PremiumDetail | null => {
     const { t, i18n } = useTranslation(['settings', 'landing']);
     const user = useSelfUser();
-    const [isOpen, setIsOpen] = useState(false);
     const subscriptionUntil = user?.subscriptionUntil ?? null;
 
     if (user === null || subscriptionUntil === null || !isPremiumActive(subscriptionUntil)) {
@@ -42,6 +49,25 @@ const PremiumRow = () => {
                   total: formatPromoCount(locale, record.limit),
               })
             : null;
+
+    return { subscriptionUntil, locale, number };
+};
+
+/**
+ * KB USR-039: Settings › Account › Premium while Premium is active (hidden from the expiry date).
+ * The row opens a read-only detail: status, the end date, and the user's place in the promo when
+ * the promo stored it on this device.
+ */
+const PremiumRow = () => {
+    const { t } = useTranslation(['settings', 'landing']);
+    const [isOpen, setIsOpen] = useState(false);
+    const detail = usePremiumDetail();
+
+    if (detail === null) {
+        return null;
+    }
+
+    const { subscriptionUntil, locale, number } = detail;
 
     return (
         <>
@@ -104,4 +130,4 @@ const PremiumRow = () => {
     );
 };
 
-export { PremiumRow };
+export { PremiumRow, usePremiumDetail };

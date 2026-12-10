@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Card, Flex, Text } from '@radix-ui/themes';
+import { Avatar, Flex, Text } from '@radix-ui/themes';
 import * as Sentry from '@sentry/react';
 import { CircleHelpIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import { useUserSetting } from 'hooks/useSelfUser';
 
 import { RelativeTime } from 'basics';
 
+import { EventFrame } from './activity-event/EventFrame';
 import { EventIcon } from './activity-event/EventIcon';
 
 const KNOWN_ACTIONS: ReadonlySet<string> = new Set(Object.values(ACTIVITY_ACTIONS));
@@ -49,7 +50,7 @@ const EventUnknown = ({ event }: EventUnknownProps) => {
     }, [domain, action]);
 
     return (
-        <Card size="1" mb="2">
+        <EventFrame>
             <Flex justify="between" align="center" gap="3">
                 <Flex gap="4" align="center">
                     <EventIcon event={event}>
@@ -71,7 +72,7 @@ const EventUnknown = ({ event }: EventUnknownProps) => {
 
                 <RelativeTime createdAt={event.createdAt} isTime24H={isTime24H} />
             </Flex>
-        </Card>
+        </EventFrame>
     );
 };
 

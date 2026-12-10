@@ -325,6 +325,8 @@ const DashboardPage = () => {
                 }
                 isShowSummary
                 isNavigable
+                // DSH-030: from `lg` one card per day, under the "Recent activity" heading.
+                isDayCards={isDesktop}
             >
                 <>
                     {isNextPageLoading && (

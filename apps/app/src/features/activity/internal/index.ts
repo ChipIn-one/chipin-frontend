@@ -1,5 +1,5 @@
-import type { ActivityRow } from './rows';
-import { eventRows, previewRows } from './rows';
+import type { ActivityDay, ActivityRow } from './rows';
+import { eventRows, groupRowsByDay, previewRows } from './rows';
 import * as selectors from './selectors';
 
-export { type ActivityRow, eventRows, previewRows, selectors };
+export { type ActivityDay, type ActivityRow, eventRows, groupRowsByDay, previewRows, selectors };

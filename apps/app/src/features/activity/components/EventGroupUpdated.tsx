@@ -6,8 +6,11 @@ import { Link } from 'react-router-dom';
 
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { GroupActivityEvent } from 'entities/activity';
+import { cx } from 'helpers/cx';
 
+import { useIsActivityDayRow } from './activity-event/ActivityFeedContext';
 import type { ActivityRowLinkProps } from './activity-event/ActivitySelectionContext';
+import { EventFrame, eventRowClassNames } from './activity-event/EventFrame';
 import { EventActorInlineAvatar, EventIcon } from './activity-event/EventIcon';
 
 import styles from './EventGroupUpdated.module.css';
@@ -42,6 +45,7 @@ const EventGroupUpdated = ({ event, to, linkProps }: Props) => {
     const actor = event.actorSnapshot.displayName;
     const middleText = t('event.groupUpdatedMiddleText');
     const { groupName } = event.metadata;
+    const isDayRow = useIsActivityDayRow();
 
     const body = (
         <Flex align="center" gap="4">
@@ -79,21 +83,28 @@ const EventGroupUpdated = ({ event, to, linkProps }: Props) => {
         </Flex>
     );
 
-    return to ? (
-        <Card size="1" mb="2" asChild>
-            <Link
-                {...linkProps}
-                className={styles.link}
-                to={to}
-                state={GROUP_UPDATED_LINK_STATE}
-                aria-label={`${actor} ${middleText} ${groupName}`}
-            >
-                {body}
-            </Link>
-        </Card>
-    ) : (
-        <Card size="1" mb="2">
+    if (!to) {
+        return <EventFrame>{body}</EventFrame>;
+    }
+
+    const link = (
+        <Link
+            {...linkProps}
+            className={isDayRow ? cx(eventRowClassNames.row, eventRowClassNames.link) : styles.link}
+            to={to}
+            state={GROUP_UPDATED_LINK_STATE}
+            aria-label={`${actor} ${middleText} ${groupName}`}
+        >
             {body}
+        </Link>
+    );
+
+    // From `lg` a row of the day card (DSH-030); below it its own card.
+    return isDayRow ? (
+        link
+    ) : (
+        <Card size="1" mb="2" asChild>
+            {link}
         </Card>
     );
 };

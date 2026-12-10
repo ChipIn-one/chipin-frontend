@@ -10,10 +10,12 @@ import {
     closeFirstExpenseDone,
     exactBalance,
     expectSettledUp,
+    languageControl,
     openGroupTab,
     openGroupWithGroupsList,
     selectGroupTab,
     settledStatus,
+    signOutControl,
     uniqueSuffix,
     visibleAddExpenseOpener,
 } from '../support/ui';
@@ -144,8 +146,9 @@ test.describe('SMOKE-SHORT', () => {
         await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
         // #1008: the language picker row is named by its label and the language; it opens the
-        // Combobox sheet (#1014), whose rows are listbox options.
-        await page.getByRole('button', { name: 'Interface language English', exact: true }).click();
+        // Combobox sheet (#1014), whose rows are listbox options. From `lg` it is the desktop
+        // form's select (#1235), whose listbox has the same options.
+        await languageControl(page, 'Interface language', 'English').click();
         await clickAndSaveSettings(page, () =>
             page.getByRole('option', { name: 'Russian', exact: true }).click(),
         );
@@ -153,9 +156,7 @@ test.describe('SMOKE-SHORT', () => {
         // that title may still be in either language, so wait for no dialog at all, then assert
         // the settings row by its role.
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(
-            page.getByRole('button', { name: 'Язык интерфейса Русский', exact: true }),
-        ).toBeVisible();
+        await expect(languageControl(page, 'Язык интерфейса', 'Русский')).toBeVisible();
         await expect
             .poll(
                 async () => {
@@ -228,8 +229,9 @@ test.describe('SMOKE-SHORT', () => {
         const page = await signIn(user);
 
         await page.goto('/settings');
-        // #1008: the sign-out row is named by its title and its description.
-        await page.getByRole('button', { name: /^Sign out on this device/ }).click();
+        // #1008: the sign-out row is named by its title and its description; from `lg` it is the
+        // pane's Sign out button (#1235).
+        await signOutControl(page).click();
         await expect(page).not.toHaveURL(/\/settings/, { timeout: 10_000 });
 
         await page.goto('/settings');
