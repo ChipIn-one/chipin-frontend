@@ -225,3 +225,24 @@ test('DSH-033 the full navigation shows no tooltips', async () => {
 
     expect(tooltipText()).toBeNull();
 });
+
+test('DSH-033 after a keyboard collapse the focused button shows "Expand sidebar" at once', async () => {
+    const user = userEvent.setup();
+    renderCollapsible();
+
+    await user.tab();
+    await user.tab();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(COLLAPSE);
+    expect(tooltipText()).toBeNull();
+
+    await user.keyboard('{Enter}');
+
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(EXPAND);
+    expect(tooltipText()).toBe(EXPAND);
+
+    // Expanding hides it; collapsing again with the keyboard shows it again.
+    await user.keyboard('{Enter}');
+    expect(tooltipText()).toBeNull();
+    await user.keyboard('{Enter}');
+    expect(tooltipText()).toBe(EXPAND);
+});

@@ -177,14 +177,12 @@
  * The rail (#419, KB DSH-033): 68 wide (the 44 touch target plus the same 12 padding each side),
  * the same card, sticky place and own scroll. The logo mark in a 44 square, the expand button
  * under it, the sections and the profile as 44 squares; labels stay as visually hidden text.
+ * The squares sit at the start (the 12 padding), which is the centre of the 68 rail: while the
+ * width still animates they do not jump to the middle of the wider panel.
  */
-.rail {
-    align-items: center;
-}
-
 .rail .header {
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--cp-space-1);
     padding-bottom: var(--cp-space-4);
 }
@@ -225,5 +223,5 @@
 
 .rail .footer {
     align-self: stretch;
-    align-items: center;
+    align-items: flex-start;
 }
