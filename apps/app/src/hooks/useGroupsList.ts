@@ -2,10 +2,17 @@
 // query sends a request only while signed in (online, or `offline-cached` reading the cache) and on
 // the user's persisted client: the anonymous client of a first sign-in, before the user's client
 // exists, never requests it. Signed out or on another client nothing is read.
+import { useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import type { Group } from 'entities/groups';
-import { useGroupsListQuery } from 'entities/groups';
+import {
+    flattenGroupsList,
+    type GroupsListData,
+    groupsListQueryOptions,
+    useGroupsListQuery,
+} from 'entities/groups';
+import { isNetworkUsable } from 'shared/offline/network';
 import { isUserCacheClient } from 'shared/offline/userCaches';
 import { AUTH_STATUS } from 'store/authConstants';
 import { selectCanReadUserCache } from 'store/authSelectors';
@@ -26,11 +33,6 @@ export interface GroupsListResult {
     hasRefreshError: boolean;
     /** Reloads the groups; does nothing while the query is disabled (signed out, another client). */
     refetch: () => Promise<unknown>;
-    /**
-     * Reloads the groups and gives the loaded list; undefined while the query is disabled or when
-     * the reload failed (a cached list is never given as fresh).
-     */
-    readFreshGroups: () => Promise<Group[] | undefined>;
 }
 
 const skipRefetch = (): Promise<undefined> => Promise.resolve(undefined);
@@ -59,11 +61,59 @@ export const useGroupsList = (): GroupsListResult => {
         hasMore: groups !== undefined && query.hasNextPage,
         hasRefreshError: groups !== undefined && query.isError,
         refetch: isEnabled ? query.refetch : skipRefetch,
-        readFreshGroups: isEnabled
-            ? () => query.refetch().then(result => (result.isError ? undefined : result.data))
-            : skipRefetch,
     };
 };
 
 /** The groups, or an empty list (the same array each render) before they are loaded. */
 export const useGroups = (): Group[] => useGroupsList().groups ?? NO_GROUPS;
+
+export interface GroupsListReader {
+    /** The ids of the groups the cache holds now; undefined while no list is loaded. */
+    cachedGroupIds: () => ReadonlySet<string> | undefined;
+    /**
+     * Reads the groups again (every loaded page) and gives them. Undefined when it cannot or did not
+     * read them: signed out, another client, the network not usable, or the read failed. It never
+     * gives the cache as fresh and never waits for the network (no retry, never paused).
+     */
+    readFreshGroups: () => Promise<Group[] | undefined>;
+}
+
+/**
+ * The groups list read on demand, without subscribing to it (a form that only checks the list
+ * once does not re-render with it): New group's check for a create whose answer was lost (#1292).
+ */
+export const useGroupsListReader = (): GroupsListReader => {
+    const client = useQueryClient();
+    const isSignedIn = useAuthStore(state => state.status === AUTH_STATUS.AUTHENTICATED);
+    const isEnabled = isSignedIn && isUserCacheClient(client);
+
+    return useMemo(() => {
+        const options = groupsListQueryOptions();
+
+        return {
+            cachedGroupIds: () => {
+                const data = client.getQueryData<GroupsListData>(options.queryKey);
+
+                return data ? new Set(flattenGroupsList(data).map(group => group.id)) : undefined;
+            },
+            readFreshGroups: () => {
+                if (!isEnabled || !isNetworkUsable()) {
+                    return Promise.resolve(undefined);
+                }
+                // A list read in flight (maybe paused offline) is not joined: it is cancelled
+                // and read anew, once, whatever the network mode.
+                return client
+                    .cancelQueries({ queryKey: options.queryKey, exact: true })
+                    .then(() =>
+                        client.fetchInfiniteQuery({
+                            ...options,
+                            staleTime: 0,
+                            retry: false,
+                            networkMode: 'always',
+                        }),
+                    )
+                    .then(flattenGroupsList, () => undefined);
+            },
+        };
+    }, [client, isEnabled]);
+};

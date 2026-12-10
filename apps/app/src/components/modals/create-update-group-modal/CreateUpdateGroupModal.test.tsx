@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import type { Group } from 'api/chipin.types';
+import { groupsListQueryOptions } from 'entities/groups';
 import { usersKeys } from 'entities/users';
 import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
@@ -30,7 +31,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('helpers/toast', () => ({
-    toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() },
+    toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
 }));
 
 vi.mock('i18next', () => ({
@@ -1500,11 +1501,13 @@ test('GRP-025 Edit group shows the type note under the chips; New group does not
 });
 
 describe('GRP-007 Add friends in New group', () => {
+    let lastModal: ReturnType<typeof renderModal> | undefined;
+
     const openWithFriends = async () => {
         knownFriends = [wireFriend('sam', 'Sam'), wireFriend('riley', 'Riley')];
         const user = userEvent.setup();
 
-        renderModal('create');
+        lastModal = renderModal('create');
         await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
         await screen.findByRole('group', { name: 'friendPicker.frequent' });
         return user;
@@ -1625,44 +1628,73 @@ describe('GRP-007 Add friends in New group', () => {
     });
 
     // The first create gets no answer (a network error); the next ones answer with `next` (Sam
-    // in the group). `GET /groups` answers with `listed` and counts its reads.
-    const serveUnanswered = (
-        listed: readonly Group[] = [],
-        next: () => Promise<Response> | Response = () =>
+    // in the group). `GET /groups` lists `before` until a create was sent, then `after` (or
+    // answers with `listAfter`); `log` records the reads and the creates in order.
+    const serveUnanswered = ({
+        before = [],
+        after = [],
+        listAfter,
+        next = () =>
             HttpResponse.json({
                 ...group,
                 members: [{ user: group.creator, balancesByCurrency: {} }, memberOf('sam', 'Sam')],
             }),
-    ) => {
+    }: {
+        /** `'error'`: the reads before a create fail. */
+        before?: readonly Group[] | 'error';
+        after?: readonly Group[];
+        listAfter?: () => Promise<Response> | Response;
+        next?: () => Promise<Response> | Response;
+    } = {}) => {
         const bodies: unknown[] = [];
-        const listReads = { count: 0 };
+        const log: string[] = [];
 
         server.use(
             http.post('*/groups', async ({ request }) => {
+                log.push('POST');
                 bodies.push(await request.json());
                 return bodies.length === 1 ? HttpResponse.error() : next();
             }),
             http.get('*/groups', () => {
-                listReads.count += 1;
-                return HttpResponse.json({ items: listed, nextCursor: null });
+                log.push('GET');
+                if (bodies.length === 0) {
+                    return before === 'error'
+                        ? HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status: 400 })
+                        : HttpResponse.json({ items: before, nextCursor: null });
+                }
+                return listAfter
+                    ? listAfter()
+                    : HttpResponse.json({ items: after, nextCursor: null });
             }),
         );
-        return { bodies, listReads };
+        return { bodies, log };
     };
 
     const nowSeconds = () => Math.floor(Date.now() / 1000);
 
-    const failOnce = async (user: ReturnType<typeof userEvent.setup>) => {
+    // The groups list loaded before the first create (the picker reads it): the ids a lost
+    // create is told apart from.
+    const loadGroupsList = async () => {
+        await act(async () => {
+            await getDefaultTestQueryClient().refetchQueries({
+                queryKey: groupsListQueryOptions().queryKey,
+            });
+        });
+    };
+
+    const failOnce = async (user: ReturnType<typeof userEvent.setup>, log: string[]) => {
         await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
         await user.click(screen.getByRole('button', { name: 'Sam Example' }));
         await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
         await waitFor(() => {
             expect(toast.error).toHaveBeenCalledTimes(1);
         });
+        // Only what follows the failure.
+        log.length = 0;
     };
 
-    const retryAction = (): ToastAction => {
-        const [message, options] = vi.mocked(toast.error).mock.calls[0] ?? [];
+    const retryAction = (call = 0): ToastAction => {
+        const [message, options] = vi.mocked(toast.error).mock.calls[call] ?? [];
         const action = options?.action;
 
         // #1101 board 3 c: the connection toast with Retry, not the generic error.
@@ -1674,15 +1706,30 @@ describe('GRP-007 Add friends in New group', () => {
         return action;
     };
 
-    test('GRP-007 no answer: the form and picks stay; Retry re-reads the groups and, with no match, sends the form as edited', async () => {
-        const user = await openWithFriends();
-        // Neither is the lost create: one is too old, the other is not the user's own.
-        const { bodies, listReads } = serveUnanswered([
-            { ...group, id: 'old', name: 'Trip', createdAt: nowSeconds() - 10 * 60 },
-            { ...group, id: 'theirs', name: 'Trip', role: 'MEMBER', createdAt: nowSeconds() },
-        ]);
+    const heldUntilReleased = () => {
+        let release: () => void = () => undefined;
+        const held = new Promise<void>(resolve => {
+            release = resolve;
+        });
 
-        await failOnce(user);
+        return { held, release: () => release() };
+    };
+
+    test('GRP-007 no answer: the form and picks stay; Retry re-reads the groups and, with no lost create, sends the form as edited', async () => {
+        const user = await openWithFriends();
+        // Neither is the lost create: the user's own was listed before the create, the other is
+        // not the user's.
+        const older = { ...group, id: 'older', name: 'Trip', createdAt: nowSeconds() };
+        const { bodies, log } = serveUnanswered({
+            before: [older],
+            after: [
+                older,
+                { ...group, id: 'theirs', name: 'Trip', role: 'MEMBER', createdAt: nowSeconds() },
+            ],
+        });
+
+        await loadGroupsList();
+        await failOnce(user, log);
         const retry = retryAction();
 
         expect(screen.queryByRole('alert')).toBeNull();
@@ -1697,7 +1744,6 @@ describe('GRP-007 Add friends in New group', () => {
         await user.clear(nameInput);
         await user.type(nameInput, 'Lisbon');
         await user.click(screen.getByRole('button', { name: 'Riley Example' }));
-        const readsBefore = listReads.count;
 
         act(() => {
             retry.onClick();
@@ -1706,7 +1752,7 @@ describe('GRP-007 Add friends in New group', () => {
         await waitFor(() => {
             expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
         });
-        expect(listReads.count).toBeGreaterThan(readsBefore);
+        expect(log).toEqual(['GET', 'POST']);
         expect(bodies).toEqual([
             { name: 'Trip', type: 'OTHER', memberIds: ['sam'] },
             { name: 'Lisbon', type: 'OTHER', memberIds: ['sam', 'riley'] },
@@ -1714,52 +1760,80 @@ describe('GRP-007 Add friends in New group', () => {
         expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
-    test('GRP-007 Retry opens the group a lost answer made (own, same name, last 5 minutes) without a second create', async () => {
+    test('GRP-007 Retry opens the own group of the sent name that was not listed before, whatever its date, without a second create', async () => {
         const user = await openWithFriends();
+        // Told by its id, not by the clock: its createdAt is long ago; its name differs only in
+        // spaces.
         const lost = {
             ...group,
             id: 'lost-create',
-            name: 'Trip',
-            createdAt: nowSeconds() - 60,
+            name: '  Trip ',
+            createdAt: 1,
             members: [{ user: group.creator, balancesByCurrency: {} }, memberOf('sam', 'Sam')],
         };
-        const { bodies } = serveUnanswered([lost]);
+        const listed = { ...group, id: 'listed', name: 'Trip', createdAt: nowSeconds() };
+        const { bodies, log } = serveUnanswered({ before: [listed], after: [listed, lost] });
 
-        await failOnce(user);
-        const retry = retryAction();
-
+        await loadGroupsList();
+        await failOnce(user, log);
         act(() => {
-            retry.onClick();
+            retryAction().onClick();
         });
 
         await waitFor(() => {
             expect(screen.getByTestId('location').textContent).toBe('/group/lost-create');
         });
+        expect(log).toEqual(['GET']);
         expect(bodies).toEqual([{ name: 'Trip', type: 'OTHER', memberIds: ['sam'] }]);
-        expect(toast.success).toHaveBeenCalledWith('toasts:group.createdWithFriends');
+        // The edits after the failure were not sent: the toast says the group exists.
+        expect(toast.info).toHaveBeenCalledWith('toasts:group.createdAlready');
     });
 
-    test('GRP-007 Create and Retry tapped while a create is pending send one create', async () => {
+    test('GRP-007 with no groups list loaded before the create, only a group of the last 5 minutes counts as the lost create', async () => {
+        const old = { ...group, id: 'old', name: 'Trip', createdAt: nowSeconds() - 600 };
+        // The list never loads before the create.
+        const { bodies, log } = serveUnanswered({ before: 'error', after: [old] });
         const user = await openWithFriends();
-        let release: () => void = () => undefined;
-        const held = new Promise<void>(resolve => {
-            release = resolve;
-        });
-        const { bodies } = serveUnanswered([], async () => {
-            await held;
-            return HttpResponse.json({
-                ...group,
-                members: [{ user: group.creator, balancesByCurrency: {} }, memberOf('sam', 'Sam')],
-            });
+
+        expect(getDefaultTestQueryClient().getQueryData(groupsListQueryOptions().queryKey)).toBe(
+            undefined,
+        );
+        await failOnce(user, log);
+        act(() => {
+            retryAction().onClick();
         });
 
-        await failOnce(user);
+        await waitFor(() => {
+            expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+        });
+        expect(log).toEqual(['GET', 'POST']);
+        expect(bodies).toHaveLength(2);
+    });
+
+    test('GRP-007 after no answer the primary reads the groups first; Create and Retry while a create is pending send one create', async () => {
+        const user = await openWithFriends();
+        const { held, release } = heldUntilReleased();
+        const { bodies, log } = serveUnanswered({
+            next: async () => {
+                await held;
+                return HttpResponse.json({
+                    ...group,
+                    members: [
+                        { user: group.creator, balancesByCurrency: {} },
+                        memberOf('sam', 'Sam'),
+                    ],
+                });
+            },
+        });
+
+        await failOnce(user, log);
         const retry = retryAction();
 
         await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
         await waitFor(() => {
             expect(bodies).toHaveLength(2);
         });
+        expect(log).toEqual(['GET', 'POST']);
         act(() => {
             retry.onClick();
         });
@@ -1768,27 +1842,89 @@ describe('GRP-007 Add friends in New group', () => {
         await waitFor(() => {
             expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
         });
+        expect(log).toEqual(['GET', 'POST']);
         expect(bodies).toHaveLength(2);
     });
 
-    test('GRP-007 Retry with the name cleared shows the name error and sends nothing', async () => {
+    test('GRP-007 a failed groups read sends nothing and shows the connection toast with Retry again', async () => {
         const user = await openWithFriends();
-        const { bodies, listReads } = serveUnanswered();
-
-        await failOnce(user);
-        const retry = retryAction();
-        const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
-
-        await user.clear(nameInput);
-        const readsBefore = listReads.count;
-
-        act(() => {
-            retry.onClick();
+        const { bodies, log } = serveUnanswered({
+            listAfter: () => HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status: 500 }),
         });
 
-        expect(await screen.findByText('modal.fields.nameRequired')).toBeTruthy();
-        expect(listReads.count).toBeGreaterThan(readsBefore);
+        await failOnce(user, log);
+        act(() => {
+            retryAction().onClick();
+        });
+
+        await waitFor(() => {
+            expect(toast.error).toHaveBeenCalledTimes(2);
+        });
+        retryAction(1);
+        expect(log).toEqual(['GET']);
         expect(bodies).toHaveLength(1);
+        expect(screen.getByTestId('location').textContent).toBe('/dashboard');
+    });
+
+    test('GRP-007 offline, Retry reads and sends nothing: the connection toast shows again at once', async () => {
+        const user = await openWithFriends();
+        const { bodies, log } = serveUnanswered();
+
+        await failOnce(user, log);
+        act(() => {
+            onlineManager.setOnline(false);
+        });
+        try {
+            act(() => {
+                retryAction().onClick();
+            });
+
+            await waitFor(() => {
+                expect(toast.error).toHaveBeenCalledTimes(2);
+            });
+            retryAction(1);
+            expect(log).toEqual([]);
+            expect(bodies).toHaveLength(1);
+        } finally {
+            act(() => {
+                onlineManager.setOnline(true);
+            });
+        }
+    });
+
+    test('GRP-007 while Retry reads the groups the form cannot be closed; a form gone meanwhile sends nothing', async () => {
+        const user = await openWithFriends();
+        const { held, release } = heldUntilReleased();
+        const { bodies, log } = serveUnanswered({
+            listAfter: async () => {
+                await held;
+                return HttpResponse.json({ items: [], nextCursor: null });
+            },
+        });
+
+        await failOnce(user, log);
+        act(() => {
+            retryAction().onClick();
+        });
+        await waitFor(() => {
+            expect(log).toEqual(['GET']);
+        });
+
+        // Busy: the close control dismisses nothing.
+        await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(screen.getByRole('textbox', { name: 'common:fields.groupName' })).toBeTruthy();
+
+        lastModal?.unmount();
+        release();
+        await act(async () => {
+            await held;
+            await new Promise(resolve => setTimeout(resolve, 50));
+        });
+
+        expect(log).toEqual(['GET']);
+        expect(bodies).toHaveLength(1);
+        expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     test.each([

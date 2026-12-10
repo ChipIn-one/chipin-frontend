@@ -17,7 +17,7 @@ import {
     useCreateGroup,
     useUploadGroupCover,
 } from 'hooks/useGroupMutations';
-import { useGroupsList } from 'hooks/useGroupsList';
+import { useGroupsListReader } from 'hooks/useGroupsList';
 import { useKnownUsers } from 'hooks/useKnownUsers';
 
 import { Banner } from 'basics/banner';
@@ -40,28 +40,48 @@ interface Props {
      * discard.
      */
     onDirtyChange: (isDirty: boolean) => void;
+    /**
+     * Busy without a group write running: a Retry reads the groups again first (#1292). The modal
+     * treats it as saving (nothing dismisses it).
+     */
+    onBusyChange?: (isBusy: boolean) => void;
 }
 
 const NO_IDS: readonly string[] = [];
 
 const memberShortName = (user: GroupUser): string => user.firstName?.trim() || user.displayName;
 
-/** How recent a group must be to count as the answer a create lost (seconds). */
+/** The backstop window of a lost create when no groups list was loaded before it (seconds). */
 const LOST_CREATE_WINDOW_S = 5 * 60;
 
+/** Names compare trimmed, with inner runs of whitespace as one space. */
+const comparableName = (name: string): string => name.trim().replace(/\s+/g, ' ');
+
 /**
- * The group a create with no answer may have made after all: the user's own group of that name,
- * created in the last 5 minutes (the newest one).
+ * The group a create with no answer may have made after all: the user's own group with the sent
+ * name that was not among the groups loaded before the first create (`knownIds`). With no list
+ * loaded then, the newest such group created in the last 5 minutes, by the device clock: a clock
+ * off by minutes from the server's can miss it (a second create) or take an older one.
  */
-const findLostCreate = (groups: readonly Group[], name: string): Group | undefined => {
+const findLostCreate = (
+    groups: readonly Group[],
+    name: string,
+    knownIds: ReadonlySet<string> | undefined,
+): Group | undefined => {
+    const wanted = comparableName(name);
+    const candidates = groups
+        .filter(group => group.role === 'OWNER' && comparableName(group.name) === wanted)
+        .sort((a, b) => b.createdAt - a.createdAt);
+
+    if (knownIds) {
+        return candidates.find(group => !knownIds.has(group.id));
+    }
     const since = Date.now() / 1000 - LOST_CREATE_WINDOW_S;
 
-    return groups
-        .filter(group => group.role === 'OWNER' && group.name === name && group.createdAt >= since)
-        .sort((a, b) => b.createdAt - a.createdAt)[0];
+    return candidates.find(group => group.createdAt >= since);
 };
 
-const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
+const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     const { t } = useTranslation('group');
     const friendsLabelId = useId();
     const joinNames = (names: readonly string[]): string =>
@@ -70,10 +90,11 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const navigate = useAppNavigate();
     const { createGroup, isPending: isCreatingGroup } = useCreateGroup();
     const { uploadGroupCover, isPending: isUploadingCover } = useUploadGroupCover();
-    const { readFreshGroups } = useGroupsList();
-    // A Retry first reads the groups again (a lost answer may have created the group).
-    const [isCheckingRetry, setIsCheckingRetry] = useState(false);
-    const isSaving = isCreatingGroup || isUploadingCover || isCheckingRetry;
+    const groupsReader = useGroupsListReader();
+    // After a create with no answer, the next send reads the groups again first (a lost answer may
+    // have made the group).
+    const [isCheckingLostCreate, setIsCheckingLostCreate] = useState(false);
+    const isSaving = isCreatingGroup || isUploadingCover || isCheckingLostCreate;
     const [inputName, setInputName] = useState('');
     // #1025: the name was left once, or the dimmed primary was pressed with no name.
     const [isNameTouched, setIsNameTouched] = useState(false);
@@ -109,11 +130,17 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     // at a time: the primary button and the toast Retry share it.
     const isSending = useRef(false);
     const retryToastId = useRef<ToastId | undefined>(undefined);
-    // The name the unanswered create sent: the group it may have made has that name.
+    // The name a create with no answer sent, until a create gets any answer: the group it may have
+    // made has that name.
     const unansweredName = useRef<string | undefined>(undefined);
-    // The toast Retry acts on the form as it is then, never as it was when the toast showed: it
-    // opens the group a lost answer made, or presses the primary (a cleared name shows its error).
-    const retryRef = useRef<(lostGroup: Group | undefined) => void>(() => undefined);
+    // The ids of the groups loaded before the first create was sent (undefined: no list loaded);
+    // `null` until then.
+    const knownGroupIds = useRef<ReadonlySet<string> | undefined | null>(null);
+    // A check that ends after the form closed does nothing.
+    const isMounted = useRef(true);
+    // After the check the form acts as it is then, never as it was when it started: it opens the
+    // group a lost answer made, or sends (a cleared name shows its error).
+    const afterCheckRef = useRef<(lostGroup: Group | undefined) => void>(() => undefined);
 
     const dismissRetryToast = () => {
         if (retryToastId.current !== undefined) {
@@ -123,14 +150,21 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     };
 
     // The form closes (created, cancelled): its Retry goes with it.
-    useEffect(
-        () => () => {
+    useEffect(() => {
+        isMounted.current = true;
+
+        return () => {
+            isMounted.current = false;
             if (retryToastId.current !== undefined) {
                 toast.dismiss(retryToastId.current);
             }
-        },
-        [],
-    );
+        };
+    }, []);
+
+    useEffect(() => {
+        onBusyChange?.(isCheckingLostCreate);
+    }, [isCheckingLostCreate, onBusyChange]);
+    useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
     const {
         coverPreviewUrl,
         selectedCoverFile,
@@ -178,14 +212,23 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         });
     };
 
-    const onSaveSuccess = (savedGroup: Group) => {
+    // `isLostCreate`: the group a create with no answer made; the form's later edits were not
+    // sent, and the toast says the group exists.
+    const onSaveSuccess = (savedGroup: Group, isLostCreate = false) => {
         // The members the server added with the group (its response), never a local list.
         const addedNames = savedGroup.members
             .filter(member => member.user.id !== savedGroup.creator.id)
             .map(member => memberShortName(member.user));
 
         onClose();
+        if (isLostCreate) {
+            toast.info(t('toasts:group.createdAlready'));
+        }
         if (addedNames.length > 0) {
+            if (isLostCreate) {
+                navigate(`${ROUTES.GROUP}/${savedGroup.id}`);
+                return;
+            }
             // GRP-007, #1101 board 4 a: friends were added, so no InviteSheet; a toast names them.
             toast.success(
                 t('toasts:group.createdWithFriends', {
@@ -213,30 +256,43 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         setRefusedNames(names);
     };
 
-    // The toast Retry: a create has no client id (not idempotent), so a lost answer may have made
-    // the group. The groups are read again first; the user's own group of the sent name from the last
-    // 5 minutes is opened instead of sending a second create.
-    const retryUnanswered = (): Promise<void> => {
+    const showNoAnswerToast = () => {
+        retryToastId.current = toast.error(t('toasts:group.createNetworkError'), {
+            action: {
+                label: t('friendPicker.retry'),
+                onClick: () => void checkLostCreate(),
+            },
+        });
+    };
+
+    // A create has no client id (not idempotent), so a lost answer may have made the group. Until
+    // a create gets an answer, a send (Retry or the primary) reads the groups again first and opens
+    // that group instead of sending a second create. A read that cannot run or fails (offline, an
+    // error) sends nothing: the connection toast with Retry shows again.
+    const checkLostCreate = (): Promise<void> => {
         const sentName = unansweredName.current;
 
-        if (isSending.current) {
+        if (isSending.current || sentName === undefined) {
             return Promise.resolve();
         }
         isSending.current = true;
         dismissRetryToast();
-        setIsCheckingRetry(true);
+        setIsCheckingLostCreate(true);
 
-        return readFreshGroups()
-            .then(
-                groups =>
-                    groups && sentName !== undefined ? findLostCreate(groups, sentName) : undefined,
-                () => undefined,
-            )
-            .then(lostGroup => {
-                isSending.current = false;
-                setIsCheckingRetry(false);
-                retryRef.current(lostGroup);
-            });
+        return groupsReader.readFreshGroups().then(groups => {
+            if (!isMounted.current) {
+                return;
+            }
+            isSending.current = false;
+            setIsCheckingLostCreate(false);
+            if (!groups) {
+                showNoAnswerToast();
+                return;
+            }
+            afterCheckRef.current(
+                findLostCreate(groups, sentName, knownGroupIds.current ?? undefined),
+            );
+        });
     };
 
     // `existing`: the group a lost create answer made (Retry found it); it is opened, not sent.
@@ -258,6 +314,10 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
             setCreatedGroupForRetry(existing);
         }
 
+        if (!knownGroup && knownGroupIds.current === null) {
+            knownGroupIds.current = groupsReader.cachedGroupIds();
+        }
+
         const createRequest = knownGroup
             ? Promise.resolve(knownGroup)
             : createGroup({
@@ -267,11 +327,17 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                   memberIds,
               })
                   .then(group => {
+                      unansweredName.current = undefined;
                       setCreatedGroupForRetry(group);
                       return group;
                   })
                   .catch((error: unknown) => {
                       const refused = rejectedMemberIds(error);
+
+                      // Any answer ends the check; a refusal before sending changes nothing.
+                      if (!(error instanceof GroupWriteRefusedError) && !isNoResponseError(error)) {
+                          unansweredName.current = undefined;
+                      }
 
                       if (refused) {
                           onMembersRefused(refused);
@@ -286,12 +352,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                           // No answer (network): the form and the picks stay; Retry checks whether
                           // the group was made after all, then sends again.
                           unansweredName.current = normalizedGroupName;
-                          retryToastId.current = toast.error(t('toasts:group.createNetworkError'), {
-                              action: {
-                                  label: t('friendPicker.retry'),
-                                  onClick: () => void retryUnanswered(),
-                              },
-                          });
+                          showNoAnswerToast();
                       }
                       console.error('Error creating group:', error);
                       return Promise.reject(error);
@@ -299,9 +360,12 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
 
         void createRequest
             .then(uploadSelectedCover)
-            .then(onSaveSuccess, () => {
-                // The request stages already show the error and keep the form open.
-            })
+            .then(
+                group => onSaveSuccess(group, existing !== undefined),
+                () => {
+                    // The request stages already show the error and keep the form open.
+                },
+            )
             .finally(() => {
                 isSending.current = false;
             });
@@ -328,21 +392,32 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         primaryDescribedBy = `${nameId}-error`;
     }
 
+    const showNameError = () => {
+        setIsSubmitAttempted(true);
+        document.getElementById(nameId)?.scrollIntoView({ block: 'center' });
+    };
+
     const onPrimaryClick = () => {
         if (isNameMissing) {
-            setIsSubmitAttempted(true);
-            document.getElementById(nameId)?.scrollIntoView({ block: 'center' });
+            showNameError();
+            return;
+        }
+        // A create got no answer: check for the group it may have made before sending again.
+        if (!isGroupCreated && unansweredName.current !== undefined) {
+            void checkLostCreate();
             return;
         }
         onClickSave();
     };
 
     useEffect(() => {
-        retryRef.current = lostGroup => {
+        afterCheckRef.current = lostGroup => {
             if (lostGroup) {
                 onClickSave(lostGroup);
+            } else if (isNameMissing) {
+                showNameError();
             } else {
-                onPrimaryClick();
+                onClickSave();
             }
         };
     });

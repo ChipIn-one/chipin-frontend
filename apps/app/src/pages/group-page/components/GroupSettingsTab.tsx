@@ -42,7 +42,8 @@ const GroupSettingsTab = ({ group }: Props) => {
     const [isAddPeopleOpen, setIsAddPeopleOpen] = useState(false);
     // #1101 board 4 c: the people this tab just added read "Added just now" for 5 minutes.
     const [addedIds, setAddedIds] = useState<readonly string[]>([]);
-    const addedTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+    // One timer per member: adding them again restarts it.
+    const addedTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
     useEffect(() => {
         const timers = addedTimers.current;
@@ -55,12 +56,16 @@ const GroupSettingsTab = ({ group }: Props) => {
 
     const markAdded = (ids: readonly string[]) => {
         setAddedIds(previous => [...previous, ...ids.filter(id => !previous.includes(id))]);
-        const timer = setTimeout(() => {
-            addedTimers.current.delete(timer);
-            setAddedIds(previous => previous.filter(id => !ids.includes(id)));
-        }, ADDED_NOW_MS);
-
-        addedTimers.current.add(timer);
+        ids.forEach(id => {
+            clearTimeout(addedTimers.current.get(id));
+            addedTimers.current.set(
+                id,
+                setTimeout(() => {
+                    addedTimers.current.delete(id);
+                    setAddedIds(previous => previous.filter(added => added !== id));
+                }, ADDED_NOW_MS),
+            );
+        });
     };
 
     return (

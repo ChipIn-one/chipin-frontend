@@ -158,3 +158,46 @@ test('GRP-063 "Added just now" goes after 5 minutes; the timer is cleared on unm
         vi.useRealTimers();
     }
 });
+
+test('GRP-063 adding someone again restarts their 5 minutes; the others keep theirs', () => {
+    vi.useFakeTimers();
+    try {
+        render(<GroupSettingsTab group={toTestGroup(group)} />, { wrapper: Theme });
+
+        act(() => {
+            sheetProps.onAdded?.(['user-2', 'user-3']);
+        });
+        act(() => {
+            vi.advanceTimersByTime(4 * 60 * 1000);
+        });
+        // Kim is added again: still one timer each, hers starts over.
+        const timers = vi.getTimerCount();
+
+        act(() => {
+            sheetProps.onAdded?.(['user-3']);
+        });
+        expect(vi.getTimerCount()).toBe(timers);
+
+        act(() => {
+            vi.advanceTimersByTime(60 * 1000);
+        });
+        const left = screen.getAllByText('group:page.settings.addedNow');
+
+        expect(left).toHaveLength(1);
+        const line = left[0];
+
+        if (line) {
+            expect(
+                screen.getByText('Kim').compareDocumentPosition(line) &
+                    Node.DOCUMENT_POSITION_FOLLOWING,
+            ).not.toBe(0);
+        }
+
+        act(() => {
+            vi.advanceTimersByTime(4 * 60 * 1000);
+        });
+        expect(screen.queryByText('group:page.settings.addedNow')).toBeNull();
+    } finally {
+        vi.useRealTimers();
+    }
+});
