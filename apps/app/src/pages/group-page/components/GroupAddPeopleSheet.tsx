@@ -35,6 +35,8 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     /** Invite with a link: opens the group InviteSheet once this sheet has closed. */
     onInvite: () => void;
+    /** After a success: the ids the request added (#1101 board 4 c "Added just now"). */
+    onAdded?: (userIds: readonly string[]) => void;
 }
 
 /** The targets the server refused (GRP-061): they leave the picker and the banner names them. */
@@ -63,7 +65,7 @@ const REFUSAL_BODY_KEYS = {
  * failure keeps the sheet and the picks and offers Retry in a toast; any other backend refusal
  * shows a banner. The client never assumes a partial success.
  */
-const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => {
+const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite, onAdded }: Props) => {
     const { t } = useTranslation(['group', 'common', 'toasts']);
     const isPhone = useIsMobile();
     const { friends } = useKnownUsers();
@@ -164,6 +166,7 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
             () => {
                 isSending.current = false;
                 onSheetOpenChange(false);
+                onAdded?.(userIds);
                 toast.success(t('toasts:group.membersAdded', { names: joinNames(addedNames) }));
             },
             (error: unknown) => {

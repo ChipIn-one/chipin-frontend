@@ -30,7 +30,8 @@
     "inviteLinkCopied": "Group invite link copied",
     "inviteLinkCopyError": "Couldn't copy the link.",
     "membersAdded": "Added {{names}}",
-    "addMembersNetworkError": "Couldn't add people. Check the connection."
+    "addMembersNetworkError": "Couldn't add people. Check the connection.",
+    "createNetworkError": "Couldn't create the group. Check the connection."
   },
   "friend": {
     "removed": "\"{{name}}\" was removed from your friends.",

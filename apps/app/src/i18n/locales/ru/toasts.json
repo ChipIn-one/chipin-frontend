@@ -32,7 +32,8 @@
     "inviteLinkCopied": "Ссылка-приглашение скопирована",
     "inviteLinkCopyError": "Не удалось скопировать ссылку.",
     "membersAdded": "Добавлены: {{names}}",
-    "addMembersNetworkError": "Не удалось добавить. Проверьте соединение."
+    "addMembersNetworkError": "Не удалось добавить. Проверьте соединение.",
+    "createNetworkError": "Не удалось создать группу. Проверьте соединение."
   },
   "friend": {
     "removed": "\"{{name}}\" удалён(а) из друзей.",

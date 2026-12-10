@@ -2,8 +2,8 @@
 .friends {
     display: flex;
     flex-direction: column;
-    /* The Field family gap (6) */
-    gap: calc(var(--cp-space-1) + var(--cp-space-1) / 2);
+    /* #1101 board 1 a: 8 between the label, the Frequent header, the grid and the search. */
+    gap: var(--cp-space-2);
     min-width: 0;
 }
 

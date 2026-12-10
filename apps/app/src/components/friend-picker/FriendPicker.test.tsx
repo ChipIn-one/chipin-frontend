@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Theme } from '@radix-ui/themes';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import type { SelfUser } from 'api/chipin.types';
@@ -368,6 +368,22 @@ describe('GRP-007 FriendPicker', () => {
         expect(screen.queryByRole('group', { name: 'Frequent' })).toBeNull();
         expect(screen.getByText('No friends on ChipIn yet')).toBeTruthy();
         expect(screen.getByText('Invite by link after creating')).toBeTruthy();
+    });
+
+    test('GRP-007 while the friends load: the header and grid as skeletons, the search shown but disabled and not focused', () => {
+        server.use(http.get('*/users/known-users', () => delay('infinite')));
+        render(<Harness />);
+
+        const loading = screen.getByRole('status', { name: 'Loading friends' });
+
+        expect(loading.getAttribute('aria-busy')).toBe('true');
+        // #1101 board 2 f: the header bar and the 10 grid cells (avatar and name) as blocks.
+        expect(loading.querySelectorAll('[data-skeleton-block]')).toHaveLength(21);
+        const search = screen.getByRole('textbox', { name: 'Search friends' });
+
+        expect(search).toHaveProperty('disabled', true);
+        expect(document.activeElement).not.toBe(search);
+        expect(screen.queryByRole('group', { name: 'Frequent' })).toBeNull();
     });
 
     test('GRP-007 a failed friends load shows the inline error; Retry reloads the friends', async () => {

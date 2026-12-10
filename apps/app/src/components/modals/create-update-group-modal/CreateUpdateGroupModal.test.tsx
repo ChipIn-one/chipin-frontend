@@ -30,7 +30,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('helpers/toast', () => ({
-    toast: { error: vi.fn(), success: vi.fn() },
+    toast: { error: vi.fn(), success: vi.fn(), dismiss: vi.fn() },
 }));
 
 vi.mock('i18next', () => ({
@@ -100,6 +100,18 @@ const answer = (write: () => Promise<Group>): Promise<Response> =>
         body => HttpResponse.json(body),
         () => HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status: 500 }),
     );
+interface ToastAction {
+    label: unknown;
+    onClick: () => void;
+}
+
+const isToastAction = (value: unknown): value is ToastAction =>
+    typeof value === 'object' &&
+    value !== null &&
+    'label' in value &&
+    'onClick' in value &&
+    typeof value.onClick === 'function';
+
 const OPEN_MODAL_LABEL = 'Open group modal';
 // The PhotoField file input is named by its label and "Add photo" (the mocked t returns keys).
 const COVER_INPUT_NAME = 'modal.cover.label field.photo.add';
@@ -1612,24 +1624,61 @@ describe('GRP-007 Add friends in New group', () => {
         ]);
     });
 
-    test('GRP-007 another create failure keeps the toast and the picks', async () => {
+    test('GRP-007 a create with no answer keeps the form and the picks; the connection toast Retry sends again', async () => {
         const user = await openWithFriends();
+        const bodies: unknown[] = [];
+        let fail = true;
 
         server.use(
-            // No response at all (a network error): the toast, as before #1101.
-            http.post('*/groups', () => HttpResponse.error()),
+            http.post('*/groups', async ({ request }) => {
+                bodies.push(await request.json());
+                if (fail) {
+                    fail = false;
+                    // No response at all (a network error).
+                    return HttpResponse.error();
+                }
+                return HttpResponse.json({
+                    ...group,
+                    members: [
+                        { user: group.creator, balancesByCurrency: {} },
+                        memberOf('sam', 'Sam'),
+                    ],
+                });
+            }),
         );
         await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
         await user.click(screen.getByRole('button', { name: 'Sam Example' }));
         await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
 
         await waitFor(() => {
-            expect(toast.error).toHaveBeenCalled();
+            expect(toast.error).toHaveBeenCalledTimes(1);
         });
+        // #1101 board 3 c: the connection toast with Retry, not the generic error.
+        const [message, options] = vi.mocked(toast.error).mock.calls[0] ?? [];
+        const action = options?.action;
+
+        expect(message).toBe('toasts:group.createNetworkError');
+        expect(isToastAction(action) ? action.label : undefined).toBe('friendPicker.retry');
         expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByTestId('location').textContent).toBe('/dashboard');
         expect(
             screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
         ).toBe('true');
+
+        act(() => {
+            if (isToastAction(action)) {
+                action.onClick();
+            }
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+        });
+        expect(bodies).toEqual([
+            { name: 'Trip', type: 'OTHER', memberIds: ['sam'] },
+            { name: 'Trip', type: 'OTHER', memberIds: ['sam'] },
+        ]);
+        expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     const refuseOnce = (status: number, code: string, ids: readonly string[]) => {

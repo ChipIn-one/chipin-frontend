@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Flex } from '@radix-ui/themes';
 import { ChevronDownIcon, ImageIcon } from 'lucide-react';
@@ -7,8 +7,9 @@ import { useTranslation } from 'react-i18next';
 import { ROUTES } from 'constants/routes';
 import type { Group, GroupType, GroupUser } from 'entities/groups';
 import { DEFAULT_GROUP_TYPE, rejectedMemberIds } from 'entities/groups';
+import { getApiErrorPayload } from 'helpers/errors';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
-import { toast } from 'helpers/toast';
+import { toast, type ToastId } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
 import {
     GroupWriteRefusedError,
@@ -85,6 +86,29 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const [isCoverOpen, setIsCoverOpen] = useState(false);
     const coverFieldId = useId();
     const isGroupCreated = Boolean(createdGroupForRetry);
+    // #1101 board 3 c: a create that got no answer offers Retry in the connection toast. One send
+    // at a time: the primary button and the toast Retry share it.
+    const isSending = useRef(false);
+    const retryToastId = useRef<ToastId | undefined>(undefined);
+    // The toast Retry sends the form as it is then, never as it was when the toast showed.
+    const saveRef = useRef<() => void>(() => undefined);
+
+    const dismissRetryToast = () => {
+        if (retryToastId.current !== undefined) {
+            toast.dismiss(retryToastId.current);
+            retryToastId.current = undefined;
+        }
+    };
+
+    // The form closes (created, cancelled): its Retry goes with it.
+    useEffect(
+        () => () => {
+            if (retryToastId.current !== undefined) {
+                toast.dismiss(retryToastId.current);
+            }
+        },
+        [],
+    );
     const {
         coverPreviewUrl,
         selectedCoverFile,
@@ -171,9 +195,11 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         const normalizedGroupName = inputName.trim();
         const normalizedDescription = inputDescription.trim();
 
-        if (!normalizedGroupName) {
+        if (!normalizedGroupName || isSending.current) {
             return;
         }
+        isSending.current = true;
+        dismissRetryToast();
         // The refusal banner stays until the next submit.
         setRefusedNames(undefined);
 
@@ -194,17 +220,38 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
 
                       if (refused) {
                           onMembersRefused(refused);
-                      } else {
+                      } else if (
+                          error instanceof GroupWriteRefusedError ||
+                          getApiErrorPayload(error)?.code
+                      ) {
+                          // A refusal (offline, signed out) or a backend answer keeps its message.
                           toastGroupWriteError(error, t('toasts:group.createError'));
+                      } else {
+                          // No answer (network): the form and the picks stay; Retry sends again.
+                          retryToastId.current = toast.error(t('toasts:group.createNetworkError'), {
+                              action: {
+                                  label: t('friendPicker.retry'),
+                                  onClick: () => saveRef.current(),
+                              },
+                          });
                       }
                       console.error('Error creating group:', error);
                       return Promise.reject(error);
                   });
 
-        createRequest.then(uploadSelectedCover).then(onSaveSuccess, () => {
-            // The request stages already show the error and keep the form open.
-        });
+        void createRequest
+            .then(uploadSelectedCover)
+            .then(onSaveSuccess, () => {
+                // The request stages already show the error and keep the form open.
+            })
+            .finally(() => {
+                isSending.current = false;
+            });
     };
+
+    useEffect(() => {
+        saveRef.current = onClickSave;
+    });
 
     // Once the group exists the primary retries the picked cover; with no file left (a rejected
     // pick drops it) it only finishes: closes and opens the group.

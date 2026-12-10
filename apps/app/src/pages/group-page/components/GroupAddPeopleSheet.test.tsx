@@ -75,9 +75,14 @@ const wire: WireGroup = wireGroup('trip', {
 interface HarnessProps {
     group?: Group;
     onInvite?: () => void;
+    onAdded?: (userIds: readonly string[]) => void;
 }
 
-const Harness = ({ group = toTestGroup(wire), onInvite = () => undefined }: HarnessProps) => {
+const Harness = ({
+    group = toTestGroup(wire),
+    onInvite = () => undefined,
+    onAdded,
+}: HarnessProps) => {
     const [open, setOpen] = useState(true);
 
     return (
@@ -87,6 +92,7 @@ const Harness = ({ group = toTestGroup(wire), onInvite = () => undefined }: Harn
                 open={open}
                 onOpenChange={setOpen}
                 onInvite={onInvite}
+                onAdded={onAdded}
             />
             <output data-testid="open">{String(open)}</output>
         </Theme>
@@ -193,8 +199,10 @@ describe('GRP-063 Add people to an existing group', () => {
             return HttpResponse.json(after);
         }, after);
 
+        const onAdded = vi.fn();
+
         seedKnownUsers([sam, riley, noor, jordan]);
-        render(<Harness />);
+        render(<Harness onAdded={onAdded} />);
 
         await user.click(cell('Sam Example'));
         await user.click(cell('Riley Example'));
@@ -215,6 +223,8 @@ describe('GRP-063 Add people to an existing group', () => {
         expect(reads).toContain('trip');
         expect(toast.success).toHaveBeenCalledWith('Added Sam and Riley');
         expect(toast.error).not.toHaveBeenCalled();
+        // #1101 board 4 c: the member list marks them "Added just now".
+        expect(onAdded).toHaveBeenCalledExactlyOnceWith(['sam', 'riley']);
     });
 
     test('GRP-063 GRP-061 a refused friend leaves the list and is named; the rest stays picked', async () => {

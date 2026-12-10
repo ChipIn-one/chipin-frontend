@@ -2,3 +2,8 @@
 .accentTitle {
     color: var(--cp-accent-text);
 }
+
+/* #1101 board 4 c: a member this tab just added; the accent text colour, with the words. */
+.addedNow {
+    color: var(--cp-accent-text);
+}

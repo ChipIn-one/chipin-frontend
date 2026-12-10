@@ -362,7 +362,11 @@
             "settings": "Настройки"
         },
         "settings": {
-            "membersSection": "УЧАСТНИКИ",
+            "membersCount_one": "{{count}} участник",
+            "membersCount_few": "{{count}} участника",
+            "membersCount_many": "{{count}} участников",
+            "membersCount_other": "{{count}} участника",
+            "addedNow": "Только что добавлен(а)",
             "kickMemberLabel": "Исключить участника {{name}}",
             "settingsSection": "НАСТРОЙКИ",
             "addPeopleTitle": "Добавить людей",
