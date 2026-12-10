@@ -72,7 +72,7 @@ export const LOST_CREATE_READ_TIMEOUT_MS = 10_000;
 
 // The check reads under its own key, so the shared list query keeps its options (retries, paused
 // offline) and its observers are not cancelled; the entry is removed when the read ends.
-const FRESH_READ_KEY = ['groupsListFreshRead'] as const;
+export const GROUPS_FRESH_READ_KEY = ['groupsListFreshRead'] as const;
 
 export interface GroupsListReader {
     /** The ids of the groups the cache holds now; undefined while no list is loaded. */
@@ -114,13 +114,13 @@ export const useGroupsListReader = (): GroupsListReader => {
                 let timer: ReturnType<typeof setTimeout> | undefined;
                 const timedOut = new Promise<undefined>(resolve => {
                     timer = setTimeout(() => {
-                        void client.cancelQueries({ queryKey: FRESH_READ_KEY, exact: true });
+                        void client.cancelQueries({ queryKey: GROUPS_FRESH_READ_KEY, exact: true });
                         resolve(undefined);
                     }, LOST_CREATE_READ_TIMEOUT_MS);
                 });
                 const read = client
                     .fetchInfiniteQuery({
-                        queryKey: FRESH_READ_KEY,
+                        queryKey: GROUPS_FRESH_READ_KEY,
                         // The list's own page read, under the list's key.
                         queryFn: context => readPage({ ...context, queryKey: options.queryKey }),
                         initialPageParam: options.initialPageParam,
@@ -135,7 +135,7 @@ export const useGroupsListReader = (): GroupsListReader => {
 
                 return Promise.race([read, timedOut]).finally(() => {
                     clearTimeout(timer);
-                    client.removeQueries({ queryKey: FRESH_READ_KEY, exact: true });
+                    client.removeQueries({ queryKey: GROUPS_FRESH_READ_KEY, exact: true });
                 });
             },
         };

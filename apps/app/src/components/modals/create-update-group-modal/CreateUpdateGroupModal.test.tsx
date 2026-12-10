@@ -11,6 +11,7 @@ import { usersKeys } from 'entities/users';
 import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import { toast } from 'helpers/toast';
+import { GROUPS_FRESH_READ_KEY } from 'hooks/useGroupsList';
 import { useAuthStore } from 'store/authStore';
 import { toTestGroup } from 'test/groupFixtures';
 import { setupMswServer } from 'test/mswServer';
@@ -1974,9 +1975,7 @@ describe('GRP-007 Add friends in New group', () => {
         expect(bodies).toHaveLength(1);
         // The timed-out read leaves no cached entry behind.
         expect(
-            getDefaultTestQueryClient()
-                .getQueryCache()
-                .find({ queryKey: ['groupsListFreshRead'] }),
+            getDefaultTestQueryClient().getQueryCache().find({ queryKey: GROUPS_FRESH_READ_KEY }),
         ).toBeUndefined();
         // Not busy any more: close asks to discard the filled-in form.
         await user.click(screen.getByRole('button', { name: 'buttons.close' }));
