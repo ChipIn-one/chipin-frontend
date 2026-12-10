@@ -41,7 +41,8 @@ The author checks this before review; the reviewer checks the same list (`AGENTS
 - [ ] The PR body has the `Design:` line copied from the Issue (the Issue has `design-approved`; CI
       checks the Issue, the reviewer checks the PR line); or the PR has the `no-design-needed` label
       (owner or orchestrator, with the one-line PR comment); or the owner put `design-approved` on
-      the PR for a small visible change or bugfix and the screenshots show it.
+      the PR for a small visible change or bugfix after checking it on the PR Preview or a
+      manual Screen capture run of the PR branch.
 - [ ] When the PR has screenshots (a manual Screen capture run of its branch), they match the
       approved mockup; none needed with `no-design-needed`.
 
@@ -79,15 +80,17 @@ flow:
    reviewer asks for screenshots, they come from a manual Screen capture run of the PR branch
    (Actions → Screen capture → Run workflow with `ref`,
    [`docs/e2e-tests.md`](../e2e-tests.md#screen-captures)), the only capture; the reviewer checks
-   that they match the mockup (none needed with `no-design-needed`). Screenshots in the PR body are
-   optional. No session signs in by hand to take screenshots.
+   that they match the mockup (none needed with `no-design-needed`).
+   No session signs in by hand to take screenshots.
 5. **After merge** the ChipIn screens artifact is refreshed.
 
 Who sets what:
 
 - `design-approved` is owner-only: no session (agent, orchestrator, design track) ever adds or
-  removes it. On a PR it counts only for a small visible change or bugfix that the PR's
-  screenshots show; the screenshots then stand in for the mockup and the Issue's `Design:` line.
+  removes it. On a PR it counts only for a small visible change or bugfix that the owner
+  checked on the PR Preview or, when asked, on a manual Screen capture run of the PR branch
+  dispatched by the orchestrator; that check then stands in for the mockup and the Issue's
+  `Design:` line.
 - The `Design:` line is written by the design track, not by the orchestrator after approval.
 - `no-design-needed` is added by the owner, or by the orchestrator session when the review states
   that nothing visible changes or the owner approved the change in chat; the orchestrator leaves a
