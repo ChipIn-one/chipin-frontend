@@ -341,7 +341,10 @@ test('USR-094 the photo itself opens the photo change; name and email are in the
     expect(card?.contains(screen.getByRole('radiogroup', { name: 'Gender' }))).toBe(true);
 
     await interaction.click(screen.getByRole('button', { name: 'Change photo' }));
-    expect(screen.getByRole('dialog', { name: 'Update profile photo' })).toBeTruthy();
+    // #1291 (i470 A2): the photo opens the Profile photo action sheet first.
+    expect(screen.getByRole('dialog', { name: 'Profile photo' })).toBeTruthy();
+    expect(screen.getByLabelText('Take photo')).toBeTruthy();
+    expect(screen.getByLabelText('Choose from library')).toBeTruthy();
 });
 
 test('USR-094 nothing is focused when the section opens', () => {

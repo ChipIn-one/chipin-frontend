@@ -1,7 +1,7 @@
-import { isValidElement, useEffect, useId, useRef, useState } from 'react';
+import { isValidElement, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Box, Flex, Text } from '@radix-ui/themes';
-import { ImageUpIcon } from 'lucide-react';
+import { CameraIcon, ImageIcon, ImageUpIcon } from 'lucide-react';
 import type { ChangeEvent, DragEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -17,6 +17,7 @@ import { useUploadAvatar } from 'hooks/useUserMutations';
 import { Avatar as ProfileAvatar } from 'basics/avatar';
 import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
+import { List, ListRow } from 'basics/list';
 import { Sheet, StickyActionBar } from 'basics/overlays';
 import { ProgressBar } from 'basics/progress-bar/ProgressBar';
 
@@ -26,12 +27,21 @@ interface Props {
     children: ReactNode;
 }
 
+/**
+ * `actions`: the "Profile photo" action sheet (i470 A2): Take photo, Choose from library.
+ * `upload`: the chosen file's preview and Upload, as before (#1291).
+ */
+type Step = 'actions' | 'upload';
+
 const UserAvatarModal = ({ children }: Props) => {
     const { t } = useTranslation('settings');
     const user = useSelfUser();
     const { uploadAvatar, isPending: isUploading } = useUploadAvatar();
     const pickerHintId = useId();
     const [isOpened, setIsOpened] = useState(false);
+    const [step, setStep] = useState<Step>('actions');
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const previousStepRef = useRef<Step>('actions');
     const [selectedFile, setSelectedFile] = useState<File>();
     const [previewUrl, setPreviewUrl] = useState<string>();
     const previewUrlRef = useRef<string | undefined>(undefined);
@@ -58,6 +68,14 @@ const UserAvatarModal = ({ children }: Props) => {
         setUploadProgress(0);
     };
 
+    // A step change moves the focus to the new title (as the ModalRouter does), never into a field.
+    useLayoutEffect(() => {
+        if (isOpened && previousStepRef.current !== step) {
+            titleRef.current?.focus({ preventScroll: true });
+        }
+        previousStepRef.current = step;
+    }, [isOpened, step]);
+
     const onOpenChange = (isOpen: boolean) => {
         if (!isOpen && isUploading) {
             return;
@@ -65,9 +83,19 @@ const UserAvatarModal = ({ children }: Props) => {
 
         if (!isOpen) {
             onResetUploadDraft();
+            setStep('actions');
         }
 
         setIsOpened(isOpen);
+    };
+
+    const onBackToActions = () => {
+        if (isUploading) {
+            return;
+        }
+
+        onResetUploadDraft();
+        setStep('actions');
     };
 
     const onSelectFile = (file?: File) => {
@@ -85,6 +113,7 @@ const UserAvatarModal = ({ children }: Props) => {
         setValidationError(nextValidationError);
         setSelectedFile(nextValidationError ? undefined : file);
         setUploadProgress(0);
+        setStep('upload');
 
         if (nextValidationError) {
             setPreviewUrl(undefined);
@@ -121,6 +150,7 @@ const UserAvatarModal = ({ children }: Props) => {
             .then(() => {
                 toast.success(t('toasts:settings.avatarUpdated'));
                 onResetUploadDraft();
+                setStep('actions');
                 setIsOpened(false);
             })
             .catch(() => {
@@ -130,16 +160,70 @@ const UserAvatarModal = ({ children }: Props) => {
 
     const resolvedPreviewUrl = previewUrl ?? user?.picture ?? '';
 
+    if (step === 'actions') {
+        return (
+            // i470 A2: an action sheet on phone, a 480 Dialog from `sm`. Each row is a label around
+            // a native file input, so the tap itself opens the camera or the picker (iOS PWA too).
+            // Remove photo is not offered: KB USR-070 (no removal without a replacement, no API).
+            <Sheet
+                open={isOpened}
+                onOpenChange={onOpenChange}
+                trigger={isValidElement(children) ? children : undefined}
+                title={t('avatarModal.sheetTitle')}
+                titleRef={titleRef}
+            >
+                <List dividerInset="leading">
+                    <ListRow
+                        as="label"
+                        leading={
+                            <>
+                                <CameraIcon size={20} aria-hidden="true" />
+                                <input
+                                    className={styles.hiddenInput}
+                                    type="file"
+                                    accept={IMAGE_FILE_ACCEPT}
+                                    capture="user"
+                                    onChange={onFileChange}
+                                />
+                            </>
+                        }
+                        title={t('avatarModal.takePhoto')}
+                        titleWeight="regular"
+                    />
+                    <ListRow
+                        as="label"
+                        leading={
+                            <>
+                                <ImageIcon size={20} aria-hidden="true" />
+                                <input
+                                    className={styles.hiddenInput}
+                                    type="file"
+                                    accept={IMAGE_FILE_ACCEPT}
+                                    onChange={onFileChange}
+                                />
+                            </>
+                        }
+                        title={t('avatarModal.chooseFromLibrary')}
+                        titleWeight="regular"
+                    />
+                </List>
+            </Sheet>
+        );
+    }
+
     return (
-        // A short task (L7): a Sheet on phone, a 480 Dialog from `sm`. The close control is the only
-        // exit (no Cancel); while uploading nothing dismisses it.
+        // The upload step (L7): a Sheet on phone, a 480 Dialog from `sm`. Back returns to the
+        // actions; while uploading nothing dismisses it.
         <Sheet
             open={isOpened}
             onOpenChange={onOpenChange}
             busy={isUploading}
             trigger={isValidElement(children) ? children : undefined}
             title={t('avatarModal.title')}
+            titleRef={titleRef}
             description={t('avatarModal.description')}
+            onBack={onBackToActions}
+            isBackDisabled={isUploading}
             footer={
                 <StickyActionBar
                     primary={

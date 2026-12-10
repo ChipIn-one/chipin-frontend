@@ -24,6 +24,9 @@
         "done": "Done"
     },
     "avatarModal": {
+        "sheetTitle": "Profile photo",
+        "takePhoto": "Take photo",
+        "chooseFromLibrary": "Choose from library",
         "title": "Update profile photo",
         "description": "Choose and preview a new profile photo before uploading it.",
         "previewLabel": "Profile photo preview",
