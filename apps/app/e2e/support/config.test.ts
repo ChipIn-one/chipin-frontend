@@ -174,6 +174,10 @@ describe('resolveOfflineWritesOrigin', () => {
         expect(OFFLINE_WRITES_DEV_SERVER_ORIGIN).not.toBe(LOCAL_DEV_SERVER_ORIGIN);
     });
 
+    it('is an origin the staging CORS allowlist has (localhost 5173 and 4173, AUTH-055)', () => {
+        expect(OFFLINE_WRITES_DEV_SERVER_ORIGIN).toBe('http://localhost:4173');
+    });
+
     it.each([
         'http://localhost:4173',
         'https://chipin-frontend-abc123-sylliks-projects.vercel.app',
