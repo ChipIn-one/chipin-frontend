@@ -195,20 +195,22 @@ const useIsRecreating = (until: number | null): boolean => {
     const [now, setNow] = useState(Date.now);
 
     useEffect(() => {
-        if (until === null) {
+        if (until === null || now >= until) {
             return undefined;
         }
+        // A timer may fire a little before Date.now() reaches `until`; `now` then changes and
+        // this effect arms the timer again until the claim has really expired (#1304).
         const timer = setTimeout(
             () => {
                 setNow(Date.now());
             },
-            Math.max(0, until - Date.now()),
+            Math.max(1, until - Date.now()),
         );
 
         return () => {
             clearTimeout(timer);
         };
-    }, [until]);
+    }, [until, now]);
 
     return until !== null && now < until;
 };
