@@ -41,6 +41,25 @@ export const E2E_PURGE_MARKER_FILE = '.purge-verified';
 export const LOCAL_DEV_SERVER_PORT = 5173;
 export const LOCAL_DEV_SERVER_ORIGIN = `http://localhost:${LOCAL_DEV_SERVER_PORT}`;
 
+/**
+ * A second Vite dev server, started next to the first one only for the local dev server target:
+ * the same commit's code built with `VITE_FEATURE_OFFLINE_WRITES=true`, for the offline-writes
+ * specs only (#1274). Every other spec keeps the flag as production has it (off).
+ * Port 4173 (Vite's preview port), not any free one: the dev server proxy forwards the browser's
+ * `Origin`, and the staging API answers 403 to every non-GET request (the session refresh too) from
+ * an origin missing in its CORS allowlist (AUTH-055), which has only localhost 5173 and 4173.
+ */
+export const OFFLINE_WRITES_DEV_SERVER_PORT = 4173;
+export const OFFLINE_WRITES_DEV_SERVER_ORIGIN = `http://localhost:${OFFLINE_WRITES_DEV_SERVER_PORT}`;
+
+/**
+ * The origin of the app with offline writes on, or null when the target has none: a Preview or a
+ * given local origin is built with the flag as its environment has it, so the offline-writes specs
+ * are skipped there.
+ */
+export const resolveOfflineWritesOrigin = (target: E2eTarget): string | null =>
+    target.kind === 'local-dev-server' ? OFFLINE_WRITES_DEV_SERVER_ORIGIN : null;
+
 // Production app, site and API hosts: rejected with their own message, whatever the scheme or port.
 const PRODUCTION_HOSTNAMES = new Set([
     'chipin.one',
