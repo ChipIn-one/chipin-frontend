@@ -103,7 +103,7 @@ const EventGroupUpdated = ({ event, to, linkProps }: Props) => {
     return isDayRow ? (
         link
     ) : (
-        <Card size="1" mb="2" asChild>
+        <Card size="1" asChild>
             {link}
         </Card>
     );

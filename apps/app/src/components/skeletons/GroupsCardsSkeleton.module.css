@@ -14,13 +14,10 @@
     gap: var(--cp-space-2);
 }
 
-/* Below `lg` (Radix lg, 1280) the #450 header: the size 4 title, a 36 search circle and a 36 high
-   Create button; from `lg` the desktop header keeps the #1016 blocks. */
+/* Below `lg` (Radix lg, 1280) the #450 header: a 36 search circle and a 36 high Create button; the
+   title block keeps the title shape, as the heading is title-3 at every width (#1290). From `lg`
+   the desktop header keeps the #1016 blocks. */
 @media (max-width: 1279px) {
-    .header .title[data-shape] {
-        height: calc(var(--cp-space-4) + var(--cp-space-1) / 2);
-    }
-
     .icons .search[data-shape] {
         width: var(--cp-control-height-sm);
         height: var(--cp-control-height-sm);

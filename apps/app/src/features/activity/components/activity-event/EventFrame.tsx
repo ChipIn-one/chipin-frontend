@@ -23,11 +23,7 @@ const EventFrame = ({ children }: Props) => {
         return <EventRowFrame>{children}</EventRowFrame>;
     }
 
-    return (
-        <Card size="1" mb="2">
-            {children}
-        </Card>
-    );
+    return <Card size="1">{children}</Card>;
 };
 
 /**

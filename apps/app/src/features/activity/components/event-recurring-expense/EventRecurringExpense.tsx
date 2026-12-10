@@ -16,8 +16,6 @@ import { useIsActivityDayRow } from '../activity-event/ActivityFeedContext';
 import { EventRowFrame } from '../activity-event/EventFrame';
 import { EventIcon } from '../activity-event/EventIcon';
 
-import styles from './EventRecurringExpense.module.css';
-
 const DESCRIPTION_KEYS = {
     RECURRING_EXPENSE_CREATED: 'event.recurringExpenseCreatedDescription',
     RECURRING_EXPENSE_UPDATED: 'event.recurringExpenseUpdatedDescription',
@@ -72,11 +70,7 @@ const EventRecurringExpense = ({ event }: Props) => {
     );
 
     // From `lg` a row of the day card (DSH-030); below it its own card.
-    return isDayRow ? (
-        <EventRowFrame>{body}</EventRowFrame>
-    ) : (
-        <Card className={styles.card}>{body}</Card>
-    );
+    return isDayRow ? <EventRowFrame>{body}</EventRowFrame> : <Card>{body}</Card>;
 };
 
 export { EventRecurringExpense };

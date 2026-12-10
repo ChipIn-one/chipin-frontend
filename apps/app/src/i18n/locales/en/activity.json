@@ -106,6 +106,7 @@
             "coverAdded": "Added",
             "coverChanged": "Changed",
             "coverRemoved": "Removed",
+            "newCover": "New cover",
             "on": "On",
             "off": "Off"
         }

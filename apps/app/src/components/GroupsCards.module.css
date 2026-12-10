@@ -44,6 +44,15 @@
     min-height: var(--cp-touch-target);
 }
 
+/* #450 the Groups heading: the DS title-3 role at every width, one line. */
+.title {
+    min-width: 0;
+    overflow: hidden;
+    font: var(--cp-type-title-3);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 /* #1235 the Home supporting pane: the Groups section title, title-2, one line. */
 .paneTitle {
     margin: 0;

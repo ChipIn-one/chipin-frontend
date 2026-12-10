@@ -477,7 +477,9 @@ test('ACT-042 renders GROUP_UPDATED without changes, or not navigable, as a plai
     render(
         <DomMemoryRouter>
             <ActivityEvent
-                event={groupUpdatedEvent([{ field: 'cover', change: 'added' }])}
+                event={groupUpdatedEvent([
+                    { field: 'cover', change: 'added', newUrl: 'https://cdn.test/a.jpg' },
+                ])}
                 isNavigable={false}
             />
         </DomMemoryRouter>,
