@@ -72,8 +72,9 @@
     background: var(--cp-surface-card);
 }
 
+/* #1235 (d1235 Home `.p3-card-head`): no bottom padding, the rows start under the 44 header. */
 .paneHead {
-    padding: var(--cp-space-3) var(--cp-space-4) var(--cp-space-2);
+    padding: var(--cp-space-3) var(--cp-space-4) 0;
 }
 
 /* The rows sit on the card itself: no second surface or radius (doubled to beat `List`). */

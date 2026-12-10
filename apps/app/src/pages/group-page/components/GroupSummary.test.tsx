@@ -42,7 +42,7 @@ const groupWith = (...nets: Readonly<Record<string, number>>[]) => {
 
 const renderSummary = (
     group: ReturnType<typeof groupWith>,
-    variant: 'card' | 'header' = 'card',
+    variant: 'card' | 'header' | 'pane' = 'card',
 ) => {
     const client = createTestQueryClient();
 
@@ -145,6 +145,28 @@ test('header: with a currency without a rate, the hero keeps the per-currency li
     const { container } = renderSummary(groupWith({ USD: 10 }, { GBP: -5 }), 'header');
 
     expect(heroOf(container)?.textContent).toBe('+10 USD');
+    expect(linesOf(container)).toContain('You are owed 10 USD');
+    expect(linesOf(container)).toContain('You owe 5 GBP');
+});
+
+test('GRP-064 pane (#1235): "Your balance" and the hero, without the owed/owing split', () => {
+    const { container } = renderSummary(groupWith({ USD: 30 }, { USD: -10 }), 'pane');
+
+    expect(screen.getByRole('region', { name: 'Your balance in Lisbon trip' })).toBeTruthy();
+    expect(screen.getByText('Your balance')).toBeTruthy();
+    expect(screen.queryByText('In Lisbon trip')).toBeNull();
+    expect(heroOf(container)?.textContent).toBe('+20 USD');
+    expect(container.querySelector('[data-split]')).toBeNull();
+    expect(linesOf(container)).toEqual([]);
+});
+
+test('GRP-064 pane: the per-currency lines stay when the hero cannot tell the whole balance', () => {
+    rates = { USD: '1' };
+
+    const { container } = renderSummary(groupWith({ USD: 10 }, { GBP: -5 }), 'pane');
+
+    expect(heroOf(container)?.textContent).toBe('+10 USD');
+    expect(container.querySelector('[data-split]')).toBeNull();
     expect(linesOf(container)).toContain('You are owed 10 USD');
     expect(linesOf(container)).toContain('You owe 5 GBP');
 });
