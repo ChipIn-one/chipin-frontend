@@ -578,11 +578,18 @@ test.describe('NET-007 offline expense writes (VITE_FEATURE_OFFLINE_WRITES on)',
                 : route.continue(),
         );
         await network.goOnline();
-        const sheet = await openOutboxSheet(page);
-        const row = sheet.getByRole('listitem').filter({ hasText: description });
-        await expect(row).toContainText('Not sent', { timeout: 30_000 });
-        await expect(row).toContainText('The server rejected the data');
+        let sheet = await openOutboxSheet(page);
+        const notSentRow = sheet.getByRole('listitem').filter({ hasText: description });
+        await expect(notSentRow).toContainText('Not sent', { timeout: 30_000 });
+        await expect(notSentRow).toContainText('The server rejected the data');
+        // A refused write still counts as unsent (the badge counts pending and failed operations).
+        // The open sheet is modal and hides the badge from the accessibility tree: read it closed.
+        await closeOutboxSheet(sheet);
         await expect(unsentBadge(page)).toContainText('Unsent: 1');
+
+        sheet = await openOutboxSheet(page);
+        const row = sheet.getByRole('listitem').filter({ hasText: description });
+        await expect(row).toContainText('Not sent');
 
         await row.getByRole('button', { name: `Discard: ${description}`, exact: true }).click();
         const confirm = page.getByRole('alertdialog', { name: 'Cancel this operation?' });
