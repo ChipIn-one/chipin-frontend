@@ -33,7 +33,10 @@ const CreateUpdateGroupModal = ({
 }: Props) => {
     const { t } = useTranslation('group');
     const isCreateMode = target.type === 'create';
-    const isSaving = useIsGroupFormSaving();
+    // A group write runs, or New group reads the groups before a Retry (#1292): nothing dismisses.
+    const [isFormBusy, setIsFormBusy] = useState(false);
+    const isGroupWriteRunning = useIsGroupFormSaving();
+    const isSaving = isGroupWriteRunning || isFormBusy;
     const [isModalOpenedInternal, setIsModalOpenedInternal] = useState(defaultOpen);
     const isModalOpened = isOpened ?? isModalOpenedInternal;
     const setIsModalOpened = (isOpen: boolean) => {
@@ -78,6 +81,7 @@ const CreateUpdateGroupModal = ({
                     key={String(formKey)}
                     onClose={onSaved}
                     onDirtyChange={setIsDirty}
+                    onBusyChange={setIsFormBusy}
                 />
             ) : (
                 <UpdateGroupForm

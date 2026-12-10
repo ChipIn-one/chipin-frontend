@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Button, Flex, Separator } from '@radix-ui/themes';
 import { ChevronRightIcon, LogOutIcon, Trash2Icon, UserMinusIcon } from 'lucide-react';
@@ -26,6 +26,9 @@ interface Props {
     group: Group;
 }
 
+/** How long a member just added reads "Added just now" (#1101 board 4 c). */
+const ADDED_NOW_MS = 5 * 60 * 1000;
+
 /**
  * Below `lg`: Add people, the members (the owner can kick), Simplify debts, then Leave and Delete.
  * From `lg` the Settings tab is the desktop form (`GroupSettingsForm`, GRP-066).
@@ -37,6 +40,33 @@ const GroupSettingsTab = ({ group }: Props) => {
     const isGroupOwner = group.role === 'OWNER';
     const [isInviteOpen, setIsInviteOpen] = useState(false);
     const [isAddPeopleOpen, setIsAddPeopleOpen] = useState(false);
+    // #1101 board 4 c: the people this tab just added read "Added just now" for 5 minutes.
+    const [addedIds, setAddedIds] = useState<readonly string[]>([]);
+    // One timer per member: adding them again restarts it.
+    const addedTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+    useEffect(() => {
+        const timers = addedTimers.current;
+
+        return () => {
+            timers.forEach(clearTimeout);
+            timers.clear();
+        };
+    }, []);
+
+    const markAdded = (ids: readonly string[]) => {
+        setAddedIds(previous => [...previous, ...ids.filter(id => !previous.includes(id))]);
+        ids.forEach(id => {
+            clearTimeout(addedTimers.current.get(id));
+            addedTimers.current.set(
+                id,
+                setTimeout(() => {
+                    addedTimers.current.delete(id);
+                    setAddedIds(previous => previous.filter(added => added !== id));
+                }, ADDED_NOW_MS),
+            );
+        });
+    };
 
     return (
         <Flex direction="column" gap="5">
@@ -61,6 +91,7 @@ const GroupSettingsTab = ({ group }: Props) => {
                         open={isAddPeopleOpen}
                         onOpenChange={setIsAddPeopleOpen}
                         onInvite={() => setIsInviteOpen(true)}
+                        onAdded={markAdded}
                     />
                     <GroupInviteSheet
                         group={group}
@@ -69,20 +100,35 @@ const GroupSettingsTab = ({ group }: Props) => {
                     />
                 </ListSection>
 
-                {/* ── MEMBERS section ── */}
+                {/* ── Members (#1101 board 2 a, 4 c): the count as the header; "You" or "Added just
+                    now" under a name, never the email (the join date is not in the API). ── */}
                 <ListSection>
-                    <SectionHeader title={t('group:page.settings.membersSection')} />
+                    <SectionHeader
+                        title={t('group:page.settings.membersCount', {
+                            count: group.members.length,
+                        })}
+                    />
                     <List dividerInset="leading">
                         {group.members.map(member => {
                             const isCurrentUser = member.user.id === user?.id;
+                            let description: ReactNode;
+
+                            if (isCurrentUser) {
+                                description = t('group:page.membersTab.you');
+                            } else if (addedIds.includes(member.user.id)) {
+                                description = (
+                                    <span className={styles.addedNow}>
+                                        {t('group:page.settings.addedNow')}
+                                    </span>
+                                );
+                            }
 
                             return (
                                 <MemberRow
                                     key={member.user.id}
                                     user={member.user}
                                     isOwner={member.user.id === group.creator.id}
-                                    isCurrentUser={isCurrentUser}
-                                    description={member.user.email}
+                                    description={description}
                                     trailing={
                                         isUserOwner && !isCurrentUser ? (
                                             <KickGroupMemberAlertDialog

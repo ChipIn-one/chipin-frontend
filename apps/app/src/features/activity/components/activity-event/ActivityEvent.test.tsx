@@ -2,15 +2,18 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 // The group-updated row is a react-router-dom `Link` (the other cards are mocked here).
 import { MemoryRouter as DomMemoryRouter } from 'react-router-dom';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
 import type { ActivityAction } from 'constants/activity';
 import { ACTIVITY_ACTIONS } from 'constants/activity';
 import type { GroupActivityDetails, GroupActivityEvent } from 'entities/activity';
 import { legacyActivityEvent } from 'entities/balance';
+import type { SelfUser } from 'entities/users';
 import type { Money } from 'shared/money';
 import { moneyInputText } from 'shared/money';
+import { useAuthStore } from 'store/authStore';
+import { seedSelfUser } from 'test/selfUserSeed';
 
 import { ActivityEvent } from './ActivityEvent';
 
@@ -28,11 +31,16 @@ vi.mock('basics/avatar', () => ({
     Avatar: () => <span />,
 }));
 
-// The key itself; the added members' names follow it, so the test sees how they are joined.
+// The key itself; the added members' names follow it, so the test sees how they are joined
+// (`event.namesAnd` joins the last name with "and").
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string, options?: { members?: string }) =>
-            options?.members ? `${key}: ${options.members}` : key,
+        t: (key: string, options?: { members?: string; rest?: string; last?: string }) => {
+            if (options?.rest !== undefined && options.last !== undefined) {
+                return `${options.rest} and ${options.last}`;
+            }
+            return options?.members ? `${key}: ${options.members}` : key;
+        },
     }),
 }));
 
@@ -64,6 +72,34 @@ const baseEvent = {
     createdAt: 1785328628,
     parentActivityId: null,
 };
+
+const selfUser = {
+    id: 'self',
+    email: 'self@example.com',
+    displayName: 'Me',
+    picture: null,
+    role: 'USER',
+    subscriptionUntil: null,
+    inviteToken: 'invite-token-self',
+    createdAt: 1,
+    updatedAt: 1,
+    settings: {
+        defaultCurrency: 'USD',
+        defaultCategory: 'food',
+        timeFormat: '24h',
+        language: 'en',
+        theme: 'system',
+        simplifyDebts: true,
+        skipCategory: false,
+        soloModeByDefault: false,
+        saveGroupExpensesToSolo: false,
+        sex: 'male',
+    },
+} satisfies SelfUser;
+
+afterEach(() => {
+    useAuthStore.setState({ status: 'unknown' });
+});
 
 const transferMetadata = {
     type: 'expense_transfer' as const,
@@ -310,15 +346,32 @@ test.each([
     expect(screen.getByText(text)).toBeTruthy();
 });
 
-test('ACT-040 renders MEMBERS_ADDED with the added members joined by commas', () => {
+test('ACT-040 renders MEMBERS_ADDED with the added members joined with "and", the group on the meta line', () => {
     const event = groupEvent(ACTIVITY_ACTIONS.MEMBERS_ADDED, [
         { userId: 'u2', displayName: 'Bob' },
         { userId: 'u3', displayName: 'Cid' },
+        { userId: 'u4', displayName: 'Dan' },
     ]);
 
     render(<ActivityEvent event={legacyActivityEvent(event)} />);
 
-    expect(screen.getByText('event.membersAddedDescription: Bob, Cid')).toBeTruthy();
+    expect(screen.getByText('event.membersAddedDescription: Bob, Cid and Dan')).toBeTruthy();
+    // #1101 board 4 b: "Trip · <time>" under the sentence.
+    expect(screen.getByText(/^Trip ·/)).toBeTruthy();
+});
+
+test('ACT-040 MEMBERS_ADDED by the signed-in user reads "You added …"', () => {
+    useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
+    seedSelfUser({ ...selfUser, id: baseEvent.actorUserId });
+    const event = groupEvent(ACTIVITY_ACTIONS.MEMBERS_ADDED, [
+        { userId: 'u2', displayName: 'Jordan' },
+        { userId: 'u3', displayName: 'Sam' },
+    ]);
+
+    render(<ActivityEvent event={legacyActivityEvent(event)} />);
+
+    expect(screen.getByText('event.membersAddedByYouDescription: Jordan and Sam')).toBeTruthy();
+    expect(screen.queryByText(/event\.membersAddedDescription/)).toBeNull();
 });
 
 test('ACT-040 renders SETTLEMENT_UPDATED as a settlement linked to its creation activity', () => {

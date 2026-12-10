@@ -56,6 +56,8 @@ interface FriendPickerProps {
 
 const SKELETON_CELLS = Array.from({ length: FREQUENT_GRID_SIZE }, (_, index) => index);
 
+const noop = () => undefined;
+
 interface FriendCellProps {
     friend: KnownUser;
     isSelected: boolean;
@@ -203,28 +205,46 @@ const FriendPicker = ({
             );
         }
 
+        // #1101 board 2 f: the header and the grid as skeletons, the search shown but disabled
+        // until the friends are known.
         return (
-            <SkeletonGroup label={t('friendPicker.loading')} className={cx(styles.grid, className)}>
-                {SKELETON_CELLS.map(index => (
-                    <span key={index} className={styles.skeletonCell}>
-                        <SkeletonBlock shape="avatar" className={styles.skeletonAvatar} />
-                        <SkeletonBlock shape="line" className={styles.skeletonName} />
+            <div className={cx(styles.root, className)}>
+                <SkeletonGroup label={t('friendPicker.loading')} className={styles.skeleton}>
+                    <span className={styles.header}>
+                        <SkeletonBlock shape="line" className={styles.skeletonHeader} />
                     </span>
-                ))}
-            </SkeletonGroup>
+                    <span className={styles.grid}>
+                        {SKELETON_CELLS.map(index => (
+                            <span key={index} className={styles.skeletonCell}>
+                                <SkeletonBlock shape="avatar" className={styles.skeletonAvatar} />
+                                <SkeletonBlock shape="line" className={styles.skeletonName} />
+                            </span>
+                        ))}
+                    </span>
+                </SkeletonGroup>
+                <SearchField
+                    label={t('friendPicker.search')}
+                    placeholder={t('friendPicker.search')}
+                    value=""
+                    disabled
+                    onValueChange={noop}
+                />
+            </div>
         );
     }
 
     if (eligible.length === 0) {
-        return (
-            <div className={cx(styles.empty, className)}>
-                {emptyState ?? (
-                    <>
-                        <p className={styles.emptyTitle}>{t('friendPicker.emptyTitle')}</p>
-                        <p className={styles.hint}>{t('friendPicker.emptyDescription')}</p>
-                    </>
-                )}
-            </div>
+        // A caller's own empty state (Add people, board 2 e) as given; the default invite prompt
+        // sits in a card (#1101 board 1 f: an inline empty state in a grouped list).
+        return emptyState ? (
+            <div className={cx(styles.empty, className)}>{emptyState}</div>
+        ) : (
+            <List className={className}>
+                <ListRow
+                    title={t('friendPicker.emptyTitle')}
+                    description={t('friendPicker.emptyDescription')}
+                />
+            </List>
         );
     }
 

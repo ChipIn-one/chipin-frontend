@@ -358,7 +358,9 @@
             "settings": "Settings"
         },
         "settings": {
-            "membersSection": "MEMBERS",
+            "membersCount_one": "{{count}} member",
+            "membersCount_other": "{{count}} members",
+            "addedNow": "Added just now",
             "kickMemberLabel": "Kick {{name}}",
             "settingsSection": "SETTINGS",
             "addPeopleTitle": "Add people",

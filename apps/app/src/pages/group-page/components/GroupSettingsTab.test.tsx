@@ -25,7 +25,7 @@ const translations: Record<string, string> = {
     'group:page.membersTab.you': 'You',
     'group:addPeople.row': 'Add people',
     'group:page.settings.kickMemberLabel': 'Kick {{name}}',
-    'group:page.settings.membersSection': 'MEMBERS',
+    'group:page.settings.membersCount': '{{count}} members',
     'group:page.settings.settingsSection': 'SETTINGS',
     'group:page.settings.simplifyDebtsOwnerOnly': 'Only the group owner can change this setting.',
     'group:page.settings.simplifyDebtsSubtitle': 'Minimize the number of transactions',
@@ -40,8 +40,10 @@ const translations: Record<string, string> = {
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string, options?: { name?: string }) =>
-            (translations[key] ?? key).replace('{{name}}', options?.name ?? ''),
+        t: (key: string, options?: { name?: string; count?: number }) =>
+            (translations[key] ?? key)
+                .replace('{{name}}', options?.name ?? '')
+                .replace('{{count}}', String(options?.count ?? '')),
     }),
 }));
 
@@ -383,6 +385,17 @@ test('GRP-044 a member who is not the owner sees no kick buttons', () => {
     // The member list renders (Bob's row), so the missing button is the owner rule, not a gap.
     expect(screen.getByText('Bob')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Kick / })).toBeNull();
+});
+
+test('GRP-063 the member list is headed by the count; "You" under the signed-in user, never an email', () => {
+    signInAsOwner();
+    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} />, { wrapper: Theme });
+
+    expect(screen.getByText('2 members')).toBeTruthy();
+    expect(screen.queryByText('MEMBERS')).toBeNull();
+    expect(screen.getByText('You')).toBeTruthy();
+    expect(screen.queryByText('alice@example.com')).toBeNull();
+    expect(screen.queryByText('bob@example.com')).toBeNull();
 });
 
 test('GRP-066 the list Settings (below lg, and the Group settings sheet) has no Edit group row', () => {

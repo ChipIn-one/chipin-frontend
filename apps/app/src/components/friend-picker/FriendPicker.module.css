@@ -42,9 +42,10 @@
     gap: var(--cp-space-2);
 }
 
+/* #1101 board 1 b: the count in secondary text, next to Clear. */
 .count {
     font: var(--cp-type-label);
-    color: var(--cp-text-primary);
+    color: var(--cp-text-secondary);
     font-variant-numeric: var(--cp-font-numeric-tabular);
 }
 
@@ -155,11 +156,16 @@
     gap: var(--cp-space-1);
 }
 
-.emptyTitle {
-    margin: 0;
-    padding: 0 var(--cp-space-1);
-    font: var(--cp-type-label);
-    color: var(--cp-text-primary);
+/* Loading (#1101 board 2 f): the header bar and the grid, spaced like the loaded picker. */
+/* Doubled to win over the SkeletonGroup's own `.group` gap (12), whatever the CSS order. */
+.skeleton.skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+}
+
+.header .skeletonHeader[data-shape] {
+    width: calc(var(--cp-space-9) + var(--cp-space-4));
 }
 
 .skeletonCell {

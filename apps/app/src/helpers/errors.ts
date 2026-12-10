@@ -64,19 +64,25 @@ export const resolveApiErrorMessageFromError = (
     return resolveApiErrorPayloadMessage(getApiErrorPayload(error), fallbackMessage);
 };
 
+// `ApiError` and `ApiResponseFormatError` are backend responses too (a codeless 5xx, an HTML 502).
+const hasApiResponse = (error: unknown): boolean =>
+    getApiErrorResponse(error) !== undefined ||
+    error instanceof ApiError ||
+    error instanceof ApiResponseFormatError;
+
+/**
+ * The request got no HTTP response at all (network, timeout): the only failure a caller offers
+ * Retry for. Any answer, a codeless 5xx or an unreadable 502 included, is a response.
+ */
+export const isNoResponseError = (error: unknown): boolean => !hasApiResponse(error);
+
 export const normalizeApiError = (error: unknown): RequestError => {
-    const response = getApiErrorResponse(error);
     const payload = getApiErrorPayload(error);
     const defaultMessage = i18n.t('toasts:common.requestFailed', {
         defaultValue: 'Request failed',
     });
-    // `ApiError` and `ApiResponseFormatError` are backend responses too: their own (English)
-    // messages are not user-facing.
-    const hasResponse =
-        response !== undefined ||
-        error instanceof ApiError ||
-        error instanceof ApiResponseFormatError;
-    const fallbackMessage = hasResponse
+    // A backend response's own (English) message is not user-facing.
+    const fallbackMessage = hasApiResponse(error)
         ? defaultMessage
         : (getErrorMessage(error) ?? defaultMessage);
 
