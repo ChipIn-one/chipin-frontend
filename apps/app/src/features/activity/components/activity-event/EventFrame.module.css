@@ -1,0 +1,46 @@
+/* An event as a row of a day card (#1235, DSH-030): the ListRow padding and height, no surface. */
+.row {
+    box-sizing: border-box;
+    position: relative;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--cp-row-height-2);
+    margin: 0;
+    padding: var(--cp-space-3) var(--cp-space-4);
+    color: var(--cp-text-primary);
+    text-align: start;
+    text-decoration: none;
+}
+
+/* A row that opens its activity: the ListRow hover, pressed, focus and selected fills. */
+.link {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+    .link:hover {
+        background: var(--cp-fill-hover);
+    }
+}
+
+.link:active {
+    background: var(--cp-fill-pressed);
+}
+
+.link:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
+    border-radius: var(--cp-radius-card);
+}
+
+/* The selected row of a list whose pane shows it (list-detail, `aria-current`; ACT-043). */
+.link[aria-current='true'] {
+    background: var(--cp-accent-surface-subtle);
+}
+
+/* A ListRow link of a day card: the selected row of the desktop Activity page (ACT-043). */
+.current[aria-current='true'] {
+    background: var(--cp-accent-surface-subtle);
+}

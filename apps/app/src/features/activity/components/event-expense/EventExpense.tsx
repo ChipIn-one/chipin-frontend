@@ -10,9 +10,13 @@ import { abs, fromUnits, isZero, negate, sign, sub } from 'shared/money';
 
 import { Amount, LedgerScopeBadge } from 'basics';
 import { Card } from 'basics/card';
+import { ListRow, type ListRowContentProps, RowAmount } from 'basics/list';
 
+import { useIsActivityDayRow } from '../activity-event/ActivityFeedContext';
 import type { ActivityRowLinkProps } from '../activity-event/ActivitySelectionContext';
+import { eventRowClassNames } from '../activity-event/EventFrame';
 import { EventIcon } from '../activity-event/EventIcon';
+import { useLedgerScopeLabel } from '../activity-event/useLedgerScopeLabel';
 
 import { ExpenseIcon } from './components';
 
@@ -46,20 +50,96 @@ const EventExpense = ({ event, to, linkProps }: Props) => {
     const debtColor = isUserLender ? PROP_COLOR.debtOwed : PROP_COLOR.debtOwing;
     const description = event.metadata.description;
     const reversedClassName = isReversed ? styles.reversed : undefined;
+    const isDayRow = useIsActivityDayRow();
+    const scope = useLedgerScopeLabel(event.metadata.groupId, event.metadata.groupName);
+
+    const icon = (
+        <EventIcon event={event} isActorInText={isReversed}>
+            <ExpenseIcon
+                action={event.action}
+                category={event.metadata.category}
+                subcategory={event.metadata.subcategory}
+                hasCurrentUser={Boolean(user)}
+                isCurrentUserPayer={isCurrentUserPayer}
+            />
+        </EventIcon>
+    );
+
+    if (isDayRow) {
+        // DSH-030 (#1235): a row of the day card. Second line "Group · who paid" (no badge; in the
+        // group's own feed "who paid" and the total); on the right the viewer's share, its word under it.
+        const payer = isCurrentUserPayer
+            ? t('pane.youPaidMeta')
+            : t('event.paidAmount', { payer: event.metadata.payerDisplayName });
+
+        const row: ListRowContentProps = {
+            height: 'double',
+            leading: icon,
+            title: (
+                <span className={reversedClassName}>{description || t('pane.expenseTitle')}</span>
+            ),
+            description: (
+                <>
+                    <span className={reversedClassName}>
+                        {scope ? (
+                            `${scope} · ${payer}`
+                        ) : (
+                            <>
+                                {payer}{' '}
+                                <Amount
+                                    className={reversedClassName}
+                                    money={amount}
+                                    tokenCode={amount.currency}
+                                    type="summary"
+                                />
+                            </>
+                        )}
+                    </span>
+                    {isReversed ? (
+                        <span className={styles.line}>
+                            {t('event.expenseReversedDescription', {
+                                actor: event.actorSnapshot.displayName,
+                            })}
+                        </span>
+                    ) : null}
+                </>
+            ),
+            trailing: isZero(userExpenseDebt) ? undefined : (
+                <span className={reversedClassName}>
+                    <RowAmount
+                        tone={isUserLender ? 'owed' : 'owing'}
+                        amount={
+                            <Amount
+                                className={reversedClassName}
+                                money={abs(userExpenseDebt)}
+                                tokenCode={amount.currency}
+                                type="summary"
+                            />
+                        }
+                        word={t(isUserLender ? 'pane.youLent' : 'pane.youBorrowed')}
+                    />
+                </span>
+            ),
+        };
+
+        return to ? (
+            <ListRow
+                {...row}
+                {...linkProps}
+                as="link"
+                to={to}
+                className={eventRowClassNames.current}
+            />
+        ) : (
+            <ListRow {...row} />
+        );
+    }
 
     const body = (
         <Flex justify="between" align="center" gap="3">
             <Flex direction="column" gap="1" minWidth="0" flexGrow="1">
                 <Flex gap="3" align="center" minWidth="0">
-                    <EventIcon event={event} isActorInText={isReversed}>
-                        <ExpenseIcon
-                            action={event.action}
-                            category={event.metadata.category}
-                            subcategory={event.metadata.subcategory}
-                            hasCurrentUser={Boolean(user)}
-                            isCurrentUserPayer={isCurrentUserPayer}
-                        />
-                    </EventIcon>
+                    {icon}
                     <Flex direction="column" align="start" gap="1">
                         {description ? (
                             <Text size="3" weight="medium" className={reversedClassName}>

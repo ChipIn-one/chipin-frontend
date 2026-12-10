@@ -20,9 +20,11 @@ interface Props {
     activeFilter: ActivityFilter;
     /** Resets the type filter to All: the action of a filtered-out empty list (EXP-066). */
     onShowAll: () => void;
+    /** From `lg` (DSH-030): one card per day; the day headers follow the page's h1. */
+    isDayCards?: boolean;
 }
 
-const ActivityList = ({ activeFilter, onShowAll }: Props) => {
+const ActivityList = ({ activeFilter, onShowAll, isDayCards = false }: Props) => {
     const { t } = useTranslation('activity');
     const {
         events,
@@ -114,6 +116,8 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
                 emptyState={emptyState}
                 isFullActivityFeed
                 isNavigable
+                isDayCards={isDayCards}
+                dayHeadingLevel="h2"
             />
 
             {isNextPageLoading && (
