@@ -8,3 +8,8 @@
 .card.card {
     margin-bottom: var(--cp-space-2);
 }
+
+/* One line of a day card row's description (DSH-030). */
+.line {
+    display: block;
+}

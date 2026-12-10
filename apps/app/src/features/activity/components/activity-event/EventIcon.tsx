@@ -73,7 +73,7 @@ interface Props {
 }
 
 const EventIcon = ({ event, children, isActorInText = false }: Props) => (
-    <span className={styles.root}>
+    <span className={styles.root} data-event-icon="">
         {children}
         <ActorAvatar event={event} isActorInText={isActorInText} />
     </span>
