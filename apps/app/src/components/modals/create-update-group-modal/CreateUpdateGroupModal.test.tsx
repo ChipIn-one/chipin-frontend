@@ -1972,6 +1972,12 @@ describe('GRP-007 Add friends in New group', () => {
         retryAction(1);
         expect(log).toEqual(['GET']);
         expect(bodies).toHaveLength(1);
+        // The timed-out read leaves no cached entry behind.
+        expect(
+            getDefaultTestQueryClient()
+                .getQueryCache()
+                .find({ queryKey: ['groupsListFreshRead'] }),
+        ).toBeUndefined();
         // Not busy any more: close asks to discard the filled-in form.
         await user.click(screen.getByRole('button', { name: 'buttons.close' }));
         expect(await screen.findByRole('alertdialog')).toBeTruthy();
