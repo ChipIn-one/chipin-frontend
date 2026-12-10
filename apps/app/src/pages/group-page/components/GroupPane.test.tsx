@@ -202,9 +202,13 @@ test('GRP-064 a pane Balances row shows the balance as its trailing amount, with
     const [sam, , riley, kim, lee] = rowElementsOf(balances);
 
     expect(balances.textContent).not.toContain('Owner');
-    // One debt: the amount, then its words under it, as the row's trailing.
-    expect(sam?.querySelector('[data-tone="owed"]')?.textContent).toBe('30 USDYou are owed');
-    expect(riley?.querySelector('[data-tone="owing"]')?.textContent).toBe('10 USDYou owe');
+    // One debt: the amount over its words on screen, one phrase in the text (the e2e
+    // `expectBalance` reads "You owe 10 USD"), as the row's trailing.
+    expect(sam?.querySelector('[data-tone="owed"]')?.textContent).toBe('You are owed 30 USD');
+    expect(riley?.querySelector('[data-tone="owing"]')?.textContent).toBe('You owe 10 USD');
+    expect(
+        within(balances).getAllByText(/^You owe\b/, { selector: '[data-tone]' })[0]?.textContent,
+    ).toBe('You owe 10 USD');
     // Settled up, or debts in more than one currency: the exact balance lines, trailing.
     expect(kim?.textContent).toContain('Settled up');
     expect(lee?.textContent).toContain('You are owed 5 USD');
