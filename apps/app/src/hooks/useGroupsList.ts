@@ -67,13 +67,21 @@ export const useGroupsList = (): GroupsListResult => {
 /** The groups, or an empty list (the same array each render) before they are loaded. */
 export const useGroups = (): Group[] => useGroupsList().groups ?? NO_GROUPS;
 
+/** How long New group's lost-create check waits for the groups (ms); then it counts as failed. */
+export const LOST_CREATE_READ_TIMEOUT_MS = 10_000;
+
+// The check reads under its own key, so the shared list query keeps its options (retries, paused
+// offline) and its observers are not cancelled; the entry is removed when the read ends.
+const FRESH_READ_KEY = ['groupsListFreshRead'] as const;
+
 export interface GroupsListReader {
     /** The ids of the groups the cache holds now; undefined while no list is loaded. */
     cachedGroupIds: () => ReadonlySet<string> | undefined;
     /**
-     * Reads the groups again (every loaded page) and gives them. Undefined when it cannot or did not
-     * read them: signed out, another client, the network not usable, or the read failed. It never
-     * gives the cache as fresh and never waits for the network (no retry, never paused).
+     * Reads the groups again (as many pages as the cache holds) and gives them. Undefined when it
+     * cannot or did not read them: signed out, another client, the network not usable, the read
+     * failed, or it took over 10 s. It never gives the cache as fresh and never waits for the
+     * network (no retry, never paused).
      */
     readFreshGroups: () => Promise<Group[] | undefined>;
 }
@@ -89,30 +97,46 @@ export const useGroupsListReader = (): GroupsListReader => {
 
     return useMemo(() => {
         const options = groupsListQueryOptions();
+        const cachedList = () => client.getQueryData<GroupsListData>(options.queryKey);
 
         return {
             cachedGroupIds: () => {
-                const data = client.getQueryData<GroupsListData>(options.queryKey);
+                const data = cachedList();
 
                 return data ? new Set(flattenGroupsList(data).map(group => group.id)) : undefined;
             },
             readFreshGroups: () => {
-                if (!isEnabled || !isNetworkUsable()) {
+                const readPage = options.queryFn;
+
+                if (!isEnabled || !isNetworkUsable() || typeof readPage !== 'function') {
                     return Promise.resolve(undefined);
                 }
-                // A list read in flight (maybe paused offline) is not joined: it is cancelled
-                // and read anew, once, whatever the network mode.
-                return client
-                    .cancelQueries({ queryKey: options.queryKey, exact: true })
-                    .then(() =>
-                        client.fetchInfiniteQuery({
-                            ...options,
-                            staleTime: 0,
-                            retry: false,
-                            networkMode: 'always',
-                        }),
-                    )
+                let timer: ReturnType<typeof setTimeout> | undefined;
+                const timedOut = new Promise<undefined>(resolve => {
+                    timer = setTimeout(() => {
+                        void client.cancelQueries({ queryKey: FRESH_READ_KEY, exact: true });
+                        resolve(undefined);
+                    }, LOST_CREATE_READ_TIMEOUT_MS);
+                });
+                const read = client
+                    .fetchInfiniteQuery({
+                        queryKey: FRESH_READ_KEY,
+                        // The list's own page read, under the list's key.
+                        queryFn: context => readPage({ ...context, queryKey: options.queryKey }),
+                        initialPageParam: options.initialPageParam,
+                        getNextPageParam: options.getNextPageParam,
+                        pages: Math.max(cachedList()?.pages.length ?? 1, 1),
+                        staleTime: 0,
+                        gcTime: 0,
+                        retry: false,
+                        networkMode: 'always',
+                    })
                     .then(flattenGroupsList, () => undefined);
+
+                return Promise.race([read, timedOut]).finally(() => {
+                    clearTimeout(timer);
+                    client.removeQueries({ queryKey: FRESH_READ_KEY, exact: true });
+                });
             },
         };
     }, [client, isEnabled]);

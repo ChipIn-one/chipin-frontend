@@ -1634,6 +1634,7 @@ describe('GRP-007 Add friends in New group', () => {
         before = [],
         after = [],
         listAfter,
+        lostCreates = 1,
         next = () =>
             HttpResponse.json({
                 ...group,
@@ -1645,6 +1646,8 @@ describe('GRP-007 Add friends in New group', () => {
         after?: readonly Group[];
         listAfter?: () => Promise<Response> | Response;
         next?: () => Promise<Response> | Response;
+        /** How many creates in a row get no answer. */
+        lostCreates?: number;
     } = {}) => {
         const bodies: unknown[] = [];
         const log: string[] = [];
@@ -1653,7 +1656,7 @@ describe('GRP-007 Add friends in New group', () => {
             http.post('*/groups', async ({ request }) => {
                 log.push('POST');
                 bodies.push(await request.json());
-                return bodies.length === 1 ? HttpResponse.error() : next();
+                return bodies.length <= lostCreates ? HttpResponse.error() : next();
             }),
             http.get('*/groups', () => {
                 log.push('GET');
@@ -1806,7 +1809,8 @@ describe('GRP-007 Add friends in New group', () => {
         await waitFor(() => {
             expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
         });
-        expect(log).toEqual(['GET', 'POST']);
+        // The check's read, then the create (the list, never loaded, may be read again after).
+        expect(log.slice(0, 2)).toEqual(['GET', 'POST']);
         expect(bodies).toHaveLength(2);
     });
 
@@ -1834,6 +1838,9 @@ describe('GRP-007 Add friends in New group', () => {
             expect(bodies).toHaveLength(2);
         });
         expect(log).toEqual(['GET', 'POST']);
+        // From the check through the create the modal stays busy: close does nothing.
+        await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
         act(() => {
             retry.onClick();
         });
@@ -1890,6 +1897,85 @@ describe('GRP-007 Add friends in New group', () => {
                 onlineManager.setOnline(true);
             });
         }
+    });
+
+    test('GRP-007 a renamed resend that also got no answer: Retry still finds the group the first name made', async () => {
+        const user = await openWithFriends();
+        const lost = { ...group, id: 'lost-trip', name: 'Trip', createdAt: 1 };
+        const { bodies, log } = serveUnanswered({ after: [lost], lostCreates: 2 });
+
+        await loadGroupsList();
+        // The first read after the first create must not find it yet.
+        let isTripListed = false;
+
+        server.use(
+            http.get('*/groups', () => {
+                log.push('GET');
+                return HttpResponse.json({ items: isTripListed ? [lost] : [], nextCursor: null });
+            }),
+        );
+        await failOnce(user, log);
+
+        const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+
+        await user.clear(nameInput);
+        await user.type(nameInput, 'Lisbon');
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+        await waitFor(() => {
+            expect(toast.error).toHaveBeenCalledTimes(2);
+        });
+        expect(log).toEqual(['GET', 'POST']);
+
+        isTripListed = true;
+        act(() => {
+            retryAction(1).onClick();
+        });
+        await waitFor(() => {
+            expect(screen.getByTestId('location').textContent).toBe('/group/lost-trip');
+        });
+        expect(bodies).toEqual([
+            { name: 'Trip', type: 'OTHER', memberIds: ['sam'] },
+            { name: 'Lisbon', type: 'OTHER', memberIds: ['sam'] },
+        ]);
+    });
+
+    test('GRP-007 a groups read with no reply in 10 s counts as failed: Retry shows again and the modal unlocks', async () => {
+        const user = await openWithFriends();
+        const { held, release } = heldUntilReleased();
+        const { bodies, log } = serveUnanswered({
+            listAfter: async () => {
+                await held;
+                return HttpResponse.json({ items: [], nextCursor: null });
+            },
+        });
+
+        await failOnce(user, log);
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            act(() => {
+                retryAction().onClick();
+            });
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(10_000 - 1);
+            });
+            expect(toast.error).toHaveBeenCalledTimes(1);
+            await act(async () => {
+                await vi.advanceTimersByTimeAsync(1);
+            });
+        } finally {
+            vi.useRealTimers();
+        }
+
+        await waitFor(() => {
+            expect(toast.error).toHaveBeenCalledTimes(2);
+        });
+        retryAction(1);
+        expect(log).toEqual(['GET']);
+        expect(bodies).toHaveLength(1);
+        // Not busy any more: close asks to discard the filled-in form.
+        await user.click(screen.getByRole('button', { name: 'buttons.close' }));
+        expect(await screen.findByRole('alertdialog')).toBeTruthy();
+        release();
     });
 
     test('GRP-007 while Retry reads the groups the form cannot be closed; a form gone meanwhile sends nothing', async () => {

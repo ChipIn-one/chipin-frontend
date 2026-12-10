@@ -58,19 +58,18 @@ const LOST_CREATE_WINDOW_S = 5 * 60;
 const comparableName = (name: string): string => name.trim().replace(/\s+/g, ' ');
 
 /**
- * The group a create with no answer may have made after all: the user's own group with the sent
- * name that was not among the groups loaded before the first create (`knownIds`). With no list
+ * The group a create with no answer may have made after all: the user's own group with one of the
+ * sent names that was not among the groups loaded before the first create (`knownIds`). With no list
  * loaded then, the newest such group created in the last 5 minutes, by the device clock: a clock
  * off by minutes from the server's can miss it (a second create) or take an older one.
  */
 const findLostCreate = (
     groups: readonly Group[],
-    name: string,
+    names: ReadonlySet<string>,
     knownIds: ReadonlySet<string> | undefined,
 ): Group | undefined => {
-    const wanted = comparableName(name);
     const candidates = groups
-        .filter(group => group.role === 'OWNER' && comparableName(group.name) === wanted)
+        .filter(group => group.role === 'OWNER' && names.has(comparableName(group.name)))
         .sort((a, b) => b.createdAt - a.createdAt);
 
     if (knownIds) {
@@ -91,10 +90,9 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     const { createGroup, isPending: isCreatingGroup } = useCreateGroup();
     const { uploadGroupCover, isPending: isUploadingCover } = useUploadGroupCover();
     const groupsReader = useGroupsListReader();
-    // After a create with no answer, the next send reads the groups again first (a lost answer may
-    // have made the group).
-    const [isCheckingLostCreate, setIsCheckingLostCreate] = useState(false);
-    const isSaving = isCreatingGroup || isUploadingCover || isCheckingLostCreate;
+    // A send runs: from a lost-create check through its create and cover upload (`isSending`).
+    const [isSendRunning, setIsSendRunning] = useState(false);
+    const isSaving = isCreatingGroup || isUploadingCover || isSendRunning;
     const [inputName, setInputName] = useState('');
     // #1025: the name was left once, or the dimmed primary was pressed with no name.
     const [isNameTouched, setIsNameTouched] = useState(false);
@@ -129,10 +127,14 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     // #1101 board 3 c: a create that got no answer offers Retry in the connection toast. One send
     // at a time: the primary button and the toast Retry share it.
     const isSending = useRef(false);
+    const setSending = (isOn: boolean) => {
+        isSending.current = isOn;
+        setIsSendRunning(isOn);
+    };
     const retryToastId = useRef<ToastId | undefined>(undefined);
-    // The name a create with no answer sent, until a create gets any answer: the group it may have
-    // made has that name.
-    const unansweredName = useRef<string | undefined>(undefined);
+    // The names (comparable) the creates with no answer sent, until a create gets any answer or
+    // the group one of them made is found: that group has one of these names.
+    const unansweredNames = useRef(new Set<string>());
     // The ids of the groups loaded before the first create was sent (undefined: no list loaded);
     // `null` until then.
     const knownGroupIds = useRef<ReadonlySet<string> | undefined | null>(null);
@@ -162,8 +164,8 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     }, []);
 
     useEffect(() => {
-        onBusyChange?.(isCheckingLostCreate);
-    }, [isCheckingLostCreate, onBusyChange]);
+        onBusyChange?.(isSendRunning);
+    }, [isSendRunning, onBusyChange]);
     useEffect(() => () => onBusyChange?.(false), [onBusyChange]);
     const {
         coverPreviewUrl,
@@ -270,28 +272,33 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     // that group instead of sending a second create. A read that cannot run or fails (offline, an
     // error) sends nothing: the connection toast with Retry shows again.
     const checkLostCreate = (): Promise<void> => {
-        const sentName = unansweredName.current;
-
-        if (isSending.current || sentName === undefined) {
+        if (isSending.current || unansweredNames.current.size === 0) {
             return Promise.resolve();
         }
-        isSending.current = true;
+        setSending(true);
         dismissRetryToast();
-        setIsCheckingLostCreate(true);
 
         return groupsReader.readFreshGroups().then(groups => {
             if (!isMounted.current) {
                 return;
             }
-            isSending.current = false;
-            setIsCheckingLostCreate(false);
+            // Ended and, when it sends, started again in this one callback: React commits both
+            // together, so the modal stays busy from the check through the create.
+            setSending(false);
             if (!groups) {
                 showNoAnswerToast();
                 return;
             }
-            afterCheckRef.current(
-                findLostCreate(groups, sentName, knownGroupIds.current ?? undefined),
+            const lostGroup = findLostCreate(
+                groups,
+                unansweredNames.current,
+                knownGroupIds.current ?? undefined,
             );
+
+            if (lostGroup) {
+                unansweredNames.current.clear();
+            }
+            afterCheckRef.current(lostGroup);
         });
     };
 
@@ -303,7 +310,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
         if ((!normalizedGroupName && !existing) || isSending.current) {
             return;
         }
-        isSending.current = true;
+        setSending(true);
         dismissRetryToast();
         // The refusal banner stays until the next submit.
         setRefusedNames(undefined);
@@ -327,7 +334,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
                   memberIds,
               })
                   .then(group => {
-                      unansweredName.current = undefined;
+                      unansweredNames.current.clear();
                       setCreatedGroupForRetry(group);
                       return group;
                   })
@@ -336,7 +343,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
 
                       // Any answer ends the check; a refusal before sending changes nothing.
                       if (!(error instanceof GroupWriteRefusedError) && !isNoResponseError(error)) {
-                          unansweredName.current = undefined;
+                          unansweredNames.current.clear();
                       }
 
                       if (refused) {
@@ -351,7 +358,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
                       } else {
                           // No answer (network): the form and the picks stay; Retry checks whether
                           // the group was made after all, then sends again.
-                          unansweredName.current = normalizedGroupName;
+                          unansweredNames.current.add(comparableName(normalizedGroupName));
                           showNoAnswerToast();
                       }
                       console.error('Error creating group:', error);
@@ -367,7 +374,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
                 },
             )
             .finally(() => {
-                isSending.current = false;
+                setSending(false);
             });
     };
 
@@ -403,7 +410,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
             return;
         }
         // A create got no answer: check for the group it may have made before sending again.
-        if (!isGroupCreated && unansweredName.current !== undefined) {
+        if (!isGroupCreated && unansweredNames.current.size > 0) {
             void checkLostCreate();
             return;
         }
