@@ -221,10 +221,33 @@ describe('GRP-063 Add people to an existing group', () => {
         expect(bodies).toEqual([{ userIds: ['sam', 'riley'] }]);
         // The canonical group (its members) is read again, not patched from the answer.
         expect(reads).toContain('trip');
-        expect(toast.success).toHaveBeenCalledWith('Added Sam and Riley');
+        expect(toast.success).toHaveBeenCalledWith('Added Sam Example and Riley Example');
         expect(toast.error).not.toHaveBeenCalled();
         // #1101 board 4 c: the member list marks them "Added just now".
         expect(onAdded).toHaveBeenCalledExactlyOnceWith(['sam', 'riley']);
+    });
+
+    test('GRP-063 #1307 the grid cell and the Added toast name a friend by the display name, not the OAuth first name', async () => {
+        const user = userEvent.setup();
+        const misha: KnownUser = {
+            ...sam,
+            user: { ...sam.user, displayName: 'Миша', firstName: 'Syllik' },
+        };
+        const after: WireGroup = { ...wire, members: [...wire.members, memberOf(misha)] };
+
+        serveAdd(() => HttpResponse.json(after), after);
+        seedKnownUsers([misha]);
+        render(<Harness />);
+
+        expect(within(cell('Миша')).getByText('Миша')).toBeTruthy();
+        expect(within(sheet()).queryByText('Syllik')).toBeNull();
+
+        await user.click(cell('Миша'));
+        await user.click(primary('Add 1 person'));
+
+        await waitFor(() => {
+            expect(toast.success).toHaveBeenCalledWith('Added Миша');
+        });
     });
 
     test('GRP-063 GRP-061 a refused friend leaves the list and is named; the rest stays picked', async () => {
@@ -249,7 +272,7 @@ describe('GRP-063 Add people to an existing group', () => {
 
         const banner = await within(sheet()).findByRole('alert');
 
-        expect(banner.textContent).toContain("Noor can't be added");
+        expect(banner.textContent).toContain("Noor Example can't be added");
         expect(banner.textContent).toContain('No longer connected — removed from the list.');
         expect(within(sheet()).queryByRole('button', { name: 'Noor Example' })).toBeNull();
         expect(cell('Sam Example').getAttribute('aria-pressed')).toBe('true');
@@ -276,7 +299,7 @@ describe('GRP-063 Add people to an existing group', () => {
 
         const banner = await within(sheet()).findByRole('alert');
 
-        expect(banner.textContent).toContain("Riley can't be added");
+        expect(banner.textContent).toContain("Riley Example can't be added");
         expect(banner.textContent).toContain('they can rejoin with the invite link');
         expect(within(sheet()).queryByRole('button', { name: 'Riley Example' })).toBeNull();
         expect(primary('Add people')).toHaveProperty('disabled', true);
@@ -368,7 +391,9 @@ describe('GRP-063 Add people to an existing group', () => {
         expect(await within(sheet()).findByText('No more friends to add')).toBeTruthy();
         expect(within(sheet()).getByText('Invite others with a link.')).toBeTruthy();
         expect(within(sheet()).queryByText('No friends on ChipIn yet')).toBeNull();
-        expect(within(sheet()).getByRole('alert').textContent).toContain("Riley can't be added");
+        expect(within(sheet()).getByRole('alert').textContent).toContain(
+            "Riley Example can't be added",
+        );
         expect(primary('Invite with a link')).toBeTruthy();
     });
 
