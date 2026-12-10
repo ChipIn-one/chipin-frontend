@@ -197,6 +197,9 @@ export default defineConfig(({ command, mode }) => {
     };
 
     return {
+        // e2e (#1274): the second dev server next to the first gets its own dependency cache, so the two
+        // never rewrite each other's optimized deps (`playwright.config.ts`). Unset: Vite's default.
+        cacheDir: process.env.CHIPIN_VITE_CACHE_DIR || undefined,
         // The app is served from the host root (spec 04 §2.11: `buildBase` and the SW scope are `/`).
         base: '/',
         define: {

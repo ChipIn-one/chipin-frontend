@@ -12,9 +12,11 @@ export const SEARCH_THRESHOLD = FREQUENT_GRID_SIZE + 1;
 /** At most 50 friends are added at a time (GRP-003). */
 export const FRIEND_PICK_LIMIT = 50;
 
-/** The name under a grid avatar: the first name, else the display name. */
-export const friendShortName = (friend: KnownUser): string =>
-    friend.user.firstName?.trim() || friend.user.displayName;
+/**
+ * A friend's name in the picker, its toasts and errors: the ChipIn display name, the one the member
+ * list, balances and avatars show. Never the OAuth first name, which the user cannot change (#1307).
+ */
+export const friendName = (friend: KnownUser): string => friend.user.displayName;
 
 /**
  * The friends the picker may offer: never the signed-in user, and never an excluded id (the
