@@ -5,7 +5,7 @@ import { ChevronDownIcon, ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ROUTES } from 'constants/routes';
-import type { Group, GroupType, GroupUser } from 'entities/groups';
+import type { Group, GroupType } from 'entities/groups';
 import { DEFAULT_GROUP_TYPE, rejectedMemberIds } from 'entities/groups';
 import { isNoResponseError } from 'helpers/errors';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
@@ -24,7 +24,7 @@ import { Banner } from 'basics/banner';
 import { Button } from 'basics/buttons';
 import { List, ListRow } from 'basics/list';
 import { OverlayScroll, StickyActionBar } from 'basics/overlays';
-import { FriendPicker, friendShortName, joinFriendNames } from 'components/friend-picker';
+import { friendName, FriendPicker, joinFriendNames } from 'components/friend-picker';
 import { GROUP_TYPE_KEYS, GroupTypePicker } from 'components/group-type-picker';
 
 import { useGroupCoverDraft } from '../../internal';
@@ -48,8 +48,6 @@ interface Props {
 }
 
 const NO_IDS: readonly string[] = [];
-
-const memberShortName = (user: GroupUser): string => user.firstName?.trim() || user.displayName;
 
 /** The backstop window of a lost create when no groups list was loaded before it (seconds). */
 const LOST_CREATE_WINDOW_S = 5 * 60;
@@ -220,7 +218,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
         // The members the server added with the group (its response), never a local list.
         const addedNames = savedGroup.members
             .filter(member => member.user.id !== savedGroup.creator.id)
-            .map(member => memberShortName(member.user));
+            .map(member => member.user.displayName);
 
         onClose();
         if (isLostCreate) {
@@ -249,9 +247,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     // GRP-003: the whole create was refused for these ids; the form and the other picks stay.
     const onMembersRefused = (ids: readonly string[]) => {
         const refused = new Set(ids);
-        const names = (friends ?? [])
-            .filter(friend => refused.has(friend.user.id))
-            .map(friendShortName);
+        const names = (friends ?? []).filter(friend => refused.has(friend.user.id)).map(friendName);
 
         setPickedIds(previous => previous.filter(id => !refused.has(id)));
         setRefusedIds(previous => [...previous, ...ids.filter(id => !previous.includes(id))]);

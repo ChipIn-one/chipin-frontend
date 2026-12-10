@@ -21,8 +21,8 @@ import { List, ListRow } from 'basics/list';
 import { OverlayScroll, Sheet, StickyActionBar } from 'basics/overlays';
 import {
     eligibleFriends,
+    friendName,
     FriendPicker,
-    friendShortName,
     joinFriendNames,
 } from 'components/friend-picker';
 import { OnlineOnly } from 'components/online-only';
@@ -147,7 +147,7 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite, onAdded }: P
         return ids.flatMap(id => {
             const friend = byId.get(id);
 
-            return friend ? [friendShortName(friend)] : [];
+            return friend ? [friendName(friend)] : [];
         });
     };
 

@@ -9,7 +9,7 @@ import {
     eligibleFriends,
     frequentOrderKey,
     FRIEND_PICK_LIMIT,
-    friendShortName,
+    friendName,
     joinFriendNames,
     NO_PINNED_CELLS,
     orderFrequentFriends,
@@ -99,12 +99,15 @@ describe('GRP-007 who is offered', () => {
         expect(ids(eligibleFriends(friends, 'self', ['b']))).toEqual(['a', 'c']);
     });
 
-    test('GRP-007 the grid name is the first name, else the display name', () => {
-        const withFirst = createKnownUser('a');
-        const friend = { ...withFirst, user: { ...withFirst.user, firstName: ' Sam ' } };
+    test('GRP-007 the grid name is the display name, never the OAuth first name (#1307)', () => {
+        const base = createKnownUser('a');
+        const friend = {
+            ...base,
+            user: { ...base.user, displayName: 'Миша', firstName: 'Syllik' },
+        };
 
-        expect(friendShortName(friend)).toBe('Sam');
-        expect(friendShortName(createKnownUser('b'))).toBe('Friend b');
+        expect(friendName(friend)).toBe('Миша');
+        expect(friendName(createKnownUser('b'))).toBe('Friend b');
     });
 });
 

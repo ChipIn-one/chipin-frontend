@@ -4,7 +4,7 @@ export {
     eligibleFriends,
     FREQUENT_GRID_SIZE,
     FRIEND_PICK_LIMIT,
-    friendShortName,
+    friendName,
     joinFriendNames,
     SEARCH_THRESHOLD,
 } from './frequentFriends';

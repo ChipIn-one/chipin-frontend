@@ -24,7 +24,7 @@ import {
     FREQUENT_GRID_SIZE,
     frequentOrderKey,
     FRIEND_PICK_LIMIT,
-    friendShortName,
+    friendName,
     NO_PINNED_CELLS,
     orderFrequentFriends,
     pinCell,
@@ -97,7 +97,7 @@ const FriendCell = ({ friend, isSelected, isBlocked, disabled, onToggle }: Frien
             ) : null}
         </span>
         <span className={styles.name} aria-hidden="true">
-            {friendShortName(friend)}
+            {friendName(friend)}
         </span>
     </button>
 );
