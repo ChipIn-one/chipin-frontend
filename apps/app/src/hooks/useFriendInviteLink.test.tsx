@@ -161,21 +161,26 @@ test('ignores a successful invite completion after the join route unmounts', () 
     });
     unmount();
 
-    return act(() => {
-        resolveInvite?.({
-            id: 'friend-1',
-            email: 'alex@example.com',
-            displayName: 'Alex',
-            createdAt: 1,
-            updatedAt: 1,
-        });
+    // msw 3 calls the handler a few ticks after the request; settle the accept only once it runs.
+    return waitFor(() => expect(mocks.acceptFriendInvite).toHaveBeenCalled())
+        .then(() =>
+            act(() => {
+                resolveInvite?.({
+                    id: 'friend-1',
+                    email: 'alex@example.com',
+                    displayName: 'Alex',
+                    createdAt: 1,
+                    updatedAt: 1,
+                });
 
-        return Promise.resolve();
-    }).then(() => {
-        expect(toast.success).not.toHaveBeenCalled();
-        expect(toast.error).not.toHaveBeenCalled();
-        expect(mocks.navigate).not.toHaveBeenCalled();
-    });
+                return Promise.resolve();
+            }),
+        )
+        .then(() => {
+            expect(toast.success).not.toHaveBeenCalled();
+            expect(toast.error).not.toHaveBeenCalled();
+            expect(mocks.navigate).not.toHaveBeenCalled();
+        });
 });
 
 test('ignores a failed invite completion after the auth session changes', () => {
@@ -194,14 +199,19 @@ test('ignores a failed invite completion after the auth session changes', () => 
     });
     mocks.authSessionVersion += 1;
 
-    return act(() => {
-        rejectInvite?.(new Error('stale failure'));
+    // msw 3 calls the handler a few ticks after the request; settle the accept only once it runs.
+    return waitFor(() => expect(mocks.acceptFriendInvite).toHaveBeenCalled())
+        .then(() =>
+            act(() => {
+                rejectInvite?.(new Error('stale failure'));
 
-        return Promise.resolve();
-    }).then(() => {
-        expect(toast.error).not.toHaveBeenCalled();
-        expect(mocks.navigate).not.toHaveBeenCalled();
-    });
+                return Promise.resolve();
+            }),
+        )
+        .then(() => {
+            expect(toast.error).not.toHaveBeenCalled();
+            expect(mocks.navigate).not.toHaveBeenCalled();
+        });
 });
 
 test('USR-003 waits on the anonymous client: confirm sends nothing until the session is restored', async () => {
