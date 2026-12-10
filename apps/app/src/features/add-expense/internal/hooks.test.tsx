@@ -1080,11 +1080,14 @@ describe('03-16a with offline writes on', () => {
         });
 
         test.each([
-            ['a 410', 410, { code: 'LEDGER.ENTRY_DELETED' }],
-            ['a replay that differs', 200, null],
-        ])(
-            'NET-009 (#1274 R5): %s whose failed edit is not discarded: the one toast says what is left',
-            async (_name, status, body) => {
+            ['a 410', 410, { code: 'LEDGER.ENTRY_DELETED' }, 'refused'],
+            ['a replay that differs', 200, null, 'refused'],
+            // R6 N2: the discard write itself failed.
+            ['a 410', 410, { code: 'LEDGER.ENTRY_DELETED' }, 'rejected'],
+            ['a replay that differs', 200, null, 'rejected'],
+        ] as const)(
+            'NET-009 (#1274 R5): %s whose failed edit is not discarded (%s): the one toast says what is left',
+            async (_name, status, body, discard) => {
                 const client = await openRecreate();
 
                 serveCreate(status, body ?? storedEntry('group-1', 100));
@@ -1094,7 +1097,13 @@ describe('03-16a with offline writes on', () => {
                         HttpResponse.json({ items: [], nextCursor: null }),
                     ),
                 );
-                vi.mocked(discardRecreatedOutboxOp).mockResolvedValueOnce(false);
+                if (discard === 'refused') {
+                    vi.mocked(discardRecreatedOutboxOp).mockResolvedValueOnce(false);
+                } else {
+                    vi.mocked(discardRecreatedOutboxOp).mockRejectedValueOnce(
+                        new Error('write failed'),
+                    );
+                }
                 const onClose = vi.fn();
 
                 goOnlineWithClientEntryIds(client);

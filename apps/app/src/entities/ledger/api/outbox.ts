@@ -88,8 +88,11 @@ export type CreateExpenseOp = OutboxOpBase &
     LedgerOpFields & {
         readonly kind: 'createExpense';
         readonly draft: ExpenseDraftWire;
-        /** #1274 R5: an "Add as new" create; absent on any other. */
-        readonly recreated?: true;
+        /**
+         * #1274 R5: `true` on an "Add as new" create; absent on any other. Read as any value (R6
+         * N1: an unexpected one never makes the op unreadable), only `true` counts.
+         */
+        readonly recreated?: unknown;
     };
 export type UpdateExpenseOp = OutboxOpBase &
     LedgerOpFields & {
@@ -127,7 +130,8 @@ export const LedgerOutboxOpSchema = z.discriminatedUnion('kind', [
         draft: z.custom<ExpenseDraftWire>(isWireObject),
         // #1274 R5: the create of an "Add as new" save (its id is derived from the failed edit);
         // only its answer is checked for a different replay (R4 SF-1). Absent on any other create.
-        recreated: z.literal(true).optional(),
+        // Any value (R6 N1): only `true` counts (`differentReplayGroup`).
+        recreated: z.unknown().optional(),
     }),
     OutboxOpBaseSchema.extend({
         ...ledgerOpFields,

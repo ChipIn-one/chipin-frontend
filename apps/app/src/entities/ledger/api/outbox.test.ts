@@ -1,9 +1,11 @@
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
-import { clear } from 'idb-keyval';
+import { clear, set } from 'idb-keyval';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { currencyCode, fromUnits } from 'shared/money';
+import { outboxStateKey } from 'shared/offline/constants';
+import { outboxChannelName } from 'shared/offline/outboxChannel';
 import { ledgerEntryKey } from 'shared/offline/outboxRegistry';
 import {
     appendOutboxOp,
@@ -12,11 +14,13 @@ import {
     pendingOutboxOps,
     resetOutbox,
 } from 'shared/offline/outboxStore';
+import { persistCodec } from 'shared/offline/persistCodec';
 import { setupMswServer } from 'test/mswServer';
 import { storeFailedOps } from 'test/outbox';
 import { getDefaultTestQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
 
+import { toCreateLedgerEntryWire } from '../model/toExpenseWire';
 import type { ExpenseDraft } from '../model/types';
 
 import {
@@ -290,6 +294,98 @@ describe('NET-009 (#1274 R4 SF-1) a queued create answered with a 200 replay', (
             expect.objectContaining({ groupId: 'group-1' }),
             client,
         );
+    });
+
+    // A queued create of entry-q as the outbox key stores it, with these extra fields.
+    const queuedCreate = (fields: Record<string, unknown>) => ({
+        opId: 'op-q',
+        seq: 1,
+        owner: 'user-1',
+        entryKind: 'expense',
+        // Recent: an op older than 14 days fails as `stale` on restore.
+        createdAt: Date.now(),
+        schema: 1,
+        kind: 'createExpense',
+        entryId: 'entry-q',
+        groupId: 'group-1',
+        parentActivityId: null,
+        draft: toCreateLedgerEntryWire(expense).expense,
+        ...fields,
+    });
+
+    test.each([
+        ['false', false],
+        ['a string', 'yes'],
+    ])(
+        'NET-009 (#1274 R6 N1): a stored create whose `recreated` is %s still reads, and drains as a plain create',
+        async (_name, recreated) => {
+            serveStored('group-2', 100);
+            const notices: LedgerConflictNotice[] = [];
+
+            stopNotices = onLedgerConflictNotice(notice => {
+                notices.push(notice);
+            });
+            await set(
+                outboxStateKey('user-1'),
+                persistCodec.stringify({
+                    nextSeq: 2,
+                    ops: [queuedCreate({ recreated })],
+                    versions: {},
+                    cancelled: [],
+                    retryRequested: [],
+                    sending: null,
+                    conflictDrafts: {},
+                }),
+            );
+            withCapabilities(client);
+            await startOutbox();
+
+            await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalled());
+            await vi.waitFor(() => expect(pendingOutboxOps()).toEqual([]));
+            expect(failedOutboxOps()).toEqual([]);
+            expect(notices).toEqual([]);
+            expect(
+                vi.mocked(effects.onEntryWritten).mock.calls.map(([context]) => context.groupId),
+            ).toEqual(['group-1']);
+        },
+    );
+
+    test('NET-009 (#1274 R6 S1): another tab\'s "Add as new" answered with a different replay: both groups read again here, no notice', async () => {
+        const notices: LedgerConflictNotice[] = [];
+
+        stopNotices = onLedgerConflictNotice(notice => {
+            notices.push(notice);
+        });
+        await startOutbox();
+        withCapabilities(client);
+        // The drain tab announces the settled op on the user's channel.
+        const drainTab = new BroadcastChannel(outboxChannelName('user-1'));
+
+        drainTab.postMessage({
+            type: 'settled',
+            op: queuedCreate({ recreated: true }),
+            result: 'sent',
+            entry: {
+                id: 'entry-q',
+                type: 'EXPENSE',
+                version: '1',
+                groupId: 'group-2',
+                expense: {
+                    amount: { __wireDecimal: '100.0000' },
+                    currency: 'USD',
+                    date: 1_717_200_000,
+                    payer: { id: 'user-1' },
+                    participants: [{ id: 'user-2' }, { id: 'user-1' }],
+                },
+            },
+        });
+        drainTab.close();
+
+        await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalledTimes(2));
+        expect(
+            vi.mocked(effects.onEntryWritten).mock.calls.map(([context]) => context.groupId),
+        ).toEqual(['group-1', 'group-2']);
+        expect(notices).toEqual([]);
     });
 });
 
