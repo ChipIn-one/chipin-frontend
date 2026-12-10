@@ -7,7 +7,7 @@
 // The second group (#1274) runs the same code with the flag on, on a second Vite dev server
 // (playwright.config.ts, `resolveOfflineWritesOrigin`): an expense created, edited or deleted
 // offline waits in the outbox and is sent once after the reconnect, a write the server refuses is
-// shown and can be discarded, and settle-up and the other NET-006 actions stay online-only.
+// shown and can be discarded, and settle-up and leaving the group stay online-only (NET-006).
 // Service workers are allowed only in Chromium (a Vercel Preview target registers one; the Vite dev
 // server does not): Playwright supports network control of service workers only in Chromium, so in
 // Firefox and WebKit they stay blocked and the worker's offline cache is not covered there (#735).

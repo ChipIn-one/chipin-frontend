@@ -70,10 +70,15 @@ export default defineConfig({
                   },
                   {
                       // `--bypass-lock`: Vite refuses a second dev process of the same project
-                      // (its command lock); this one is meant to run next to the first.
+                      // (its command lock); this one is meant to run next to the first. Its own
+                      // dependency cache (`CHIPIN_VITE_CACHE_DIR`, `vite.config.ts`) keeps the two
+                      // servers from rewriting each other's optimized deps.
                       command: `npm run dev -- --port ${OFFLINE_WRITES_DEV_SERVER_PORT} --strictPort --bypass-lock`,
                       url: OFFLINE_WRITES_DEV_SERVER_ORIGIN,
-                      env: { VITE_FEATURE_OFFLINE_WRITES: 'true' },
+                      env: {
+                          VITE_FEATURE_OFFLINE_WRITES: 'true',
+                          CHIPIN_VITE_CACHE_DIR: 'node_modules/.vite-offline-writes',
+                      },
                       // Never another server on this port: one without the flag would pass for it.
                       reuseExistingServer: false,
                       timeout: 120_000,
