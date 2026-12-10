@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ROUTES } from 'constants/routes';
 import type { Group, GroupType, GroupUser } from 'entities/groups';
 import { DEFAULT_GROUP_TYPE, rejectedMemberIds } from 'entities/groups';
-import { getApiErrorPayload } from 'helpers/errors';
+import { isNoResponseError } from 'helpers/errors';
 import { NEW_GROUP_NAV_STATE } from 'helpers/newGroupInvite';
 import { toast, type ToastId } from 'helpers/toast';
 import { useAppNavigate } from 'hooks/useAppNavigate';
@@ -17,6 +17,7 @@ import {
     useCreateGroup,
     useUploadGroupCover,
 } from 'hooks/useGroupMutations';
+import { useGroupsList } from 'hooks/useGroupsList';
 import { useKnownUsers } from 'hooks/useKnownUsers';
 
 import { Banner } from 'basics/banner';
@@ -45,6 +46,21 @@ const NO_IDS: readonly string[] = [];
 
 const memberShortName = (user: GroupUser): string => user.firstName?.trim() || user.displayName;
 
+/** How recent a group must be to count as the answer a create lost (seconds). */
+const LOST_CREATE_WINDOW_S = 5 * 60;
+
+/**
+ * The group a create with no answer may have made after all: the user's own group of that name,
+ * created in the last 5 minutes (the newest one).
+ */
+const findLostCreate = (groups: readonly Group[], name: string): Group | undefined => {
+    const since = Date.now() / 1000 - LOST_CREATE_WINDOW_S;
+
+    return groups
+        .filter(group => group.role === 'OWNER' && group.name === name && group.createdAt >= since)
+        .sort((a, b) => b.createdAt - a.createdAt)[0];
+};
+
 const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const { t } = useTranslation('group');
     const friendsLabelId = useId();
@@ -54,7 +70,10 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     const navigate = useAppNavigate();
     const { createGroup, isPending: isCreatingGroup } = useCreateGroup();
     const { uploadGroupCover, isPending: isUploadingCover } = useUploadGroupCover();
-    const isSaving = isCreatingGroup || isUploadingCover;
+    const { readFreshGroups } = useGroupsList();
+    // A Retry first reads the groups again (a lost answer may have created the group).
+    const [isCheckingRetry, setIsCheckingRetry] = useState(false);
+    const isSaving = isCreatingGroup || isUploadingCover || isCheckingRetry;
     const [inputName, setInputName] = useState('');
     // #1025: the name was left once, or the dimmed primary was pressed with no name.
     const [isNameTouched, setIsNameTouched] = useState(false);
@@ -90,8 +109,11 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
     // at a time: the primary button and the toast Retry share it.
     const isSending = useRef(false);
     const retryToastId = useRef<ToastId | undefined>(undefined);
-    // The toast Retry sends the form as it is then, never as it was when the toast showed.
-    const saveRef = useRef<() => void>(() => undefined);
+    // The name the unanswered create sent: the group it may have made has that name.
+    const unansweredName = useRef<string | undefined>(undefined);
+    // The toast Retry acts on the form as it is then, never as it was when the toast showed: it
+    // opens the group a lost answer made, or presses the primary (a cleared name shows its error).
+    const retryRef = useRef<(lostGroup: Group | undefined) => void>(() => undefined);
 
     const dismissRetryToast = () => {
         if (retryToastId.current !== undefined) {
@@ -191,11 +213,38 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         setRefusedNames(names);
     };
 
-    const onClickSave = () => {
+    // The toast Retry: a create has no client id (not idempotent), so a lost answer may have made
+    // the group. The groups are read again first; the user's own group of the sent name from the last
+    // 5 minutes is opened instead of sending a second create.
+    const retryUnanswered = (): Promise<void> => {
+        const sentName = unansweredName.current;
+
+        if (isSending.current) {
+            return Promise.resolve();
+        }
+        isSending.current = true;
+        dismissRetryToast();
+        setIsCheckingRetry(true);
+
+        return readFreshGroups()
+            .then(
+                groups =>
+                    groups && sentName !== undefined ? findLostCreate(groups, sentName) : undefined,
+                () => undefined,
+            )
+            .then(lostGroup => {
+                isSending.current = false;
+                setIsCheckingRetry(false);
+                retryRef.current(lostGroup);
+            });
+    };
+
+    // `existing`: the group a lost create answer made (Retry found it); it is opened, not sent.
+    const onClickSave = (existing?: Group) => {
         const normalizedGroupName = inputName.trim();
         const normalizedDescription = inputDescription.trim();
 
-        if (!normalizedGroupName || isSending.current) {
+        if ((!normalizedGroupName && !existing) || isSending.current) {
             return;
         }
         isSending.current = true;
@@ -203,8 +252,14 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         // The refusal banner stays until the next submit.
         setRefusedNames(undefined);
 
-        const createRequest = createdGroupForRetry
-            ? Promise.resolve(createdGroupForRetry)
+        const knownGroup = existing ?? createdGroupForRetry;
+
+        if (existing) {
+            setCreatedGroupForRetry(existing);
+        }
+
+        const createRequest = knownGroup
+            ? Promise.resolve(knownGroup)
             : createGroup({
                   groupName: normalizedGroupName,
                   groupDescription: normalizedDescription || undefined,
@@ -222,16 +277,19 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                           onMembersRefused(refused);
                       } else if (
                           error instanceof GroupWriteRefusedError ||
-                          getApiErrorPayload(error)?.code
+                          !isNoResponseError(error)
                       ) {
-                          // A refusal (offline, signed out) or a backend answer keeps its message.
+                          // A refusal (offline, signed out) or any backend answer (a codeless 5xx,
+                          // an unreadable 502 included) keeps the generic message, no Retry.
                           toastGroupWriteError(error, t('toasts:group.createError'));
                       } else {
-                          // No answer (network): the form and the picks stay; Retry sends again.
+                          // No answer (network): the form and the picks stay; Retry checks whether
+                          // the group was made after all, then sends again.
+                          unansweredName.current = normalizedGroupName;
                           retryToastId.current = toast.error(t('toasts:group.createNetworkError'), {
                               action: {
                                   label: t('friendPicker.retry'),
-                                  onClick: () => saveRef.current(),
+                                  onClick: () => void retryUnanswered(),
                               },
                           });
                       }
@@ -248,10 +306,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                 isSending.current = false;
             });
     };
-
-    useEffect(() => {
-        saveRef.current = onClickSave;
-    });
 
     // Once the group exists the primary retries the picked cover; with no file left (a rejected
     // pick drops it) it only finishes: closes and opens the group.
@@ -282,6 +336,16 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
         }
         onClickSave();
     };
+
+    useEffect(() => {
+        retryRef.current = lostGroup => {
+            if (lostGroup) {
+                onClickSave(lostGroup);
+            } else {
+                onPrimaryClick();
+            }
+        };
+    });
 
     // A picked file or a failed upload keeps the picker shown.
     const isCoverShown =
@@ -377,7 +441,7 @@ const CreateGroupForm = ({ onClose, onDirtyChange }: Props) => {
                                 isUploadingCover={isUploadingCover}
                                 uploadProgress={uploadProgress}
                                 uploadError={uploadError}
-                                onRetryUpload={onClickSave}
+                                onRetryUpload={() => onClickSave()}
                                 onFileSelect={selectCoverFile}
                                 // Only a picked file can be dropped (a default cover is not one); once the
                                 // group exists its cover is retried or replaced: nothing to remove.

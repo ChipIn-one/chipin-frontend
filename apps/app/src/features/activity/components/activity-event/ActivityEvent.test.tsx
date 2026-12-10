@@ -346,7 +346,7 @@ test.each([
     expect(screen.getByText(text)).toBeTruthy();
 });
 
-test('ACT-040 GRP-062 renders MEMBERS_ADDED with the added members joined with "and", the group on the meta line', () => {
+test('ACT-040 renders MEMBERS_ADDED with the added members joined with "and", the group on the meta line', () => {
     const event = groupEvent(ACTIVITY_ACTIONS.MEMBERS_ADDED, [
         { userId: 'u2', displayName: 'Bob' },
         { userId: 'u3', displayName: 'Cid' },
@@ -360,7 +360,7 @@ test('ACT-040 GRP-062 renders MEMBERS_ADDED with the added members joined with "
     expect(screen.getByText(/^Trip ·/)).toBeTruthy();
 });
 
-test('ACT-040 GRP-062 MEMBERS_ADDED by the signed-in user reads "You added …"', () => {
+test('ACT-040 MEMBERS_ADDED by the signed-in user reads "You added …"', () => {
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
     seedSelfUser({ ...selfUser, id: baseEvent.actorUserId });
     const event = groupEvent(ACTIVITY_ACTIONS.MEMBERS_ADDED, [

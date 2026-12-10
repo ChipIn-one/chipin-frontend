@@ -282,22 +282,32 @@ describe('GRP-063 Add people to an existing group', () => {
         expect(primary('Add people')).toHaveProperty('disabled', true);
     });
 
-    test('GRP-063 another backend refusal shows an error in the sheet and keeps the picks', async () => {
-        const user = userEvent.setup();
+    test.each([
+        [
+            'another backend refusal',
+            () => HttpResponse.json({ code: 'GROUP.NOT_FOUND' }, { status: 404 }),
+        ],
+        ['a codeless 500', () => HttpResponse.json({}, { status: 500 })],
+        ['an unreadable 502', () => new HttpResponse('<html>Bad gateway</html>', { status: 502 })],
+    ])(
+        'GRP-063 %s shows an error in the sheet, no Retry, and keeps the picks',
+        async (_, respond) => {
+            const user = userEvent.setup();
 
-        serveAdd(() => HttpResponse.json({ code: 'GROUP.NOT_FOUND' }, { status: 404 }));
-        seedKnownUsers([sam, riley]);
-        render(<Harness />);
+            serveAdd(respond);
+            seedKnownUsers([sam, riley]);
+            render(<Harness />);
 
-        await user.click(cell('Sam Example'));
-        await user.click(primary('Add 1 person'));
+            await user.click(cell('Sam Example'));
+            await user.click(primary('Add 1 person'));
 
-        expect((await within(sheet()).findByRole('alert')).textContent).toBe(
-            "Couldn't add people to this group.",
-        );
-        expect(cell('Sam Example').getAttribute('aria-pressed')).toBe('true');
-        expect(toast.error).not.toHaveBeenCalled();
-    });
+            expect((await within(sheet()).findByRole('alert')).textContent).toBe(
+                "Couldn't add people to this group.",
+            );
+            expect(cell('Sam Example').getAttribute('aria-pressed')).toBe('true');
+            expect(toast.error).not.toHaveBeenCalled();
+        },
+    );
 
     test('GRP-063 a network failure keeps the sheet and the picks; Retry sends them again', async () => {
         const user = userEvent.setup();

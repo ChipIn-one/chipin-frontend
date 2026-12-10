@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { type Group, memberAddRefusal, type MemberAddRefusalReason } from 'entities/groups';
-import { getApiErrorPayload } from 'helpers/errors';
+import { isNoResponseError } from 'helpers/errors';
 import { toast, type ToastId } from 'helpers/toast';
 import { useIsMobile } from 'hooks/common';
 import {
@@ -184,8 +184,9 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite, onAdded }: P
                     setRefusal({ reason: refused.reason, names: namesOf(refused.ids) });
                 } else if (error instanceof GroupWriteRefusedError) {
                     toastGroupWriteError(error, t('toasts:group.addMembersNetworkError'));
-                } else if (getApiErrorPayload(error)?.code) {
-                    // A backend refusal of the request itself (validation, authorization).
+                } else if (!isNoResponseError(error)) {
+                    // A backend answer to the request itself (validation, authorization, a codeless
+                    // 5xx or an unreadable 502): the generic failure, no Retry.
                     setHasFailed(true);
                 } else {
                     // No answer (network): the sheet and the picks stay; Retry sends them again.

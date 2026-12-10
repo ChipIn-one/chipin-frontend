@@ -26,6 +26,11 @@ export interface GroupsListResult {
     hasRefreshError: boolean;
     /** Reloads the groups; does nothing while the query is disabled (signed out, another client). */
     refetch: () => Promise<unknown>;
+    /**
+     * Reloads the groups and gives the loaded list; undefined while the query is disabled or when
+     * the reload failed (a cached list is never given as fresh).
+     */
+    readFreshGroups: () => Promise<Group[] | undefined>;
 }
 
 const skipRefetch = (): Promise<undefined> => Promise.resolve(undefined);
@@ -54,6 +59,9 @@ export const useGroupsList = (): GroupsListResult => {
         hasMore: groups !== undefined && query.hasNextPage,
         hasRefreshError: groups !== undefined && query.isError,
         refetch: isEnabled ? query.refetch : skipRefetch,
+        readFreshGroups: isEnabled
+            ? () => query.refetch().then(result => (result.isError ? undefined : result.data))
+            : skipRefetch,
     };
 };
 

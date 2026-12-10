@@ -34,7 +34,7 @@ vi.mock('helpers/toast', () => ({
 }));
 
 vi.mock('i18next', () => ({
-    default: { t: (key: string) => key },
+    default: { t: (key: string) => key, exists: () => false },
 }));
 
 const group = {
@@ -1624,26 +1624,188 @@ describe('GRP-007 Add friends in New group', () => {
         ]);
     });
 
-    test('GRP-007 a create with no answer keeps the form and the picks; the connection toast Retry sends again', async () => {
-        const user = await openWithFriends();
+    // The first create gets no answer (a network error); the next ones answer with `next` (Sam
+    // in the group). `GET /groups` answers with `listed` and counts its reads.
+    const serveUnanswered = (
+        listed: readonly Group[] = [],
+        next: () => Promise<Response> | Response = () =>
+            HttpResponse.json({
+                ...group,
+                members: [{ user: group.creator, balancesByCurrency: {} }, memberOf('sam', 'Sam')],
+            }),
+    ) => {
         const bodies: unknown[] = [];
-        let fail = true;
+        const listReads = { count: 0 };
 
         server.use(
             http.post('*/groups', async ({ request }) => {
                 bodies.push(await request.json());
-                if (fail) {
-                    fail = false;
-                    // No response at all (a network error).
-                    return HttpResponse.error();
-                }
-                return HttpResponse.json({
-                    ...group,
-                    members: [
-                        { user: group.creator, balancesByCurrency: {} },
-                        memberOf('sam', 'Sam'),
-                    ],
-                });
+                return bodies.length === 1 ? HttpResponse.error() : next();
+            }),
+            http.get('*/groups', () => {
+                listReads.count += 1;
+                return HttpResponse.json({ items: listed, nextCursor: null });
+            }),
+        );
+        return { bodies, listReads };
+    };
+
+    const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+    const failOnce = async (user: ReturnType<typeof userEvent.setup>) => {
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        await user.click(screen.getByRole('button', { name: 'Sam Example' }));
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+        await waitFor(() => {
+            expect(toast.error).toHaveBeenCalledTimes(1);
+        });
+    };
+
+    const retryAction = (): ToastAction => {
+        const [message, options] = vi.mocked(toast.error).mock.calls[0] ?? [];
+        const action = options?.action;
+
+        // #1101 board 3 c: the connection toast with Retry, not the generic error.
+        expect(message).toBe('toasts:group.createNetworkError');
+        if (!isToastAction(action)) {
+            throw new Error('The connection toast has no Retry');
+        }
+        expect(action.label).toBe('friendPicker.retry');
+        return action;
+    };
+
+    test('GRP-007 no answer: the form and picks stay; Retry re-reads the groups and, with no match, sends the form as edited', async () => {
+        const user = await openWithFriends();
+        // Neither is the lost create: one is too old, the other is not the user's own.
+        const { bodies, listReads } = serveUnanswered([
+            { ...group, id: 'old', name: 'Trip', createdAt: nowSeconds() - 10 * 60 },
+            { ...group, id: 'theirs', name: 'Trip', role: 'MEMBER', createdAt: nowSeconds() },
+        ]);
+
+        await failOnce(user);
+        const retry = retryAction();
+
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByTestId('location').textContent).toBe('/dashboard');
+        expect(
+            screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
+        ).toBe('true');
+
+        // Edited between the failure and Retry: the resend carries the new name and picks.
+        const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+
+        await user.clear(nameInput);
+        await user.type(nameInput, 'Lisbon');
+        await user.click(screen.getByRole('button', { name: 'Riley Example' }));
+        const readsBefore = listReads.count;
+
+        act(() => {
+            retry.onClick();
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+        });
+        expect(listReads.count).toBeGreaterThan(readsBefore);
+        expect(bodies).toEqual([
+            { name: 'Trip', type: 'OTHER', memberIds: ['sam'] },
+            { name: 'Lisbon', type: 'OTHER', memberIds: ['sam', 'riley'] },
+        ]);
+        expect(toast.error).toHaveBeenCalledTimes(1);
+    });
+
+    test('GRP-007 Retry opens the group a lost answer made (own, same name, last 5 minutes) without a second create', async () => {
+        const user = await openWithFriends();
+        const lost = {
+            ...group,
+            id: 'lost-create',
+            name: 'Trip',
+            createdAt: nowSeconds() - 60,
+            members: [{ user: group.creator, balancesByCurrency: {} }, memberOf('sam', 'Sam')],
+        };
+        const { bodies } = serveUnanswered([lost]);
+
+        await failOnce(user);
+        const retry = retryAction();
+
+        act(() => {
+            retry.onClick();
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('location').textContent).toBe('/group/lost-create');
+        });
+        expect(bodies).toEqual([{ name: 'Trip', type: 'OTHER', memberIds: ['sam'] }]);
+        expect(toast.success).toHaveBeenCalledWith('toasts:group.createdWithFriends');
+    });
+
+    test('GRP-007 Create and Retry tapped while a create is pending send one create', async () => {
+        const user = await openWithFriends();
+        let release: () => void = () => undefined;
+        const held = new Promise<void>(resolve => {
+            release = resolve;
+        });
+        const { bodies } = serveUnanswered([], async () => {
+            await held;
+            return HttpResponse.json({
+                ...group,
+                members: [{ user: group.creator, balancesByCurrency: {} }, memberOf('sam', 'Sam')],
+            });
+        });
+
+        await failOnce(user);
+        const retry = retryAction();
+
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+        await waitFor(() => {
+            expect(bodies).toHaveLength(2);
+        });
+        act(() => {
+            retry.onClick();
+        });
+        release();
+
+        await waitFor(() => {
+            expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+        });
+        expect(bodies).toHaveLength(2);
+    });
+
+    test('GRP-007 Retry with the name cleared shows the name error and sends nothing', async () => {
+        const user = await openWithFriends();
+        const { bodies, listReads } = serveUnanswered();
+
+        await failOnce(user);
+        const retry = retryAction();
+        const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
+
+        await user.clear(nameInput);
+        const readsBefore = listReads.count;
+
+        act(() => {
+            retry.onClick();
+        });
+
+        expect(await screen.findByText('modal.fields.nameRequired')).toBeTruthy();
+        expect(listReads.count).toBeGreaterThan(readsBefore);
+        expect(bodies).toHaveLength(1);
+    });
+
+    test.each([
+        [
+            'a backend refusal',
+            () => HttpResponse.json({ code: 'VALIDATION.FAILED' }, { status: 400 }),
+        ],
+        ['a codeless 500', () => HttpResponse.json({}, { status: 500 })],
+        ['an unreadable 502', () => new HttpResponse('<html>Bad gateway</html>', { status: 502 })],
+    ])('GRP-007 %s keeps the generic toast with no Retry, and the picks', async (_, respond) => {
+        const user = await openWithFriends();
+        const bodies: unknown[] = [];
+
+        server.use(
+            http.post('*/groups', async ({ request }) => {
+                bodies.push(await request.json());
+                return respond();
             }),
         );
         await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
@@ -1653,32 +1815,11 @@ describe('GRP-007 Add friends in New group', () => {
         await waitFor(() => {
             expect(toast.error).toHaveBeenCalledTimes(1);
         });
-        // #1101 board 3 c: the connection toast with Retry, not the generic error.
-        const [message, options] = vi.mocked(toast.error).mock.calls[0] ?? [];
-        const action = options?.action;
-
-        expect(message).toBe('toasts:group.createNetworkError');
-        expect(isToastAction(action) ? action.label : undefined).toBe('friendPicker.retry');
-        expect(screen.queryByRole('alert')).toBeNull();
-        expect(screen.getByTestId('location').textContent).toBe('/dashboard');
+        expect(vi.mocked(toast.error).mock.calls[0]).toEqual(['toasts:group.createError']);
+        expect(bodies).toHaveLength(1);
         expect(
             screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
         ).toBe('true');
-
-        act(() => {
-            if (isToastAction(action)) {
-                action.onClick();
-            }
-        });
-
-        await waitFor(() => {
-            expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
-        });
-        expect(bodies).toEqual([
-            { name: 'Trip', type: 'OTHER', memberIds: ['sam'] },
-            { name: 'Trip', type: 'OTHER', memberIds: ['sam'] },
-        ]);
-        expect(toast.error).toHaveBeenCalledTimes(1);
     });
 
     const refuseOnce = (status: number, code: string, ids: readonly string[]) => {

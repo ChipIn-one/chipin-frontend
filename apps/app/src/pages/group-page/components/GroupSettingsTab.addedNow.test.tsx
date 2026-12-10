@@ -125,3 +125,36 @@ test('GRP-063 the people Add people just added read "Added just now"; the others
         ).not.toBe(0);
     }
 });
+
+test('GRP-063 "Added just now" goes after 5 minutes; the timer is cleared on unmount', () => {
+    vi.useFakeTimers();
+    try {
+        const { unmount } = render(<GroupSettingsTab group={toTestGroup(group)} />, {
+            wrapper: Theme,
+        });
+
+        act(() => {
+            sheetProps.onAdded?.(['user-2', 'user-3']);
+        });
+        expect(screen.getAllByText('group:page.settings.addedNow')).toHaveLength(2);
+
+        act(() => {
+            vi.advanceTimersByTime(5 * 60 * 1000 - 1);
+        });
+        expect(screen.getAllByText('group:page.settings.addedNow')).toHaveLength(2);
+
+        act(() => {
+            vi.advanceTimersByTime(1);
+        });
+        expect(screen.queryByText('group:page.settings.addedNow')).toBeNull();
+
+        act(() => {
+            sheetProps.onAdded?.(['user-2']);
+        });
+        expect(vi.getTimerCount()).toBeGreaterThan(0);
+        unmount();
+        expect(vi.getTimerCount()).toBe(0);
+    } finally {
+        vi.useRealTimers();
+    }
+});

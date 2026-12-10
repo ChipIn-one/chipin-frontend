@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Box, Button, Flex, Separator } from '@radix-ui/themes';
 import { ChevronRightIcon, LogOutIcon, Trash2Icon, UserMinusIcon } from 'lucide-react';
@@ -26,6 +26,9 @@ interface Props {
     group: Group;
 }
 
+/** How long a member just added reads "Added just now" (#1101 board 4 c). */
+const ADDED_NOW_MS = 5 * 60 * 1000;
+
 /**
  * Below `lg`: Add people, the members (the owner can kick), Simplify debts, then Leave and Delete.
  * From `lg` the Settings tab is the desktop form (`GroupSettingsForm`, GRP-066).
@@ -37,8 +40,28 @@ const GroupSettingsTab = ({ group }: Props) => {
     const isGroupOwner = group.role === 'OWNER';
     const [isInviteOpen, setIsInviteOpen] = useState(false);
     const [isAddPeopleOpen, setIsAddPeopleOpen] = useState(false);
-    // #1101 board 4 c: the people this tab just added read "Added just now" until it unmounts.
+    // #1101 board 4 c: the people this tab just added read "Added just now" for 5 minutes.
     const [addedIds, setAddedIds] = useState<readonly string[]>([]);
+    const addedTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+
+    useEffect(() => {
+        const timers = addedTimers.current;
+
+        return () => {
+            timers.forEach(clearTimeout);
+            timers.clear();
+        };
+    }, []);
+
+    const markAdded = (ids: readonly string[]) => {
+        setAddedIds(previous => [...previous, ...ids.filter(id => !previous.includes(id))]);
+        const timer = setTimeout(() => {
+            addedTimers.current.delete(timer);
+            setAddedIds(previous => previous.filter(id => !ids.includes(id)));
+        }, ADDED_NOW_MS);
+
+        addedTimers.current.add(timer);
+    };
 
     return (
         <Flex direction="column" gap="5">
@@ -63,12 +86,7 @@ const GroupSettingsTab = ({ group }: Props) => {
                         open={isAddPeopleOpen}
                         onOpenChange={setIsAddPeopleOpen}
                         onInvite={() => setIsInviteOpen(true)}
-                        onAdded={ids =>
-                            setAddedIds(previous => [
-                                ...previous,
-                                ...ids.filter(id => !previous.includes(id)),
-                            ])
-                        }
+                        onAdded={markAdded}
                     />
                     <GroupInviteSheet
                         group={group}
