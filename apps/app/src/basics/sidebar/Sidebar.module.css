@@ -12,15 +12,66 @@
     gap: var(--cp-space-1);
     width: 100%;
     height: calc(100dvh - 2 * (var(--cp-space-6) + var(--cp-space-4)));
+    overflow-x: hidden;
     overflow-y: auto;
     padding: var(--cp-space-5) var(--cp-space-3);
     border-radius: var(--cp-radius-card);
     background: var(--cp-nav-surface);
 }
 
+.header {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--cp-space-2);
+}
+
 .logo {
     display: flex;
     padding: var(--cp-space-1) var(--cp-space-3) var(--cp-space-5);
+}
+
+/* #419 (KB DSH-033, variant A): the collapse button right of the logo; under it in the rail. */
+.toggle {
+    appearance: none;
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-touch-target);
+    height: var(--cp-touch-target);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius-control);
+    background: transparent;
+    color: var(--cp-text-secondary);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color var(--cp-duration-fast) var(--cp-easing-standard);
+}
+
+.toggle svg {
+    width: var(--cp-icon-md);
+    height: var(--cp-icon-md);
+}
+
+@media (hover: hover) {
+    .toggle:hover {
+        background: var(--cp-fill-hover);
+        color: var(--cp-text-primary);
+    }
+}
+
+.toggle:active {
+    background: var(--cp-fill-pressed);
+}
+
+.toggle:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset-inset);
 }
 
 /* The logo link (the caller's): a focus ring, no underline. */
@@ -46,6 +97,7 @@
     border-radius: var(--cp-radius-control);
     color: var(--cp-text-primary);
     font: var(--cp-type-body);
+    white-space: nowrap;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
     transition: background-color var(--cp-duration-fast) var(--cp-easing-standard);
@@ -119,4 +171,59 @@
 .profileMeta {
     color: var(--cp-text-secondary);
     font: var(--cp-type-caption);
+}
+
+/*
+ * The rail (#419, KB DSH-033): 68 wide (the 44 touch target plus the same 12 padding each side),
+ * the same card, sticky place and own scroll. The logo mark in a 44 square, the expand button
+ * under it, the sections and the profile as 44 squares; labels stay as visually hidden text.
+ */
+.rail {
+    align-items: center;
+}
+
+.rail .header {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-1);
+    padding-bottom: var(--cp-space-4);
+}
+
+.rail .logo {
+    justify-content: center;
+    width: var(--cp-touch-target);
+    padding: 0;
+}
+
+.rail .logo > a {
+    justify-content: center;
+    width: var(--cp-touch-target);
+    height: var(--cp-touch-target);
+    align-items: center;
+    border-radius: var(--cp-radius-control);
+}
+
+.rail .row {
+    justify-content: center;
+    width: var(--cp-touch-target);
+    padding: 0;
+    gap: 0;
+}
+
+.rail .label,
+.rail .profileText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
+.rail .footer {
+    align-self: stretch;
+    align-items: center;
 }

@@ -18,6 +18,12 @@
     height: calc(var(--_wordmark-size) * 1.42);
 }
 
+/* The mark alone (the side navigation rail, #419): 36, the 44 touch target less space-2. */
+.markOnly .mark {
+    width: calc(var(--cp-touch-target) - var(--cp-space-2));
+    height: calc(var(--cp-touch-target) - var(--cp-space-2));
+}
+
 .green {
     fill: var(--cp-brand-mark-green);
 }

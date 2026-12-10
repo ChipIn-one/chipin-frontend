@@ -12,6 +12,8 @@ const TAGLINE = 'win-win';
 
 interface BrandLockupProps {
     className?: string;
+    /** The mark alone at 36 (the side navigation rail, KB DSH-033); still one image "ChipIn". */
+    isMarkOnly?: boolean;
 }
 
 /**
@@ -20,8 +22,12 @@ interface BrandLockupProps {
  * and the "win-win" tagline under the middle of the "p". Colours are the mark tokens. One image
  * named "ChipIn"; the words inside are hidden from assistive technology.
  */
-const BrandLockup = ({ className }: BrandLockupProps) => (
-    <span className={cx(styles.root, className)} role="img" aria-label={PROJECT_NAME}>
+const BrandLockup = ({ className, isMarkOnly = false }: BrandLockupProps) => (
+    <span
+        className={cx(styles.root, isMarkOnly && styles.markOnly, className)}
+        role="img"
+        aria-label={PROJECT_NAME}
+    >
         <svg className={styles.mark} viewBox="0 0 100 100" aria-hidden focusable="false">
             <g transform="translate(8.4 0) skewX(-12)">
                 <path className={styles.green} d="M41 19H75A9 9 0 0 1 75 37H41A9 9 0 0 1 41 19Z" />
@@ -29,12 +35,14 @@ const BrandLockup = ({ className }: BrandLockupProps) => (
                 <path className={styles.green} d="M41 63H75A9 9 0 0 1 75 81H41A9 9 0 0 1 41 63Z" />
             </g>
         </svg>
-        <span className={styles.words} aria-hidden>
-            <span className={styles.ink}>{WORDMARK.lead}</span>
-            <span className={styles.ink}>{WORDMARK.middle}</span>
-            <span className={styles.accent}>{WORDMARK.accent}</span>
-            <span className={styles.tagline}>{TAGLINE}</span>
-        </span>
+        {isMarkOnly ? null : (
+            <span className={styles.words} aria-hidden>
+                <span className={styles.ink}>{WORDMARK.lead}</span>
+                <span className={styles.ink}>{WORDMARK.middle}</span>
+                <span className={styles.accent}>{WORDMARK.accent}</span>
+                <span className={styles.tagline}>{TAGLINE}</span>
+            </span>
+        )}
     </span>
 );
 

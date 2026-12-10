@@ -23,6 +23,11 @@ export const LS_KEY_INVITE_SHARED_GROUPS = `${PROJECT_NAME}_inviteSharedGroups` 
  */
 export const LS_KEY_PWA_INSTALL = `${PROJECT_NAME}_pwaInstall` as const;
 /**
+ * KB DSH-033 (#419): the desktop side navigation was collapsed to the icon rail on this device. A
+ * layout choice of the device, not user data: it outlives a sign-out (as the theme).
+ */
+export const LS_KEY_SIDEBAR_COLLAPSED = `${PROJECT_NAME}_sidebarCollapsed` as const;
+/**
  * KB USR-037: the early supporter promo of one user on this device (pending until shown, then
  * seen). Per user id; it is user data, so a sign-out or an account switch removes it (invariant 12).
  */

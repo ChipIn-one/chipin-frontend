@@ -65,10 +65,21 @@ const getNavElements = (sections: readonly NavSection[], homeRoute: string): Res
     );
 
 const DESKTOP_SIDEBAR_WIDTH = '280px';
+/** #419 (KB DSH-033): the icon rail, the 44 touch target plus 12 each side (68). */
+const DESKTOP_RAIL_WIDTH = 'calc(var(--cp-touch-target) + 2 * var(--cp-space-3))';
 // 1136px is the Radix `--container-4` (Container size 4); there is no `--cp-*` container token.
-const DESKTOP_SHELL_MAX_WIDTH = `calc(${DESKTOP_SIDEBAR_WIDTH} + 1136px + var(--cp-space-6))`;
+const desktopShellMaxWidth = (navigationWidth: string) =>
+    `calc(${navigationWidth} + 1136px + var(--cp-space-6))`;
+const DESKTOP_SHELL_MAX_WIDTH = desktopShellMaxWidth(DESKTOP_SIDEBAR_WIDTH);
+/**
+ * With the rail the shell is as much narrower as the navigation (KB DSH-029, DSH-033): the page
+ * keeps the same room and stays centred; rows are not stretched wider.
+ */
+const DESKTOP_RAIL_SHELL_MAX_WIDTH = desktopShellMaxWidth(DESKTOP_RAIL_WIDTH);
 
 export {
+    DESKTOP_RAIL_SHELL_MAX_WIDTH,
+    DESKTOP_RAIL_WIDTH,
     DESKTOP_SHELL_MAX_WIDTH,
     DESKTOP_SIDEBAR_WIDTH,
     getNavElements,
