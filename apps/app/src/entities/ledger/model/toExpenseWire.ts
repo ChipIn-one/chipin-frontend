@@ -84,7 +84,7 @@ const toSharingModeWire = (mode: ExpenseDraftSharingMode): ExpenseSharingModeWir
 export interface CreateLedgerEntryWireOptions {
     /**
      * The client entry id (spec 03 §2.7): sent only when the backend has `ledger.clientEntryId`.
-     * The online create never sends one.
+     * The online create sends one only for "Add as new" (#1274 S4, `recreatedEntryId`).
      */
     readonly clientEntryId?: string;
 }

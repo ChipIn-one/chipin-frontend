@@ -46,7 +46,8 @@ import {
 } from 'shared/offline/outboxStore';
 import { userIdOfClient } from 'shared/offline/userCaches';
 
-import { type ExpenseSnapshotWire, toExpenseSnapshotWire } from '../model/recreateExpense';
+import { pendingExpenseAmount } from '../model/pendingShare';
+import { isDifferentReplay, toExpenseSnapshotWire } from '../model/recreateExpense';
 import {
     type ExpenseDraftWire,
     type ExpensePatchWire,
@@ -84,7 +85,15 @@ interface LedgerOpFields {
 }
 
 export type CreateExpenseOp = OutboxOpBase &
-    LedgerOpFields & { readonly kind: 'createExpense'; readonly draft: ExpenseDraftWire };
+    LedgerOpFields & {
+        readonly kind: 'createExpense';
+        readonly draft: ExpenseDraftWire;
+        /**
+         * #1274 R5: `true` on an "Add as new" create; absent on any other. Read as any value (R6
+         * N1: an unexpected one never makes the op unreadable), only `true` counts.
+         */
+        readonly recreated?: unknown;
+    };
 export type UpdateExpenseOp = OutboxOpBase &
     LedgerOpFields & {
         readonly kind: 'updateExpense';
@@ -92,9 +101,12 @@ export type UpdateExpenseOp = OutboxOpBase &
         readonly patch: ExpensePatchWire;
         /**
          * KB NET-009 (#1140): the expense as cached when the edit was queued, for "Add as new"
-         * once it was deleted by someone else. Absent on an op queued before it existed.
+         * once it was deleted by someone else. Absent on an op queued before it existed. Written
+         * as an `ExpenseSnapshotWire`; read as any value (#1274 F1) and only through
+         * `fromExpenseSnapshotWire`, so a stored value it cannot read is no copy, never an
+         * unreadable op.
          */
-        readonly snapshot?: ExpenseSnapshotWire;
+        readonly snapshot?: unknown;
     };
 export type DeleteExpenseOp = OutboxOpBase &
     LedgerOpFields & { readonly kind: 'deleteExpense'; readonly baseVersion: string | null };
@@ -116,15 +128,19 @@ export const LedgerOutboxOpSchema = z.discriminatedUnion('kind', [
         ...ledgerOpFields,
         kind: z.literal('createExpense'),
         draft: z.custom<ExpenseDraftWire>(isWireObject),
+        // #1274 R5: the create of an "Add as new" save (its id is derived from the failed edit);
+        // only its answer is checked for a different replay (R4 SF-1). Absent on any other create.
+        // Any value (R6 N1): only `true` counts (`differentReplayGroup`).
+        recreated: z.unknown().optional(),
     }),
     OutboxOpBaseSchema.extend({
         ...ledgerOpFields,
         kind: z.literal('updateExpense'),
         baseVersion: z.string().nullable(),
         patch: z.custom<ExpensePatchWire>(isWireObject),
-        // Checked as an object like the patch; its fields are read on their own when needed
-        // (`fromExpenseSnapshotWire`: an unreadable snapshot is no copy, the op stays readable).
-        snapshot: z.custom<ExpenseSnapshotWire>(isWireObject).optional(),
+        // Any value (#1274 F1: a null or an array must not make the op unreadable): it is read on
+        // its own when needed (`fromExpenseSnapshotWire`: an unreadable snapshot is no copy).
+        snapshot: z.unknown().optional(),
     }),
     OutboxOpBaseSchema.extend({
         ...ledgerOpFields,
@@ -406,6 +422,47 @@ const opContext = (op: LedgerOutboxOp) => ({
     entryId: op.entryId,
 });
 
+// #1274 R4 SF-1: the group (null: between friends) of the expense stored for a sent "Add as new"
+// create (`recreated`) when the answer is another expense than the op: a 200 replay of an earlier
+// create of its id saved with other values. Undefined for any other op or answer.
+const differentReplayGroup = (op: LedgerOutboxOp, entry: unknown): string | null | undefined => {
+    if (op.kind !== 'createExpense' || op.recreated !== true) {
+        return undefined;
+    }
+    const amount = pendingExpenseAmount(op.draft);
+    const answered = readLedgerEntry(entry);
+
+    return amount !== null &&
+        answered !== null &&
+        isDifferentReplay(answered, {
+            groupId: op.groupId,
+            amount,
+            payerId: op.draft.payerId,
+            participantIds: op.draft.participantIds,
+        })
+        ? answered.groupId
+        : undefined;
+};
+
+// After a sent op: its views; after a different replay (`replayGroup`) also the stored entry's
+// group, when it is another one (R5: the op's group may show the optimistic expense).
+const refreshAnswered = (
+    refresh: LedgerWriteEffects['onEntryWritten'],
+    op: LedgerOutboxOp,
+    replayGroup: string | null | undefined,
+    client: QueryClient,
+): Promise<void> => {
+    const context = opContext(op);
+    const storedGroupId = replayGroup === undefined ? context.groupId : (replayGroup ?? undefined);
+
+    return storedGroupId === context.groupId
+        ? refresh(context, client)
+        : Promise.all([
+              refresh(context, client),
+              refresh({ ...context, groupId: storedGroupId }, client),
+          ]).then(() => undefined);
+};
+
 /**
  * The outbox mutation defaults (§2.1), every callback included: a restored mutation has only
  * these. `networkMode: 'always'` and `retry: false`: `runOutboxOp` waits and retries itself
@@ -465,7 +522,20 @@ export const registerLedgerOutboxDefaults = (
                 return (error ? Promise.resolve() : writeAnsweredEntry(client, variables, entry))
                     .then(() => {
                         announceOutboxSettled(variables, error ? 'failed' : 'sent', entry);
-                        return refresh(opContext(variables), client);
+                        if (error) {
+                            return refresh(opContext(variables), client);
+                        }
+                        const replayGroup = differentReplayGroup(variables, entry);
+
+                        // R4 SF-1: told once, by the drain tab.
+                        if (replayGroup !== undefined) {
+                            noticeLedgerConflict({
+                                kind: 'differentReplay',
+                                entryId: variables.entryId,
+                                parentActivityId: variables.parentActivityId,
+                            });
+                        }
+                        return refreshAnswered(refresh, variables, replayGroup, client);
                     })
                     .catch(() => undefined);
             },
@@ -510,7 +580,14 @@ const ledgerDrainHooks = (
         }
         if (result === 'sent') {
             void writeAnsweredEntry(client, op, entry)
-                .then(() => effects.onEntryWritten(opContext(op), client))
+                .then(() =>
+                    refreshAnswered(
+                        effects.onEntryWritten,
+                        op,
+                        differentReplayGroup(op, entry),
+                        client,
+                    ),
+                )
                 .catch(() => undefined);
             return;
         }
@@ -582,7 +659,7 @@ export type QueueLedgerWrite = () => Promise<void>;
 /** The outbox path of an expense create, or null for the online path. */
 export const createExpenseViaOutbox = (
     client: QueryClient,
-    { expense, parentActivityId, clientEntryId }: CreateExpenseParams,
+    { expense, parentActivityId, clientEntryId, recreates }: CreateExpenseParams,
 ): QueueLedgerWrite | null =>
     chooseLedgerWritePath(client, { kind: 'create' }) !== 'outbox'
         ? null
@@ -596,13 +673,15 @@ export const createExpenseViaOutbox = (
                   .then(wire =>
                       enqueueLedgerOp(
                           client,
-                          { kind: 'createExpense', entryId },
+                          { kind: 'createExpense', entryId, recreates },
                           ({ base }) => ({
                               ...base,
                               kind: 'createExpense',
                               groupId: wire.groupId ?? null,
                               parentActivityId: parentActivityId ?? null,
                               draft: wire.expense,
+                              // R5: only an "Add as new" answer is checked for a different replay.
+                              ...(recreates && { recreated: true as const }),
                           }),
                           cached => cached ?? optimisticCreatedEntry(entryId, expense),
                       ),
