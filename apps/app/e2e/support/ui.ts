@@ -236,6 +236,47 @@ export const expectBalance = async (
     );
 };
 
+interface SettlementRow {
+    /** Who paid: `You` or a display name. */
+    payer: string;
+    /** Who was paid (a display name). */
+    payee: string;
+    /** The amount in USD as shown, e.g. `7.5`. */
+    amount: string;
+    /** Whether the viewer is the payer (the row's word reads `you paid`, else `payment`). */
+    isViewerPayer: boolean;
+}
+
+/**
+ * Asserts the open activity feed lists the settlement. Below `lg` the settlement card reads
+ * `<payer> paid <amount> USD`; from `lg` (DSH-030, #1235) the row's title is `<payer> paid
+ * <payee>` and the amount sits on the right with its word (`you paid` or `payment`) under it.
+ */
+export const expectSettlementInFeed = async (
+    page: Page,
+    { payer, payee, amount, isViewerPayer }: SettlementRow,
+): Promise<void> => {
+    const paid = `${payer} paid`;
+
+    if (!isDesktopLayout(page)) {
+        await expect(page.getByText(new RegExp(`^${escapeRegExp(paid)}\\b`))).toHaveText(
+            exactBalance(paid, amount),
+        );
+        return;
+    }
+
+    const title = `${paid} ${payee}`;
+    // Not anchored: on the Activity page the actor avatar may name the row first ("Performed by").
+    const row = page.getByRole('link', { name: new RegExp(escapeRegExp(title)) });
+    const word = isViewerPayer ? 'you paid' : 'payment';
+
+    await expect(row.getByText(title, { exact: true })).toBeVisible();
+    // The trailing amount and its word (RowAmount): exactly this amount, nothing more.
+    await expect(row.locator('[data-tone]')).toHaveText(
+        new RegExp(`^${escapeRegExp(amount)}\\s+USD\\s*${escapeRegExp(word)}$`),
+    );
+};
+
 /** Asserts the Balances panel shows no debt with the other member. */
 export const expectSettledUp = async (balances: Locator, otherMember: string): Promise<void> => {
     await expect(balances.getByText(otherMember)).toBeVisible();
