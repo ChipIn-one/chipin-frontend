@@ -300,3 +300,23 @@ export const clickAndSaveSettings = async (
 
     expect(response.status(), 'PATCH /users/self status').toBeLessThan(300);
 };
+
+/**
+ * The Settings interface-language control showing `language`, at this viewport: below `lg` the
+ * picker row named by its label and the language (#1008), which opens the Combobox sheet; from
+ * `lg` the desktop form's select (#1235), named by its label, which shows the language and opens
+ * its listbox in place. Either way the languages are listbox options.
+ */
+export const languageControl = (page: Page, label: string, language: string): Locator =>
+    page
+        .getByRole('button', { name: `${label} ${language}`, exact: true })
+        .or(page.getByRole('combobox', { name: label, exact: true }).filter({ hasText: language }));
+
+/**
+ * Settings' sign-out of this device at this viewport: the phone row "Sign out on this device"
+ * (named with its description, #1008) or the desktop pane's "Sign out" button (#1235).
+ */
+export const signOutControl = (page: Page): Locator =>
+    page
+        .getByRole('button', { name: /^Sign out on this device/ })
+        .or(page.getByRole('button', { name: 'Sign out', exact: true }));

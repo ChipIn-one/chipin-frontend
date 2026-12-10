@@ -6,6 +6,7 @@ import {
     cachedExpenseSnapshot,
     type ExpenseSnapshot,
     fromExpenseSnapshotWire,
+    recreatedEntryId,
     recreatedExpenseDraft,
     toExpenseSnapshotWire,
 } from './recreateExpense';
@@ -325,5 +326,18 @@ describe('NET-009 the snapshot an updateExpense op keeps', () => {
         expect(toExpenseSnapshotWire({ ...entry, expense: null })).toBeNull();
         expect(fromExpenseSnapshotWire(undefined)).toBeNull();
         expect(fromExpenseSnapshotWire({ groupId: null, amount: 'x' })).toBeNull();
+    });
+});
+
+describe('NET-009 (#1274 S4) the entry id of "Add as new"', () => {
+    test('NET-009 (#1274 S4): the same failed opId always gives the same id, a version 5 UUID', () => {
+        const opId = '0b4f3c9e-1f7a-4a8e-9a43-6d2f1e0c5b7a';
+        const id = recreatedEntryId(opId);
+
+        expect(recreatedEntryId(opId)).toBe(id);
+        expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+        expect(id).not.toBe(opId);
+        // Another failed edit, another id.
+        expect(recreatedEntryId('7c2a9d4e-5b1f-4e3a-8c6d-2f0e9b1a7d5c')).not.toBe(id);
     });
 });

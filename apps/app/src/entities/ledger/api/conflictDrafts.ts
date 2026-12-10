@@ -15,10 +15,12 @@ import type { ExpensePatch } from '../model/types';
 /**
  * `changed`: an edit conflicted, its changes are a draft (`offline:conflictChanged`, "Open my
  * changes"); `notDeleted`: a delete conflicted and was dropped (`offline:conflictNotDeleted`);
- * `deleted`: the entry of a draft is gone, the draft was dropped ("The expense was deleted").
+ * `deleted`: the entry of a draft is gone, the draft was dropped ("The expense was deleted");
+ * `differentReplay` (#1274 R4 SF-1): a queued "Add as new" was answered with the expense added
+ * earlier from the same failed edit, stored with other values (`offline:recreateReplayDiffers`).
  */
 export interface LedgerConflictNotice {
-    readonly kind: 'changed' | 'notDeleted' | 'deleted';
+    readonly kind: 'changed' | 'notDeleted' | 'deleted' | 'differentReplay';
     readonly entryId: string;
     /** The expense history the draft reopens in; null when unknown. */
     readonly parentActivityId: string | null;

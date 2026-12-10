@@ -6,6 +6,7 @@ import { expect, test } from '../../support/fixtures';
 import {
     clickAndSaveSettings,
     exactBalance,
+    languageControl,
     openGroupTab,
     selectGroupTab,
     uniqueSuffix,
@@ -42,7 +43,7 @@ test.describe('interface languages', () => {
         // In-app navigation there and back keeps one document: no reload races the settings write
         // (#719).
         await visibleOne(page.getByRole('link', { name: 'Settings', exact: true })).click();
-        await page.getByRole('button', { name: 'Interface language English', exact: true }).click();
+        await languageControl(page, 'Interface language', 'English').click();
         await clickAndSaveSettings(page, () =>
             page.getByRole('option', { name: 'Russian', exact: true }).click(),
         );
@@ -50,9 +51,7 @@ test.describe('interface languages', () => {
         // that title may still be in either language, so wait for no dialog at all, then assert
         // the settings row by its role.
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(
-            page.getByRole('button', { name: 'Язык интерфейса Русский', exact: true }),
-        ).toBeVisible();
+        await expect(languageControl(page, 'Язык интерфейса', 'Русский')).toBeVisible();
         await page.goBack();
 
         const russian = await selectGroupTab(page, 'Балансы');

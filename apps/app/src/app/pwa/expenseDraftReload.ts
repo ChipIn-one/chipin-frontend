@@ -144,6 +144,8 @@ const DraftSchema = z.object({
     editContext: EditContextSchema.nullable(),
     clientEntryId: z.string().nullable(),
     ownerId: z.string().nullable(),
+    // #1274 S4: optional, so a draft saved before the field existed still loads.
+    recreatedOpId: z.string().nullable().optional(),
 });
 
 const SavedDraftSchema = z.object({
@@ -187,14 +189,14 @@ const toSavedEditSource = (state: ExpenseModalState): ExpenseModalSource => {
 };
 
 const toDraft = (state: ExpenseModalState): ExpenseModalDraft => {
-    // The submit attempt and the touched amount are transient: not saved (EXP-064); so is the
-    // failed edit a create re-creates (NET-009): a restored create leaves it in the outbox.
+    // The submit attempt and the touched amount are transient: not saved (EXP-064). The failed
+    // edit a create re-creates is (NET-009, #1274 S4): the restored form claims it on save and
+    // creates with the id derived from it, so a save before and after the reload is one create.
     const {
         isOpened: _isOpened,
         source: _source,
         isSubmitAttempted: _isSubmitAttempted,
         isAmountTouched: _isAmountTouched,
-        recreatedOpId: _recreatedOpId,
         ...fields
     } = state;
 

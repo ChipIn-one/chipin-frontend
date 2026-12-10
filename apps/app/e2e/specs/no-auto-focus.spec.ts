@@ -4,7 +4,12 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from '../support/fixtures';
-import { openGroupWithGroupsList, uniqueSuffix, visibleAddExpenseOpener } from '../support/ui';
+import {
+    languageControl,
+    openGroupWithGroupsList,
+    uniqueSuffix,
+    visibleAddExpenseOpener,
+} from '../support/ui';
 
 // `isMobile` is not supported by Firefox: the viewport and touch are enough for the phone layout.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -77,9 +82,10 @@ test.describe('#1123 no auto-focus of text fields on a phone', () => {
         const page = await signIn(user);
         await page.goto('/settings');
 
-        // The language picker row opens the Combobox sheet (#1014) with its search box.
-        await page.getByRole('button', { name: 'Interface language English', exact: true }).click();
-        await expect(page.getByRole('combobox')).toBeVisible();
+        // The language picker row opens the Combobox sheet (#1014) with its search box; from `lg`
+        // the desktop select opens its listbox in place (#1235). Both list the languages.
+        await languageControl(page, 'Interface language', 'English').click();
+        await expect(page.getByRole('option', { name: 'Russian', exact: true })).toBeVisible();
 
         await expectNoTextFieldFocused(page);
     });

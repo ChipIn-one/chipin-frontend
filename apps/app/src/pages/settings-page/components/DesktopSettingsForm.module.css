@@ -1,0 +1,198 @@
+/*
+ * #1235 (Settings board, desktop form): section cards in the content pane as the desktop group
+ * settings (GroupSettingsForm.module.css, GRP-066): a title-3 head, then one row per setting
+ * (label and hint left third, the control right) under a divider. Controls are at most
+ * `--cp-width-narrow` (360) wide; a switch ends where they end, and its hint takes about two
+ * thirds (64%) of the row.
+ */
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-5);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+}
+
+.card:focus {
+    outline: none;
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    min-height: var(--cp-touch-target);
+    padding: var(--cp-space-3) var(--cp-space-4) 0;
+    box-sizing: border-box;
+}
+
+.title {
+    margin: 0;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+}
+
+.row {
+    padding: var(--cp-space-4);
+}
+
+/* The columns of a `Field` with `labelPlacement="side"` (a select row is such a field). */
+.grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: var(--cp-space-4);
+    align-items: center;
+}
+
+.row + .row,
+.list + .row {
+    border-top: 1px solid var(--cp-border-default);
+}
+
+/* The install row sits on the card itself: no second surface or radius (doubled to beat `List`). */
+.list.list {
+    border-radius: 0;
+    background: transparent;
+}
+
+/* Without an install row the list is empty: no divider under the head then. */
+.list:empty {
+    display: none;
+}
+
+.labelColumn {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+    min-width: 0;
+}
+
+.label {
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.hint {
+    margin: 0;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.line {
+    display: block;
+}
+
+.control {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    min-width: 0;
+}
+
+/* The selects drawn as fields (doubled to beat the Radix trigger size). */
+.select.select {
+    width: 100%;
+    max-width: var(--cp-width-narrow);
+    height: var(--cp-control-height);
+}
+
+/* Doubled to beat the Radix root width rules (as AccountSection.module.css). */
+.segmented.segmented {
+    width: 100%;
+    max-width: var(--cp-width-narrow);
+}
+
+.option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--cp-space-1);
+    min-width: 0;
+    white-space: nowrap;
+}
+
+/* The detected timezone: a read-only value in the control box, not a control. */
+.readOnly {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--cp-width-narrow);
+    min-height: var(--cp-control-height);
+    padding: 0 var(--cp-space-3);
+    border-radius: var(--cp-radius-control);
+    background: var(--cp-surface-muted);
+    font: var(--cp-type-body);
+    color: var(--cp-text-secondary);
+}
+
+/*
+ * A switch row: the text spans both columns but stops at 64% of the row; the switch sits in the
+ * control column and ends at the 360 edge of the controls above.
+ */
+.switchRow {
+    cursor: pointer;
+}
+
+.switchText {
+    grid-row: 1;
+    grid-column: 1 / 3;
+    max-width: 64%;
+}
+
+.switchControl {
+    display: flex;
+    grid-row: 1;
+    grid-column: 2;
+    justify-content: flex-end;
+    width: 100%;
+    max-width: var(--cp-width-narrow);
+}
+
+.version {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    width: 100%;
+    max-width: var(--cp-width-narrow);
+}
+
+.version > :last-child:not(.versionPill) {
+    margin-left: auto;
+}
+
+.versionPill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-2);
+    min-width: 0;
+    border-radius: var(--cp-radius-pill);
+}
+
+/* With an update ready the pill holds the version and "Update available". */
+.versionPillUpdate {
+    padding: 2px var(--cp-space-3) 2px 2px;
+    background: var(--cp-surface-muted);
+}
+
+.versionCode.versionCode {
+    border-radius: var(--cp-radius-pill);
+}
+
+.versionPillUpdate .versionCode.versionCode {
+    background: var(--cp-surface-card);
+}
+
+.versionUpdate {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+    font: var(--cp-type-caption);
+    color: var(--cp-status-info-text);
+    white-space: nowrap;
+}

@@ -32,7 +32,10 @@ import {
     currentOutboxFence,
     discardEntryOps,
     discardOps,
+    discardOpsOfEntry,
     type DiscardResult,
+    type EntryOpsDiscardOptions,
+    type EntryOpsFallback,
     failedEntryIds,
     forgetCancelledInKey,
     forgetOrphanVersions,
@@ -515,6 +518,19 @@ export const discardOutboxOps = (opIds: readonly string[]): Promise<DiscardResul
 /** "Cancel" of a create with the ops of its entry, all or nothing (C2-15, 03-16a part B R1). */
 export const discardOutboxEntry = (createOpId: string): Promise<DiscardResult> =>
     discardEntryOps(createOpId).then(result => syncIfHolder().then(() => result));
+
+/**
+ * KB NET-009, a failed edit of an expense deleted by someone else: it leaves with every op of its
+ * entry, on "Add as new" saved (#1274 F2) or its Discard (#1274 S3); `discardOpsOfEntry`.
+ */
+export const discardOutboxOpsOfEntry = (
+    failedOpId: string,
+    fallback?: EntryOpsFallback,
+    options?: EntryOpsDiscardOptions,
+): Promise<DiscardResult> =>
+    discardOpsOfEntry(failedOpId, fallback, options).then(result =>
+        syncIfHolder().then(() => result),
+    );
 
 /** "Retry" from any tab (§2.3): the holder adopts the failed ops; resolves with the requested ids. */
 export const retryOutboxOps = (opIds: readonly string[]): Promise<string[]> => {

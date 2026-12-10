@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { type FriendCurrencyGroup, type KnownUser, usersKeys } from 'entities/users';
+import { type KnownUser, usersKeys } from 'entities/users';
 import { useAuthStore } from 'store/authStore';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
 import { setupMswServer } from 'test/mswServer';
@@ -13,18 +13,13 @@ import { mountAsUserClient } from 'test/userClient';
 
 import { FriendsPage } from './FriendsPage';
 
-vi.mock('components/internal-page-layout', () => ({
-    InternalPageColumnsFromSm: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 const RETRY_LABEL = 'retry';
 
 // The list as its props: the page's job is the view and the loading / empty state.
 vi.mock('./components', () => ({
-    FriendsSidebar: () => null,
     FriendsTopBar: () => null,
     FriendsList: (props: {
-        currencyGroups: readonly FriendCurrencyGroup[];
+        balanceFriends: readonly KnownUser[];
         isEmpty: boolean;
         isError: boolean;
         isLoading: boolean;
@@ -43,8 +38,14 @@ vi.mock('./components', () => ({
                         : props.isEmpty
                           ? 'empty'
                           : [
-                                ...props.currencyGroups.map(
-                                    group => `${group.currency}:${group.net.minor.toString()}`,
+                                ...props.balanceFriends.map(
+                                    friend =>
+                                        `${friend.user.id}:${friend.balances
+                                            .map(
+                                                ({ net }) =>
+                                                    `${net.currency}${net.minor.toString()}`,
+                                            )
+                                            .join(',')}`,
                                 ),
                                 ...props.settledFriends.map(friend => `settled:${friend.user.id}`),
                             ].join(' ')}
@@ -66,16 +67,21 @@ afterEach(() => {
     onlineManager.setOnline(true);
 });
 
-test('renders the friends grouped by currency with exact Money totals and the settled ones', () => {
+test('USR-014 passes each friend with a balance once, whatever the currencies, and the settled ones', () => {
     seedKnownUsers([
-        createKnownUser('friend-1', [['USD', 8_999_999_999_999_997n]]),
+        createKnownUser('friend-1', [
+            ['USD', 8_999_999_999_999_997n],
+            ['EUR', -3n],
+        ]),
         createKnownUser('friend-2', [['USD', 3n]]),
         createKnownUser('friend-3'),
     ]);
 
     render(<FriendsPage />);
 
-    expect(screen.getByRole('status').textContent).toBe('USD:9000000000000000 settled:friend-3');
+    expect(screen.getByRole('status').textContent).toBe(
+        'friend-1:USD8999999999999997,EUR-3 friend-2:USD3 settled:friend-3',
+    );
 });
 
 test('USR-013 shows the skeleton before the first load and the invite state for no friends', () => {
@@ -159,7 +165,7 @@ test('USR-013 cached friends with a failed refetch keep the list', async () => {
         });
     });
     expect(requests.count).toBeGreaterThan(0);
-    expect(screen.getByRole('status').textContent).toBe('USD:5');
+    expect(screen.getByRole('status').textContent).toBe('friend-1:USD5');
     // #1015: the failed refresh is visible: a Retry line above the kept list.
     expect(screen.getByRole('alert')).toBeTruthy();
     const count = requests.count;

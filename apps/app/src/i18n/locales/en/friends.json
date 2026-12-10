@@ -5,11 +5,6 @@
     "loadErrorDescription": "Try loading your friends again.",
     "inviteLoadErrorTitle": "Couldn't load your invite link",
     "inviteLoadErrorDescription": "Try loading your invite link again.",
-    "filter": {
-        "all": "All",
-        "byFriends": "By friends",
-        "byCurrencyLabel": "Filter by currency"
-    },
     "actions": {
         "remind": "Remind",
         "removeFriend": "Remove friend",
@@ -55,5 +50,39 @@
         "invalidDescription": "Ask the person who shared it for a new link.",
         "goHome": "Go to home",
         "sessionLoadError": "We couldn't load your account. Try again."
+    },
+    "desktop": {
+        "paneLabel": "Invite and totals",
+        "withBalances": "With balances",
+        "row": {
+            "youOwe": "you owe",
+            "owesYou": "owes you",
+            "statement": "Balances with {{name}} by currency"
+        },
+        "currencyCount_one": "{{count}} currency",
+        "currencyCount_other": "{{count}} currencies",
+        "currencyCountLabel_one": "{{name}}: {{count}} currency",
+        "currencyCountLabel_other": "{{name}}: {{count}} currencies",
+        "settled": {
+            "summary_one": "{{count}} friend · nothing owed",
+            "summary_other": "{{count}} friends · nothing owed",
+            "show": "Show",
+            "hide": "Hide"
+        },
+        "invite": {
+            "text": "Share your link. Friends who join appear here and can be added to groups."
+        },
+        "totals": {
+            "title": "Totals",
+            "youOwe": "you owe",
+            "owedToYou": "owed to you",
+            "nothingYouOwe": "nothing you owe",
+            "nothingOwedToYou": "nothing owed to you",
+            "noneFound": "No balances among the friends found",
+            "oweInTotal": "you owe in total",
+            "owedInTotal": "owed to you in total",
+            "cancelOut": "debts cancel out",
+            "byCurrency": "By currency"
+        }
     }
 }

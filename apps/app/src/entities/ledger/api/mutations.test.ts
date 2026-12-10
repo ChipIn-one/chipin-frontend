@@ -1,6 +1,6 @@
 import { MutationObserver, type MutationObserverOptions } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { getAuthSessionVersion, invalidateAuthSession } from 'helpers/authSession';
 import { ApiError, InvalidPathSegmentError } from 'shared/api/client';
@@ -18,11 +18,13 @@ import {
     type CreateExpenseParams,
     deleteLedgerEntryMutationOptions,
     type DeleteLedgerEntryParams,
+    isRecreatedEntryDeleted,
     ledgerOnlineMutationKeys,
     type LedgerWriteEffects,
     updateExpenseMutationOptions,
     type UpdateExpenseParams,
 } from './mutations';
+import { capabilitiesQueryOptions } from './queries';
 
 const server = setupMswServer();
 
@@ -80,16 +82,19 @@ const serveLedger = (status: number | 'no-response' = 200, gate?: Deferred): Sen
 };
 
 // Every write runs on the signed-in user's persisted client, as the hooks send it.
-const run = <Variables>(
-    options: MutationObserverOptions<void, Error, Variables>,
+const run = <Variables, Data = void>(
+    options: MutationObserverOptions<Data, Error, Variables>,
     variables: Variables,
-): Promise<void> => new MutationObserver(mountAsUserClient(), options).mutate(variables);
+): Promise<Data> => new MutationObserver(mountAsUserClient(), options).mutate(variables);
 
-const create = (params: CreateExpenseParams): Promise<void> =>
+const createAnswered = (params: CreateExpenseParams) =>
     run(createExpenseMutationOptions(effects), {
         ...params,
         sessionVersion: getAuthSessionVersion(),
     });
+
+const create = (params: CreateExpenseParams): Promise<void> =>
+    createAnswered(params).then(() => undefined);
 
 const update = (params: UpdateExpenseParams): Promise<void> =>
     run(updateExpenseMutationOptions(effects), {
@@ -308,6 +313,144 @@ describe('create an expense', () => {
         expect(isSettled).toBe(false);
         reload.resolve();
         await expect(write).resolves.toBeUndefined();
+    });
+
+    describe('NET-009 (#1274 S4) "Add as new"', () => {
+        const ENTRY_ID = '3f1d2c4b-5a6e-5f7a-8b9c-0d1e2f3a4b5c';
+        const recreates = { opId: 'op-d', claimId: 'claim-1', entryId: 'entry-d', seq: 2 };
+        const setCapabilities = (capabilities: string[]): void => {
+            mountAsUserClient().setQueryData(capabilitiesQueryOptions().queryKey, capabilities);
+        };
+
+        afterEach(() => {
+            mountAsUserClient().removeQueries({ queryKey: capabilitiesQueryOptions().queryKey });
+        });
+
+        test('NET-009 (#1274 S4): the online create sends `id`; any other create does not', async () => {
+            const sent = serveLedger();
+
+            setCapabilities(['ledger.clientEntryId']);
+            await create({ expense, clientEntryId: ENTRY_ID, recreates });
+            await create({ expense, clientEntryId: ENTRY_ID });
+
+            expect(sent.map(({ text }) => JSON.parse(text) as { id?: string })).toEqual([
+                expect.objectContaining({ id: ENTRY_ID }),
+                expect.not.objectContaining({ id: expect.anything() }),
+            ]);
+        });
+
+        test('NET-009 (#1274 S4): without `ledger.clientEntryId` the online create sends no `id` (§2.7)', async () => {
+            const sent = serveLedger();
+
+            setCapabilities([]);
+            await create({ expense, clientEntryId: ENTRY_ID, recreates });
+
+            expect(sent[0]?.text).not.toContain('"id"');
+        });
+
+        test('NET-009 (#1274 S4): a 410 LEDGER.ENTRY_DELETED is "already added"; another failure is not', async () => {
+            server.use(
+                http.post('*/ledger/entries', () =>
+                    HttpResponse.json({ code: 'LEDGER.ENTRY_DELETED' }, { status: 410 }),
+                ),
+            );
+            setCapabilities(['ledger.clientEntryId']);
+
+            const error: unknown = await create({
+                expense,
+                clientEntryId: ENTRY_ID,
+                recreates,
+            }).catch((rejected: unknown) => rejected);
+
+            expect(isRecreatedEntryDeleted(error)).toBe(true);
+            expect(
+                isRecreatedEntryDeleted(
+                    new ApiError({
+                        status: 404,
+                        payload: { code: 'LEDGER.NOT_FOUND' },
+                        cause: null,
+                    }),
+                ),
+            ).toBe(false);
+        });
+
+        test('NET-009 (#1274 R4 N-1): a 410 to a request without `id` is not "already added"', async () => {
+            server.use(
+                http.post('*/ledger/entries', () =>
+                    HttpResponse.json({ code: 'LEDGER.ENTRY_DELETED' }, { status: 410 }),
+                ),
+            );
+            setCapabilities([]);
+
+            const error: unknown = await create({
+                expense,
+                clientEntryId: ENTRY_ID,
+                recreates,
+            }).catch((rejected: unknown) => rejected);
+
+            expect(error).toBeInstanceOf(ApiError);
+            expect(isRecreatedEntryDeleted(error)).toBe(false);
+        });
+
+        test('NET-009 (#1274 R4 N-2): capabilities not cached yet are read first, so the `id` is sent', async () => {
+            const sent = serveLedger();
+
+            server.use(
+                http.get('*/health', () =>
+                    HttpResponse.json({ status: 'UP', capabilities: ['ledger.clientEntryId'] }),
+                ),
+            );
+            await create({ expense, clientEntryId: ENTRY_ID, recreates });
+
+            expect(JSON.parse(sent[0]?.text ?? '{}')).toMatchObject({ id: ENTRY_ID });
+        });
+
+        // EXP-008: a repeat answers 200 with the stored entry, whatever the body says now.
+        const serveStored = (groupId: string, amount: number): void => {
+            server.use(
+                http.post('*/ledger/entries', () =>
+                    HttpResponse.json({
+                        id: ENTRY_ID,
+                        type: 'EXPENSE',
+                        version: '1',
+                        groupId,
+                        expense: {
+                            amount,
+                            currency: 'USD',
+                            date: 1_717_200_000,
+                            payer: { id: 'user-1' },
+                            participants: [{ id: 'user-2' }, { id: 'user-1' }],
+                        },
+                    }),
+                ),
+            );
+        };
+
+        test('NET-009 (#1274 R4 SF-1): a 200 replay of the same expense is a normal success', async () => {
+            serveStored('group-1', 85.5);
+            setCapabilities(['ledger.clientEntryId']);
+
+            await expect(
+                createAnswered({ expense, clientEntryId: ENTRY_ID, recreates }),
+            ).resolves.toMatchObject({ isDifferentReplay: false, groupId: 'group-1' });
+            expect(onEntryWritten).toHaveBeenCalledWith(
+                expect.objectContaining({ groupId: 'group-1' }),
+                getDefaultTestQueryClient(),
+            );
+        });
+
+        test("NET-009 (#1274 R4 SF-1): a 200 replay that differs from the form says so; the stored entry's group is read again", async () => {
+            serveStored('group-2', 100);
+            setCapabilities(['ledger.clientEntryId']);
+
+            await expect(
+                createAnswered({ expense, clientEntryId: ENTRY_ID, recreates }),
+            ).resolves.toMatchObject({ isDifferentReplay: true, groupId: 'group-2' });
+            expect(onEntryWritten).toHaveBeenCalledWith(
+                expect.objectContaining({ groupId: 'group-2' }),
+                getDefaultTestQueryClient(),
+            );
+        });
     });
 });
 
