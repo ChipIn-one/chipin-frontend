@@ -22,9 +22,12 @@ import { CreateUpdateGroupModal } from './CreateUpdateGroupModal';
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string, options?: { progress?: number; type?: string }) => {
+        t: (key: string, options?: { progress?: number; type?: string; names?: string }) => {
             if (options?.progress !== undefined) {
                 return `${key}:${options.progress}`;
+            }
+            if (options?.names !== undefined) {
+                return `${key}:${options.names}`;
             }
             return options?.type === undefined ? key : `${key}:${options.type}`;
         },
@@ -1550,11 +1553,68 @@ describe('GRP-007 Add friends in New group', () => {
             type: 'OTHER',
             memberIds: ['sam'],
         });
-        expect(toast.success).toHaveBeenCalledWith('toasts:group.createdWithFriends');
+        expect(toast.success).toHaveBeenCalledWith('toasts:group.createdWithFriends:Sam Example');
         expect(toast.success).not.toHaveBeenCalledWith('toasts:group.created');
         // Board 4 a: friends were added, so the group opens without the InviteSheet.
         expect(screen.getByTestId('location').dataset.state).not.toBe(
             JSON.stringify(NEW_GROUP_NAV_STATE),
+        );
+    });
+
+    // #1307: Миша is the ChipIn display name, Syllik the OAuth first name the user cannot change.
+    const misha = {
+        ...wireFriend('misha', 'Syllik'),
+        user: { ...wireFriend('misha', 'Syllik').user, displayName: 'Миша' },
+    };
+
+    const openWithMisha = async (answer: () => Response) => {
+        knownFriends = [misha];
+        server.use(http.post('*/groups', answer));
+        const user = userEvent.setup();
+
+        renderModal('create');
+        await user.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
+        await screen.findByRole('group', { name: 'friendPicker.frequent' });
+        await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
+        return user;
+    };
+
+    test('GRP-007 #1307 the grid cell and the created toast name a friend by the display name, not the OAuth first name', async () => {
+        const user = await openWithMisha(() =>
+            HttpResponse.json({
+                ...group,
+                members: [
+                    { user: group.creator, balancesByCurrency: {} },
+                    { user: misha.user, balancesByCurrency: {} },
+                ],
+            }),
+        );
+        const cell = screen.getByRole('button', { name: 'Миша' });
+
+        expect(within(cell).getByText('Миша')).toBeTruthy();
+        expect(screen.queryByText('Syllik')).toBeNull();
+
+        await user.click(cell);
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        await waitFor(() => {
+            expect(toast.success).toHaveBeenCalledWith('toasts:group.createdWithFriends:Миша');
+        });
+    });
+
+    test('GRP-007 GRP-003 #1307 a refused friend is named above the form by the display name', async () => {
+        const user = await openWithMisha(() =>
+            HttpResponse.json(
+                { code: 'GROUP.USER_NOT_CONNECTED', details: { memberIds: ['misha'] } },
+                { status: 400 },
+            ),
+        );
+
+        await user.click(screen.getByRole('button', { name: 'Миша' }));
+        await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
+
+        expect((await screen.findByRole('alert')).textContent).toContain(
+            'modal.friends.notConnectedTitle:Миша',
         );
     });
 
