@@ -24,12 +24,18 @@ Code: `apps/app/playwright.config.ts`, `apps/app/e2e/specs/` (tests), `apps/app/
 | BAL-004, EXP-050: deleting the expense settles both participants                    | delete an expense          |
 | GRP-030: a second user joins through the invite link and both see each other        | join by invite link        |
 | going offline shows the banner over the saved balance, and reconnecting hides it    | offline banner             |
+| NET-007: with offline writes off an expense cannot be saved offline                 | offline save, flag off     |
+| NET-007, NET-006: an expense added offline is sent once after the reconnect         | outbox create, flag on     |
+| NET-007: an expense edited offline is sent once after the reconnect                 | outbox edit, flag on       |
+| NET-007: an expense deleted offline is sent once after the reconnect                | outbox delete, flag on     |
+| NET-009: a write the server refuses after the reconnect is shown and discarded      | outbox failed write        |
 | a balance with cents reads the same amount in English and in Russian                | money in both UI languages |
 
 Not covered because the app does not have them with the production flags:
 
 - **A note on a settle-up.** The API accepts an optional `note` (`CreateLedgerSettlementPayload` in the generated schema), but the settle-up form has only the amount (`components/modals/settle-up-modal`).
-- **A change made offline that syncs after reconnect.** Offline expense writes are behind `VITE_FEATURE_OFFLINE_WRITES` (off), and every ledger, group and user write is refused while offline (`hooks/useLedgerMutations.ts`, `useGroupMutations.ts`, `useUserMutations.ts`), so nothing waits to be sent. The offline test checks the banner only.
+
+**Offline expense writes (#1274).** Production builds keep `VITE_FEATURE_OFFLINE_WRITES` unset (off), so the specs above run with it off. Only on the local dev server target (no `CHIPIN_E2E_BASE_URL`: the PR smoke) `playwright.config.ts` starts a second Vite dev server on `http://localhost:5174` with `VITE_FEATURE_OFFLINE_WRITES=true` (`resolveOfflineWritesOrigin` in `e2e/support/config.ts`), and only the `NET-007 offline expense writes` group of `offline.spec.ts` opens it (`test.use({ baseURL })`); on a Preview target that group, and the flag-off NET-007 test, are skipped, since a Preview has the flag of its own environment. The group creates, edits and deletes an expense offline, checks it waits in the outbox (the `Unsent` badge, `OutboxSheet`) with no request sent, then reconnects and checks it is sent exactly once (one request; a create carries its client entry id) and the server's balances. A refused write is made by routing the create to a 400 after the reconnect: it shows as Not sent and is discarded. Settle-up and leaving the group stay disabled offline (NET-006). Two test-only adjustments: the staging `/health` does not list `client.minVersion` while its client version gate is off, so the group adds it to the real answer (offline writes need it, spec 03 §2.7); and the Vite HMR socket is answered by an idle mock, so the reconnect does not reload the page. The dev server serves no module offline, so every screen and editor is opened online before the network goes.
 
 The offline spec checks only data held in memory by the open page: no service worker registers on the dev server, so nothing is served from a worker cache.
 
@@ -41,7 +47,7 @@ The split, edit/delete-expense and settle-up specs reload the writing user's pag
 
 The invite test opens the invite link and clicks Join as soon as the confirmation shows: the Join button stays disabled (loading) until the session is restored (#730), and Playwright waits for it to be enabled. The test asserts that the join request succeeded.
 
-All specs run on pull requests. Estimate: each money test takes about 8 to 20 s (two registrations, one or two contexts, two to four screens), so the eight add about 55 to 85 s with 2 workers, and the test step stays near 2 to 2.5 minutes, well inside its 10-minute timeout. If the measured job grows beyond that, tag the slowest tests `@release` and exclude them on pull requests with `--grep-invert @release`.
+All specs run on pull requests. Estimate: each money test takes about 8 to 20 s (two registrations, one or two contexts, two to four screens), so the thirteen add about 90 to 140 s with 2 workers, and the test step stays near 2 to 2.5 minutes, well inside its 10-minute timeout. If the measured job grows beyond that, tag the slowest tests `@release` and exclude them on pull requests with `--grep-invert @release`.
 
 ## Commands
 

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
     LOCAL_DEV_SERVER_ORIGIN,
+    OFFLINE_WRITES_DEV_SERVER_ORIGIN,
     previewBypassHeaders,
     resolveE2eBasicAuth,
     resolveE2eTarget,
+    resolveOfflineWritesOrigin,
     resolvePreviewBypass,
 } from './config';
 
@@ -161,5 +163,23 @@ describe('resolvePreviewBypass and previewBypassHeaders', () => {
         { CHIPIN_E2E_BASE_URL: 'http://localhost:4173', VERCEL_AUTOMATION_BYPASS_SECRET: 's3cr3t' },
     ])('sends nothing without a secret or to a non-Preview target', value => {
         expect(resolvePreviewBypass(value, resolveE2eTarget(value))).toBeNull();
+    });
+});
+
+describe('resolveOfflineWritesOrigin', () => {
+    it('is the second dev server, with the flag on, only for the local dev server target', () => {
+        expect(resolveOfflineWritesOrigin(resolveE2eTarget({}))).toBe(
+            OFFLINE_WRITES_DEV_SERVER_ORIGIN,
+        );
+        expect(OFFLINE_WRITES_DEV_SERVER_ORIGIN).not.toBe(LOCAL_DEV_SERVER_ORIGIN);
+    });
+
+    it.each([
+        'http://localhost:4173',
+        'https://chipin-frontend-abc123-sylliks-projects.vercel.app',
+    ])('is null for the given target %s, built with its own flag', baseUrl => {
+        expect(resolveOfflineWritesOrigin(resolveE2eTarget({ CHIPIN_E2E_BASE_URL: baseUrl }))).toBe(
+            null,
+        );
     });
 });
