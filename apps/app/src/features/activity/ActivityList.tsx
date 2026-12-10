@@ -5,7 +5,9 @@ import { ChevronsDownIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ACTIVITY_ACTIONS } from 'constants/activity';
+import { useGroupsList } from 'hooks/useGroupsList';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
+import { useKnownUsers } from 'hooks/useKnownUsers';
 import { useSelfActivityLog } from 'hooks/useSelfActivity';
 
 import { Button } from 'basics/buttons';
@@ -39,6 +41,9 @@ const ActivityList = ({ activeFilter, onShowAll, isDayCards = false }: Props) =>
         loadMore,
         reload,
     } = useSelfActivityLog();
+    // DSH-032: the unfiltered empty state picks its texts from the groups and the known users.
+    const isGroupsLoading = useGroupsList().isLoading;
+    const isFriendsLoading = useKnownUsers().isLoading;
 
     const filteredEvents = useMemo(() => {
         if (activeFilter === 'expenses') {
@@ -90,6 +95,16 @@ const ActivityList = ({ activeFilter, onShowAll, isDayCards = false }: Props) =>
     // Nothing cached and no network: the load resumes by itself on reconnect, so no Retry.
     if (isOffline) {
         return <EmptyStatePreset name="offline" />;
+    }
+
+    // DSH-032: the empty unfiltered feed waits for the account state, so No activity yet never
+    // flashes before the next-step texts.
+    if (
+        activeFilter === 'all' &&
+        filteredEvents.length === 0 &&
+        (isGroupsLoading || isFriendsLoading)
+    ) {
+        return <ActivityFeedSkeleton />;
     }
 
     // A type filter that leaves nothing offers Show all (EXP-066); the unfiltered feed, the next

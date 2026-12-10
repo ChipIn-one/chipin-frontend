@@ -46,6 +46,8 @@ type EmptyStatePresetProps =
           name: 'noActivity';
           size: 'hero' | 'card' | 'spot' | 'textOnly';
           next?: NoActivityNextStep;
+          /** The heading of a Home card with `next`: h2 below `lg`, h3 under the feed's h2. */
+          titleAs?: 'h2' | 'h3';
           action?: ReactElement;
       }
     /** An Activity type filter left nothing (EXP-066): one line + Show all. */
@@ -115,7 +117,7 @@ const EmptyStatePreset = (props: EmptyStatePresetProps) => {
                                 : t('activity:emptyNext.waiting.descriptionMany'),
                   }
                 : { title: t('activity:emptyTitle'), description: t('activity:emptyDescription') };
-            const titleAs = next && size !== 'hero' ? 'h3' : undefined;
+            const titleAs = next && size !== 'hero' ? (props.titleAs ?? 'h3') : undefined;
 
             if (size === 'textOnly') {
                 return (
@@ -131,7 +133,7 @@ const EmptyStatePreset = (props: EmptyStatePresetProps) => {
 
             const art =
                 next?.kind === 'waiting' ? (
-                    <InviteArt aria-hidden="true" focusable="false" data-testid="invite-scene" />
+                    <InviteArt aria-hidden="true" focusable="false" />
                 ) : (
                     <EmptyScene plain={size === 'spot'} />
                 );

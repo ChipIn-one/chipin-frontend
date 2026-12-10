@@ -124,18 +124,19 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 
 ## components: top-level files
 
-| Name               | Import path                   | Purpose                                                                                        |
-| ------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| `AddExpenseButton` | `components/AddExpenseButton` | Add expense: phone FAB; the page-header primary from `sm` ([card](components/button.md))       |
-| `AuthButtons`      | `components/AuthButtons`      | Sign-in actions: Google, or the in-app-browser way out ([card](components/sign-in-panel.md))   |
-| `CategoryCombobox` | `components/CategoryCombobox` | Category picker: a `Combobox` of categories and subcategories ([card](components/combobox.md)) |
-| `CurrencyCombobox` | `components/CurrencyCombobox` | Currency picker: a `Combobox` of codes with names ([card](components/combobox.md))             |
-| `Footer`           | `components/Footer`           | Public pages footer with logo and media links                                                  |
-| `GroupsCards`      | `components/GroupsCards`      | Group card list with debt FilterChips, search and settled toggle; `pane` variant for Home lg   |
-| `Header`           | `components/Header`           | Logo header of the pages without the app shell (signed out, join, not found)                   |
-| `LanguageSelector` | `components/LanguageSelector` | Language picker (compact or full)                                                              |
-| `OfflineQRCode`    | `components/OfflineQRCode`    | QR code drawn locally on a canvas (works offline)                                              |
-| `ViewModeSwitch`   | `components/ViewModeSwitch`   | Switch between group and solo mode                                                             |
+| Name                | Import path                    | Purpose                                                                                                                 |
+| ------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `AddExpenseButton`  | `components/AddExpenseButton`  | Add expense: phone FAB; the page-header primary from `sm` ([card](components/button.md))                                |
+| `AuthButtons`       | `components/AuthButtons`       | Sign-in actions: Google, or the in-app-browser way out ([card](components/sign-in-panel.md))                            |
+| `CategoryCombobox`  | `components/CategoryCombobox`  | Category picker: a `Combobox` of categories and subcategories ([card](components/combobox.md))                          |
+| `CurrencyCombobox`  | `components/CurrencyCombobox`  | Currency picker: a `Combobox` of codes with names ([card](components/combobox.md))                                      |
+| `EmptyFeedNextStep` | `components/EmptyFeedNextStep` | The empty feed's next step by account state: Home card and Activity empty (DSH-032) ([card](components/empty-state.md)) |
+| `Footer`            | `components/Footer`            | Public pages footer with logo and media links                                                                           |
+| `GroupsCards`       | `components/GroupsCards`       | Group card list with debt FilterChips, search and settled toggle; `pane` variant for Home lg                            |
+| `Header`            | `components/Header`            | Logo header of the pages without the app shell (signed out, join, not found)                                            |
+| `LanguageSelector`  | `components/LanguageSelector`  | Language picker (compact or full)                                                                                       |
+| `OfflineQRCode`     | `components/OfflineQRCode`     | QR code drawn locally on a canvas (works offline)                                                                       |
+| `ViewModeSwitch`    | `components/ViewModeSwitch`    | Switch between group and solo mode                                                                                      |
 
 ## components: folders
 

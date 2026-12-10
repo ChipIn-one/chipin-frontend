@@ -306,7 +306,12 @@ const DashboardPage = () => {
                     feed opens with the next step by account state, also above group events; text
                     only when the groups section shows its No groups picture (DSH-022). */}
                 {isNextStepShown && (
-                    <EmptyFeedNextStep surface="home" isArtHidden={isNoGroupsSpotShown} />
+                    <EmptyFeedNextStep
+                        surface="home"
+                        isArtHidden={isNoGroupsSpotShown}
+                        // From `lg` under the "Recent activity" h2; below it the page has none.
+                        headingLevel={isDesktop ? 'h3' : 'h2'}
+                    />
                 )}
                 <ActivityEventsList
                     previews={feedPreviews}

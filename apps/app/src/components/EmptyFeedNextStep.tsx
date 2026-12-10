@@ -89,6 +89,8 @@ interface Props {
     surface: 'home' | 'activity';
     /** Home: the groups section already shows the No groups picture (one per screen, DSH-022). */
     isArtHidden?: boolean;
+    /** Home: the card's heading level, under the page's own headings (default h3). */
+    headingLevel?: 'h2' | 'h3';
 }
 
 /**
@@ -96,7 +98,7 @@ interface Props {
  * `friend` repeat the shell's Add expense as secondary (the FAB or the title-row action stays the
  * primary); `waiting` has no Add expense target, so its one action is the primary Invite people.
  */
-const EmptyFeedNextStep = ({ surface, isArtHidden = false }: Props) => {
+const EmptyFeedNextStep = ({ surface, isArtHidden = false, headingLevel }: Props) => {
     const { t } = useTranslation(['common', 'group']);
     const { groups } = useGroupsList();
     const { friends } = useKnownUsers();
@@ -122,6 +124,7 @@ const EmptyFeedNextStep = ({ surface, isArtHidden = false }: Props) => {
                 name="noActivity"
                 size={size}
                 next={{ kind: step.kind }}
+                titleAs={headingLevel}
                 action={addExpenseAction}
             />
         );
@@ -133,6 +136,7 @@ const EmptyFeedNextStep = ({ surface, isArtHidden = false }: Props) => {
                 name="noActivity"
                 size={size}
                 next={{ kind: 'waiting', groupName: step.isOnlyGroup ? step.group.name : null }}
+                titleAs={headingLevel}
                 action={
                     <Button
                         variant="primary"

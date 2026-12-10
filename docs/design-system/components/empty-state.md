@@ -73,7 +73,7 @@ preset takes at most one action.
 
 `noActivity` also takes `next` (DSH-032, #471): `group`, `friend` or `waiting` (with the one
 waiting group's name, or none when several wait) switches to the `activity:emptyNext.*` texts; on
-Home (`size="card"`, 300 x 225 art, or `textOnly`) it is a section labelled by its h3 title, and
+Home (`size="card"`, 300 x 225 art, or `textOnly`) it is a section labelled by its title (h2 below `lg`, h3 under the feed h2), and
 `waiting` shows the Invite scene. Screens use `EmptyFeedNextStep` (`components/EmptyFeedNextStep`),
 which picks the step from the groups list and the known users: Home shows it above the feed before
 the first expense or settlement (the DSH-012 condition), the Activity page as its unfiltered empty

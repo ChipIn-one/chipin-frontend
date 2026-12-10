@@ -511,7 +511,8 @@ const ownGroup = (id: string, { withPeople = false, createdAt = 1 } = {}): Group
 const nextStepCard = (title: string) => {
     const card = screen.getByRole('region', { name: title });
 
-    expect(within(card).getByRole('heading', { level: 3, name: title })).toBeTruthy();
+    // Below `lg` Home has no h2: the card's title is one.
+    expect(within(card).getByRole('heading', { level: 2, name: title })).toBeTruthy();
     return card;
 };
 
@@ -549,9 +550,11 @@ test('DSH-032 DSH-025 one waiting group: its name, the Invite scene and Invite p
     const card = nextStepCard('activity:emptyNext.waiting.title');
 
     expect(within(card).getByText('activity:emptyNext.waiting.description')).toBeTruthy();
-    expect(
-        within(card).getByTestId('invite-scene').parentElement?.getAttribute('aria-hidden'),
-    ).toBe('true');
+    const art = card.querySelector('[data-art-size="card"] > [aria-hidden="true"]');
+
+    // The Invite scene, not the Empty one, hidden from assistive technology.
+    expect(art?.querySelector('svg')).toBeTruthy();
+    expect(within(card).queryByTestId('empty-scene')).toBeNull();
     expect(within(card).getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'common:buttons.addExpense' })).toBeNull();
 
@@ -577,6 +580,18 @@ test('DSH-032 DSH-025 several waiting groups: no group named, Invite people open
     );
 
     expect(screen.getByRole('dialog').dataset.link).toContain('invite-g-new');
+});
+
+test('DSH-032 EXP-061 without the shell Add expense the group card has no Add expense', () => {
+    addExpenseAction.isVisible = false;
+    resolveDashboardOnboardingData();
+    seedGroups([ownGroup('g-1', { withPeople: true })]);
+    renderPage();
+
+    const card = nextStepCard('activity:emptyNext.group.title');
+
+    expect(within(card).queryByRole('button')).toBeNull();
+    expect(card.querySelector('[data-empty-state-action]')).toBeNull();
 });
 
 test('DSH-032 DSH-022 a friend and no group: the friend card is text only beside No groups', () => {
