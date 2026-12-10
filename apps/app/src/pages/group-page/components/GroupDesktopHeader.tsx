@@ -157,7 +157,7 @@ const GroupDesktopHeader = ({
                 </div>
             </div>
 
-            <div className={styles.row}>
+            <div className={styles.row} data-desktop={isDesktop || undefined}>
                 {isDesktop ? (
                     <Flex align="center" gap="2" minWidth="0">
                         <AvatarStack people={members} max={4} size={32} />

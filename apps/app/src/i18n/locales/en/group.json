@@ -413,6 +413,7 @@
             "emptyTitle": "No settlements yet"
         },
         "pane": {
+            "balanceLabel": "Your balance",
             "label": "Group balances and members",
             "inviteText": "Anyone with the link can join this group.",
             "copyLink": "Copy link",
