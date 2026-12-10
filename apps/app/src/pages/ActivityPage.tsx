@@ -70,7 +70,11 @@ const ActivityPage = () => {
                         {/* A failed refresh with the feed shown: the feed stays, Retry reads again. */}
                         {hasRefreshError && <RefreshErrorRow onRetry={reload} />}
                         <ActivitySelectionContext.Provider value={selection}>
-                            <ActivityList activeFilter={activeFilter} onShowAll={onShowAll} />
+                            <ActivityList
+                                activeFilter={activeFilter}
+                                onShowAll={onShowAll}
+                                isDayCards
+                            />
                         </ActivitySelectionContext.Provider>
                     </PullToRefresh>
                 </SupportingPaneLayout>

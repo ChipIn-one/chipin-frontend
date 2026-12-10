@@ -8,3 +8,8 @@
 .card.card {
     margin-bottom: var(--cp-space-2);
 }
+
+/* A second line under the row's description (the reversed note of a day card row, DSH-030). */
+.line {
+    display: block;
+}

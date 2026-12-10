@@ -144,6 +144,9 @@ const GroupTabsContent = ({
                         }
                         isShowSummary
                         isNavigable
+                        // DSH-030: from `lg` one card per day, day headers under the h1.
+                        isDayCards={isDesktop}
+                        dayHeadingLevel="h2"
                     >
                         <>
                             {isGroupActivityNextPageLoading && (

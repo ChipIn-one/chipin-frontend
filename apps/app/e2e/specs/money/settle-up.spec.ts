@@ -8,9 +8,9 @@ import { expect, test } from '../../support/fixtures';
 import type { ProvisionedUser, ProvisioningClient } from '../../support/provisioning';
 import {
     escapeRegExp,
-    exactBalance,
     expectBalance,
     expectSettledUp,
+    expectSettlementInFeed,
     groupSettleUpOpener,
     openGroupTab,
     reloadAndReadGroup,
@@ -92,18 +92,23 @@ test.describe('SET-007 settle up', () => {
         // In-app navigation: a feed cached before the reload is read again from the server (#724).
         await visibleOne(debtorPage.getByRole('link', { name: 'Activity', exact: true })).click();
         await expect(debtorPage).toHaveURL(/\/activity$/);
-        await expect(debtorPage.getByText(/^You paid\b/)).toHaveText(
-            exactBalance('You paid', '7.5'),
-        );
+        await expectSettlementInFeed(debtorPage, {
+            payer: 'You',
+            payee: creditor.displayName,
+            amount: '7.5',
+            isViewerPayer: true,
+        });
 
         const creditorPage = await signIn(creditor);
         const creditorBalances = await openGroupTab(creditorPage, groupId, 'Balances');
         await expectBalance(creditorBalances, debtor.displayName, 'You are owed', '7.5');
         await creditorPage.goto('/activity');
-        const debtorPaid = `${debtor.displayName} paid`;
-        await expect(
-            creditorPage.getByText(new RegExp(`^${escapeRegExp(debtorPaid)}\\b`)),
-        ).toHaveText(exactBalance(debtorPaid, '7.5'));
+        await expectSettlementInFeed(creditorPage, {
+            payer: debtor.displayName,
+            payee: creditor.displayName,
+            amount: '7.5',
+            isViewerPayer: false,
+        });
     });
 
     test('BAL-003 paying the full debt settles both participants', async ({
