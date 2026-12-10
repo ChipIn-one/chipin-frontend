@@ -146,7 +146,8 @@ const GroupUpdatedDetails = ({ event }: Props) => {
     return (
         <Flex direction="column" gap="5">
             <Flex gap="4" align="start" className={styles.header}>
-                {/* The actor badge on the icon corner, as in the feed row (#1139, #1290). */}
+                {/* The actor badge on the icon corner, as in the feed row (#1139, #1290). The provider
+                    wraps only EventIcon: it switches on the feed's actor badge here and nothing else. */}
                 <FullActivityFeedContext.Provider value>
                     <EventIcon event={event} isActorInText>
                         <Avatar

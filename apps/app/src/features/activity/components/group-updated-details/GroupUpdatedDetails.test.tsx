@@ -174,6 +174,23 @@ test('ACT-042 the actor is a badge on the event icon, not an inline avatar (#129
     expect(screen.queryByTestId('activity-inline-actor-avatar')).toBeNull();
 });
 
+test('ACT-042 an event without an actor id shows no badge and keeps the name in the sentence (#1290)', () => {
+    render(
+        <MemoryRouter>
+            <GroupUpdatedDetails
+                event={{
+                    ...event([{ field: 'name', oldValue: 'A', newValue: 'B' }]),
+                    actorUserId: null,
+                }}
+            />
+        </MemoryRouter>,
+    );
+
+    expect(screen.queryByTestId('activity-actor-avatar')).toBeNull();
+    expect(screen.queryByTestId('activity-inline-actor-avatar')).toBeNull();
+    expect(screen.getByText('Maria')).toBeTruthy();
+});
+
 test('ACT-042 the items keep the order of the changes', () => {
     renderDetails([
         { field: 'name', oldValue: 'A', newValue: 'B' },
