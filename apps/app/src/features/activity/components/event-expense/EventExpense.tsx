@@ -66,8 +66,9 @@ const EventExpense = ({ event, to, linkProps }: Props) => {
     );
 
     if (isDayRow) {
-        // DSH-030 (#1235): a row of the day card. Second line "Group · who paid" (no badge; in the
-        // group's own feed "who paid" and the total); on the right the viewer's share, its word under it.
+        // DSH-030 (#1235): a row of the day card. Second line "Group · who paid" (no badge; in
+        // the group's own feed "who paid" and the total); on the right the amount the viewer lent
+        // or borrowed, its word under it.
         const payer = isCurrentUserPayer
             ? t('pane.youPaidMeta')
             : t('event.paidAmount', { payer: event.metadata.payerDisplayName });

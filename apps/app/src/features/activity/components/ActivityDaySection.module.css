@@ -1,4 +1,6 @@
-/* The event icons are 48 (Radix avatar size 4): the hairline starts under the title, 16 + 48 + 12. */
+/* The event icons are 48 (Radix avatar size 4): the hairline starts under the title,
+   16 + 48 + 12. `--_divider-start` is private to List (basics/list): this override follows it
+   until List offers a 48 leading inset. */
 .list.list {
     --_divider-start: calc(var(--cp-space-4) + 48px + var(--cp-space-3));
 }

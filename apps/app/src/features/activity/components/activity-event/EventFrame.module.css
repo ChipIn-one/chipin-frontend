@@ -1,4 +1,5 @@
-/* An event as a row of a day card (#1235, DSH-030): the ListRow padding and height, no surface. */
+/* An event as a row of a day card (#1235, DSH-030): the ListRow padding and height (8 / 16, 64
+   high), no surface of its own. */
 .row {
     box-sizing: border-box;
     position: relative;
@@ -7,10 +8,15 @@
     min-width: 0;
     min-height: var(--cp-row-height-2);
     margin: 0;
-    padding: var(--cp-space-3) var(--cp-space-4);
+    padding: var(--cp-space-2) var(--cp-space-4);
     color: var(--cp-text-primary);
     text-align: start;
     text-decoration: none;
+}
+
+/* The ListRow gap after the 48 icon (12): the text starts at 76, where the hairline starts. */
+.row :has(> [data-event-icon]) {
+    gap: var(--cp-space-3);
 }
 
 /* A row that opens its activity: the ListRow hover, pressed, focus and selected fills. */
@@ -35,12 +41,9 @@
     border-radius: var(--cp-radius-card);
 }
 
-/* The selected row of a list whose pane shows it (list-detail, `aria-current`; ACT-043). */
-.link[aria-current='true'] {
-    background: var(--cp-accent-surface-subtle);
-}
-
-/* A ListRow link of a day card: the selected row of the desktop Activity page (ACT-043). */
+/* The selected row of a list whose pane shows it (list-detail, `aria-current`; ACT-043): a row
+   link here or a ListRow link of a day card. */
+.link[aria-current='true'],
 .current[aria-current='true'] {
     background: var(--cp-accent-surface-subtle);
 }

@@ -1,13 +1,14 @@
 // DSH-030 (#1235): from `lg` a feed puts the entries of one day in one card (a list named by the
 // date), the day header is the date alone, and each row reads "Group · who paid" with the viewer's
 // share and its word on the right. Below `lg` the feed keeps a card per entry.
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import type { AppEvent } from 'api/activity.types';
 import type { ActivityEvent as DomainActivityEvent, ActivityPreview } from 'entities/activity';
+import { legacyActivityEvent } from 'entities/balance';
 import { i18n } from 'i18n';
 import { type Money, moneyInputText } from 'shared/money';
 import { domainPreview, domainSettlementEvent } from 'test/activityFixtures';
@@ -16,6 +17,9 @@ import { getOrThrow } from 'test/getOrThrow';
 import { ActivitySelectionContext, type ActivitySelectionItem } from '../activity-event';
 
 import { ActivityEventsList } from './ActivityEventsList';
+
+import frameStyles from '../activity-event/EventFrame.module.css';
+import expenseStyles from '../event-expense/EventExpense.module.css';
 
 import 'i18n/index';
 
@@ -55,12 +59,14 @@ const previewOn = (id: string, daysAgo = 0): ActivityPreview => {
     };
 };
 
-const settlement = (): DomainActivityEvent => {
+type SettlementAction = 'SETTLEMENT_CREATED' | 'SETTLEMENT_UPDATED' | 'SETTLEMENT_REVERSED';
+
+const settlement = (action: SettlementAction = 'SETTLEMENT_CREATED'): DomainActivityEvent => {
     const event: AppEvent = {
-        id: 'settlement-activity',
+        id: `settlement-activity-${action}`,
         seq: 1,
         domain: 'LEDGER',
-        action: 'SETTLEMENT_CREATED',
+        action,
         actorUserId: 'user-1',
         actorSnapshot: { displayName: 'Owner', picture: null },
         subjectType: 'settlement',
@@ -85,6 +91,23 @@ const settlement = (): DomainActivityEvent => {
     return domainSettlementEvent(event);
 };
 
+/** A member joined the fixtures' group: a static event (no page of its own). */
+const memberJoined = (): DomainActivityEvent =>
+    legacyActivityEvent({
+        id: 'joined-activity',
+        seq: 1,
+        domain: 'GROUP',
+        action: 'MEMBER_JOINED',
+        actorUserId: 'user-3',
+        actorSnapshot: { displayName: 'Sam', picture: null },
+        subjectType: 'group',
+        subjectId: 'group-1',
+        groupId: 'group-1',
+        metadata: { type: 'group', groupId: 'group-1', groupName: 'Trip', targetUsers: [] },
+        createdAt: 1_700_000_001,
+        parentActivityId: null,
+    });
+
 const renderAt = (path: string, ui: ReactNode) =>
     render(
         <MemoryRouter initialEntries={[path]}>
@@ -95,7 +118,7 @@ const renderAt = (path: string, ui: ReactNode) =>
         </MemoryRouter>,
     );
 
-test('DSH-030 the entries of one day share one list named by the date; each day has its own', () => {
+test('DSH-030 one day is one list named by its date; each day has its own', () => {
     renderAt(
         '/',
         <ActivityEventsList
@@ -145,7 +168,7 @@ test('DSH-030 the day header level follows the page headings', () => {
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
 });
 
-test('DSH-030 an expense row reads "Group · who paid", the share first and its word under it', () => {
+test('DSH-030 an expense row reads "Group · who paid", the amount first, its word under it', () => {
     renderAt('/', <ActivityEventsList previews={[previewOn('p1')]} isNavigable isDayCards />);
 
     const row = screen.getByRole('link');
@@ -187,6 +210,70 @@ test('DSH-030 a settlement row names who paid whom, the group, the amount and it
     expect(within(row).getByText('payment')).toBeTruthy();
 });
 
+test('DSH-030 a deleted expense row is struck through, says who deleted it and is no link', () => {
+    renderAt(
+        '/',
+        <ActivityEventsList
+            previews={[domainPreview('p1', { seq: 2, lastAction: 'EXPENSE_REVERSED' })]}
+            isNavigable
+            isDayCards
+        />,
+    );
+
+    const row = getOrThrow(screen.getAllByRole('listitem'), 0);
+
+    expect(within(row).queryByRole('link')).toBeNull();
+    expect(within(row).getByText('Expense p1').className).toContain(expenseStyles.reversed);
+    expect(within(row).getByText('Owner deleted this expense')).toBeTruthy();
+    // The amount the viewer borrowed stays, struck through with the row.
+    expect(within(row).getByText('6 USD').closest(`.${expenseStyles.reversed}`)).not.toBeNull();
+});
+
+test('DSH-030 a settlement row says who deleted it (no link) or who edited it', () => {
+    renderAt(
+        '/',
+        <ActivityEventsList
+            log={[settlement('SETTLEMENT_REVERSED'), settlement('SETTLEMENT_UPDATED')]}
+            isNavigable
+            isDayCards
+        />,
+    );
+
+    const items = screen.getAllByRole('listitem');
+    const deleted = getOrThrow(items, 0);
+    const edited = getOrThrow(items, 1);
+
+    expect(within(deleted).queryByRole('link')).toBeNull();
+    expect(within(deleted).getByText('Owner deleted this settlement')).toBeTruthy();
+    expect(within(edited).getByRole('link')).toBeTruthy();
+    expect(within(edited).getByText('Owner edited this settlement')).toBeTruthy();
+});
+
+test('DSH-030 a static event is a plain row of the day card, not a card of its own', () => {
+    const { container } = renderAt(
+        '/',
+        <ActivityEventsList log={[memberJoined()]} isFullActivityFeed isDayCards />,
+    );
+
+    const row = getOrThrow(screen.getAllByRole('listitem'), 0);
+
+    expect(row.firstElementChild?.className).toBe(frameStyles.row);
+    expect(within(row).getByText('joined the group')).toBeTruthy();
+    expect(container.querySelector('.rt-Card')).toBeNull();
+});
+
+test('DSH-030 in Russian the row reads the group, who paid, the amount and its word', async () => {
+    await act(() => i18n.changeLanguage('ru'));
+
+    renderAt('/', <ActivityEventsList previews={[previewOn('p1')]} isNavigable isDayCards />);
+
+    const row = screen.getByRole('link');
+
+    expect(within(row).getByText('Trip · Owner заплатил(а)')).toBeTruthy();
+    expect(within(row).getByText('вы заняли')).toBeTruthy();
+    expect(within(row).queryByText('you borrowed')).toBeNull();
+});
+
 test('ACT-043 a day card row still selects itself for the pane and is the current row', () => {
     const onSelect = vi.fn<(item: ActivitySelectionItem) => void>();
     const log = [previewOn('p1').parent, previewOn('p2').parent];
@@ -217,7 +304,7 @@ test('ACT-043 a day card row still selects itself for the pane and is the curren
     expect(getOrThrow(links, 1).hasAttribute('aria-current')).toBe(false);
 });
 
-test('DSH-030 below `lg` each entry keeps its own card under the divider with the day total', () => {
+test('DSH-030 below `lg` each entry keeps its own card under the day total divider', () => {
     const { container } = renderAt(
         '/',
         <ActivityEventsList previews={[previewOn('p1'), previewOn('p2')]} isShowSummary />,

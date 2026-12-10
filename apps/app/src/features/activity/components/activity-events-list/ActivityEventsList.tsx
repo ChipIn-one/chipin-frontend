@@ -75,7 +75,9 @@ const ActivityEventsList = ({
                     <ListSections>
                         {days.map(day => (
                             <ActivityDaySection
-                                key={day.dateKey}
+                                // The day and its first row: a day split by a row of another
+                                // day (a reordered page) gets a key of its own.
+                                key={`${day.dateKey}:${day.rows[0]?.original.id ?? ''}`}
                                 createdAt={day.createdAt}
                                 headingLevel={dayHeadingLevel}
                             >
