@@ -8,12 +8,8 @@ name: Screen capture
 # Manual run (owner decision): Actions → Screen capture → Run workflow, with an optional `ref`
 # (a branch, tag or full SHA; default `master`). It uploads the `screen-captures` artifact
 # (index.json and png/), used to move the current screens into Claude Design (#999), and fails,
-# after the upload, when a row is missing. Not a check of any pull request.
-#
-# Also reusable (#1096): screen-capture-pr.yml calls it for a pull request's merge base and head
-# with a few rows (`screens`), one variant (`variants`), a short budget and its own artifact name.
-# Every call input falls back with `||` to the manual run's value, so a dispatch run, where they are
-# null, behaves exactly as before.
+# after the upload, when a row is missing. Not a check of any pull request. This manual run is the
+# only screen capture: the per-PR capture was removed (owner decision 2026-12-10, #1296).
 on:
   workflow_dispatch:
     inputs:
@@ -22,62 +18,13 @@ on:
         required: false
         default: master
         type: string
-  workflow_call:
-    inputs:
-      ref:
-        description: Full commit SHA to capture
-        required: true
-        type: string
-      screens:
-        description: Comma-separated manifest row ids (at most 10); empty takes every row
-        required: false
-        default: ''
-        type: string
-      variants:
-        description: Comma-separated variants such as `light:390`; empty takes every variant
-        required: false
-        default: ''
-        type: string
-      budget-minutes:
-        description: The soft time budget of the rows (CHIPIN_CAPTURE_DEADLINE), 1 to 27 minutes
-        required: false
-        default: 27
-        type: number
-      artifact:
-        description: Name of the uploaded artifact
-        required: false
-        default: screen-captures
-        type: string
-      retention-days:
-        description: Days the artifact is kept
-        required: false
-        default: 30
-        type: number
-      allow-missing:
-        description: Do not fail the job on missing variants or a failed capture (the caller reports them)
-        required: false
-        default: false
-        type: boolean
-    secrets:
-      # Not required by GitHub: without them the `check` job skips the capture with a notice.
-      CHIPIN_CONTRACT_SWAGGER_USER:
-        required: false
-      CHIPIN_CONTRACT_SWAGGER_PASSWORD:
-        required: false
-    outputs:
-      artifact-id:
-        description: Id of the uploaded artifact; empty when nothing was uploaded
-        value: ${{ jobs.capture.outputs.artifact-id }}
 
 permissions:
   contents: read
 
 concurrency:
-  # Manual run: one run per ref at a time; a queued run waits, a running one is never cancelled
-  # (the group text is the one before #1096). A call has its own group per caller run, artifact and
-  # SHA, so the before and after captures of one pull request never wait for each other or for
-  # another pull request with the same merge base; the caller's own group replaces its older runs.
-  group: ${{ github.event_name == 'workflow_dispatch' && format('screen-capture-{0}', inputs.ref || 'master') || format('screen-capture-{0}-{1}-{2}', inputs.artifact, inputs.ref, github.run_id) }}
+  # One run per ref at a time; a queued run waits, a running one is never cancelled.
+  group: screen-capture-${{ inputs.ref || 'master' }}
   cancel-in-progress: false
 
 jobs:
@@ -120,8 +67,6 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       # Created first, so the final purge can delete the run's users even after a cancel, a timeout
       # or a crash of the capture. Same format as createRunId().
@@ -138,61 +83,6 @@ jobs:
           fi
           echo "id=$run_id" >> "$GITHUB_OUTPUT"
           echo "E2E run id: $run_id"
-      # A call's rows, variants and budget reach the shell only through env and are checked here;
-      # the rows become an anchored Playwright `--grep` (also honoured by an older commit's spec that
-      # has no row filter). A manual run has none of them: no grep, every variant, 27 minutes.
-      - name: Select the rows
-        id: select
-        timeout-minutes: 1
-        env:
-          SCREENS: ${{ inputs.screens || '' }}
-          VARIANTS: ${{ inputs.variants || '' }}
-          BUDGET: ${{ inputs.budget-minutes || 27 }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          id_pattern='^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$'
-          variants_pattern='^(light|dark):(390|1440)(,(light|dark):(390|1440))*$'
-          if [[ ! "$BUDGET" =~ ^[0-9]+$ ]] || (( BUDGET < 1 || BUDGET > 27 )); then
-            echo "::error title=Invalid budget::budget-minutes must be a whole number from 1 to 27."
-            exit 1
-          fi
-          screens=""
-          grep=""
-          if [[ -n "$SCREENS" ]]; then
-            IFS=',' read -r -a ids <<< "$SCREENS"
-            if (( ${#ids[@]} > 10 )); then
-              echo "::error title=Too many screens::At most 10 screens per call."
-              exit 1
-            fi
-            alternatives=()
-            clean=()
-            for id in "${ids[@]}"; do
-              id="${id//[[:space:]]/}"
-              if [[ ! "$id" =~ $id_pattern ]]; then
-                echo "::error title=Invalid screen id::A value of the screens input is not a manifest id."
-                exit 1
-              fi
-              clean+=("$id")
-              # The dots of an id are literal in the grep.
-              alternatives+=("$(printf '%s' "$id" | sed 's/[.]/\\./g')")
-            done
-            screens="$(IFS=','; echo "${clean[*]}")"
-            grep="screen capture ($(IFS='|'; echo "${alternatives[*]}"))\$"
-          fi
-          if [[ -n "$VARIANTS" && ! "$VARIANTS" =~ $variants_pattern ]]; then
-            echo "::error title=Invalid variants::variants must look like light:390,dark:1440."
-            exit 1
-          fi
-          {
-            echo "screens=$screens"
-            echo "variants=$VARIANTS"
-            echo "grep=$grep"
-            echo "budget=$BUDGET"
-            # The capture step's limit: the budget plus 11 minutes (38 for the manual run's 27).
-            echo "limit=$(( BUDGET + 11 ))"
-          } >> "$GITHUB_OUTPUT"
-          echo "Rows: ${screens:-all}; variants: ${VARIANTS:-all}; budget: $BUDGET minutes"
       # The input reaches the shell only through env, is checked against a strict pattern, and is
       # resolved by the API to one full SHA, which is what is checked out and named in index.json.
       - name: Resolve the ref
@@ -279,7 +169,8 @@ jobs:
       - name: Capture the screens
         id: capture
         continue-on-error: true
-        timeout-minutes: ${{ fromJSON(steps.select.outputs.limit) }}
+        # The soft budget (27 minutes) plus 11.
+        timeout-minutes: 38
         working-directory: apps/app
         env:
           CHIPIN_CONTRACT_SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
@@ -287,25 +178,14 @@ jobs:
           CHIPIN_E2E_RUN_ID: ${{ steps.run.outputs.id }}
           CHIPIN_CAPTURE_COMMIT: ${{ steps.ref.outputs.sha }}
           CHIPIN_CAPTURE_REF: ${{ steps.ref.outputs.ref }}
-          CHIPIN_CAPTURE_SCREENS: ${{ steps.select.outputs.screens }}
-          CHIPIN_CAPTURE_VARIANTS: ${{ steps.select.outputs.variants }}
-          CAPTURE_GREP: ${{ steps.select.outputs.grep }}
-          CAPTURE_BUDGET: ${{ steps.select.outputs.budget }}
           PLAYWRIGHT_VERSION: ${{ steps.playwright.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          # The soft budget (27 minutes for the manual run): rows that would start after it fail as
-          # "not reached", so the run, its teardown purge and index.json end well inside this
-          # step's limit.
-          CHIPIN_CAPTURE_DEADLINE="$(( $(date +%s%3N) + CAPTURE_BUDGET * 60 * 1000 ))"
+          # The soft budget of 27 minutes: rows that would start after it fail as "not reached", so
+          # the run, its teardown purge and index.json end well inside this step's limit.
+          CHIPIN_CAPTURE_DEADLINE="$(( $(date +%s%3N) + 27 * 60 * 1000 ))"
           export CHIPIN_CAPTURE_DEADLINE
-          # A call's rows: an anchored grep on the test titles (`screen capture <id>`); a row the
-          # commit's manifest does not have matches nothing, which is not an error here.
-          playwright_args=()
-          if [[ -n "$CAPTURE_GREP" ]]; then
-            playwright_args=(--grep "$CAPTURE_GREP" --pass-with-no-tests)
-          fi
           node_home="$(dirname "$(dirname "$(command -v node)")")"
           docker run --rm --ipc=host --init \
             --name "$CHIPIN_E2E_RUN_ID" \
@@ -321,14 +201,12 @@ jobs:
             -e CHIPIN_CAPTURE_COMMIT \
             -e CHIPIN_CAPTURE_REF \
             -e CHIPIN_CAPTURE_DEADLINE \
-            -e CHIPIN_CAPTURE_SCREENS \
-            -e CHIPIN_CAPTURE_VARIANTS \
             -e ASTRO_TELEMETRY_DISABLED=1 \
             -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
             -v "$RUNNER_TEMP:$RUNNER_TEMP" \
             -w "$PWD" \
             "mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble" \
-            bash -c 'node --version && exec npx playwright test -c playwright.capture.config.ts "$@"' bash "${playwright_args[@]}"
+            bash -c 'node --version && exec npx playwright test -c playwright.capture.config.ts'
       - name: Stop the capture container
         if: always() && steps.run.outputs.id != ''
         timeout-minutes: 1
@@ -360,9 +238,6 @@ jobs:
         id: summary
         if: always() && steps.run.outputs.id != ''
         timeout-minutes: 2
-        env:
-          # A call with `allow-missing` (the PR capture) annotates missing variants as warnings.
-          LEVEL: ${{ inputs.allow-missing && 'warning' || 'error' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -393,7 +268,7 @@ jobs:
                 | "| `\(.id)` | \(.variant | '"$variant"') | `\(.reason | tostring | gsub("[`|\\r\\n]"; " "))` |"' "$index"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-          jq -r --arg level "$LEVEL" '.missing[] | "::\($level) title=Missing screen capture::\(.id | tostring | gsub("[^a-z0-9.-]"; "")) \(.variant | '"$variant"')"' "$index"
+          jq -r '.missing[] | "::error title=Missing screen capture::\(.id | tostring | gsub("[^a-z0-9.-]"; "")) \(.variant | '"$variant"')"' "$index"
       # The PNGs hold only the run's fake users (masked QR codes, invite links and emails); the
       # index holds sanitized reasons. Both are still scanned for the Basic credentials.
       - name: Scan the captures for credentials
@@ -423,19 +298,18 @@ jobs:
               print(f"::error::Credential material found in {hit}; the captures are not uploaded.")
           sys.exit(1 if hits else 0)
           PY
-      # One artifact per run with a stable name: #999 takes the one of the manual run it is given. A
-      # call names its own (`pr-screen-captures-before`, `-after`).
+      # One artifact per run with a stable name: #999 takes the one of the run it is given.
       - name: Upload the captures
         id: upload
         if: always() && steps.scan.outcome == 'success'
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ inputs.artifact || 'screen-captures' }}
+          name: screen-captures
           path: |
             apps/app/screen-captures/index.json
             apps/app/screen-captures/png
-          retention-days: ${{ inputs.retention-days || 30 }}
+          retention-days: 30
           if-no-files-found: error
           # "Re-run failed jobs" replaces the earlier attempt's captures.
           overwrite: true
@@ -476,8 +350,7 @@ jobs:
             exit 1
           fi
       # After the upload and the purge: a missing row (no recipe, a failed recipe, an unknown recipe)
-      # or a capture that did not finish fails the job; the summary above names the rows. A call with
-      # `allow-missing` (the PR capture) only warns: its comment names what is missing.
+      # or a capture that did not finish fails the job; the summary above names the rows.
       - name: Fail on missing captures
         if: always()
         timeout-minutes: 1
@@ -486,13 +359,8 @@ jobs:
           PRESENT: ${{ steps.summary.outputs.present }}
           MISSING: ${{ steps.summary.outputs.missing }}
           UPLOAD: ${{ steps.upload.outcome }}
-          ALLOW_MISSING: ${{ inputs.allow-missing && 'true' || 'false' }}
         shell: bash
         run: |
-          if [[ "$ALLOW_MISSING" == "true" ]]; then
-            echo "::warning::Missing captures do not fail this call (capture: ${CAPTURE:-not run}, upload: ${UPLOAD:-not run}, missing: ${MISSING:-unknown})."
-            exit 0
-          fi
           if [[ "$PRESENT" != "true" || "$UPLOAD" != "success" ]]; then
             echo "::error::The captures were not uploaded (capture: ${CAPTURE:-not run}, upload: ${UPLOAD:-not run})."
             exit 1

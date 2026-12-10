@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Card, Flex, Text } from '@radix-ui/themes';
+import { Avatar, Flex, Text } from '@radix-ui/themes';
 import { UserPlusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,6 +10,7 @@ import { useSelfUser, useUserSetting } from 'hooks/useSelfUser';
 import { RelativeTime } from 'basics';
 import { joinFriendNames } from 'components/friend-picker';
 
+import { EventFrame } from './activity-event/EventFrame';
 import { EventActorInlineAvatar, EventIcon } from './activity-event/EventIcon';
 
 interface Props {
@@ -44,7 +45,7 @@ const EventMembersAdded = ({ event }: Props) => {
     }
 
     return (
-        <Card size="1" mb="2">
+        <EventFrame>
             <Flex gap="4" align="center" minWidth="0">
                 <EventIcon event={event} isActorInText>
                     <Avatar
@@ -67,7 +68,7 @@ const EventMembersAdded = ({ event }: Props) => {
                     </Flex>
                 </Flex>
             </Flex>
-        </Card>
+        </EventFrame>
     );
 };
 

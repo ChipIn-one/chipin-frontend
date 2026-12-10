@@ -1,5 +1,9 @@
 import { ActivityEvent } from './ActivityEvent';
-import { FullActivityFeedContext } from './ActivityFeedContext';
+import {
+    ActivityDayRowsContext,
+    FullActivityFeedContext,
+    useIsActivityDayRow,
+} from './ActivityFeedContext';
 import {
     type ActivityRowLinkProps,
     type ActivitySelection,
@@ -8,10 +12,12 @@ import {
 } from './ActivitySelectionContext';
 
 export {
+    ActivityDayRowsContext,
     ActivityEvent,
     type ActivityRowLinkProps,
     type ActivitySelection,
     ActivitySelectionContext,
     type ActivitySelectionItem,
     FullActivityFeedContext,
+    useIsActivityDayRow,
 };

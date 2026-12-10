@@ -5,6 +5,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { SelfUser } from 'api/chipin.types';
 import { usersKeys } from 'entities/users';
+import { IMAGE_FILE_ACCEPT } from 'helpers/imageFile';
 import { useAuthStore } from 'store/authStore';
 import { setupMswServer } from 'test/mswServer';
 import { mountAsUserClient } from 'test/userClient';
@@ -85,7 +86,7 @@ test('rejects an unsupported file before starting an upload', () => {
     return interaction
         .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
         .then(() =>
-            interaction.upload(screen.getByLabelText('avatarModal.pickerLabel'), unsupportedFile),
+            interaction.upload(screen.getByLabelText('avatarModal.takePhoto'), unsupportedFile),
         )
         .then(() => {
             expect(screen.getByText('avatarModal.errors.unsupportedType')).toBeTruthy();
@@ -125,12 +126,9 @@ test('previews a valid file, shows the upload in progress, and closes after succ
     return interaction
         .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
         .then(() => {
-            const uploadButton = screen.getByRole('button', {
-                name: 'avatarModal.actions.upload',
-            });
-
-            expect(uploadButton).toHaveProperty('disabled', true);
-            return interaction.upload(screen.getByLabelText('avatarModal.pickerLabel'), file);
+            // The action sheet comes first; the Upload step opens with the chosen file.
+            expect(screen.queryByRole('button', { name: 'avatarModal.actions.upload' })).toBeNull();
+            return interaction.upload(screen.getByLabelText('avatarModal.chooseFromLibrary'), file);
         })
         .then(() => {
             expect(screen.getByText(file.name)).toBeTruthy();
@@ -167,5 +165,56 @@ test('previews a valid file, shows the upload in progress, and closes after succ
                 expect(screen.queryByRole('dialog')).toBeNull();
                 expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:avatar-preview');
             });
+        });
+});
+
+test('USR-109 opens the Profile photo action sheet: Take photo and Choose from library, no field focused', () => {
+    const interaction = userEvent.setup();
+
+    renderModal();
+
+    return interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL })).then(() => {
+        const dialog = screen.getByRole('dialog', { name: 'avatarModal.sheetTitle' });
+        const takePhoto = screen.getByLabelText('avatarModal.takePhoto');
+        const chooseFromLibrary = screen.getByLabelText('avatarModal.chooseFromLibrary');
+
+        expect(dialog).toBeTruthy();
+        // Take photo asks the browser for the front camera; both offer only JPEG, PNG and WebP.
+        expect(takePhoto.getAttribute('type')).toBe('file');
+        expect(takePhoto.getAttribute('capture')).toBe('user');
+        expect(takePhoto.getAttribute('accept')).toBe(IMAGE_FILE_ACCEPT);
+        expect(chooseFromLibrary.getAttribute('type')).toBe('file');
+        expect(chooseFromLibrary.hasAttribute('capture')).toBe(false);
+        expect(chooseFromLibrary.getAttribute('accept')).toBe(IMAGE_FILE_ACCEPT);
+        // KB USR-070: an avatar cannot be removed without a replacement, so there is no Remove.
+        expect(screen.queryByText(/remove/i)).toBeNull();
+        expect(screen.queryByRole('button', { name: 'avatarModal.actions.upload' })).toBeNull();
+        // No auto-opened keyboard or picker: nothing inside the sheet takes the focus to a field.
+        expect(document.activeElement?.tagName).not.toBe('INPUT');
+    });
+});
+
+test('USR-109 Back on the upload step returns to the action sheet and drops the chosen file', () => {
+    const interaction = userEvent.setup();
+    const file = new File(['avatar'], 'new-avatar.png', { type: 'image/png' });
+
+    renderModal();
+
+    return interaction
+        .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
+        .then(() =>
+            interaction.upload(screen.getByLabelText('avatarModal.chooseFromLibrary'), file),
+        )
+        .then(() => {
+            expect(screen.getByRole('dialog', { name: 'avatarModal.title' })).toBeTruthy();
+            expect(screen.getByText(file.name)).toBeTruthy();
+
+            return interaction.click(screen.getByRole('button', { name: 'buttons.back' }));
+        })
+        .then(() => {
+            expect(screen.getByRole('dialog', { name: 'avatarModal.sheetTitle' })).toBeTruthy();
+            expect(screen.queryByText(file.name)).toBeNull();
+            expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:avatar-preview');
+            expect(uploads).toBe(0);
         });
 });

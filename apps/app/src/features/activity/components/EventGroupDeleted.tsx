@@ -1,5 +1,5 @@
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Avatar, Card, Flex, Text } from '@radix-ui/themes';
+import { Avatar, Flex, Text } from '@radix-ui/themes';
 import { UserRoundXIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +9,7 @@ import { useUserSetting } from 'hooks/useSelfUser';
 
 import { RelativeTime } from 'basics';
 
+import { EventFrame } from './activity-event/EventFrame';
 import { EventActorInlineAvatar, EventIcon } from './activity-event/EventIcon';
 
 interface Props {
@@ -20,7 +21,7 @@ const EventGroupDeleted = ({ event }: Props) => {
     const { t } = useTranslation('activity');
 
     return (
-        <Card size="1" mb="2">
+        <EventFrame>
             <Flex justify="between" align="center" gap="3">
                 <Flex gap="4" align="center">
                     <EventIcon event={event} isActorInText>
@@ -50,7 +51,7 @@ const EventGroupDeleted = ({ event }: Props) => {
 
                 <RelativeTime createdAt={event.createdAt} isTime24H={isTime24H} />
             </Flex>
-        </Card>
+        </EventFrame>
     );
 };
 

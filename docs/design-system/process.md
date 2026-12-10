@@ -41,10 +41,10 @@ The author checks this before review; the reviewer checks the same list (`AGENTS
 - [ ] The PR body has the `Design:` line copied from the Issue (the Issue has `design-approved`; CI
       checks the Issue, the reviewer checks the PR line); or the PR has the `no-design-needed` label
       (owner or orchestrator, with the one-line PR comment); or the owner put `design-approved` on
-      the PR for a small visible change or bugfix and the screenshots show it.
-- [ ] The before/after PNGs of the sticky "Screen capture" PR comment (light 390) match the approved
-      mockup (after only for a new screen; none needed with `no-design-needed`); screenshots in the
-      PR body are optional.
+      the PR for a small visible change or bugfix after checking it on the PR Preview or a
+      manual Screen capture run of the PR branch.
+- [ ] When the PR has screenshots (a manual Screen capture run of its branch), they match the
+      approved mockup; none needed with `no-design-needed`.
 
 ## Changing a rule
 
@@ -75,23 +75,22 @@ flow:
    adding the label `design-approved` to the Issue. Only then does implementation start (a small visible change or bugfix may instead be approved by
    the owner on the PR with `design-approved`, see below).
 3. **Implementation** follows the mockup.
-4. **PR.** The PR body has the `Design:` line copied from the Issue. The before/after screenshots
-   are the PR's sticky **Screen capture** comment (`screen-capture-pr.yml`, light 390, before at
-   the merge base and after at the PR head,
-   [`docs/e2e-tests.md`](../e2e-tests.md#pr-screen-captures)); the reviewer checks that they match
-   the mockup (after only for a new screen; none needed with `no-design-needed`). Screenshots in the
-   PR body are optional. Desktop (1440) or dark variants, when the owner or the reviewer asks for
-   them, come from a manual Screen capture run of the PR branch. No session signs in by hand to take
-   screenshots. When only shared code changed (design system, styles, tokens), or another state
-   should be shown, the PR body names the rows with a line `Screens: id, id`
-   ([screens.md](screens.md#pr-capture-map)).
+4. **PR.** The PR body has the `Design:` line copied from the Issue. Pull requests get no
+   automatic screen capture (removed, owner decision 2026-12-10, #1296). When the owner or the
+   reviewer asks for screenshots, they come from a manual Screen capture run of the PR branch
+   (Actions → Screen capture → Run workflow with `ref`,
+   [`docs/e2e-tests.md`](../e2e-tests.md#screen-captures)), the only capture; the reviewer checks
+   that they match the mockup (none needed with `no-design-needed`).
+   No session signs in by hand to take screenshots.
 5. **After merge** the ChipIn screens artifact is refreshed.
 
 Who sets what:
 
 - `design-approved` is owner-only: no session (agent, orchestrator, design track) ever adds or
-  removes it. On a PR it counts only for a small visible change or bugfix that the PR's
-  screenshots show; the screenshots then stand in for the mockup and the Issue's `Design:` line.
+  removes it. On a PR it counts only for a small visible change or bugfix that the owner
+  checked on the PR Preview or, when asked, on a manual Screen capture run of the PR branch
+  dispatched by the orchestrator; that check then stands in for the mockup and the Issue's
+  `Design:` line.
 - The `Design:` line is written by the design track, not by the orchestrator after approval.
 - `no-design-needed` is added by the owner, or by the orchestrator session when the review states
   that nothing visible changes or the owner approved the change in chat; the orchestrator leaves a
