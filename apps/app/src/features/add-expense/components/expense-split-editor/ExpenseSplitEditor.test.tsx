@@ -319,7 +319,7 @@ test('EXP-013 Shares shows each person the resulting amount beside the share fie
     expect(row(friend.displayName).textContent).toContain('40 USD');
     expect(row(friend.displayName).textContent).toContain(split('sharesUnit'));
     expect(progressState()).toBe('valid');
-    expect(progressCaption().textContent).toBe('3 shares · 120 USD of 120 USD · fully split');
+    expect(progressCaption().textContent).toBe('3 shares · 120 of 120 USD · fully split');
 });
 
 test('EXP-013 Shares with every share at zero asks for one share and empties the bar', () => {
@@ -341,7 +341,7 @@ test('#1012 the progress line is valid when the amounts add up, with the currenc
     renderSplitEditor();
 
     expect(progressState()).toBe('valid');
-    expect(progressCaption().textContent).toBe('120 USD of 120 USD · fully split');
+    expect(progressCaption().textContent).toBe('120 of 120 USD · fully split');
     expect(screen.getByRole('progressbar', { name: split('totalAssigned') })).toBeTruthy();
 });
 
@@ -355,7 +355,7 @@ test('#1012 the progress line shows what is left under the total, with the curre
     renderSplitEditor();
 
     expect(progressState()).toBe('under');
-    expect(progressCaption().textContent).toBe('115 USD of 120 USD · 5 USD left');
+    expect(progressCaption().textContent).toBe('115 of 120 USD · 5 USD left');
 });
 
 test('#1012 the progress line shows what is over the total, with the currency code', () => {
@@ -368,7 +368,7 @@ test('#1012 the progress line shows what is over the total, with the currency co
     renderSplitEditor();
 
     expect(progressState()).toBe('over');
-    expect(progressCaption().textContent).toBe('125 USD of 120 USD · 5 USD over');
+    expect(progressCaption().textContent).toBe('125 of 120 USD · 5 USD over');
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100');
 });
 
@@ -413,7 +413,7 @@ test('#1012 with no amount the progress line is idle and still names the currenc
     renderSplitEditor();
 
     expect(progressState()).toBe('idle');
-    expect(progressCaption().textContent).toBe('0 USD of 0 USD');
+    expect(progressCaption().textContent).toBe('0 of 0 USD');
 });
 
 test('EXP-079 everyone in at the start: the count says so and there is no header action', () => {
@@ -579,7 +579,7 @@ test.each([EXPENSE_SPLIT_MODES.PERCENT, EXPENSE_SPLIT_MODES.SHARES, EXPENSE_SPLI
         renderSplitEditor();
 
         expect(progressState()).toBe('idle');
-        expect(progressCaption().textContent).toContain('0 USD of 30 USD');
+        expect(progressCaption().textContent).toContain('0 of 30 USD');
         expect(progressCaption().textContent).not.toContain('fully split');
         expect(progressCaption().textContent).not.toContain(split('progress.sharesNone'));
         expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('0');
@@ -611,7 +611,7 @@ test('#1012 the caption shows the same remainder as the Amounts blocker message'
     });
     renderSplitEditor();
 
-    expect(progressCaption().textContent).toBe('0.9955 USD of 1 USD · 0.0045 USD left');
+    expect(progressCaption().textContent).toBe('0.9955 of 1 USD · 0.0045 USD left');
     expect(screen.getByRole('status').textContent).toContain('0.0045 USD');
 });
 
@@ -623,21 +623,21 @@ test.each([
         amount: '0.3',
         shares: ['0.1', '0.2'],
         state: 'valid',
-        caption: '0.3 USD of 0.3 USD · fully split',
+        caption: '0.3 of 0.3 USD · fully split',
         status: null,
     },
     {
         amount: '0.31',
         shares: ['0.1', '0.2'],
         state: 'under',
-        caption: '0.3 USD of 0.31 USD · 0.01 USD left',
+        caption: '0.3 of 0.31 USD · 0.01 USD left',
         status: '0.01 USD',
     },
     {
         amount: '0.3',
         shares: ['0.11', '0.2'],
         state: 'over',
-        caption: '0.31 USD of 0.3 USD · 0.01 USD over',
+        caption: '0.31 of 0.3 USD · 0.01 USD over',
         status: '0.01 USD',
     },
 ] as const)(

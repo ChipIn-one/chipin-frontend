@@ -203,7 +203,7 @@ const ExpenseSplitRow = memo(({ participantId }: ExpenseSplitRowProps) => {
 ExpenseSplitRow.displayName = 'ExpenseSplitRow';
 
 /**
- * The progress line: assigned of the total and what is left or over, with the currency code. The
+ * The progress line: assigned of the total and what is left or over, with the currency code once. The
  * Split sheet pins it above Done (#469), so the total stays in view however long the list is.
  */
 const ExpenseSplitProgress = () => {
@@ -218,11 +218,16 @@ const ExpenseSplitProgress = () => {
     );
     const progressState = getSplitProgressState({ splitMode, ...summary });
     // The exact values at precision 4, as the Amounts blocker message beside the primary shows them.
-    const amount = (money: Money) => (
-        <Amount money={money} tokenCode={currency} precision={EXACT_PRECISION} />
+    // The currency code is shown once, after the total: "120.00 of 120.00 USD" (#469, #1290).
+    const amount = (money: Money, withCode = true) => (
+        <Amount
+            money={money}
+            tokenCode={withCode ? currency : undefined}
+            precision={EXACT_PRECISION}
+        />
     );
     const amountComponents = {
-        assigned: amount(summary.assignedExactAmount),
+        assigned: amount(summary.assignedExactAmount, false),
         total: amount(summary.totalExactAmount),
         difference: amount(summary.remainderAmount),
     };

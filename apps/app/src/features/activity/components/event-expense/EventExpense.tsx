@@ -199,11 +199,11 @@ const EventExpense = ({ event, to, linkProps }: Props) => {
 
     // The whole card is the link to the activity page (#1012 Card), or a static card.
     return to ? (
-        <Card as="link" to={to} className={styles.card} {...linkProps}>
+        <Card as="link" to={to} {...linkProps}>
             {body}
         </Card>
     ) : (
-        <Card className={styles.card}>{body}</Card>
+        <Card>{body}</Card>
     );
 };
 

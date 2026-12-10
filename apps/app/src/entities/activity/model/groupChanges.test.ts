@@ -35,13 +35,24 @@ test('ACT-042 a description set, cleared or blank reads an empty side as null', 
 });
 
 test.each([
-    [null, 'https://cdn.test/a.jpg', 'added'],
-    ['https://cdn.test/a.jpg', 'https://cdn.test/b.jpg', 'changed'],
-    ['https://cdn.test/a.jpg', null, 'removed'],
-] as const)('ACT-042 a cover change %s → %s is %s, without the pictures', (from, to, change) => {
-    expect(toGroupChanges([diff('coverUrl', from, to)])).toEqual([{ field: 'cover', change }]);
-    expect(toGroupChanges([diff('picture', from, to)])).toEqual([{ field: 'cover', change }]);
-});
+    [null, 'https://cdn.test/a.jpg', { change: 'added', newUrl: 'https://cdn.test/a.jpg' }],
+    [
+        'https://cdn.test/a.jpg',
+        'https://cdn.test/b.jpg',
+        { change: 'changed', newUrl: 'https://cdn.test/b.jpg' },
+    ],
+    ['https://cdn.test/a.jpg', null, { change: 'removed' }],
+] as const)(
+    'ACT-042 a cover change %s → %s keeps only the new picture (#1290)',
+    (from, to, expected) => {
+        expect(toGroupChanges([diff('coverUrl', from, to)])).toEqual([
+            { field: 'cover', ...expected },
+        ]);
+        expect(toGroupChanges([diff('picture', from, to)])).toEqual([
+            { field: 'cover', ...expected },
+        ]);
+    },
+);
 
 test('ACT-042 simplifyDebts reads true and false; any other text is dropped', () => {
     expect(toGroupChanges([diff('simplifyDebts', 'false', 'true')])).toEqual([

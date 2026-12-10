@@ -95,8 +95,9 @@ export interface ActivityTargetUser {
 
 /**
  * One change of a `GROUP_UPDATED` event that the app shows (ACT-042): a text field with its old and
- * new value (`null` = empty), the cover (only whether it was added, changed or removed: the old
- * picture may be gone) or the simplify-debts setting.
+ * new value (`null` = empty), the cover (whether it was added, changed or removed, and the new
+ * picture's URL for its thumbnail (#1290); the old picture may be gone, so it is never kept) or the
+ * simplify-debts setting.
  */
 export type GroupFieldChange =
     | {
@@ -104,7 +105,8 @@ export type GroupFieldChange =
           readonly oldValue: string | null;
           readonly newValue: string | null;
       }
-    | { readonly field: 'cover'; readonly change: 'added' | 'changed' | 'removed' }
+    | { readonly field: 'cover'; readonly change: 'added' | 'changed'; readonly newUrl: string }
+    | { readonly field: 'cover'; readonly change: 'removed' }
     | { readonly field: 'simplifyDebts'; readonly oldValue: boolean; readonly newValue: boolean };
 
 /** A group lifecycle or membership event. */

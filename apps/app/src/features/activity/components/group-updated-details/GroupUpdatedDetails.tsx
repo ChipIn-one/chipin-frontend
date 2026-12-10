@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
 import { Avatar, Flex, Text, VisuallyHidden } from '@radix-ui/themes';
 import { UserPenIcon } from 'lucide-react';
@@ -13,9 +13,11 @@ import { useGroupsList } from 'hooks/useGroupsList';
 import { useUserSetting } from 'hooks/useSelfUser';
 
 import { Button } from 'basics/buttons';
+import { Image } from 'basics/Image';
 import { List, ListSection, SectionHeader } from 'basics/list';
 
-import { EventActorInlineAvatar, EventIcon } from '../activity-event/EventIcon';
+import { FullActivityFeedContext } from '../activity-event/ActivityFeedContext';
+import { EventIcon } from '../activity-event/EventIcon';
 
 import styles from './GroupUpdatedDetails.module.css';
 
@@ -70,6 +72,35 @@ const toTexts = (change: GroupFieldChange, t: Translate): [string | null, string
     }
 };
 
+type CoverFieldChange = Extract<GroupFieldChange, { field: 'cover' }>;
+
+/** A cover change: the new cover's 40 thumbnail (none once removed) and Added / Changed / Removed. */
+const CoverChange = ({ change, t }: { change: CoverFieldChange; t: Translate }) => {
+    // A picture that fails to load (gone, offline) leaves the words alone, never a broken image.
+    const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    const newUrl = change.change === 'removed' ? null : change.newUrl;
+
+    return (
+        <span className={styles.cover}>
+            {newUrl && newUrl !== failedUrl ? (
+                <span className={styles.coverThumb}>
+                    <Image
+                        className={styles.coverImage}
+                        src={newUrl}
+                        alt={t('activity:event.groupChange.newCover')}
+                        width="100%"
+                        height="100%"
+                        hasSkeleton={false}
+                        fallback={null}
+                        onError={() => setFailedUrl(newUrl)}
+                    />
+                </span>
+            ) : null}
+            <span className={styles.newValue}>{t(COVER_KEYS[change.change])}</span>
+        </span>
+    );
+};
+
 const ChangeItem = ({ change, t }: { change: GroupFieldChange; t: Translate }) => {
     const texts = toTexts(change, t);
 
@@ -88,9 +119,7 @@ const ChangeItem = ({ change, t }: { change: GroupFieldChange; t: Translate }) =
                     </dd>
                 </dl>
             ) : null}
-            {change.field === 'cover' ? (
-                <span className={styles.newValue}>{t(COVER_KEYS[change.change])}</span>
-            ) : null}
+            {change.field === 'cover' ? <CoverChange change={change} t={t} /> : null}
         </div>
     );
 };
@@ -117,29 +146,29 @@ const GroupUpdatedDetails = ({ event }: Props) => {
     return (
         <Flex direction="column" gap="5">
             <Flex gap="4" align="start" className={styles.header}>
-                <EventIcon event={event} isActorInText>
-                    <Avatar
-                        size="4"
-                        variant="soft"
-                        color={PROP_COLOR.info}
-                        fallback={<UserPenIcon size={20} />}
-                    />
-                </EventIcon>
+                {/* The actor badge on the icon corner, as in the feed row (#1139, #1290). */}
+                <FullActivityFeedContext.Provider value>
+                    <EventIcon event={event} isActorInText>
+                        <Avatar
+                            size="4"
+                            variant="soft"
+                            color={PROP_COLOR.info}
+                            fallback={<UserPenIcon size={20} />}
+                        />
+                    </EventIcon>
+                </FullActivityFeedContext.Provider>
                 <Flex direction="column" gap="1" minWidth="0">
-                    <Flex gap="2" align="center" minWidth="0">
-                        <EventActorInlineAvatar event={event} isActorInText />
-                        <Text size="3" as="p" className={styles.sentence}>
-                            <Text size="3" as="span" weight="medium">
-                                {event.actorSnapshot.displayName}
-                            </Text>{' '}
-                            <Text size="3" as="span" color={PROP_COLOR.neutral}>
-                                {t('activity:event.groupUpdatedMiddleText')}
-                            </Text>{' '}
-                            <Text size="3" as="span" weight="medium">
-                                {event.metadata.groupName}
-                            </Text>
+                    <Text size="3" as="p" className={styles.sentence}>
+                        <Text size="3" as="span" weight="medium">
+                            {event.actorSnapshot.displayName}
+                        </Text>{' '}
+                        <Text size="3" as="span" color={PROP_COLOR.neutral}>
+                            {t('activity:event.groupUpdatedMiddleText')}
+                        </Text>{' '}
+                        <Text size="3" as="span" weight="medium">
+                            {event.metadata.groupName}
                         </Text>
-                    </Flex>
+                    </Text>
                     <Text size="2" color={PROP_COLOR.neutral} as="p">
                         {formatActivityDateTime(event.createdAt, locale, isTime24H)}
                     </Text>

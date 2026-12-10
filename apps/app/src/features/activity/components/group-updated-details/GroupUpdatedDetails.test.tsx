@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
@@ -31,7 +31,9 @@ beforeEach(() => {
 });
 
 vi.mock('basics/avatar', () => ({
-    Avatar: () => <span />,
+    Avatar: ({ 'data-testid': testId }: { 'data-testid'?: string }) => (
+        <span data-testid={testId} />
+    ),
 }));
 
 const event = (changes?: readonly GroupFieldChange[]): GroupActivityEvent => ({
@@ -132,21 +134,51 @@ test('ACT-042 simplify debts reads Off and On under the group settings label', (
 test.each([
     ['added', 'activity:event.groupChange.coverAdded'],
     ['changed', 'activity:event.groupChange.coverChanged'],
-    ['removed', 'activity:event.groupChange.coverRemoved'],
-] as const)('ACT-042 a cover %s is text only, no picture', (change, text) => {
-    renderDetails([{ field: 'cover', change }]);
+] as const)(
+    'ACT-042 a cover %s shows the new cover thumbnail and the word (#1290)',
+    (change, text) => {
+        renderDetails([{ field: 'cover', change, newUrl: 'https://cdn.test/new.jpg' }]);
 
-    expect(within(item(0)).getByText('group:modal.cover.label')).toBeTruthy();
-    expect(within(item(0)).getByText(text)).toBeTruthy();
+        expect(within(item(0)).getByText('group:modal.cover.label')).toBeTruthy();
+        expect(within(item(0)).getByText(text)).toBeTruthy();
+        const thumb = within(item(0)).getByRole('img', {
+            name: 'activity:event.groupChange.newCover',
+        });
+        expect(thumb.getAttribute('src')).toBe('https://cdn.test/new.jpg');
+        expect(within(item(0)).queryByText('activity:event.groupChange.was')).toBeNull();
+    },
+);
+
+test('ACT-042 a removed cover is text only, no picture', () => {
+    renderDetails([{ field: 'cover', change: 'removed' }]);
+
+    expect(within(item(0)).getByText('activity:event.groupChange.coverRemoved')).toBeTruthy();
     expect(within(item(0)).queryByRole('img')).toBeNull();
-    expect(within(item(0)).queryByText('activity:event.groupChange.was')).toBeNull();
+});
+
+test('ACT-042 a new cover that fails to load leaves only the word (#1290)', () => {
+    renderDetails([{ field: 'cover', change: 'added', newUrl: 'https://cdn.test/gone.jpg' }]);
+
+    fireEvent.error(within(item(0)).getByRole('img'));
+
+    expect(within(item(0)).queryByRole('img')).toBeNull();
+    expect(within(item(0)).getByText('activity:event.groupChange.coverAdded')).toBeTruthy();
+});
+
+test('ACT-042 the actor is a badge on the event icon, not an inline avatar (#1290)', () => {
+    renderDetails([{ field: 'name', oldValue: 'A', newValue: 'B' }]);
+
+    const icon = document.querySelector('[data-event-icon]');
+
+    expect(icon?.querySelector('[data-testid="activity-actor-avatar"]')).toBeTruthy();
+    expect(screen.queryByTestId('activity-inline-actor-avatar')).toBeNull();
 });
 
 test('ACT-042 the items keep the order of the changes', () => {
     renderDetails([
         { field: 'name', oldValue: 'A', newValue: 'B' },
         { field: 'description', oldValue: null, newValue: 'Text' },
-        { field: 'cover', change: 'added' },
+        { field: 'cover', change: 'added', newUrl: 'https://cdn.test/a.jpg' },
         { field: 'simplifyDebts', oldValue: false, newValue: true },
     ]);
 
