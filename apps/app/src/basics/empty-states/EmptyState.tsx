@@ -1,11 +1,11 @@
-import type { ReactElement } from 'react';
+import { type ReactElement, useId } from 'react';
 
 import { cx } from 'helpers/cx';
 
 import styles from './EmptyState.module.css';
 
 interface CommonProps {
-    /** Already translated. Not a heading: the screen keeps its own title. */
+    /** Already translated. Not a heading unless a page sets `titleAs`: the screen keeps its title. */
     title: string;
     /** One line of explanation, already translated. */
     description?: string;
@@ -20,10 +20,18 @@ interface PageProps extends CommonProps {
      * plain (no bars, illustrations.md §Backgrounds). Never next to an amount.
      */
     art?: ReactElement;
-    /** `hero` 280 x 210 on a phone, up to 360 x 270 on desktop; `spot` 120 x 90. */
-    artSize?: 'hero' | 'spot';
+    /**
+     * `hero` 280 x 210 on a phone, up to 360 x 270 on desktop; `card` 300 x 225 inside a contained
+     * card, never wider than the card (DSH-032); `spot` 120 x 90.
+     */
+    artSize?: 'hero' | 'card' | 'spot';
     /** On a card surface: a section of a page with other sections (Home, Solo). */
     contained?: boolean;
+    /**
+     * A section of a screen with its own heading (DSH-032): the root is a `section` labelled by
+     * the title, rendered as this heading level. Unset: the title is a `p`.
+     */
+    titleAs?: 'h2' | 'h3';
 }
 
 interface InlineProps extends CommonProps {
@@ -44,6 +52,7 @@ type Props = PageProps | InlineProps;
  */
 const EmptyState = (props: Props) => {
     const { title, description, action } = props;
+    const titleId = useId();
 
     if (props.variant === 'inline') {
         return (
@@ -69,26 +78,31 @@ const EmptyState = (props: Props) => {
     }
 
     const artSize = props.artSize ?? 'spot';
+    const TitleTag = props.titleAs ?? 'p';
+    const Root = props.titleAs ? 'section' : 'div';
 
     return (
-        <div
+        <Root
             className={cx(styles.page, props.contained && styles.contained)}
             data-empty-state="page"
             data-art-size={props.art ? artSize : undefined}
+            aria-labelledby={props.titleAs ? titleId : undefined}
         >
             {props.art ? (
                 <div className={styles.art} data-size={artSize} aria-hidden="true">
                     {props.art}
                 </div>
             ) : null}
-            <p className={styles.title}>{title}</p>
+            <TitleTag id={props.titleAs ? titleId : undefined} className={styles.title}>
+                {title}
+            </TitleTag>
             {description ? <p className={styles.description}>{description}</p> : null}
             {action ? (
                 <div className={styles.pageAction} data-empty-state-action>
                     {action}
                 </div>
             ) : null}
-        </div>
+        </Root>
     );
 };
 

@@ -27,6 +27,7 @@ import { useTitleFocusLatch } from 'basics/top-bar';
 import { DashboardOnboarding } from 'components/dashboard-onboarding';
 import { DashboardSummary } from 'components/dashboard-summary';
 import { EmptyStatePreset } from 'components/empty-state-preset';
+import { EmptyFeedNextStep } from 'components/EmptyFeedNextStep';
 import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
 import { GroupsCards } from 'components/GroupsCards';
 import { HomeTopBar } from 'components/home-top-bar';
@@ -164,6 +165,8 @@ const DashboardPage = () => {
             ? 'dashboard'
             : 'welcome';
     const isDashboardFetched = balances.fetched && activity.fetched;
+    // DSH-032: the same condition as the balance card (DSH-012): no expense and no settlement yet.
+    const isNextStepShown = !hasExpenseHistory;
     // The side groups section shows the No groups spot (with its picture): the empty feed then
     // goes without one (one picture per screen, DSH-022).
     const isNoGroupsSpotShown =
@@ -298,70 +301,84 @@ const DashboardPage = () => {
                 onRetry={onRetryLoad}
             />
         ) : (
-            <ActivityEventsList
-                previews={feedPreviews}
-                emptyState={
-                    isDesktop && feedFilter !== 'all' && activityEvents.length > 0 ? (
-                        // A desktop feed filter that leaves nothing offers Show all (EXP-066).
-                        <EmptyStatePreset
-                            name="noFilteredActivity"
-                            action={
+            <Flex direction="column" gap="4">
+                {/* DSH-032: before the first expense or settlement (no balance card, DSH-012) the
+                    feed opens with the next step by account state, also above group events; text
+                    only when the groups section shows its No groups picture (DSH-022). */}
+                {isNextStepShown && (
+                    <EmptyFeedNextStep
+                        surface="home"
+                        isArtHidden={isNoGroupsSpotShown}
+                        // From `lg` under the "Recent activity" h2; below it the page has none.
+                        headingLevel={isDesktop ? 'h3' : 'h2'}
+                    />
+                )}
+                <ActivityEventsList
+                    previews={feedPreviews}
+                    emptyState={
+                        isDesktop && feedFilter !== 'all' && activityEvents.length > 0 ? (
+                            // A desktop feed filter that leaves nothing offers Show all (EXP-066).
+                            <EmptyStatePreset
+                                name="noFilteredActivity"
+                                action={
+                                    <Button
+                                        variant="tertiary"
+                                        size="sm"
+                                        onClick={() => setFeedFilter('all')}
+                                    >
+                                        {t('activity:showAllAction')}
+                                    </Button>
+                                }
+                            />
+                        ) : isNextStepShown ? null : (
+                            // DSH-032 shows its card above; this is a feed emptied after history.
+                            <EmptyStatePreset
+                                name="noActivity"
+                                size={isNoGroupsSpotShown ? 'textOnly' : 'spot'}
+                                action={addExpenseAction}
+                            />
+                        )
+                    }
+                    isShowSummary
+                    isNavigable
+                    // DSH-030: from `lg` one card per day, under the "Recent activity" heading.
+                    isDayCards={isDesktop}
+                >
+                    <>
+                        {isNextPageLoading && (
+                            <Flex justify="center" py="4">
+                                <Spinner size="3" />
+                            </Flex>
+                        )}
+
+                        {isNextPageError && (
+                            <Flex justify="center" py="4">
                                 <Button
-                                    variant="tertiary"
+                                    variant="secondary"
                                     size="sm"
-                                    onClick={() => setFeedFilter('all')}
+                                    leadingIcon={<RefreshCwIcon />}
+                                    onClick={onRetryNextPage}
                                 >
-                                    {t('activity:showAllAction')}
+                                    {t('activity:retryAction')}
                                 </Button>
-                            }
-                        />
-                    ) : (
-                        <EmptyStatePreset
-                            name="noActivity"
-                            size={isNoGroupsSpotShown ? 'textOnly' : 'spot'}
-                            action={addExpenseAction}
-                        />
-                    )
-                }
-                isShowSummary
-                isNavigable
-                // DSH-030: from `lg` one card per day, under the "Recent activity" heading.
-                isDayCards={isDesktop}
-            >
-                <>
-                    {isNextPageLoading && (
-                        <Flex justify="center" py="4">
-                            <Spinner size="3" />
-                        </Flex>
-                    )}
+                            </Flex>
+                        )}
 
-                    {isNextPageError && (
-                        <Flex justify="center" py="4">
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                leadingIcon={<RefreshCwIcon />}
-                                onClick={onRetryNextPage}
-                            >
-                                {t('activity:retryAction')}
-                            </Button>
-                        </Flex>
-                    )}
+                        {isEndOfFeed && (
+                            <Flex justify="center" align="center" gap="2" py="4">
+                                <Text as="span" color={PROP_COLOR.neutral}>
+                                    <ChevronsDownIcon size={14} />
+                                </Text>
+                                <Text size="1" color={PROP_COLOR.neutral}>
+                                    {t('activity:endOfFeed')}
+                                </Text>
+                            </Flex>
+                        )}
 
-                    {isEndOfFeed && (
-                        <Flex justify="center" align="center" gap="2" py="4">
-                            <Text as="span" color={PROP_COLOR.neutral}>
-                                <ChevronsDownIcon size={14} />
-                            </Text>
-                            <Text size="1" color={PROP_COLOR.neutral}>
-                                {t('activity:endOfFeed')}
-                            </Text>
-                        </Flex>
-                    )}
-
-                    <div ref={sentinelRef} />
-                </>
-            </ActivityEventsList>
+                        <div ref={sentinelRef} />
+                    </>
+                </ActivityEventsList>
+            </Flex>
         );
 
     const createGroupModal = createGroupIntentKey !== null && (

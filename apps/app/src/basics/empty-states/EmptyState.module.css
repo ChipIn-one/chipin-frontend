@@ -37,6 +37,12 @@
     aspect-ratio: 4 / 3;
 }
 
+/* Card 300 x 225 in a contained Home card (DSH-032), never wider than the card. */
+.art[data-size='card'] {
+    width: calc(var(--cp-space-9) * 4 + var(--cp-space-6) + var(--cp-space-2) + var(--cp-space-1));
+    aspect-ratio: 4 / 3;
+}
+
 /* Hero 280 x 210 on a phone. */
 .art[data-size='hero'] {
     width: calc(var(--cp-space-9) * 4 + var(--cp-space-5));
