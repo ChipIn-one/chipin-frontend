@@ -510,6 +510,10 @@ test('DSH-007 preserves an existing dashboard after a failed background refresh'
     expect(screen.getByTestId('groups-cards')).toBeTruthy();
     expect(screen.queryByText('errors.loadTitle')).toBeNull();
     expect(screen.getByRole('alert')).toBeTruthy();
+    // The mount refetch reaches msw 3 a few ticks later; Retry would cancel it before it is counted.
+    await waitFor(() => {
+        expect(balanceRequests).toHaveLength(1);
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'activity:retryAction' }));
     await waitFor(() => {
