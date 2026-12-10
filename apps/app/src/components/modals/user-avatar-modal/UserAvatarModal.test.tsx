@@ -168,7 +168,7 @@ test('previews a valid file, shows the upload in progress, and closes after succ
         });
 });
 
-test('opens the Profile photo action sheet: Take photo and Choose from library, no field focused', () => {
+test('USR-109 opens the Profile photo action sheet: Take photo and Choose from library, no field focused', () => {
     const interaction = userEvent.setup();
 
     renderModal();
@@ -194,7 +194,7 @@ test('opens the Profile photo action sheet: Take photo and Choose from library, 
     });
 });
 
-test('Back on the upload step returns to the action sheet and drops the chosen file', () => {
+test('USR-109 Back on the upload step returns to the action sheet and drops the chosen file', () => {
     const interaction = userEvent.setup();
     const file = new File(['avatar'], 'new-avatar.png', { type: 'image/png' });
 

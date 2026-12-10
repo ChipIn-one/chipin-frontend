@@ -28,7 +28,7 @@
         "takePhoto": "Take photo",
         "chooseFromLibrary": "Choose from library",
         "title": "Update profile photo",
-        "description": "Choose and preview a new profile photo before uploading it.",
+        "description": "Preview your new photo before uploading it.",
         "previewLabel": "Profile photo preview",
         "pickerLabel": "Choose profile photo",
         "pickerTitle": "Choose a photo or drop it here",
