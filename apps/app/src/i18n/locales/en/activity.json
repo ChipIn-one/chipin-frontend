@@ -6,6 +6,21 @@
     "filtersLabel": "Activity filters",
     "emptyTitle": "No activity yet",
     "emptyDescription": "Recent expenses and settlements will appear here.",
+    "emptyNext": {
+        "group": {
+            "title": "No expenses yet",
+            "description": "Add the first one: who paid and who shares. ChipIn keeps the balance."
+        },
+        "waiting": {
+            "title": "Waiting for people",
+            "description": "Only you are in {{group}}. Invite someone to start splitting costs.",
+            "descriptionMany": "Your groups have only you so far. Invite someone to start splitting costs."
+        },
+        "friend": {
+            "title": "No expenses yet",
+            "description": "Add what you and a friend spent. ChipIn shows who owes whom."
+        }
+    },
     "endOfFeed": "That's everything for now",
     "subeventsTitle": "Activity details",
     "subeventsSubtitle": "Updates related to this activity",

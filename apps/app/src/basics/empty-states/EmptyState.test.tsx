@@ -47,6 +47,28 @@ describe('DSH-022 EmptyState', () => {
         );
     });
 
+    test('DSH-032 page: titleAs makes a section labelled by its heading, card art 300 x 225', () => {
+        const { container } = render(
+            <EmptyState
+                variant="page"
+                art={<svg />}
+                artSize="card"
+                contained
+                titleAs="h3"
+                title={TITLE}
+                description={DESCRIPTION}
+            />,
+        );
+
+        const section = screen.getByRole('region', { name: TITLE });
+
+        expect(section.tagName).toBe('SECTION');
+        expect(screen.getByRole('heading', { level: 3, name: TITLE })).toBeTruthy();
+        expect(container.querySelector('[data-size="card"]')?.getAttribute('aria-hidden')).toBe(
+            'true',
+        );
+    });
+
     test('page: without art and action it is the title only', () => {
         const { container } = render(<EmptyState variant="page" title={TITLE} />);
 
