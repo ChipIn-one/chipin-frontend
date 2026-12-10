@@ -27,11 +27,26 @@ import styles from './ExpenseShortForm.module.css';
  * Paid by, Split ("Equally, 2") and one More options row that reveals Category and Date in place
  * ("Fewer options" closes them). The last choice is kept on the device; toggling changes no value
  * and shows no validation feedback (EXP-064): the press does not take the focus from a field.
+ *
+ * KB NET-009 (#1293, i1140 board b): the "Add as new" form opens with More options open, so every
+ * prefilled field (Category and Date too) is shown. That opening does not change the kept choice;
+ * only the user's toggle does.
  */
 const ExpenseShortForm = () => {
     const { t } = useTranslation('group');
     const optionsId = useId();
-    const [isMoreOpen, setIsMoreOpen] = useState(getExpenseMoreOptionsOpen);
+    const recreatedOpId = useExpenseModalStore(state => state.recreatedOpId);
+    const [isMoreOpen, setIsMoreOpen] = useState(
+        () => recreatedOpId !== null || getExpenseMoreOptionsOpen(),
+    );
+    // A recreate can start (or be restored from a draft) while the form is mounted: open then.
+    const [shownRecreateId, setShownRecreateId] = useState(recreatedOpId);
+    if (shownRecreateId !== recreatedOpId) {
+        setShownRecreateId(recreatedOpId);
+        if (recreatedOpId !== null) {
+            setIsMoreOpen(true);
+        }
+    }
     const { isDirectWithoutFriend, isPayerVisible, isCategoryVisible } = useExpenseModalStore(
         useShallow(state => {
             const isWithoutFriend = selectIsDirectExpenseWithoutFriend(state);
