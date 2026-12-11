@@ -30,6 +30,7 @@
         "vercel-build": "npm run vercel-build -w @chipin/app --",
         "prepare": "husky",
         "pr:create": "node scripts/create-pr.mjs",
+        "release:promote": "node tools/release-promote/promote.mjs",
         "preview": "npm run preview -w @chipin/app --",
         "icons:generate": "npm run icons:generate -w @chipin/app --",
         "test:contract": "npm run test:contract -w @chipin/app --",
