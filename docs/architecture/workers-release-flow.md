@@ -712,8 +712,10 @@ Steps, per target in the order `chipin-app`, `chipin-site`, `chipin-www` (order 
    `app-cutover`, `site-cutover`, `www-cutover.chipin.one` with `--rehearsal` and `--cutover`
    (review r2 NS1: before the DNS switch the real hosts still resolve to Vercel, which ignores the
    override header). Checks:
-   - headers per host, including `X-Robots-Tag` absent on the site's `/` and `/ru/` and present
-     under `/join/*`;
+   - release-invariant headers per host (HSTS, `X-Frame-Options`, `nosniff`, Referrer-Policy,
+     Permissions-Policy present, CSP with `frame-ancestors 'none'` and `object-src 'none'`), including
+     `X-Robots-Tag` absent on the site's `/` and `/ru/` and present under `/join/*`; exact values are
+     not compared with `master`, so a rollback to an older tag passes (4b review B1);
    - the HTML body hash equal to the `index.html` entry of the run's asset manifest, so zone rewrites
      (Email Obfuscation, Rocket Loader, Web Analytics injection) are caught, not only headers;
    - asset bodies equal to the run's asset manifest (proves assets follow the override, Q4, and that
@@ -721,7 +723,7 @@ Steps, per target in the order `chipin-app`, `chipin-site`, `chipin-www` (order 
    - redirects, asset revalidation, `/api` reachable with a read-only call, version label = tag,
      `/api/stats` and `/join/...` on the site;
    - `/.well-known/assetlinks.json` on the app and site hosts (TWA of #1177): content type
-     `application/json` and body equal to the repository file;
+     `application/json` and body equal to the run's asset manifest entry;
    - `chipin-www` (review r2 N-l): `301`, `Location` = `https://chipin.one` + the same path and query,
      the site's HSTS header;
    - `chipin-app.<sub>.workers.dev`, `chipin-site.<sub>.workers.dev` and
