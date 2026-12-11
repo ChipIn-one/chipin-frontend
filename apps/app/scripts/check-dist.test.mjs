@@ -122,6 +122,42 @@ describe('.well-known/assetlinks.json (04-4a2, #1336)', () => {
         expect(checkDist(dir)).toEqual([expect.stringContaining(HANDLE_ALL_URLS)]);
     });
 
+    // The TWA statement of android/twa/README.md step 7; scripts/assetlinks.test.mjs checks it.
+    test('passes an extra android_app statement', () => {
+        write('.well-known/assetlinks.json', [
+            ...assetLinks(ASSET_LINK_SITES),
+            {
+                relation: [HANDLE_ALL_URLS],
+                target: {
+                    namespace: 'android_app',
+                    package_name: 'one.chipin.app',
+                    sha256_cert_fingerprints: ['AA:BB'],
+                },
+            },
+        ]);
+        expect(checkDist(dir)).toEqual([]);
+    });
+
+    test('fails an android_app statement without the handle_all_urls relation', () => {
+        write('.well-known/assetlinks.json', [
+            ...assetLinks(ASSET_LINK_SITES),
+            { relation: [], target: { namespace: 'android_app', package_name: 'one.chipin.app' } },
+        ]);
+        expect(checkDist(dir)).toEqual([expect.stringContaining(HANDLE_ALL_URLS)]);
+    });
+
+    test.each([
+        ['no target', { relation: [HANDLE_ALL_URLS] }],
+        ['an ios_app target', { relation: [HANDLE_ALL_URLS], target: { namespace: 'ios_app' } }],
+        [
+            'a web target without a site',
+            { relation: [HANDLE_ALL_URLS], target: { namespace: 'web' } },
+        ],
+    ])('fails an entry with %s', (_name, entry) => {
+        write('.well-known/assetlinks.json', [...assetLinks(ASSET_LINK_SITES), entry]);
+        expect(checkDist(dir)).toEqual([expect.stringContaining('web/android_app target')]);
+    });
+
     test('fails a missing host', () => {
         write('.well-known/assetlinks.json', assetLinks(ASSET_LINK_SITES.slice(1)));
         expect(checkDist(dir)).toEqual([

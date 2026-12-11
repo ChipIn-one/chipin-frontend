@@ -847,6 +847,8 @@ describe('Vercel headers by host (04-4a2)', () => {
 
 const readAssetLinkSites = path =>
     JSON.parse(readFileSync(path, 'utf8'))
+        // Only the web statements: an `android_app` one (android/twa/README.md) has no site.
+        .filter(entry => entry.target?.namespace === 'web')
         .map(entry => entry.target.site)
         .sort();
 

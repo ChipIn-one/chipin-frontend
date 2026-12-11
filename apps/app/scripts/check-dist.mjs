@@ -4,7 +4,8 @@
 // - without the worker `dist/sw.js` (spec 04 §2.11, 04-5b; the guard the removed rename plugin gave);
 // - with `robots.txt` or `sitemap.xml` (the site serves them);
 // - with a missing or broken `manifest.webmanifest` or a manifest icon that is not in `dist`;
-// - with a missing or broken `.well-known/assetlinks.json` (04-4a2).
+// - with a missing or broken `.well-known/assetlinks.json` or a web host list other than
+//   `ASSET_LINK_SITES` (04-4a2; an `android_app` statement is allowed, see below).
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -75,13 +76,18 @@ const manifestErrors = distDir => {
     return [...errors, ...manifest.icons.flatMap(icon => iconErrors(distDir, icon))];
 };
 
-const isWebAssetLink = entry =>
+// Digital Asset Links namespaces: `web` (the hosts checked here) and `android_app` (the TWA statement
+// of android/twa/README.md, checked by the repo test `scripts/assetlinks.test.mjs`).
+const ASSET_LINK_NAMESPACES = ['web', 'android_app'];
+
+/** Every entry: a known target namespace and the handle_all_urls relation; a web target has a site. */
+const isAssetLink = entry =>
     isRecord(entry) &&
     Array.isArray(entry.relation) &&
     entry.relation.includes(HANDLE_ALL_URLS) &&
     isRecord(entry.target) &&
-    entry.target.namespace === 'web' &&
-    isFilledString(entry.target.site);
+    ASSET_LINK_NAMESPACES.includes(entry.target.namespace) &&
+    (entry.target.namespace !== 'web' || isFilledString(entry.target.site));
 
 const assetLinksErrors = distDir => {
     const { value: links, error } = readJson(distDir, ASSET_LINKS);
@@ -94,11 +100,16 @@ const assetLinksErrors = distDir => {
         return [`${ASSET_LINKS} is not a JSON array.`];
     }
 
-    if (!links.every(isWebAssetLink)) {
-        return [`${ASSET_LINKS} has an entry without a web target and ${HANDLE_ALL_URLS}.`];
+    if (!links.every(isAssetLink)) {
+        return [
+            `${ASSET_LINKS} has an entry without ${HANDLE_ALL_URLS} or a ${ASSET_LINK_NAMESPACES.join('/')} target.`,
+        ];
     }
 
-    const sites = links.map(entry => entry.target.site).sort();
+    const sites = links
+        .filter(entry => entry.target.namespace === 'web')
+        .map(entry => entry.target.site)
+        .sort();
 
     return JSON.stringify(sites) === JSON.stringify(ASSET_LINK_SITES)
         ? []
@@ -109,7 +120,7 @@ const assetLinksErrors = distDir => {
 export const checkDist = distDir => [
     ...['index.html', 'sw.js']
         .filter(file => !existsSync(path.join(distDir, file)))
-        .map(file => `Expected the build to write ${path.join(distDir, file)} (spec 04 §2.11).`),
+        .map(file => `Expected the build to write ${path.join(distDir, file)}.`),
     ...['robots.txt', 'sitemap.xml']
         .filter(file => existsSync(path.join(distDir, file)))
         .map(file => `dist must not contain ${file}: the site serves it.`),
