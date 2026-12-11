@@ -83,7 +83,7 @@ Hook or Vercel token secrets
 
 | GitHub event             | Required gate             | Vercel                                                                                                     |
 | ------------------------ | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Pull request to `master` | `frontend-ci`             | Git integration Preview of the PR branch                                                                   |
+| Pull request to `master` | `frontend-ci`             | none since #1215 (`git.deploymentEnabled`); the PR build is a Workers preview                              |
 | Merge (push) to `master` | `frontend-ci` on the push | Git integration Preview build of the exact `master` commit (dev env vars); `app-dev.chipin.one` follows it |
 | Release                  | none in GitHub            | the owner runs **Promote to Production** on a chosen `master` deployment                                   |
 
@@ -159,7 +159,7 @@ The Vercel project remains connected to `ChipIn-one/chipin-frontend`.
   every `master` commit is a Preview build and production changes only through
   Promote.
 - `app-dev.chipin.one` is attached to `master`.
-- Preview (every `master` build, and PR branch builds) uses `VITE_CHIPIN_ENV=dev`.
+- Preview (every `master` build) uses `VITE_CHIPIN_ENV=dev`.
 - Production (the rebuild created by Promote to Production) uses
   `VITE_CHIPIN_ENV=prod`.
 - Existing Sentry/runtime variables remain scoped to the environments where they
@@ -174,6 +174,10 @@ The Vercel project remains connected to `ChipIn-one/chipin-frontend`.
 No paid custom Vercel environment is required.
 
 ### Preview builds only for changed projects (#1114)
+
+Since #1215 (owner step 12) Vercel builds only `master` (`git.deploymentEnabled`), so of the rules
+below only the `master` one applies on Vercel; the branch, Dependabot and marker rules stay until
+the Vercel projects go (PR 6).
 
 The Hobby plan allows 100 deployments a day, so each Vercel project builds a
 Preview only when the commit can change what it serves. `apps/app/vercel.json`

@@ -100,7 +100,7 @@ describe('apps/site/vercel.json', () => {
 
     // Release model (§1.5): Production Branch `main` never deploys; prod changes only by Promote.
     test('Git deploys only master, so the Production Branch main never deploys', () => {
-        expect(config).toMatchObject({ git: { deploymentEnabled: { '**': false, master: true } } });
+        expect(config.git?.deploymentEnabled).toEqual({ '**': false, master: true });
     });
 
     test.each([...PROD_HOSTS, ...NOINDEX_HOSTS])('sends the security headers on %s', host => {
