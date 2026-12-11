@@ -52,11 +52,13 @@ describe('USR-113 suggested currency', () => {
     });
 
     test('USR-113: an exception from the browser API gives USD', () => {
-        vi.spyOn(Intl, 'Locale').mockImplementation(() => {
+        // `Intl.Locale` is a constructor: vitest wants a `function` (not an arrow) to mock `new`.
+        const locale = vi.spyOn(Intl, 'Locale').mockImplementation(function () {
             throw new Error('Intl.Locale is broken');
         });
 
         expect(suggest(['en-GB'])).toBe('USD');
+        expect(locale).toHaveBeenCalled();
     });
 
     test('USR-113: unreadable navigator languages give USD', () => {

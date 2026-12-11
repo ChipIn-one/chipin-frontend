@@ -196,6 +196,7 @@ test('the remount on the first user id: a new router at the same URL, the old on
 
 test('a fresh OAuth sign-in across the remount: the code is exchanged once', async () => {
     window.history.replaceState(null, '', '/oauth/callback?code=single-use-code');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     LocalStorage.set(LS_KEY_AUTH_SESSION_HINT, false);
     vi.mocked(establishAuthSession).mockImplementation(() => {
         LocalStorage.set(LS_KEY_AUTH_SESSION_HINT, true);
@@ -224,6 +225,8 @@ test('a fresh OAuth sign-in across the remount: the code is exchanged once', asy
     expect(second.state.location.pathname).toBe(window.location.pathname);
     expect(exchangeApiGoogleOAuthCode).toHaveBeenCalledOnce();
     expect(useAuthStore.getState().status).toBe('authenticated');
+    // The stale callback page's `navigate` on the disposed router is ignored, with the dev warning.
+    expect(warn).toHaveBeenCalledWith('navigate on a disposed router is ignored');
 });
 
 /** Every `window.history` write after the spies start, in call order (callers filter by time). */

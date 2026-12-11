@@ -24,6 +24,16 @@ vi.mock('idb-keyval', async importOriginal => {
     return { ...actual, get: vi.fn(actual.get) };
 });
 
+/** What TanStack's persister logs (outside production) when it discards an unreadable cache. */
+const RESTORE_DISCARDED_WARNING =
+    'Encountered an error attempting to restore client cache from persisted location. As a precaution, the persisted cache will be discarded.';
+
+/** Silences and records the expected restore-failure log, so the tests can assert it. */
+const spyRestoreLog = () => ({
+    error: vi.spyOn(console, 'error').mockImplementation(() => undefined),
+    warn: vi.spyOn(console, 'warn').mockImplementation(() => undefined),
+});
+
 // Test keys (the entity key factories do not exist yet).
 const DASHBOARD_KEY = ['dashboard'];
 const GROUPS_KEY = ['groups', 'list'];
@@ -123,8 +133,14 @@ describe('bootstrapUserCache', () => {
     test('an IDB read error resolves (never rejects), reports and drops the key', async () => {
         await storeCache('broken');
         vi.mocked(get).mockRejectedValueOnce(new DOMException('gone', 'UnknownError'));
+        const logged = spyRestoreLog();
 
         await expect(bootstrapUserCache('broken')).resolves.toBeUndefined();
+
+        expect(logged.error).toHaveBeenCalledWith(
+            expect.objectContaining({ name: 'UnknownError' }),
+        );
+        expect(logged.warn).toHaveBeenCalledWith(RESTORE_DISCARDED_WARNING);
 
         expect(Sentry.captureMessage).toHaveBeenCalledWith('offline.persist_failed', {
             level: 'warning',
@@ -135,8 +151,12 @@ describe('bootstrapUserCache', () => {
 
     test('malformed stored text resolves with an empty cache', async () => {
         await set(queryCacheKey('malformed'), '{"timestamp":"x"}');
+        const logged = spyRestoreLog();
 
         await expect(bootstrapUserCache('malformed')).resolves.toBeUndefined();
+
+        expect(logged.error).toHaveBeenCalledWith(expect.objectContaining({ name: 'ZodError' }));
+        expect(logged.warn).toHaveBeenCalledWith(RESTORE_DISCARDED_WARNING);
 
         expect(clientFor('malformed').getQueryData(DASHBOARD_KEY)).toBeUndefined();
         expect(await get(queryCacheKey('malformed'))).toBeUndefined();

@@ -2786,6 +2786,7 @@ test('a missing matrix (no artifacts, jobs unreadable) still creates the QA Issu
     const events = [];
     const assignment = assignmentApi(['syllik']);
     const posted = [];
+    const notices = [];
     let root = null;
     let dir = null;
     return mkdtemp(join(tmpdir(), 'release-qa-matrix-'))
@@ -2802,6 +2803,7 @@ test('a missing matrix (no artifacts, jobs unreadable) still creates the QA Issu
                 sharedRoot: root,
                 post: recordSlack(text => posted.push(text)),
                 probe: () => Promise.resolve(),
+                notice: message => notices.push(message),
             }).then(value =>
                 readFile(join(root, 'created.md'), 'utf8').then(body => ({ value, body })),
             );
@@ -2814,6 +2816,13 @@ test('a missing matrix (no artifacts, jobs unreadable) still creates the QA Issu
         )
         .then(({ value, body }) => {
             expect(value.outcome).toBe('QA_ISSUE_READY');
+            // Each read of the unreadable jobs list is noticed; the last one stands.
+            expect(notices).toEqual([
+                'Browser matrix job conclusions, read 1/4, incomplete (jobs list unreadable: HTTP 500); reading again in 5 s.',
+                'Browser matrix job conclusions, read 2/4, incomplete (jobs list unreadable: HTTP 500); reading again in 10 s.',
+                'Browser matrix job conclusions, read 3/4, incomplete (jobs list unreadable: HTTP 500); reading again in 15 s.',
+                'Browser matrix job conclusions, read 4/4, incomplete (jobs list unreadable: HTTP 500); this last read stands.',
+            ]);
             expect(body.split('\n')[2]).toBe(
                 `> **The automated browser matrix did not pass.** No result: Desktop Chromium, Desktop Firefox, Desktop WebKit, Pixel 7 (Chromium), iPhone 15 (WebKit). See the [run](${MATRIX_RUN_URL}).`,
             );

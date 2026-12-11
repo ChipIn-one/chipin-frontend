@@ -1060,6 +1060,8 @@ describe('03-16a ledger.entry(id): what an outbox edit or delete needs (§2.9 C2
         const client = signIn();
 
         serveEntry();
+        // The flag-on screen reads the backend capabilities: none, as before (no handler failed it).
+        server.use(http.get('*/health', () => HttpResponse.json({ status: 'UP' })));
         vi.stubEnv('VITE_FEATURE_OFFLINE_WRITES', 'true');
         await clear();
         await storeConflictDrafts('user-id', {

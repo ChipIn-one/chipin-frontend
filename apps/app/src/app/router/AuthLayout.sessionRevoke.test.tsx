@@ -233,6 +233,12 @@ afterEach(() => {
     invalidateAuthSession();
 });
 
+// The app loads its lazy routes and the group data before the page shows; on a loaded CI runner
+// that took over 3 s once (#1256). Each wait gets this bound, and each test room for all of them.
+const LOAD_TIMEOUT_MS = 10_000;
+
+vi.setConfig({ testTimeout: 30_000 });
+
 /** Renders the app at the group page and opens the settle-up dialog ("Choose a debt"). */
 const openSettleUp = async () => {
     const view = render(<Main />);
@@ -241,20 +247,31 @@ const openSettleUp = async () => {
     const [heading] = await screen.findAllByRole(
         'heading',
         { name: GROUP_NAME },
-        { timeout: 3000 },
+        { timeout: LOAD_TIMEOUT_MS },
     );
     if (!heading) {
         throw new Error('No group heading');
     }
-    const [trigger] = await screen.findAllByRole('button', { name: /settle up/i });
+    const [trigger] = await screen.findAllByRole(
+        'button',
+        { name: /settle up/i },
+        { timeout: LOAD_TIMEOUT_MS },
+    );
     if (!trigger) {
         throw new Error('No settle-up trigger');
     }
-    await waitFor(() => {
-        expect(trigger).toHaveProperty('disabled', false);
-    });
+    await waitFor(
+        () => {
+            expect(trigger).toHaveProperty('disabled', false);
+        },
+        { timeout: LOAD_TIMEOUT_MS },
+    );
     await userEvent.click(trigger);
-    const dialog = await screen.findByRole('dialog', { name: 'Choose a debt' });
+    const dialog = await screen.findByRole(
+        'dialog',
+        { name: 'Choose a debt' },
+        { timeout: LOAD_TIMEOUT_MS },
+    );
 
     return { view, heading, dialog };
 };
@@ -267,7 +284,9 @@ describe('AUTH-077 a remote session revoke keeps the shown page under the sign-i
 
         await revoke(client);
 
-        expect(await screen.findByTestId('auth-modal')).toBeTruthy();
+        expect(
+            await screen.findByTestId('auth-modal', undefined, { timeout: LOAD_TIMEOUT_MS }),
+        ).toBeTruthy();
         expect(useAuthStore.getState()).toMatchObject({
             status: 'unauthenticated',
             unauthReason: UNAUTH_REASON.EXPIRED,
@@ -296,7 +315,9 @@ describe('AUTH-077 a remote session revoke keeps the shown page under the sign-i
     test('AUTH-077: after the revoke a full-page Google sign-in as the same user returns to the group page, with no dialog open', async () => {
         const { view } = await openSettleUp();
         await revoke(currentClient());
-        expect(await screen.findByTestId('auth-modal')).toBeTruthy();
+        expect(
+            await screen.findByTestId('auth-modal', undefined, { timeout: LOAD_TIMEOUT_MS }),
+        ).toBeTruthy();
 
         // The Google redirect is a full-page load: the tree (and the open dialog) is gone. The app
         // comes back on the callback with the kept page as its return address.
@@ -332,7 +353,7 @@ describe('AUTH-077 a remote session revoke keeps the shown page under the sign-i
             const [heading] = await screen.findAllByRole(
                 'heading',
                 { name: GROUP_NAME },
-                { timeout: 3000 },
+                { timeout: LOAD_TIMEOUT_MS },
             );
             expect(window.location.pathname).toBe(GROUP_PATH);
             expect(useAuthStore.getState().status).toBe('authenticated');
