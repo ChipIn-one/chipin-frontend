@@ -19,26 +19,28 @@ A Radix select built from an `items` list, with custom value and item renders.
 Source: [`basics/Select.tsx`](../../../apps/app/src/basics/Select.tsx). No other Radix props pass
 through.
 
-| Prop                    | Type                                                                | Default     | Description                                                                                           |
-| ----------------------- | ------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
-| `items`                 | `{ value: string; label: ReactNode; isDisabled?: boolean }[]`       | required    | Options                                                                                               |
-| `value`                 | `string`                                                            | required    | Selected value (controlled)                                                                           |
-| `onChange`              | `(value: string) => void`                                           | required    | Called by Radix `onValueChange`                                                                       |
-| `size`                  | Radix `Select.Root` `size`                                          | `'2'`       | Size                                                                                                  |
-| `placeholder`           | `string`                                                            | —           | Trigger placeholder                                                                                   |
-| `triggerVariant`        | Radix `Select.Trigger` `variant`                                    | —           | Trigger style                                                                                         |
-| `triggerColor`          | Radix `Select.Trigger` `color`                                      | —           | Trigger color                                                                                         |
-| `triggerRadius`         | Radix `Select.Trigger` `radius`                                     | —           | Trigger radius                                                                                        |
-| `contentVariant`        | Radix `Select.Content` `variant`                                    | —           | Menu style                                                                                            |
-| `contentColor`          | Radix `Select.Content` `color`                                      | —           | Menu color                                                                                            |
-| `isContentHighContrast` | `boolean`                                                           | —           | Radix `highContrast` on the menu                                                                      |
-| `renderValue`           | `(item: SelectItem \| undefined) => ReactNode`                      | —           | Trigger content; default is the item `label`                                                          |
-| `renderItem`            | `(item: SelectItem, context: { isSelected: boolean }) => ReactNode` | —           | Option content; default is the item `label`                                                           |
-| `trigger`               | `'default' \| 'picker'`                                             | `'default'` | `picker`: a [PickerRow](picker-row.md) trigger (Radix `Select.Trigger asChild`) for a row of a `List` |
-| `pickerLabel`           | `ReactNode`                                                         | —           | The picker row's label                                                                                |
-| `pickerLeading`         | `ReactNode`                                                         | —           | The picker row's 32 icon tile or avatar                                                               |
-| `isInvalid`             | `boolean`                                                           | `false`     | The picker row's invalid state                                                                        |
-| `isDisabled`            | `boolean`                                                           | `false`     | Disables the whole select                                                                             |
+| Prop                     | Type                                                                | Default     | Description                                                                                           |
+| ------------------------ | ------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| `items`                  | `{ value: string; label: ReactNode; isDisabled?: boolean }[]`       | required    | Options                                                                                               |
+| `value`                  | `string`                                                            | required    | Selected value (controlled)                                                                           |
+| `onChange`               | `(value: string) => void`                                           | required    | Called by Radix `onValueChange`                                                                       |
+| `size`                   | Radix `Select.Root` `size`                                          | `'2'`       | Size                                                                                                  |
+| `placeholder`            | `string`                                                            | —           | Trigger placeholder                                                                                   |
+| `triggerVariant`         | Radix `Select.Trigger` `variant`                                    | —           | Trigger style                                                                                         |
+| `triggerColor`           | Radix `Select.Trigger` `color`                                      | —           | Trigger color                                                                                         |
+| `triggerRadius`          | Radix `Select.Trigger` `radius`                                     | —           | Trigger radius                                                                                        |
+| `contentVariant`         | Radix `Select.Content` `variant`                                    | —           | Menu style                                                                                            |
+| `contentColor`           | Radix `Select.Content` `color`                                      | —           | Menu color                                                                                            |
+| `isContentHighContrast`  | `boolean`                                                           | —           | Radix `highContrast` on the menu                                                                      |
+| `renderValue`            | `(item: SelectItem \| undefined) => ReactNode`                      | —           | Trigger content; default is the item `label`                                                          |
+| `renderItem`             | `(item: SelectItem, context: { isSelected: boolean }) => ReactNode` | —           | Option content; default is the item `label`                                                           |
+| `trigger`                | `'default' \| 'picker'`                                             | `'default'` | `picker`: a [PickerRow](picker-row.md) trigger (Radix `Select.Trigger asChild`) for a row of a `List` |
+| `pickerLabel`            | `ReactNode`                                                         | —           | The picker row's label                                                                                |
+| `pickerLeading`          | `ReactNode`                                                         | —           | The picker row's 32 icon tile or avatar                                                               |
+| `isInvalid`              | `boolean`                                                           | `false`     | The picker row's invalid state; `aria-invalid` on either trigger                                      |
+| `isDisabled`             | `boolean`                                                           | `false`     | Disables the whole select                                                                             |
+| `id`, `aria-describedby` | `string`                                                            | —           | On the `default` trigger: a `Field` label names it, its hint or error describes it (GRP-066)          |
+| `triggerClassName`       | `string`                                                            | —           | Class of the `default` trigger (a form sizes it as its fields)                                        |
 
 ## States
 

@@ -8,6 +8,7 @@ import {
     LS_KEY_KEPT_OUTBOX_USERS,
     type LS_KEY_LOCALE,
     LS_KEY_PWA_INSTALL,
+    LS_KEY_SIDEBAR_COLLAPSED,
     type LS_KEY_SW_UPDATE_DISMISSED_AT,
     type LS_KEY_SW_WAITING_SINCE,
     type LS_KEY_THEME,
@@ -107,6 +108,7 @@ type StorageSchema = {
     [LS_KEY_EXPENSE_MORE_OPTIONS]: boolean;
     [LS_KEY_INVITE_SHARED_GROUPS]: string[];
     [LS_KEY_PWA_INSTALL]: PwaInstallRecord;
+    [LS_KEY_SIDEBAR_COLLAPSED]: boolean;
 };
 
 type StorageKey = keyof StorageSchema;
@@ -519,6 +521,16 @@ const setPwaInstallRecord = (record: PwaInstallRecord): void => {
     LocalStorage.set(LS_KEY_PWA_INSTALL, record);
 };
 
+// KB DSH-033 (#419): the desktop side navigation choice of this device, read synchronously before
+// the first render. Only a stored JSON `true` is collapsed; anything else (absent, unreadable,
+// another value) is the default, expanded. The sign-out cleanup does not remove it.
+const getSidebarCollapsed = (): boolean =>
+    getStorageValue<unknown>(LS_KEY_SIDEBAR_COLLAPSED) === true;
+
+const setSidebarCollapsed = (isCollapsed: boolean): void => {
+    LocalStorage.set(LS_KEY_SIDEBAR_COLLAPSED, isCollapsed);
+};
+
 export {
     addKeptOutboxUser,
     clearEarlySupporterPromo,
@@ -531,6 +543,7 @@ export {
     getKeptOutboxUsers,
     getLocalUser,
     getPwaInstallRecord,
+    getSidebarCollapsed,
     getTabUserId,
     hasAuthSessionHint,
     LocalStorage,
@@ -544,6 +557,7 @@ export {
     setExpenseMoreOptionsOpen,
     setInviteSharedGroups,
     setPwaInstallRecord,
+    setSidebarCollapsed,
     subscribeTabUserId,
     toLocalUser,
 };

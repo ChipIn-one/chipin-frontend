@@ -5,12 +5,14 @@ import { ChevronsDownIcon, RefreshCwIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ACTIVITY_ACTIONS } from 'constants/activity';
+import { useGroupsList } from 'hooks/useGroupsList';
 import { useInfiniteScroll } from 'hooks/useInfiniteScroll';
+import { useKnownUsers } from 'hooks/useKnownUsers';
 import { useSelfActivityLog } from 'hooks/useSelfActivity';
 
 import { Button } from 'basics/buttons';
 import { EmptyStatePreset } from 'components/empty-state-preset';
-import { useEmptyStateAddExpenseAction } from 'components/EmptyStateAddExpenseButton';
+import { EmptyFeedNextStep } from 'components/EmptyFeedNextStep';
 import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import type { ActivityFilter } from './ActivityHeader';
@@ -20,9 +22,11 @@ interface Props {
     activeFilter: ActivityFilter;
     /** Resets the type filter to All: the action of a filtered-out empty list (EXP-066). */
     onShowAll: () => void;
+    /** From `lg` (DSH-030): one card per day; the day headers follow the page's h1. */
+    isDayCards?: boolean;
 }
 
-const ActivityList = ({ activeFilter, onShowAll }: Props) => {
+const ActivityList = ({ activeFilter, onShowAll, isDayCards = false }: Props) => {
     const { t } = useTranslation('activity');
     const {
         events,
@@ -37,7 +41,9 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
         loadMore,
         reload,
     } = useSelfActivityLog();
-    const addExpenseAction = useEmptyStateAddExpenseAction();
+    // DSH-032: the unfiltered empty state picks its texts from the groups and the known users.
+    const isGroupsLoading = useGroupsList().isLoading;
+    const isFriendsLoading = useKnownUsers().isLoading;
 
     const filteredEvents = useMemo(() => {
         if (activeFilter === 'expenses') {
@@ -91,11 +97,21 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
         return <EmptyStatePreset name="offline" />;
     }
 
-    // A type filter that leaves nothing offers Show all (EXP-066); the unfiltered feed, Add Expense
-    // (EXP-065).
+    // DSH-032: the empty unfiltered feed waits for the account state, so No activity yet never
+    // flashes before the next-step texts.
+    if (
+        activeFilter === 'all' &&
+        filteredEvents.length === 0 &&
+        (isGroupsLoading || isFriendsLoading)
+    ) {
+        return <ActivityFeedSkeleton />;
+    }
+
+    // A type filter that leaves nothing offers Show all (EXP-066); the unfiltered feed, the next
+    // step by account state, with the texts of the Home card (EXP-065, DSH-032).
     const emptyState =
         activeFilter === 'all' ? (
-            <EmptyStatePreset name="noActivity" size="hero" action={addExpenseAction} />
+            <EmptyFeedNextStep surface="activity" />
         ) : (
             <EmptyStatePreset
                 name="noFilteredActivity"
@@ -114,6 +130,8 @@ const ActivityList = ({ activeFilter, onShowAll }: Props) => {
                 emptyState={emptyState}
                 isFullActivityFeed
                 isNavigable
+                isDayCards={isDayCards}
+                dayHeadingLevel="h2"
             />
 
             {isNextPageLoading && (

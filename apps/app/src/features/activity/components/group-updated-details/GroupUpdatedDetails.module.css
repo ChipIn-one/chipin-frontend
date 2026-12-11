@@ -11,7 +11,8 @@
 .item {
     display: flex;
     flex-direction: column;
-    gap: var(--cp-space-2);
+    /* 6 between the field name and its values (#1290). */
+    gap: calc(var(--cp-space-1) * 1.5);
     padding: var(--cp-space-3) var(--cp-space-4);
 }
 
@@ -25,7 +26,8 @@
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     column-gap: var(--cp-space-3);
-    row-gap: var(--cp-space-1);
+    /* 2 between the Was and Now lines (#1290). */
+    row-gap: calc(var(--cp-space-1) / 2);
     margin: 0;
     font: var(--cp-type-body-sm);
 }
@@ -48,6 +50,28 @@
 .newValue {
     color: var(--cp-text-primary);
     font: var(--cp-type-body-sm);
+}
+
+/* A cover change: the new cover's 40 thumbnail beside Added / Changed (#1290). */
+.cover {
+    display: flex;
+    gap: var(--cp-space-3);
+    align-items: center;
+}
+
+.coverThumb {
+    flex: none;
+    width: var(--cp-space-7);
+    height: var(--cp-space-7);
+    overflow: hidden;
+    border-radius: var(--cp-radius-3);
+    box-shadow: 0 0 0 1px var(--cp-border-default);
+}
+
+/* Doubled to win over the Image default (contain): the cover fills the square. */
+.coverImage.coverImage {
+    display: block;
+    object-fit: cover;
 }
 
 .empty {

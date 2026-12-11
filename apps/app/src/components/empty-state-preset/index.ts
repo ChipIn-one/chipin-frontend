@@ -1,1 +1,5 @@
-export { EmptyStatePreset, type EmptyStatePresetProps } from './EmptyStatePreset';
+export {
+    EmptyStatePreset,
+    type EmptyStatePresetProps,
+    type NoActivityNextStep,
+} from './EmptyStatePreset';

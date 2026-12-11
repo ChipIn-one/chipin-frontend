@@ -1,0 +1,196 @@
+/*
+ * #1235 (Settings board): the desktop Settings supporting pane, cards as the group pane's
+ * (GroupPane.module.css): a title-3 head, then the body on the card surface. The photo button and
+ * its camera badge are the phone Profile card's (AccountSection.module.css); the 200 gender
+ * control basis is the board's.
+ */
+.card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--cp-radius-card);
+    background: var(--cp-surface-card);
+}
+
+.head {
+    display: flex;
+    align-items: center;
+    min-height: var(--cp-touch-target);
+    padding: var(--cp-space-3) var(--cp-space-4) 0;
+    box-sizing: border-box;
+}
+
+.title {
+    margin: 0;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-4);
+    padding: var(--cp-space-3) var(--cp-space-4) var(--cp-space-4);
+}
+
+.identity {
+    display: flex;
+    align-items: center;
+    gap: var(--cp-space-3);
+    min-width: 0;
+}
+
+.identityText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.name {
+    overflow: hidden;
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.meta {
+    overflow: hidden;
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.photoButton {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cp-radius-pill);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.photoButton:focus-visible {
+    outline: var(--cp-focus-ring-width) solid var(--cp-focus-ring);
+    outline-offset: var(--cp-focus-ring-offset);
+}
+
+.photoButton:disabled {
+    opacity: var(--cp-opacity-disabled);
+    cursor: default;
+}
+
+.photoBadge {
+    position: absolute;
+    right: calc(-1 * var(--cp-space-1));
+    bottom: calc(-1 * var(--cp-space-1));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-icon-lg);
+    height: var(--cp-icon-lg);
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-surface-card);
+    color: var(--cp-text-primary);
+    box-shadow:
+        0 0 0 1px var(--cp-border-default),
+        var(--cp-elevation-1);
+}
+
+.gender {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-1);
+}
+
+.genderRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-2) var(--cp-space-3);
+}
+
+/* Doubled class (0,2,0) beats the Radix root rules (0,1,0), as on the phone card. */
+.genderControl.genderControl {
+    flex: 0 1 200px;
+}
+
+.label {
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+}
+
+.hint {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+}
+
+.line {
+    display: block;
+}
+
+.hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--cp-space-2);
+    padding: var(--cp-space-3) var(--cp-space-4) var(--cp-space-2);
+    text-align: center;
+}
+
+.heroTitle {
+    margin: 0;
+    font: var(--cp-type-title-3);
+    color: var(--cp-text-primary);
+}
+
+.heroText {
+    margin: 0;
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+}
+
+.facts {
+    margin: 0;
+}
+
+.fact {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--cp-space-3);
+    padding: var(--cp-space-3) var(--cp-space-4);
+    font: var(--cp-type-body);
+}
+
+.fact + .fact {
+    border-top: 1px solid var(--cp-border-default);
+}
+
+.fact dt {
+    color: var(--cp-text-primary);
+}
+
+.fact dd {
+    margin: 0;
+    color: var(--cp-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.signOut {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-2);
+}
+
+.signOutHint {
+    font: var(--cp-type-caption);
+    color: var(--cp-text-secondary);
+    text-align: center;
+}

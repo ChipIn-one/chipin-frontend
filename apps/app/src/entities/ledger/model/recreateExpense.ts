@@ -4,6 +4,7 @@
 // reload; an op queued before the snapshot existed falls back to the cached entry.
 import { z } from 'zod';
 
+import { uuidV5 } from 'shared/lib/uuidV5';
 import {
     compare,
     currencyCode,
@@ -29,6 +30,18 @@ import type {
 } from './types';
 
 const AUTO: ExpenseDraftSharingMode = { type: 'AUTO' };
+
+// #1274 S4 (R3 S-2): the fixed namespace of the "Add as new" entry ids. Never change it: an id
+// derived before and after a change would differ, and a repeated create would add a duplicate.
+const RECREATED_ENTRY_NAMESPACE = 'fc774e99-d7e2-4252-9d45-23eb33e355e3';
+
+/**
+ * #1274 S4 (R3 S-2): the client entry id (EXP-008) of the expense "Add as new" creates for the
+ * failed edit `opId`: UUIDv5 of the op id, the same in every tab, form and reload. A repeated
+ * create of the same failed edit (another tab whose claim expired, a retried save) is then the
+ * same create: the server answers 200 with the stored entry, or 410 when it was deleted since.
+ */
+export const recreatedEntryId = (opId: string): string => uuidV5(opId, RECREATED_ENTRY_NAMESPACE);
 
 /** The expense a queued edit is based on, with each participant's stored share when known. */
 export interface ExpenseSnapshot {
@@ -80,6 +93,36 @@ const shareWeight = (mode: ExpenseDraftSharingMode, userId: string): string => {
 
 const isSameParticipants = (left: readonly string[], right: readonly string[]): boolean =>
     left.length === right.length && right.every(id => left.includes(id));
+
+/** What a create with a client entry id sent, as compared with its answer (#1274 R4 SF-1). */
+export interface SentCreate {
+    readonly groupId: string | null;
+    readonly amount: Money;
+    readonly payerId: string;
+    readonly participantIds: readonly string[];
+}
+
+/**
+ * #1274 R4 SF-1: whether the answer to a create with a client entry id is another expense than the
+ * one sent: a 200 replay (EXP-008) of an earlier create of the same id stored with other values
+ * (an "Add as new" saved before with another amount). Compared: the group, the amount and its
+ * currency, the payer and the participants (as a set). The split is not in the answer's model and
+ * is not compared. An answer without a readable expense is not judged (false).
+ */
+export const isDifferentReplay = (entry: LedgerEntry | null, sent: SentCreate): boolean => {
+    const expense = entry?.expense;
+
+    if (!entry || !expense) {
+        return false;
+    }
+    return (
+        entry.groupId !== sent.groupId ||
+        expense.amount.currency !== sent.amount.currency ||
+        expense.amount.minor !== sent.amount.minor ||
+        expense.payerId !== sent.payerId ||
+        !isSameParticipants(expense.participantIds, sent.participantIds)
+    );
+};
 
 /**
  * The shares the server stored for the split the form opened with: EXACT as written, the others

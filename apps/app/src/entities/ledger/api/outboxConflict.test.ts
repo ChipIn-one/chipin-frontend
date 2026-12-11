@@ -507,6 +507,7 @@ describe('03-16b Conflict on a retried failed op', () => {
             reason: 'validation',
             isRetrying: false,
             canRetry: true,
+            recreatingUntil: null,
         };
 
         await Promise.all([retryOutboxItem(item), retryOutboxItem(item)]);

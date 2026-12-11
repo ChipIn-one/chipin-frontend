@@ -150,28 +150,72 @@ test('GRP-064 the pane: the balance card and the per-person balances, matching t
     const pane = paneOf();
     const card = within(pane).getByRole('region', { name: 'Your balance in Lisbon trip' });
 
-    // The card: net +45 with the split (owed 55, owe 10).
+    // #1235 G6: labelled "Your balance", the net +45 without the owed/owing split (55 and 10).
+    expect(card.textContent).toContain('Your balance');
+    expect(card.textContent).not.toContain('In Lisbon trip');
     expect(card.textContent).toContain('45');
-    expect(card.textContent).toContain('55');
-    expect(card.textContent).toContain('10');
+    expect(card.querySelector('[data-split]')).toBeNull();
+    expect(card.textContent).not.toContain('55');
 
     const balances = within(pane).getByRole('region', { name: 'Balances' });
     const paneRows = rowsOf(balances);
+    const tabRows = rowsOf(screen.getByTestId('balances-tab'));
 
+    // One source: the pane lists the same people with the same numbers as the Balances tab.
     expect(paneRows).toHaveLength(3);
-    expect(paneRows[0]).toContain('Sam');
-    expect(paneRows[0]).toContain('30');
-    expect(paneRows[1]).toContain('Jordan');
-    expect(paneRows[1]).toContain('25');
-    expect(paneRows[2]).toContain('Riley');
-    expect(paneRows[2]).toContain('10');
-    // One source: the pane lists exactly what the Balances tab lists.
-    expect(paneRows).toEqual(rowsOf(screen.getByTestId('balances-tab')));
+    expect(tabRows).toHaveLength(3);
+    for (const [index, [name, amount]] of [
+        ['Sam', '30'],
+        ['Jordan', '25'],
+        ['Riley', '10'],
+    ].entries()) {
+        expect(paneRows[index]).toContain(name);
+        expect(paneRows[index]).toContain(amount);
+        expect(tabRows[index]).toContain(name);
+        expect(tabRows[index]).toContain(amount);
+    }
     // #1076 is undecided: the pane rows have no per-row Settle up; the tab keeps it.
     expect(within(balances).queryAllByRole('button')).toHaveLength(0);
     expect(
         within(screen.getByTestId('balances-tab')).getAllByRole('button', { name: 'Settle up' }),
     ).toHaveLength(3);
+});
+
+test('GRP-064 a pane Balances row shows the balance as its trailing amount, with no Owner badge', () => {
+    // #1235 G7: the owner (Sam here) has no badge in the Balances card; Members keeps it.
+    const ownedBySam = {
+        ...group,
+        creator: groupUser('sam', 'Sam'),
+        members: [
+            ...group.members,
+            { user: groupUser('kim', 'Kim'), balancesByCurrency: groupBalances({}) },
+            {
+                user: groupUser('lee', 'Lee'),
+                balancesByCurrency: groupBalances({ USD: 5, EUR: -3 }),
+            },
+        ],
+    };
+
+    renderPane({ group: ownedBySam, isLoading: false });
+
+    const balances = within(paneOf()).getByRole('region', { name: 'Balances' });
+    const [sam, , riley, kim, lee] = rowElementsOf(balances);
+
+    expect(balances.textContent).not.toContain('Owner');
+    // One debt: the amount over its words on screen, one phrase in the text (the e2e
+    // `expectBalance` reads "You owe 10 USD"), as the row's trailing.
+    expect(sam?.querySelector('[data-tone="owed"]')?.textContent).toBe('You are owed 30 USD');
+    expect(riley?.querySelector('[data-tone="owing"]')?.textContent).toBe('You owe 10 USD');
+    expect(
+        within(balances).getAllByText(/^You owe\b/, { selector: '[data-tone]' })[0]?.textContent,
+    ).toBe('You owe 10 USD');
+    // Settled up, or debts in more than one currency: the exact balance lines, trailing.
+    expect(kim?.textContent).toContain('Settled up');
+    expect(lee?.textContent).toContain('You are owed 5 USD');
+    expect(lee?.textContent).toContain('You owe 3 EUR');
+    expect(within(paneOf()).getByRole('region', { name: 'Members' }).textContent).toContain(
+        'Owner',
+    );
 });
 
 test('GRP-064 the pane lists every member, the owner and you marked, and Add people opens the sheet', () => {

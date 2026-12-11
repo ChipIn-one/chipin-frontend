@@ -20,3 +20,13 @@ test('one image named after the project; mark, two-colour wordmark and tagline i
     expect(container.querySelector(`.${styles.tagline}`)?.textContent).toBe('win-win');
     expect(container.querySelector(`.${styles.words}`)?.getAttribute('aria-hidden')).toBe('true');
 });
+
+test('DSH-033 the mark alone keeps the one image named after the project, without the words', () => {
+    const { container } = render(<BrandLockup isMarkOnly />);
+
+    const mark = screen.getByRole('img', { name: PROJECT_NAME });
+
+    expect(mark.className).toContain(styles.markOnly);
+    expect(mark.querySelector('svg')).not.toBeNull();
+    expect(container.querySelector(`.${styles.words}`)).toBeNull();
+});

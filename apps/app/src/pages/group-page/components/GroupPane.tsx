@@ -117,9 +117,10 @@ interface Props {
 }
 
 /**
- * GRP-064, the group page's supporting pane from `lg` (#1235): the viewer's balance in the group,
- * the per-person Balances (the same component and data as the Balances tab below `lg`, without
- * the per-row Settle up), Members with Add people (friends already in ChipIn) and a More on each
+ * GRP-064, the group page's supporting pane from `lg` (#1235): the viewer's balance in the group
+ * ("Your balance", the hero without the owed/owing split), the per-person Balances (the same
+ * component and data as the Balances tab below `lg`, the balance as the row's trailing, with no
+ * Owner badge and no per-row Settle up), Members with Add people (friends already in ChipIn) and a More on each
  * other member's row (GroupMemberMenu), and the Invite card (a link or QR for people not in
  * ChipIn yet). While the group loads: the balance placeholder and
  * placeholder rows. The page wraps it in the pane landmark (SupportingPaneLayout).
@@ -144,7 +145,7 @@ const GroupPane = ({ group, isLoading, onAddPeople, canAddExpense = false }: Pro
     return (
         <>
             {group ? (
-                <GroupSummary group={group} isLoading={isLoading} />
+                <GroupSummary group={group} isLoading={isLoading} variant="pane" />
             ) : (
                 <BalanceSummaryCard isLoading />
             )}
@@ -156,11 +157,7 @@ const GroupPane = ({ group, isLoading, onAddPeople, canAddExpense = false }: Pro
                         ))}
                     </List>
                 ) : (
-                    <GroupBalancesTab
-                        group={group}
-                        hasRowActions={false}
-                        listClassName={styles.list}
-                    />
+                    <GroupBalancesTab group={group} variant="pane" listClassName={styles.list} />
                 )}
             </PaneCard>
             {group ? (

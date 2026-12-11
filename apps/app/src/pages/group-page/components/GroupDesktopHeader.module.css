@@ -178,6 +178,11 @@
     margin: var(--cp-space-4) 0 var(--cp-space-5);
 }
 
+/* GRP-064 from `lg` (#1235): 24 from the cover card to the row, and 24 from the row to the tabs. */
+.row[data-desktop] {
+    margin-top: var(--cp-space-5);
+}
+
 /* constants/breakpoints `belowSm`: the phone header takes over. */
 @media (max-width: 767px) {
     .stickyBar,

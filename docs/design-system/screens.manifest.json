@@ -386,7 +386,7 @@
                 "fixture": "signIn(A)",
                 "steps": ["openGroupTab(page, groupId, 'Settings')"]
             },
-            "notes": "As the owner: the Add people row (its sheet has Invite with a link), members with Kick, Delete group"
+            "notes": "As the owner: the Add people row (its sheet has Invite with a link), members with Kick, Delete group; from lg (1440) the GRP-066 form: a Group card (name, description, Type, cover photo, Simplify debts) and a Danger zone card (Leave group, Delete group)"
         },
         {
             "id": "group.solo",

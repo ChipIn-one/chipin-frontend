@@ -25,7 +25,7 @@ const translations: Record<string, string> = {
     'group:page.membersTab.you': 'You',
     'group:addPeople.row': 'Add people',
     'group:page.settings.kickMemberLabel': 'Kick {{name}}',
-    'group:page.settings.membersSection': 'MEMBERS',
+    'group:page.settings.membersCount': '{{count}} members',
     'group:page.settings.settingsSection': 'SETTINGS',
     'group:page.settings.simplifyDebtsOwnerOnly': 'Only the group owner can change this setting.',
     'group:page.settings.simplifyDebtsSubtitle': 'Minimize the number of transactions',
@@ -40,8 +40,10 @@ const translations: Record<string, string> = {
 
 vi.mock('react-i18next', () => ({
     useTranslation: () => ({
-        t: (key: string, options?: { name?: string }) =>
-            (translations[key] ?? key).replace('{{name}}', options?.name ?? ''),
+        t: (key: string, options?: { name?: string; count?: number }) =>
+            (translations[key] ?? key)
+                .replace('{{name}}', options?.name ?? '')
+                .replace('{{count}}', String(options?.count ?? '')),
     }),
 }));
 
@@ -88,12 +90,6 @@ vi.mock('components/modals/kick-group-member-alert-dialog', () => ({
             </AlertDialog.Content>
         </AlertDialog.Root>
     ),
-}));
-
-// GRP-064: the Edit group row opens the existing Edit group dialog (its own tests cover it).
-vi.mock('components/modals/create-update-group-modal', () => ({
-    CreateUpdateGroupModal: ({ isOpened }: { isOpened?: boolean }) =>
-        isOpened ? <div role="dialog" aria-label="edit-group-dialog" /> : null,
 }));
 
 vi.mock('components/modals/leave-group-alert-dialog', () => ({
@@ -391,28 +387,18 @@ test('GRP-044 a member who is not the owner sees no kick buttons', () => {
     expect(screen.queryByRole('button', { name: /^Kick / })).toBeNull();
 });
 
-test('GRP-064 from lg an Edit group row comes first and opens the Edit group dialog', async () => {
-    const user = userEvent.setup();
-
+test('GRP-063 the member list is headed by the count; "You" under the signed-in user, never an email', () => {
     signInAsOwner();
-    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} hasEditGroup />, {
-        wrapper: Theme,
-    });
+    render(<GroupSettingsTab group={toTestGroup(groupWithBob)} />, { wrapper: Theme });
 
-    const edit = screen.getByRole('button', { name: 'Edit group' });
-
-    expect(edit.getAttribute('aria-haspopup')).toBe('dialog');
-    // The rest of the Settings tab stays: Add people, the members, Leave and Delete.
-    expect(screen.getByRole('button', { name: 'Add people' })).toBeTruthy();
-    expect(kickBob()).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Leave group' })).toBeTruthy();
-
-    await user.click(edit);
-
-    expect(screen.getByRole('dialog', { name: 'edit-group-dialog' })).toBeTruthy();
+    expect(screen.getByText('2 members')).toBeTruthy();
+    expect(screen.queryByText('MEMBERS')).toBeNull();
+    expect(screen.getByText('You')).toBeTruthy();
+    expect(screen.queryByText('alice@example.com')).toBeNull();
+    expect(screen.queryByText('bob@example.com')).toBeNull();
 });
 
-test('GRP-064 below lg there is no Edit group row', () => {
+test('GRP-066 the list Settings (below lg, and the Group settings sheet) has no Edit group row', () => {
     signInAsOwner();
     render(<GroupSettingsTab group={toTestGroup(groupWithBob)} />, { wrapper: Theme });
 

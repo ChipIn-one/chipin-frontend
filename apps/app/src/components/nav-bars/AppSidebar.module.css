@@ -1,0 +1,8 @@
+/*
+ * #419 (KB DSH-033): the navigation column animates its width between 280 and the 68 rail; the
+ * page reflows with it. Reduced motion: the duration token is 0 (packages/tokens), so it switches
+ * at once. The first render already has the stored width, so a load never animates.
+ */
+.root {
+    transition: width var(--cp-duration-base) var(--cp-easing-standard);
+}

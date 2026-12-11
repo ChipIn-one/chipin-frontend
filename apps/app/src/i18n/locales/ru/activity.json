@@ -6,6 +6,21 @@
     "filtersLabel": "Фильтры активности",
     "emptyTitle": "Активности пока нет",
     "emptyDescription": "Здесь появятся последние траты и расчёты.",
+    "emptyNext": {
+        "group": {
+            "title": "Расходов пока нет",
+            "description": "Добавьте первый: кто платил и кто делит. ChipIn посчитает баланс."
+        },
+        "waiting": {
+            "title": "Ждём участников",
+            "description": "В группе «{{group}}» пока только вы. Пригласите кого-нибудь, чтобы делить расходы.",
+            "descriptionMany": "В ваших группах пока только вы. Пригласите кого-нибудь, чтобы делить расходы."
+        },
+        "friend": {
+            "title": "Расходов пока нет",
+            "description": "Добавьте, что вы потратили с другом. ChipIn покажет, кто кому должен."
+        }
+    },
     "endOfFeed": "На этом пока всё",
     "subeventsTitle": "Детали активности",
     "subeventsSubtitle": "Обновления, связанные с этой активностью",
@@ -82,8 +97,11 @@
         "memberLeftMiddleText": "покинул(а) группу",
         "groupDeactivatedDescription": "Группа {{group}} больше не активна",
         "ownershipTransferredDescription": "{{actor}} передал(а) права владельца группы {{group}}",
-        "membersAddedDescription": "{{actor}} добавил(а) {{members}} в группу {{group}}",
-        "membersAddedUnnamedDescription": "{{actor}} добавил(а) новых участников в группу {{group}}",
+        "membersAddedDescription": "{{actor}} добавил(а): {{members}}",
+        "membersAddedUnnamedDescription": "{{actor}} добавил(а) новых участников",
+        "membersAddedByYouDescription": "Вы добавили: {{members}}",
+        "membersAddedByYouUnnamedDescription": "Вы добавили новых участников",
+        "namesAnd": "{{rest}} и {{last}}",
         "recurringExpenseTitle": "Регулярный расход",
         "recurringExpenseCreatedDescription": "{{actor}} создал(а) регулярный расход",
         "recurringExpenseUpdatedDescription": "{{actor}} изменил(а) регулярный расход",
@@ -106,8 +124,37 @@
             "coverAdded": "Добавлена",
             "coverChanged": "Изменена",
             "coverRemoved": "Удалена",
+            "newCover": "Новая обложка",
             "on": "Вкл.",
             "off": "Выкл."
         }
+    },
+    "pane": {
+        "label": "Подробности действия",
+        "details": "Подробности",
+        "empty": "Выберите действие, чтобы увидеть подробности.",
+        "openExpense": "Открыть расход",
+        "openSettlement": "Открыть погашение",
+        "edit": "Изменить",
+        "expenseTitle": "Расход",
+        "settlementTitle": "{{from}} заплатил(а) {{to}}",
+        "youLent": "вы одолжили",
+        "youBorrowed": "вы заняли",
+        "split_one": "{{mode}} · {{count}} человек",
+        "split_few": "{{mode}} · {{count}} человека",
+        "split_many": "{{mode}} · {{count}} человек",
+        "split_other": "{{mode}} · {{count}} человека",
+        "you": "{{name}} (вы)",
+        "paid": "заплатил(а)",
+        "moreDetails": "Подробнее",
+        "addedBy": "Добавил(а)",
+        "lastEdit": "Последнее изменение",
+        "change": "Изменение",
+        "amountChange": "Сумма <from/> → <to/>",
+        "byAt": "{{name}} · {{time}}",
+        "settlementTitleYou": "Вы заплатили {{to}}",
+        "youPaid": "вы заплатили",
+        "youPaidMeta": "Вы заплатили",
+        "announcement": "{{title}}, <amount/>"
     }
 }

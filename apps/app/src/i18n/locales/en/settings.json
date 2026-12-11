@@ -24,8 +24,11 @@
         "done": "Done"
     },
     "avatarModal": {
+        "sheetTitle": "Profile photo",
+        "takePhoto": "Take photo",
+        "chooseFromLibrary": "Choose from library",
         "title": "Update profile photo",
-        "description": "Choose and preview a new profile photo before uploading it.",
+        "description": "Preview your new photo before uploading it.",
         "previewLabel": "Profile photo preview",
         "pickerLabel": "Choose profile photo",
         "pickerTitle": "Choose a photo or drop it here",
@@ -121,5 +124,38 @@
         "deleteAccountButton": "Delete account",
         "signOutTitle": "Sign out on this device",
         "signOutDescription": "End this session only. Other devices will stay signed in."
+    },
+    "desktop": {
+        "autosave": "Changes save automatically",
+        "paneLabel": "Profile, Premium and sign out",
+        "languageHint": "App language",
+        "timeFormatHint": "How times are shown",
+        "timeFormatOptions": {
+            "12h": "12-hour",
+            "24h": "24-hour"
+        },
+        "currencyHint": "For new expenses",
+        "categoryHint": "For new expenses",
+        "categorySkippedHint": "Other while Skip category is on",
+        "skipCategoryHint": {
+            "line1": "New expenses are saved as Other without asking.",
+            "line2": "You can still set a category when editing."
+        },
+        "simplifyDebtsHint": {
+            "line1": "Fewer payments: if Ann owes Bob 10 and Bob owes Cat 10,",
+            "line2": "Ann pays Cat 10 directly. Everyone’s totals stay the same.",
+            "line3": "Default for new groups; the group owner can change it."
+        },
+        "genderHint": {
+            "line1": "Only for grammar: in some languages words",
+            "line2": "change with gender, e.g. “you added”."
+        },
+        "updateAvailable": "Update available",
+        "updateButton": "Update",
+        "privacyTitle": "Privacy policy",
+        "privacyHint": "How ChipIn handles your data",
+        "privacyButton": "Open privacy policy",
+        "signOut": "Sign out",
+        "signOutOtherDevicesHint": "Ends all other sessions. You stay signed in here."
     }
 }

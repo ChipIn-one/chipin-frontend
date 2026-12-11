@@ -836,7 +836,7 @@ the base version, a delete writes nothing (the overlay shows it). The 2xx entry 
 still writes its type and version; a delete's entry, and an answer without a readable version, leave the cache. `LedgerWriteContext.entryId` makes every settle (online and outbox) invalidate
 `ledger.entry(id)`; with the flag off nothing caches it, so the invalidation matches nothing. (2) Resolves 03-15a (5):
 the expense modal store makes `clientEntryId` when the create form opens (`null` in edit mode and without
-`crypto.randomUUID`); the online create ignores it. `appendOutboxOp` does not append a create of an entry that already
+`crypto.randomUUID`); the online create ignores it, except "Add as new" (#1274 S4): its id is UUIDv5 of the failed op id (`recreatedEntryId`, also on the queued path), sent while `ledger.clientEntryId` is present; a 200 replay is a success (one whose stored expense differs from the form is told, and its group read again), a 410 `LEDGER.ENTRY_DELETED` to a request with the `id` means added earlier and deleted since. `appendOutboxOp` does not append a create of an entry that already
 has the same create queued, sent or failed (compared with sorted keys), so a repeated submit of the same opening queues one op; a
 repeated create with another draft is refused (`OutboxCreateSentError`, nothing appended) whatever the claim: a create
 in backoff may already be on the server, so it is never replaced. (3) Resolves 03-15b (13)

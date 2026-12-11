@@ -30,7 +30,9 @@
     "inviteLinkCopied": "Group invite link copied",
     "inviteLinkCopyError": "Couldn't copy the link.",
     "membersAdded": "Added {{names}}",
-    "addMembersNetworkError": "Couldn't add people. Check the connection."
+    "addMembersNetworkError": "Couldn't add people. Check the connection.",
+    "createNetworkError": "Couldn't create the group. Check the connection.",
+    "createdAlready": "Your group was created"
   },
   "friend": {
     "removed": "\"{{name}}\" was removed from your friends.",
@@ -77,6 +79,10 @@
     "openMyChanges": "Open my changes",
     "conflictNotDeleted": "This expense was changed by another member, so it was not deleted",
     "conflictDraftDeleted": "The expense was deleted",
-    "recreatedNotDiscarded": "Saved as a new expense. Discard the old change in Not synced yet"
+    "recreatedNotDiscarded": "Saved as a new expense. Discard the old change in Not synced yet",
+    "recreateTaken": "Already being added in another tab",
+    "recreateGone": "Already added or discarded in another tab",
+    "recreateAlreadyAdded": "Added earlier and deleted since",
+    "recreateReplayDiffers": "Already added earlier, check the expense"
   }
 }

@@ -1,0 +1,20 @@
+/* #1235 desktop Settings: "Changes save automatically" in the title row, as GroupSettingsForm. */
+.status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+    font: var(--cp-type-caption);
+    color: var(--cp-text-muted);
+}
+
+.statusIcon {
+    flex: none;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
+}
+
+.desktopContent {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-5);
+}

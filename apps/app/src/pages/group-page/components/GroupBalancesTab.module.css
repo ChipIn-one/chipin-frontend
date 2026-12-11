@@ -1,0 +1,28 @@
+/*
+ * #1235 pane Balances row trailing (the RowAmount look, basics/list/RowParts.module.css): the
+ * amount on top, its words under it. The words come first in the DOM, as a bare text run, so the
+ * row reads as one phrase ("You owe 15 USD") to assistive technology and to text queries;
+ * `column-reverse` puts the amount on top on screen.
+ */
+.debt {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    font: var(--cp-type-caption);
+    text-align: end;
+}
+
+.amount {
+    font: var(--cp-type-body);
+    font-weight: var(--cp-font-weight-medium);
+    font-variant-numeric: var(--cp-font-numeric-tabular);
+    white-space: nowrap;
+}
+
+.owed {
+    color: var(--cp-debt-owed);
+}
+
+.owe {
+    color: var(--cp-debt-owing);
+}

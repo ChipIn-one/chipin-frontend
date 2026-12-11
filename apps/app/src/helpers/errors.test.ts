@@ -20,6 +20,7 @@ import { ApiError, ApiResponseFormatError } from 'shared/lib/apiError';
 import {
     getApiErrorPayload,
     getApiErrorStatus,
+    isNoResponseError,
     isUnauthorizedApiError,
     normalizeApiError,
     resolveApiErrorMessage,
@@ -132,6 +133,21 @@ describe('an ApiError from api()', () => {
         expect(error.message).toContain('not valid JSON');
         expect(normalizeApiError(error)).toEqual({ message: 'toasts:common.requestFailed' });
         expect(getApiErrorStatus(error)).toBeUndefined();
+    });
+});
+
+describe('isNoResponseError: only a request with no HTTP answer offers Retry', () => {
+    test('an Axios error without a response (network, timeout) is no response', () => {
+        expect(isNoResponseError({ isAxiosError: true, message: 'Network Error' })).toBe(true);
+        expect(isNoResponseError(new Error('Network unavailable'))).toBe(true);
+    });
+
+    test('any answer is a response: a codeless 5xx, an unreadable 502, an Axios response', () => {
+        expect(
+            isNoResponseError(new ApiError({ status: 500, payload: undefined, cause: undefined })),
+        ).toBe(false);
+        expect(isNoResponseError(new ApiResponseFormatError(502))).toBe(false);
+        expect(isNoResponseError({ isAxiosError: true, response: { status: 503 } })).toBe(false);
     });
 });
 

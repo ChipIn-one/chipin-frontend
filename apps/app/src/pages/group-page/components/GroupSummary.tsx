@@ -15,8 +15,12 @@ import { OutboxBalanceCaption } from 'components/outbox-balance-caption';
 interface Props {
     group: Group;
     isLoading: boolean;
-    /** `header`: the phone row under the group title; the side column takes the full card. */
-    variant?: 'card' | 'header';
+    /**
+     * `header`: the phone row under the group title; `card`: the full card of the side column
+     * (`sm` to `lg`); `pane` (#1235, the supporting pane from `lg`): the card labelled "Your
+     * balance" with the hero only, no owed/owing split.
+     */
+    variant?: 'card' | 'header' | 'pane';
 }
 
 /** The viewer's balance in the group (#1012 BalanceHeader): the converted net, its split
@@ -36,15 +40,17 @@ const GroupSummary = ({ group, isLoading, variant = 'card' }: Props) => {
     const hasDebts = owedEntries.length > 0 || oweEntries.length > 0;
     // DSH-012, as on the dashboard: debts that net to zero (or cannot be converted) show no hero.
     const hasHero = !hasDebts || !isZero(netTotalInBase);
-    const hasSplit = !isZero(owedTotalInBase) || !isZero(owingTotalInBase);
     const isHeader = variant === 'header';
+    const isPane = variant === 'pane';
+    // The pane card (#1235) has no split: the hero says the net, the Balances card the people.
+    const hasSplit = !isPane && (!isZero(owedTotalInBase) || !isZero(owingTotalInBase));
     // More than one currency: the hero may leave one out (no rate), so its lines stay visible.
     const isMultiCurrency =
         new Set([...owedEntries, ...oweEntries].map(entry => entry.currency)).size > 1;
-    // The per-currency balances; the phone header shows them in place of the hero, or under it
-    // when the debts are in more than one currency.
+    // The per-currency balances; the phone header and the pane show them in place of the hero, or
+    // under it when the debts are in more than one currency.
     const details =
-        hasDebts && (!isHeader || !hasHero || isMultiCurrency) ? (
+        hasDebts && ((!isHeader && !isPane) || !hasHero || isMultiCurrency) ? (
             <BalanceText owed={owedEntries} owe={oweEntries} />
         ) : undefined;
 
@@ -52,10 +58,14 @@ const GroupSummary = ({ group, isLoading, variant = 'card' }: Props) => {
     return (
         <>
             <BalanceSummaryCard
-                layout={variant}
+                layout={isHeader ? 'header' : 'card'}
                 isLoading={isLoading}
                 aria-label={t('page.balanceRegion', { name: group.name })}
-                label={t('page.balanceLabel', { name: group.name })}
+                label={
+                    isPane
+                        ? t('page.pane.balanceLabel')
+                        : t('page.balanceLabel', { name: group.name })
+                }
                 balance={
                     hasHero ? { amount: netTotalInBase, currency: defaultCurrency } : undefined
                 }

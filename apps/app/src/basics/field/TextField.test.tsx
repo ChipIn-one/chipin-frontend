@@ -198,3 +198,29 @@ test('#1009 an empty polite error region sits outside the hint row and takes no 
     // Direct child of the field: label, box, region; no hint row is rendered.
     expect(region?.parentElement?.childElementCount).toBe(3);
 });
+
+test('GRP-066 a side label: the label and hint beside the control; an error under it keeps the hint', () => {
+    render(
+        <TextField
+            id="side-name"
+            label="Name"
+            hint="Shown on the cover"
+            labelPlacement="side"
+            value=""
+            onChange={() => undefined}
+            error="Enter a group name"
+            isErrorVisible
+        />,
+    );
+
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    const hint = screen.getByText('Shown on the cover');
+    const error = screen.getByText('Enter a group name');
+
+    // The hint sits in the label column, not under the control; the error sits under the control.
+    expect(hint.parentElement?.contains(screen.getByText('Name'))).toBe(true);
+    expect(hint.parentElement?.contains(input)).toBe(false);
+    expect(boxOf(input).parentElement?.contains(error)).toBe(true);
+    expect(input.getAttribute('aria-describedby')).toBe('side-name-hint side-name-error');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+});

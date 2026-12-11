@@ -9,9 +9,14 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { ActivityEvent, SelfActivityEventsData } from 'entities/activity';
 import { activityKeys } from 'entities/activity';
+import { groupsKeys } from 'entities/groups';
+import { usersKeys } from 'entities/users';
 import { currencyCode, fromUnits } from 'shared/money';
 import { useAuthStore } from 'store/authStore';
 import { domainPreview, wirePreview } from 'test/activityFixtures';
+import { groupUser, testGroup } from 'test/groupFixtures';
+import { groupsListData } from 'test/groupsList';
+import { createKnownUser } from 'test/knownUsers';
 import { setupMswServer } from 'test/mswServer';
 import { createTestQueryClient, renderWithQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
@@ -102,6 +107,35 @@ beforeEach(() => {
     mountAsUserClient('user-1', client);
     useAuthStore.setState({ status: 'authenticated' });
 });
+
+/** The account state Home and Activity read (DSH-032): the groups list and the known users. */
+const seedAccount = ({
+    groupMembers = [],
+    friends = 0,
+}: {
+    groupMembers?: readonly number[];
+    friends?: number;
+}) => {
+    const owner = groupUser('user-1');
+
+    client.setQueryData(
+        groupsKeys.list(),
+        groupsListData(
+            groupMembers.map((count, index) =>
+                testGroup(`g-${String(index)}`, {
+                    creator: owner,
+                    members: [owner, groupUser('user-2')]
+                        .slice(0, count)
+                        .map(user => ({ user, balancesByCurrency: {} })),
+                }),
+            ),
+        ),
+    );
+    client.setQueryData(
+        usersKeys.known(),
+        Array.from({ length: friends }, (_, index) => createKnownUser(`friend-${String(index)}`)),
+    );
+};
 
 /** The feed as a restored cache or a finished load leaves it (fresh unless `updatedAt` is old). */
 const seedFeed = (
@@ -392,6 +426,7 @@ test('a next page paused offline resumes on reconnect and is appended once', asy
 });
 
 test('a loaded feed without events shows "no activity", not an error', async () => {
+    seedAccount({});
     serveFeed(() => HttpResponse.json({ items: [], nextCursor: null }));
 
     renderList();
@@ -539,6 +574,7 @@ test("after an account switch, a client that is not the user's own is never read
 });
 
 test('EXP-065: an empty unfiltered Activity offers Add Expense, not Show all', () => {
+    seedAccount({});
     seedFeed([]);
     renderList('all');
 
@@ -550,6 +586,7 @@ test('EXP-065: an empty unfiltered Activity offers Add Expense, not Show all', (
 });
 
 test('EXP-065: without the shell Add Expense action the empty Activity has no action', () => {
+    seedAccount({});
     addExpenseAction.isVisible = false;
     seedFeed([]);
     renderList('all');
@@ -558,6 +595,54 @@ test('EXP-065: without the shell Add Expense action the empty Activity has no ac
 
     expect(within(empty).getByText('activity:emptyTitle')).toBeTruthy();
     expect(empty.querySelector('[data-empty-state-action]')).toBeNull();
+});
+
+test.each([
+    ['a group with people', { groupMembers: [2] }, 'group', 'description'],
+    ['a friend', { friends: 1 }, 'friend', 'description'],
+    ['one waiting group', { groupMembers: [1] }, 'waiting', 'description'],
+    ['several waiting groups', { groupMembers: [1, 1] }, 'waiting', 'descriptionMany'],
+] as const)(
+    'DSH-032 EXP-065: the empty Activity page with %s uses the Home card texts',
+    (_, account, kind, line) => {
+        seedAccount(account);
+        seedFeed([]);
+        renderList('all');
+
+        const empty = screen.getByTestId('empty-state');
+
+        expect(within(empty).getByText(`activity:emptyNext.${kind}.title`)).toBeTruthy();
+        expect(within(empty).getByText(`activity:emptyNext.${kind}.${line}`)).toBeTruthy();
+        expect(within(empty).queryByText('activity:emptyTitle')).toBeNull();
+        expect(within(empty).getAllByRole('button')).toHaveLength(1);
+        expect(
+            within(empty).getByRole('button', {
+                name:
+                    kind === 'waiting'
+                        ? 'common:buttons.invitePeople'
+                        : 'common:buttons.addExpense',
+            }),
+        ).toBeTruthy();
+    },
+);
+
+test('DSH-032: an empty Activity page keeps the skeleton while the groups and friends load', () => {
+    seedFeed([]);
+    renderList('all');
+
+    expect(screen.getByTestId('activity-skeleton')).toBeTruthy();
+    expect(screen.queryByTestId('empty-state')).toBeNull();
+});
+
+test('DSH-032 EXP-065: with no group and no known user the Activity page keeps No activity yet', () => {
+    seedAccount({});
+    seedFeed([]);
+    renderList('all');
+
+    const empty = screen.getByTestId('empty-state');
+
+    expect(within(empty).getByText('activity:emptyTitle')).toBeTruthy();
+    expect(within(empty).queryByText(/activity:emptyNext/)).toBeNull();
 });
 
 test.each(['expenses', 'settlements'] as const)(

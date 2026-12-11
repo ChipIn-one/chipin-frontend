@@ -1,22 +1,33 @@
 import { onlineManager, type QueryClient } from '@tanstack/react-query';
-import { clear } from 'idb-keyval';
+import { clear, set } from 'idb-keyval';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { currencyCode, fromUnits } from 'shared/money';
+import { outboxStateKey } from 'shared/offline/constants';
+import { outboxChannelName } from 'shared/offline/outboxChannel';
 import { ledgerEntryKey } from 'shared/offline/outboxRegistry';
 import {
     appendOutboxOp,
+    claimRecreate,
     failedOutboxOps,
     pendingOutboxOps,
     resetOutbox,
 } from 'shared/offline/outboxStore';
+import { persistCodec } from 'shared/offline/persistCodec';
 import { setupMswServer } from 'test/mswServer';
+import { storeFailedOps } from 'test/outbox';
 import { getDefaultTestQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
 
+import { toCreateLedgerEntryWire } from '../model/toExpenseWire';
 import type { ExpenseDraft } from '../model/types';
 
+import {
+    clearUndeliveredConflictNotices,
+    type LedgerConflictNotice,
+    onLedgerConflictNotice,
+} from './conflictDrafts';
 import type { LedgerWriteEffects } from './mutations';
 import { ledgerOnlineMutationKeys } from './mutations';
 import {
@@ -174,6 +185,207 @@ describe('C1-10 two create paths', () => {
         );
         // The removal is its own IndexedDB write after the 2xx.
         await vi.waitFor(() => expect(pendingOutboxOps()).toEqual([]));
+    });
+});
+
+describe('NET-009 (#1274 R4 SF-1) a queued create answered with a 200 replay', () => {
+    // The stored entry the server answers for the create's id (EXP-008: the stored one, whatever
+    // the body says now).
+    const serveStored = (groupId: string, amount: number): void => {
+        server.use(
+            http.post('*/ledger/entries', ({ request }) =>
+                request.json().then(body =>
+                    HttpResponse.json({
+                        id: (body as { id: string }).id,
+                        type: 'EXPENSE',
+                        version: '1',
+                        groupId,
+                        expense: {
+                            amount,
+                            currency: 'USD',
+                            date: 1_717_200_000,
+                            payer: { id: 'user-1' },
+                            participants: [{ id: 'user-2' }, { id: 'user-1' }],
+                        },
+                    }),
+                ),
+            ),
+        );
+    };
+
+    // A failed edit of entry-d whose expense was deleted by someone else: "Add as new" of it.
+    const storeDeletedEdit = (): Promise<void> =>
+        storeFailedOps('user-1', [
+            {
+                op: {
+                    opId: 'op-d',
+                    seq: 1,
+                    owner: 'user-1',
+                    entryKind: 'expense',
+                    createdAt: 1,
+                    schema: 1,
+                    kind: 'updateExpense',
+                    entryId: 'entry-d',
+                    groupId: 'group-1',
+                    parentActivityId: null,
+                    baseVersion: '1',
+                    patch: { description: 'Dinner' },
+                },
+                reason: 'deletedRemotely',
+                failedAt: 1,
+            },
+        ]);
+
+    // Queues the create (an "Add as new" one when `isRecreate`) and waits for its answer.
+    const sendCreate = async ({ isRecreate = true } = {}): Promise<LedgerConflictNotice[]> => {
+        const notices: LedgerConflictNotice[] = [];
+
+        stopNotices = onLedgerConflictNotice(notice => {
+            notices.push(notice);
+        });
+        await storeDeletedEdit();
+        await startOutbox();
+        withCapabilities(client);
+        const claimed = isRecreate ? await claimRecreate('op-d', 'claim-1') : null;
+        const recreates = claimed?.status === 'claimed' ? claimed.claim : undefined;
+
+        expect(recreates === undefined).toBe(!isRecreate);
+        await createExpenseViaOutbox(client, { expense, ...(recreates && { recreates }) })?.();
+        await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalled());
+        return notices;
+    };
+
+    let stopNotices = (): void => undefined;
+
+    afterEach(() => {
+        stopNotices();
+        clearUndeliveredConflictNotices();
+    });
+
+    test('NET-009 (#1274 R4 SF-1): a replay that is the same expense is a normal success', async () => {
+        serveStored('group-1', 20);
+        const notices = await sendCreate();
+
+        expect(notices).toEqual([]);
+        expect(effects.onEntryWritten).toHaveBeenCalledWith(
+            expect.objectContaining({ groupId: 'group-1' }),
+            client,
+        );
+    });
+
+    test("NET-009 (#1274 R4 SF-1): a replay that differs is told; the op's group and the stored entry's group are read again", async () => {
+        serveStored('group-2', 100);
+        const notices = await sendCreate();
+
+        expect(notices).toEqual([expect.objectContaining({ kind: 'differentReplay' })]);
+        await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalledTimes(2));
+        expect(
+            vi.mocked(effects.onEntryWritten).mock.calls.map(([context]) => context.groupId),
+        ).toEqual(['group-1', 'group-2']);
+    });
+
+    test('NET-009 (#1274 R5): a plain queued create (not "Add as new") answered with another expense raises no notice', async () => {
+        serveStored('group-2', 100);
+        const notices = await sendCreate({ isRecreate: false });
+
+        expect(notices).toEqual([]);
+        expect(effects.onEntryWritten).toHaveBeenCalledTimes(1);
+        expect(effects.onEntryWritten).toHaveBeenCalledWith(
+            expect.objectContaining({ groupId: 'group-1' }),
+            client,
+        );
+    });
+
+    // A queued create of entry-q as the outbox key stores it, with these extra fields.
+    const queuedCreate = (fields: Record<string, unknown>) => ({
+        opId: 'op-q',
+        seq: 1,
+        owner: 'user-1',
+        entryKind: 'expense',
+        // Recent: an op older than 14 days fails as `stale` on restore.
+        createdAt: Date.now(),
+        schema: 1,
+        kind: 'createExpense',
+        entryId: 'entry-q',
+        groupId: 'group-1',
+        parentActivityId: null,
+        draft: toCreateLedgerEntryWire(expense).expense,
+        ...fields,
+    });
+
+    test.each([
+        ['false', false],
+        ['a string', 'yes'],
+    ])(
+        'NET-009 (#1274 R6 N1): a stored create whose `recreated` is %s still reads, and drains as a plain create',
+        async (_name, recreated) => {
+            serveStored('group-2', 100);
+            const notices: LedgerConflictNotice[] = [];
+
+            stopNotices = onLedgerConflictNotice(notice => {
+                notices.push(notice);
+            });
+            await set(
+                outboxStateKey('user-1'),
+                persistCodec.stringify({
+                    nextSeq: 2,
+                    ops: [queuedCreate({ recreated })],
+                    versions: {},
+                    cancelled: [],
+                    retryRequested: [],
+                    sending: null,
+                    conflictDrafts: {},
+                }),
+            );
+            withCapabilities(client);
+            await startOutbox();
+
+            await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalled());
+            await vi.waitFor(() => expect(pendingOutboxOps()).toEqual([]));
+            expect(failedOutboxOps()).toEqual([]);
+            expect(notices).toEqual([]);
+            expect(
+                vi.mocked(effects.onEntryWritten).mock.calls.map(([context]) => context.groupId),
+            ).toEqual(['group-1']);
+        },
+    );
+
+    test('NET-009 (#1274 R6 S1): another tab\'s "Add as new" answered with a different replay: both groups read again here, no notice', async () => {
+        const notices: LedgerConflictNotice[] = [];
+
+        stopNotices = onLedgerConflictNotice(notice => {
+            notices.push(notice);
+        });
+        await startOutbox();
+        withCapabilities(client);
+        // The drain tab announces the settled op on the user's channel.
+        const drainTab = new BroadcastChannel(outboxChannelName('user-1'));
+
+        drainTab.postMessage({
+            type: 'settled',
+            op: queuedCreate({ recreated: true }),
+            result: 'sent',
+            entry: {
+                id: 'entry-q',
+                type: 'EXPENSE',
+                version: '1',
+                groupId: 'group-2',
+                expense: {
+                    amount: { __wireDecimal: '100.0000' },
+                    currency: 'USD',
+                    date: 1_717_200_000,
+                    payer: { id: 'user-1' },
+                    participants: [{ id: 'user-2' }, { id: 'user-1' }],
+                },
+            },
+        });
+        drainTab.close();
+
+        await vi.waitFor(() => expect(effects.onEntryWritten).toHaveBeenCalledTimes(2));
+        expect(
+            vi.mocked(effects.onEntryWritten).mock.calls.map(([context]) => context.groupId),
+        ).toEqual(['group-1', 'group-2']);
+        expect(notices).toEqual([]);
     });
 });
 

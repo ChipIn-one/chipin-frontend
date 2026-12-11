@@ -3,6 +3,7 @@ import { Theme } from '@radix-ui/themes';
 import type { QueryClient } from '@tanstack/react-query';
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
@@ -17,7 +18,7 @@ import { groupsKeys, groupsListQueryOptions } from 'entities/groups';
 import { type KnownUser, knownUsersQueryOptions, usersKeys } from 'entities/users';
 import { useAuthStore } from 'store/authStore';
 import { domainPreview, wirePreview } from 'test/activityFixtures';
-import { groupBalances } from 'test/groupFixtures';
+import { groupBalances, groupUser, testGroup } from 'test/groupFixtures';
 import { groupsListData } from 'test/groupsList';
 import { createKnownUser } from 'test/knownUsers';
 import { setupMswServer } from 'test/mswServer';
@@ -137,6 +138,12 @@ vi.mock('features/activity', () => ({
             {children}
         </div>
     ),
+}));
+
+// DSH-025: the group InviteSheet as a dialog that names the invite link it opened with.
+vi.mock('components/invite', () => ({
+    InviteSheet: ({ open, invite }: { open: boolean; invite: { inviteLink: string } }) =>
+        open ? <div role="dialog" aria-label="Invite" data-link={invite.inviteLink} /> : null,
 }));
 
 const addExpenseAction = vi.hoisted(() => ({ isVisible: true }));
@@ -429,8 +436,8 @@ test('DSH-022: no groups and no activity show one picture per screen, in the gro
     renderPage();
 
     const pictures = document.querySelectorAll('[data-art-size]');
-    const feedState = within(screen.getByTestId('activity-list'))
-        .getByText('activity:emptyTitle')
+    const feedState = screen
+        .getByText('activity:emptyNext.friend.title')
         .closest('[data-empty-state]');
 
     expect(pictures).toHaveLength(1);
@@ -438,9 +445,9 @@ test('DSH-022: no groups and no activity show one picture per screen, in the gro
     expect(feedState?.hasAttribute('data-art-size')).toBe(false);
 });
 
-test('DSH-022: with groups, the empty Home feed keeps its spot picture', () => {
+test('DSH-022: with a group and expense history, an empty Home feed keeps its spot picture', () => {
     resolveDashboardOnboardingData();
-    seedGroups([singleMemberGroup]);
+    seedGroups([{ ...singleMemberGroup, lastUsedCurrency: 'USD' }]);
     renderPage();
 
     const feedState = within(screen.getByTestId('activity-list'))
@@ -455,8 +462,7 @@ test('EXP-065: an empty Dashboard feed offers the Add Expense action in its empt
     seedFriends([friend()]);
     renderPage();
 
-    const feed = screen.getByTestId('activity-list');
-    const card = within(feed).getByText('activity:emptyTitle').closest('[data-empty-state]');
+    const card = screen.getByText('activity:emptyNext.friend.title').closest('[data-empty-state]');
 
     expect(card).not.toBeNull();
     expect(card?.querySelector('[data-empty-state-action]')?.textContent).toBe(
@@ -470,7 +476,7 @@ test('EXP-065: without the shell Add Expense action the empty Dashboard feed has
     seedFriends([friend()]);
     renderPage();
 
-    const card = screen.getByText('activity:emptyTitle').closest('[data-empty-state]');
+    const card = screen.getByText('activity:emptyNext.friend.title').closest('[data-empty-state]');
 
     expect(card).not.toBeNull();
     expect(card?.querySelector('[data-empty-state-action]')).toBeNull();
@@ -478,12 +484,162 @@ test('EXP-065: without the shell Add Expense action the empty Dashboard feed has
 
 test('EXP-065: a Dashboard feed with activity shows no empty-state Add Expense', () => {
     resolveDashboardOnboardingData();
-    seedFriends([friend()]);
+    seedFriends([friend('USD')]);
     seedDashboard({ items: [activityItem] });
     renderPage();
 
     expect(screen.queryByText('activity:emptyTitle')).toBeNull();
     expect(screen.queryByRole('button', { name: 'common:buttons.addExpense' })).toBeNull();
+});
+
+const member = groupUser('user-2', 'Member');
+
+/** A group of the user alone, or with a second member (`withPeople`). */
+const ownGroup = (id: string, { withPeople = false, createdAt = 1 } = {}): Group =>
+    testGroup(id, {
+        creator,
+        createdAt,
+        members: withPeople
+            ? [
+                  { user: creator, balancesByCurrency: {} },
+                  { user: member, balancesByCurrency: {} },
+              ]
+            : [{ user: creator, balancesByCurrency: {} }],
+    });
+
+/** The DSH-032 card: the section named by its h3 title. */
+const nextStepCard = (title: string) => {
+    const card = screen.getByRole('region', { name: title });
+
+    // Below `lg` Home has no h2: the card's title is one.
+    expect(within(card).getByRole('heading', { level: 2, name: title })).toBeTruthy();
+    return card;
+};
+
+test('DSH-032 a new account keeps the welcome and shows no feed card', () => {
+    resolveDashboardOnboardingData();
+    renderPage();
+
+    expect(screen.getByTestId('dashboard-onboarding')).toBeTruthy();
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByText(/activity:emptyNext/)).toBeNull();
+});
+
+test('DSH-032 a group with people: No expenses yet, the Empty scene and a secondary Add expense', () => {
+    resolveDashboardOnboardingData();
+    seedGroups([ownGroup('g-1', { withPeople: true })]);
+    renderPage();
+
+    const card = nextStepCard('activity:emptyNext.group.title');
+
+    expect(within(card).getByText('activity:emptyNext.group.description')).toBeTruthy();
+    expect(within(card).getAllByRole('button')).toHaveLength(1);
+    expect(within(card).getByRole('button', { name: 'common:buttons.addExpense' })).toBeTruthy();
+    const art = within(card).getByTestId('empty-scene').parentElement;
+    expect(art?.getAttribute('data-size')).toBe('card');
+    expect(art?.getAttribute('aria-hidden')).toBe('true');
+    expect(document.activeElement).not.toBe(within(card).getByRole('button'));
+});
+
+test('DSH-032 DSH-025 one waiting group: its name, the Invite scene and Invite people for it', async () => {
+    addExpenseAction.isVisible = false;
+    resolveDashboardOnboardingData();
+    seedGroups([ownGroup('g-1')]);
+    renderPage();
+
+    const card = nextStepCard('activity:emptyNext.waiting.title');
+
+    expect(within(card).getByText('activity:emptyNext.waiting.description')).toBeTruthy();
+    const art = card.querySelector('[data-art-size="card"] > [aria-hidden="true"]');
+
+    // The Invite scene, not the Empty one, hidden from assistive technology.
+    expect(art?.querySelector('svg')).toBeTruthy();
+    expect(within(card).queryByTestId('empty-scene')).toBeNull();
+    expect(within(card).getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'common:buttons.addExpense' })).toBeNull();
+
+    await userEvent.click(
+        within(card).getByRole('button', { name: 'common:buttons.invitePeople' }),
+    );
+
+    expect(screen.getByRole('dialog').dataset.link).toContain('invite-g-1');
+});
+
+test('DSH-032 DSH-025 several waiting groups: no group named, Invite people opens the newest', async () => {
+    addExpenseAction.isVisible = false;
+    resolveDashboardOnboardingData();
+    seedGroups([ownGroup('g-old', { createdAt: 1 }), ownGroup('g-new', { createdAt: 5 })]);
+    renderPage();
+
+    const card = nextStepCard('activity:emptyNext.waiting.title');
+
+    expect(within(card).getByText('activity:emptyNext.waiting.descriptionMany')).toBeTruthy();
+
+    await userEvent.click(
+        within(card).getByRole('button', { name: 'common:buttons.invitePeople' }),
+    );
+
+    expect(screen.getByRole('dialog').dataset.link).toContain('invite-g-new');
+});
+
+test('DSH-032 EXP-061 without the shell Add expense the group card has no Add expense', () => {
+    addExpenseAction.isVisible = false;
+    resolveDashboardOnboardingData();
+    seedGroups([ownGroup('g-1', { withPeople: true })]);
+    renderPage();
+
+    const card = nextStepCard('activity:emptyNext.group.title');
+
+    expect(within(card).queryByRole('button')).toBeNull();
+    expect(card.querySelector('[data-empty-state-action]')).toBeNull();
+});
+
+test('DSH-032 DSH-022 a friend and no group: the friend card is text only beside No groups', () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend()]);
+    renderPage();
+
+    const card = nextStepCard('activity:emptyNext.friend.title');
+
+    expect(within(card).getByText('activity:emptyNext.friend.description')).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'common:buttons.addExpense' })).toBeTruthy();
+    expect(card.hasAttribute('data-art-size')).toBe(false);
+});
+
+test('DSH-032 a friend and a one-member group: the friend card with the Empty scene', () => {
+    resolveDashboardOnboardingData();
+    seedFriends([friend()]);
+    seedGroups([ownGroup('g-1')]);
+    renderPage();
+
+    const card = nextStepCard('activity:emptyNext.friend.title');
+
+    expect(within(card).getByTestId('empty-scene').parentElement?.getAttribute('data-size')).toBe(
+        'card',
+    );
+    expect(within(card).getByRole('button', { name: 'common:buttons.addExpense' })).toBeTruthy();
+});
+
+test('DSH-032 group events before the first expense keep the card above the feed', () => {
+    resolveDashboardOnboardingData();
+    seedGroups([ownGroup('g-1', { withPeople: true })]);
+    seedDashboard({ items: [activityItem] });
+    renderPage();
+
+    const card = nextStepCard('activity:emptyNext.group.title');
+    const feed = screen.getByTestId('activity-list');
+
+    expect(card.compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('DSH-032 once an expense or settlement exists, no card is shown', () => {
+    resolveDashboardOnboardingData();
+    seedGroups([{ ...ownGroup('g-1', { withPeople: true }), lastUsedCurrency: 'USD' }]);
+    seedDashboard({ items: [activityItem] });
+    renderPage();
+
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByText(/activity:emptyNext/)).toBeNull();
 });
 
 test('DSH-010 keeps normal Dashboard with a connection and activity', () => {
@@ -510,6 +666,10 @@ test('DSH-007 preserves an existing dashboard after a failed background refresh'
     expect(screen.getByTestId('groups-cards')).toBeTruthy();
     expect(screen.queryByText('errors.loadTitle')).toBeNull();
     expect(screen.getByRole('alert')).toBeTruthy();
+    // The mount refetch reaches msw 3 a few ticks later; Retry would cancel it before it is counted.
+    await waitFor(() => {
+        expect(balanceRequests).toHaveLength(1);
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'activity:retryAction' }));
     await waitFor(() => {

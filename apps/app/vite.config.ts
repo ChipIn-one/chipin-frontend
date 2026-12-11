@@ -11,6 +11,7 @@ import { workersHeadersPlugin } from './cloudflare/headers.ts';
 import { buildPwaOptions } from './pwa.config.ts';
 import { brandPlugin, themeInitPlugin } from './scripts/brand-plugin.ts';
 import {
+    SENTRY_UPLOAD_SOURCEMAPS,
     shouldEmitWorkersSourcemaps,
     shouldUploadSourcemaps,
 } from './scripts/sentry-sourcemaps.ts';
@@ -196,6 +197,9 @@ export default defineConfig(({ command, mode }) => {
     };
 
     return {
+        // e2e (#1274): the second dev server next to the first gets its own dependency cache, so the two
+        // never rewrite each other's optimized deps (`playwright.config.ts`). Unset: Vite's default.
+        cacheDir: process.env.CHIPIN_VITE_CACHE_DIR || undefined,
         // The app is served from the host root (spec 04 §2.11: `buildBase` and the SW scope are `/`).
         base: '/',
         define: {
@@ -236,13 +240,7 @@ export default defineConfig(({ command, mode }) => {
                               finalize: true,
                               setCommits: false,
                           },
-                          sourcemaps: {
-                              assets: './dist/**',
-                              // Rolldown emits its tiny runtime helper chunk without a source map,
-                              // so Sentry cannot resolve a reference for it (#575).
-                              ignore: ['**/node_modules/**', './dist/assets/rolldown-runtime-*.js'],
-                              filesToDeleteAfterUpload: './dist/**/*.map',
-                          },
+                          sourcemaps: SENTRY_UPLOAD_SOURCEMAPS,
                       }),
                   ]
                 : []),
@@ -261,6 +259,9 @@ export default defineConfig(({ command, mode }) => {
                           sourcemaps: {
                               assets: './dist/**',
                               ignore: ['**/node_modules/**', './dist/assets/rolldown-runtime-*.js'],
+                              // Keep the hidden maps in dist for the release job; explicit so a
+                              // changed default in a later plugin major cannot drop them (#1261).
+                              delete: false,
                           },
                       }),
                   ]
@@ -280,7 +281,7 @@ export default defineConfig(({ command, mode }) => {
         },
 
         build: {
-            // Emit hidden source maps only for the Sentry upload, which deletes them from dist afterwards,
+            // Emit hidden source maps only for the Sentry upload, which keeps them out of dist,
             // or for the tagged Workers production build, whose release job moves them out of dist.
             sourcemap: sentryUploadConfig || workersSourcemaps ? 'hidden' : false,
             rolldownOptions: {

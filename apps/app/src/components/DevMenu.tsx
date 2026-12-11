@@ -10,14 +10,17 @@ import { selectResolvedAppearance, selectSetPreference, useAppearanceStore } fro
 
 import { Button, IconButton } from 'basics/buttons';
 import { Dropdown } from 'basics/Dropdown';
+import { SidebarRailTooltip } from 'basics/sidebar';
 
 import styles from './DevMenu.module.css';
 
 interface Props {
     isShowLabel?: boolean;
+    /** In the side navigation rail (KB DSH-033): an icon button with its name as a tooltip. */
+    isInSidebarRail?: boolean;
 }
 
-const DevMenu = ({ isShowLabel = false }: Props) => {
+const DevMenu = ({ isShowLabel = false, isInSidebarRail = false }: Props) => {
     const [shouldCrash, setShouldCrash] = useState(false);
     const resolved = useAppearanceStore(selectResolvedAppearance);
     const setPreference = useAppearanceStore(selectSetPreference);
@@ -62,7 +65,14 @@ const DevMenu = ({ isShowLabel = false }: Props) => {
             onSelect: () => setShouldCrash(true),
         },
     ];
-    const trigger = isShowLabel ? (
+    const railTrigger = (
+        <SidebarRailTooltip content={t('header.devMenu')}>
+            <IconButton aria-label={t('header.devMenu')}>
+                <FlaskConicalIcon />
+            </IconButton>
+        </SidebarRailTooltip>
+    );
+    const labeledOrIconTrigger = isShowLabel ? (
         <Button
             className={styles.labeledTrigger}
             variant="secondary"
@@ -76,6 +86,7 @@ const DevMenu = ({ isShowLabel = false }: Props) => {
             <FlaskConicalIcon />
         </IconButton>
     );
+    const trigger = isInSidebarRail ? railTrigger : labeledOrIconTrigger;
 
     return <Dropdown items={items} trigger={trigger} align="end" />;
 };
