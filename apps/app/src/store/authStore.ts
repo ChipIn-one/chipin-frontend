@@ -57,6 +57,7 @@ import { useCreatedExpenseStore } from './createdExpenseStore';
 import { useExpenseModalStore } from './expenseModalStore';
 import { loadGroupsListForSession } from './groupsList';
 import { useInviteSharedStore } from './inviteSharedStore';
+import { useOnboardingStore } from './onboardingStore';
 import { useOutboxSheetStore } from './outboxSheetStore';
 import {
     cachedUserId,
@@ -128,6 +129,8 @@ const resetUserStores = () => {
     useConflictDraftStore.getState().reset();
     useCreatedExpenseStore.getState().reset();
     useInviteSharedStore.getState().reset();
+    // KB USR-115: an open step 2 goes; the device mark of USR-110 does not (see `dropUserData`).
+    useOnboardingStore.getState().reset();
     clearUndeliveredConflictNotices();
 };
 
@@ -150,6 +153,9 @@ const dropUserData = (
     clearEarlySupporterPromo(userId);
     // KB USR-117: so is the new-expense form tip record.
     clearExpenseFormTip(userId);
+    // KB USR-110: the one exception to invariant 12. The "onboarding pending" mark
+    // (`lsKeyOnboardingPending`) is kept on purpose until step 1 is saved, so a later start on this
+    // device still shows step 1; it is per user id, so another user never sees it.
     return clearUserData(userId, resetUserStores);
 };
 
@@ -367,6 +373,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
                     void dropKeptUsers(nextUserId);
                     if (nextUserId !== null && isOfflineWritesFlagOn()) {
                         removeKeptOutboxUsers([nextUserId]);
+                    }
+                    // KB USR-110: a sign-in that created the account makes onboarding due; the
+                    // mark is on the device, so a reload before step 1 is saved still shows it.
+                    if (isNewUser && nextUserId !== null) {
+                        useOnboardingStore.getState().markPending(nextUserId);
                     }
                     set({
                         status: AUTH_STATUS.AUTHENTICATED,

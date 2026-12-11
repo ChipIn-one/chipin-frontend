@@ -163,6 +163,33 @@ export const useUpdateSelf = () => {
     return { updateSelf, isPending };
 };
 
+/**
+ * KB USR-114 (first-run step 1): one settings update whose failure the caller shows in place with
+ * Retry. Resolves when the server confirmed it; rejects on a failure or a refusal (signed out,
+ * offline), with no toast. The optimistic change is rolled back on a failure, as in `useUpdateSelf`.
+ */
+export const useUpdateSelfSettings = () => {
+    const isEnabled = useIsUserWriteEnabled();
+    const { mutateAsync, isPending } = useMutation(updateSelfMutationOptions());
+    const updateSettings = useCallback(
+        (settings: NonNullable<UpdateSelfParams['settings']>): Promise<void> => {
+            if (!isEnabled) {
+                return refuse('session');
+            }
+            if (!isNetworkUsable()) {
+                return refuse('offline');
+            }
+            return mutateAsync({
+                changes: { settings },
+                sessionVersion: getAuthSessionVersion(),
+            }).then(() => undefined);
+        },
+        [isEnabled, mutateAsync],
+    );
+
+    return { updateSettings, isPending };
+};
+
 /** Rejects on a failure (after a toast), so the caller keeps its draft. */
 export const useUploadAvatar = () => {
     const isEnabled = useIsUserWriteEnabled();

@@ -1,7 +1,7 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { type KnownUser, type SelfUser, usersKeys, UserWriteRefusedError } from 'entities/users';
 import { invalidateAuthSession } from 'helpers/authSession';
@@ -18,6 +18,7 @@ import {
     useExtendSubscriptionByDay,
     useRemoveKnownUser,
     useUpdateSelf,
+    useUpdateSelfSettings,
     useUploadAvatar,
 } from './useUserMutations';
 
@@ -718,5 +719,65 @@ test('the dev menu extends the shown subscription by one day', async () => {
 
     await waitFor(() => {
         expect(selfInCache()?.subscriptionUntil).toBe(1_000 + 86_400);
+    });
+});
+
+describe('USR-114 useUpdateSelfSettings (first-run step 1): the caller shows the failure', () => {
+    test('sends only the given settings and resolves once the server confirmed them', async () => {
+        signInWithCachedSelf();
+        const bodies = servePatch();
+        const { result } = renderHook(() => useUpdateSelfSettings());
+
+        await act(() => result.current.updateSettings({ defaultCurrency: 'EUR' }));
+
+        expect(bodies).toEqual([{ settings: { defaultCurrency: 'EUR' } }]);
+        expect(selfInCache()?.settings.defaultCurrency).toBe('EUR');
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    test('a failure rejects with no toast and rolls the change back', async () => {
+        signInWithCachedSelf();
+        server.use(
+            http.patch('*/users/self', () =>
+                HttpResponse.json({ code: 'SYSTEM.INTERNAL' }, { status: 500 }),
+            ),
+        );
+        const { result } = renderHook(() => useUpdateSelfSettings());
+
+        await act(() =>
+            expect(result.current.updateSettings({ defaultCurrency: 'EUR' })).rejects.toBeTruthy(),
+        );
+
+        expect(selfInCache()?.settings.defaultCurrency).toBe('USD');
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    test('offline it is refused before any request, with no toast', async () => {
+        signInWithCachedSelf();
+        const bodies = servePatch();
+        onlineManager.setOnline(false);
+        const { result } = renderHook(() => useUpdateSelfSettings());
+
+        await expect(
+            result.current.updateSettings({ defaultCurrency: 'EUR' }),
+        ).rejects.toMatchObject({
+            reason: 'offline',
+        });
+
+        expect(bodies).toEqual([]);
+        expect(selfInCache()?.settings.defaultCurrency).toBe('USD');
+        expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    test('signed out it is refused as a session refusal, with no request', async () => {
+        const bodies = servePatch();
+        const { result } = renderHook(() => useUpdateSelfSettings());
+
+        const refusal = result.current.updateSettings({ defaultCurrency: 'EUR' });
+
+        await expect(refusal).rejects.toBeInstanceOf(UserWriteRefusedError);
+        await expect(refusal).rejects.toMatchObject({ reason: 'session' });
+        expect(bodies).toEqual([]);
+        expect(toast.error).not.toHaveBeenCalled();
     });
 });

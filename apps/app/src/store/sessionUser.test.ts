@@ -374,11 +374,42 @@ test('the session load state: loading, then loaded or failed (latest load only)'
     const failed = loadSelfUserForSession();
     expect(getSessionSelfLoad().status).toBe('loading');
     await failed;
-    expect(getSessionSelfLoad()).toEqual({ status: 'failed', user: null });
+    expect(getSessionSelfLoad()).toEqual({ status: 'failed', user: null, isConfirmed: false });
 
     serveSelf(() => userOf('user-x'));
     await loadSelfUserForSession();
-    expect(getSessionSelfLoad()).toMatchObject({ status: 'loaded', user: { id: 'user-x' } });
+    expect(getSessionSelfLoad()).toMatchObject({
+        status: 'loaded',
+        user: { id: 'user-x' },
+        isConfirmed: true,
+    });
+});
+
+describe('USR-111 the session load says whether the backend confirmed the user', () => {
+    test('an answer of the backend on the user client confirms it', async () => {
+        serveSelf(() => userOf('user-x'));
+        saveLocalUser({ id: 'user-x', settings });
+        mountAsUserClient('user-x', createTestQueryClient());
+
+        await loadSelfUserForSession();
+
+        expect(getSessionSelfLoad()).toMatchObject({ status: 'loaded', isConfirmed: true });
+    });
+
+    test('a failed load that falls back to the cached user does not confirm it', async () => {
+        server.use(http.get('*/users/self', () => HttpResponse.json({}, { status: 500 })));
+        saveLocalUser({ id: 'user-x', settings });
+        const client = mountAsUserClient('user-x', createTestQueryClient());
+        client.setQueryData(usersKeys.self(), userOf('user-x'), { updatedAt: STALE });
+
+        await loadSelfUserForSession();
+
+        expect(getSessionSelfLoad()).toMatchObject({
+            status: 'loaded',
+            user: { id: 'user-x' },
+            isConfirmed: false,
+        });
+    });
 });
 
 describe('the session load state ends with the session', () => {
@@ -394,7 +425,7 @@ describe('the session load state ends with the session', () => {
 
         end();
 
-        expect(getSessionSelfLoad()).toEqual({ status: 'idle', user: null });
+        expect(getSessionSelfLoad()).toEqual({ status: 'idle', user: null, isConfirmed: false });
     });
 
     test('a load in flight at the sign-out cannot set it afterwards', async () => {
@@ -407,7 +438,7 @@ describe('the session load state ends with the session', () => {
         self.release();
         await loaded;
 
-        expect(getSessionSelfLoad()).toEqual({ status: 'idle', user: null });
+        expect(getSessionSelfLoad()).toEqual({ status: 'idle', user: null, isConfirmed: false });
     });
 });
 

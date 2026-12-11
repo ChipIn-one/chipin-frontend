@@ -89,5 +89,56 @@
             "current": "Current step",
             "upcoming": "Not started yet"
         }
+    },
+    "firstRun": {
+        "currency": {
+            "title": "Welcome, {{name}}",
+            "titleNoName": "Welcome",
+            "lead": "One quick choice before you start.",
+            "label": "Default currency",
+            "meta": "For new expenses",
+            "change": "Change",
+            "hintSuggested": "Suggested for you. Change it any time in Settings.",
+            "hintPicked": "You can change it any time in Settings.",
+            "continue": "Continue",
+            "retry": "Retry",
+            "next": "Next: how ChipIn works",
+            "failed": "Couldn’t save. Try again."
+        },
+        "how": {
+            "title": "How ChipIn works",
+            "lead": "Three things, half a minute.",
+            "step": "{{current}} of {{total}}",
+            "skip": "Skip",
+            "next": "Next",
+            "start": "Start",
+            "back": "Back",
+            "paid": {
+                "title": "Who paid",
+                "text": "An expense records who paid. Anyone can add it.",
+                "note": "Amount, a word, Add. The rest is already set."
+            },
+            "share": {
+                "title": "Who shares",
+                "text": "Then pick who shares it. It doesn’t depend on who paid.",
+                "note": "Anna paid for everyone. Her own share is a third."
+            },
+            "net": {
+                "title": "Debts net out",
+                "text": "ChipIn counts it all and shows the fewest payments.",
+                "note": "Ben is even, so it’s one payment."
+            },
+            "example": {
+                "dinner": "Dinner",
+                "taxi": "Taxi",
+                "anna": "Anna",
+                "ben": "Ben",
+                "cat": "Cat",
+                "paidBy": "{{name}} paid",
+                "paidByShared": "{{name}} paid · 3 share",
+                "splitEqually": "Split equally between 3",
+                "pays": "{{from}} pays {{to}}"
+            }
+        }
     }
 }
