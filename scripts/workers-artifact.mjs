@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 // The Workers build artifact (chipin-frontend#1215, docs/architecture/workers-release-flow.md §4 and §5.1,
 // DEPLOYMENT.md "Workers previews"). The secret-free build job of .github/workflows/workers-preview.yml writes it;
 // the token job of .github/workflows/workers-preview-deploy.yml checks it with the `master` copy of this file before
-// any of it reaches `wrangler`. Node built-ins only: the token job runs no `npm ci`.
+// any of it reaches `wrangler`. The release artifact of .github/workflows/release.yml (`workers-release-<sha>-<attempt>`,
+// §6.2) is checked the same way by its upload job (checkReleaseArtifact). Node built-ins only: the token jobs run no `npm ci`.
 //
 // Layout of one artifact (`workers-preview-<sha>` or `workers-development-<sha>`):
 //
@@ -26,6 +27,32 @@ export const WORKERS = Object.freeze({
     app: Object.freeze({ preview: 'chipin-app-preview', dev: 'chipin-app-dev' }),
     site: Object.freeze({ preview: 'chipin-site-preview', dev: 'chipin-site-dev' }),
 });
+
+/**
+ * The prod Workers of the release artifact (`workers-release-<sha>-<attempt>` of .github/workflows/release.yml, §6.2): only
+ * `versions upload --env production` reaches them from CI (D7). `www` is the `chipin-www` redirect Worker: a bundle
+ * and no assets (§7).
+ */
+export const PRODUCTION_WORKERS = Object.freeze({
+    app: 'chipin-app',
+    site: 'chipin-site',
+    www: 'chipin-www',
+});
+
+/** The `targets` input of release.yml: `site` always includes `chipin-www` (§6.2). */
+export const TARGETS_PATTERN = /^(app|site|app\+site)$/u;
+
+/** The release artifact entries of a `targets` value, in the promote order app → site → www. */
+export const releaseEntries = targets => {
+    if (!TARGETS_PATTERN.test(targets ?? '')) {
+        throw new Error(`Invalid targets ${JSON.stringify(targets)}`);
+    }
+    const parts = targets.split('+');
+    return [
+        ...(parts.includes('app') ? ['app'] : []),
+        ...(parts.includes('site') ? ['site', 'www'] : []),
+    ];
+};
 
 export const BUNDLE_DIR = 'worker';
 export const BUNDLE_MAIN = 'worker.js';
@@ -183,33 +210,70 @@ export const checkArtifact = (root, { withMeta, scope }) => {
         throw new Error(`The artifact holds ${top.join(', ')}; expected ${expectedTop.join(', ')}`);
     }
     const digests = {};
-    for (const app of apps) {
-        const appDir = join(root, app);
-        const entries = readdirSync(appDir);
-        if (!sameList(entries, ['dist', BUNDLE_DIR, MANIFEST_FILE])) {
-            throw new Error(
-                `${app}/ holds ${entries.join(', ')}; expected dist, worker, ${MANIFEST_FILE}`,
-            );
-        }
-        // listFiles refuses a symlinked `dist` or `worker` too (and the walk above already did).
-        const assets = assetManifest(join(appDir, 'dist'));
-        const bundle = listFiles(join(appDir, BUNDLE_DIR));
-        for (const file of bundle) {
-            if (!BUNDLE_FILE.test(file))
-                throw new Error(`Unexpected bundle file ${app}/worker/${file}`);
-        }
-        if (!bundle.includes(BUNDLE_MAIN)) throw new Error(`${app}/worker has no ${BUNDLE_MAIN}`);
-        const manifestPath = join(appDir, MANIFEST_FILE);
-        if (!lstatSync(manifestPath).isFile())
-            throw new Error(`${app}/${MANIFEST_FILE} is not a file`);
-        const manifestText = readFileSync(manifestPath, 'utf8');
-        if (manifestText !== serializeManifest(assets)) {
-            throw new Error(`${app}/${MANIFEST_FILE} does not match ${app}/dist`);
-        }
-        if (!Object.hasOwn(assets, 'index.html')) throw new Error(`${app}/dist has no index.html`);
-        digests[app] = sha256(manifestText);
-    }
+    for (const app of apps) digests[app] = checkAppEntry(root, app);
     return { apps, meta, digests };
+};
+
+/** Checks the bundle directory of one entry: module files only, `worker.js` among them. */
+const checkBundle = (root, entry) => {
+    const bundle = listFiles(join(root, entry, BUNDLE_DIR));
+    for (const file of bundle) {
+        if (!BUNDLE_FILE.test(file))
+            throw new Error(`Unexpected bundle file ${entry}/worker/${file}`);
+    }
+    if (!bundle.includes(BUNDLE_MAIN)) throw new Error(`${entry}/worker has no ${BUNDLE_MAIN}`);
+};
+
+/** Checks `<app>/{dist,worker,asset-manifest.json}` and returns the manifest digest. */
+const checkAppEntry = (root, app) => {
+    const appDir = join(root, app);
+    const entries = readdirSync(appDir);
+    if (!sameList(entries, ['dist', BUNDLE_DIR, MANIFEST_FILE])) {
+        throw new Error(
+            `${app}/ holds ${entries.join(', ')}; expected dist, worker, ${MANIFEST_FILE}`,
+        );
+    }
+    // listFiles refuses a symlinked `dist` or `worker` too (and the walk of the caller already did).
+    const assets = assetManifest(join(appDir, 'dist'));
+    checkBundle(root, app);
+    const manifestPath = join(appDir, MANIFEST_FILE);
+    if (!lstatSync(manifestPath).isFile()) throw new Error(`${app}/${MANIFEST_FILE} is not a file`);
+    const manifestText = readFileSync(manifestPath, 'utf8');
+    if (manifestText !== serializeManifest(assets)) {
+        throw new Error(`${app}/${MANIFEST_FILE} does not match ${app}/dist`);
+    }
+    if (!Object.hasOwn(assets, 'index.html')) throw new Error(`${app}/dist has no index.html`);
+    return sha256(manifestText);
+};
+
+/**
+ * Checks the release artifact of release.yml (§4, §6.2) against the allowlist for `targets` and returns the asset
+ * manifest digest of each app entry: `app/` and `site/` as in a preview artifact (no meta.json), `www/` with only
+ * `worker/` (the redirect Worker has no assets). The same walk as checkArtifact first: no symlink, special file,
+ * forbidden or non-printable name, no source map (the build job moved the maps to their own artifact).
+ */
+export const checkReleaseArtifact = (root, { targets }) => {
+    const entries = releaseEntries(targets);
+    for (const file of listFiles(root)) {
+        if (SOURCE_MAP.test(file)) throw new Error(`Source map ${file}`);
+    }
+    const top = readdirSync(root);
+    if (!sameList(top, entries)) {
+        throw new Error(`The artifact holds ${top.join(', ')}; expected ${entries.join(', ')}`);
+    }
+    const digests = {};
+    for (const entry of entries) {
+        if (entry === 'www') {
+            const inner = readdirSync(join(root, entry));
+            if (!sameList(inner, [BUNDLE_DIR])) {
+                throw new Error(`www/ holds ${inner.join(', ')}; expected worker`);
+            }
+            checkBundle(root, entry);
+        } else {
+            digests[entry] = checkAppEntry(root, entry);
+        }
+    }
+    return { entries, digests };
 };
 
 // --- wrangler.jsonc of the trusted ref ---
@@ -279,7 +343,7 @@ const PREVIEW_URL_WORKERS = new Set(APPS.map(app => WORKERS[app].preview));
  * must report the URL; the dev and prod Workers have Preview URLs off (section 3), so Wrangler reports none and
  * `previewUrl` is null. A URL that is reported is checked the same way for every Worker.
  */
-export const readVersionUpload = (text, { worker }) => {
+export const readVersionUpload = (text, { worker, production = false }) => {
     const entries = text
         .split('\n')
         .filter(line => line.trim())
@@ -294,6 +358,13 @@ export const readVersionUpload = (text, { worker }) => {
     }
     if (typeof entry.version_id !== 'string' || !UUID_PATTERN.test(entry.version_id)) {
         throw new Error('The version id is not a UUID');
+    }
+    if (production) {
+        // Preview URLs stay off on the prod Workers (§3, owner bootstrap); a preview URL would expose the build.
+        if (entry.preview_url !== undefined && entry.preview_url !== null) {
+            throw new Error(`${worker} has version preview URLs on; turn preview_urls off`);
+        }
+        return { versionId: entry.version_id, previewUrl: null, subdomain: null, aliasUrl: null };
     }
     if (entry.preview_url == null && !PREVIEW_URL_WORKERS.has(worker)) {
         return { versionId: entry.version_id, previewUrl: null, subdomain: null, aliasUrl: null };
@@ -345,9 +416,25 @@ export const main = ({ argv = process.argv.slice(2), env = process.env } = {}) =
             );
             return;
         }
-        // check <dir> preview|development: EXPECTED_SHA, EXPECTED_PR ('' for none); development needs SCOPE.
+        // check <dir> preview|development|release: EXPECTED_SHA, EXPECTED_PR ('' for none); development needs SCOPE,
+        // release needs TARGETS.
         case 'check': {
             const [dir, kind] = args;
+            if (kind === 'release') {
+                const { entries, digests } = checkReleaseArtifact(dir, { targets: env.TARGETS });
+                output(env, {
+                    ...Object.fromEntries(
+                        ['app', 'site', 'www'].map(entry => [
+                            entry,
+                            String(entries.includes(entry)),
+                        ]),
+                    ),
+                    ...Object.fromEntries(
+                        Object.entries(digests).map(([app, d]) => [`${app}_sha256`, d]),
+                    ),
+                });
+                return;
+            }
             if (kind !== 'preview' && kind !== 'development')
                 throw new Error(`Unknown kind ${kind}`);
             const { apps, meta, digests } = checkArtifact(dir, {
@@ -372,6 +459,18 @@ export const main = ({ argv = process.argv.slice(2), env = process.env } = {}) =
         // config <wrangler.jsonc> <env> <worker>
         case 'config': {
             checkWranglerConfig(readFileSync(args[0], 'utf8'), { env: args[1], worker: args[2] });
+            return;
+        }
+        // production-version-output <file> <worker>: a `versions upload --env production` (no preview URL).
+        case 'production-version-output': {
+            if (!Object.values(PRODUCTION_WORKERS).includes(args[1])) {
+                throw new Error(`${String(args[1])} is not a prod Worker`);
+            }
+            const upload = readVersionUpload(readFileSync(args[0], 'utf8'), {
+                worker: args[1],
+                production: true,
+            });
+            output(env, { version_id: upload.versionId });
             return;
         }
         // version-output <file> <worker> [alias]
