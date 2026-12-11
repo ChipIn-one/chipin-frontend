@@ -1,0 +1,153 @@
+name: Workers preview pin
+
+# Pins a pull request or a commit on the fixed preview host app-preview.chipin.one (chipin-frontend#1215,
+# docs/architecture/workers-release-flow.md §5.3; DEPLOYMENT.md "Workers previews"). No rebuild: the version already
+# exists on chipin-app-preview from .github/workflows/workers-preview-deploy.yml. The steps are in
+# scripts/workers-preview-pin.mjs: fork and branch refusal, the Cloudflare version check (a master or dispatched
+# build of the SHA first), the release QA lock (`force` replaces it), then
+# `wrangler versions deploy <version>@100 --env preview`, the log of a forced replace in the QA Issue (only after the
+# pin succeeded) and the Deployment `Preview pin – app-preview.chipin.one`. One pin at a time (never cancelled).
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Pull request number (its head must be in this repository) or full SHA of a commit on a branch of this repository
+        required: true
+        type: string
+      force:
+        description: Replace an open release QA pin (logged in its QA Issue)
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: app-preview-pin
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    name: pin app-preview.chipin.one
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      deployments: write
+      issues: write
+      pull-requests: read
+    steps:
+      # master's scripts and config; every branch's history (no blobs) for the branch rule.
+      - name: Checkout master's scripts and config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            apps/app/wrangler.jsonc
+            scripts/workers-artifact.mjs
+            scripts/workers-preview-deploy.mjs
+            scripts/workers-preview-pin.mjs
+            scripts/deployment-environments.mjs
+            tools/wrangler/package.json
+            tools/wrangler/package-lock.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Resolve the target
+        id: target
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TARGET: ${{ inputs.target }}
+        run: node scripts/workers-preview-pin.mjs resolve
+      - name: Find the preview version
+        id: preview
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ steps.target.outputs.sha }}
+        run: node scripts/workers-preview-pin.mjs find
+      - name: Check the account settings
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV != '' }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN_DEV is not set"
+            exit 1
+          fi
+          if [[ ! "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::Repository variable CLOUDFLARE_ACCOUNT_ID is missing or not a 32-hex account id"
+            exit 1
+          fi
+      # The locked tree of master's tools/wrangler, no install scripts.
+      - name: Install wrangler
+        working-directory: tools/wrangler
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
+      - name: Verify the version on Cloudflare
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SHA: ${{ steps.target.outputs.sha }}
+          VERSION_ID: ${{ steps.preview.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview chipin-app-preview
+          mkdir -p dist
+          wrangler versions view "$VERSION_ID" --env preview --json > "$RUNNER_TEMP/version.json"
+          node ../../scripts/workers-preview-pin.mjs verify "$RUNNER_TEMP/version.json"
+      - name: Check the release QA pin
+        id: qa
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          FORCE: ${{ inputs.force }}
+        run: node scripts/workers-preview-pin.mjs qa-pin
+      - name: Pin the version
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SHA: ${{ steps.target.outputs.sha }}
+          VERSION_ID: ${{ steps.preview.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          wrangler versions deploy "${VERSION_ID}@100" --env preview --yes --message "pin ${SHA}"
+      # Only after the pin succeeded, so a failed pin leaves no wrong log.
+      - name: Log the forced replace in the QA Issue
+        if: steps.qa.outputs.qa_issue != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          QA_ISSUE: ${{ steps.qa.outputs.qa_issue }}
+          SHA: ${{ steps.target.outputs.sha }}
+          VERSION_ID: ${{ steps.preview.outputs.version_id }}
+          ACTOR: ${{ github.actor }}
+          LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/workers-preview-pin.mjs log-force
+      - name: Record the pin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ steps.target.outputs.sha }}
+          PR: ${{ steps.target.outputs.pr }}
+          VERSION_ID: ${{ steps.preview.outputs.version_id }}
+          LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/workers-preview-pin.mjs record

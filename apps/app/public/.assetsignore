@@ -1,0 +1,4 @@
+# Workers static assets: never upload a source map (chipin-frontend#1215; scripts/workers-artifact.mjs
+# refuses one in the artifact too).
+*.map
+.assetsignore

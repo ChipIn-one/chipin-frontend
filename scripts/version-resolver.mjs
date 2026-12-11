@@ -166,9 +166,14 @@ const resolveCommitSha = ({
         readLocalHeadShaFn(),
     ]);
 
+// Workers deploy builds (CHIPIN_DEPLOY_TARGET set, chipin-frontend#1215, docs/architecture/workers-release-flow.md §4)
+// check out the built commit with full history and tags: they label the checked-out HEAD from the local clone only,
+// never from GITHUB_SHA (the merge commit of a pull_request run), the Vercel variables or the remote.
+const isWorkersDeployBuild = env => normalizeValue(env.CHIPIN_DEPLOY_TARGET) !== '';
+
 // Returns { pointsAt, all } tag lists, or null when the remote lookup failed.
 const lookupTags = ({ sha, env, readLocalTagsFn, readRemoteTagRefsFn, warn }) => {
-    if (env.VERCEL !== '1') {
+    if (env.VERCEL !== '1' || isWorkersDeployBuild(env)) {
         return readLocalTagsFn(sha);
     }
 
@@ -203,14 +208,18 @@ export const resolveAppVersionInfo = ({
     readRemoteTagRefs: readRemoteTagRefsFn = readRemoteTagRefs,
     warn = writeWarning,
 } = {}) => {
-    const resolvedSha = resolveCommitSha({
-        env,
-        pullRequestHeadSha,
-        taskHeadSha,
-        commitSha,
-        localHeadSha,
-        readLocalHeadSha: readLocalHeadShaFn,
-    }).toLowerCase();
+    const resolvedSha = (
+        isWorkersDeployBuild(env)
+            ? getFirstValue([localHeadSha, readLocalHeadShaFn()])
+            : resolveCommitSha({
+                  env,
+                  pullRequestHeadSha,
+                  taskHeadSha,
+                  commitSha,
+                  localHeadSha,
+                  readLocalHeadSha: readLocalHeadShaFn,
+              })
+    ).toLowerCase();
 
     if (!resolvedSha) {
         throw new Error('A commit HEAD SHA is required to resolve the application version.');
