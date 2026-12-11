@@ -31,13 +31,15 @@ import {
 //
 // mode=release (candidate_sha): the guard of release-on-production.yml unchanged in substance (on master, not older
 // than the newest tag, `.github/workflows` equal to the master tip if untagged, #838) plus `frontend-ci` green on the
-// SHA and its release QA verdict, unless skip_qa_check (logged in the job summary).
+// SHA and its release QA verdict, unless skip_qa_check (logged in the job summary). Refused while
+// release-on-production.yml is enabled (before the cut-over), except a dry run.
 // mode=deploy_existing_tag (tag): the B1 tag checks (scripts/workers-release.mjs checkExistingTag) and, of the base
 // checks, only master ancestry and `frontend-ci` green on the tag's commit (review r5 N-5).
 //
 // A refusal fails the job (the owner dispatched it); nothing here writes anything.
 
 const FRONTEND_CI = 'frontend-ci.yml';
+const VERCEL_RELEASE_WORKFLOW = 'release-on-production.yml';
 
 /** git in the checkout; returns trimmed stdout, or throws. `allowFail` returns null on a non-zero exit. */
 export const makeGit =
@@ -118,10 +120,33 @@ export const requireQaPass = async (api, sha) => {
     return { issue: issue.number, comment: verdict.id };
 };
 
+/**
+ * mode=release only after the cut-over (§9.1, §9.2 step 0; PR #1322 review): while release-on-production.yml is
+ * enabled, Vercel Promote still tags, and a tag cut here first would make that Promote ALREADY_RELEASED (no QA close,
+ * no Slack message). A disabled or deleted workflow (404) passes; a dry run passes (it tags and builds nothing).
+ */
+export const requireVercelReleaseOff = async (api, { dryRun = false, log = () => {} } = {}) => {
+    const workflow = await api.request(
+        `/repos/${REPOSITORY}/actions/workflows/${VERCEL_RELEASE_WORKFLOW}`,
+        { allow404: true },
+    );
+    if (workflow?.state !== 'active') return;
+    if (dryRun) {
+        log(
+            `::notice::${VERCEL_RELEASE_WORKFLOW} is enabled: only a dry run of mode=release before the cut-over`,
+        );
+        return;
+    }
+    throw new Error(
+        `${VERCEL_RELEASE_WORKFLOW} is enabled, so Vercel Promote still releases: until the cut-over (spec §9.1/§9.2) use mode=deploy_existing_tag with a tag Vercel released`,
+    );
+};
+
 /** mode=release: the guard of release-on-production.yml for a candidate SHA. */
-export const guardRelease = async ({ git, api, sha, skipQaCheck, log }) => {
+export const guardRelease = async ({ git, api, sha, skipQaCheck, dryRun = false, log }) => {
     if (!SHA_PATTERN.test(sha))
         throw new Error('candidate_sha must be a full lowercase commit SHA');
+    await requireVercelReleaseOff(api, { dryRun, log });
     if (git(['cat-file', '-e', `${sha}^{commit}`], { allowFail: true }) === null) {
         throw new Error(`${sha} is not in this repository's history`);
     }
@@ -276,9 +301,17 @@ export const main = async ({
     }
     if (!TARGET_WORKERS[env.TARGETS]) throw new Error(`targets must be app+site, app or site`);
     const skipQaCheck = env.SKIP_QA_CHECK === 'true';
+    const dryRun = env.DRY_RUN === 'true';
     let result;
     if (env.MODE === 'release') {
-        result = await guardRelease({ git, api, sha: env.CANDIDATE_SHA ?? '', skipQaCheck, log });
+        result = await guardRelease({
+            git,
+            api,
+            sha: env.CANDIDATE_SHA ?? '',
+            skipQaCheck,
+            dryRun,
+            log,
+        });
     } else if (env.MODE === 'deploy_existing_tag') {
         result = await guardExistingTag({ git, api, tag: env.INPUT_TAG ?? '', unzip, log });
     } else {
@@ -287,7 +320,7 @@ export const main = async ({
     const lines = [
         `## release.yml guard`,
         '',
-        `- mode: \`${env.MODE}\`, targets: \`${env.TARGETS}\`, dry_run: \`${env.DRY_RUN === 'true'}\``,
+        `- mode: \`${env.MODE}\`, targets: \`${env.TARGETS}\`, dry_run: \`${dryRun}\``,
         `- verified_sha: \`${result.verifiedSha}\``,
         ...(result.tag ? [`- tag: \`${result.tag}\``] : []),
         ...(result.evidence ? [`- released: ${result.evidence.join('; ')}`] : []),

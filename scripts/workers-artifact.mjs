@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 // The Workers build artifact (chipin-frontend#1215, docs/architecture/workers-release-flow.md §4 and §5.1,
 // DEPLOYMENT.md "Workers previews"). The secret-free build job of .github/workflows/workers-preview.yml writes it;
 // the token job of .github/workflows/workers-preview-deploy.yml checks it with the `master` copy of this file before
-// any of it reaches `wrangler`. The release artifact of .github/workflows/release.yml (`workers-release-<sha>`, §6.2)
-// is checked the same way by its upload job (checkReleaseArtifact). Node built-ins only: the token jobs run no `npm ci`.
+// any of it reaches `wrangler`. The release artifact of .github/workflows/release.yml (`workers-release-<sha>-<attempt>`,
+// §6.2) is checked the same way by its upload job (checkReleaseArtifact). Node built-ins only: the token jobs run no `npm ci`.
 //
 // Layout of one artifact (`workers-preview-<sha>` or `workers-development-<sha>`):
 //
@@ -29,7 +29,7 @@ export const WORKERS = Object.freeze({
 });
 
 /**
- * The prod Workers of the release artifact (`workers-release-<sha>` of .github/workflows/release.yml, §6.2): only
+ * The prod Workers of the release artifact (`workers-release-<sha>-<attempt>` of .github/workflows/release.yml, §6.2): only
  * `versions upload --env production` reaches them from CI (D7). `www` is the `chipin-www` redirect Worker: a bundle
  * and no assets (§7).
  */
