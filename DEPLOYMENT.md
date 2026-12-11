@@ -137,8 +137,10 @@ Hook or Vercel token secrets
   dispatch is missing or fails, the next sweep run on a `.github` push or its
   GitHub-throttled schedule (observed every ~5–6 hours) closes it. FE Issues
   are never closed by hand; GitHub auto-close is off.
-- `apps/app/vercel.json` keeps `git.deploymentEnabled` off for the retired `dev` and
-  `main` branches. `dev` was deleted on 2026-10-22 (the owner cancelled the
+- `apps/app/vercel.json` and `apps/site/vercel.json` let Vercel deploy only `master`
+  (`git.deploymentEnabled`: `"**": false`, `"master": true`; chipin-frontend#1215 owner step 12,
+  after PR 3 moved PR builds to Workers previews). This keeps Git deployments off for the retired
+  `dev` and `main` branches and for every PR branch. `dev` was deleted on 2026-10-22 (the owner cancelled the
   rollback window); `main` stays only as the Vercel Production Branch
   placeholder and receives no pushes. The Vercel Deploy Hooks and their
   secrets were removed.
