@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import { readSessionEnvironment, sessionAccess } from 'app/auth/requireSession';
 import { readSession } from 'app/auth/session';
+import { OnboardingGate } from 'features/first-run-onboarding';
 import { GuardLoader, OfflineLoadError } from 'features/routing';
 import { loginPathFor } from 'helpers/url';
 import { useTabUserId } from 'hooks/useTabUserId';
@@ -157,7 +158,10 @@ const AuthLayout = () => {
                 inert={isPageHidden}
                 aria-hidden={isPageHidden || undefined}
             >
-                <Outlet />
+                {/* KB USR-111: first-run onboarding comes before the page; the address keeps it. */}
+                <OnboardingGate>
+                    <Outlet />
+                </OnboardingGate>
             </div>
             {isPageHidden && authModal}
         </>

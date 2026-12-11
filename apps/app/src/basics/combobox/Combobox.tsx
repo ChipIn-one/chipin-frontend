@@ -69,6 +69,8 @@ interface ComboboxProps {
     recentValues?: readonly string[];
     /** The title of the full list under Recent ("All currencies"); shown only with Recent. */
     allLabel?: string;
+    /** The title of the `recentValues` section; "Recent" by default (KB USR-112: "Suggested"). */
+    recentLabel?: string;
     /** One helper line under the sheet title (KB USR-119: "Who paid the bill?"). */
     subtitle?: string;
     /** One icon button before the sheet title (KB USR-118: the help ⓘ). */
@@ -159,6 +161,7 @@ const Combobox = ({
     emptyText,
     recentValues = [],
     allLabel,
+    recentLabel,
     subtitle,
     headerAction,
 }: ComboboxProps) => {
@@ -179,7 +182,7 @@ const Combobox = ({
         sections = [{ key: 'results', items: searchResults(items, filter, keywordMatch) }];
     } else if (recentItems.length > 0) {
         sections = [
-            { key: 'recent', title: t('combobox.recent'), items: recentItems },
+            { key: 'recent', title: recentLabel ?? t('combobox.recent'), items: recentItems },
             { key: 'all', title: allLabel, items },
         ];
     } else {

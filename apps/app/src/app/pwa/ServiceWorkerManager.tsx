@@ -14,6 +14,7 @@ import { TOASTS_IDS } from 'constants/toasts';
 import { reloadApp, setServiceWorkerControls, updateServiceWorker } from 'helpers/appUpdate';
 import { toast } from 'helpers/toast';
 import { isNetworkUsable } from 'shared/offline/network';
+import { whenOnboardingClosed } from 'store/onboardingStore';
 import { usePwaStore } from 'store/pwaStore';
 
 import { Button } from 'basics/buttons';
@@ -69,6 +70,7 @@ interface ServiceWorkerSession {
 
 const createSession = (): ServiceWorkerSession => {
     let registration: ServiceWorkerRegistration | undefined;
+    let cancelPendingPrompt: () => void = () => undefined;
     const getRegistration = (): ServiceWorkerRegistration | undefined => registration;
     const controller: UpdateController = createUpdateController({
         getRegistration,
@@ -78,20 +80,29 @@ const createSession = (): ServiceWorkerSession => {
         isSafePoint: isAtSafePoint,
         isOnline: isNetworkUsable,
         showPrompt: () => {
-            toast.custom(
-                () => (
-                    <UpdateAvailableToast onUpdate={controller.update} onLater={controller.later} />
-                ),
-                {
-                    id: TOASTS_IDS.swUpdate,
-                    duration: Infinity,
-                    // The close button counts as "Later". Sonner also calls this after the controller
-                    // dismissed the toast itself ("Update", "Later"): `later` is then a no-op.
-                    onDismiss: controller.later,
-                },
-            );
+            // KB USR-111: a prompt due while a first-run step is open waits for the steps to end.
+            cancelPendingPrompt();
+            cancelPendingPrompt = whenOnboardingClosed(() => {
+                toast.custom(
+                    () => (
+                        <UpdateAvailableToast
+                            onUpdate={controller.update}
+                            onLater={controller.later}
+                        />
+                    ),
+                    {
+                        id: TOASTS_IDS.swUpdate,
+                        duration: Infinity,
+                        // The close button counts as "Later". Sonner also calls this after the
+                        // controller dismissed the toast itself ("Update", "Later"): `later` is
+                        // then a no-op.
+                        onDismiss: controller.later,
+                    },
+                );
+            });
         },
         hidePrompt: () => {
+            cancelPendingPrompt();
             toast.dismiss(TOASTS_IDS.swUpdate);
         },
         setUpdateAvailable: isAvailable => {

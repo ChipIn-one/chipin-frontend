@@ -1,9 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, test } from 'vitest';
 
-import { DISPATCH_TITLE } from './workers-preview-deploy.mjs';
+import { DEPLOY_RETRY, DISPATCH_TITLE } from './workers-preview-deploy.mjs';
 
 // chipin-frontend#1215, docs/architecture/workers-release-flow.md §3 (NS7), §4 (D6, cache rule) and §5.1.
 
@@ -583,6 +585,116 @@ describe('workers-preview-deploy.yml (token)', () => {
         }
     });
 
+    describe('the dev deploys retry only Cloudflare error 100146 (#1328)', () => {
+        const deploys = deploy.jobs['traffic-dev'].steps.filter(step =>
+            /\bwrangler\s+versions\s+deploy\b/u.test(String(step.run)),
+        );
+        /** The retry loop of a step: from `attempt=1` to its `done`. */
+        const loop = step => {
+            const lines = shellLines(step.run);
+            return lines.slice(lines.indexOf('attempt=1'), lines.indexOf('done') + 1);
+        };
+
+        test('both dev deploys wrap only the deploy in the retry, after the descendant check', () => {
+            expect(deploys.map(step => step.name)).toEqual([
+                'Deploy chipin-app-dev',
+                'Deploy chipin-site-dev',
+            ]);
+            expect(DEPLOY_RETRY).toEqual({ code: 100146, attempts: 3, delaySeconds: 10 });
+            for (const step of deploys) {
+                const lines = loop(step);
+                expect(lines[0]).toBe('attempt=1');
+                expect(lines[1]).toMatch(
+                    /^until wrangler versions deploy "\$\{VERSION_ID\}@100" --env dev --yes --message "\$MESSAGE" 2>&1 \| tee "\$RUNNER_TEMP\/(?:app|site)-deploy\.log"; do$/u,
+                );
+                expect(lines.join('\n')).toContain('workers-preview-deploy.mjs deploy-retry');
+                expect(lines.join('\n')).toContain('of 3 in 10 s');
+                expect(lines).toContain(`sleep ${DEPLOY_RETRY.delaySeconds}`);
+                // The descendant check and everything before the loop run once.
+                expect(step.run.indexOf('descendant')).toBeLessThan(step.run.indexOf('attempt=1'));
+                expect(step.run.match(/\bwrangler versions deploy\b/gu)).toHaveLength(1);
+            }
+            // The traffic-preview steps move an alias with `versions upload --preview-alias`; no other job of this
+            // workflow deploys a version.
+            expect(
+                wranglerCalls(deploy)
+                    .filter(call => /^wrangler\s+versions\s+deploy\b/u.test(call.line))
+                    .map(call => call.jobId),
+            ).toEqual(['traffic-dev', 'traffic-dev']);
+        });
+
+        // Runs the loop of the app step in bash with a fake wrangler (one outcome per call) and a no-op sleep.
+        const run = outcomes => {
+            const dir = mkdtempSync(join(tmpdir(), 'deploy-retry-'));
+            const bin = join(dir, 'bin');
+            spawnSync('mkdir', ['-p', bin]);
+            writeFileSync(
+                join(bin, 'wrangler'),
+                [
+                    '#!/usr/bin/env bash',
+                    `n=$(( $(cat "${dir}/calls" 2>/dev/null || echo 0) + 1 )); echo "$n" > "${dir}/calls"`,
+                    'outcome="$(echo "$FAKE_OUTCOMES" | cut -d, -f"$n")"',
+                    'if [[ "$outcome" == ok ]]; then echo "Deployed"; exit 0; fi',
+                    'echo "✘ [ERROR] A request to the Cloudflare API failed." >&2',
+                    'echo "  The requested Worker version could not be found. [code: $outcome]" >&2',
+                    'exit 1',
+                ].join('\n'),
+            );
+            writeFileSync(join(bin, 'sleep'), `#!/usr/bin/env bash\necho "$1" >> "${dir}/slept"\n`);
+            chmodSync(join(bin, 'wrangler'), 0o755);
+            chmodSync(join(bin, 'sleep'), 0o755);
+            const script = loop(deploys[0])
+                .join('\n')
+                .replaceAll('../../scripts/', `${resolve('scripts')}/`);
+            const result = spawnSync('bash', ['-c', `set -euo pipefail\n${script}`], {
+                encoding: 'utf8',
+                env: {
+                    PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+                    RUNNER_TEMP: dir,
+                    VERSION_ID: 'v-1',
+                    MESSAGE: 'master build',
+                    WORKER: 'chipin-app-dev',
+                    FAKE_OUTCOMES: outcomes,
+                },
+            });
+            const read = name => {
+                try {
+                    return readFileSync(join(dir, name), 'utf8').trim();
+                } catch {
+                    return '';
+                }
+            };
+            return {
+                status: result.status,
+                calls: Number(read('calls')),
+                slept: read('slept').split('\n').filter(Boolean),
+                notices: result.stdout.match(/^::notice::.*$/gmu) ?? [],
+                log: result.stdout,
+            };
+        };
+
+        test('a 100146 then success retries once with a notice', () => {
+            const result = run('100146,ok');
+            expect(result).toMatchObject({ status: 0, calls: 2, slept: ['10'] });
+            expect(result.notices).toEqual([
+                '::notice::chipin-app-dev: version v-1 not found yet (code 100146); attempt 2 of 3 in 10 s',
+            ]);
+        });
+
+        test('three 100146 failures stop after the third attempt', () => {
+            const result = run('100146,100146,100146,ok');
+            expect(result).toMatchObject({ status: 1, calls: 3, slept: ['10', '10'] });
+            expect(result.notices).toHaveLength(2);
+            expect(result.log).toContain('[code: 100146]');
+        });
+
+        test('any other error fails at once, with wrangler output in the log', () => {
+            const result = run('10000,ok');
+            expect(result).toMatchObject({ status: 1, calls: 1, slept: [], notices: [] });
+            expect(result.log).toContain('[code: 10000]');
+        });
+    });
+
     test('the alias fallback may read Deployments', () => {
         expect(deploy.jobs['traffic-preview'].permissions).toEqual({
             contents: 'read',
@@ -616,6 +728,14 @@ describe('workers-preview-pin.yml', () => {
         });
         expect(pin.concurrency).toEqual({ group: 'app-preview-pin', 'cancel-in-progress': false });
         expect(pin.jobs.pin.if).toBe("github.ref == 'refs/heads/master'");
+        // `actions: read`: the release QA lock reads whether the prepare-release-qa.yml run is still in progress.
+        expect(pin.jobs.pin.permissions).toEqual({
+            contents: 'read',
+            actions: 'read',
+            deployments: 'write',
+            issues: 'write',
+            'pull-requests': 'read',
+        });
     });
 
     test('verifies on Cloudflare and checks the QA lock before the traffic move', () => {
@@ -704,7 +824,7 @@ describe('release.yml (§6.2, D6, D7)', () => {
     test('build, sentry and upload carry explicit if: conditions and direct needs (review r6 Nit 2, r7 Nit 5)', () => {
         expect(release.jobs.build.needs).toEqual(['guard', 'release']);
         expect(release.jobs.build.if).toBe(
-            `\${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome)) }}`,
+            `\${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || (!inputs.dry_run && contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome))) }}`,
         );
         expect(release.jobs.sentry.needs).toEqual(['guard', 'build']);
         expect(release.jobs.sentry.if).toBe(
@@ -714,6 +834,67 @@ describe('release.yml (§6.2, D6, D7)', () => {
         expect(release.jobs.upload.if).toBe(
             "${{ !cancelled() && needs.guard.result == 'success' && needs.build.result == 'success' && needs.sentry.result == 'success' }}",
         );
+    });
+
+    test('a dry run in mode=release builds nothing, also when the plan reports ALREADY_RELEASED (PR #1322 review)', () => {
+        // The build if: evaluated over its own inputs: the expression's operators map 1:1 onto JavaScript.
+        const condition = release.jobs.build.if
+            .replace(/^\$\{\{\s*|\s*\}\}$/gu, '')
+            .replaceAll('==', '===')
+            .replaceAll('!cancelled()', 'true')
+            .replaceAll('needs.guard.result', "'success'")
+            .replace(
+                /contains\(fromJSON\('([^']*)'\), ([^)]+)\)/u,
+                "JSON.parse('$1').includes($2)",
+            );
+        const build = new Function('inputs', 'needs', `return ${condition};`);
+        const runs = (mode, dryRun, outcome) =>
+            build(
+                { mode, dry_run: dryRun },
+                { release: { outputs: { outcome: mode === 'release' ? outcome : '' } } },
+            );
+        expect(runs('release', false, 'RELEASED')).toBe(true);
+        expect(runs('release', false, 'ALREADY_RELEASED')).toBe(true);
+        expect(runs('release', false, 'NOTHING_TO_RELEASE')).toBe(false);
+        expect(runs('release', true, 'ALREADY_RELEASED')).toBe(false);
+        expect(runs('release', true, 'RELEASED')).toBe(false);
+        expect(runs('release', true, 'PLANNED')).toBe(false);
+        expect(runs('deploy_existing_tag', true, '')).toBe(true);
+        expect(runs('deploy_existing_tag', false, '')).toBe(true);
+    });
+
+    test('the build artifacts are named per attempt, downloaded by the build attempt (PR #1322 review)', () => {
+        expect(release.jobs.build.outputs.attempt).toBe('${{ github.run_attempt }}');
+        const named = (jobId, stepName) =>
+            jobSteps(jobId).find(step => step.name === stepName).with.name;
+        expect(named('build', 'Upload the release artifact')).toBe(
+            'workers-release-${{ needs.guard.outputs.verified_sha }}-${{ github.run_attempt }}',
+        );
+        expect(named('build', 'Upload the source maps')).toBe(
+            'release-sourcemaps-${{ needs.guard.outputs.verified_sha }}-${{ github.run_attempt }}',
+        );
+        expect(named('sentry', 'Download the source maps')).toBe(
+            'release-sourcemaps-${{ needs.guard.outputs.verified_sha }}-${{ needs.build.outputs.attempt }}',
+        );
+        expect(named('upload', 'Download the release artifact')).toBe(
+            'workers-release-${{ needs.guard.outputs.verified_sha }}-${{ needs.build.outputs.attempt }}',
+        );
+    });
+
+    test('the sentry job finalizes only a release with no release date (PR #1322 review)', () => {
+        const run = jobSteps('sentry').find(
+            step => step.name === 'Create the release, upload the maps, finalize',
+        ).run;
+        expect(run).toContain(
+            'sentry release view "$SENTRY_ORG/$version" --json --fields dateReleased',
+        );
+        const lines = shellLines(run);
+        const finalize = lines.findIndex(line =>
+            line.startsWith('sentry release finalize "$SENTRY_ORG/$version"'),
+        );
+        expect(finalize).toBeGreaterThan(-1);
+        expect(lines[finalize - 3]).toBe('if [[ -n "$released" ]]; then');
+        expect(lines[finalize - 1]).toBe('else');
     });
 
     test('the build checks out verified_sha, never the tag, and asserts HEAD and the tag before installing', () => {

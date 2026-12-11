@@ -15,6 +15,7 @@ import {
     LS_KEY_USER,
     lsKeyEarlySupporterPromo,
     lsKeyExpenseFormTip,
+    lsKeyOnboardingPending,
     type SS_KEY_EXPENSE_DRAFT,
     type SS_KEY_ROUTE_CHUNK_RELOAD,
 } from 'constants/localstorage';
@@ -532,6 +533,39 @@ const clearExpenseFormTip = (userId: string): void => {
 };
 
 /**
+ * KB USR-110: the "onboarding pending" mark of one user on this device. Validated on read
+ * (invariant 6): only a stored JSON `true` is pending; absent, unreadable or blocked reads as not.
+ */
+const getOnboardingPending = (userId: string): boolean => {
+    try {
+        const raw = localStorage.getItem(lsKeyOnboardingPending(userId));
+        return raw !== null && JSON.parse(raw) === true;
+    } catch {
+        return false;
+    }
+};
+
+const setOnboardingPending = (userId: string): void => {
+    try {
+        localStorage.setItem(lsKeyOnboardingPending(userId), JSON.stringify(true));
+    } catch {
+        // ignore write errors (storage full, private mode, etc.)
+    }
+};
+
+/**
+ * KB USR-114: only a saved step 1 removes the mark. The sign-out cleanup deliberately does not
+ * (USR-110, the one exception to invariant 12).
+ */
+const clearOnboardingPending = (userId: string): void => {
+    try {
+        localStorage.removeItem(lsKeyOnboardingPending(userId));
+    } catch {
+        // ignore
+    }
+};
+
+/**
  * #1133 (KB USR-100, USR-103): the install suggestion on this device. Times are epoch ms.
  * `dismissCount` counts the dismissals of the Home card (×, a cancelled install dialog, closed
  * iOS steps); `dismissedAt` is the last one.
@@ -592,12 +626,14 @@ export {
     clearExpenseMoreOptionsOpen,
     clearLocalUserIdentity,
     clearLocalUserRole,
+    clearOnboardingPending,
     getEarlySupporterPromo,
     getExpenseFormTip,
     getExpenseMoreOptionsOpen,
     getInviteSharedGroups,
     getKeptOutboxUsers,
     getLocalUser,
+    getOnboardingPending,
     getPwaInstallRecord,
     getSidebarCollapsed,
     getTabUserId,
@@ -613,6 +649,7 @@ export {
     setExpenseFormTip,
     setExpenseMoreOptionsOpen,
     setInviteSharedGroups,
+    setOnboardingPending,
     setPwaInstallRecord,
     setSidebarCollapsed,
     subscribeTabUserId,

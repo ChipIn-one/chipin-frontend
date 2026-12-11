@@ -23,7 +23,7 @@ export const IMPACT_RULES = [
 
 // SMOKE-SHORT: owner decision of 2026-10-28 in ChipIn-one/chipin-frontend#543. One short regression
 // round when the compare touches routing, auth/session, API, store bootstrap, service worker/PWA,
-// theme switching or Vercel routing. It holds AUTH-041, so AUTH-041 is never added twice. Checks with
+// theme switching, Vercel routing or the app Worker (routing, headers, `/api` proxy). It holds AUTH-041, so AUTH-041 is never added twice. Checks with
 // `automated` are covered by the Playwright suite (docs/e2e-tests.md) on the release browser matrix:
 // the QA Issue marks them as automated when the matrix passed on every profile, and gives them back
 // to the tester otherwise. The other checks need a real Google account or a real phone.
@@ -37,6 +37,7 @@ export const SMOKE_SHORT = {
         'apps/app/src/api/', // API client, interceptors and resources
         'apps/app/src/bootstrap/', // API and Sentry bootstrap
         'apps/app/src/app/pwa/', // service worker registration and update policy
+        'apps/app/cloudflare/', // the app Worker: host classes, `/api` proxy, Origin rewrite, headers
     ],
     files: new Set([
         // routing
@@ -69,11 +70,12 @@ export const SMOKE_SHORT = {
         // theme switching
         'apps/app/src/helpers/theme.ts',
         'apps/app/src/constants/localstorage.ts',
-        // Vercel routing and headers
+        // Vercel routing and headers (production until the cut-over), the Workers config
         'apps/app/vercel.json',
+        'apps/app/wrangler.jsonc',
     ]),
     checks: [
-        { step: 'Google sign-in on the Preview', expected: 'Dashboard opens' },
+        { step: 'Google sign-in on app-preview.chipin.one', expected: 'Dashboard opens' },
         {
             step: 'Create a group expense split equally',
             expected: 'The expense is listed and the balance changed',
@@ -97,7 +99,7 @@ export const SMOKE_SHORT = {
             automated: true,
         },
         {
-            step: 'On a real phone: type into the expense form, then open the Preview installed to the home screen',
+            step: 'On a real phone: type into the expense form, then open app-preview.chipin.one installed to the home screen',
             expected:
                 'The keyboard does not cover the field, nothing sits under the notch or the home bar, the installed app starts, and new screens look right',
         },

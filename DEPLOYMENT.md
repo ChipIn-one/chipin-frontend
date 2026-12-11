@@ -83,7 +83,7 @@ Hook or Vercel token secrets
 
 | GitHub event             | Required gate             | Vercel                                                                                                     |
 | ------------------------ | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Pull request to `master` | `frontend-ci`             | Git integration Preview of the PR branch                                                                   |
+| Pull request to `master` | `frontend-ci`             | none since #1215 (`git.deploymentEnabled`); the PR build is a Workers preview                              |
 | Merge (push) to `master` | `frontend-ci` on the push | Git integration Preview build of the exact `master` commit (dev env vars); `app-dev.chipin.one` follows it |
 | Release                  | none in GitHub            | the owner runs **Promote to Production** on a chosen `master` deployment                                   |
 
@@ -137,8 +137,10 @@ Hook or Vercel token secrets
   dispatch is missing or fails, the next sweep run on a `.github` push or its
   GitHub-throttled schedule (observed every ~5–6 hours) closes it. FE Issues
   are never closed by hand; GitHub auto-close is off.
-- `apps/app/vercel.json` keeps `git.deploymentEnabled` off for the retired `dev` and
-  `main` branches. `dev` was deleted on 2026-10-22 (the owner cancelled the
+- `apps/app/vercel.json` and `apps/site/vercel.json` let Vercel deploy only `master`
+  (`git.deploymentEnabled`: `"**": false`, `"master": true`; chipin-frontend#1215 owner step 12,
+  after PR 3 moved PR builds to Workers previews). This keeps Git deployments off for the retired
+  `dev` and `main` branches and for every PR branch. `dev` was deleted on 2026-10-22 (the owner cancelled the
   rollback window); `main` stays only as the Vercel Production Branch
   placeholder and receives no pushes. The Vercel Deploy Hooks and their
   secrets were removed.
@@ -157,7 +159,7 @@ The Vercel project remains connected to `ChipIn-one/chipin-frontend`.
   every `master` commit is a Preview build and production changes only through
   Promote.
 - `app-dev.chipin.one` is attached to `master`.
-- Preview (every `master` build, and PR branch builds) uses `VITE_CHIPIN_ENV=dev`.
+- Preview (every `master` build) uses `VITE_CHIPIN_ENV=dev`.
 - Production (the rebuild created by Promote to Production) uses
   `VITE_CHIPIN_ENV=prod`.
 - Existing Sentry/runtime variables remain scoped to the environments where they
@@ -172,6 +174,10 @@ The Vercel project remains connected to `ChipIn-one/chipin-frontend`.
 No paid custom Vercel environment is required.
 
 ### Preview builds only for changed projects (#1114)
+
+Since #1215 (owner step 12) Vercel builds only `master` (`git.deploymentEnabled`), so of the rules
+below only the `master` one applies on Vercel; the branch, Dependabot and marker rules stay until
+the Vercel projects go (PR 6).
 
 The Hobby plan allows 100 deployments a day, so each Vercel project builds a
 Preview only when the commit can change what it serves. `apps/app/vercel.json`
@@ -419,7 +425,12 @@ The CI half of the production release on Workers
 ([#1215](https://github.com/ChipIn-one/chipin-frontend/issues/1215), spec
 [workers-release-flow.md](docs/architecture/workers-release-flow.md) §6.2, D6,
 D7; PR 4a). Production stays on Vercel until the cut-over: Vercel Promote,
-`release-on-production.yml` and its tag keep working unchanged. `release.yml`
+`release-on-production.yml` and its tag keep working unchanged, as long as
+`release.yml` runs only with `mode=deploy_existing_tag` until the cut-over (spec
+§9.1/§9.2). A `mode=release` tag cut first would make the later Vercel Promote
+of that SHA `ALREADY_RELEASED`: `close-qa` skipped, the QA Issue left open, Slack
+silent. So the guard refuses `mode=release` (except `dry_run`) while
+`release-on-production.yml` is enabled. `release.yml`
 only **uploads** versions to `chipin-app`, `chipin-site` and `chipin-www`
 (`wrangler versions upload --env production`, no traffic); no workflow moves
 traffic on a prod Worker (`scripts/workers-workflows.test.mjs`). The owner
@@ -434,7 +445,8 @@ promotes from his machine with his own token (`npm run release:promote`, PR 4b).
   A `NO_MANUAL_QA_REQUIRED` round leaves no Issue: after reading that prepare run,
   dispatch with `skip_qa_check` (logged in the job summary). Then the org engine
   tags the SHA (tag-first) and the build, Sentry and upload jobs run. `dry_run`
-  runs the engine with `apply: false`.
+  runs the engine with `apply: false` and nothing else (no build, Sentry release
+  or upload, also for an already tagged SHA).
 - `mode=deploy_existing_tag` with `tag`: rebuild and upload a released tag (the
   cut-over, a rollback past retention, the rehearsal with `dry_run`). The guard
   refuses a tag off `master`, a moved tag (a run record, a `Workers Production`
@@ -452,14 +464,19 @@ other than the tag, builds with `VITE_CHIPIN_ENV=prod`,
 `PUBLIC_APP_ORIGIN=https://app.chipin.one`, moves the hidden source maps to a
 one-day artifact and bundles each Worker. The `sentry` job (pinned
 `tools/sentry`, no `npm ci`) creates the release (the tag without `v`, as the
-app reports it), uploads the maps and finalizes. The `upload` job checks the
+app reports it), uploads the maps and finalizes it unless it already has a
+release date (a release of the Vercel build or of an earlier run keeps its
+date). The `upload` job checks the
 artifact, re-checks the tag on GitHub, uploads with `--no-bundle` and the
 `wrangler*.jsonc` of `verified_sha`, and writes the run record
 `release-versions.json` (artifact `release-versions-<run_attempt>`, 90 days,
 with `chipin-app.asset-manifest.json` / `chipin-site.asset-manifest.json`). The
 job summary prints the record and the promote command. A re-run of the upload
 uploads new versions under the same tag; readers use the latest successful
-attempt.
+attempt. The build's artifacts are named per attempt
+(`workers-release-<sha>-<attempt>`, `release-sourcemaps-<sha>-<attempt>`), so
+both "Re-run failed jobs" (reuses them) and "Re-run all jobs" (builds again)
+work.
 
 Owner setup before the first run (spec §11 steps 4–6, 10): the three prod
 Workers bootstrapped with `workers_dev` and `preview_urls` off; repository

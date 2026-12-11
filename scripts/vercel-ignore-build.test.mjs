@@ -145,23 +145,6 @@ describe('isProjectInput', () => {
         expect(() => isProjectInput('api', 'apps/app/src/main.tsx')).toThrow(/Unknown project/);
     });
 
-    // e2e-sw.yml tests the app Preview of the pull request head: every file its filter names builds
-    // the app. Test files under its globbed directories and Dependabot manifest-only changes may not;
-    // the resolver's pull request check ends those runs (scripts/e2e-sw-resolve-preview.test.mjs).
-    test('every e2e-sw.yml pull_request path is an app input', () => {
-        const workflow = parse(readFileSync('.github/workflows/e2e-sw.yml', 'utf8'));
-        const paths = workflow.on.pull_request.paths;
-        expect(paths.length).toBeGreaterThan(0);
-        for (const pattern of paths) {
-            const sample = pattern.replace(/\*\*$/u, 'sample/file.ts');
-            expect(sample).not.toContain('*');
-            expect({ pattern, input: isProjectInput('app', sample) }).toEqual({
-                pattern,
-                input: true,
-            });
-        }
-    });
-
     // A build that reads a file outside its project directory through a relative path (an import or
     // `new URL('../…', import.meta.url)`) must list that file as an input.
     test.each([
@@ -221,6 +204,16 @@ describe('isProjectInput', () => {
             expect(config.ignoreCommand).toBe(
                 `node ../../scripts/vercel-ignore-build.mjs ${project}`,
             );
+        }
+    });
+
+    // chipin-frontend#1215 owner step 12: PR builds moved to Workers previews (PR 3), so Vercel deploys only
+    // `master` (Promote and the tagged redeploy come from it). A branch that matches several rules deploys when
+    // one is true (Vercel docs, git.deploymentEnabled); `**` also matches branch names with slashes.
+    test('each project lets Vercel deploy only master', () => {
+        for (const project of ['app', 'site']) {
+            const config = JSON.parse(readFileSync(`apps/${project}/vercel.json`, 'utf8'));
+            expect(config.git.deploymentEnabled).toEqual({ '**': false, master: true });
         }
     });
 

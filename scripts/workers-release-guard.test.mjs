@@ -93,6 +93,7 @@ const fakeApi = routes => {
 
 const ciRoute = sha => `${REPO}/actions/workflows/frontend-ci.yml/runs?head_sha=${sha}`;
 const issuesRoute = `${REPO}/issues?state=open`;
+const vercelRoute = `${REPO}/actions/workflows/release-on-production.yml`;
 
 describe('mode=release', () => {
     const base = ({
@@ -210,6 +211,41 @@ describe('mode=release', () => {
             }),
         ).resolves.toMatchObject({ verifiedSha: SHA });
         expect(logs).toEqual([expect.stringContaining('skip_qa_check is set')]);
+    });
+
+    test('is refused while release-on-production.yml is enabled, except a dry run (PR #1322 review)', async () => {
+        const withVercel = state =>
+            fakeApi({
+                [vercelRoute]: {
+                    id: 9,
+                    path: '.github/workflows/release-on-production.yml',
+                    state,
+                },
+                [ciRoute(SHA)]: { workflow_runs: [ciRun(SHA)] },
+                [issuesRoute]: [qaIssue(SHA)],
+                [`${REPO}/issues/77/comments`]: [comment('QA PASS', '2026-12-10T10:00:00Z')],
+            });
+        await expect(
+            guardRelease({ git, api: withVercel('active'), sha: SHA, log: () => {} }),
+        ).rejects.toThrow(/release-on-production\.yml is enabled.*mode=deploy_existing_tag/u);
+        const logs = [];
+        await expect(
+            guardRelease({
+                git,
+                api: withVercel('active'),
+                sha: SHA,
+                dryRun: true,
+                log: line => logs.push(line),
+            }),
+        ).resolves.toMatchObject({ verifiedSha: SHA });
+        expect(logs).toEqual([expect.stringContaining('only a dry run')]);
+        await expect(
+            guardRelease({ git, api: withVercel('disabled_manually'), sha: SHA, log: () => {} }),
+        ).resolves.toMatchObject({ verifiedSha: SHA });
+        // Deleted (PR 6): the route is missing, the API answers 404.
+        await expect(
+            guardRelease({ git, api: base(), sha: SHA, log: () => {} }),
+        ).resolves.toMatchObject({ verifiedSha: SHA });
     });
 });
 
@@ -380,5 +416,16 @@ describe('main', () => {
         await expect(
             main({ env: { ...env, ...overrides }, git: fakeGit(), api, log: () => {} }),
         ).rejects.toThrow(message);
+    });
+
+    test('passes DRY_RUN to the release-on-production.yml check', async () => {
+        const vercel = fakeApi({ [vercelRoute]: { state: 'active' } });
+        await expect(main({ env, git: fakeGit(), api: vercel, log: () => {} })).rejects.toThrow(
+            /release-on-production\.yml is enabled/u,
+        );
+        // Past the check, the fake git has no master ancestry.
+        await expect(
+            main({ env: { ...env, DRY_RUN: 'true' }, git: fakeGit(), api: vercel, log: () => {} }),
+        ).rejects.toThrow(/not on master/u);
     });
 });

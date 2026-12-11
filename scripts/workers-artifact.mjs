@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url';
 // The Workers build artifact (chipin-frontend#1215, docs/architecture/workers-release-flow.md §4 and §5.1,
 // DEPLOYMENT.md "Workers previews"). The secret-free build job of .github/workflows/workers-preview.yml writes it;
 // the token job of .github/workflows/workers-preview-deploy.yml checks it with the `master` copy of this file before
-// any of it reaches `wrangler`. The release artifact of .github/workflows/release.yml (`workers-release-<sha>`, §6.2)
-// is checked the same way by its upload job (checkReleaseArtifact). Node built-ins only: the token jobs run no `npm ci`.
+// any of it reaches `wrangler`. The release artifact of .github/workflows/release.yml (`workers-release-<sha>-<attempt>`,
+// §6.2) is checked the same way by its upload job (checkReleaseArtifact). Node built-ins only: the token jobs run no `npm ci`.
 //
 // Layout of one artifact (`workers-preview-<sha>` or `workers-development-<sha>`):
 //
@@ -29,7 +29,7 @@ export const WORKERS = Object.freeze({
 });
 
 /**
- * The prod Workers of the release artifact (`workers-release-<sha>` of .github/workflows/release.yml, §6.2): only
+ * The prod Workers of the release artifact (`workers-release-<sha>-<attempt>` of .github/workflows/release.yml, §6.2): only
  * `versions upload --env production` reaches them from CI (D7). `www` is the `chipin-www` redirect Worker: a bundle
  * and no assets (§7).
  */
@@ -334,9 +334,14 @@ const previewUrlPattern = worker =>
         'u',
     );
 
+/** Workers with Preview URLs on (section 3 table): only these must report a version preview URL. */
+const PREVIEW_URL_WORKERS = new Set(APPS.map(app => WORKERS[app].preview));
+
 /**
  * Reads the single `version-upload` entry of Wrangler's NDJSON output file: the version id (a UUID) and the version
- * preview URL `https://<version8>-<worker>.olegbalah.workers.dev`, never scraped from the log.
+ * preview URL `https://<version8>-<worker>.olegbalah.workers.dev`, never scraped from the log. A `*-preview` Worker
+ * must report the URL; the dev and prod Workers have Preview URLs off (section 3), so Wrangler reports none and
+ * `previewUrl` is null. A URL that is reported is checked the same way for every Worker.
  */
 export const readVersionUpload = (text, { worker, production = false }) => {
     const entries = text
@@ -359,6 +364,9 @@ export const readVersionUpload = (text, { worker, production = false }) => {
         if (entry.preview_url !== undefined && entry.preview_url !== null) {
             throw new Error(`${worker} has version preview URLs on; turn preview_urls off`);
         }
+        return { versionId: entry.version_id, previewUrl: null, subdomain: null, aliasUrl: null };
+    }
+    if (entry.preview_url == null && !PREVIEW_URL_WORKERS.has(worker)) {
         return { versionId: entry.version_id, previewUrl: null, subdomain: null, aliasUrl: null };
     }
     const match = previewUrlPattern(worker).exec(entry.preview_url ?? '');
@@ -468,9 +476,12 @@ export const main = ({ argv = process.argv.slice(2), env = process.env } = {}) =
         // version-output <file> <worker> [alias]
         case 'version-output': {
             const upload = readVersionUpload(readFileSync(args[0], 'utf8'), { worker: args[1] });
+            if (args[2] && upload.subdomain === null) {
+                throw new Error(`No preview URL for ${args[1]}, so no alias URL`);
+            }
             output(env, {
                 version_id: upload.versionId,
-                preview_url: upload.previewUrl,
+                ...(upload.previewUrl === null ? {} : { preview_url: upload.previewUrl }),
                 ...(args[2]
                     ? {
                           alias_url: aliasUrl({
