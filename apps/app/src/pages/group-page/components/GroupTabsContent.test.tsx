@@ -97,9 +97,10 @@ vi.mock('components/EmptyStateAddExpenseButton', () => ({
 
 vi.mock('./GroupBalancesTab', () => ({ GroupBalancesTab: () => null }));
 vi.mock('./GroupSettingsTab', () => ({
-    GroupSettingsTab: ({ hasEditGroup = false }: { hasEditGroup?: boolean }) => (
-        <div data-testid="group-settings" data-edit-group={String(hasEditGroup)} />
-    ),
+    GroupSettingsTab: () => <div data-testid="group-settings" data-layout="list" />,
+}));
+vi.mock('./GroupSettingsForm', () => ({
+    GroupSettingsForm: () => <div data-testid="group-settings" data-layout="form" />,
 }));
 
 const creator = {
@@ -393,7 +394,7 @@ const tabNames = (): (string | null)[] =>
         .getAllByRole('tab')
         .map(tab => tab.textContent);
 
-test('GRP-064 from lg the tabs read Expenses, Settlements, Settings; Settings has Edit group', async () => {
+test('GRP-064 GRP-066 from lg the tabs read Expenses, Settlements, Settings; Settings is the form', async () => {
     const user = userEvent.setup();
     renderTabs(groupWithTwoMembers, { isDesktop: true });
 
@@ -405,10 +406,10 @@ test('GRP-064 from lg the tabs read Expenses, Settlements, Settings; Settings ha
 
     await user.click(screen.getByRole('tab', { name: 'page.tabs.settings' }));
 
-    expect(screen.getByTestId('group-settings').dataset.editGroup).toBe('true');
+    expect(screen.getByTestId('group-settings').dataset.layout).toBe('form');
 });
 
-test('GRP-064 below lg the tabs read Expenses, Balances, Settings without Edit group', async () => {
+test('GRP-064 GRP-066 below lg the tabs read Expenses, Balances, Settings; Settings is the list', async () => {
     const user = userEvent.setup();
     renderTabs(groupWithTwoMembers);
 
@@ -416,7 +417,7 @@ test('GRP-064 below lg the tabs read Expenses, Balances, Settings without Edit g
 
     await user.click(screen.getByRole('tab', { name: 'page.tabs.settings' }));
 
-    expect(screen.getByTestId('group-settings').dataset.editGroup).toBe('false');
+    expect(screen.getByTestId('group-settings').dataset.layout).toBe('list');
 });
 
 /** An expense (`e-*`) or settlement (`s-*`) preview: the chain's creating event sets the kind. */
@@ -488,7 +489,7 @@ test('GRP-064 crossing lg keeps Settings open and shows Expenses for a tab the w
     rerender(<GroupTabsContent {...props} isDesktop />);
 
     expect(selected('page.tabs.settings')).toBe('true');
-    expect(screen.getByTestId('group-settings').dataset.editGroup).toBe('true');
+    expect(screen.getByTestId('group-settings').dataset.layout).toBe('form');
 
     await user.click(screen.getByRole('tab', { name: 'page.tabs.settlements' }));
     rerender(<GroupTabsContent {...props} />);

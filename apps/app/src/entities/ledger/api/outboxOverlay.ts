@@ -12,11 +12,15 @@ import { isOfflineWritesFlagOn } from 'shared/offline/offlineWrites';
 import {
     discardOutboxEntry,
     discardOutboxOps,
+    discardOutboxOpsOfEntry,
     outboxOpStatus,
     retryOutboxOps,
 } from 'shared/offline/outboxDrain';
 import { isStoragePersisted } from 'shared/offline/outboxRegistry';
 import {
+    claimRecreate,
+    type DiscardResult,
+    type EntryOpsFallback,
     failedEntryIds,
     failedOutboxOps,
     type FailedReason,
@@ -32,6 +36,10 @@ import {
     outboxRestoreState,
     outboxSendingOpId,
     pendingOutboxOps,
+    RECREATE_CLAIM_TTL_MS,
+    recreateClaimOf,
+    type RecreateClaimRef,
+    releaseRecreateClaim,
     unreadableOutboxCount,
 } from 'shared/offline/outboxStore';
 
@@ -41,10 +49,10 @@ import {
     fromExpenseSnapshotWire,
     recreatedExpenseDraft,
 } from '../model/recreateExpense';
-import { fromExpensePatchWire } from '../model/toExpenseWire';
+import { type ExpensePatchWire, fromExpensePatchWire } from '../model/toExpenseWire';
 import type { ExpenseDraft, LedgerEntry } from '../model/types';
 
-import { type LedgerOutboxOp, LedgerOutboxOpSchema } from './outbox';
+import { type LedgerOutboxOp, LedgerOutboxOpSchema, type UpdateExpenseOp } from './outbox';
 import { ledgerKeys } from './queries';
 
 /**
@@ -73,8 +81,9 @@ interface OutboxItemBase {
     readonly share: Money | null;
     /**
      * The other ops of the entry as last read, for the confirmation of a create's Cancel ("and N
-     * related edits"); the store decides the cancelled group itself (C2-15). Empty for an edit or
-     * a delete.
+     * related edits"); the store decides the cancelled group itself (C2-15). For a failed edit of
+     * an expense deleted by someone else, the other edits of the entry, discarded with it (#1274
+     * S3, `isEntryDiscardItem`). Empty for any other edit or a delete.
      */
     readonly relatedOpIds: readonly string[];
     /** Neither claimed nor sent (§2.5): a discard of it would be refused, so it is not offered. */
@@ -91,6 +100,11 @@ export interface FailedOutboxItem extends OutboxItemBase {
     readonly isRetrying: boolean;
     /** A readable expense op of this user that a Retry would send again. */
     readonly canRetry: boolean;
+    /**
+     * #1274 S4: until when (ms) an "Add as new" save (of any tab) holds this failed edit, as last
+     * read; null when none does. Meanwhile neither "Add as new" nor Discard is offered.
+     */
+    readonly recreatingUntil: number | null;
 }
 
 /** A conflict draft (§2.6): the user's changes of an expense another member changed meanwhile. */
@@ -182,6 +196,16 @@ const descriptionOf = (op: LedgerOutboxOp | null): string | null => {
     }
 };
 
+// KB NET-009: a failed edit whose expense was deleted by someone else.
+const isDeletedEdit = (op: OutboxOpBase, reason: FailedReason): boolean =>
+    op.kind === 'updateExpense' && reason === 'deletedRemotely';
+
+const recreatingUntilOf = (opId: string): number | null => {
+    const claim = recreateClaimOf(opId);
+
+    return claim ? claim.claimedAt + RECREATE_CLAIM_TTL_MS : null;
+};
+
 const buildOverlay = (): OutboxOverlay => {
     const owner = outboxOwner();
 
@@ -216,6 +240,11 @@ const buildOverlay = (): OutboxOverlay => {
     };
     const statusByOpId = new Map<string, OutboxItemStatus>();
     const blockedEntryIds = failedEntryIds();
+    // #1274 R2 L1: the other failed ops of an expense deleted by someone else cannot be retried
+    // (the store refuses them); only the deleted edit's own Discard or "Add as new" is offered.
+    const deletedEntryIds = new Set(
+        failedOps.filter(({ op, reason }) => isDeletedEdit(op, reason)).map(({ op }) => op.entryId),
+    );
     const pending = pendingOps.map((op): PendingOutboxItem => {
         const remote = outboxOpStatus(op.opId);
         const status: OutboxItemStatus =
@@ -230,13 +259,25 @@ const buildOverlay = (): OutboxOverlay => {
     });
     const failed = failedOps.map(({ op, reason }): FailedOutboxItem => ({
         ...base(op),
+        ...(isDeletedEdit(op, reason) && {
+            relatedOpIds: allOps
+                .filter(
+                    other =>
+                        other.entryId === op.entryId &&
+                        other.opId !== op.opId &&
+                        other.kind !== 'deleteExpense',
+                )
+                .map(other => other.opId),
+        }),
         reason,
         isRetrying: isRetryRequested(op.opId),
+        recreatingUntil: recreatingUntilOf(op.opId),
         canRetry:
             reason !== 'unreadable' &&
             reason !== 'conflict' &&
             op.owner === owner &&
-            asLedgerOp(op) !== null,
+            asLedgerOp(op) !== null &&
+            (isDeletedEdit(op, reason) || !deletedEntryIds.has(op.entryId)),
     }));
     const pendingUpdatesByEntryId = new Map<string, number>();
     const unreadableCount = unreadableOutboxCount();
@@ -311,27 +352,57 @@ export const useOutboxOverlay = (): OutboxOverlay => {
     );
 };
 
+const isEntryDiscardItem = (item: OutboxItemBase): boolean =>
+    'reason' in item && item.kind === 'updateExpense' && item.reason === 'deletedRemotely';
+
+// The failed op as this tab read it: the store's fallback when another tab removed it (#1274 L2).
+const entryOpsFallback = (opId: string): EntryOpsFallback | undefined => {
+    const failed = failedOutboxOps().find(({ op }) => op.opId === opId);
+
+    return failed && { entryId: failed.op.entryId, seq: failed.op.seq };
+};
+
+/**
+ * #1274 S3: the Discard of a failed edit whose expense was deleted by someone else takes the other
+ * edits of the expense with it, all or nothing (one being sent refuses the Discard): the next one
+ * would fail as deleted too and offer "Add as new" with the discarded changes. A queued delete of
+ * the expense stays and ends as a no-op (204, or a 404) (#1274 S1).
+ */
+const discardDeletedEdit = (opId: string): Promise<DiscardResult> =>
+    discardOutboxOpsOfEntry(opId, entryOpsFallback(opId), {
+        keepDeletes: true,
+        isAllOrNothing: true,
+    });
+
 /**
  * "Cancel operation" (§2.5). A create goes with every op of its entry, all or nothing, decided by
  * the store under the write lock (`discardOutboxEntry`); an edit or a delete alone. Resolves
  * whether the item was cancelled: false when it is being sent, already sent or gone (nothing of
- * a create's entry is cancelled then). A cancelled create leaves no entry in `ledger.entry(id)`;
- * a cancelled edit's entry is read again (its optimistic patch is gone, R1 N4).
+ * a create's entry is cancelled then). A failed edit of an expense deleted by someone else goes
+ * with the other edits of its entry (`discardDeletedEdit`, #1274 S3): done also when another tab
+ * already removed it and nothing was refused (#1274 R2 L2). A cancelled create leaves no entry in
+ * `ledger.entry(id)`; a cancelled edit's entry is read again (its optimistic patch is gone, R1 N4).
  */
 export const discardOutboxItem = (client: QueryClient, item: OutboxItemBase): Promise<boolean> =>
     (item.kind === 'createExpense'
         ? discardOutboxEntry(item.opId)
-        : discardOutboxOps([item.opId])
-    ).then(({ discarded }) => {
+        : isEntryDiscardItem(item)
+          ? discardDeletedEdit(item.opId)
+          : discardOutboxOps([item.opId])
+    ).then(({ discarded, refused }) => {
         const isDiscarded = discarded.includes(item.opId);
         const queryKey = ledgerKeys.entry(item.entryId);
+        const isDone = isEntryDiscardItem(item)
+            ? refused.length === 0 &&
+              (isDiscarded || !failedOutboxOps().some(({ op }) => op.opId === item.opId))
+            : isDiscarded;
 
         if (isDiscarded && item.kind === 'createExpense') {
             client.removeQueries({ queryKey, exact: true });
-        } else if (isDiscarded) {
+        } else if (isDone) {
             void client.invalidateQueries({ queryKey, exact: true });
         }
-        return isDiscarded;
+        return isDone;
     });
 
 /** "Retry" of a failed op (§2.5): resolves whether it was requested. */
@@ -346,10 +417,33 @@ export const isRecreatableOutboxItem = (item: FailedOutboxItem): boolean =>
     item.kind === 'updateExpense' && item.reason === 'deletedRemotely' && item.canRetry;
 
 /**
+ * #1274 F2: the failed edit's patch with the patches of the later edits of its entry (queued or
+ * failed, readable) merged on top in `seq` order, like a conflict draft (§2.6): they leave the
+ * outbox with the failed edit once the new expense is saved, so their changes go into it. The
+ * merged patch is read as one (`fromExpensePatchWire`): one unreadable later patch makes the whole
+ * copy not restorable (#1274 N2, kept: a copy without that edit's changes would drop them).
+ */
+const laterOpsOfEntry = (op: OutboxOpBase): OutboxOpBase[] =>
+    [...pendingOutboxOps(), ...failedOutboxOps().map(failed => failed.op)].filter(
+        other => other.entryId === op.entryId && other.seq > op.seq,
+    );
+
+const mergedEntryPatch = (op: UpdateExpenseOp): ExpensePatchWire =>
+    laterOpsOfEntry(op)
+        .sort((left, right) => left.seq - right.seq)
+        .reduce<ExpensePatchWire>((merged, other) => {
+            const later = asLedgerOp(other);
+
+            return later?.kind === 'updateExpense' ? { ...merged, ...later.patch } : merged;
+        }, op.patch);
+
+/**
  * KB NET-009: the new expense "Add as new" opens the form with: the expense as saved when the
  * failed edit was queued (the op's snapshot; for an op queued before it, the cached entry) with
- * its queued patch applied. Null when the op is gone, not recreatable or not readable, or there is
- * no copy of the expense.
+ * its queued patch and those of the later edits of the expense applied (`mergedEntryPatch`). Null
+ * when the op is gone, not recreatable or not readable, or there is no copy of the expense; and
+ * when the user deleted the expense after the edit (#1274 S1: a later delete of the entry is
+ * queued or failed): only Discard then, and the delete ends as a no-op (204, or a 404).
  */
 export const recreatedOutboxExpense = (
     client: QueryClient,
@@ -364,6 +458,9 @@ export const recreatedOutboxExpense = (
     if (op?.kind !== 'updateExpense') {
         return null;
     }
+    if (laterOpsOfEntry(op).some(other => other.kind === 'deleteExpense')) {
+        return null;
+    }
     const snapshot =
         fromExpenseSnapshotWire(op.snapshot) ??
         cachedExpenseSnapshot(client.getQueryData<LedgerEntry>(ledgerKeys.entry(op.entryId)));
@@ -371,30 +468,83 @@ export const recreatedOutboxExpense = (
     if (!snapshot) {
         return null;
     }
-    const patch = fromExpensePatchWire(op.patch, snapshot.expense.amount.currency);
+    const patch = fromExpensePatchWire(mergedEntryPatch(op), snapshot.expense.amount.currency);
 
     // An unreadable patch would drop the user's changes: no new expense then.
     return patch ? recreatedExpenseDraft(snapshot, patch) : null;
 };
 
 /**
- * KB NET-009: once the new expense is saved (sent or queued), the failed edit leaves the outbox and
- * its deleted entry the cache. Resolves whether the failed edit is gone: discarded now, or already
- * out of the outbox (another tab discarded it); false when it was refused and is still there.
+ * #1274 S4: what "Add as new" may do on save. `claimed`: this save holds the failed edit and may
+ * create the expense (`claim` is null with the flag off: there is no outbox); `taken`: another
+ * save (another tab or window) is adding it; `gone`: it is no longer in the outbox (added or
+ * discarded elsewhere). Only `claimed` creates anything.
  */
-export const discardRecreatedOutboxOp = (client: QueryClient, opId: string): Promise<boolean> => {
-    // Flag off there is no outbox, so no failed edit is left.
+export type RecreateClaimOutcome =
+    | { readonly status: 'claimed'; readonly claim: RecreateClaimRef | null }
+    | { readonly status: 'taken' | 'gone' };
+
+/**
+ * #1274 S4, claim before create: the outbox is shared by every tab and window of the profile, so
+ * two tabs could each save "Add as new" for one failed edit and create the expense twice. The save
+ * first claims the failed edit in the store, under the write lock (`claimRecreate`); the create is
+ * sent (or queued) only when the claim is this save's. Then:
+ * - created (sent or queued): the failed edit leaves with the later ops of its entry
+ *   (`discardRecreatedOutboxOp`; a queued create already did it in its append write);
+ * - not created (a refusal, a failed request or append): the claim is released
+ *   (`releaseRecreatedOutboxOp`), the row is offered again (Retry is never: F3; Discard or "Add as
+ *   new");
+ * - the tab closed or crashed meanwhile: the claim expires after `RECREATE_CLAIM_TTL_MS` (2 min)
+ *   and counts as free; until then the row shows it is being added in every tab, with no "Add as
+ *   new" and no Discard, and the store refuses a Discard (`discardOpsOfEntry`).
+ * Rejects when the claim write failed (nothing claimed, nothing to create).
+ */
+export const claimRecreatedOutboxOp = (opId: string): Promise<RecreateClaimOutcome> => {
     if (!isOfflineWritesFlagOn()) {
+        return Promise.resolve({ status: 'claimed', claim: null });
+    }
+    return claimRecreate(opId, crypto.randomUUID());
+};
+
+/** #1274 S4: a save that created nothing gives its claim back (never another save's). */
+export const releaseRecreatedOutboxOp = (claim: RecreateClaimRef | null): Promise<void> =>
+    claim === null ? Promise.resolve() : releaseRecreateClaim(claim);
+
+/**
+ * KB NET-009: once the new expense is saved (sent or queued), the failed edit leaves the outbox
+ * with every later op of its entry (#1274 F2: one write, `discardOutboxOpsOfEntry`), and its
+ * deleted entry the cache. Resolves whether nothing of the old expense is left: the failed edit
+ * discarded now or already out of the outbox (a queued create's append write, or another tab),
+ * and no op of the entry refused; false when something was refused (being sent, or another live
+ * claim, #1274 S4) and is still there. The claim's entry and `seq` (read when claimed) locate the
+ * later ops once the failed edit is gone (#1274 L2). Flag off (`claim` null): nothing is left.
+ */
+export const discardRecreatedOutboxOp = (
+    client: QueryClient,
+    claim: RecreateClaimRef | null,
+): Promise<boolean> => {
+    // Flag off there is no outbox, so no failed edit is left.
+    if (claim === null || !isOfflineWritesFlagOn()) {
         return Promise.resolve(true);
     }
-    const failed = failedOutboxOps().find(({ op }) => op.opId === opId);
+    const { opId, claimId, entryId, seq } = claim;
 
-    return discardOutboxOps([opId]).then(({ discarded }) => {
-        const isDiscarded = discarded.includes(opId);
+    // A queued delete of the expense stays, as on Discard (#1274 R2: one rule for deletes).
+    return discardOutboxOpsOfEntry(
+        opId,
+        { entryId, seq },
+        { keepDeletes: true, recreateClaimId: claimId },
+    ).then(({ discarded, refused }) => {
+        const isDone =
+            refused.length === 0 &&
+            (discarded.includes(opId) || !failedOutboxOps().some(({ op }) => op.opId === opId));
 
-        if (isDiscarded && failed) {
-            client.removeQueries({ queryKey: ledgerKeys.entry(failed.op.entryId), exact: true });
+        if (isDone) {
+            client.removeQueries({ queryKey: ledgerKeys.entry(entryId), exact: true });
         }
-        return isDiscarded || !failedOutboxOps().some(({ op }) => op.opId === opId);
+        return isDone;
     });
 };
+
+// #1274 S4: an "Add as new" create whose queued append was refused (`taken` or `gone`).
+export { RecreateClaimLostError } from 'shared/offline/outboxStore';

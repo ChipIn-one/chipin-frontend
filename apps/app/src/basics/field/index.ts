@@ -6,6 +6,7 @@ import {
     FieldBox,
     type FieldControlProps,
     fieldHintId,
+    type FieldLabelPlacement,
     type FieldProps,
     type FieldSize,
 } from './Field';
@@ -26,6 +27,7 @@ export {
     type FieldControlProps,
     type FieldErrorOptions,
     fieldHintId,
+    type FieldLabelPlacement,
     type FieldProps,
     type FieldSize,
     PhotoField,

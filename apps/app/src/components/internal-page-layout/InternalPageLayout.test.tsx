@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
+
+import { useSidebarStore } from 'store/ui-prefs';
 
 import { InternalPageLayout } from './InternalPageLayout';
 import layoutCss from './InternalPageLayout.module.css?raw';
@@ -9,6 +11,7 @@ const availability = vi.hoisted(() => ({ isVisible: false }));
 
 vi.mock('components/nav-bars', () => ({
     DESKTOP_SHELL_MAX_WIDTH: '1200px',
+    DESKTOP_RAIL_SHELL_MAX_WIDTH: '988px',
     AppSidebar: () => <aside aria-label="Desktop navigation" />,
     AppTabBar: () => <nav aria-label="Mobile navigation" />,
 }));
@@ -27,6 +30,7 @@ const renderLayout = () =>
 
 beforeEach(() => {
     availability.isVisible = false;
+    useSidebarStore.setState({ isCollapsed: false });
 });
 
 test('renders desktop and mobile navigation around internal page content', () => {
@@ -56,4 +60,21 @@ test('DSH-024 #1145 the content reserves the tab bar only below 1024 px (to 1023
         );
 
     expect(clearance?.[1]).toBe('1023');
+});
+
+test('DSH-029 DSH-033 the shell narrows with the rail, so the page keeps its widths and stays centred', () => {
+    renderLayout();
+
+    const shell = screen
+        .getByRole('main', { name: 'Page content' })
+        .closest('[style*="max-width"]');
+
+    expect(shell?.getAttribute('style')).toContain('1200px');
+
+    act(() => {
+        useSidebarStore.getState().setIsCollapsed(true);
+    });
+
+    expect(shell?.getAttribute('style')).toContain('988px');
+    useSidebarStore.getState().setIsCollapsed(false);
 });

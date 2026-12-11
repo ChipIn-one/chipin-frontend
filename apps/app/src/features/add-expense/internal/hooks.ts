@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { matchPath, useLocation } from 'react-router-dom';
@@ -6,8 +6,14 @@ import { matchPath, useLocation } from 'react-router-dom';
 import { EXPENSE_SUBMIT_BLOCKERS } from 'constants/chipin';
 import { ROUTES } from 'constants/routes';
 import {
+    claimRecreatedOutboxOp,
     discardConflictDraft,
     discardRecreatedOutboxOp,
+    isRecreatedEntryDeleted,
+    RecreateClaimLostError,
+    type RecreateClaimOutcome,
+    recreatedEntryId,
+    releaseRecreatedOutboxOp,
     reportConflictDraftFailure,
 } from 'entities/ledger';
 import { type SelfUserSettings, userDefaultCategory, userSkipCategory } from 'entities/users';
@@ -159,7 +165,11 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
     const client = useQueryClient();
     const { createExpense, isPending: isCreating } = useCreateExpense();
     const { updateExpense, isPending: isUpdating } = useUpdateExpense();
-    const isSubmitting = isCreating || isUpdating;
+    // #1274 S4: an "Add as new" save from its claim until it settled; a second press meanwhile
+    // does nothing (its own claim would find the first one's live).
+    const isRecreatingRef = useRef(false);
+    const [isRecreating, setIsRecreating] = useState(false);
+    const isSubmitting = isCreating || isUpdating || isRecreating;
 
     const onSubmit = useCallback(() => {
         const state = useExpenseModalStore.getState();
@@ -254,50 +264,137 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
         // KB NET-009 (#1140): the failed edit this create adds back as new.
         const { recreatedOpId } = state;
 
-        if (groupId) {
-            createdExpenses.startCreate(groupId);
-        }
+        // #1274 S4: the failed edit is already added or discarded elsewhere: the form closes.
+        const onRecreateGone = (): void => {
+            toast.error(t('toasts:offline.recreateGone'));
+            onClose();
+        };
 
-        // §2.7: the client entry id of this opening of the form; a repeated submit carries it.
-        createExpense({ expense: params, clientEntryId: state.clientEntryId ?? undefined })
-            .then(({ queued }) => {
-                // NET-009: the new expense is saved (or queued): the failed edit leaves the outbox.
-                // L3: when it stays (refused, or the write failed), the toast says the expense is
-                // saved and the old edit is still to discard, so it is not added twice.
-                if (recreatedOpId !== null) {
-                    const onNotDiscarded = (): void => {
-                        toast.error(t('toasts:offline.recreatedNotDiscarded'));
-                    };
-
-                    void discardRecreatedOutboxOp(client, recreatedOpId).then(isGone => {
-                        if (!isGone) {
-                            onNotDiscarded();
-                        }
-                    }, onNotDiscarded);
+        const create = (outcome: RecreateClaimOutcome): Promise<void> => {
+            // #1274 S4: nothing is created here. Another tab or window is adding the failed edit
+            // (`taken`): the form stays open with the user's changes (R3 N-6), a later save finds
+            // it added (`gone`) or free again. Already added or discarded (`gone`): it closes.
+            if (outcome.status !== 'claimed') {
+                if (outcome.status === 'taken') {
+                    toast.error(t('toasts:offline.recreateTaken'));
+                } else {
+                    onRecreateGone();
                 }
-                onClose();
-                // A queued expense is not on the server yet: its toast is the outbox's (L5).
-                if (queued) {
-                    // TODO(offline writes launch, VITE_FEATURE_OFFLINE_WRITES, 03-17): record the
-                    // create when the outbox delivers it; the outbox has no delivery hook yet, so a
-                    // queued first expense opens no Done sheet.
-                    createdExpenses.endCreate();
+                return Promise.resolve();
+            }
+            const { claim } = outcome;
+
+            if (groupId) {
+                createdExpenses.startCreate(groupId);
+            }
+
+            // NET-009: the new expense is saved, queued or already added: the failed edit leaves
+            // the outbox. L3: when it stays (refused, or the write failed), the toast says the
+            // expense is saved and the old edit is still to discard, so it is not added twice.
+            // R4 N-3, R5: `onDone` is the branch's own toast; when the failed edit stays, the
+            // "discard the old change" toast shows instead (exactly one toast either way).
+            const discardRecreated = (onDone?: () => void): void => {
+                if (recreatedOpId === null) {
                     return;
                 }
-                toast.success(
-                    t(
-                        recreatedOpId === null
-                            ? 'toasts:expense.created'
-                            : 'toasts:expense.recreated',
-                    ),
-                );
-                if (groupId) {
-                    createdExpenses.recordCreated(groupId);
-                }
+                const onNotDiscarded = (): void => {
+                    toast.error(t('toasts:offline.recreatedNotDiscarded'));
+                };
+
+                void discardRecreatedOutboxOp(client, claim).then(isGone => {
+                    if (isGone) {
+                        onDone?.();
+                    } else {
+                        onNotDiscarded();
+                    }
+                }, onNotDiscarded);
+            };
+
+            // §2.7: the client entry id of this opening of the form; a repeated submit carries it.
+            // #1274 S4: a queued create discards the claimed failed edit in its append write. R3
+            // S-2: "Add as new" creates with the id derived from the failed edit (online too), so
+            // a repeated create of it is the same create (EXP-008: 200 replay, 410 deleted since).
+            return createExpense({
+                expense: params,
+                clientEntryId:
+                    recreatedOpId !== null
+                        ? recreatedEntryId(recreatedOpId)
+                        : (state.clientEntryId ?? undefined),
+                ...(claim && { recreates: claim }),
             })
-            .catch((error: unknown) => {
-                createdExpenses.endCreate();
-                onMutationError(error);
+                .then(({ queued, isDifferentReplay }) => {
+                    // R4 SF-1: a 200 replay of the expense added earlier from this failed edit,
+                    // stored with other values: nothing new was created, the stored one is to check.
+                    if (isDifferentReplay) {
+                        discardRecreated(() => {
+                            toast.warning(t('toasts:offline.recreateReplayDiffers'));
+                        });
+                        createdExpenses.endCreate();
+                        onClose();
+                        return;
+                    }
+                    discardRecreated();
+                    onClose();
+                    // A queued expense is not on the server yet: its toast is the outbox's (L5).
+                    if (queued) {
+                        // TODO(offline writes launch, VITE_FEATURE_OFFLINE_WRITES, 03-17): record
+                        // the create when the outbox delivers it; the outbox has no delivery hook
+                        // yet, so a queued first expense opens no Done sheet.
+                        createdExpenses.endCreate();
+                        return;
+                    }
+                    toast.success(
+                        t(
+                            recreatedOpId === null
+                                ? 'toasts:expense.created'
+                                : 'toasts:expense.recreated',
+                        ),
+                    );
+                    if (groupId) {
+                        createdExpenses.recordCreated(groupId);
+                    }
+                })
+                .catch((error: unknown) => {
+                    createdExpenses.endCreate();
+                    // R3 S-2: the expense of this failed edit was added and deleted since (410 to
+                    // a request that carried its id, R4 N-1): nothing is created again, the
+                    // failed edit leaves; one toast says so (R4 N-3).
+                    if (recreatedOpId !== null && isRecreatedEntryDeleted(error)) {
+                        discardRecreated(() => {
+                            toast.error(t('toasts:offline.recreateAlreadyAdded'));
+                        });
+                        onClose();
+                        return;
+                    }
+                    // #1274 S4: nothing was created: the failed edit is offered again.
+                    void releaseRecreatedOutboxOp(claim).catch(() => undefined);
+                    // R3 N-1: the queued create's claim was lost: its toast says why; the form
+                    // closes only once the failed edit is gone (R3 N-6).
+                    if (error instanceof RecreateClaimLostError && error.reason === 'gone') {
+                        onRecreateGone();
+                        return;
+                    }
+                    onMutationError(error);
+                });
+        };
+
+        if (recreatedOpId === null) {
+            void create({ status: 'claimed', claim: null });
+            return;
+        }
+        if (isRecreatingRef.current) {
+            return;
+        }
+        isRecreatingRef.current = true;
+        setIsRecreating(true);
+        // #1274 S4: claim before create; a failed claim write creates nothing.
+        void claimRecreatedOutboxOp(recreatedOpId)
+            .then(create, () => {
+                toast.error(t('toasts:offline.actionFailed'));
+            })
+            .finally(() => {
+                isRecreatingRef.current = false;
+                setIsRecreating(false);
             });
     }, [client, createExpense, onClose, t, updateExpense]);
 

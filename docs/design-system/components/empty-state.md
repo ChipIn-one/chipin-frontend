@@ -33,17 +33,18 @@ Two variants:
 Source: [`basics/empty-states/EmptyState.tsx`](../../../apps/app/src/basics/empty-states/EmptyState.tsx)
 and [`EmptyState.module.css`](../../../apps/app/src/basics/empty-states/EmptyState.module.css).
 
-| Prop          | Variant | Type                    | Default     | Description                                                                  |
-| ------------- | ------- | ----------------------- | ----------- | ---------------------------------------------------------------------------- |
-| `variant`     | both    | `'page' \| 'inline'`    | required    | Section or screen, or a line in a list                                       |
-| `title`       | both    | `string`                | required    | Translated; a `p`, not a heading (the screen keeps its title)                |
-| `description` | both    | `string`                | —           | One line of explanation                                                      |
-| `action`      | both    | `ReactElement`          | —           | The one action at most: a single DS `Button`                                 |
-| `art`         | page    | `ReactElement`          | —           | A scene from `components/illustrations`; rendered `aria-hidden`              |
-| `artSize`     | page    | `'hero' \| 'spot'`      | `'spot'`    | Hero 280 x 210 (up to 360 x 270 from `md`, title-2 / title-1); spot 120 x 90 |
-| `contained`   | page    | `boolean`               | `false`     | On a card surface: a section among other sections (Home, Solo)               |
-| `icon`        | inline  | `ReactElement`          | required    | A lucide icon in the 40 tile (`aria-hidden`)                                 |
-| `tone`        | inline  | `'neutral' \| 'accent'` | `'neutral'` | `accent` for a positive line (`All settled`)                                 |
+| Prop          | Variant | Type                         | Default     | Description                                                                                                                       |
+| ------------- | ------- | ---------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `variant`     | both    | `'page' \| 'inline'`         | required    | Section or screen, or a line in a list                                                                                            |
+| `title`       | both    | `string`                     | required    | Translated; a `p`, not a heading (the screen keeps its title), unless `titleAs`                                                   |
+| `description` | both    | `string`                     | —           | One line of explanation                                                                                                           |
+| `action`      | both    | `ReactElement`               | —           | The one action at most: a single DS `Button`                                                                                      |
+| `art`         | page    | `ReactElement`               | —           | A scene from `components/illustrations`; rendered `aria-hidden`                                                                   |
+| `artSize`     | page    | `'hero' \| 'card' \| 'spot'` | `'spot'`    | Hero 280 x 210 (up to 360 x 270 from `md`, title-2 / title-1); card 300 x 225, never wider than the card (DSH-032); spot 120 x 90 |
+| `contained`   | page    | `boolean`                    | `false`     | On a card surface: a section among other sections (Home, Solo)                                                                    |
+| `titleAs`     | page    | `'h2' \| 'h3'`               | —           | A `section` labelled by the title, rendered as this heading (DSH-032)                                                             |
+| `icon`        | inline  | `ReactElement`               | required    | A lucide icon in the 40 tile (`aria-hidden`)                                                                                      |
+| `tone`        | inline  | `'neutral' \| 'accent'`      | `'neutral'` | `accent` for a positive line (`All settled`)                                                                                      |
 
 A spot scene is plain (no drifting bars under 160 px wide, [illustrations.md](../illustrations.md)).
 The scenes are `EmptyScene` and `ErrorScene` (`components/illustrations`, a `plain` prop drops
@@ -69,6 +70,16 @@ preset takes at most one action.
 | `offline`            | A block with nothing cached and no network                                                                                      | page, Error spot (or `inline`)                         | `errors:network.offline`                                                                                | none (the offline banner has Retry)           | states.md |
 | `loadError`          | A failed first load (Activity, Home, group, Friends, details)                                                                   | page, Error spot                                       | the caller's `title` / `description`                                                                    | secondary Retry (`activity:retryAction`)      | states.md |
 | `soloInDevelopment`  | Solo page: `section="activity"` spot, `"summary"` inline                                                                        | page, Empty spot, contained / inline                   | `dashboard:solo.activityTitle` or `solo.summaryTitle` / `solo.inDevelopment`                            | Go to dashboard (secondary / tertiary sm)     | DSH-016   |
+
+`noActivity` also takes `next` (DSH-032, #471): `group`, `friend` or `waiting` (with the one
+waiting group's name, or none when several wait) switches to the `activity:emptyNext.*` texts; on
+Home (`size="card"`, 300 x 225 art, or `textOnly`) it is a section labelled by its title (h2 below `lg`, h3 under the feed h2), and
+`waiting` shows the Invite scene. Screens use `EmptyFeedNextStep` (`components/EmptyFeedNextStep`),
+which picks the step from the groups list and the known users: Home shows it above the feed before
+the first expense or settlement (the DSH-012 condition), the Activity page as its unfiltered empty
+state. `group` and `friend` carry the secondary Add expense below; `waiting` has no Add expense
+target, so its one action is the primary `Invite people`, which opens the InviteSheet of the most
+recently created waiting group.
 
 The Add expense action is `useEmptyStateAddExpenseAction()` (`components/EmptyStateAddExpenseButton`):
 the secondary `Add expense` (the header action and the phone FAB stay the one primary entry, #1159), `undefined` where the shell action is absent (EXP-065). The activity

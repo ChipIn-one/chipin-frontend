@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 
-import { shouldEmitWorkersSourcemaps, shouldUploadSourcemaps } from './sentry-sourcemaps';
+import {
+    SENTRY_UPLOAD_SOURCEMAPS,
+    shouldEmitWorkersSourcemaps,
+    shouldUploadSourcemaps,
+} from './sentry-sourcemaps';
 
 test('uploads source maps for a Vercel production build', () => {
     expect(shouldUploadSourcemaps({ VERCEL: '1', VERCEL_ENV: 'production' })).toBe(true);
@@ -51,5 +55,22 @@ describe('shouldEmitWorkersSourcemaps', () => {
         ],
     ])('does not emit for %s', (_name, env, isRelease) => {
         expect(shouldEmitWorkersSourcemaps(env, isRelease)).toBe(false);
+    });
+});
+
+// #1261: `filesToDeleteAfterUpload` is deprecated in @sentry/vite-plugin 11.24 and removed in 12.
+describe('SENTRY_UPLOAD_SOURCEMAPS', () => {
+    test('removes every source map from the build output with sourcemaps.delete', () => {
+        expect(SENTRY_UPLOAD_SOURCEMAPS.delete).toBe(true);
+        expect(SENTRY_UPLOAD_SOURCEMAPS).not.toHaveProperty('filesToDeleteAfterUpload');
+        expect(SENTRY_UPLOAD_SOURCEMAPS).not.toHaveProperty('deleteSourcemapsAfterUpload');
+    });
+
+    test('uploads the same assets as before', () => {
+        expect(SENTRY_UPLOAD_SOURCEMAPS.assets).toBe('./dist/**');
+        expect(SENTRY_UPLOAD_SOURCEMAPS.ignore).toEqual([
+            '**/node_modules/**',
+            './dist/assets/rolldown-runtime-*.js',
+        ]);
     });
 });

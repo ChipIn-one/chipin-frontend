@@ -5,7 +5,7 @@ import { useFriendInvite } from 'hooks/pwaHooks';
 import { useSelfUser } from 'hooks/useSelfUser';
 
 import { Button } from 'basics/buttons';
-import { TopBar } from 'basics/top-bar';
+import { type TitleFocusLatch, TopBar } from 'basics/top-bar';
 import { AddExpenseButton } from 'components/AddExpenseButton';
 
 interface Props {
@@ -14,6 +14,8 @@ interface Props {
      * (FriendInviteEmptyState) and its Invite friends is the one main entry: no Add friend here.
      */
     isFriendsEmpty?: boolean;
+    /** The page's latch (DSH-029): this layout decides the open, so widening takes no focus. */
+    titleFocusLatch?: TitleFocusLatch;
 }
 
 /**
@@ -21,7 +23,7 @@ interface Props {
  * shares or copies the personal invite; hidden while the list is empty) and, from `sm`, the Add
  * expense primary.
  */
-const FriendsTopBar = ({ isFriendsEmpty = false }: Props) => {
+const FriendsTopBar = ({ isFriendsEmpty = false, titleFocusLatch }: Props) => {
     const { t } = useTranslation(['friends', 'common']);
     const inviteToken = useSelfUser()?.inviteToken;
     const invite = useFriendInvite(inviteToken ?? '');
@@ -39,6 +41,7 @@ const FriendsTopBar = ({ isFriendsEmpty = false }: Props) => {
         <TopBar
             variant="large"
             title={t('friends:title')}
+            titleFocusLatch={titleFocusLatch}
             actions={
                 <>
                     {isFriendsEmpty ? null : (

@@ -69,7 +69,7 @@ test('Escape and a press on the scrim close it', async () => {
 
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await nextTick();
-    press(scrimOf(screen.getByRole('dialog')));
+    await press(scrimOf(screen.getByRole('dialog')));
     expect(screen.queryByRole('dialog')).toBeNull();
 });
 
@@ -85,7 +85,7 @@ test('busy: the close control is disabled and Escape and the scrim do not close 
     expect(screen.getByRole('button', { name: 'Close' })).toHaveProperty('disabled', true);
     await user.keyboard('{Escape}');
     await nextTick();
-    press(scrimOf(screen.getByRole('dialog')));
+    await press(scrimOf(screen.getByRole('dialog')));
 
     expect(onOpenChange).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'New group' })).toBeTruthy();
@@ -106,7 +106,7 @@ test('NET-003: a press on the top layer is not an outside press', async () => {
 
     await user.click(screen.getByRole('button', { name: 'Open' }));
     await nextTick();
-    press(screen.getByText('Toast action'));
+    await press(screen.getByText('Toast action'));
 
     expect(screen.getByRole('dialog', { name: 'New group' })).toBeTruthy();
 });

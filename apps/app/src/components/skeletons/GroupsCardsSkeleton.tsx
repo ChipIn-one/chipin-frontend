@@ -10,7 +10,7 @@ const SKELETON_ROWS = [0, 1, 2] as const;
 /**
  * The groups section while it loads (#1016): the header (title, search and add), three filter
  * chips and three group rows with the tile and the balance. Below `lg` the header follows the
- * #450 header (a taller title, a 36 search circle and a 36 Create button).
+ * #450 header (a 36 search circle and a 36 Create button).
  */
 const GroupsCardsSkeleton = () => {
     const { t } = useTranslation('skeletons');

@@ -11,6 +11,7 @@ import {
     escapeRegExp,
     expectExpenseDialogMembers,
     groupSettleUpOpener,
+    isDesktopLayout,
     openExpenseSplitSheet,
     openGroupTab,
     settledStatus,
@@ -158,6 +159,13 @@ const openActivityDetails = async (context: CaptureContext, row: Locator): Promi
     await gotoAfterGroupsList(page, '/activity');
     await scrollUntilVisible(page, row);
     await visibleOne(row).click();
+    // From `lg` a row selects itself for the details pane (ACT-043, #1235): its Open goes on.
+    if (isDesktopLayout(page)) {
+        await page
+            .getByRole('complementary', { name: 'Activity details' })
+            .getByRole('link', { name: /^Open (expense|settlement)$/ })
+            .click();
+    }
     await expect(page).toHaveURL(/\/activity\/[^/?#]+$/);
     const parentActivityId = new URL(page.url()).pathname.split('/').pop();
     if (parentActivityId) {
@@ -195,9 +203,50 @@ const settingsDialog = (button: string | RegExp): Recipe =>
         await expect(dialog(context.page)).toBeVisible();
     });
 
+/**
+ * From `lg` the friends page folds the friends with nothing owed into one "Settled up" row
+ * (USR-014, #1235): this waits for the loaded list and, with `expand`, opens that row in place so
+ * their rows are listed as below `lg`. Below `lg` nothing is folded.
+ */
+const showSettledFriends = async (page: Page, expand: boolean): Promise<void> => {
+    if (!isDesktopLayout(page)) {
+        return;
+    }
+    const toggle = page.getByRole('button', { name: /^Settled up/ });
+    // The list has loaded: the folded row, or "With balances" when no friend is settled.
+    await expect(
+        toggle.or(page.getByRole('heading', { name: 'With balances', exact: true })).first(),
+    ).toBeVisible();
+    if (expand && (await toggle.count()) > 0) {
+        if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+            await toggle.click();
+        }
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    }
+};
+
+/**
+ * The friends page showing `text` in a friend's row. In the capture scenarios every friend is
+ * settled (the page lists only direct balances), so from `lg` the folded "Settled up" row stands
+ * for them unless `expand` opens it (USR-014).
+ */
+const showsFriend = (text: string, expand: boolean): Recipe =>
+    recipe(async context => {
+        await visitSignedIn(context);
+        if (isDesktopLayout(context.page)) {
+            await showSettledFriends(context.page, expand);
+            if (!expand) {
+                return;
+            }
+        }
+        await expectVisibleText(context.page, text);
+    });
+
 /** The friends page, a friend's "More actions" menu, then one of its items. */
 const openFriendMenuItem = async (page: Page, friend: string, item: string): Promise<void> => {
     await gotoAfterGroupsList(page, '/friends');
+    // The scenarios' friends are settled: from `lg` their rows are under the folded row.
+    await showSettledFriends(page, true);
     await clickButton(page, `More actions for ${friend}`);
     await visibleOne(page.getByRole('menuitem', { name: item })).click();
 };
@@ -305,6 +354,11 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     }),
     'group.settings': recipe(async context => {
         const panel = await openGroupTab(context.page, groupId(context), 'Settings');
+        // GRP-066: from `lg` the Settings tab is the form of section cards (Group, Danger zone).
+        if (isDesktopLayout(context.page)) {
+            await expect(panel.getByRole('region', { name: 'Danger zone' })).toBeVisible();
+            return;
+        }
         await expect(
             visibleOne(panel.getByRole('button', { name: 'Invite people', exact: true })),
         ).toBeVisible();
@@ -460,7 +514,7 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         ),
     ),
 
-    friends: showsText('E2E B'),
+    friends: showsFriend('E2E B', false),
     // FriendInviteEmptyState is the invite onboarding (components/invite-onboarding): its card.
     'friends.empty': recipe(async context => {
         await visitSignedIn(context);
@@ -468,11 +522,11 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
             visibleOne(context.page.getByRole('button', { name: 'Invite friends', exact: true })),
         ).toBeVisible();
     }),
-    'friends.settled': showsText('E2E B'),
+    'friends.settled': showsFriend('E2E B', true),
     'friends.loading': holdsRead(),
     'friends.error': showsLoadError(),
-    'friends.offline': showsText('E2E B'),
-    'friends.long-content': showsText(LONG_MEMBER),
+    'friends.offline': showsFriend('E2E B', false),
+    'friends.long-content': showsFriend(LONG_MEMBER, true),
 
     settings: showsText(/^Profile$/),
     'settings.loading': holdsRead(),
@@ -597,7 +651,8 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
     'modal.kick-member': settingsDialog('Kick'),
     'modal.leave-group': settingsDialog('Leave group'),
     'modal.leave-group.owner': settingsDialog('Leave group'),
-    'modal.delete-group': settingsDialog('Remove group'),
+    // The list's Remove group; from `lg` the form's Delete group (GRP-066).
+    'modal.delete-group': settingsDialog(/^(Remove|Delete) group$/),
     'modal.user-avatar': recipe(async context => {
         await visitSignedIn(context);
         await clickButton(context.page, 'Change photo');

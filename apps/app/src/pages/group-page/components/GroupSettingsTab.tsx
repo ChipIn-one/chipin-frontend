@@ -1,19 +1,16 @@
-import { useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { PROP_COLOR } from '@chipin/tokens/theme';
-import { Box, Button, Flex, Separator, Spinner, Text } from '@radix-ui/themes';
-import { ChevronRightIcon, LogOutIcon, PencilIcon, Trash2Icon, UserMinusIcon } from 'lucide-react';
+import { Box, Button, Flex, Separator } from '@radix-ui/themes';
+import { ChevronRightIcon, LogOutIcon, Trash2Icon, UserMinusIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import type { Group } from 'entities/groups';
-import { toastGroupWriteError, useUpdateGroup } from 'hooks/useGroupMutations';
-import { useRequiresOnline } from 'hooks/useRequiresOnline';
 import { useSelfUser } from 'hooks/useSelfUser';
 
 import { IconButton } from 'basics/buttons';
-import { List, ListRow, ListSection, ListSections, RowSwitch, SectionHeader } from 'basics/list';
+import { List, ListRow, ListSection, ListSections, SectionHeader } from 'basics/list';
 import { MemberRow } from 'components/list-rows';
-import { CreateUpdateGroupModal } from 'components/modals/create-update-group-modal';
 import { KickGroupMemberAlertDialog } from 'components/modals/kick-group-member-alert-dialog';
 import { LeaveGroupAlertDialog } from 'components/modals/leave-group-alert-dialog';
 import { RemoveGroupAlertDialog } from 'components/modals/remove-group-alert-dialog';
@@ -21,92 +18,59 @@ import { OnlineOnly } from 'components/online-only';
 
 import { GroupAddPeopleSheet } from './GroupAddPeopleSheet';
 import { GroupInviteSheet } from './GroupInviteSheet';
+import { GroupSimplifyDebtsRow } from './GroupSimplifyDebtsRow';
 
 import styles from './GroupSettingsTab.module.css';
 
 interface Props {
     group: Group;
-    /**
-     * GRP-064 from `lg` (#1235): an Edit group row first (the cover has no group actions there);
-     * it opens the Edit group dialog.
-     */
-    hasEditGroup?: boolean;
 }
 
-/** Add people, the members (the owner can kick), Simplify debts, then Leave and Delete. */
-const GroupSettingsTab = ({ group, hasEditGroup = false }: Props) => {
+/** How long a member just added reads "Added just now" (#1101 board 4 c). */
+const ADDED_NOW_MS = 5 * 60 * 1000;
+
+/**
+ * Below `lg`: Add people, the members (the owner can kick), Simplify debts, then Leave and Delete.
+ * From `lg` the Settings tab is the desktop form (`GroupSettingsForm`, GRP-066).
+ */
+const GroupSettingsTab = ({ group }: Props) => {
     const { t } = useTranslation(['group', 'common', 'toasts']);
     const user = useSelfUser();
-    const { updateGroup, isPending: isGroupUpdatePending } = useUpdateGroup();
     const isUserOwner = user?.id === group.creator.id;
     const isGroupOwner = group.role === 'OWNER';
-    const simplifyDebtsValue: unknown = group.simplifyDebts;
-    const isSimplifyDebtsSupported = typeof simplifyDebtsValue === 'boolean';
-    const isSimplifyDebtsEnabled = isSimplifyDebtsSupported && simplifyDebtsValue;
-    const isGroupUpdateBlocked = useRequiresOnline(ONLINE_ONLY_ACTIONS.groupUpdate);
     const [isInviteOpen, setIsInviteOpen] = useState(false);
     const [isAddPeopleOpen, setIsAddPeopleOpen] = useState(false);
-    const [isEditOpen, setIsEditOpen] = useState(false);
+    // #1101 board 4 c: the people this tab just added read "Added just now" for 5 minutes.
+    const [addedIds, setAddedIds] = useState<readonly string[]>([]);
+    // One timer per member: adding them again restarts it.
+    const addedTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
-    const onSimplifyDebtsChange = (nextValue: boolean): void => {
-        if (
-            !isGroupOwner ||
-            !isSimplifyDebtsSupported ||
-            isGroupUpdatePending ||
-            isGroupUpdateBlocked
-        ) {
-            return;
-        }
+    useEffect(() => {
+        const timers = addedTimers.current;
 
-        updateGroup({ groupId: group.id, simplifyDebts: nextValue }).catch((error: unknown) => {
-            toastGroupWriteError(error, t('toasts:group.updateError'));
+        return () => {
+            timers.forEach(clearTimeout);
+            timers.clear();
+        };
+    }, []);
+
+    const markAdded = (ids: readonly string[]) => {
+        setAddedIds(previous => [...previous, ...ids.filter(id => !previous.includes(id))]);
+        ids.forEach(id => {
+            clearTimeout(addedTimers.current.get(id));
+            addedTimers.current.set(
+                id,
+                setTimeout(() => {
+                    addedTimers.current.delete(id);
+                    setAddedIds(previous => previous.filter(added => added !== id));
+                }, ADDED_NOW_MS),
+            );
         });
     };
-
-    const isSimplifyDebtsDisabled =
-        !isGroupOwner || !isSimplifyDebtsSupported || isGroupUpdatePending || isGroupUpdateBlocked;
-    let simplifyDebtsNote: string | null = null;
-
-    if (!isSimplifyDebtsSupported) {
-        simplifyDebtsNote = t('group:page.settings.simplifyDebtsUnsupported');
-    } else if (!isGroupOwner) {
-        simplifyDebtsNote = t('group:page.settings.simplifyDebtsOwnerOnly');
-    } else if (isGroupUpdateBlocked) {
-        // KB NET-006: the disabled switch says why.
-        simplifyDebtsNote = t('common:outbox.onlineRequired');
-    }
 
     return (
         <Flex direction="column" gap="5">
             <ListSections>
-                {hasEditGroup ? (
-                    <ListSection>
-                        <List>
-                            <ListRow
-                                as="button"
-                                leading={<PencilIcon size={20} aria-hidden />}
-                                title={t('group:modal.titleEdit')}
-                                titleWeight="regular"
-                                // KB NET-006: offline the row is disabled and says why.
-                                description={
-                                    isGroupUpdateBlocked
-                                        ? t('common:outbox.onlineRequired')
-                                        : undefined
-                                }
-                                isDisabled={isGroupUpdateBlocked}
-                                trailing={<ChevronRightIcon size={16} aria-hidden />}
-                                aria-haspopup="dialog"
-                                onClick={() => setIsEditOpen(true)}
-                            />
-                        </List>
-                        <CreateUpdateGroupModal
-                            type="update"
-                            group={group}
-                            isOpened={isEditOpen}
-                            onOpenChange={setIsEditOpen}
-                        />
-                    </ListSection>
-                ) : null}
                 {/* ── Add people (GRP-063, #363 board 2 a): one row; its sheet picks friends and
                     has Invite with a link, which opens the InviteSheet (#1036, DSH-025). ── */}
                 <ListSection>
@@ -127,6 +91,7 @@ const GroupSettingsTab = ({ group, hasEditGroup = false }: Props) => {
                         open={isAddPeopleOpen}
                         onOpenChange={setIsAddPeopleOpen}
                         onInvite={() => setIsInviteOpen(true)}
+                        onAdded={markAdded}
                     />
                     <GroupInviteSheet
                         group={group}
@@ -135,20 +100,35 @@ const GroupSettingsTab = ({ group, hasEditGroup = false }: Props) => {
                     />
                 </ListSection>
 
-                {/* ── MEMBERS section ── */}
+                {/* ── Members (#1101 board 2 a, 4 c): the count as the header; "You" or "Added just
+                    now" under a name, never the email (the join date is not in the API). ── */}
                 <ListSection>
-                    <SectionHeader title={t('group:page.settings.membersSection')} />
+                    <SectionHeader
+                        title={t('group:page.settings.membersCount', {
+                            count: group.members.length,
+                        })}
+                    />
                     <List dividerInset="leading">
                         {group.members.map(member => {
                             const isCurrentUser = member.user.id === user?.id;
+                            let description: ReactNode;
+
+                            if (isCurrentUser) {
+                                description = t('group:page.membersTab.you');
+                            } else if (addedIds.includes(member.user.id)) {
+                                description = (
+                                    <span className={styles.addedNow}>
+                                        {t('group:page.settings.addedNow')}
+                                    </span>
+                                );
+                            }
 
                             return (
                                 <MemberRow
                                     key={member.user.id}
                                     user={member.user}
                                     isOwner={member.user.id === group.creator.id}
-                                    isCurrentUser={isCurrentUser}
-                                    description={member.user.email}
+                                    description={description}
                                     trailing={
                                         isUserOwner && !isCurrentUser ? (
                                             <KickGroupMemberAlertDialog
@@ -178,44 +158,7 @@ const GroupSettingsTab = ({ group, hasEditGroup = false }: Props) => {
                 <ListSection>
                     <SectionHeader title={t('group:page.settings.settingsSection')} />
                     <List>
-                        <ListRow
-                            as="label"
-                            titleWeight="regular"
-                            title={t('group:page.settings.simplifyDebtsTitle')}
-                            description={
-                                <Flex as="span" direction="column">
-                                    {t('group:page.settings.simplifyDebtsSubtitle')}
-                                    {simplifyDebtsNote ? (
-                                        <Text
-                                            as="span"
-                                            size="1"
-                                            color={
-                                                isSimplifyDebtsSupported
-                                                    ? PROP_COLOR.neutral
-                                                    : PROP_COLOR.warning
-                                            }
-                                        >
-                                            {simplifyDebtsNote}
-                                        </Text>
-                                    ) : null}
-                                    {isGroupUpdatePending ? (
-                                        <Flex as="span" align="center" gap="1" role="status">
-                                            <Spinner size="1" aria-hidden="true" />
-                                            <Text as="span" size="1">
-                                                {t('group:page.settings.simplifyDebtsUpdating')}
-                                            </Text>
-                                        </Flex>
-                                    ) : null}
-                                </Flex>
-                            }
-                            trailing={
-                                <RowSwitch
-                                    checked={isSimplifyDebtsEnabled}
-                                    disabled={isSimplifyDebtsDisabled}
-                                    onCheckedChange={onSimplifyDebtsChange}
-                                />
-                            }
-                        />
+                        <GroupSimplifyDebtsRow group={group} />
                     </List>
                 </ListSection>
             </ListSections>

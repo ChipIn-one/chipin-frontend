@@ -31,6 +31,16 @@ const MAX_FILE_SIZE_MB = IMAGE_MAX_FILE_SIZE_BYTES / (1024 * 1024);
 interface PhotoFieldProps {
     /** The visible label above the box ("Group cover"). */
     label: ReactNode;
+    /**
+     * The label is read by assistive technology only: a form that shows it beside the field
+     * (GRP-066, the desktop group settings).
+     */
+    isLabelHidden?: boolean;
+    /**
+     * The id of a text that also describes the field (a form's hint beside it, GRP-066): on the
+     * empty box's picker and on Change.
+     */
+    describedBy?: string;
     /** The current photo; none: the empty box with "Add photo". */
     previewUrl?: string | null;
     /**
@@ -79,6 +89,8 @@ interface FileErrorState {
 /** Photo picker field (group cover): empty, uploaded (Change, Remove), uploading, error. */
 const PhotoField = ({
     label,
+    isLabelHidden = false,
+    describedBy,
     previewUrl,
     previewAlt,
     emptyArt,
@@ -204,7 +216,10 @@ const PhotoField = ({
 
     return (
         <div className={styles.root}>
-            <span id={labelId} className={fieldStyles.label}>
+            <span
+                id={labelId}
+                className={isLabelHidden ? fieldStyles.labelHidden : fieldStyles.label}
+            >
                 {label}
             </span>
 
@@ -233,6 +248,10 @@ const PhotoField = ({
                         <div className={styles.actions}>
                             <Button
                                 {...unavailableProps}
+                                aria-describedby={
+                                    [unavailableReasonId, describedBy].filter(Boolean).join(' ') ||
+                                    undefined
+                                }
                                 variant="secondary"
                                 disabled={isDisabled}
                                 onClick={openPicker}
@@ -267,6 +286,7 @@ const PhotoField = ({
                         aria-describedby={
                             [
                                 unavailableReasonId,
+                                describedBy,
                                 hasError ? errorId : hintId,
                                 hasEmptyArt ? emptyArtDescriptionId : undefined,
                             ]

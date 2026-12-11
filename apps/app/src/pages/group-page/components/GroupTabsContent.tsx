@@ -31,6 +31,7 @@ import { ActivityFeedSkeleton } from 'components/skeletons';
 
 import { GroupBalancesTab } from './GroupBalancesTab';
 import { GroupInviteSheet } from './GroupInviteSheet';
+import { GroupSettingsForm } from './GroupSettingsForm';
 import { GroupSettingsTab } from './GroupSettingsTab';
 
 interface Props {
@@ -143,6 +144,9 @@ const GroupTabsContent = ({
                         }
                         isShowSummary
                         isNavigable
+                        // DSH-030: from `lg` one card per day, day headers under the h1.
+                        isDayCards={isDesktop}
+                        dayHeadingLevel="h2"
                     >
                         <>
                             {isGroupActivityNextPageLoading && (
@@ -218,7 +222,8 @@ const GroupTabsContent = ({
                     <TabsTrigger value="settings">{t('page.tabs.settings')}</TabsTrigger>
                 </TabsList>
 
-                <Box mt="4">
+                {/* GRP-064 from `lg` (#1235): 24 from the tabs to the feed; 16 below. */}
+                <Box mt={isDesktop ? '5' : '4'}>
                     <TabsContent value="expenses">{feed}</TabsContent>
                     {isDesktop ? (
                         <TabsContent value="settlements">{feed}</TabsContent>
@@ -228,7 +233,12 @@ const GroupTabsContent = ({
                         </TabsContent>
                     )}
                     <TabsContent value="settings">
-                        <GroupSettingsTab group={group} hasEditGroup={isDesktop} />
+                        {/* GRP-066: from `lg` the settings are a form of section cards. */}
+                        {isDesktop ? (
+                            <GroupSettingsForm group={group} />
+                        ) : (
+                            <GroupSettingsTab group={group} />
+                        )}
                     </TabsContent>
                 </Box>
             </Tabs>

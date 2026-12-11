@@ -236,7 +236,7 @@ test('discard asked from a scrim press (nothing focused): Cancel returns the foc
     if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
     }
-    press(scrim);
+    await press(scrim);
     expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));

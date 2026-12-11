@@ -14,6 +14,7 @@ export {
     useLedgerConflictNotices,
 } from './api/conflictDrafts';
 export type {
+    CreateExpenseAnswer,
     CreateExpenseParams,
     CreateSettlementParams,
     DeleteLedgerEntryParams,
@@ -25,7 +26,9 @@ export {
     createExpenseMutationOptions,
     createSettlementMutationOptions,
     deleteLedgerEntryMutationOptions,
+    isRecreatedEntryDeleted,
     ledgerOnlineMutationKeys,
+    RecreatedEntryDeletedError,
     updateExpenseMutationOptions,
 } from './api/mutations';
 export type {
@@ -55,12 +58,16 @@ export type {
     OutboxItemStatus,
     OutboxOverlay,
     PendingOutboxItem,
+    RecreateClaimOutcome,
 } from './api/outboxOverlay';
 export {
+    claimRecreatedOutboxOp,
     discardOutboxItem,
     discardRecreatedOutboxOp,
     isRecreatableOutboxItem,
+    RecreateClaimLostError,
     recreatedOutboxExpense,
+    releaseRecreatedOutboxOp,
     retryOutboxItem,
     useOutboxOverlay,
 } from './api/outboxOverlay';
@@ -73,6 +80,7 @@ export {
     useBackendCapability,
     useLedgerEntryObserver,
 } from './api/queries';
+export { recreatedEntryId } from './model/recreateExpense';
 export type {
     CreateLedgerEntryWireOptions,
     CreateLedgerExpenseWire,

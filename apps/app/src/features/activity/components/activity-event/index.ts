@@ -1,4 +1,23 @@
 import { ActivityEvent } from './ActivityEvent';
-import { FullActivityFeedContext } from './ActivityFeedContext';
+import {
+    ActivityDayRowsContext,
+    FullActivityFeedContext,
+    useIsActivityDayRow,
+} from './ActivityFeedContext';
+import {
+    type ActivityRowLinkProps,
+    type ActivitySelection,
+    ActivitySelectionContext,
+    type ActivitySelectionItem,
+} from './ActivitySelectionContext';
 
-export { ActivityEvent, FullActivityFeedContext };
+export {
+    ActivityDayRowsContext,
+    ActivityEvent,
+    type ActivityRowLinkProps,
+    type ActivitySelection,
+    ActivitySelectionContext,
+    type ActivitySelectionItem,
+    FullActivityFeedContext,
+    useIsActivityDayRow,
+};

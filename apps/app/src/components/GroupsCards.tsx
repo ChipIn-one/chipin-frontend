@@ -177,10 +177,8 @@ const GroupsCards = ({ groups, label, selectedGroupId, variant = 'list' }: Props
     const heading = isPane ? (
         <h2 className={styles.paneTitle}>{label}</h2>
     ) : (
-        // Size 4 below `lg` (#450, #376); the desktop heading keeps size 3.
-        <Text size={{ initial: '4', lg: '3' }} weight="bold" truncate>
-            {label}
-        </Text>
+        // The DS title-3 role (16/24 bold) at every width (#450, #1290).
+        <span className={styles.title}>{label}</span>
     );
 
     const content = (

@@ -73,10 +73,14 @@ const toChange = ({ field, oldValue, newValue }: RawDiff): GroupFieldChange | nu
         return { field, oldValue, newValue };
     }
     if (COVER_FIELDS.includes(field)) {
-        if (oldValue === null) {
-            return { field: 'cover', change: 'added' };
+        if (newValue === null) {
+            return { field: 'cover', change: 'removed' };
         }
-        return { field: 'cover', change: newValue === null ? 'removed' : 'changed' };
+        return {
+            field: 'cover',
+            change: oldValue === null ? 'added' : 'changed',
+            newUrl: newValue,
+        };
     }
     if (field === 'simplifyDebts') {
         const oldFlag = toBoolean(oldValue);

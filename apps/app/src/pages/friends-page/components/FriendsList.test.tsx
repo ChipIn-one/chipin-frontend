@@ -21,7 +21,6 @@ const renderList = (props: Partial<Parameters<typeof FriendsList>[0]> = {}) =>
     render(
         <Theme>
             <FriendsList
-                currencyGroups={[]}
                 isEmpty={false}
                 isError={false}
                 isLoading={false}

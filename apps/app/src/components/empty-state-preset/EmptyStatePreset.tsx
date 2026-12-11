@@ -1,3 +1,4 @@
+import InviteArt from '@chipin/tokens/assets/illustrations/illus-cast-invite.svg?react';
 import {
     CheckIcon,
     ListTreeIcon,
@@ -15,6 +16,13 @@ import { EmptyState } from 'basics/empty-states';
 import { EmptyScene, ErrorScene } from 'components/illustrations';
 
 /**
+ * The next step an empty feed offers (DSH-032), from the account state: a group with people,
+ * only a friend, or groups where the user is still alone (`groupName` set when exactly one waits).
+ */
+type NoActivityNextStep =
+    { kind: 'group' } | { kind: 'friend' } | { kind: 'waiting'; groupName: string | null };
+
+/**
  * The named empty states of the app (#1016, DSH-022; e1016-Main preset table): each fixes the
  * variant, the scene or icon and the i18n keys. A preset takes at most one action; the inline
  * filter results take the `Show all` action of DSH-006 / EXP-066.
@@ -30,9 +38,18 @@ type EmptyStatePresetProps =
     | { name: 'noMatchingGroups'; match: 'search' | 'filter' | 'none'; action?: ReactElement }
     /**
      * An empty feed (EXP-065): hero on the Activity page, spot on Home; `textOnly` on Home when
-     * the groups section already shows its picture (one picture per screen, DSH-022).
+     * the groups section already shows its picture (one picture per screen, DSH-022). With `next`
+     * (DSH-032) the texts and the scene follow the account state, and on Home (`card` or
+     * `textOnly`) it is a section labelled by its h3 title.
      */
-    | { name: 'noActivity'; size: 'hero' | 'spot' | 'textOnly'; action?: ReactElement }
+    | {
+          name: 'noActivity';
+          size: 'hero' | 'card' | 'spot' | 'textOnly';
+          next?: NoActivityNextStep;
+          /** The heading of a Home card with `next`: h2 below `lg`, h3 under the feed's h2. */
+          titleAs?: 'h2' | 'h3';
+          action?: ReactElement;
+      }
     /** An Activity type filter left nothing (EXP-066): one line + Show all. */
     | { name: 'noFilteredActivity'; action?: ReactElement }
     /** Group › Expenses with 2+ members and no expense (EXP-065). */
@@ -85,26 +102,54 @@ const EmptyStatePreset = (props: EmptyStatePresetProps) => {
                     action={props.action}
                 />
             );
-        case 'noActivity':
-            return props.size === 'textOnly' ? (
+        case 'noActivity': {
+            const { next, size } = props;
+            const texts = next
+                ? {
+                      title: t(`activity:emptyNext.${next.kind}.title`),
+                      description:
+                          next.kind !== 'waiting'
+                              ? t(`activity:emptyNext.${next.kind}.description`)
+                              : next.groupName !== null
+                                ? t('activity:emptyNext.waiting.description', {
+                                      group: next.groupName,
+                                  })
+                                : t('activity:emptyNext.waiting.descriptionMany'),
+                  }
+                : { title: t('activity:emptyTitle'), description: t('activity:emptyDescription') };
+            const titleAs = next && size !== 'hero' ? (props.titleAs ?? 'h3') : undefined;
+
+            if (size === 'textOnly') {
+                return (
+                    <EmptyState
+                        variant="page"
+                        contained
+                        titleAs={titleAs}
+                        {...texts}
+                        action={props.action}
+                    />
+                );
+            }
+
+            const art =
+                next?.kind === 'waiting' ? (
+                    <InviteArt aria-hidden="true" focusable="false" />
+                ) : (
+                    <EmptyScene plain={size === 'spot'} />
+                );
+
+            return (
                 <EmptyState
                     variant="page"
-                    contained
-                    title={t('activity:emptyTitle')}
-                    description={t('activity:emptyDescription')}
-                    action={props.action}
-                />
-            ) : (
-                <EmptyState
-                    variant="page"
-                    art={<EmptyScene plain={props.size === 'spot'} />}
-                    artSize={props.size}
-                    contained={props.size === 'spot'}
-                    title={t('activity:emptyTitle')}
-                    description={t('activity:emptyDescription')}
+                    art={art}
+                    artSize={size}
+                    contained={size !== 'hero'}
+                    titleAs={titleAs}
+                    {...texts}
                     action={props.action}
                 />
             );
+        }
         case 'noFilteredActivity':
             return (
                 <EmptyState
@@ -214,4 +259,4 @@ const EmptyStatePreset = (props: EmptyStatePresetProps) => {
     }
 };
 
-export { EmptyStatePreset, type EmptyStatePresetProps };
+export { EmptyStatePreset, type EmptyStatePresetProps, type NoActivityNextStep };

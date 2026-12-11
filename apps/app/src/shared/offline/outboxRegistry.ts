@@ -9,6 +9,7 @@ import {
     notifyOutboxChange,
     type OutboxKind,
     type OutboxOpBase,
+    type RecreateClaimRef,
     trackOutboxAppend,
 } from './outboxStore';
 
@@ -56,6 +57,8 @@ export interface OutboxOpRequest {
     owner: string;
     /** §2.6: an edit saved from a form opened on the entry's conflict draft (it replaces it). */
     replacesConflictDraft?: boolean;
+    /** #1274 S4: the create of an "Add as new" save (`OutboxAppendOptions.recreates`). */
+    recreates?: RecreateClaimRef;
 }
 
 /** The base fields the registry assigns and the version an edit or a delete is based on. */
@@ -110,7 +113,7 @@ export const resetStoragePersistRequest = (): void => {
  */
 export const enqueueOutboxOp = <Op extends OutboxOpBase>(
     client: QueryClient,
-    { kind, entryId, owner, replacesConflictDraft = false }: OutboxOpRequest,
+    { kind, entryId, owner, replacesConflictDraft = false, recreates }: OutboxOpRequest,
     build: (seed: OutboxOpSeed) => Op,
 ): Promise<Op> => {
     const { entryKind, needsCachedEntry } = OUTBOX_OPS[kind];
@@ -133,7 +136,7 @@ export const enqueueOutboxOp = <Op extends OutboxOpBase>(
                         ? null
                         : (readCachedEntry(client, entryId)?.version ?? null),
                 }),
-            { replacesConflictDraft },
+            { replacesConflictDraft, recreates },
         ),
     ).then(op => {
         requestPersistentStorage();

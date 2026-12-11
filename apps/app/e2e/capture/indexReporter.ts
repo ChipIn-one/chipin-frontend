@@ -17,11 +17,8 @@ import { CAPTURE_INDEX_FILE, CAPTURE_OUTPUT_DIR, readScreenManifest } from './ca
 import {
     buildCaptureIndex,
     CAPTURE_ATTACHMENT,
-    CAPTURE_SCREENS_VARIABLE,
-    CAPTURE_VARIANTS_VARIABLE,
     type CaptureFile,
     parseCaptureAttachment,
-    parseCaptureSelection,
     type RowCaptureResult,
     SCREEN_ID_ANNOTATION,
 } from './captureModel';
@@ -67,11 +64,6 @@ class CaptureIndexReporter implements Reporter {
         const commit = readEnvironment('CHIPIN_CAPTURE_COMMIT');
         const index = buildCaptureIndex({
             manifest: readScreenManifest(),
-            // A PR run's rows and variants (screen-capture-pr.yml); unset, every row as before.
-            selection: parseCaptureSelection(
-                process.env[CAPTURE_SCREENS_VARIABLE],
-                process.env[CAPTURE_VARIANTS_VARIABLE],
-            ),
             results: this.results,
             recipeIds: Object.keys(RECIPES),
             commit: FULL_SHA.test(commit) ? commit : 'unknown',

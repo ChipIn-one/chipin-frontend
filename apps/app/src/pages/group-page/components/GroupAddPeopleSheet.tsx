@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ONLINE_ONLY_ACTIONS } from 'constants/onlineOnlyActions';
 import { type Group, memberAddRefusal, type MemberAddRefusalReason } from 'entities/groups';
-import { getApiErrorPayload } from 'helpers/errors';
+import { isNoResponseError } from 'helpers/errors';
 import { toast, type ToastId } from 'helpers/toast';
 import { useIsMobile } from 'hooks/common';
 import {
@@ -21,8 +21,8 @@ import { List, ListRow } from 'basics/list';
 import { OverlayScroll, Sheet, StickyActionBar } from 'basics/overlays';
 import {
     eligibleFriends,
+    friendName,
     FriendPicker,
-    friendShortName,
     joinFriendNames,
 } from 'components/friend-picker';
 import { OnlineOnly } from 'components/online-only';
@@ -35,6 +35,8 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     /** Invite with a link: opens the group InviteSheet once this sheet has closed. */
     onInvite: () => void;
+    /** After a success: the ids the request added (#1101 board 4 c "Added just now"). */
+    onAdded?: (userIds: readonly string[]) => void;
 }
 
 /** The targets the server refused (GRP-061): they leave the picker and the banner names them. */
@@ -63,7 +65,7 @@ const REFUSAL_BODY_KEYS = {
  * failure keeps the sheet and the picks and offers Retry in a toast; any other backend refusal
  * shows a banner. The client never assumes a partial success.
  */
-const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => {
+const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite, onAdded }: Props) => {
     const { t } = useTranslation(['group', 'common', 'toasts']);
     const isPhone = useIsMobile();
     const { friends } = useKnownUsers();
@@ -145,7 +147,7 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
         return ids.flatMap(id => {
             const friend = byId.get(id);
 
-            return friend ? [friendShortName(friend)] : [];
+            return friend ? [friendName(friend)] : [];
         });
     };
 
@@ -164,6 +166,7 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
             () => {
                 isSending.current = false;
                 onSheetOpenChange(false);
+                onAdded?.(userIds);
                 toast.success(t('toasts:group.membersAdded', { names: joinNames(addedNames) }));
             },
             (error: unknown) => {
@@ -181,8 +184,9 @@ const GroupAddPeopleSheet = ({ group, open, onOpenChange, onInvite }: Props) => 
                     setRefusal({ reason: refused.reason, names: namesOf(refused.ids) });
                 } else if (error instanceof GroupWriteRefusedError) {
                     toastGroupWriteError(error, t('toasts:group.addMembersNetworkError'));
-                } else if (getApiErrorPayload(error)?.code) {
-                    // A backend refusal of the request itself (validation, authorization).
+                } else if (!isNoResponseError(error)) {
+                    // A backend answer to the request itself (validation, authorization, a codeless
+                    // 5xx or an unreadable 502): the generic failure, no Retry.
                     setHasFailed(true);
                 } else {
                     // No answer (network): the sheet and the picks stay; Retry sends them again.

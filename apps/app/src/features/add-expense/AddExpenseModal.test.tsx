@@ -1326,3 +1326,64 @@ test('EXP-075 with category selection skipped, More options holds only the date 
     expect(screen.queryByRole('button', { name: /^Category/ })).toBeNull();
     expect(screen.getByLabelText('Date')).toBeTruthy();
 });
+
+// KB NET-009 (#1293, i1140 board b): "Add as new" shows every prefilled field.
+const openRecreateForm = (storedChoice: boolean | null) => {
+    if (storedChoice === null) {
+        LocalStorage.remove(LS_KEY_EXPENSE_MORE_OPTIONS);
+    } else {
+        LocalStorage.set(LS_KEY_EXPENSE_MORE_OPTIONS, storedChoice);
+    }
+    seedGroupsList([tripGroup]);
+    useExpenseModalStore.getState().openRecreate(
+        {
+            groupId: tripGroup.id,
+            description: 'Dinner at Taberna',
+            amount: fromUnits(1_200_000n, currencyCode('USD')),
+            date: 1_717_200_000,
+            payerId: creator.id,
+            participantIds: [creator.id, member.id],
+            category: 'food',
+            sharingMode: { type: 'AUTO' },
+        },
+        'op-recreate',
+    );
+    return renderAt('/group/group-1');
+};
+
+test.each([
+    ['no kept choice', null],
+    ['a kept closed choice', false],
+] as const)(
+    'NET-009 "Add as new" opens with More options open and Category and Date shown (%s)',
+    (_, storedChoice) => {
+        openRecreateForm(storedChoice);
+
+        const more = moreOptionsRow();
+        expect(more.getAttribute('aria-expanded')).toBe('true');
+        expect(more.textContent).toContain('Fewer options');
+        expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
+        expect(screen.getByLabelText('Date')).toBeTruthy();
+        expect(screen.getByRole('button', { name: /^Paid by/ })).toBeTruthy();
+        expect(screen.getByRole('button', { name: /^Split/ })).toBeTruthy();
+        // The opening does not change the choice kept on the device.
+        expect(localStorage.getItem(LS_KEY_EXPENSE_MORE_OPTIONS)).toBe(
+            storedChoice === null ? null : String(storedChoice),
+        );
+        // NET-009 / AGENTS 22: nothing is focused on open, so no keyboard.
+        expect(document.activeElement?.tagName).not.toBe('INPUT');
+    },
+);
+
+test('NET-009 a recreate that starts while the short form is shown opens More options', () => {
+    openShortForm();
+    expect(moreOptionsRow().getAttribute('aria-expanded')).toBe('false');
+
+    act(() => {
+        useExpenseModalStore.setState({ recreatedOpId: 'op-recreate' });
+    });
+
+    expect(moreOptionsRow().getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
+    expect(localStorage.getItem(LS_KEY_EXPENSE_MORE_OPTIONS)).toBeNull();
+});

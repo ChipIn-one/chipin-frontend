@@ -118,24 +118,25 @@ The import rules are enforced by `boundaries` from [`config/eslint/layers.js`](.
 | `TopBar`, `BackLink`                                                                                                                                  | `basics/top-bar`                  | Page heading bar 56: large title collapsing on scroll, compact with back, on-cover pinned over a cover; back = chevron link ([card](components/top-bar.md))              |
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent`                                                                                                      | `basics/tabs`                     | Underline tabs over Radix Tabs: 44 high, 24 apart, active = primary text + 2 px underline ([card](components/tabs.md))                                                   |
 | `TabBar`                                                                                                                                              | `basics/tab-bar`                  | Bottom navigation 56 + safe area: labelled links, active = `--cp-nav-highlight` pill, `aria-current`, FAB slot ([card](components/tab-bar.md))                           |
-| `Sidebar`, `SidebarProfileRow`                                                                                                                        | `basics/sidebar`                  | Desktop navigation 280: logo, 44 rows (active, hover, focus), profile row ([card](components/sidebar.md))                                                                |
-| `BrandLockup`                                                                                                                                         | `basics/brand-lockup`             | Wide brand lockup B: mark, two-colour ChipIn, "win-win" tagline ([card](components/sidebar.md))                                                                          |
+| `Sidebar`, `SidebarProfileRow`, `SidebarRailTooltip`                                                                                                  | `basics/sidebar`                  | Desktop navigation 280 or the 68 icon rail: logo, 44 rows (active, hover, focus), profile row ([card](components/sidebar.md))                                            |
+| `BrandLockup`                                                                                                                                         | `basics/brand-lockup`             | Wide brand lockup B: mark, two-colour ChipIn, "win-win" tagline; `isMarkOnly`: the mark alone at 36 (the Sidebar rail) ([card](components/sidebar.md))                   |
 | `PullToRefresh`                                                                                                                                       | `basics/pull-to-refresh`          | Touch pull at the top refetches the page; one circular spinner under the top bar ([card](components/pull-to-refresh.md))                                                 |
 
 ## components: top-level files
 
-| Name               | Import path                   | Purpose                                                                                        |
-| ------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------- |
-| `AddExpenseButton` | `components/AddExpenseButton` | Add expense: phone FAB; the page-header primary from `sm` ([card](components/button.md))       |
-| `AuthButtons`      | `components/AuthButtons`      | Sign-in actions: Google, or the in-app-browser way out ([card](components/sign-in-panel.md))   |
-| `CategoryCombobox` | `components/CategoryCombobox` | Category picker: a `Combobox` of categories and subcategories ([card](components/combobox.md)) |
-| `CurrencyCombobox` | `components/CurrencyCombobox` | Currency picker: a `Combobox` of codes with names ([card](components/combobox.md))             |
-| `Footer`           | `components/Footer`           | Public pages footer with logo and media links                                                  |
-| `GroupsCards`      | `components/GroupsCards`      | Group card list with debt FilterChips, search and settled toggle; `pane` variant for Home lg   |
-| `Header`           | `components/Header`           | Logo header of the pages without the app shell (signed out, join, not found)                   |
-| `LanguageSelector` | `components/LanguageSelector` | Language picker (compact or full)                                                              |
-| `OfflineQRCode`    | `components/OfflineQRCode`    | QR code drawn locally on a canvas (works offline)                                              |
-| `ViewModeSwitch`   | `components/ViewModeSwitch`   | Switch between group and solo mode                                                             |
+| Name                | Import path                    | Purpose                                                                                                                 |
+| ------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `AddExpenseButton`  | `components/AddExpenseButton`  | Add expense: phone FAB; the page-header primary from `sm` ([card](components/button.md))                                |
+| `AuthButtons`       | `components/AuthButtons`       | Sign-in actions: Google, or the in-app-browser way out ([card](components/sign-in-panel.md))                            |
+| `CategoryCombobox`  | `components/CategoryCombobox`  | Category picker: a `Combobox` of categories and subcategories ([card](components/combobox.md))                          |
+| `CurrencyCombobox`  | `components/CurrencyCombobox`  | Currency picker: a `Combobox` of codes with names ([card](components/combobox.md))                                      |
+| `EmptyFeedNextStep` | `components/EmptyFeedNextStep` | The empty feed's next step by account state: Home card and Activity empty (DSH-032) ([card](components/empty-state.md)) |
+| `Footer`            | `components/Footer`            | Public pages footer with logo and media links                                                                           |
+| `GroupsCards`       | `components/GroupsCards`       | Group card list with debt FilterChips, search and settled toggle; `pane` variant for Home lg                            |
+| `Header`            | `components/Header`            | Logo header of the pages without the app shell (signed out, join, not found)                                            |
+| `LanguageSelector`  | `components/LanguageSelector`  | Language picker (compact or full)                                                                                       |
+| `OfflineQRCode`     | `components/OfflineQRCode`     | QR code drawn locally on a canvas (works offline)                                                                       |
+| `ViewModeSwitch`    | `components/ViewModeSwitch`    | Switch between group and solo mode                                                                                      |
 
 ## components: folders
 

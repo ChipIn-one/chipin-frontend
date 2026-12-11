@@ -819,3 +819,29 @@ describe('#1085 logo gaps in chrome.css', () => {
         expect(rule('.lg-lockup')).toContain('gap: calc(var(--_ws) * 0.03);');
     });
 });
+
+// #1223: the edge-to-edge pages (viewport-fit=cover) are drawn under the iOS status bar (iOS 26
+// Safari and the home-screen app), so the header keeps the top safe-area inset clear or the bar
+// hides it; elsewhere the inset is 0 and nothing moves.
+describe('#1223 the header clears the iOS status bar', () => {
+    const CHROME = readFileSync(new URL('apps/site/src/styles/chrome.css', REPO), 'utf8');
+
+    test('the home page is edge to edge and its header is the safe-area header', () => {
+        const all = elements(page('en').document);
+        const viewport = all.find(
+            element => element.tagName === 'meta' && attr(element, 'name') === 'viewport',
+        );
+        const header = all.find(element => element.tagName === 'header');
+
+        expect(viewport && attr(viewport, 'content')).toContain('viewport-fit=cover');
+        expect(header && hasClass(header, 'g-top')).toBe(true);
+        // Only the header: the padding must not reach a section head or any other box.
+        expect(all.filter(element => hasClass(element, 'g-top'))).toEqual([header]);
+    });
+
+    test('.g-top pads the top safe-area inset', () => {
+        const rule = /(?:^|\n)\.g-top \{([^}]*)\}/.exec(CHROME)?.[1] ?? '';
+
+        expect(rule).toContain('padding-top: env(safe-area-inset-top);');
+    });
+});

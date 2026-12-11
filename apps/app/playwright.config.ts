@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 import {
     LOCAL_DEV_SERVER_ORIGIN,
     LOCAL_DEV_SERVER_PORT,
+    OFFLINE_WRITES_DEV_SERVER_ORIGIN,
+    OFFLINE_WRITES_DEV_SERVER_PORT,
     readE2eEnvironment,
     resolveE2eTarget,
 } from './e2e/support/config';
@@ -51,16 +53,38 @@ export default defineConfig({
         { name: 'iphone', use: { ...devices['iPhone 15'] } },
     ],
     // Without CHIPIN_E2E_BASE_URL the suite runs the commit's code on the Vite dev server, which
-    // proxies `/api` to the staging API (vite.config.ts).
+    // proxies `/api` to the staging API (vite.config.ts). A second dev server serves the same code
+    // with `VITE_FEATURE_OFFLINE_WRITES=true` (an existing variable wins over the .env files in
+    // Vite); only the offline-writes specs open it (`resolveOfflineWritesOrigin`, #1274), so every
+    // other spec keeps the flag off as in production.
     webServer:
         target.kind === 'local-dev-server'
-            ? {
-                  command: `npm run dev -- --port ${LOCAL_DEV_SERVER_PORT} --strictPort`,
-                  url: LOCAL_DEV_SERVER_ORIGIN,
-                  reuseExistingServer: !isCi,
-                  timeout: 120_000,
-                  stdout: 'ignore',
-                  stderr: 'pipe',
-              }
+            ? [
+                  {
+                      command: `npm run dev -- --port ${LOCAL_DEV_SERVER_PORT} --strictPort`,
+                      url: LOCAL_DEV_SERVER_ORIGIN,
+                      reuseExistingServer: !isCi,
+                      timeout: 120_000,
+                      stdout: 'ignore',
+                      stderr: 'pipe',
+                  },
+                  {
+                      // `--bypass-lock`: Vite refuses a second dev process of the same project
+                      // (its command lock); this one is meant to run next to the first. Its own
+                      // dependency cache (`CHIPIN_VITE_CACHE_DIR`, `vite.config.ts`) keeps the two
+                      // servers from rewriting each other's optimized deps.
+                      command: `npm run dev -- --port ${OFFLINE_WRITES_DEV_SERVER_PORT} --strictPort --bypass-lock`,
+                      url: OFFLINE_WRITES_DEV_SERVER_ORIGIN,
+                      env: {
+                          VITE_FEATURE_OFFLINE_WRITES: 'true',
+                          CHIPIN_VITE_CACHE_DIR: 'node_modules/.vite-offline-writes',
+                      },
+                      // Never another server on this port: one without the flag would pass for it.
+                      reuseExistingServer: false,
+                      timeout: 120_000,
+                      stdout: 'ignore',
+                      stderr: 'pipe',
+                  },
+              ]
             : undefined,
 });

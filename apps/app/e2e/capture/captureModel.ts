@@ -2,7 +2,6 @@
 // coverage, the row's fixture and path, the scope of the manifest mocks, failure reasons and the
 // artifact index. No Playwright, Node or browser API here, so all of it is unit-tested with Vitest.
 import {
-    SCREEN_ID_PATTERN,
     type ScreenEntry,
     type ScreenManifest,
     type ScreenMock,
@@ -236,77 +235,8 @@ export interface CaptureIndex {
     missing: CaptureIndexMissing[];
 }
 
-/**
- * The rows and variants of a PR capture run (`CHIPIN_CAPTURE_SCREENS`, `CHIPIN_CAPTURE_VARIANTS`,
- * .github/workflows/screen-capture-pr.yml); null means all, as in the manual run.
- */
-export interface CaptureSelection {
-    screens: string[] | null;
-    variants: CaptureVariant[] | null;
-}
-
-/** The environment variables of a {@link CaptureSelection}. */
-export const CAPTURE_SCREENS_VARIABLE = 'CHIPIN_CAPTURE_SCREENS';
-export const CAPTURE_VARIANTS_VARIABLE = 'CHIPIN_CAPTURE_VARIANTS';
-
-const VARIANT_TOKEN = /^(light|dark):(390|1440)$/;
-
-const selectionTokens = (value: string | undefined): string[] =>
-    (value ?? '')
-        .split(',')
-        .map(token => token.trim())
-        .filter(token => token.length > 0);
-
-/**
- * The selection from its comma-separated variables (`group,modal.add-expense.group`,
- * `light:390`): an empty or absent value selects all; otherwise invalid tokens are ignored, so a
- * value without a valid token selects no row (screens) or no variant (variants).
- */
-export const parseCaptureSelection = (screens?: string, variants?: string): CaptureSelection => {
-    const ids = [
-        ...new Set(selectionTokens(screens).filter(token => SCREEN_ID_PATTERN.test(token))),
-    ];
-    const parsedVariants = selectionTokens(variants).flatMap((token): CaptureVariant[] => {
-        const match = VARIANT_TOKEN.exec(token);
-        if (match?.[1] !== 'light' && match?.[1] !== 'dark') {
-            return [];
-        }
-
-        return [{ theme: match[1], width: match[2] === '390' ? 390 : 1440 }];
-    });
-    const uniqueVariants = parsedVariants.filter(
-        (variant, index) =>
-            parsedVariants.findIndex(other => sameVariant(other, variant)) === index,
-    );
-
-    return {
-        screens: selectionTokens(screens).length > 0 ? ids : null,
-        variants: selectionTokens(variants).length > 0 ? uniqueVariants : null,
-    };
-};
-
-/**
- * The variants a row takes under a variant filter: the row's own variants that the filter names, in
- * the row's order; none when the filter names none of them (a PR run's `light:390` and a row
- * without a 390 width: the row takes no PNG and the index expects none). Without a filter, all of
- * the row's variants.
- */
-export const selectedVariants = (
-    manifest: ScreenManifest,
-    row: ScreenEntry,
-    variants: readonly CaptureVariant[] | null,
-): CaptureVariant[] => {
-    const all = screenVariants(manifest, row);
-    if (variants === null) {
-        return all;
-    }
-    return all.filter(variant => variants.some(other => sameVariant(other, variant)));
-};
-
 export interface CaptureIndexInput {
     manifest: ScreenManifest;
-    /** A PR run's rows and variants; absent or all-null for the manual run (every row). */
-    selection?: CaptureSelection;
     /** By row id; an auto row without an entry was not run. */
     results: ReadonlyMap<string, RowCaptureResult>;
     recipeIds: readonly string[];
@@ -323,21 +253,15 @@ export const buildCaptureIndex = (input: CaptureIndexInput): CaptureIndex => {
     const withoutRecipe = new Set(coverage.withoutRecipe);
     const missing: CaptureIndexMissing[] = [];
     const capturesById = new Map<string, CaptureFile[]>();
-    const selectedScreens = input.selection?.screens ?? null;
-    const variantFilter = input.selection?.variants ?? null;
 
     for (const screen of manifest.screens) {
-        // A row outside a PR run's selection is not expected: no PNG and no missing entry.
-        if (
-            screen.capture === 'manual' ||
-            (selectedScreens !== null && !selectedScreens.includes(screen.id))
-        ) {
+        if (screen.capture === 'manual') {
             capturesById.set(screen.id, []);
             continue;
         }
 
         const result = results.get(screen.id);
-        const expected = selectedVariants(manifest, screen, variantFilter);
+        const expected = screenVariants(manifest, screen);
         // Only expected variants count, each once, in the manifest's order.
         const taken = expected.flatMap(variant => {
             const file = result?.captures.find(capture => sameVariant(capture, variant));
