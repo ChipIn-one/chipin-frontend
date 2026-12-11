@@ -19,15 +19,22 @@ const Shell = () => {
     return <Outlet />;
 };
 
+const Leaf = () => null;
+
 const renderAt = (path: string) => {
     const router = createMemoryRouter(
         [
             {
                 element: <Shell />,
                 children: [
-                    { path: '/dashboard', handle: { meta: { titleKey: 'dashboard.title' } } },
+                    {
+                        path: '/dashboard',
+                        element: <Leaf />,
+                        handle: { meta: { titleKey: 'dashboard.title' } },
+                    },
                     {
                         path: '/group/:groupId',
+                        element: <Leaf />,
                         handle: {
                             meta: {
                                 titleKey: 'group.title',
@@ -35,7 +42,7 @@ const renderAt = (path: string) => {
                             },
                         },
                     },
-                    { path: '/without-meta' },
+                    { path: '/without-meta', element: <Leaf /> },
                 ],
             },
         ],

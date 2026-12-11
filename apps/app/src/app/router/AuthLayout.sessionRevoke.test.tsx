@@ -233,6 +233,12 @@ afterEach(() => {
     invalidateAuthSession();
 });
 
+// The app loads its lazy routes and the group data before the page shows; on a loaded CI runner
+// that took over 3 s once (#1256). Each wait gets this bound; the describe's test timeout leaves
+// room for several slow waits in one test.
+const LOAD_TIMEOUT_MS = 10_000;
+const TEST_TIMEOUT_MS = 60_000;
+
 /** Renders the app at the group page and opens the settle-up dialog ("Choose a debt"). */
 const openSettleUp = async () => {
     const view = render(<Main />);
@@ -241,106 +247,125 @@ const openSettleUp = async () => {
     const [heading] = await screen.findAllByRole(
         'heading',
         { name: GROUP_NAME },
-        { timeout: 3000 },
+        { timeout: LOAD_TIMEOUT_MS },
     );
     if (!heading) {
         throw new Error('No group heading');
     }
-    const [trigger] = await screen.findAllByRole('button', { name: /settle up/i });
+    const [trigger] = await screen.findAllByRole(
+        'button',
+        { name: /settle up/i },
+        { timeout: LOAD_TIMEOUT_MS },
+    );
     if (!trigger) {
         throw new Error('No settle-up trigger');
     }
-    await waitFor(() => {
-        expect(trigger).toHaveProperty('disabled', false);
-    });
+    await waitFor(
+        () => {
+            expect(trigger).toHaveProperty('disabled', false);
+        },
+        { timeout: LOAD_TIMEOUT_MS },
+    );
     await userEvent.click(trigger);
-    const dialog = await screen.findByRole('dialog', { name: 'Choose a debt' });
+    const dialog = await screen.findByRole(
+        'dialog',
+        { name: 'Choose a debt' },
+        { timeout: LOAD_TIMEOUT_MS },
+    );
 
     return { view, heading, dialog };
 };
 
-describe('AUTH-077 a remote session revoke keeps the shown page under the sign-in modal', () => {
-    test('AUTH-077: a revoke (refetch 401, refresh 401) keeps the group page and its open settle-up dialog mounted, hidden and inert, on the same client and router, at the same URL', async () => {
-        const { heading, dialog } = await openSettleUp();
-        const client = currentClient();
-        expect(routers()).toHaveLength(1);
+describe(
+    'AUTH-077 a remote session revoke keeps the shown page under the sign-in modal',
+    { timeout: TEST_TIMEOUT_MS },
+    () => {
+        test('AUTH-077: a revoke (refetch 401, refresh 401) keeps the group page and its open settle-up dialog mounted, hidden and inert, on the same client and router, at the same URL', async () => {
+            const { heading, dialog } = await openSettleUp();
+            const client = currentClient();
+            expect(routers()).toHaveLength(1);
 
-        await revoke(client);
+            await revoke(client);
 
-        expect(await screen.findByTestId('auth-modal')).toBeTruthy();
-        expect(useAuthStore.getState()).toMatchObject({
-            status: 'unauthenticated',
-            unauthReason: UNAUTH_REASON.EXPIRED,
+            expect(
+                await screen.findByTestId('auth-modal', undefined, { timeout: LOAD_TIMEOUT_MS }),
+            ).toBeTruthy();
+            expect(useAuthStore.getState()).toMatchObject({
+                status: 'unauthenticated',
+                unauthReason: UNAUTH_REASON.EXPIRED,
+            });
+            expect(hasAuthSessionHint()).toBe(false);
+            // The same heading node and the same dialog node are still in the document: nothing
+            // remounted (a remount detaches them). By role they are not found any more: hidden, their
+            // accessible name is empty.
+            expect(heading.isConnected).toBe(true);
+            expect(heading.textContent).toBe(GROUP_NAME);
+            expect(dialog.isConnected).toBe(true);
+            expect(screen.queryByRole('heading', { name: GROUP_NAME })).toBeNull();
+            // Hidden from sight and from assistive tech, not reachable.
+            const container = heading.closest('[inert]');
+            expect(container).not.toBeNull();
+            expect(container?.getAttribute('aria-hidden')).toBe('true');
+            // `visibility: hidden` comes from the CSS Module on this state (jsdom does not apply it).
+            expect(container?.getAttribute('data-hidden')).toBe('true');
+            expect(dialog.closest('[inert]')).not.toBeNull();
+            // The same QueryClient and the same router, the URL kept.
+            expect(currentClient()).toBe(client);
+            expect(routers()).toHaveLength(1);
+            expect(window.location.pathname).toBe(GROUP_PATH);
         });
-        expect(hasAuthSessionHint()).toBe(false);
-        // The same heading node and the same dialog node are still in the document: nothing
-        // remounted (a remount detaches them). By role they are not found any more: hidden, their
-        // accessible name is empty.
-        expect(heading.isConnected).toBe(true);
-        expect(heading.textContent).toBe(GROUP_NAME);
-        expect(dialog.isConnected).toBe(true);
-        expect(screen.queryByRole('heading', { name: GROUP_NAME })).toBeNull();
-        // Hidden from sight and from assistive tech, not reachable.
-        const container = heading.closest('[inert]');
-        expect(container).not.toBeNull();
-        expect(container?.getAttribute('aria-hidden')).toBe('true');
-        // `visibility: hidden` comes from the CSS Module on this state (jsdom does not apply it).
-        expect(container?.getAttribute('data-hidden')).toBe('true');
-        expect(dialog.closest('[inert]')).not.toBeNull();
-        // The same QueryClient and the same router, the URL kept.
-        expect(currentClient()).toBe(client);
-        expect(routers()).toHaveLength(1);
-        expect(window.location.pathname).toBe(GROUP_PATH);
-    });
 
-    test('AUTH-077: after the revoke a full-page Google sign-in as the same user returns to the group page, with no dialog open', async () => {
-        const { view } = await openSettleUp();
-        await revoke(currentClient());
-        expect(await screen.findByTestId('auth-modal')).toBeTruthy();
+        test('AUTH-077: after the revoke a full-page Google sign-in as the same user returns to the group page, with no dialog open', async () => {
+            const { view } = await openSettleUp();
+            await revoke(currentClient());
+            expect(
+                await screen.findByTestId('auth-modal', undefined, { timeout: LOAD_TIMEOUT_MS }),
+            ).toBeTruthy();
 
-        // The Google redirect is a full-page load: the tree (and the open dialog) is gone. The app
-        // comes back on the callback with the kept page as its return address.
-        view.unmount();
-        resetTabUserId();
-        resetSessionSelfLoad();
-        // A fresh document: the auth store starts unknown, as on any page load.
-        useAuthStore.setState({ status: 'unknown', unauthReason: undefined });
-        server.resetHandlers();
-        serveSignedIn();
-        server.use(
-            http.post('*/auth/oauth/google/exchange', () =>
-                HttpResponse.json({ token: accessToken(USER_ID), is_new_user: false }),
-            ),
-        );
-        window.history.replaceState(
-            null,
-            '',
-            `/oauth/callback?code=auth-077-code&returnTo=${encodeURIComponent(GROUP_PATH)}`,
-        );
-        // Only the expected warning of the disposed pre-sign-in router (AUTH-074) is silenced.
-        const originalWarn = console.warn.bind(console);
-        const warn = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
-            if (args[0] !== 'navigate on a disposed router is ignored') {
-                originalWarn(...args);
+            // The Google redirect is a full-page load: the tree (and the open dialog) is gone. The app
+            // comes back on the callback with the kept page as its return address.
+            view.unmount();
+            resetTabUserId();
+            resetSessionSelfLoad();
+            // A fresh document: the auth store starts unknown, as on any page load.
+            useAuthStore.setState({ status: 'unknown', unauthReason: undefined });
+            server.resetHandlers();
+            serveSignedIn();
+            server.use(
+                http.post('*/auth/oauth/google/exchange', () =>
+                    HttpResponse.json({ token: accessToken(USER_ID), is_new_user: false }),
+                ),
+            );
+            window.history.replaceState(
+                null,
+                '',
+                `/oauth/callback?code=auth-077-code&returnTo=${encodeURIComponent(GROUP_PATH)}`,
+            );
+            // Only the expected warning of the disposed pre-sign-in router (AUTH-074) is silenced.
+            const originalWarn = console.warn.bind(console);
+            const warn = vi.spyOn(console, 'warn').mockImplementation((...args: unknown[]) => {
+                if (args[0] !== 'navigate on a disposed router is ignored') {
+                    originalWarn(...args);
+                }
+            });
+
+            try {
+                render(<Main />);
+
+                // Two responsive group headings in jsdom (#1015): the cover and the desktop header.
+                const [heading] = await screen.findAllByRole(
+                    'heading',
+                    { name: GROUP_NAME },
+                    { timeout: LOAD_TIMEOUT_MS },
+                );
+                expect(window.location.pathname).toBe(GROUP_PATH);
+                expect(useAuthStore.getState().status).toBe('authenticated');
+                expect(screen.queryByRole('dialog')).toBeNull();
+                expect(screen.queryByTestId('auth-modal')).toBeNull();
+                expect(heading?.closest('[inert]')).toBeNull();
+            } finally {
+                warn.mockRestore();
             }
         });
-
-        try {
-            render(<Main />);
-
-            // Two responsive group headings in jsdom (#1015): the cover and the desktop header.
-            const [heading] = await screen.findAllByRole(
-                'heading',
-                { name: GROUP_NAME },
-                { timeout: 3000 },
-            );
-            expect(window.location.pathname).toBe(GROUP_PATH);
-            expect(useAuthStore.getState().status).toBe('authenticated');
-            expect(screen.queryByRole('dialog')).toBeNull();
-            expect(screen.queryByTestId('auth-modal')).toBeNull();
-            expect(heading?.closest('[inert]')).toBeNull();
-        } finally {
-            warn.mockRestore();
-        }
-    });
-});
+    },
+);

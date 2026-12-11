@@ -735,10 +735,44 @@ test('updates group fields before uploading a newly selected cover', () => {
         );
 });
 
+// What CreateGroupForm logs with `console.error(message, error)` when a create or an upload fails.
+const CREATE_ERROR_LOG = 'Error creating group:';
+const COVER_UPLOAD_ERROR_LOG = 'Error uploading group cover:';
+
+/**
+ * Silences only the expected failure log `message`, so a failure-path test can assert it; any
+ * other `console.error` still prints.
+ */
+const spyExpectedErrorLog = (message: string) => {
+    const print = console.error.bind(console);
+
+    return vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+        if (args[0] !== message) {
+            print(...args);
+        }
+    });
+};
+
+/** Waits until `message` was logged `times` times, each with the error. */
+const expectErrorLogged = (
+    errorLog: ReturnType<typeof spyExpectedErrorLog>,
+    message: string,
+    times = 1,
+) =>
+    waitFor(() => {
+        const calls = errorLog.mock.calls.filter(([first]) => first === message);
+
+        expect(calls).toHaveLength(times);
+        for (const [, error] of calls) {
+            expect(error).toBeInstanceOf(Error);
+        }
+    });
+
 test('locks created group details while retrying a failed cover upload', () => {
     const interaction = userEvent.setup();
     const file = new File(['cover'], 'cover.webp', { type: 'image/webp' });
     const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
+    const errorLog = spyExpectedErrorLog(COVER_UPLOAD_ERROR_LOG);
 
     createGroup.mockResolvedValue(createdGroup);
     uploadGroupCover
@@ -777,6 +811,7 @@ test('locks created group details while retrying a failed cover upload', () => {
                 expect(screen.queryByRole('button', { name: 'field.photo.remove' })).toBeNull();
             }),
         )
+        .then(() => expectErrorLogged(errorLog, COVER_UPLOAD_ERROR_LOG))
         .then(() => interaction.click(screen.getByRole('button', { name: 'modal.cover.retry' })))
         .then(() =>
             waitFor(() => {
@@ -1603,6 +1638,7 @@ describe('GRP-007 Add friends in New group', () => {
     });
 
     test('GRP-007 GRP-003 #1307 a refused friend is named above the form by the display name', async () => {
+        const errorLog = spyExpectedErrorLog(CREATE_ERROR_LOG);
         const user = await openWithMisha(() =>
             HttpResponse.json(
                 { code: 'GROUP.USER_NOT_CONNECTED', details: { memberIds: ['misha'] } },
@@ -1616,6 +1652,7 @@ describe('GRP-007 Add friends in New group', () => {
         expect((await screen.findByRole('alert')).textContent).toContain(
             'modal.friends.notConnectedTitle:Миша',
         );
+        await expectErrorLogged(errorLog, CREATE_ERROR_LOG);
     });
 
     test('GRP-007 a pick makes New group ask to discard', async () => {
@@ -1628,6 +1665,7 @@ describe('GRP-007 Add friends in New group', () => {
     });
 
     test('GRP-007 GRP-003 a refused friend leaves the selection, is named above the form, and one tap retries', async () => {
+        const errorLog = spyExpectedErrorLog(CREATE_ERROR_LOG);
         const user = await openWithFriends();
         const bodies: unknown[] = [];
         let refuse = true;
@@ -1686,6 +1724,8 @@ describe('GRP-007 Add friends in New group', () => {
             { name: 'Trip', type: 'OTHER', memberIds: ['sam', 'riley'] },
             { name: 'Trip', type: 'OTHER', memberIds: ['riley'] },
         ]);
+        // Only the refused create was logged; the retry succeeded.
+        await expectErrorLogged(errorLog, CREATE_ERROR_LOG);
     });
 
     // The first create gets no answer (a network error); the next ones answer with `next` (Sam
@@ -1746,15 +1786,20 @@ describe('GRP-007 Add friends in New group', () => {
         });
     };
 
+    // Returns the spy on the failed create's log, for a test that fails again.
     const failOnce = async (user: ReturnType<typeof userEvent.setup>, log: string[]) => {
+        const errorLog = spyExpectedErrorLog(CREATE_ERROR_LOG);
+
         await user.type(screen.getByRole('textbox', { name: 'common:fields.groupName' }), 'Trip');
         await user.click(screen.getByRole('button', { name: 'Sam Example' }));
         await user.click(screen.getByRole('button', { name: 'common:buttons.createGroup' }));
         await waitFor(() => {
             expect(toast.error).toHaveBeenCalledTimes(1);
         });
+        await expectErrorLogged(errorLog, CREATE_ERROR_LOG);
         // Only what follows the failure.
         log.length = 0;
+        return errorLog;
     };
 
     const retryAction = (call = 0): ToastAction => {
@@ -1975,7 +2020,7 @@ describe('GRP-007 Add friends in New group', () => {
                 return HttpResponse.json({ items: isTripListed ? [lost] : [], nextCursor: null });
             }),
         );
-        await failOnce(user, log);
+        const errorLog = await failOnce(user, log);
 
         const nameInput = screen.getByRole('textbox', { name: 'common:fields.groupName' });
 
@@ -1985,6 +2030,7 @@ describe('GRP-007 Add friends in New group', () => {
         await waitFor(() => {
             expect(toast.error).toHaveBeenCalledTimes(2);
         });
+        await expectErrorLogged(errorLog, CREATE_ERROR_LOG, 2);
         expect(log).toEqual(['GET', 'POST']);
 
         isTripListed = true;
@@ -2086,6 +2132,7 @@ describe('GRP-007 Add friends in New group', () => {
         ['a codeless 500', () => HttpResponse.json({}, { status: 500 })],
         ['an unreadable 502', () => new HttpResponse('<html>Bad gateway</html>', { status: 502 })],
     ])('GRP-007 %s keeps the generic toast with no Retry, and the picks', async (_, respond) => {
+        const errorLog = spyExpectedErrorLog(CREATE_ERROR_LOG);
         const user = await openWithFriends();
         const bodies: unknown[] = [];
 
@@ -2107,6 +2154,7 @@ describe('GRP-007 Add friends in New group', () => {
         expect(
             screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
         ).toBe('true');
+        await expectErrorLogged(errorLog, CREATE_ERROR_LOG);
     });
 
     const refuseOnce = (status: number, code: string, ids: readonly string[]) => {
@@ -2122,6 +2170,7 @@ describe('GRP-007 Add friends in New group', () => {
     };
 
     test('GRP-007 USER.NOT_FOUND (404) refuses like not connected: the id leaves, the banner names them', async () => {
+        const errorLog = spyExpectedErrorLog(CREATE_ERROR_LOG);
         const user = await openWithFriends();
         const bodies = refuseOnce(404, 'USER.NOT_FOUND', ['sam']);
 
@@ -2136,9 +2185,11 @@ describe('GRP-007 Add friends in New group', () => {
         expect(screen.getByTestId('location').textContent).toBe('/dashboard');
         expect(toast.error).not.toHaveBeenCalled();
         expect(bodies).toEqual([{ name: 'Trip', type: 'OTHER', memberIds: ['sam'] }]);
+        await expectErrorLogged(errorLog, CREATE_ERROR_LOG);
     });
 
     test('GRP-007 refused ids that are not among the friends get the generic banner title', async () => {
+        const errorLog = spyExpectedErrorLog(CREATE_ERROR_LOG);
         const user = await openWithFriends();
 
         refuseOnce(400, 'GROUP.USER_NOT_CONNECTED', ['stranger']);
@@ -2152,6 +2203,7 @@ describe('GRP-007 Add friends in New group', () => {
         expect(
             screen.getByRole('button', { name: 'Sam Example' }).getAttribute('aria-pressed'),
         ).toBe('true');
+        await expectErrorLogged(errorLog, CREATE_ERROR_LOG);
     });
 
     test('GRP-007 a pick the reloaded friends list no longer has is neither shown nor sent', async () => {
