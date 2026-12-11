@@ -41,6 +41,16 @@ export const lsKeyExpenseFormTip = (userId: string) =>
     `${PROJECT_NAME}_expenseFormTip.${userId}` as const;
 
 /**
+ * KB USR-110 (#140): first-run onboarding is pending for this user on this device, from a sign-in
+ * that created the account until step 1 (the default currency) is saved. Per user id. The one
+ * per-user record that outlives a sign-out (and an account switch): a deliberate exception to
+ * invariant 12, so a reload or a later start on this device still shows step 1. Another user
+ * never reads it (the key is per user id).
+ */
+export const lsKeyOnboardingPending = (userId: string) =>
+    `${PROJECT_NAME}_onboardingPending.${userId}` as const;
+
+/**
  * Session storage (spec 04 §2.11 item 4, 04-2d): the open expense draft saved before an app reload
  * and restored once at startup. Versioned: another version is dropped on read.
  */

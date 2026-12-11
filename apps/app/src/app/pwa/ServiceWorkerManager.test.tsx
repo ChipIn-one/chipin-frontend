@@ -15,6 +15,7 @@ import {
 } from 'helpers/appUpdate';
 import { LocalStorage } from 'helpers/localStorage';
 import { toast } from 'helpers/toast';
+import { useOnboardingStore } from 'store/onboardingStore';
 import { usePwaStore } from 'store/pwaStore';
 
 import {
@@ -80,6 +81,7 @@ beforeEach(() => {
     resetAppUpdateForTests();
     resetSafePointForTests();
     usePwaStore.setState({ isSwUpdateAvailable: false });
+    useOnboardingStore.getState().reset();
     pwa.options = undefined;
     skipWaiting.mockClear();
     pwa.useRegisterSW.mockImplementation((options: RegisterSWOptions) => {
@@ -276,4 +278,19 @@ test('the toast\'s "Update" applies the waiting worker, "Later" snoozes it', asy
     });
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(skipWaiting).toHaveBeenCalledExactlyOnceWith({ type: 'SKIP_WAITING' });
+});
+
+test('USR-111 the "Update available" toast waits while a first-run step is open, then shows', () => {
+    useOnboardingStore.getState().setIsOpen(true);
+    renderOn('app.chipin.one');
+    registerWith(fakeRegistration(true));
+
+    expect(toast.custom).not.toHaveBeenCalled();
+    expect(usePwaStore.getState().isSwUpdateAvailable).toBe(true);
+
+    act(() => {
+        useOnboardingStore.getState().setIsOpen(false);
+    });
+
+    expect(toast.custom).toHaveBeenCalledOnce();
 });

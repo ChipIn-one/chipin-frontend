@@ -3,6 +3,7 @@
     "noMatch": "No currencies match \"{{query}}\"",
     "empty": "No currencies found",
     "all": "All currencies",
+    "suggested": "Suggested",
     "codeWithName": "{{code}} - {{name}}",
     "USD": "US Dollar",
     "EUR": "Euro",

@@ -334,9 +334,14 @@ const previewUrlPattern = worker =>
         'u',
     );
 
+/** Workers with Preview URLs on (section 3 table): only these must report a version preview URL. */
+const PREVIEW_URL_WORKERS = new Set(APPS.map(app => WORKERS[app].preview));
+
 /**
  * Reads the single `version-upload` entry of Wrangler's NDJSON output file: the version id (a UUID) and the version
- * preview URL `https://<version8>-<worker>.olegbalah.workers.dev`, never scraped from the log.
+ * preview URL `https://<version8>-<worker>.olegbalah.workers.dev`, never scraped from the log. A `*-preview` Worker
+ * must report the URL; the dev and prod Workers have Preview URLs off (section 3), so Wrangler reports none and
+ * `previewUrl` is null. A URL that is reported is checked the same way for every Worker.
  */
 export const readVersionUpload = (text, { worker, production = false }) => {
     const entries = text
@@ -359,6 +364,9 @@ export const readVersionUpload = (text, { worker, production = false }) => {
         if (entry.preview_url !== undefined && entry.preview_url !== null) {
             throw new Error(`${worker} has version preview URLs on; turn preview_urls off`);
         }
+        return { versionId: entry.version_id, previewUrl: null, subdomain: null, aliasUrl: null };
+    }
+    if (entry.preview_url == null && !PREVIEW_URL_WORKERS.has(worker)) {
         return { versionId: entry.version_id, previewUrl: null, subdomain: null, aliasUrl: null };
     }
     const match = previewUrlPattern(worker).exec(entry.preview_url ?? '');
@@ -468,9 +476,12 @@ export const main = ({ argv = process.argv.slice(2), env = process.env } = {}) =
         // version-output <file> <worker> [alias]
         case 'version-output': {
             const upload = readVersionUpload(readFileSync(args[0], 'utf8'), { worker: args[1] });
+            if (args[2] && upload.subdomain === null) {
+                throw new Error(`No preview URL for ${args[1]}, so no alias URL`);
+            }
             output(env, {
                 version_id: upload.versionId,
-                preview_url: upload.previewUrl,
+                ...(upload.previewUrl === null ? {} : { preview_url: upload.previewUrl }),
                 ...(args[2]
                     ? {
                           alias_url: aliasUrl({
