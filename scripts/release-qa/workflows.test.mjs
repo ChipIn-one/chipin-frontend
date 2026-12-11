@@ -225,7 +225,11 @@ test('both callers run the shared e2e-run.yml with explicit secrets and keep the
 
 test('the shared job checks its inputs and keeps secrets in the test, scan and purge steps only', () => {
     const checkout = runSteps.find(step => step.uses?.startsWith('actions/checkout@'));
-    expect(checkout.with).toEqual({ ref: '${{ inputs.ref }}', 'persist-credentials': false });
+    expect(checkout.with).toEqual({
+        ref: '${{ inputs.ref }}',
+        'persist-credentials': false,
+        'fetch-tags': true,
+    });
     const inputs = runSteps.find(step => step.name === 'Check the inputs');
     expect(runSteps.indexOf(inputs)).toBe(1);
     expect(inputs.env.TARGET).toBe('${{ inputs.target }}');
