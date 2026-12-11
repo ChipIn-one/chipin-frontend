@@ -735,9 +735,10 @@ test('updates group fields before uploading a newly selected cover', () => {
         );
 });
 
-// What CreateGroupForm logs with `console.error(message, error)` when a create or an upload fails.
+// What the group forms log with `console.error(message, error)` when a write or an upload fails.
 const CREATE_ERROR_LOG = 'Error creating group:';
 const COVER_UPLOAD_ERROR_LOG = 'Error uploading group cover:';
+const UPDATE_ERROR_LOG = 'Error updating group:';
 
 /**
  * Silences only the expected failure log `message`, so a failure-path test can assert it; any
@@ -858,7 +859,7 @@ test('#1009 valid pick, then invalid pick: the error shows and Save does not upl
 test('#1009 a failed cover upload on Edit shows in the field; Try again re-runs the upload', async () => {
     const interaction = userEvent.setup();
 
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorLog = spyExpectedErrorLog(COVER_UPLOAD_ERROR_LOG);
     updateGroup.mockResolvedValue(group);
     uploadGroupCover
         .mockRejectedValueOnce(new Error('Cover upload failed'))
@@ -881,12 +882,14 @@ test('#1009 a failed cover upload on Edit shows in the field; Try again re-runs 
     });
     // The details were saved by the first press: Try again re-runs only the upload.
     expect(updateGroup).toHaveBeenCalledOnce();
+    // The one failed upload is logged once.
+    await expectErrorLogged(errorLog, COVER_UPLOAD_ERROR_LOG);
 });
 
 test('#1009 Edit: Try again after the details changed only re-uploads; the primary saves the details', async () => {
     const interaction = userEvent.setup();
 
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorLog = spyExpectedErrorLog(COVER_UPLOAD_ERROR_LOG);
     updateGroup.mockImplementation((_groupId, body) =>
         Promise.resolve({ ...group, ...(body as Partial<Group>) }),
     );
@@ -926,12 +929,14 @@ test('#1009 Edit: Try again after the details changed only re-uploads; the prima
     });
     // The cover the Try again uploaded is not uploaded again.
     expect(uploadGroupCover).toHaveBeenCalledTimes(2);
+    // The one failed upload is logged once.
+    await expectErrorLogged(errorLog, COVER_UPLOAD_ERROR_LOG);
 });
 
 test('#1009 Edit: Try again with a blank name still re-uploads the cover to the saved group', async () => {
     const interaction = userEvent.setup();
 
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorLog = spyExpectedErrorLog(COVER_UPLOAD_ERROR_LOG);
     updateGroup.mockResolvedValue(group);
     uploadGroupCover
         .mockRejectedValueOnce(new Error('Cover upload failed'))
@@ -955,13 +960,15 @@ test('#1009 Edit: Try again with a blank name still re-uploads the cover to the 
     expect(
         screen.getByRole('button', { name: 'common:buttons.saveGroup' }).hasAttribute('disabled'),
     ).toBe(true);
+    // The one failed upload is logged once.
+    await expectErrorLogged(errorLog, COVER_UPLOAD_ERROR_LOG);
 });
 
 test('#1009 Create: Try again in the cover field uploads again without creating the group twice', async () => {
     const interaction = userEvent.setup();
     const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
 
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorLog = spyExpectedErrorLog(COVER_UPLOAD_ERROR_LOG);
     createGroup.mockResolvedValue(createdGroup);
     uploadGroupCover
         .mockRejectedValueOnce(new Error('Cover upload failed'))
@@ -986,13 +993,15 @@ test('#1009 Create: Try again in the cover field uploads again without creating 
     });
     expect(createGroup).toHaveBeenCalledOnce();
     expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+    // The one failed upload is logged once.
+    await expectErrorLogged(errorLog, COVER_UPLOAD_ERROR_LOG);
 });
 
 test('#1009 Create: with the group created and no cover file left, the primary only finishes', async () => {
     const interaction = userEvent.setup({ applyAccept: false });
     const createdGroup = { ...group, name: 'New Trip' } satisfies Group;
 
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorLog = spyExpectedErrorLog(COVER_UPLOAD_ERROR_LOG);
     createGroup.mockResolvedValue(createdGroup);
     uploadGroupCover.mockRejectedValueOnce(new Error('Cover upload failed'));
     renderModal('create');
@@ -1019,20 +1028,20 @@ test('#1009 Create: with the group created and no cover file left, the primary o
     expect(createGroup).toHaveBeenCalledOnce();
     expect(uploadGroupCover).toHaveBeenCalledOnce();
     expect(screen.getByTestId('location').textContent).toBe(`/group/${group.id}`);
+    // The one failed upload is logged once.
+    await expectErrorLogged(errorLog, COVER_UPLOAD_ERROR_LOG);
 });
 
 // An update refused before it is sent (offline, or signed out meanwhile): saved in the modal.
 const saveRefusedUpdate = async (): Promise<void> => {
     const interaction = userEvent.setup();
 
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorLog = spyExpectedErrorLog(UPDATE_ERROR_LOG);
     renderModal('update');
     await interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }));
     await interaction.click(screen.getByRole('button', { name: 'common:buttons.saveGroup' }));
     // The refusal settles: the error is logged after its toast.
-    await waitFor(() => {
-        expect(console.error).toHaveBeenCalledTimes(1);
-    });
+    await expectErrorLogged(errorLog, UPDATE_ERROR_LOG);
 };
 
 test('NET-006: flag off, offline: the cover picker is disabled with the hint; back online: enabled', async () => {
@@ -1488,7 +1497,7 @@ test('GRP-025 Edit group: a type change, then a failed cover upload; Try again c
         </MemoryRouter>
     );
 
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorLog = spyExpectedErrorLog(COVER_UPLOAD_ERROR_LOG);
     updateGroup.mockResolvedValue(tripGroup);
     uploadGroupCover
         .mockRejectedValueOnce(new Error('Cover upload failed'))
@@ -1516,6 +1525,8 @@ test('GRP-025 Edit group: a type change, then a failed cover upload; Try again c
         expect(screen.queryByRole('dialog')).toBeNull();
     });
     expect(updateGroup).toHaveBeenCalledOnce();
+    // The one failed upload is logged once.
+    await expectErrorLogged(errorLog, COVER_UPLOAD_ERROR_LOG);
 });
 
 test('GRP-025 Edit group shows the type note under the chips; New group does not', async () => {

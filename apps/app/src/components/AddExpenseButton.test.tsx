@@ -1,7 +1,7 @@
 import { Theme } from '@radix-ui/themes';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Group, SelfUser } from 'api/chipin.types';
 import { ROUTES } from 'constants/routes';
@@ -296,6 +296,31 @@ test('keeps the FAB shown while it has the focus and hides it after blur (#1035)
 
     act(() => fab().blur());
     expect(fab().getAttribute('data-hidden')).toBe('true');
+});
+
+test('hides the FAB on scroll down while a tap, not a keyboard, focused it (#1035)', () => {
+    // jsdom 31 matches `:focus-visible` on any focus (no input-modality heuristic); a browser does
+    // not match it for the focus a tap gives the FAB (Android, or the dialog returning focus).
+    const matches = Element.prototype.matches;
+    const matchesSpy = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selectors: string,
+    ) {
+        return selectors === ':focus-visible' ? false : matches.call(this, selectors);
+    });
+    resolveGlobalTargets();
+    seedKnownUsers([friend]);
+    renderButton(ROUTES.DASHBOARD, 'mobile');
+    const fab = () => screen.getByRole('button', { name: 'Add expense', hidden: true });
+
+    act(() => fab().focus());
+    expect(matchesSpy).toHaveBeenCalledWith(':focus-visible');
+    scrollTo(200);
+
+    // The focus stays, but only a keyboard focus keeps the FAB shown.
+    expect(document.activeElement).toBe(fab());
+    expect(fab().getAttribute('data-hidden')).toBe('true');
+    expect(fab().hasAttribute('data-toast-anchor')).toBe(false);
 });
 
 test('opens Add Expense from the page-header primary', () => {
