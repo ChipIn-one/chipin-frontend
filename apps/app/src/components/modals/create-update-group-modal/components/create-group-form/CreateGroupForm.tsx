@@ -97,7 +97,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     const [isSubmitAttempted, setIsSubmitAttempted] = useState(false);
     const nameId = useId();
     const createHintId = useId();
-    const [inputDescription, setInputDescription] = useState('');
     // GRP-006: none picked until the person picks one; saved as OTHER when skipped.
     const [groupType, setGroupType] = useState<GroupType>();
     const [createdGroupForRetry, setCreatedGroupForRetry] = useState<Group>();
@@ -177,7 +176,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     } = useGroupCoverDraft(isSaving);
     const isDirty =
         inputName.trim() !== '' ||
-        inputDescription.trim() !== '' ||
         groupType !== undefined ||
         selectedCoverFile !== undefined ||
         memberIds.length > 0;
@@ -301,7 +299,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
     // `existing`: the group a lost create answer made (Retry found it); it is opened, not sent.
     const onClickSave = (existing?: Group) => {
         const normalizedGroupName = inputName.trim();
-        const normalizedDescription = inputDescription.trim();
 
         if ((!normalizedGroupName && !existing) || isSending.current) {
             return;
@@ -325,7 +322,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
             ? Promise.resolve(knownGroup)
             : createGroup({
                   groupName: normalizedGroupName,
-                  groupDescription: normalizedDescription || undefined,
                   groupType: groupType ?? DEFAULT_GROUP_TYPE,
                   memberIds,
               })
@@ -459,8 +455,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
                     />
 
                     <GroupDetailsFields
-                        description={inputDescription}
-                        isDescriptionCollapsible
                         isSaving={isSaving || isGroupCreated}
                         name={inputName}
                         nameHint={t('modal.fields.nameHint')}
@@ -473,7 +467,6 @@ const CreateGroupForm = ({ onClose, onDirtyChange, onBusyChange }: Props) => {
                                 ? undefined
                                 : t(`modal.type.hints.${GROUP_TYPE_KEYS[groupType]}`)
                         }
-                        onDescriptionChange={setInputDescription}
                         onNameChange={setInputName}
                     />
 

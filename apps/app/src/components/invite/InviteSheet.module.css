@@ -1,22 +1,21 @@
 /* InviteSheet (#1036, Flow-Invite-Phone a-b and Flow-Invite-Desktop 1). */
 
-/* Phone: one grouped list on the page surface inside the card-surface sheet, the trust line under it. */
+/* Phone: the link field, one grouped list on the page surface inside the card-surface sheet, the
+   trust line under it. */
 .phone {
     display: flex;
     flex-direction: column;
-    gap: var(--cp-space-2);
+    gap: var(--cp-space-3);
+}
+
+/* #1289 (o1180 board d): Copy (sm secondary) at the end of the read-only link box; doubled to beat
+   the box padding of Field.module.css. */
+.phoneLinkBox.phoneLinkBox {
+    padding-inline-end: var(--cp-space-1);
 }
 
 .phone .list {
     background: var(--cp-surface-page);
-}
-
-/* The link line of the first row: one line, ellipsis. */
-.link {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .chevron {
@@ -49,16 +48,29 @@
 }
 
 .caption,
-.trust {
+.trustRow {
     margin: 0;
     color: var(--cp-text-secondary);
     font: var(--cp-type-caption);
     text-align: center;
 }
 
-.trust {
+.trustRow {
     padding: 0 var(--cp-space-4);
     text-align: start;
+}
+
+/* #1289: the shield, then the trust text (the phone line and the Dialog field hint). */
+.trust {
+    display: inline-flex;
+    align-items: flex-start;
+    gap: var(--cp-space-2);
+}
+
+.trustIcon {
+    flex: none;
+    width: var(--cp-icon-sm);
+    height: var(--cp-icon-sm);
 }
 
 /* From sm: the read-only link field with Copy beside it, Share via email, the QR inline. */

@@ -4,7 +4,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { ROUTES } from 'constants/routes';
 import { clearLocalUserIdentity } from 'helpers/localStorage';
@@ -128,11 +128,40 @@ const serveJoin = (): void => {
                 ),
         ),
         http.get('*/groups', () => HttpResponse.json({ items: [], nextCursor: null })),
+        http.get('*/groups/invite/:inviteToken', () => {
+            previews.count += 1;
+            return previews.respond();
+        }),
     );
 };
 
+// #1289: `GET /groups/invite/{inviteToken}`, the signed-in preview the JoinScreen reads.
+const PREVIEW = {
+    groupId: 'group-1',
+    name: 'Lisbon trip',
+    coverUrl: null,
+    memberCount: 4,
+    isAlreadyMember: false,
+    inviter: null,
+};
+const previews: { count: number; respond: () => Response | Promise<Response> } = {
+    count: 0,
+    respond: () => HttpResponse.json(PREVIEW),
+};
+
+const TITLE = 'Join Lisbon trip?';
+const title = () => screen.getByRole('heading', { level: 1, name: TITLE });
+/** The preview has answered: the title names the group and Join is enabled. */
+const waitForPreview = () =>
+    waitFor(() => {
+        expect(title()).toBeTruthy();
+        expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
+    });
+
 beforeEach(() => {
     vi.clearAllMocks();
+    previews.count = 0;
+    previews.respond = () => HttpResponse.json(PREVIEW);
     mocks.authSessionVersion = 1;
     useAuthStore.setState({ status: 'authenticated', unauthReason: undefined });
     client = mountAsUserClient();
@@ -140,16 +169,148 @@ beforeEach(() => {
     return i18n.changeLanguage('en');
 });
 
-test('does not call the API on mount and does not focus the join button', () => {
+test('does not join on mount and does not focus the join button', async () => {
     const user = userEvent.setup();
 
     renderPage();
+    await waitForPreview();
 
-    expect(screen.getByRole('heading', { name: i18n.t('group:join.title') })).toBeTruthy();
     expect(screen.getByText(i18n.t('group:join.description'))).toBeTruthy();
     expect(document.activeElement).not.toBe(joinButton());
 
-    return user.keyboard('{Enter}').then(() => {
+    await user.keyboard('{Enter}');
+    expect(mocks.joinGroup).not.toHaveBeenCalled();
+});
+
+describe('#1289 JoinScreen (o1180 board h)', () => {
+    test('loading: a skeleton title and meta line, the generic title, Join busy', async () => {
+        let answer: (() => void) | undefined;
+        previews.respond = () =>
+            new Promise<Response>(resolve => {
+                answer = () => resolve(HttpResponse.json(PREVIEW));
+            });
+
+        renderPage();
+
+        await waitFor(() => {
+            expect(answer).toBeDefined();
+        });
+        // Radix Skeleton hides its placeholder text from assistive tech.
+        const heading = screen.getByRole('heading', { level: 1 });
+        expect(heading.textContent).toBe(i18n.t('group:join.titleUnknown'));
+        expect(heading.querySelector('.rt-Skeleton')).not.toBeNull();
+        expect(document.querySelector('[data-invite-join-meta].rt-Skeleton')).not.toBeNull();
+        expect(joinButton().getAttribute('aria-disabled')).toBe('true');
+        expect(joinButton().getAttribute('aria-busy')).toBe('true');
+
+        act(() => {
+            answer?.();
+        });
+        await waitForPreview();
+    });
+
+    test('preview: the cover, "Join {group}?", the member count, the privacy line, Join group over Not now', async () => {
+        const { container } = render(
+            <MemoryRouter initialEntries={[`${ROUTES.GROUP_JOIN}/${TEST_INVITE_TOKEN}`]}>
+                <Theme>
+                    <Routes>
+                        <Route
+                            path={`${ROUTES.GROUP_JOIN}/:inviteToken`}
+                            element={<GroupJoinPage />}
+                        />
+                    </Routes>
+                </Theme>
+            </MemoryRouter>,
+        );
+        await waitForPreview();
+
+        expect(previews.count).toBe(1);
+        // No uploaded cover: the default cover (OTHER until chipin-backend#327 returns the type).
+        const cover = container.querySelector('[data-placement]');
+        expect(cover?.getAttribute('aria-hidden')).toBe('true');
+        expect(cover?.querySelector('[data-cover-type="OTHER"]')).not.toBeNull();
+        expect(screen.getByText('4 members')).toBeTruthy();
+        // Q3: a count only, no member avatars.
+        expect(container.querySelector('.rt-AvatarRoot')).toBeNull();
+        expect(screen.getByText('Members will see your name and shared expenses.')).toBeTruthy();
+        const buttons = screen.getAllByRole('button').map(button => ({
+            name: button.textContent,
+            variant: button.dataset.variant,
+        }));
+        expect(buttons).toEqual([
+            { name: 'Join group', variant: 'primary' },
+            { name: 'Not now', variant: 'tertiary' },
+        ]);
+        expect(document.activeElement).not.toBe(joinButton());
+    });
+
+    test('preview with an uploaded cover shows the photo', async () => {
+        previews.respond = () =>
+            HttpResponse.json({ ...PREVIEW, coverUrl: 'https://cdn.example.com/cover.jpg' });
+
+        const { container } = render(
+            <MemoryRouter initialEntries={[`${ROUTES.GROUP_JOIN}/${TEST_INVITE_TOKEN}`]}>
+                <Theme>
+                    <Routes>
+                        <Route
+                            path={`${ROUTES.GROUP_JOIN}/:inviteToken`}
+                            element={<GroupJoinPage />}
+                        />
+                    </Routes>
+                </Theme>
+            </MemoryRouter>,
+        );
+        await waitForPreview();
+
+        const photo = container.querySelector('[data-cover-photo="true"] img');
+        expect(photo?.getAttribute('src')).toBe('https://cdn.example.com/cover.jpg');
+        expect(photo?.getAttribute('alt')).toBe('');
+    });
+
+    test('already a member: the group opens, nothing is joined', async () => {
+        previews.respond = () => HttpResponse.json({ ...PREVIEW, isAlreadyMember: true });
+
+        renderPage();
+
+        await waitFor(() => {
+            expect(currentRoute()).toBe(`${ROUTES.GROUP}/group-1`);
+        });
+        expect(mocks.joinGroup).not.toHaveBeenCalled();
+    });
+
+    test('a 404 preview is the invalid link screen', async () => {
+        previews.respond = () => HttpResponse.json({}, { status: 404 });
+
+        renderPage();
+
+        await waitFor(() => {
+            expect(
+                screen.getByRole('heading', { name: i18n.t('group:join.invalidTitle') }),
+            ).toBeTruthy();
+        });
+        expect(screen.queryByRole('button', { name: i18n.t('group:join.confirm') })).toBeNull();
+        expect(mocks.joinGroup).not.toHaveBeenCalled();
+    });
+
+    test('a failed preview shows an inline error; Retry reads it again', async () => {
+        const user = userEvent.setup();
+        previews.respond = () => HttpResponse.json({}, { status: 429 });
+
+        renderPage();
+
+        await waitFor(() => {
+            expect(screen.getByRole('alert').textContent).toBe(i18n.t('group:join.previewError'));
+        });
+        expect(
+            screen.getByRole('heading', { level: 1, name: i18n.t('group:join.titleUnknown') }),
+        ).toBeTruthy();
+        expect(toast.error).not.toHaveBeenCalled();
+
+        previews.respond = () => HttpResponse.json(PREVIEW);
+        await user.click(screen.getByRole('button', { name: i18n.t('group:join.retry') }));
+
+        await waitForPreview();
+        expect(previews.count).toBe(2);
         expect(mocks.joinGroup).not.toHaveBeenCalled();
     });
 });
@@ -166,8 +327,8 @@ test('joins exactly once and opens the group', () => {
 
     renderPage();
 
-    return user
-        .click(joinButton())
+    return waitForPreview()
+        .then(() => user.click(joinButton()))
         .then(() => user.click(joinButton()))
         .then(() =>
             waitFor(() => {
@@ -198,8 +359,8 @@ test('cancel goes to the dashboard without calling the API', () => {
 
     renderPage();
 
-    return user
-        .click(screen.getByRole('button', { name: i18n.t('group:join.cancel') }))
+    return waitForPreview()
+        .then(() => user.click(screen.getByRole('button', { name: i18n.t('group:join.cancel') })))
         .then(() => {
             expect(mocks.joinGroup).not.toHaveBeenCalled();
             expect(currentRoute()).toBe(ROUTES.DASHBOARD);
@@ -229,8 +390,8 @@ test('shows the invalid screen when the backend does not know the token', () => 
 
     renderPage();
 
-    return user
-        .click(joinButton())
+    return waitForPreview()
+        .then(() => user.click(joinButton()))
         .then(() =>
             waitFor(() => {
                 expect(
@@ -253,8 +414,8 @@ test.each([
 
     renderPage();
 
-    return user
-        .click(joinButton())
+    return waitForPreview()
+        .then(() => user.click(joinButton()))
         .then(() =>
             waitFor(() => {
                 expect(screen.getByRole('alert').textContent).toBe(
@@ -289,8 +450,8 @@ test('releases the loading state but does not navigate after the auth session ch
 
     renderPage();
 
-    return user
-        .click(joinButton())
+    return waitForPreview()
+        .then(() => user.click(joinButton()))
         .then(() =>
             waitFor(() => {
                 expect(resolveJoin).toBeDefined();
@@ -320,8 +481,8 @@ test('opening another invite on the same page starts from the ready screen', () 
 
     renderPage();
 
-    return user
-        .click(joinButton())
+    return waitForPreview()
+        .then(() => user.click(joinButton()))
         .then(() =>
             waitFor(() => {
                 expect(
@@ -334,8 +495,7 @@ test('opening another invite on the same page starts from the ready screen', () 
         })
         .then(() => {
             expect(currentRoute()).toBe(`${ROUTES.GROUP_JOIN}/${OTHER_INVITE_TOKEN}`);
-            expect(screen.getByRole('heading', { name: i18n.t('group:join.title') })).toBeTruthy();
-            expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
+            return waitForPreview();
         });
 });
 
@@ -351,6 +511,7 @@ test('ignores a join response after the page unmounts', async () => {
     const joins = () => client.getMutationCache().getAll();
 
     renderPage();
+    await waitForPreview();
     await user.click(joinButton());
     await waitFor(() => {
         expect(resolveJoin).toBeDefined();
@@ -417,7 +578,8 @@ test('GRP-030 the join button waits for the session, then joins', async () => {
 
     rerender(renderOnClient(userClient, 'user-1'));
 
-    expect(joinButton().hasAttribute('aria-disabled')).toBe(false);
+    // #1289: on the user's client the preview loads first, then Join is enabled.
+    await waitForPreview();
     await user.click(joinButton());
     await waitFor(() => {
         expect(currentRoute()).toBe(`${ROUTES.GROUP}/group-1`);
@@ -481,6 +643,7 @@ test('GRP-030 a failed first-sign-in account load shows an error whose Retry loa
     rerender(renderOnClient(userClient, 'user-1'));
 
     expect(screen.queryByRole('alert')).toBeNull();
+    await waitForPreview();
     await user.click(joinButton());
     await waitFor(() => {
         expect(currentRoute()).toBe(`${ROUTES.GROUP}/group-1`);

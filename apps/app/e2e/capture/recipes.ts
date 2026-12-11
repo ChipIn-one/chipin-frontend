@@ -425,25 +425,30 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
 
     'group-join': recipe(async context => {
         await visit(context);
+        // #1289: the preview names the group ("Join <group>?").
+        await expect(context.page.getByRole('heading', { name: /^Join .+\?$/ })).toBeVisible();
+        // Enabled once the session is restored (#730) and the preview has loaded.
         await expect(
-            context.page.getByRole('heading', { name: 'Join this group by invite?' }),
-        ).toBeVisible();
-        // Enabled once the session is restored (#730).
-        await expect(context.page.getByRole('button', { name: 'Join', exact: true })).toBeEnabled();
+            context.page.getByRole('button', { name: 'Join group', exact: true }),
+        ).toBeEnabled();
     }),
     'group-join.joining': recipe(async context => {
         await visit(context);
-        await context.page.getByRole('button', { name: 'Join', exact: true }).click();
+        await context.page.getByRole('button', { name: 'Join group', exact: true }).click();
         await context.waitForHeldRequest();
     }),
+    // #1289: an unknown token is invalid as soon as its preview answers 404, before any Join.
     'group-join.invalid': recipe(async context => {
         await visit(context);
-        await context.page.getByRole('button', { name: 'Join', exact: true }).click();
         await expectVisibleText(context.page, 'This invite link is not valid');
     }),
     'group-join.error': recipe(async context => {
         await visit(context);
-        await context.page.getByRole('button', { name: 'Join', exact: true }).click();
+        await context.page.getByRole('button', { name: 'Join group', exact: true }).click();
+        await expect(retryButton(context.page)).toBeVisible({ timeout: ERROR_STATE_TIMEOUT });
+    }),
+    'group-join.preview-error': recipe(async context => {
+        await visit(context);
         await expect(retryButton(context.page)).toBeVisible({ timeout: ERROR_STATE_TIMEOUT });
     }),
     'friend-join.invalid': recipe(async context => {

@@ -187,3 +187,85 @@ test.each([
         expect(error.getAttribute('data-accent-color')).toBe(PROP_COLOR.danger);
     },
 );
+
+const renderGroupConfirmation = ({
+    status = 'ready',
+    isLoading = false,
+}: { status?: InviteConfirmationStatus; isLoading?: boolean } = {}) =>
+    render(
+        <Theme>
+            <InviteJoinConfirmation
+                {...LABELS}
+                variant="group"
+                group={{
+                    renderCover: placement => <div data-testid={`cover-${placement}`} />,
+                    meta: '4 members',
+                    isLoading,
+                }}
+                status={status}
+                onConfirm={vi.fn()}
+                onCancel={vi.fn()}
+            />
+        </Theme>,
+    );
+
+test.each([
+    ['phone', true, 'band'],
+    ['sm and up', false, 'card'],
+] as const)(
+    '#1289 group JoinScreen on %s: cover, title, meta, shielded privacy line, Join over a tertiary Cancel',
+    (_name, isPhone, placement) => {
+        if (isPhone) {
+            emulatePhone();
+        }
+
+        const { container } = renderGroupConfirmation();
+
+        expect(layout(container)).toBe(isPhone ? 'phone' : 'card');
+        expect(screen.getByTestId(`cover-${placement}`)).toBeTruthy();
+        // No icon tile: the cover replaces it.
+        expect(container.querySelector('.rt-AvatarRoot')).toBeNull();
+        expect(screen.getByRole('heading', { level: 1, name: LABELS.title })).toBeTruthy();
+        expect(screen.getByText('4 members')).toBeTruthy();
+        const privacy = screen.getByText(LABELS.description);
+        expect(privacy.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+        // The DOM order is the visual order: the full-width primary, then the tertiary.
+        expect(buttonNames()).toEqual([LABELS.confirmLabel, LABELS.cancelLabel]);
+        const [join, cancel] = screen.getAllByRole('button');
+        expect(join?.dataset.variant).toBe('primary');
+        expect(cancel?.dataset.variant).toBe('tertiary');
+        expect(join?.className).toMatch(/fullWidth/);
+        expect(cancel?.className).toMatch(/fullWidth/);
+        expect(document.activeElement).not.toBe(join);
+    },
+);
+
+test('#1289 group JoinScreen while loading: skeleton title and meta, Join busy', () => {
+    renderGroupConfirmation({ status: 'waiting', isLoading: true });
+
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.querySelector('.rt-Skeleton')).not.toBeNull();
+    expect(document.querySelector('[data-invite-join-meta].rt-Skeleton')).not.toBeNull();
+    expect(screen.queryByText('4 members')).toBeNull();
+    const join = screen.getByRole('button', { name: LABELS.confirmLabel });
+    expect(join.getAttribute('aria-busy')).toBe('true');
+});
+
+test('#1289 group JoinScreen error: the alert, Retry over Go to home', () => {
+    render(
+        <Theme>
+            <InviteJoinConfirmation
+                {...LABELS}
+                variant="group"
+                group={{ renderCover: () => null, isLoading: false }}
+                status="error"
+                errorMessage="Could not load"
+                onConfirm={vi.fn()}
+                onCancel={vi.fn()}
+            />
+        </Theme>,
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe('Could not load');
+    expect(buttonNames()).toEqual([LABELS.retryLabel, LABELS.goHomeLabel]);
+});

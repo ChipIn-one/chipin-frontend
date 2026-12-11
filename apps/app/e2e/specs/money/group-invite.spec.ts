@@ -27,15 +27,16 @@ test.describe('GRP-030 join by invite link', () => {
         const inviteToken = await provisioning.getGroupInviteToken(owner, groupId);
 
         const joinerPage = await signIn(joiner);
-        // Join stays disabled (loading) until the session is restored (#730); the click waits for
-        // the enabled button.
+        // Join stays disabled (loading) until the session is restored (#730) and the preview has
+        // loaded (#1289); the click waits for the enabled button.
         await joinerPage.goto(`/group/join/${inviteToken}`);
+        // #1289: the signed-in preview names the group before Join.
         await expect(
-            joinerPage.getByRole('heading', { name: 'Join this group by invite?' }),
+            joinerPage.getByRole('heading', { name: `Join ${groupName}?`, exact: true }),
         ).toBeVisible();
         const [joined] = await Promise.all([
             joinerPage.waitForResponse(isGroupJoin),
-            joinerPage.getByRole('button', { name: 'Join', exact: true }).click(),
+            joinerPage.getByRole('button', { name: 'Join group', exact: true }).click(),
         ]);
         expect(joined.status(), 'POST /groups/invite/{inviteToken} status').toBeLessThan(300);
 

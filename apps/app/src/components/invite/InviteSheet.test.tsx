@@ -77,16 +77,23 @@ const openSheet = async (invite: UseInviteResult) => {
 afterEach(resetViewport);
 
 describe('DSH-025 InviteSheet on a phone', () => {
-    test('DSH-025 shows the link with Copy, Share, Show QR code and the trust line; no field is focused on open', async () => {
+    test('DSH-025 #1289 shows the read-only Invite link field with Copy, Share, Show QR code and the shielded trust line; no field is focused on open', async () => {
         emulatePhone();
         const { dialog } = await openSheet(makeInvite());
 
-        expect(within(dialog).getByText('inviteSheet.linkLabel')).toBeTruthy();
-        expect(within(dialog).getByText(LINK)).toBeTruthy();
-        expect(within(dialog).getByRole('button', { name: 'inviteSheet.copy' })).toBeTruthy();
+        const field = within(dialog).getByRole('textbox', { name: 'inviteSheet.linkLabel' });
+        expect(field).toHaveProperty('readOnly', true);
+        expect(field).toHaveProperty('value', LINK);
+        // Copy (sm secondary) sits inside the field box, after the link.
+        const copy = within(dialog).getByRole('button', { name: 'inviteSheet.copy' });
+        expect(copy.getAttribute('data-variant')).toBe('secondary');
+        expect(copy.getAttribute('data-size')).toBe('sm');
+        expect(field.parentElement?.contains(copy)).toBe(true);
         expect(within(dialog).getByRole('button', { name: 'inviteSheet.share' })).toBeTruthy();
-        expect(within(dialog).getByText('inviteSheet.trust')).toBeTruthy();
-        expect(within(dialog).queryByRole('textbox')).toBeNull();
+        // #1289 Q2: the trust line has a shield and no expiry date.
+        const trust = within(dialog).getByText('inviteSheet.trust');
+        expect(trust.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+        expect(document.activeElement).not.toBe(field);
         expect(document.activeElement?.tagName).not.toBe('INPUT');
     });
 
@@ -176,7 +183,9 @@ describe('DSH-025 InviteSheet from sm (480 dialog)', () => {
         expect(field).toHaveProperty('value', LINK);
         expect(document.activeElement).not.toBe(field);
         expect(document.activeElement?.tagName).not.toBe('INPUT');
-        expect(within(dialog).getByText('inviteSheet.trust')).toBeTruthy();
+        // #1289: the trust hint has a shield.
+        const trust = within(dialog).getByText('inviteSheet.trust');
+        expect(trust.parentElement?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 
         const email = within(dialog).getByRole('link', { name: 'inviteSheet.email' });
         const href = email.getAttribute('href') ?? '';

@@ -638,7 +638,7 @@
                         "action": "hang"
                     }
                 ],
-                "steps": ["click Join"]
+                "steps": ["click Join group"]
             }
         },
         {
@@ -654,15 +654,14 @@
                 "fixture": "signIn(A)",
                 "mocks": [
                     {
-                        "method": "POST",
+                        "method": "GET",
                         "url": "**/groups/invite/*",
                         "action": "fulfill",
                         "status": 404
                     }
-                ],
-                "steps": ["click Join"]
+                ]
             },
-            "notes": "Invalid or expired invite: 'This invite link is not valid' and Go to home. Which error codes map to invalid is in hooks/useInviteConfirmation.ts"
+            "notes": "Invalid or expired invite: 'This invite link is not valid' and Go to home, as soon as the preview (GET /groups/invite/{inviteToken}) answers 400 or 404, or a Join answers 404 (#1289). The mapping is in hooks/useJoinInviteLink.tsx and hooks/useInviteConfirmation.ts"
         },
         {
             "id": "group-join.error",
@@ -683,9 +682,31 @@
                         "status": 500
                     }
                 ],
-                "steps": ["click Join"]
+                "steps": ["click Join group"]
             },
             "notes": "Error message with Retry"
+        },
+        {
+            "id": "group-join.preview-error",
+            "app": "app",
+            "routeId": "groupJoin",
+            "path": "/group/join/:inviteToken",
+            "kind": "state",
+            "parent": "group-join",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "group-invite",
+                "fixture": "signIn(C)",
+                "mocks": [
+                    {
+                        "method": "GET",
+                        "url": "**/groups/invite/*",
+                        "action": "fulfill",
+                        "status": 500
+                    }
+                ]
+            },
+            "notes": "#1289: the preview failed: the generic title, the error message with Retry (reads the preview again) over Go to home"
         },
         {
             "id": "friend-join",

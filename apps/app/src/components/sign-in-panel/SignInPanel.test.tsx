@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 describe('AUTH-079 sign-in content', () => {
-    test('#1180 shows the scene, logo, title, value line, the three steps, Google, trust and new-account lines', () => {
+    test('#1180 #1289 shows the scene, no logo of its own, title, value line, the three steps, Google, trust and new-account lines', () => {
         mockUserAgent(IOS_SAFARI_UA);
         const { container } = render(<SignInPanel />);
 
@@ -53,8 +53,9 @@ describe('AUTH-079 sign-in content', () => {
         expect(scene?.getAttribute('width')).toBe('280');
         expect(scene?.getAttribute('height')).toBe('210');
         expect(scene?.innerHTML).toContain('var(--cp-illus-line)');
-        expect(screen.getByTestId('logo-mark')).toBeTruthy();
-        expect(screen.getByText('Chip').textContent).toBe('ChipIn');
+        // #1289: the page Header shows the logo once; the panel has no second lockup.
+        expect(screen.queryByTestId('logo-mark')).toBeNull();
+        expect(screen.queryByText('Chip')).toBeNull();
         expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();
         expect(screen.getByText('Split costs with friends.')).toBeTruthy();
         const steps = screen.getByRole('list', { name: 'Get started' });
@@ -109,7 +110,7 @@ describe('AUTH-079 sign-in content', () => {
 });
 
 describe('AUTH-078 in-app browser state', () => {
-    test('Instagram: a notice naming the app, only logo, title, value line and actions; no Google, scene, tagline, trust or new-account line', () => {
+    test('Instagram: a notice naming the app, only title, value line and actions; no Google, scene, tagline, trust or new-account line', () => {
         mockUserAgent(IOS_INSTAGRAM_UA);
         const { container } = render(<SignInPanel />);
 
@@ -120,7 +121,7 @@ describe('AUTH-078 in-app browser state', () => {
         expect(screen.getByRole('button', { name: 'Copy link' }).getAttribute('data-variant')).toBe(
             'primary',
         );
-        expect(screen.getByTestId('logo-mark')).toBeTruthy();
+        expect(screen.queryByTestId('logo-mark')).toBeNull();
         expect(screen.getByRole('heading', { level: 1, name: 'Sign in to ChipIn' })).toBeTruthy();
         expect(screen.getByText('Split costs with friends.')).toBeTruthy();
         expect(screen.queryByText('Chip in, win-win')).toBeNull();

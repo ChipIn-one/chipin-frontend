@@ -1,19 +1,18 @@
-import { useState } from 'react';
-import { ChevronDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { GROUP_DESCRIPTION_MAX_LENGTH, GROUP_NAME_MAX_LENGTH } from 'constants/groupFields';
 
-import { Button } from 'basics/buttons';
 import { TextArea, TextField } from 'basics/field';
 
-import styles from './GroupDetailsFields.module.css';
-
-const DESCRIPTION_FIELD_ID = 'group-description-field';
+/** The optional description (Edit group); New group has none (#1289, o1180 board c). */
+interface DescriptionProps {
+    value: string;
+    onChange: (description: string) => void;
+}
 
 interface Props {
-    description: string;
-    isDescriptionCollapsible?: boolean;
+    /** Shown only when given: Edit group passes it, New group does not. */
+    description?: DescriptionProps;
     isSaving: boolean;
     name: string;
     /** The name hint; defaults to the generic one (a picked group type sets its own, #1067). */
@@ -28,14 +27,12 @@ interface Props {
      */
     isNameErrorVisible?: boolean;
     onNameBlur?: () => void;
-    onDescriptionChange: (description: string) => void;
     onNameChange: (name: string) => void;
 }
 
-/** The group name and the optional description on the Field family (#1009). */
+/** The group name and, in Edit group, the optional description on the Field family (#1009). */
 const GroupDetailsFields = ({
     description,
-    isDescriptionCollapsible = false,
     isSaving,
     name,
     namePlaceholder,
@@ -43,12 +40,9 @@ const GroupDetailsFields = ({
     nameId,
     isNameErrorVisible,
     onNameBlur,
-    onDescriptionChange,
     onNameChange,
 }: Props) => {
     const { t } = useTranslation('group');
-    const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
-    const isDescriptionVisible = !isDescriptionCollapsible || isDescriptionExpanded;
 
     return (
         <>
@@ -69,43 +63,17 @@ const GroupDetailsFields = ({
                 onBlur={onNameBlur}
             />
 
-            <div className={styles.description}>
-                {isDescriptionCollapsible && (
-                    <Button
-                        className={styles.descriptionToggle}
-                        variant="secondary"
-                        size="sm"
-                        leadingIcon={
-                            <span
-                                className={styles.descriptionToggleIcon}
-                                data-expanded={isDescriptionExpanded}
-                            >
-                                <ChevronDownIcon aria-hidden />
-                            </span>
-                        }
-                        disabled={isSaving}
-                        aria-expanded={isDescriptionExpanded}
-                        aria-controls={DESCRIPTION_FIELD_ID}
-                        onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
-                    >
-                        {t('modal.fields.addDescription')}
-                    </Button>
-                )}
-
-                {isDescriptionVisible && (
-                    <div id={DESCRIPTION_FIELD_ID}>
-                        <TextArea
-                            label={t('common:fields.description')}
-                            hint={t('modal.fields.descriptionOptional')}
-                            value={description}
-                            maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
-                            placeholder={t('modal.fields.descriptionPlaceholder')}
-                            disabled={isSaving}
-                            onChange={event => onDescriptionChange(event.target.value)}
-                        />
-                    </div>
-                )}
-            </div>
+            {description && (
+                <TextArea
+                    label={t('common:fields.description')}
+                    hint={t('modal.fields.descriptionOptional')}
+                    value={description.value}
+                    maxLength={GROUP_DESCRIPTION_MAX_LENGTH}
+                    placeholder={t('modal.fields.descriptionPlaceholder')}
+                    disabled={isSaving}
+                    onChange={event => description.onChange(event.target.value)}
+                />
+            )}
         </>
     );
 };

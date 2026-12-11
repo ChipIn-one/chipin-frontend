@@ -1,0 +1,13 @@
+/* #1289 (o1180 board h): the meta line, "Trip · 4 members" (the type after chipin-backend#327). */
+.meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cp-space-2);
+}
+
+.metaItem {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--cp-space-1);
+}

@@ -1,6 +1,7 @@
-// Public entry of entities/groups: the domain group, the groups list, group detail and group
-// activity queries, the group mutations, and the edits of their cached data.
+// Public entry of entities/groups: the domain group, the groups list, group detail, group
+// activity and invite preview queries, the group mutations, and the edits of their cached data.
 export { startGroupRefresh } from './api/groupCache';
+export { groupInvitePreviewQueryOptions, useGroupInvitePreviewQuery } from './api/invitePreview';
 export type {
     AddGroupMembersParams,
     CreateGroupParams,
@@ -39,6 +40,7 @@ export { flattenGroupActivity } from './model/groupActivity';
 export type { GroupsListData } from './model/groupsList';
 export { flattenGroupsList } from './model/groupsList';
 export { DEFAULT_GROUP_TYPE, GROUP_TYPES, toGroupType } from './model/groupType';
+export type { GroupInvitePreview } from './model/invitePreview';
 export type { MemberAddRefusal, MemberAddRefusalReason } from './model/rejectedMemberIds';
 export { memberAddRefusal, rejectedMemberIds } from './model/rejectedMemberIds';
 export { toGroup } from './model/toGroup';

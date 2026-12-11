@@ -200,10 +200,9 @@ const UpdateGroupForm = ({ group: editedGroup, onClose, onDirtyChange }: Props) 
                     />
 
                     <GroupDetailsFields
-                        description={inputDescription}
+                        description={{ value: inputDescription, onChange: setInputDescription }}
                         isSaving={isSaving}
                         name={inputName}
-                        onDescriptionChange={setInputDescription}
                         onNameChange={setInputName}
                     />
 

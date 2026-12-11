@@ -121,3 +121,29 @@ test('a link action keeps its href and gets no button type', () => {
     expect(link.hasAttribute('type')).toBe(false);
     expect(link.classList.contains(styles.action ?? '')).toBe(true);
 });
+
+test('#1289 dismiss adds a named sm close button at the end that calls onDismiss', async () => {
+    const onDismiss = vi.fn();
+    const user = userEvent.setup();
+
+    renderBanner(
+        <Banner variant="success" title="Sam joined" dismiss={{ label: 'Close', onDismiss }}>
+            {TEXT}
+        </Banner>,
+    );
+
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close.getAttribute('type')).toBe('button');
+    expect(close.getAttribute('data-size')).toBe('sm');
+    expect(close.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('status').lastElementChild?.contains(close)).toBe(true);
+
+    await user.click(close);
+    expect(onDismiss).toHaveBeenCalledOnce();
+});
+
+test('#1289 without dismiss there is no close button', () => {
+    renderBanner(<Banner variant="success">{TEXT}</Banner>);
+
+    expect(screen.queryByRole('button')).toBeNull();
+});

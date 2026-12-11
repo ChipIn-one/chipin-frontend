@@ -36,21 +36,22 @@ and `InviteSheet.module.css`. The QR is `components/OfflineQRCode`.
 
 ## States
 
-- Phone (below `sm`, `useIsMobile`, the signal the overlays use): one grouped `List` on the page
-  surface. Row 1: "Invite link" with the link (one line, ellipsis) and a trailing sm secondary
-  Copy. Row 2: Share (chevron): the system share sheet (`navigator.share`), else Copy. Row 3: Show
-  QR code (`aria-expanded`, down chevron) expands the QR in place inside the same list, with
-  "Scan with a phone camera to join" (friend: "… to add me"); the row then reads Hide QR code
-  and the chevron turns up. Under the list the trust line (caption, secondary). Closing collapses
+- Phone (below `sm`, `useIsMobile`, the signal the overlays use): the read-only link `Field`
+  labelled "Invite link" with an sm secondary Copy inside its box (#1289, o1180 board d), then one
+  grouped `List` on the page surface. Share (chevron): the system share sheet
+  (`navigator.share`), else Copy; not in the new group's sheet, whose bar has it. Show QR code
+  (`aria-expanded`, down chevron) expands the QR in place inside the same list, with "Scan with a
+  phone camera to join" (friend: "… to add me"); the row then reads Hide QR code and the chevron
+  turns up. Under the list the trust line with a shield (caption, secondary). Closing collapses
   the QR.
 - From `sm` (480 Dialog, no footer): the read-only link `Field` labelled "Invite link" with Copy as
-  the one primary beside it and the trust line as its hint; one row "Share via email" (a `mailto:`
+  the one primary beside it and the trust line with a shield as its hint; one row "Share via email" (a `mailto:`
   with the share title as the subject and the share text plus the link as the body); then the QR
   inline under the label "QR code" with its caption.
 - Copied: after a copy Copy reads Copied with a check for 2 s (`isCopied` of the hook) and the hook
   shows one toast ("Group invite link copied" / "Friend invite link copied"). A failed copy shows
   the hook's error toast with Copy link.
-- No expiry line: group invite tokens do not expire yet (the trust line until the backend has it).
+- No expiry line: group invite links do not expire, so the trust line has no date (#1289 Q2).
 
 ## Accessibility and i18n
 

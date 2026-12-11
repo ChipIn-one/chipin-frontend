@@ -5,4 +5,9 @@ export const groupsKeys = {
     list: () => [...groupsKeys.all, 'list'] as const,
     detail: (groupId: string) => [...groupsKeys.all, 'detail', groupId] as const,
     activity: (groupId: string) => [...groupsKeys.all, 'activity', groupId] as const,
+    /**
+     * #1289: the JoinScreen preview of an invite link. Outside `all` on purpose: a group write's
+     * invalidation does not refetch it (the join itself opens the group).
+     */
+    invitePreview: (inviteToken: string) => ['groupInvitePreview', inviteToken] as const,
 };

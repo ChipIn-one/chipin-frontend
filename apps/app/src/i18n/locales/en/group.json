@@ -6,7 +6,6 @@
         "descriptionEdit": "Update this group's name or description.",
         "fields": {
             "namePlaceholder": "e.g. Lisbon trip",
-            "addDescription": "Add description",
             "nameRequired": "Enter a group name.",
             "descriptionOptional": "(optional)",
             "descriptionPlaceholder": "Add a note about this group...",
@@ -454,15 +453,19 @@
         "transferExpensesWarning": "If this user has unsettled expenses, they will be moved to friends expenses."
     },
     "join": {
-        "title": "Join this group by invite?",
-        "description": "Group members will see your name and avatar.",
-        "confirm": "Join",
-        "cancel": "Cancel",
+        "title": "Join {{groupName}}?",
+        "titleUnknown": "Join this group?",
+        "members_one": "{{count}} member",
+        "members_other": "{{count}} members",
+        "description": "Members will see your name and shared expenses.",
+        "confirm": "Join group",
+        "cancel": "Not now",
         "retry": "Try again",
         "invalidTitle": "This invite link is not valid",
         "invalidDescription": "Ask the person who shared it for a new link.",
         "goHome": "Go to home",
-        "sessionLoadError": "We couldn't load your account. Try again."
+        "sessionLoadError": "We couldn't load your account. Try again.",
+        "previewError": "We couldn't load this group. Try again."
     },
     "solo": {
         "invite": "Invite people",

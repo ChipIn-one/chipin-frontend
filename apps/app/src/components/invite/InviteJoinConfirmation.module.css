@@ -1,0 +1,6 @@
+/* #1289 (o1180 board h): the shield before the privacy line, centred on its first line. */
+.trustIcon {
+    display: inline-flex;
+    flex: none;
+    padding-top: 2px;
+}

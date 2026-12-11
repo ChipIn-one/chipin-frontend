@@ -4,10 +4,11 @@ import {
     InfoIcon,
     type LucideIcon,
     TriangleAlertIcon,
+    XIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import { Button, type ButtonProps } from 'basics/buttons';
+import { Button, type ButtonProps, IconButton } from 'basics/buttons';
 
 import styles from './Banner.module.css';
 
@@ -15,6 +16,13 @@ type BannerVariant = 'info' | 'warning' | 'danger' | 'success';
 
 /** `none` renders no live region: a notice that is part of the content from the start. */
 type BannerRole = 'status' | 'alert' | 'none';
+
+/** #1289: a close button at the end; the caller remembers the dismissal and stops rendering it. */
+interface BannerDismiss {
+    /** The translated name of the icon-only button (`common:buttons.close`). */
+    label: string;
+    onDismiss: () => void;
+}
 
 interface Props {
     variant: BannerVariant;
@@ -29,6 +37,8 @@ interface Props {
     long?: boolean;
     /** Defaults to `alert` for danger (a failure) and `status` for the rest. */
     role?: BannerRole;
+    /** A close button after the action (sm ghost `IconButton`, 44 hit area). */
+    dismiss?: BannerDismiss;
 }
 
 const VARIANT_ICONS: Record<BannerVariant, LucideIcon> = {
@@ -41,7 +51,7 @@ const VARIANT_ICONS: Record<BannerVariant, LucideIcon> = {
 const BANNER_ICON_SIZE = 24;
 
 /** The one inline notice (#1011): info, warning, danger or success, with an optional action. */
-const Banner = ({ variant, children, title, icon, action, long = false, role }: Props) => {
+const Banner = ({ variant, children, title, icon, action, long = false, role, dismiss }: Props) => {
     const Icon = icon ?? VARIANT_ICONS[variant];
     const resolvedRole = role ?? (variant === 'danger' ? 'alert' : 'status');
     const className = [styles.root, styles[variant], long ? styles.long : undefined]
@@ -71,6 +81,13 @@ const Banner = ({ variant, children, title, icon, action, long = false, role }: 
                     {action}
                 </div>
             ) : null}
+            {dismiss ? (
+                <div className={styles.dismissSlot} data-banner-dismiss>
+                    <IconButton size="sm" aria-label={dismiss.label} onClick={dismiss.onDismiss}>
+                        <XIcon aria-hidden="true" />
+                    </IconButton>
+                </div>
+            ) : null}
         </div>
     );
 };
@@ -91,4 +108,4 @@ const BannerAction = ({ className, ...props }: BannerActionProps) => (
 );
 
 export { Banner, BannerAction };
-export type { BannerRole, BannerVariant };
+export type { BannerDismiss, BannerRole, BannerVariant };

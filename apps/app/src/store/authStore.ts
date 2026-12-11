@@ -57,6 +57,7 @@ import { useCreatedExpenseStore } from './createdExpenseStore';
 import { useExpenseModalStore } from './expenseModalStore';
 import { loadGroupsListForSession } from './groupsList';
 import { useInviteSharedStore } from './inviteSharedStore';
+import { useJoinedBannerStore } from './joinedBannerStore';
 import { useOnboardingStore } from './onboardingStore';
 import { useOutboxSheetStore } from './outboxSheetStore';
 import {
@@ -119,8 +120,8 @@ const moveLocalUser = (nextUserId: string | null): void => {
 };
 
 // Step (2a) of `clearUserData`: the legacy stores, the expense draft (also the one saved for an app
-// reload, spec 04 §2.11 item 4), the open `OutboxSheet`, a conflict draft's reopening (03-16b) and
-// the shared invite links of the Get started guide (#1213).
+// reload, spec 04 §2.11 item 4), the open `OutboxSheet`, a conflict draft's reopening (03-16b),
+// the shared invite links of the Get started guide (#1213) and the closed joined banners (#1289).
 const resetUserStores = () => {
     resetAuthScopedStores();
     useExpenseModalStore.getState().reset();
@@ -129,6 +130,7 @@ const resetUserStores = () => {
     useConflictDraftStore.getState().reset();
     useCreatedExpenseStore.getState().reset();
     useInviteSharedStore.getState().reset();
+    useJoinedBannerStore.getState().reset();
     // KB USR-115: an open step 2 goes; the device mark of USR-110 does not (see `dropUserData`).
     useOnboardingStore.getState().reset();
     clearUndeliveredConflictNotices();

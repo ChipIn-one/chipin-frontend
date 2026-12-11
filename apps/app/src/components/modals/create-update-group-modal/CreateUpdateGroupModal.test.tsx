@@ -264,40 +264,19 @@ test('#966 GRP-002 shows the required group name message below the field after i
     expect(nameInput.getAttribute('aria-describedby')?.split(' ') ?? []).not.toContain(messageId);
 });
 
-test('reveals an optional description in create mode', () => {
+test('#1289 create mode has no description and no Add description toggle', () => {
     const interaction = userEvent.setup();
 
     renderModal('create');
 
-    return interaction
-        .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
-        .then(() => {
-            expect(screen.queryByPlaceholderText('modal.fields.descriptionPlaceholder')).toBeNull();
-            const descriptionButton = screen.getByRole('button', {
-                name: 'modal.fields.addDescription',
-            });
-
-            expect(descriptionButton.dataset.variant).toBe('secondary');
-            expect(
-                descriptionButton.querySelector('[data-expanded]')?.getAttribute('data-expanded'),
-            ).toBe('false');
-
-            return interaction.click(descriptionButton);
-        })
-        .then(() => {
-            expect(
-                screen
-                    .getByRole('button', { name: 'modal.fields.addDescription' })
-                    .querySelector('[data-expanded]')
-                    ?.getAttribute('data-expanded'),
-            ).toBe('true');
-            const descriptionInput = screen.getByRole('textbox', {
-                name: 'common:fields.description',
-            });
-
-            expect(descriptionInput.getAttribute('maxlength')).toBe('160');
-            expect(screen.getByText('0/160')).toBeTruthy();
-        });
+    return interaction.click(screen.getByRole('button', { name: OPEN_MODAL_LABEL })).then(() => {
+        // o1180 board c: New group is the type, the name and the cover; the description stays in
+        // Edit group and Group settings.
+        expect(screen.getByRole('textbox', { name: /common:fields.groupName/ })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'modal.fields.addDescription' })).toBeNull();
+        expect(screen.queryByRole('textbox', { name: 'common:fields.description' })).toBeNull();
+        expect(screen.queryByPlaceholderText('modal.fields.descriptionPlaceholder')).toBeNull();
+    });
 });
 
 test('GRP-002: the group name input allows 100 characters', () => {
@@ -396,38 +375,6 @@ test('GRP-002: update accepts a name up to 100 characters and caps it there', ()
                 });
             }),
         );
-});
-
-test('preserves the description draft while its field is collapsed', () => {
-    const interaction = userEvent.setup();
-
-    renderModal('create');
-
-    return interaction
-        .click(screen.getByRole('button', { name: OPEN_MODAL_LABEL }))
-        .then(() =>
-            interaction.click(screen.getByRole('button', { name: 'modal.fields.addDescription' })),
-        )
-        .then(() =>
-            interaction.type(
-                screen.getByPlaceholderText('modal.fields.descriptionPlaceholder'),
-                'Shared trip',
-            ),
-        )
-        .then(() =>
-            interaction.click(screen.getByRole('button', { name: 'modal.fields.addDescription' })),
-        )
-        .then(() => {
-            expect(screen.queryByPlaceholderText('modal.fields.descriptionPlaceholder')).toBeNull();
-            return interaction.click(
-                screen.getByRole('button', { name: 'modal.fields.addDescription' }),
-            );
-        })
-        .then(() => {
-            expect(
-                screen.getByPlaceholderText('modal.fields.descriptionPlaceholder'),
-            ).toHaveProperty('value', 'Shared trip');
-        });
 });
 
 test('shows the description textarea immediately in update mode when it is empty', () => {
