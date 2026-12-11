@@ -114,6 +114,9 @@ jobs:
         with:
           ref: ${{ steps.ref.outputs.sha }}
           persist-credentials: false
+          # Release tags label the dev-server build `<latest release>-dev-<sha7>`, which passes the
+          # staging client version gate; without them it is `0.0.0-dev-*` and gets 426 (see e2e-run.yml).
+          fetch-tags: true
       - name: Verify the checked-out commit
         timeout-minutes: 1
         env:
