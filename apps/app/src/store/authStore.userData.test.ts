@@ -35,6 +35,7 @@ import { fakeAccessToken } from 'test/fakeAccessToken';
 
 import { onAccessTokenRefreshed, useAuthStore } from './authStore';
 import { useExpenseModalStore } from './expenseModalStore';
+import { isOnboardingPending, useOnboardingStore } from './onboardingStore';
 import { useOutboxSheetStore } from './outboxSheetStore';
 import { loadKnownUsersForSession, loadSelfUserForSession } from './sessionUser';
 
@@ -156,10 +157,10 @@ const mockSignedInFetches = (id: string): void => {
     });
 };
 
-const signInWith = (id: string, code: string): Promise<void> => {
+const signInWith = (id: string, code: string, isNewUser = false): Promise<void> => {
     vi.mocked(exchangeApiGoogleOAuthCode).mockResolvedValue({
         token: fakeAccessToken(id),
-        is_new_user: false,
+        is_new_user: isNewUser,
     });
     mockSignedInFetches(id);
     return useAuthStore.getState().exchangeGoogleOAuthCode(code);
@@ -585,5 +586,72 @@ describe('the session continues for the same user', () => {
         await signInWith(USER_Y, 'draft-owner-code');
 
         expect(useExpenseModalStore.getState()).toMatchObject({ description: '', ownerId: null });
+    });
+});
+
+describe('USR-110 the onboarding pending mark outlives a sign-out (the invariant 12 exception)', () => {
+    beforeEach(() => {
+        localStorage.clear();
+        useOnboardingStore.getState().reset();
+    });
+
+    test('a sign-in that created the account sets it for that user only', async () => {
+        await signInWith(USER_X, 'code-new-x', true);
+
+        expect(isOnboardingPending(USER_X)).toBe(true);
+        expect(isOnboardingPending(USER_Y)).toBe(false);
+    });
+
+    test('a sign-in of an existing user sets nothing', async () => {
+        await signInWith(USER_X, 'code-old-x');
+
+        expect(isOnboardingPending(USER_X)).toBe(false);
+    });
+
+    test('signOut() keeps it, while the other user data goes', async () => {
+        await signInWith(USER_X, 'code-new-x-2', true);
+        setEarlySupporterPromo(USER_X, { status: 'pending' });
+
+        await useAuthStore.getState().signOut();
+
+        expect(getEarlySupporterPromo(USER_X)).toBeNull();
+        expect(isOnboardingPending(USER_X)).toBe(true);
+    });
+
+    test('a remote logout keeps it too', async () => {
+        await signInWith(USER_X, 'code-new-x-3', true);
+
+        useAuthStore.getState().setUnauthenticated('signed_out');
+        await settleIdb();
+
+        expect(isOnboardingPending(USER_X)).toBe(true);
+    });
+
+    test('another user signing in does not get it, and X keeps it', async () => {
+        await signInWith(USER_X, 'code-new-x-4', true);
+        await useAuthStore.getState().signOut();
+
+        await signInWith(USER_Y, 'code-old-y');
+
+        expect(isOnboardingPending(USER_Y)).toBe(false);
+        expect(isOnboardingPending(USER_X)).toBe(true);
+    });
+
+    test('a saved step 1 clears it and opens step 2 for that user', async () => {
+        await signInWith(USER_X, 'code-new-x-5', true);
+
+        useOnboardingStore.getState().completeStep1(USER_X);
+
+        expect(isOnboardingPending(USER_X)).toBe(false);
+        expect(useOnboardingStore.getState().step2UserId).toBe(USER_X);
+    });
+
+    test('a sign-out closes an open step 2 (it is never shown again)', async () => {
+        await signInWith(USER_X, 'code-new-x-6', true);
+        useOnboardingStore.getState().completeStep1(USER_X);
+
+        await useAuthStore.getState().signOut();
+
+        expect(useOnboardingStore.getState().step2UserId).toBeNull();
     });
 });

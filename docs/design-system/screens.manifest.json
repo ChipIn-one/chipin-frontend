@@ -166,6 +166,41 @@
             "notes": "First run: DashboardOnboarding (#1180: Get started 0 of 3, Create group pinned, Invite a friend), no side groups section"
         },
         {
+            "id": "dashboard.first-run-currency",
+            "app": "app",
+            "routeId": "dashboard",
+            "path": "/dashboard",
+            "kind": "state",
+            "parent": "dashboard",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "new-user",
+                "fixture": "signIn(A)",
+                "steps": [
+                    "mark onboarding pending for A on the device (localStorage lsKeyOnboardingPending(A.id) = true), reload"
+                ]
+            },
+            "notes": "KB USR-111/112 (#140): first-run step 1, the default currency only, in place of the page (no tab bar or sidebar): welcome scene 248 x 186, the suggested currency row (40 ISO badge, Change), one Continue, no Skip; a 480 card on the page from lg. Continue is unavailable offline (NET-006)"
+        },
+        {
+            "id": "dashboard.first-run-how",
+            "app": "app",
+            "routeId": "dashboard",
+            "path": "/dashboard",
+            "kind": "state",
+            "parent": "dashboard.first-run-currency",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "new-user",
+                "fixture": "signIn(A)",
+                "steps": [
+                    "mark onboarding pending for A on the device (localStorage lsKeyOnboardingPending(A.id) = true), reload",
+                    "click Continue"
+                ]
+            },
+            "notes": "KB USR-115/116: step 2, How ChipIn works, after step 1 is saved: below lg a pager (1 of 3, dots, Skip, Next, Start on the last page), from lg one page with three cards and one Start. Pictures are decorative"
+        },
+        {
             "id": "dashboard.empty",
             "app": "app",
             "routeId": "dashboard",
@@ -1367,6 +1402,24 @@
                 ]
             },
             "notes": "KB USR-037/038: marked pending at a new user's first sign-in with subscriptionUntil in the future, shown once at the first calm Home visit (no other overlay, no next=create-group, online). The exchange mock must carry A's provisioned token; unconfirmed end to end"
+        },
+        {
+            "id": "modal.first-run-currency-picker",
+            "app": "app",
+            "routeId": "dashboard",
+            "path": "/dashboard",
+            "kind": "modal",
+            "parent": "dashboard.first-run-currency",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "new-user",
+                "fixture": "signIn(A)",
+                "steps": [
+                    "mark onboarding pending for A on the device (localStorage lsKeyOnboardingPending(A.id) = true), reload",
+                    "click the Default currency row"
+                ]
+            },
+            "notes": "KB USR-112: the currency Combobox titled Default currency: Suggested first, then All currencies; the search is not focused until tapped"
         },
         {
             "id": "modal.create-group",

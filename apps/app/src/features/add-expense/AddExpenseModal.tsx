@@ -11,6 +11,7 @@ import {
 import { useExpenseModalStore } from 'store/expenseModalStore';
 import type { ExpenseModalState } from 'store/expenseModalTypes';
 import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
+import { useOnboardingStore } from 'store/onboardingStore';
 
 import { List } from 'basics/list';
 import { FullScreenTask } from 'basics/overlays';
@@ -138,6 +139,9 @@ const AddExpenseModal = () => {
         setEditBaseline(isOpened ? editFields : null);
     }
     const editChanges = useExpenseModalStore(selectEditChanges);
+    // KB USR-111: a form that opens by itself (the draft reopened after a reload) waits while a
+    // first-run step is open; the store keeps it open, so it shows once the steps end.
+    const isOnboardingOpen = useOnboardingStore(state => state.isOpen);
     // Saving: the close control is disabled and nothing dismisses the form.
     const isCreating = useIsLedgerEntryCreating();
     const isUpdating = useIsLedgerEntryUpdating();
@@ -179,7 +183,7 @@ const AddExpenseModal = () => {
     // the only exit, so there is no Cancel.
     return (
         <FullScreenTask
-            open={isOpened}
+            open={isOpened && !isOnboardingOpen}
             onOpenChange={setIsOpened}
             title={t(mode === 'edit' ? 'expenses.modal.titleEdit' : 'expenses.modal.title')}
             description={t(
