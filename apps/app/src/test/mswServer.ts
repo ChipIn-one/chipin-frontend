@@ -5,9 +5,13 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 /**
  * Minimal valid answers to the GETs a signed-in screen sends on its own (the self user, the groups
  * and friends lists, rates, dashboard balances, the user's own activity previews), so a test that
- * does not care about them gets no unhandled-request noise. The self user's id matches no test
- * user, so its response never writes a test's `LocalUser`. A test's `server.use(...)` handler is
+ * does not care about them gets no unhandled-request noise. A test's `server.use(...)` handler is
  * matched first and wins.
+ * - The self user's id matches no test user, so the self query never writes a test's `LocalUser`.
+ *   A real session load (`loadSelfUserForSession`) does write it, so a test of the session load
+ *   serves its own self user.
+ * - A test that seeds no self user now sees this foreign user (USD, en, 24h) instead of `null`; a
+ *   test that asserts settings kept only in `LocalUser` serves its own self user too.
  */
 export const defaultMswHandlers: readonly RequestHandler[] = [
     http.get('*/users/self', () =>
