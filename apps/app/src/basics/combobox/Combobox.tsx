@@ -69,6 +69,10 @@ interface ComboboxProps {
     recentValues?: readonly string[];
     /** The title of the full list under Recent ("All currencies"); shown only with Recent. */
     allLabel?: string;
+    /** One helper line under the sheet title (KB USR-119: "Who paid the bill?"). */
+    subtitle?: string;
+    /** One icon button before the sheet title (KB USR-118: the help ⓘ). */
+    headerAction?: ReactNode;
 }
 
 type SectionKey = 'recent' | 'all' | 'results';
@@ -155,6 +159,8 @@ const Combobox = ({
     emptyText,
     recentValues = [],
     allLabel,
+    subtitle,
+    headerAction,
 }: ComboboxProps) => {
     const { t } = useTranslation('common');
     const baseId = useId();
@@ -332,6 +338,8 @@ const Combobox = ({
     return (
         <Sheet
             title={title}
+            subtitle={subtitle}
+            headerAction={headerAction}
             trigger={trigger}
             open={isOpen}
             onOpenChange={onOpenChange}

@@ -613,6 +613,17 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         await editor.getByRole('button', { name: /^More options/ }).click();
         await expect(editor.getByRole('button', { name: /^Fewer options/ })).toBeVisible();
     }),
+    'modal.add-expense.tip': recipe(async context => {
+        // KB USR-117: the tip under Paid by and Split on the first new expenses of the user.
+        const editor = await openGroupExpenseEditor(context, 'E2E B');
+        await expect(editor.getByText('Who paid and who shares')).toBeVisible();
+    }),
+    'modal.add-expense.help': recipe(async context => {
+        // KB USR-118: the How it works sheet opened from the tip.
+        const editor = await openGroupExpenseEditor(context, 'E2E B');
+        await editor.getByRole('button', { name: 'How it works', exact: true }).click();
+        await expect(dialog(context.page, 'Paid by and Split')).toBeVisible();
+    }),
     'modal.add-expense.offline': recipe(async context => {
         await openGroupExpenseEditor(context, 'E2E B');
     }),

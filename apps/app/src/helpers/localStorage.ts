@@ -14,6 +14,7 @@ import {
     type LS_KEY_THEME,
     LS_KEY_USER,
     lsKeyEarlySupporterPromo,
+    lsKeyExpenseFormTip,
     type SS_KEY_EXPENSE_DRAFT,
     type SS_KEY_ROUTE_CHUNK_RELOAD,
 } from 'constants/localstorage';
@@ -477,6 +478,59 @@ const clearEarlySupporterPromo = (userId: string): void => {
     }
 };
 
+/** KB USR-117: the new-expense form tip of one user on this device. */
+interface ExpenseFormTipRecord {
+    /** New expenses this user saved on this device while the tip was counting. */
+    savedCount: number;
+    /** The tip was closed with its ×: hidden for good on this device. */
+    isDismissed: boolean;
+}
+
+const EMPTY_EXPENSE_FORM_TIP: ExpenseFormTipRecord = { savedCount: 0, isDismissed: false };
+
+// Validated on read (invariant 6): an invalid count reads as 0, anything but `true` as not closed.
+const parseExpenseFormTip = (value: unknown): ExpenseFormTipRecord => {
+    if (!isRecord(value)) {
+        return EMPTY_EXPENSE_FORM_TIP;
+    }
+    const { savedCount, isDismissed } = value;
+
+    return {
+        savedCount:
+            typeof savedCount === 'number' && Number.isInteger(savedCount) && savedCount > 0
+                ? savedCount
+                : 0,
+        isDismissed: isDismissed === true,
+    };
+};
+
+/** The user's tip record; an absent, unreadable or blocked value reads as a fresh record. */
+const getExpenseFormTip = (userId: string): ExpenseFormTipRecord => {
+    try {
+        const raw = localStorage.getItem(lsKeyExpenseFormTip(userId));
+        return raw === null ? EMPTY_EXPENSE_FORM_TIP : parseExpenseFormTip(JSON.parse(raw));
+    } catch {
+        return EMPTY_EXPENSE_FORM_TIP;
+    }
+};
+
+const setExpenseFormTip = (userId: string, record: ExpenseFormTipRecord): void => {
+    try {
+        localStorage.setItem(lsKeyExpenseFormTip(userId), JSON.stringify(record));
+    } catch {
+        // ignore write errors (storage full, private mode, etc.)
+    }
+};
+
+/** Invariant 12: the user's tip record goes with the rest of their data (sign-out, switch). */
+const clearExpenseFormTip = (userId: string): void => {
+    try {
+        localStorage.removeItem(lsKeyExpenseFormTip(userId));
+    } catch {
+        // ignore
+    }
+};
+
 /**
  * #1133 (KB USR-100, USR-103): the install suggestion on this device. Times are epoch ms.
  * `dismissCount` counts the dismissals of the Home card (×, a cancelled install dialog, closed
@@ -534,10 +588,12 @@ const setSidebarCollapsed = (isCollapsed: boolean): void => {
 export {
     addKeptOutboxUser,
     clearEarlySupporterPromo,
+    clearExpenseFormTip,
     clearExpenseMoreOptionsOpen,
     clearLocalUserIdentity,
     clearLocalUserRole,
     getEarlySupporterPromo,
+    getExpenseFormTip,
     getExpenseMoreOptionsOpen,
     getInviteSharedGroups,
     getKeptOutboxUsers,
@@ -554,6 +610,7 @@ export {
     SessionStorage,
     setAuthSessionHint,
     setEarlySupporterPromo,
+    setExpenseFormTip,
     setExpenseMoreOptionsOpen,
     setInviteSharedGroups,
     setPwaInstallRecord,
@@ -564,6 +621,7 @@ export {
 export type {
     DisplaySettings,
     EarlySupporterPromoRecord,
+    ExpenseFormTipRecord,
     PwaInstallRecord,
     SessionStorageKey,
     StorageKey,

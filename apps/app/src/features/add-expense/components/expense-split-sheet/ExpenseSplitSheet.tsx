@@ -13,6 +13,7 @@ import { Avatar as UserAvatar } from 'basics/avatar';
 import { Button } from 'basics/buttons';
 import { Sheet, StickyActionBar } from 'basics/overlays';
 
+import { ExpenseHelpInfoButton } from '../expense-help-sheet/ExpenseHelpSheet';
 import { ExpensePickerRow } from '../expense-picker-row/ExpensePickerRow';
 import {
     ExpenseSplitEditor,
@@ -124,6 +125,9 @@ const ExpenseSplitSheet = ({ row = 'split' }: { row?: 'split' | 'with' }) => {
             open={isOpen}
             onOpenChange={setIsOpen}
             title={title}
+            // KB USR-119: one helper line under the title; USR-118: the ⓘ opens How it works.
+            subtitle={t('expenses.modal.split.helper')}
+            headerAction={<ExpenseHelpInfoButton />}
             trigger={trigger}
             footer={
                 <StickyActionBar
