@@ -1,0 +1,59 @@
+/* KB USR-118 (p140-Form-Phone b): the picture at the top, then the three numbered terms. */
+.art {
+    display: flex;
+    justify-content: center;
+    padding-top: var(--cp-space-1);
+}
+
+.art svg {
+    max-width: 100%;
+    height: auto;
+}
+
+.terms {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cp-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.term {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--cp-space-3);
+}
+
+.number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--cp-space-5);
+    height: var(--cp-space-5);
+    border-radius: var(--cp-radius-pill);
+    background: var(--cp-accent-surface);
+    color: var(--cp-accent-text);
+    font: var(--cp-type-caption);
+    font-weight: var(--cp-font-weight-bold);
+}
+
+.termText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.termTitle {
+    font: var(--cp-type-label);
+    color: var(--cp-text-primary);
+    text-wrap: pretty;
+}
+
+/* Copy (owner 2026-12-11): one or two lines, no single word alone on the last line. */
+.termBody {
+    font: var(--cp-type-body-sm);
+    color: var(--cp-text-secondary);
+    text-wrap: pretty;
+}

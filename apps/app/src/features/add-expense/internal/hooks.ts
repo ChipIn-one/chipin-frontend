@@ -37,6 +37,8 @@ import { type ExpenseModalSource, useExpenseModalStore } from 'store/expenseModa
 import { buildExpenseUpdateParams } from 'store/expenseModalUpdate';
 import { selectLastGroupId, useUiPrefsStore } from 'store/ui-prefs';
 
+import { recordExpenseFormTipSave } from './expenseFormTip';
+
 export const useExpenseModalOpenChange = (isOpened: boolean, onOpenChange: () => void): void => {
     const previousIsOpened = useRef(false);
 
@@ -334,6 +336,8 @@ export const useExpenseModalSubmit = (onClose: () => void): ExpenseModalSubmitRe
                         return;
                     }
                     discardRecreated();
+                    // KB USR-117: one more new expense saved on this device for the form tip.
+                    recordExpenseFormTipSave(state.source.currentUser?.id);
                     onClose();
                     // A queued expense is not on the server yet: its toast is the outbox's (L5).
                     if (queued) {
