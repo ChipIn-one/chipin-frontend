@@ -11,6 +11,8 @@ import {
     aliasMessage,
     aliasSha,
     createGitHub,
+    DEPLOY_RETRY,
+    deployRetry,
     isOnMaster,
     liveIsDescendant,
     lookupPullRequest,
@@ -574,6 +576,44 @@ describe('Wrangler JSON', () => {
                 }),
             ).rejects.toThrow(/Malformed alias/u);
         });
+    });
+});
+
+describe('deploy retry (#1328)', () => {
+    const NOT_FOUND =
+        '✘ [ERROR] A request to the Cloudflare API (/accounts/x/workers/scripts/chipin-app-dev/versions/v) failed.\n' +
+        '  The requested Worker version could not be found, please check the ID being passed and try again. [code: 100146]\n';
+
+    test('retries only Cloudflare error 100146, at most 3 attempts in all', () => {
+        expect(DEPLOY_RETRY).toEqual({ code: 100146, attempts: 3, delaySeconds: 10 });
+        expect(deployRetry(NOT_FOUND, 1)).toBe(true);
+        expect(deployRetry(NOT_FOUND, 2)).toBe(true);
+        expect(deployRetry(NOT_FOUND, 3)).toBe(false);
+        expect(deployRetry(NOT_FOUND, 0)).toBe(false);
+        expect(deployRetry(NOT_FOUND, Number.NaN)).toBe(false);
+    });
+
+    test('any other failure is not retried', () => {
+        expect(deployRetry('✘ [ERROR] Authentication error [code: 10000]', 1)).toBe(false);
+        expect(deployRetry('[code: 1001460]', 1)).toBe(false);
+        expect(deployRetry('[code: 2100146]', 1)).toBe(false);
+        expect(deployRetry('', 1)).toBe(false);
+        expect(deployRetry(undefined, 1)).toBe(false);
+    });
+
+    test('the deploy-retry command reads the log and outputs retry', async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'deploy-retry-'));
+        const log = join(dir, 'deploy.log');
+        writeFileSync(log, NOT_FOUND);
+        const write = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
+        try {
+            expect(await main({ argv: ['deploy-retry', log, '1'], env: {} })).toBe(true);
+            expect(await main({ argv: ['deploy-retry', log, '3'], env: {} })).toBe(false);
+            expect(write).toHaveBeenCalledWith('retry=true\n');
+            expect(write).toHaveBeenCalledWith('retry=false\n');
+        } finally {
+            write.mockRestore();
+        }
     });
 });
 

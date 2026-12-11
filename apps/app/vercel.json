@@ -5,8 +5,8 @@
     "ignoreCommand": "node ../../scripts/vercel-ignore-build.mjs app",
     "git": {
         "deploymentEnabled": {
-            "dev": false,
-            "main": false
+            "**": false,
+            "master": true
         }
     },
     "redirects": [

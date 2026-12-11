@@ -258,6 +258,24 @@ export const activeVersion = text => {
         : '';
 };
 
+// --- Deploy retry (chipin-frontend#1328) ---
+
+/**
+ * `wrangler versions deploy` of a version uploaded moments before may fail with Cloudflare error 100146 ("The
+ * requested Worker version could not be found"): the API is eventually consistent right after an upload. The dev
+ * deploy steps retry only that error, at most `attempts` times in all, `delaySeconds` apart; any other failure fails
+ * the step at once.
+ */
+export const DEPLOY_RETRY = Object.freeze({ code: 100146, attempts: 3, delaySeconds: 10 });
+const NOT_YET_VISIBLE = new RegExp(`\\bcode: ${DEPLOY_RETRY.code}\\b`, 'u');
+
+/** Whether a failed `versions deploy` with combined output `output` on attempt `attempt` (1-based) is retried. */
+export const deployRetry = (output, attempt) =>
+    Number.isInteger(attempt) &&
+    attempt >= 1 &&
+    attempt < DEPLOY_RETRY.attempts &&
+    NOT_YET_VISIBLE.test(String(output ?? ''));
+
 /** The message suffix that marks the upload that moved `alias`. */
 export const aliasMessage = (base, alias) => `${base} alias ${alias}`;
 
@@ -543,6 +561,13 @@ export const main = async ({ argv = process.argv.slice(2), env = process.env, gi
             }
             writeOutputs(env, { live_sha: liveSha, fallback_sha: fallbackSha });
             return liveSha;
+        }
+        // deploy-retry <deploy-output.log> <attempt>: retry=true only for Cloudflare error 100146 before the last
+        // attempt (DEPLOY_RETRY); the step fails at once on retry=false.
+        case 'deploy-retry': {
+            const retry = deployRetry(readFileSync(args[0], 'utf8'), Number(args[1]));
+            writeOutputs(env, { retry: String(retry) });
+            return retry;
         }
         default:
             throw new Error(`Unknown command ${String(command)}`);

@@ -1,9 +1,11 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { parse } from 'yaml';
 import { describe, expect, test } from 'vitest';
 
-import { DISPATCH_TITLE } from './workers-preview-deploy.mjs';
+import { DEPLOY_RETRY, DISPATCH_TITLE } from './workers-preview-deploy.mjs';
 
 // chipin-frontend#1215, docs/architecture/workers-release-flow.md §3 (NS7), §4 (D6, cache rule) and §5.1.
 
@@ -581,6 +583,116 @@ describe('workers-preview-deploy.yml (token)', () => {
                 }
             }
         }
+    });
+
+    describe('the dev deploys retry only Cloudflare error 100146 (#1328)', () => {
+        const deploys = deploy.jobs['traffic-dev'].steps.filter(step =>
+            /\bwrangler\s+versions\s+deploy\b/u.test(String(step.run)),
+        );
+        /** The retry loop of a step: from `attempt=1` to its `done`. */
+        const loop = step => {
+            const lines = shellLines(step.run);
+            return lines.slice(lines.indexOf('attempt=1'), lines.indexOf('done') + 1);
+        };
+
+        test('both dev deploys wrap only the deploy in the retry, after the descendant check', () => {
+            expect(deploys.map(step => step.name)).toEqual([
+                'Deploy chipin-app-dev',
+                'Deploy chipin-site-dev',
+            ]);
+            expect(DEPLOY_RETRY).toEqual({ code: 100146, attempts: 3, delaySeconds: 10 });
+            for (const step of deploys) {
+                const lines = loop(step);
+                expect(lines[0]).toBe('attempt=1');
+                expect(lines[1]).toMatch(
+                    /^until wrangler versions deploy "\$\{VERSION_ID\}@100" --env dev --yes --message "\$MESSAGE" 2>&1 \| tee "\$RUNNER_TEMP\/(?:app|site)-deploy\.log"; do$/u,
+                );
+                expect(lines.join('\n')).toContain('workers-preview-deploy.mjs deploy-retry');
+                expect(lines.join('\n')).toContain('of 3 in 10 s');
+                expect(lines).toContain(`sleep ${DEPLOY_RETRY.delaySeconds}`);
+                // The descendant check and everything before the loop run once.
+                expect(step.run.indexOf('descendant')).toBeLessThan(step.run.indexOf('attempt=1'));
+                expect(step.run.match(/\bwrangler versions deploy\b/gu)).toHaveLength(1);
+            }
+            // The traffic-preview steps move an alias with `versions upload --preview-alias`; no other job of this
+            // workflow deploys a version.
+            expect(
+                wranglerCalls(deploy)
+                    .filter(call => /^wrangler\s+versions\s+deploy\b/u.test(call.line))
+                    .map(call => call.jobId),
+            ).toEqual(['traffic-dev', 'traffic-dev']);
+        });
+
+        // Runs the loop of the app step in bash with a fake wrangler (one outcome per call) and a no-op sleep.
+        const run = outcomes => {
+            const dir = mkdtempSync(join(tmpdir(), 'deploy-retry-'));
+            const bin = join(dir, 'bin');
+            spawnSync('mkdir', ['-p', bin]);
+            writeFileSync(
+                join(bin, 'wrangler'),
+                [
+                    '#!/usr/bin/env bash',
+                    `n=$(( $(cat "${dir}/calls" 2>/dev/null || echo 0) + 1 )); echo "$n" > "${dir}/calls"`,
+                    'outcome="$(echo "$FAKE_OUTCOMES" | cut -d, -f"$n")"',
+                    'if [[ "$outcome" == ok ]]; then echo "Deployed"; exit 0; fi',
+                    'echo "✘ [ERROR] A request to the Cloudflare API failed." >&2',
+                    'echo "  The requested Worker version could not be found. [code: $outcome]" >&2',
+                    'exit 1',
+                ].join('\n'),
+            );
+            writeFileSync(join(bin, 'sleep'), `#!/usr/bin/env bash\necho "$1" >> "${dir}/slept"\n`);
+            chmodSync(join(bin, 'wrangler'), 0o755);
+            chmodSync(join(bin, 'sleep'), 0o755);
+            const script = loop(deploys[0])
+                .join('\n')
+                .replaceAll('../../scripts/', `${resolve('scripts')}/`);
+            const result = spawnSync('bash', ['-c', `set -euo pipefail\n${script}`], {
+                encoding: 'utf8',
+                env: {
+                    PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`,
+                    RUNNER_TEMP: dir,
+                    VERSION_ID: 'v-1',
+                    MESSAGE: 'master build',
+                    WORKER: 'chipin-app-dev',
+                    FAKE_OUTCOMES: outcomes,
+                },
+            });
+            const read = name => {
+                try {
+                    return readFileSync(join(dir, name), 'utf8').trim();
+                } catch {
+                    return '';
+                }
+            };
+            return {
+                status: result.status,
+                calls: Number(read('calls')),
+                slept: read('slept').split('\n').filter(Boolean),
+                notices: result.stdout.match(/^::notice::.*$/gmu) ?? [],
+                log: result.stdout,
+            };
+        };
+
+        test('a 100146 then success retries once with a notice', () => {
+            const result = run('100146,ok');
+            expect(result).toMatchObject({ status: 0, calls: 2, slept: ['10'] });
+            expect(result.notices).toEqual([
+                '::notice::chipin-app-dev: version v-1 not found yet (code 100146); attempt 2 of 3 in 10 s',
+            ]);
+        });
+
+        test('three 100146 failures stop after the third attempt', () => {
+            const result = run('100146,100146,100146,ok');
+            expect(result).toMatchObject({ status: 1, calls: 3, slept: ['10', '10'] });
+            expect(result.notices).toHaveLength(2);
+            expect(result.log).toContain('[code: 100146]');
+        });
+
+        test('any other error fails at once, with wrangler output in the log', () => {
+            const result = run('10000,ok');
+            expect(result).toMatchObject({ status: 1, calls: 1, slept: [], notices: [] });
+            expect(result.log).toContain('[code: 10000]');
+        });
     });
 
     test('the alias fallback may read Deployments', () => {

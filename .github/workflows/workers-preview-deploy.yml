@@ -472,7 +472,18 @@ jobs:
             echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
             exit 0
           fi
-          wrangler versions deploy "${VERSION_ID}@100" --env dev --yes --message "$MESSAGE"
+          # Only the deploy is retried, and only on Cloudflare error 100146 (the version just uploaded is not visible yet,
+          # #1328): at most 3 attempts, 10 s apart (DEPLOY_RETRY in scripts/workers-preview-deploy.mjs decides).
+          attempt=1
+          until wrangler versions deploy "${VERSION_ID}@100" --env dev --yes --message "$MESSAGE" 2>&1 | tee "$RUNNER_TEMP/app-deploy.log"; do
+            retry="$(node ../../scripts/workers-preview-deploy.mjs deploy-retry "$RUNNER_TEMP/app-deploy.log" "$attempt" | sed -n 's/^retry=//p')"
+            if [[ "$retry" != "true" ]]; then
+              echo "::error::$WORKER: versions deploy of $VERSION_ID failed on attempt $attempt"; exit 1
+            fi
+            attempt=$((attempt + 1))
+            echo "::notice::$WORKER: version $VERSION_ID not found yet (code 100146); attempt $attempt of 3 in 10 s"
+            sleep 10
+          done
       - name: Deploy chipin-site-dev
         working-directory: apps/site
         env:
@@ -507,4 +518,15 @@ jobs:
             echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
             exit 0
           fi
-          wrangler versions deploy "${VERSION_ID}@100" --env dev --yes --message "$MESSAGE"
+          # Only the deploy is retried, and only on Cloudflare error 100146 (the version just uploaded is not visible yet,
+          # #1328): at most 3 attempts, 10 s apart (DEPLOY_RETRY in scripts/workers-preview-deploy.mjs decides).
+          attempt=1
+          until wrangler versions deploy "${VERSION_ID}@100" --env dev --yes --message "$MESSAGE" 2>&1 | tee "$RUNNER_TEMP/site-deploy.log"; do
+            retry="$(node ../../scripts/workers-preview-deploy.mjs deploy-retry "$RUNNER_TEMP/site-deploy.log" "$attempt" | sed -n 's/^retry=//p')"
+            if [[ "$retry" != "true" ]]; then
+              echo "::error::$WORKER: versions deploy of $VERSION_ID failed on attempt $attempt"; exit 1
+            fi
+            attempt=$((attempt + 1))
+            echo "::notice::$WORKER: version $VERSION_ID not found yet (code 100146); attempt $attempt of 3 in 10 s"
+            sleep 10
+          done

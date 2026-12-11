@@ -207,6 +207,16 @@ describe('isProjectInput', () => {
         }
     });
 
+    // chipin-frontend#1215 owner step 12: PR builds moved to Workers previews (PR 3), so Vercel deploys only
+    // `master` (Promote and the tagged redeploy come from it). A branch that matches several rules deploys when
+    // one is true (Vercel docs, git.deploymentEnabled); `**` also matches branch names with slashes.
+    test('each project lets Vercel deploy only master', () => {
+        for (const project of ['app', 'site']) {
+            const config = JSON.parse(readFileSync(`apps/${project}/vercel.json`, 'utf8'));
+            expect(config.git.deploymentEnabled).toEqual({ '**': false, master: true });
+        }
+    });
+
     test('the script imports only Node built-ins (it runs before the install)', () => {
         const imports = [
             ...readFileSync('scripts/vercel-ignore-build.mjs', 'utf8').matchAll(
