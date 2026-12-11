@@ -19,7 +19,12 @@ import {
     invalidateAuthSession,
     isAuthSessionSwitchedSince,
 } from 'helpers/authSession';
-import { clearLocalUserIdentity, saveLocalUser } from 'helpers/localStorage';
+import {
+    clearExpenseFormTip,
+    clearLocalUserIdentity,
+    getExpenseFormTip,
+    saveLocalUser,
+} from 'helpers/localStorage';
 import { toast } from 'helpers/toast';
 import {
     LedgerWriteRefusedError,
@@ -567,6 +572,30 @@ test('a failed request keeps the modal open with the form intact and shows the t
     await waitFor(() => {
         expect(isFeedStale(client)).toBe(true);
     });
+});
+
+test('USR-117 a saved new expense counts once for the form tip; a failed save does not', async () => {
+    clearExpenseFormTip(currentUser.id);
+    signIn();
+    serveLedger({ status: 400 });
+    const onFailClose = vi.fn();
+
+    openCreate(sourceFor('dashboard'));
+    submit(onFailClose);
+    await waitFor(() => {
+        expect(toast.error).toHaveBeenCalled();
+    });
+    expect(getExpenseFormTip(currentUser.id).savedCount).toBe(0);
+
+    serveLedger();
+    const onClose = vi.fn();
+
+    submit(onClose);
+    await waitFor(() => {
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+    expect(getExpenseFormTip(currentUser.id)).toEqual({ savedCount: 1, isDismissed: false });
+    clearExpenseFormTip(currentUser.id);
 });
 
 test('a failed update keeps the edit open with the edited form', async () => {

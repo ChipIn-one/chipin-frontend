@@ -14,6 +14,7 @@ import { ExpenseCategoryPicker } from '../expense-category-picker/ExpenseCategor
 import { ExpenseAmountFields } from '../expense-details-section/components/expense-amount-fields/ExpenseAmountFields';
 import { ExpenseDateField } from '../expense-details-section/components/expense-date-field/ExpenseDateField';
 import { ExpenseDirectNoFriendState } from '../expense-direct-no-friend-state/ExpenseDirectNoFriendState';
+import { ExpenseFormTip } from '../expense-form-tip/ExpenseFormTip';
 import { ExpensePayerCombobox } from '../expense-payer-combobox/ExpensePayerCombobox';
 import { ExpensePickerTile } from '../expense-picker-row/ExpensePickerRow';
 import { ExpenseSplitSheet } from '../expense-split-sheet/ExpenseSplitSheet';
@@ -31,6 +32,9 @@ import styles from './ExpenseShortForm.module.css';
  * KB NET-009 (#1293, i1140 board b): the "Add as new" form opens with More options open, so every
  * prefilled field (Category and Date too) is shown. That opening does not change the kept choice;
  * only the user's toggle does.
+ *
+ * KB USR-117 (#140): under Paid by and Split, the first new expenses show the tip that names the
+ * defaults (`ExpenseFormTip`); not while a direct expense has no friend (no Split row then).
  */
 const ExpenseShortForm = () => {
     const { t } = useTranslation('group');
@@ -135,6 +139,8 @@ const ExpenseShortForm = () => {
                         </Flex>
                     ) : null}
                 </div>
+
+                {isDirectWithoutFriend ? null : <ExpenseFormTip />}
             </Flex>
         </>
     );

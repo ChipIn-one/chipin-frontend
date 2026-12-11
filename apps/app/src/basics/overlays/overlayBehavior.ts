@@ -135,7 +135,10 @@ const useSwipeToDismiss = (
     const onPointerDown = (event: PointerEvent<HTMLElement>) => {
         const isOnControl =
             event.target instanceof Element && event.target.closest('button, a, input') !== null;
-        if (disabled || !isBelowSm() || event.button !== 0 || isOnControl) {
+        // React events bubble through portals: a press inside an overlay opened from this header
+        // (the help sheet of a `headerAction`) is not a swipe of this sheet.
+        const isInside = event.target instanceof Node && event.currentTarget.contains(event.target);
+        if (disabled || !isBelowSm() || event.button !== 0 || isOnControl || !isInside) {
             return;
         }
         startY.current = event.clientY;

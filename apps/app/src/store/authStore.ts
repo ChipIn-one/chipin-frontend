@@ -24,6 +24,7 @@ import { isUnauthorizedApiError } from 'helpers/errors';
 import {
     addKeptOutboxUser,
     clearEarlySupporterPromo,
+    clearExpenseFormTip,
     clearExpenseMoreOptionsOpen,
     clearLocalUserIdentity,
     clearLocalUserRole,
@@ -147,6 +148,8 @@ const dropUserData = (
     }
     // KB USR-037: the early supporter promo record is the user's data too (invariant 12).
     clearEarlySupporterPromo(userId);
+    // KB USR-117: so is the new-expense form tip record.
+    clearExpenseFormTip(userId);
     return clearUserData(userId, resetUserStores);
 };
 
@@ -602,6 +605,7 @@ export const onAccessTokenRefreshed = (token: string): void => {
     if (isOfflineWritesFlagOn() && switched) {
         moveLocalUser(nextUserId);
         clearEarlySupporterPromo(previousUserId);
+        clearExpenseFormTip(previousUserId);
         removeKeptOutboxUsers([nextUserId]);
         detachUserData(previousUserId, resetUserStores);
         settleDetachedUser(previousUserId);
