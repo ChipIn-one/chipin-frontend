@@ -2,7 +2,7 @@ import { Theme } from '@radix-ui/themes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { Tooltip } from './Tooltip';
 
@@ -32,6 +32,15 @@ test('shows on keyboard focus and keeps the button its own name, read once', asy
 });
 
 test('a touch press does not open it', async () => {
+    // jsdom 31 matches `:focus-visible` on any focus (no input-modality heuristic); a browser
+    // does not match it for a focus a touch press gives a button, so the test reports that.
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+        this: Element,
+        selectors: string,
+    ) {
+        return selectors === ':focus-visible' ? false : matches.call(this, selectors);
+    });
     const user = userEvent.setup();
     renderInTheme(
         <Tooltip content="Copy invite link">
