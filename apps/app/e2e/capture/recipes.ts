@@ -6,6 +6,7 @@
 // is "missing" and fails the run by name (captureModel.ts `computeRecipeCoverage`).
 import { expect, type Locator, type Page, type Response } from '@playwright/test';
 
+import { lsKeyOnboardingPending } from '../../src/constants/localstorage';
 import type { ScreenEntry } from '../../src/test/screenManifest';
 import {
     escapeRegExp,
@@ -103,6 +104,28 @@ const groupId = (context: CaptureContext): string => {
     }
 
     return context.scenario.groupId;
+};
+
+/**
+ * KB USR-110/111 (#140): first-run step 1 of user A. A provisioned user is not signed in through
+ * Google, so no exchange says `is_new_user`: the device mark is set as that sign-in would, then
+ * the page is reloaded and step 1 comes before Home.
+ */
+const openFirstRunStep1 = async (context: CaptureContext): Promise<void> => {
+    const userId = context.scenario.users.A?.id;
+
+    if (!userId) {
+        throw new Error(`${context.row.id}: the scenario has no user A`);
+    }
+    await visitSignedIn(context);
+    await context.page.evaluate(key => {
+        // eslint-disable-next-line no-restricted-properties -- runs in the page: the app's typed helpers are not there; the value is the JSON `true` the app writes.
+        window.localStorage.setItem(key, 'true');
+    }, lsKeyOnboardingPending(userId));
+    await context.page.reload();
+    await expect(
+        visibleOne(context.page.getByRole('button', { name: 'Continue', exact: true })),
+    ).toBeVisible();
 };
 
 const recipe = (open: Recipe['open'], prepare?: Recipe['prepare']): Recipe =>
@@ -317,6 +340,15 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
 
     dashboard: showsText('E2E Trip'),
     'dashboard.welcome': showsText('Split costs with friends'),
+    'dashboard.first-run-currency': recipe(openFirstRunStep1),
+    'dashboard.first-run-how': recipe(async context => {
+        // KB USR-115: Continue saves A's default currency (the suggestion) and opens step 2.
+        await openFirstRunStep1(context);
+        await clickButton(context.page, 'Continue');
+        await expect(
+            visibleOne(context.page.getByRole('button', { name: 'Skip', exact: true })),
+        ).toBeVisible();
+    }),
     'dashboard.empty': recipe(visitSignedIn),
     'dashboard.loading': holdsRead(),
     'dashboard.error': showsLoadError(),
@@ -552,6 +584,12 @@ const BASE_RECIPES: Readonly<Record<string, Recipe>> = {
         await visit(context);
         await clickButton(context.page, 'Sign in');
         await expect(dialog(context.page)).toBeVisible();
+    }),
+    'modal.first-run-currency-picker': recipe(async context => {
+        // KB USR-112: the row of step 1 opens the picker, the suggestion first.
+        await openFirstRunStep1(context);
+        await visibleOne(context.page.getByRole('button', { name: /Change/ })).click();
+        await expect(dialog(context.page, 'Default currency')).toBeVisible();
     }),
     'modal.create-group': recipe(async context => {
         await visitSignedIn(context);

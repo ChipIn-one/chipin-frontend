@@ -38,6 +38,7 @@ Source: [`basics/combobox/Combobox.tsx`](../../../apps/app/src/basics/combobox/C
 | `emptyText`     | `string`                    | required | Shown when `items` is empty and nothing is typed                                    |
 | `recentValues`  | `readonly string[]`         | `[]`     | Shown first under "Recent" while the search is empty; unknown or repeated dropped   |
 | `allLabel`      | `string`                    | —        | The title of the full list under Recent ("All currencies"); only with Recent        |
+| `recentLabel`   | `string`                    | `Recent` | The title of the `recentValues` section (KB USR-112: "Suggested")                   |
 | `subtitle`      | `string`                    | —        | The Sheet's helper line under the title (KB USR-119: "Who paid the bill?")          |
 | `headerAction`  | `ReactNode`                 | —        | The Sheet's icon button before the title (KB USR-118: the help ⓘ)                   |
 
@@ -54,13 +55,15 @@ Recent is not stored: each caller passes it.
 | --------------------------------------------------- | ------------------------------------------- |
 | `CurrencyCombobox` (expense row and chip, Settings) | the picked currency, the user's default one |
 | `CurrencyCombobox` with `codes` (Settle up chip)    | none: the debt currencies only              |
+| `CurrencyCombobox` with `suggested` (first run)     | the suggested currency, under "Suggested"   |
 | `CategoryCombobox` (expense row, Settings)          | the picked category, the user's default one |
 | `ExpensePayerCombobox`                              | the payer, then the user                    |
 | `ExpenseGroupCombobox`                              | the picked group                            |
 | `LanguageSelector`                                  | none (two languages)                        |
 
 `CurrencyCombobox`: `value`, `onChange`, `codes?` (the list; the currencies with a rate by default;
-a given list has no Recent), `trigger?` (the chip), `label?`, `leading?`, `isLoading?`; rows are the
+a given list has no Recent), `trigger?` (the chip), `label?`, `leading?`, `isLoading?`, `suggested?`
+(KB USR-112, first-run step 1: Recent becomes "Suggested" with that currency only); rows are the
 code with the currency name as the trailing value, the default row shows "USD - US Dollar".
 `CategoryCombobox`: `value`, `onChange`, `renderTrigger?(item)`, `label?`, `leading?`,
 `isLoading?`, `isDisabled?`.

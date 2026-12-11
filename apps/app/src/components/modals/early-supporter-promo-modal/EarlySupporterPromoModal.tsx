@@ -10,6 +10,7 @@ import { usePremiumPromo } from 'hooks/useKnownUsers';
 import { useSelfUser } from 'hooks/useSelfUser';
 import { useAuthStore } from 'store/authStore';
 import { useConnectivityStore } from 'store/connectivityStore';
+import { useOnboardingStore } from 'store/onboardingStore';
 
 import { Badge } from 'basics/badges';
 import { Button } from 'basics/buttons';
@@ -45,7 +46,10 @@ const CalmHomeOpener = ({ userId, isBlocked }: { userId: string; isBlocked: bool
     const hasSignInIntent = resolveSignInIntent(searchParams.get(SIGN_IN_NEXT_PARAM)) !== null;
     const isOnline = useConnectivityStore(state => state.mode === 'online');
     const isOverlayOpen = useIsDialogOpen();
-    const isCalm = isHome && !hasSignInIntent && isOnline && !isOverlayOpen && !isBlocked;
+    // KB USR-111: while a first-run onboarding step is open nothing opens over it; the promo waits.
+    const isOnboardingOpen = useOnboardingStore(state => state.isOpen);
+    const isCalm =
+        isHome && !hasSignInIntent && isOnline && !isOverlayOpen && !isOnboardingOpen && !isBlocked;
 
     useEffect(() => {
         if (!isCalm) {
@@ -57,7 +61,10 @@ const CalmHomeOpener = ({ userId, isBlocked }: { userId: string; isBlocked: bool
         let timeout: ReturnType<typeof setTimeout> | undefined;
         const frame = requestAnimationFrame(() => {
             timeout = setTimeout(() => {
-                if (document.querySelector(OPEN_DIALOG_SELECTOR) === null) {
+                if (
+                    document.querySelector(OPEN_DIALOG_SELECTOR) === null &&
+                    !useOnboardingStore.getState().isOpen
+                ) {
                     openPendingPromo(userId);
                 }
             }, 0);

@@ -24,6 +24,11 @@ interface CurrencyComboboxProps {
     /** The default picker row's 32 icon tile. */
     leading?: ReactNode;
     isLoading?: boolean;
+    /**
+     * KB USR-112 (first-run step 1): the suggested currency, listed first under "Suggested" in
+     * place of Recent, then all currencies.
+     */
+    suggested?: string;
 }
 
 /**
@@ -38,6 +43,7 @@ const CurrencyCombobox = ({
     label,
     leading,
     isLoading = false,
+    suggested,
 }: CurrencyComboboxProps) => {
     const { t } = useTranslation('currencies');
     const { data: currencyRates = EMPTY_CURRENCY_RATES } = useCurrencyRatesQuery();
@@ -76,7 +82,10 @@ const CurrencyCombobox = ({
             searchLabel={t('searchPlaceholder')}
             noResultsText={query => t('noMatch', { query })}
             emptyText={t('empty')}
-            recentValues={codes ? [] : [value, defaultCurrency]}
+            recentValues={
+                suggested !== undefined ? [suggested] : codes ? [] : [value, defaultCurrency]
+            }
+            recentLabel={suggested !== undefined ? t('suggested') : undefined}
             allLabel={t('all')}
         />
     );
