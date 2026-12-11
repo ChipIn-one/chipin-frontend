@@ -267,10 +267,11 @@ const receiptClaims = (deployment, tag) => {
  * - Moved-tag refusal: every run record (`records`: `{run, record}` of any release.yml run) and every
  *   `Workers Production – *` receipt (`receipts`) that names the tag names `tagCommit`; the GitHub Release
  *   (`release`, or null) only when its `target_commitish` is a 40-hex SHA.
- * - Released: evidence the actors this check targets cannot create: a `Production – chipin-frontend` Deployment by
- *   `vercel[bot]` on `tagCommit` (`vercelDeployments`), or a record of a qualifying run (run rules) that names the
- *   tag. A valid app receipt also counts in the spec; release-after-promote.yml (PR 4c) adds that evidence, until
- *   then no receipt exists and this check only refuses more, never less.
+ * - Released: evidence the actors this check targets cannot create: a valid app receipt (`validReceipts`: the
+ *   `{deployment, payload}` of each `Workers Production – chipin-app` receipt that passed the rules of
+ *   tools/release-promote/receipts.mjs checkAppReceipt, PR 4c) whose payload names the tag on `tagCommit`; a
+ *   `Production – chipin-frontend` Deployment by `vercel[bot]` on `tagCommit` (`vercelDeployments`); or a record of a
+ *   qualifying run (run rules) that names the tag. Site and www receipts and other run records never count.
  */
 export const checkExistingTag = ({
     tag,
@@ -280,6 +281,7 @@ export const checkExistingTag = ({
     receipts = [],
     release = null,
     vercelDeployments = [],
+    validReceipts = [],
     owner = RELEASE_OWNER,
     repository = REPOSITORY,
 }) => {
@@ -313,6 +315,12 @@ export const checkExistingTag = ({
         );
     }
     const evidence = [];
+    for (const { deployment, payload } of validReceipts) {
+        const entries = isPlainObject(payload?.workers) ? Object.values(payload.workers) : [];
+        if (entries.some(entry => entry?.tag === tag && entry?.sha === tagCommit)) {
+            evidence.push(`valid app receipt ${deployment.id} (receipt run ${payload.run_id})`);
+        }
+    }
     for (const deployment of vercelDeployments) {
         if (
             deployment.environment === VERCEL_APP_PRODUCTION_ENVIRONMENT &&
@@ -329,7 +337,7 @@ export const checkExistingTag = ({
     }
     if (evidence.length === 0) {
         throw new Error(
-            `${tag} was never released: no Vercel Production Deployment on ${tagCommit} and no qualifying release.yml record names it`,
+            `${tag} was never released: no valid app receipt, no Vercel Production Deployment on ${tagCommit} and no qualifying release.yml record names it`,
         );
     }
     return { verifiedSha: tagCommit, evidence };

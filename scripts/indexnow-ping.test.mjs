@@ -304,12 +304,18 @@ describe('indexnow workflow', () => {
     const workflow = parse(text);
     const job = workflow.jobs.ping;
 
-    test('runs on a site Production deployment_status or by hand, never on push or pull_request', () => {
-        expect(Object.keys(workflow.on).sort()).toEqual(['deployment_status', 'workflow_dispatch']);
-        expect(workflow.on.workflow_dispatch.inputs.dry_run).toMatchObject({
-            type: 'boolean',
-            default: false,
-        });
+    test('runs on a site Production deployment_status, by hand or from release-followup.yml, never on push or pull_request', () => {
+        expect(Object.keys(workflow.on).sort()).toEqual([
+            'deployment_status',
+            'workflow_call',
+            'workflow_dispatch',
+        ]);
+        for (const trigger of ['workflow_dispatch', 'workflow_call']) {
+            expect(workflow.on[trigger].inputs.dry_run).toMatchObject({
+                type: 'boolean',
+                default: false,
+            });
+        }
         expect(job.if).toContain("github.repository_owner == 'ChipIn-one'");
         expect(job.if).toContain("github.event_name == 'workflow_dispatch'");
         expect(job.if).toContain(siteEnvironmentCondition('Production'));

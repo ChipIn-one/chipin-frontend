@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { APP_RECEIPT_ENVIRONMENT } from '../tools/release-promote/config.mjs';
+import { checkAppReceipt } from '../tools/release-promote/receipts.mjs';
 import { findOpenQaIssue } from './release-qa/close.mjs';
 import { hasGreenFrontendCiRun, parseQaResult } from './release-qa/core.mjs';
 import {
@@ -203,6 +205,54 @@ export const readRunRecords = async ({ api, unzip, log }) => {
     return out;
 };
 
+/**
+ * The valid app receipts (§6.2 "Valid and carry-forward app receipts"): every `Workers Production – chipin-app`
+ * Deployment that passes tools/release-promote/receipts.mjs checkAppReceipt (the rules of `verifyWorkflowRunReceipt`
+ * except "newest run" and "no other run still running", and the code rule for each Worker). Read through the same
+ * REST client as the rest of the guard. Returns `[{deployment, payload}]`.
+ */
+export const readValidAppReceipts = async ({ api, git }) => {
+    const github = {
+        repository: REPOSITORY,
+        api: path => api.request(path),
+        apiOrNull: path => api.request(path, { allow404: true }),
+        list: (path, key = null) => (key === null ? api.list(path) : api.listObject(path, key)),
+        text: async path => (await api.bytes(path)).toString('utf8'),
+    };
+    const deps = {
+        git: async args => {
+            const out = git(args, { allowFail: true });
+            if (out === null) throw new Error(`git ${args[0]} failed`);
+            return out;
+        },
+    };
+    const deployments = await api.list(
+        `/repos/${REPOSITORY}/deployments?environment=${encodeURIComponent(APP_RECEIPT_ENVIRONMENT)}`,
+    );
+    const cited = new Map();
+    for (const deployment of deployments) {
+        let runId = null;
+        try {
+            const payload =
+                typeof deployment.payload === 'string'
+                    ? JSON.parse(deployment.payload)
+                    : deployment.payload;
+            runId = /^[1-9][0-9]{0,15}$/u.test(String(payload?.run_id))
+                ? String(payload.run_id)
+                : null;
+        } catch {
+            runId = null;
+        }
+        if (runId) cited.set(runId, (cited.get(runId) ?? 0) + 1);
+    }
+    const valid = [];
+    for (const deployment of deployments) {
+        const result = await checkAppReceipt({ github, deps }, deployment, cited);
+        if (!result.reason) valid.push({ deployment, payload: result.payload });
+    }
+    return valid;
+};
+
 /** mode=deploy_existing_tag: the B1 checks, then master ancestry and frontend-ci of the tag's commit. */
 export const guardExistingTag = async ({ git, api, tag, unzip, log }) => {
     if (!TAG_PATTERN.test(tag))
@@ -233,6 +283,7 @@ export const guardExistingTag = async ({ git, api, tag, unzip, log }) => {
     const vercelDeployments = await api.list(
         `/repos/${REPOSITORY}/deployments?environment=${encodeURIComponent(VERCEL_APP_PRODUCTION_ENVIRONMENT)}&sha=${tagCommit}`,
     );
+    const validReceipts = await readValidAppReceipts({ api, git });
     const { verifiedSha, evidence } = checkExistingTag({
         tag,
         tagCommit,
@@ -241,6 +292,7 @@ export const guardExistingTag = async ({ git, api, tag, unzip, log }) => {
         receipts,
         release,
         vercelDeployments,
+        validReceipts,
     });
     await requireGreenCi(api, verifiedSha);
     return { verifiedSha, tag, evidence };

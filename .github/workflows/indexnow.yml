@@ -1,7 +1,7 @@
 # IndexNow ping for https://chipin.one (chipin-frontend#499 item 7). IndexNow tells Bing, Yandex and the other
 # engines that share it which pages exist, so they discover a site change sooner; it does not change ranking.
 # Trigger: a successful vercel[bot] status of a site Production deployment (`Production – chipin-site`, U+2013 EN DASH;
-# the app's Production never matches), or a manual run (`gh workflow run indexnow.yml`, input dry_run prints the
+# the app's Production never matches), a call from release-followup.yml (Workers site promote), or a manual run (`gh workflow run indexnow.yml`, input dry_run prints the
 # payload and sends nothing). The site's names live in scripts/deployment-environments.mjs and
 # scripts/deployment-environments.test.mjs keeps this condition equal to siteEnvironmentCondition('Production').
 # scripts/indexnow-ping.mjs checks that https://chipin.one/<key>.txt answers the key of apps/site/public/<key>.txt,
@@ -19,6 +19,14 @@ name: IndexNow
 on:
   deployment_status:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the IndexNow payload and send nothing
+        type: boolean
+        default: false
+  # release-followup.yml after a site promote on Cloudflare Workers (chipin-frontend#1215 §6.2); the caller's event is
+  # workflow_dispatch, so the job condition below admits it.
+  workflow_call:
     inputs:
       dry_run:
         description: Print the IndexNow payload and send nothing

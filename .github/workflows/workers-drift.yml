@@ -1,0 +1,69 @@
+name: Workers drift check
+
+# Scheduled read-only drift check of the prod Workers chipin-app, chipin-site and chipin-www (chipin-frontend#1215,
+# docs/architecture/workers-release-flow.md §6.2 "Drift check", review r2 NS3, r3 S2–S4, N4, r4 S-1; DEPLOYMENT.md).
+# It detects; it does not prevent. scripts/workers-drift.mjs reads the expected state only from the carry-forward
+# receipt (before the first receipt: the variable WORKERS_DRIFT_BASELINE) and fails the run on any of:
+# - the newest `Workers Production – chipin-app` receipt fails verifyWorkflowRunReceipt (untrusted receipt);
+# - the newest receipt across `Production – chipin-frontend` and the app receipts is not valid (a forged Deployment);
+#   a forged citation is named with the run it voids and the records-only replay that recovers it;
+# - a Worker's active deployment is not a single version at 100%, the receipt's;
+# - the deployment history since each Worker's anchor (the anchor included) does not reach the anchor, or uses a
+#   version that no qualifying release.yml record or valid receipt knows; a deployment newer than the anchor with no
+#   newer receipt after 6 hours (an unfinished promote);
+# - workers_dev or preview_urls is on;
+# - "Re-anchored": a WORKERS_DRIFT_REANCHOR entry is a Worker's anchor, or an app receipt with a non-empty `reanchored`
+#   has been followed by fewer than four completed scheduled runs of this workflow (dispatched runs fail too but are
+#   not counted), or the entry is not shaped as `--reanchor` writes it, or its skipped list differs from Cloudflare;
+# - WORKERS_DRIFT_BASELINE is left over after a release or rollback receipt.
+#
+# Alert channel (review r3 N9): the run fails and GitHub mails the failed scheduled run only to the user who last
+# changed the `schedule` line below, and only if that user's Actions notifications allow it. That user must be the
+# owner: the owner himself commits (or merges as the commit author) any change of the cron line, never an agent or
+# bot account, and keeps email notifications for failed Actions workflows on (DEPLOYMENT.md, owner step 6).
+# Disabling this workflow can silence it; the promote preflight therefore refuses while it is disabled or has not
+# completed a run in 12 hours.
+#
+# Repository secret CLOUDFLARE_API_TOKEN_READ (Workers Scripts Read) only, used by the script's read-only Cloudflare
+# REST calls; no wrangler, nothing here can change a Worker (D7). Values reach `run:` only through env:.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: workers-drift-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: drift
+    if: github.repository_owner == 'ChipIn-one' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read            # master history and tags for the code rule of records and receipts
+      actions: read             # release.yml run records, receipt runs and logs, this workflow's own runs
+      deployments: read         # the receipts
+    steps:
+      - name: Checkout master history and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Check the prod Workers for drift
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN_READ: ${{ secrets.CLOUDFLARE_API_TOKEN_READ }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WORKERS_DRIFT_BASELINE: ${{ vars.WORKERS_DRIFT_BASELINE }}
+          WORKERS_DRIFT_REANCHOR: ${{ vars.WORKERS_DRIFT_REANCHOR }}
+        run: node scripts/workers-drift.mjs

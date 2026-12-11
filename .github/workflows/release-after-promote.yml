@@ -1,0 +1,94 @@
+name: Release after promote
+
+# The production receipts of the Workers release (chipin-frontend#1215, docs/architecture/workers-release-flow.md §6.2,
+# review r2 NS4, r3 S1). The owner's promote tool (`npm run release:promote`, tools/release-promote) dispatches it on
+# master after the last target, with the four inputs below; it is also the records-only mode (`--verify --records`).
+#
+# Exactly one job, `receipt`: the registry job of the ChipIn-one/.github completion engine (PR G, task
+# deploy:workers-production), so the run's conclusion depends only on verification and receipts. Everything else
+# (Sentry deploy, completion dispatch, QA close, IndexNow, notify) is release-followup.yml, dispatched by the tool after
+# this run succeeded. scripts/workers-receipt.mjs:
+# 1. Verify (read token only): the cited release.yml run passes the run and code rules; all three prod Workers on every
+#    run (targets at a single version at 100%, the recorded one; non-targets at the carry-forward receipt's version);
+#    the history since each Worker's anchor uses known versions only; app.chipin.one and chipin.one serve the expected
+#    index.html, www.chipin.one answers 301 to the apex. Anything else fails the run and writes nothing.
+# 2. Receipts (GITHUB_TOKEN): a fresh `Workers Production – chipin-app` Deployment with the state of all three Workers in
+#    its payload and exactly one `Production receipt: deployment <id> for <sha>` notice; informational site / www
+#    receipts; kind=rollback marks the carry-forward receipt's app SHA inactive when it differs.
+#
+# Never use GitHub's "Re-run": a re-run attempt voids the receipt (S1); the script refuses attempt 2 and later. A
+# failed run is fixed by a new dispatch (the promote tool, run again). Values reach `run:` only through env:. No
+# wrangler: the read token is used only by the script's read-only Cloudflare REST calls, so nothing here can move
+# traffic (D7).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The promoted tag vX.Y.Z (for targets=site, the site's tag)
+        required: true
+        type: string
+      release_run_id:
+        description: The release.yml run whose record names the promoted versions
+        required: true
+        type: string
+      targets:
+        description: The promoted Workers (site always includes chipin-www)
+        required: true
+        type: choice
+        options:
+          - app+site
+          - app
+          - site
+      kind:
+        description: release, rollback or cutover (cutover only while no valid app receipt exists, or to replay one)
+        required: true
+        type: choice
+        options:
+          - release
+          - rollback
+          - cutover
+
+run-name: ${{ format('Release after promote {0} ({1}, {2})', inputs.tag, inputs.targets, inputs.kind) }}
+
+permissions: {}
+
+# One receipt run at a time, never cancelled in progress: "no other run still running" is a receipt rule (S1).
+concurrency:
+  group: release-after-promote-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  receipt:
+    name: receipt
+    if: github.repository_owner == 'ChipIn-one' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read            # master history and tags for the code rule (B1)
+      actions: read             # release.yml runs and record artifacts; receipt runs, jobs and logs
+      deployments: write        # the receipts
+    steps:
+      # Full history and tags of master (code rule: the record's sha is the tag's commit and on master).
+      - name: Checkout master history and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Verify and write the receipts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN_READ: ${{ secrets.CLOUDFLARE_API_TOKEN_READ }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WORKERS_DRIFT_BASELINE: ${{ vars.WORKERS_DRIFT_BASELINE }}
+          WORKERS_DRIFT_REANCHOR: ${{ vars.WORKERS_DRIFT_REANCHOR }}
+          TAG: ${{ inputs.tag }}
+          RELEASE_RUN_ID: ${{ inputs.release_run_id }}
+          TARGETS: ${{ inputs.targets }}
+          KIND: ${{ inputs.kind }}
+        run: node scripts/workers-receipt.mjs

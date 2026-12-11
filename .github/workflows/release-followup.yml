@@ -1,0 +1,227 @@
+name: Release follow-up
+
+# Everything after a production receipt (chipin-frontend#1215, docs/architecture/workers-release-flow.md §6.2, review
+# r4 Nit 5, r5 N-4). The owner's promote tool dispatches it with the id of the release-after-promote.yml run that just
+# succeeded; a separate workflow, so nothing here can change the receipt run's conclusion. Every job is safe to repeat.
+#
+# resolve (read-only): scripts/workers-followup.mjs refuses unless the cited run is the newest successful
+#   release-after-promote.yml run on master and its app receipt is the newest valid one (an old run cannot be
+#   replayed); tag, kind and targets come from that receipt's payload, never from an input. It also decides the
+#   notify: the marker of (tag, kind) suppresses a second notify of a resume until a receipt of another tag or kind.
+# resolve outputs the promoted tag and SHA: the first target's entry of the payload (the site's for targets=site).
+# sentry (app promoted): the Sentry deploy of the tag (every kind; for a rollback the older tag).
+# completion (kind=release): the `frontend-production-deployed` repository_dispatch to ChipIn-one/.github, as
+#   forward-production-deployment.yml sends it for Vercel; without it completion falls back to the throttled schedule.
+# close-qa (kind=release): comment on and close the Release QA Issue of the SHA (a closed one is skipped).
+# indexnow (kind=release, site promoted): indexnow.yml as workflow_call.
+# notify (kind release or rollback, unless the marker suppresses it): the Slack message; "redeploy" becomes "promote",
+#   a rollback lists the Issues the bad release completed for a manual check. kind=cutover: Sentry deploy only.
+#
+# Values reach `run:` only through env:.
+on:
+  workflow_dispatch:
+    inputs:
+      receipt_run_id:
+        description: The release-after-promote.yml run that wrote the receipt
+        required: true
+        type: string
+
+run-name: ${{ format('Release follow-up of receipt run {0}', inputs.receipt_run_id) }}
+
+permissions: {}
+
+concurrency:
+  group: release-followup-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: resolve
+    if: github.repository_owner == 'ChipIn-one' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read            # master history and tags for the code rule of the receipts
+      actions: read             # receipt runs, their jobs and logs; earlier follow-up runs (notify marker)
+      deployments: read         # the app receipts
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      sha: ${{ steps.resolve.outputs.sha }}
+      kind: ${{ steps.resolve.outputs.kind }}
+      targets: ${{ steps.resolve.outputs.targets }}
+      app: ${{ steps.resolve.outputs.app }}
+      site: ${{ steps.resolve.outputs.site }}
+      deployment_id: ${{ steps.resolve.outputs.deployment_id }}
+      receipt_sha: ${{ steps.resolve.outputs.receipt_sha }}
+      rolled_back_from: ${{ steps.resolve.outputs.rolled_back_from }}
+      notify: ${{ steps.resolve.outputs.notify }}
+    steps:
+      - name: Checkout master history and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Resolve the receipt
+        id: resolve
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RECEIPT_RUN_ID: ${{ inputs.receipt_run_id }}
+        run: node scripts/workers-followup.mjs resolve
+
+  sentry:
+    name: sentry
+    needs: resolve
+    if: needs.resolve.outputs.app == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the pinned Sentry CLI
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            tools/sentry/package.json
+            tools/sentry/package-lock.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Install the Sentry CLI
+        working-directory: tools/sentry
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+      # The release name is the app's runtime release (the tag without `v`), as release.yml's sentry job creates it.
+      # A repeated deploy only adds a duplicate deploy entry to the same release.
+      - name: Sentry deploy
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_CLI_NO_TELEMETRY: '1'
+          TAG: ${{ needs.resolve.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$SENTRY_AUTH_TOKEN" || -z "$SENTRY_ORG" ]]; then
+            echo "::error::Set the secret SENTRY_AUTH_TOKEN and the variable SENTRY_ORG"; exit 1
+          fi
+          sentry release deploy "$SENTRY_ORG/${TAG#v}" production --url https://app.chipin.one
+
+  completion:
+    name: completion
+    needs: resolve
+    if: needs.resolve.outputs.kind == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Send repository_dispatch to ChipIn-one/.github
+        env:
+          CHIPIN_COMPLETION_DISPATCH_TOKEN: ${{ secrets.CHIPIN_COMPLETION_DISPATCH_TOKEN }}
+          DEPLOYMENT_ID: ${{ needs.resolve.outputs.deployment_id }}
+          DEPLOYED_SHA: ${{ needs.resolve.outputs.receipt_sha }}
+        run: node scripts/workers-followup.mjs dispatch
+
+  close-qa:
+    name: close-qa
+    needs: resolve
+    if: needs.resolve.outputs.kind == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write             # comment on and close the Release QA Issue of the promoted SHA
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Comment on and close the Release QA Issue
+        env:
+          DEPLOYED_SHA: ${{ needs.resolve.outputs.sha }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release-qa-close.mjs
+
+  indexnow:
+    name: indexnow
+    needs: resolve
+    if: needs.resolve.outputs.kind == 'release' && needs.resolve.outputs.site == 'true'
+    permissions:
+      contents: read            # the called workflow checks out its script and the key file
+    uses: ./.github/workflows/indexnow.yml
+    with:
+      dry_run: false
+
+  notify:
+    name: notify
+    needs: resolve
+    if: needs.resolve.outputs.notify == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read            # checkout of the script and GET of the GitHub Release; nothing is written
+      issues: read              # Issue Types and milestones of the Included Issues
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: master
+          persist-credentials: false
+      - name: Build the Slack release message
+        id: message
+        env:
+          WORKERS_KIND: ${{ needs.resolve.outputs.kind }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+          DEPLOYED_SHA: ${{ needs.resolve.outputs.sha }}
+          ROLLED_BACK_FROM: ${{ needs.resolve.outputs.rolled_back_from }}
+          TARGETS: ${{ needs.resolve.outputs.targets }}
+          DEPLOYMENT_ENVIRONMENT_URL: https://app.chipin.one
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release-notify.mjs
+      - name: Post to Slack
+        id: post
+        if: steps.message.outputs.post == 'true'
+        continue-on-error: true
+        uses: ChipIn-one/.github/automation/slack-notify-action@2a0eaa42f272d2bf707343a14e882391224ef0c5 # v1.19.1
+        with:
+          webhook-url: ${{ secrets.SLACK_WEBHOOK_FE_RELEASES }}
+          text: ${{ steps.message.outputs.text }}
+          timeout-seconds: '10'
+      # The marker of (tag, kind) that the next resolve reads from this job's log (review r5 N-4); only after a post.
+      - name: Log the notify marker
+        if: steps.post.outcome == 'success'
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          KIND: ${{ needs.resolve.outputs.kind }}
+        run: |
+          echo "::notice::Release notify marker: ${TAG} ${KIND}"

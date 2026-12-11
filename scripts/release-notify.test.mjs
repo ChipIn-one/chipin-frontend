@@ -803,3 +803,61 @@ describe('release-notify workflow job', () => {
         });
     });
 });
+
+describe('release-notify Workers mode (#1215 §6.2, release-followup.yml)', () => {
+    test('kind=release: the promote message, without the Vercel redeploy warning', () => {
+        const { post, text } = decide({
+            workersKind: 'release',
+            guardRelease: '',
+            outcome: '',
+            redeployResult: '',
+            targets: 'app+site',
+            deploymentUrl: 'https://app.chipin.one',
+        });
+        expect(post).toBe(true);
+        expect(text).toContain('*chipin-frontend v1.5.0 released*');
+        expect(text).toContain(`*Bug (1):* <${FE}/540|#540>`);
+        expect(text).toContain('Promoted on Cloudflare Workers: app, site and www');
+        expect(text).not.toContain(':warning:');
+        expect(text).not.toContain('redeploy');
+    });
+
+    test('kind=rollback: rolled back, with the Issues of the bad release for a manual check', () => {
+        const { post, text } = decide({
+            workersKind: 'rollback',
+            tag: 'v1.4.0',
+            rolledBackFrom: 'v1.5.0',
+            targets: 'app',
+        });
+        expect(post).toBe(true);
+        expect(text).toContain(':rewind: *chipin-frontend: rolled back to v1.4.0* from v1.5.0');
+        expect(text).toContain('Check by hand the Issues v1.5.0 completed');
+        expect(text).toContain(`*Bug (1):* <${FE}/540|#540>`);
+        expect(text).toContain('Rolled back on Cloudflare Workers: app');
+    });
+
+    test('main reads the Release of the bad release for a rollback', async () => {
+        const fetchImpl = vi.fn(url =>
+            url.endsWith('/graphql')
+                ? reply(200, { data: {} })
+                : reply(200, { html_url: BASE.releaseUrl, body: BASE.releaseBody }),
+        );
+        const { options } = collect();
+        const result = await main(
+            {
+                ...ENV,
+                GUARD_RELEASE: '',
+                RELEASE_OUTCOME: '',
+                WORKERS_KIND: 'rollback',
+                RELEASE_TAG: 'v1.4.0',
+                ROLLED_BACK_FROM: 'v1.5.0',
+                TARGETS: 'app+site',
+            },
+            { ...options, fetchImpl },
+        );
+        expect(fetchImpl.mock.calls[0][0]).toBe(
+            'https://api.github.com/repos/ChipIn-one/chipin-frontend/releases/tags/v1.5.0',
+        );
+        expect(result.text).toContain('rolled back to v1.4.0');
+    });
+});
