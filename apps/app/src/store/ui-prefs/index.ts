@@ -7,5 +7,12 @@ export {
     selectSetPreference,
     useAppearanceStore,
 } from './appearanceStore';
+export type { SidebarStore } from './sidebarStore';
+export {
+    resetSidebarStore,
+    selectIsSidebarCollapsed,
+    selectSetIsSidebarCollapsed,
+    useSidebarStore,
+} from './sidebarStore';
 export type { AppMode, UiPrefsStore } from './uiPrefsStore';
 export { APP_MODES, selectIsSoloMode, selectLastGroupId, useUiPrefsStore } from './uiPrefsStore';

@@ -19,6 +19,7 @@ import {
     getEarlySupporterPromo,
     getExpenseMoreOptionsOpen,
     getLocalUser,
+    getSidebarCollapsed,
     getTabUserId,
     LocalStorage,
     pickDisplaySettings,
@@ -28,6 +29,7 @@ import {
     setExpenseMoreOptionsOpen,
 } from 'helpers/localStorage';
 import { outboxKeys, queryCacheKey } from 'shared/offline/constants';
+import { useSidebarStore } from 'store/ui-prefs/sidebarStore';
 import { useUiPrefsStore } from 'store/ui-prefs/uiPrefsStore';
 import { fakeAccessToken } from 'test/fakeAccessToken';
 
@@ -301,6 +303,32 @@ describe('reason → what is deleted (spec 03 §1.5)', () => {
         expect(getTabUserId()).toBe(USER_Y);
         expect(getLocalUser()).toEqual({ id: USER_Y, role: 'USER', settings });
         expect(useAuthStore.getState().status).toBe('authenticated');
+    });
+});
+
+describe('DSH-033 the side navigation choice is a device setting, not user data', () => {
+    afterEach(() => {
+        useSidebarStore.getState().setIsCollapsed(false);
+    });
+
+    test('signOut() keeps the stored rail and the store keeps showing it', async () => {
+        await signInX();
+        useSidebarStore.getState().setIsCollapsed(true);
+
+        await useAuthStore.getState().signOut();
+
+        expect(getSidebarCollapsed()).toBe(true);
+        expect(useSidebarStore.getState().isCollapsed).toBe(true);
+    });
+
+    test('a remote logout keeps it too', async () => {
+        await signInX();
+        useSidebarStore.getState().setIsCollapsed(true);
+
+        useAuthStore.getState().setUnauthenticated('signed_out');
+        await settleIdb();
+
+        expect(getSidebarCollapsed()).toBe(true);
     });
 });
 
