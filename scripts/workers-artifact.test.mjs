@@ -8,6 +8,7 @@ import {
     symlinkSync,
     writeFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -16,11 +17,14 @@ import {
     assetManifest,
     buildMeta,
     checkArtifact,
+    checkReleaseArtifact,
     checkWranglerConfig,
     crossCheckMeta,
     parseJsonc,
     parseMeta,
+    PRODUCTION_WORKERS,
     readVersionUpload,
+    releaseEntries,
     serializeManifest,
     WORKERS_DEV_SUBDOMAIN,
     writeAssetManifest,
@@ -326,5 +330,99 @@ describe("Wrangler's output file", () => {
         expect(() =>
             readVersionUpload(`${upload()}\n${upload()}`, { worker: 'chipin-app-preview' }),
         ).toThrow(/found 2/u);
+    });
+});
+
+describe('the release artifact (release.yml, §6.2)', () => {
+    /** A valid release artifact for `targets`: app/site as in a preview artifact, www with only its bundle. */
+    const releaseArtifact = targets => {
+        const entries = releaseEntries(targets);
+        const root = artifact({ apps: entries.filter(entry => entry !== 'www'), meta: false });
+        if (entries.includes('www')) write(root, 'www/worker/worker.js', 'export default {}');
+        return root;
+    };
+
+    test('names the entries of each targets value in the promote order', () => {
+        expect(releaseEntries('app+site')).toEqual(['app', 'site', 'www']);
+        expect(releaseEntries('app')).toEqual(['app']);
+        expect(releaseEntries('site')).toEqual(['site', 'www']);
+        expect(() => releaseEntries('www')).toThrow(/Invalid targets/u);
+        expect(() => releaseEntries(undefined)).toThrow(/Invalid targets/u);
+    });
+
+    test.each(['app+site', 'app', 'site'])(
+        'accepts %s and returns the manifest digests',
+        targets => {
+            const root = releaseArtifact(targets);
+            const { entries, digests } = checkReleaseArtifact(root, { targets });
+            expect(entries).toEqual(releaseEntries(targets));
+            expect(Object.keys(digests)).toEqual(entries.filter(entry => entry !== 'www'));
+            for (const [app, digest] of Object.entries(digests)) {
+                expect(digest).toMatch(/^[0-9a-f]{64}$/u);
+                expect(digest).toBe(
+                    createHash('sha256')
+                        .update(readFileSync(join(root, app, 'asset-manifest.json')))
+                        .digest('hex'),
+                );
+            }
+        },
+    );
+
+    test('refuses entries that do not match the targets', () => {
+        expect(() => checkReleaseArtifact(releaseArtifact('app+site'), { targets: 'app' })).toThrow(
+            /expected app$/u,
+        );
+        const noWww = artifact({ apps: ['site'], meta: false });
+        expect(() => checkReleaseArtifact(noWww, { targets: 'site' })).toThrow(
+            /expected site, www/u,
+        );
+    });
+
+    test('refuses www with assets, a www without worker.js, a source map and a config', () => {
+        const assets = releaseArtifact('site');
+        write(assets, 'www/dist/index.html');
+        expect(() => checkReleaseArtifact(assets, { targets: 'site' })).toThrow(/www\/ holds/u);
+        const noMain = releaseArtifact('site');
+        renameSync(join(noMain, 'www/worker/worker.js'), join(noMain, 'www/worker/other.js'));
+        expect(() => checkReleaseArtifact(noMain, { targets: 'site' })).toThrow(/no worker\.js/u);
+        const map = releaseArtifact('app');
+        write(map, 'app/dist/assets/index.js.map');
+        expect(() => checkReleaseArtifact(map, { targets: 'app' })).toThrow(/Source map/u);
+        const config = releaseArtifact('site');
+        write(config, 'www/worker/wrangler.json', '{}');
+        expect(() => checkReleaseArtifact(config, { targets: 'site' })).toThrow(/Forbidden entry/u);
+    });
+
+    test('the prod upload output has no preview URL', () => {
+        const upload = (overrides = {}) =>
+            JSON.stringify({
+                type: 'version-upload',
+                worker_name: 'chipin-app',
+                version_id: VERSION,
+                ...overrides,
+            });
+        expect(readVersionUpload(upload(), { worker: 'chipin-app', production: true })).toEqual({
+            versionId: VERSION,
+            previewUrl: null,
+            subdomain: null,
+            aliasUrl: null,
+        });
+        expect(() =>
+            readVersionUpload(
+                upload({ preview_url: 'https://1234abcd-chipin-app.olegbalah.workers.dev' }),
+                { worker: 'chipin-app', production: true },
+            ),
+        ).toThrow(/preview URLs on/u);
+        expect(() =>
+            readVersionUpload(upload({ worker_name: 'chipin-site' }), {
+                worker: 'chipin-app',
+                production: true,
+            }),
+        ).toThrow(/expected chipin-app/u);
+        expect(PRODUCTION_WORKERS).toEqual({
+            app: 'chipin-app',
+            site: 'chipin-site',
+            www: 'chipin-www',
+        });
     });
 });
