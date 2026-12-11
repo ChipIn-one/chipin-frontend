@@ -133,10 +133,13 @@ const overlayOf = (patch: Partial<OutboxOverlay>): OutboxOverlay => ({
 // The controls live inside the router (the internal layout): "Open my changes" navigates.
 const renderControls = () => render(<OutboxControls />, { wrapper: MemoryRouter });
 
+// The hint is a VisuallyHidden span (`position: absolute`), so its computed display is `block`
+// (CSS blockification, computed since jsdom 31). A non-inline child adds a space around its text
+// in the accessible name, hence the space before the comma.
 const openSheet = async (): Promise<HTMLElement> => {
     await userEvent
         .setup()
-        .click(screen.getByRole('button', { name: /^Unsent: \d+, open the list$/ }));
+        .click(screen.getByRole('button', { name: /^Unsent: \d+ , open the list$/ }));
     return screen.findByRole('dialog');
 };
 
@@ -187,8 +190,8 @@ describe('03-16a part B OutboxSheet', () => {
         });
         renderControls();
 
-        // R1 N1: the accessible name starts with the visible text.
-        expect(screen.getByRole('button', { name: 'Unsent: 3, open the list' }));
+        // R1 N1: the accessible name starts with the visible text (the hint's space: openSheet).
+        expect(screen.getByRole('button', { name: 'Unsent: 3 , open the list' }));
         const sheet = await openSheet();
 
         // #1140 card layout B: one flat list, failed first; amount, badge, title, action note.
