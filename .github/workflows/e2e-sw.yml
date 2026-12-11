@@ -1,9 +1,10 @@
 name: E2E service worker
 
 # The service worker suite (apps/app/e2e/sw.spec.ts, docs/e2e-tests.md "Service worker suite") in
-# Chromium against the pull request's own Vercel Preview: spec 04 criterion 5 (a) and the 04-2d
-# update policy. No repository secret: Previews are public (DEPLOYMENT.md) and the suite signs no
-# user in. A non-required check.
+# Chromium against the pull request's own Workers preview version (chipin-app-preview,
+# docs/architecture/workers-release-flow.md §5.2): spec 04 criterion 5 (a) and the 04-2d update
+# policy. No repository secret: preview URLs are public and the suite signs no user in. A
+# non-required check.
 on:
   pull_request:
     branches:
@@ -11,7 +12,8 @@ on:
     paths:
       - apps/app/src/app/pwa/**
       - apps/app/pwa.config.ts
-      - apps/app/vercel.json
+      - apps/app/cloudflare/**
+      - apps/app/wrangler.jsonc
       - apps/app/vite.config.ts
       - apps/app/scripts/private-spa-navigation.ts
       - apps/app/index.html
@@ -24,16 +26,17 @@ on:
       - apps/app/e2e/support/config.ts
       - scripts/e2e-sw-resolve-preview.mjs
       - scripts/deployment-environments.mjs
-      - scripts/vercel-ignore-build.mjs
+      - scripts/deploy-scope.mjs
+      - scripts/workers-artifact.mjs
       - .github/workflows/e2e-sw.yml
   workflow_dispatch:
     inputs:
       target:
-        description: Pull request number (its head must be in this repository) or full SHA of a commit on a branch of this repository that has an app Vercel Preview (every master commit has one; on other branches Vercel builds a commit only when it changes an app input since the branch's last successful app deployment or, first, since the merge base with master); tested with that commit's tests
+        description: Pull request number (its head must be in this repository) or full SHA of a commit on a branch of this repository that has an app Workers preview (every master commit has one; a pull request commit has one when the pull request changes an app input since its merge base); tested with that commit's tests
         required: true
         type: string
       preview_url:
-        description: Optional Preview origin instead of the resolved one (https://chipin-frontend-*-sylliks-projects.vercel.app); not checked against the commit
+        description: Optional preview origin instead of the resolved one (https://<label>-chipin-app-preview.olegbalah.workers.dev); not checked against the commit
         required: false
         type: string
 
@@ -50,15 +53,14 @@ jobs:
   # `contents: read`.
   resolve:
     name: resolve the Preview
-    # Vercel builds no Preview for a fork pull request, so there is nothing to test there.
+    # A fork pull request gets no Workers preview upload, so there is nothing to test there.
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     permissions:
       contents: read
       deployments: read
       pull-requests: read
-      statuses: read
     outputs:
       skip: ${{ steps.preview.outputs.skip }}
       revision: ${{ steps.preview.outputs.revision }}
@@ -76,7 +78,8 @@ jobs:
           sparse-checkout: |
             scripts/e2e-sw-resolve-preview.mjs
             scripts/deployment-environments.mjs
-            scripts/vercel-ignore-build.mjs
+            scripts/deploy-scope.mjs
+            scripts/workers-artifact.mjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
       # No npm cache: every workflow of this repository sets package-manager-cache: false.
@@ -87,17 +90,18 @@ jobs:
           node-version: 24.21.0
           package-manager-cache: false
       # Plain Node, no install. Picks the commit (a dispatched pull request must come from this
-      # repository, a dispatched SHA must be on one of its branches), waits while Vercel builds and
-      # validates the URL against the e2e allowlist. For a pull request it first decides with
-      # scripts/vercel-ignore-build.mjs whether the pull request builds an app Preview at all (from
-      # the merge base; the lockfile blobs of a Dependabot change are fetched on demand) and sets
-      # `skip` when it does not. When Vercel skipped the head's app Preview it takes the Preview of
-      # the latest earlier pull request commit with the same app inputs and tests that commit. When
-      # Vercel refused to build (a rate limit: no deployment, only a failed `Vercel – chipin-frontend`
-      # commit status) it stops at once: `skip` with a warning on a pull request, a failure by hand.
+      # repository, a dispatched SHA must be on one of its branches), waits for our
+      # `Workers Preview – chipin-app` Deployment of it and validates its version URL against the
+      # e2e allowlist. A Dependabot pull request is refused at once (`skip`): it gets a preview only
+      # by maintainer dispatch. For a pull request it first decides with scripts/deploy-scope.mjs
+      # whether the pull request builds an app preview at all (from the merge base; the lockfile
+      # blobs of a Dependabot change are fetched on demand) and sets `skip` when it does not. When
+      # the head has no app preview it takes the preview of the latest earlier pull request commit
+      # with the same app inputs and tests that commit. When the upload failed (our Deployment's
+      # `failure` status) it stops at once: `skip` with a warning on a pull request, a failure by hand.
       - name: Resolve the commit and its Preview
         id: preview
-        timeout-minutes: 17
+        timeout-minutes: 22
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
@@ -110,14 +114,14 @@ jobs:
   e2e-sw:
     name: e2e-sw
     needs: resolve
-    # No app input changed in the pull request, so Vercel built no app Preview to test.
+    # No app input changed in the pull request (or a Dependabot one), so there is no app preview to test.
     if: needs.resolve.outputs.skip != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     permissions:
       contents: read
     steps:
-      # The tests come from the commit the Preview was built from.
+      # The tests come from the commit the preview was built from.
       - name: Checkout the tested commit
         timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -190,7 +194,7 @@ jobs:
             echo "::error::Invalid Playwright version '$PLAYWRIGHT_VERSION'"
             exit 1
           fi
-          if [[ ! "$CHIPIN_E2E_BASE_URL" =~ ^https://chipin-frontend-[a-z0-9]+(-[a-z0-9]+)*-sylliks-projects\.vercel\.app$ ]]; then
+          if [[ ! "$CHIPIN_E2E_BASE_URL" =~ ^https://[a-z0-9-]+-chipin-app-preview\.olegbalah\.workers\.dev$ ]]; then
             echo "::error::The resolved Preview URL is missing or not allowlisted"
             exit 1
           fi

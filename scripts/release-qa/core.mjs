@@ -1,4 +1,9 @@
-import { isAppEnvironment } from '../deployment-environments.mjs';
+import {
+    APP_PREVIEW_HOST,
+    isAppEnvironment,
+    WORKERS_PREVIEW_ENVIRONMENTS,
+} from '../deployment-environments.mjs';
+import { WORKERS, WORKERS_DEV_SUBDOMAIN } from '../workers-artifact.mjs';
 import { impactChecks, smokeChecks, touchesSmokePath } from './impact-rules.mjs';
 import { buildAffectingFiles, isUiAffecting, uiAffectingFiles } from './ui-paths.mjs';
 
@@ -236,8 +241,99 @@ export function assertConfiguration(env, qaLogin) {
     return { slackId };
 }
 
+// The release candidate's preview (docs/architecture/workers-release-flow.md §5.2): our Deployment
+// `Workers Preview – chipin-app` of the exact SHA, written by .github/workflows/workers-preview-deploy.yml. It is a
+// hint: its version id must be a UUID on chipin-app-preview and its success URL the immutable version preview URL of
+// that id (`https://<version8>-chipin-app-preview.<sub>.workers.dev`); prepare-release-qa.yml verifies the version
+// on Cloudflare before it pins it. GitHub marks an older Deployment of the environment `inactive` when a newer one
+// succeeds; its version URL still serves, so `inactive` after a `success` counts.
+export const PREVIEW_WORKER = WORKERS.app.preview;
+export const PREVIEW_ENVIRONMENT = WORKERS_PREVIEW_ENVIRONMENTS.app;
+export const PREVIEW_VERSION_ORIGIN = new RegExp(
+    `^https://([0-9a-f]{8})-${PREVIEW_WORKER}\\.${WORKERS_DEV_SUBDOMAIN}\\.workers\\.dev$`,
+);
+/** The fixed preview host the candidate is pinned on for manual QA (§5.3). */
+export const PIN_ORIGIN = `https://${APP_PREVIEW_HOST}`;
+const VERSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const ACTIONS_BOT = 'github-actions[bot]';
+
+export function assertVersionId(value, name = 'Version id') {
+    if (typeof value !== 'string' || !VERSION_ID.test(value))
+        throw new Error(`${name} must be a lowercase UUID.`);
+    return value;
+}
+
+// `statuses` newest first, as GitHub lists them.
+export function validatePreviewDeployment(deployment, statuses, expectedSha = null) {
+    if (
+        !Number.isInteger(deployment?.id) ||
+        deployment.id <= 0 ||
+        deployment.environment !== PREVIEW_ENVIRONMENT ||
+        deployment.creator?.login !== ACTIONS_BOT
+    ) {
+        throw new Error(`A ${PREVIEW_ENVIRONMENT} Deployment by ${ACTIONS_BOT} is required.`);
+    }
+    const sha = assertFullSha(deployment.sha, 'Deployment SHA');
+    if (expectedSha && sha !== assertFullSha(expectedSha))
+        throw new Error('Deployment SHA does not match the selected candidate SHA.');
+    if (deployment.ref !== sha) throw new Error('Deployment ref is not the exact SHA.');
+    const versionId = deployment.payload?.version_id;
+    if (deployment.payload?.worker !== PREVIEW_WORKER || !VERSION_ID.test(String(versionId)))
+        throw new Error(`Deployment payload must name a ${PREVIEW_WORKER} version.`);
+    const list = Array.isArray(statuses) ? statuses : [];
+    const latest = list[0]?.state;
+    const success =
+        latest === 'success' || latest === 'inactive'
+            ? list.find(status => status?.state === 'success')
+            : undefined;
+    if (!success) throw new Error('Preview deployment latest status must be success.');
+    const match = PREVIEW_VERSION_ORIGIN.exec(
+        String(success.environment_url ?? '').replace(/\/$/, ''),
+    );
+    if (!match || match[1] !== versionId.slice(0, 8))
+        throw new Error(
+            'Deployment URL must be the immutable version preview URL of its version, not an alias.',
+        );
+    return {
+        id: deployment.id,
+        sha,
+        url: match[0],
+        versionId,
+        source: typeof deployment.payload?.source === 'string' ? deployment.payload.source : '',
+        statusId: success.id ?? null,
+    };
+}
+
+// The line of the QA Issue that names the build pinned on app-preview.chipin.one; release-qa-close.mjs re-checks
+// it against the `Preview pin` Deployment at the end of the round.
+export function pinLine(sha, versionId) {
+    assertFullSha(sha, 'Pinned SHA');
+    assertVersionId(versionId, 'Pinned version id');
+    return `- Pinned on ${PIN_ORIGIN}: ${sha} (version ${versionId}); test there, after checking that the build label in Settings ends with -dev-${sha.slice(0, 7)}`;
+}
+
+const PIN_LINE =
+    /^- Pinned on https:\/\/app-preview\.chipin\.one: ([0-9a-f]{40}) \(version ([0-9a-f-]{36})\)/gm;
+
+// The pinned build ({ sha, versionId }) a QA Issue names, or null for an Issue without a pin (prepared before the
+// Workers previews).
+export function pinnedBuildOf(body) {
+    const pins = [...String(body ?? '').matchAll(PIN_LINE)];
+    if (pins.length > 1) throw new Error('The QA Issue names more than one pinned SHA.');
+    if (!pins.length) return null;
+    const [, sha, versionId] = pins[0];
+    assertVersionId(versionId, 'Pinned version id');
+    return { sha, versionId };
+}
+
+// The pinned SHA a QA Issue names, or null for an Issue without a pin.
+export function pinnedShaOf(body) {
+    return pinnedBuildOf(body)?.sha ?? null;
+}
+
 // `kind` is `Production` or `Preview`; the deployment's environment must be one of the app's names for it
-// (scripts/deployment-environments.mjs), never the site project's.
+// (scripts/deployment-environments.mjs), never the site project's. Release QA reads only the Vercel Production
+// baseline through it until the cut-over (the candidate is a Workers preview, `validatePreviewDeployment`).
 export function validateDeployment(deployment, status, kind, expectedSha = null) {
     if (
         !Number.isInteger(deployment?.id) ||
@@ -717,9 +813,18 @@ export function renderMatrixChecks(plan, matrix) {
     return `${intro}\n\n${changed.map(renderCheck).join('\n')}`;
 }
 
-export function buildIssueBody({ sha, baselineSha, deploymentId, url, plan, matrix = null }) {
+export function buildIssueBody({
+    sha,
+    baselineSha,
+    deploymentId,
+    url,
+    versionId,
+    plan,
+    matrix = null,
+}) {
     assertFullSha(sha);
     assertFullSha(baselineSha, 'Production baseline SHA');
+    const pinned = pinLine(sha, versionId);
     if (plan.kind !== 'checks') throw new Error('A QA Issue requires explicit checks.');
     const marker = `<!-- chipin-release-qa:v1 repo=${REPOSITORY} sha=${sha} deployment=${deploymentId} -->`;
     const included =
@@ -741,7 +846,7 @@ export function buildIssueBody({ sha, baselineSha, deploymentId, url, plan, matr
     const build = plan.buildAffecting?.length
         ? `\n\n### Build-affecting changes\n${plan.buildAffecting.map(reason => `- ${reason}`).join('\n')}`
         : '';
-    return `${marker}\n${banner}## Problem\nRelease candidate ${sha} needs manual frontend QA.\n\n## Outcome\nOwner reviews this Issue before deciding whether to manually Promote the selected deployment.\n\n## Acceptance\n- Candidate SHA: ${sha}\n- Previous verified Production SHA: ${baselineSha}\n- Preview deployment: ${deploymentId}\n- Immutable Preview URL: ${url}${matrixSection}\n\n### Included work\n${included}\n\n### Checks (step => expected)\n${checks}${missing}${build}${noQa}\n\n### QA result\nPost a new comment whose first line is \`QA PASS\`, \`QA FAIL\` or \`QA BLOCKED\`; notes may follow on the next lines. Only the assigned QA counts. Checkboxes alone are not acceptance.\nTester guide (Russian): ${TESTER_GUIDE_URL}\n\n### Defects and retest\n- Defect links: add canonical Bug Issues here.\n\n## Dependencies\n- Manual owner Promote only after owner review.\n\n## References\n- ${TESTER_GUIDE_URL}\n- https://github.com/${REPOSITORY}/blob/master/docs/engineering/release-qa.md\n`;
+    return `${marker}\n${banner}## Problem\nRelease candidate ${sha} needs manual frontend QA.\n\n## Outcome\nOwner reviews this Issue before deciding whether to manually Promote the selected deployment.\n\n## Acceptance\n- Candidate SHA: ${sha}\n- Previous verified Production SHA: ${baselineSha}\n- Preview deployment: ${deploymentId}\n- Immutable Preview URL: ${url}\n${pinned}${matrixSection}\n\n### Included work\n${included}\n\n### Checks (step => expected)\n${checks}${missing}${build}${noQa}\n\n### QA result\nPost a new comment whose first line is \`QA PASS\`, \`QA FAIL\` or \`QA BLOCKED\`; notes may follow on the next lines. Only the assigned QA counts. Checkboxes alone are not acceptance.\nTester guide (Russian): ${TESTER_GUIDE_URL}\n\n### Defects and retest\n- Defect links: add canonical Bug Issues here.\n\n## Dependencies\n- Manual owner Promote only after owner review.\n\n## References\n- ${TESTER_GUIDE_URL}\n- https://github.com/${REPOSITORY}/blob/master/docs/engineering/release-qa.md\n`;
 }
 
 export function findQaIssue(issues, sha, deploymentId, url) {

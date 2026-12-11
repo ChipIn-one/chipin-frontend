@@ -616,6 +616,14 @@ describe('workers-preview-pin.yml', () => {
         });
         expect(pin.concurrency).toEqual({ group: 'app-preview-pin', 'cancel-in-progress': false });
         expect(pin.jobs.pin.if).toBe("github.ref == 'refs/heads/master'");
+        // `actions: read`: the release QA lock reads whether the prepare-release-qa.yml run is still in progress.
+        expect(pin.jobs.pin.permissions).toEqual({
+            contents: 'read',
+            actions: 'read',
+            deployments: 'write',
+            issues: 'write',
+            'pull-requests': 'read',
+        });
     });
 
     test('verifies on Cloudflare and checks the QA lock before the traffic move', () => {
@@ -704,7 +712,7 @@ describe('release.yml (§6.2, D6, D7)', () => {
     test('build, sentry and upload carry explicit if: conditions and direct needs (review r6 Nit 2, r7 Nit 5)', () => {
         expect(release.jobs.build.needs).toEqual(['guard', 'release']);
         expect(release.jobs.build.if).toBe(
-            `\${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome)) }}`,
+            `\${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || (!inputs.dry_run && contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome))) }}`,
         );
         expect(release.jobs.sentry.needs).toEqual(['guard', 'build']);
         expect(release.jobs.sentry.if).toBe(
@@ -714,6 +722,67 @@ describe('release.yml (§6.2, D6, D7)', () => {
         expect(release.jobs.upload.if).toBe(
             "${{ !cancelled() && needs.guard.result == 'success' && needs.build.result == 'success' && needs.sentry.result == 'success' }}",
         );
+    });
+
+    test('a dry run in mode=release builds nothing, also when the plan reports ALREADY_RELEASED (PR #1322 review)', () => {
+        // The build if: evaluated over its own inputs: the expression's operators map 1:1 onto JavaScript.
+        const condition = release.jobs.build.if
+            .replace(/^\$\{\{\s*|\s*\}\}$/gu, '')
+            .replaceAll('==', '===')
+            .replaceAll('!cancelled()', 'true')
+            .replaceAll('needs.guard.result', "'success'")
+            .replace(
+                /contains\(fromJSON\('([^']*)'\), ([^)]+)\)/u,
+                "JSON.parse('$1').includes($2)",
+            );
+        const build = new Function('inputs', 'needs', `return ${condition};`);
+        const runs = (mode, dryRun, outcome) =>
+            build(
+                { mode, dry_run: dryRun },
+                { release: { outputs: { outcome: mode === 'release' ? outcome : '' } } },
+            );
+        expect(runs('release', false, 'RELEASED')).toBe(true);
+        expect(runs('release', false, 'ALREADY_RELEASED')).toBe(true);
+        expect(runs('release', false, 'NOTHING_TO_RELEASE')).toBe(false);
+        expect(runs('release', true, 'ALREADY_RELEASED')).toBe(false);
+        expect(runs('release', true, 'RELEASED')).toBe(false);
+        expect(runs('release', true, 'PLANNED')).toBe(false);
+        expect(runs('deploy_existing_tag', true, '')).toBe(true);
+        expect(runs('deploy_existing_tag', false, '')).toBe(true);
+    });
+
+    test('the build artifacts are named per attempt, downloaded by the build attempt (PR #1322 review)', () => {
+        expect(release.jobs.build.outputs.attempt).toBe('${{ github.run_attempt }}');
+        const named = (jobId, stepName) =>
+            jobSteps(jobId).find(step => step.name === stepName).with.name;
+        expect(named('build', 'Upload the release artifact')).toBe(
+            'workers-release-${{ needs.guard.outputs.verified_sha }}-${{ github.run_attempt }}',
+        );
+        expect(named('build', 'Upload the source maps')).toBe(
+            'release-sourcemaps-${{ needs.guard.outputs.verified_sha }}-${{ github.run_attempt }}',
+        );
+        expect(named('sentry', 'Download the source maps')).toBe(
+            'release-sourcemaps-${{ needs.guard.outputs.verified_sha }}-${{ needs.build.outputs.attempt }}',
+        );
+        expect(named('upload', 'Download the release artifact')).toBe(
+            'workers-release-${{ needs.guard.outputs.verified_sha }}-${{ needs.build.outputs.attempt }}',
+        );
+    });
+
+    test('the sentry job finalizes only a release with no release date (PR #1322 review)', () => {
+        const run = jobSteps('sentry').find(
+            step => step.name === 'Create the release, upload the maps, finalize',
+        ).run;
+        expect(run).toContain(
+            'sentry release view "$SENTRY_ORG/$version" --json --fields dateReleased',
+        );
+        const lines = shellLines(run);
+        const finalize = lines.findIndex(line =>
+            line.startsWith('sentry release finalize "$SENTRY_ORG/$version"'),
+        );
+        expect(finalize).toBeGreaterThan(-1);
+        expect(lines[finalize - 3]).toBe('if [[ -n "$released" ]]; then');
+        expect(lines[finalize - 1]).toBe('else');
     });
 
     test('the build checks out verified_sha, never the tag, and asserts HEAD and the tag before installing', () => {

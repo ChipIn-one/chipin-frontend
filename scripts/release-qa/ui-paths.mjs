@@ -1,16 +1,19 @@
 // The one maintained list of paths that can change what a tester sees on a Preview.
 // A Production-to-candidate compare with none of these paths needs no manual QA.
-// Keep it in sync with the real tree: entry HTML, PWA/service-worker build inputs and Vercel routing.
+// Keep it in sync with the real tree: entry HTML, PWA/service-worker build inputs, Vercel routing and the app
+// Worker that serves the Workers previews (docs/architecture/workers-release-flow.md §3).
 export const UI_PATH_PREFIXES = Object.freeze([
     'apps/app/src/', // application code, styles and src/i18n/locales/** translations
     'apps/app/public/', // static assets and icons
     'packages/i18n-content/', // the shared locale list and the `common` translations the app bundles
     'packages/tokens/', // design tokens, Radix color scales and the theme constants and script
+    'apps/app/cloudflare/', // the app Worker: routing, `/api` proxy and headers of the Workers hosts
 ]);
 
 export const UI_PATH_FILES = new Set([
     'apps/app/index.html', // the SPA shell and service-worker navigate fallback
-    'apps/app/vercel.json', // routing, headers and rewrites
+    'apps/app/vercel.json', // routing, headers and rewrites on Vercel (production until the cut-over)
+    'apps/app/wrangler.jsonc', // the Workers config: assets, SPA fallback, environments
     'apps/app/vite.config.ts', // build, VitePWA and workbox configuration
     'apps/app/pwa.config.ts', // VitePWA options: manifest, precache, navigate fallback
     'apps/app/pwa-assets.config.ts', // PWA icon generation

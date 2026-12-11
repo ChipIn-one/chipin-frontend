@@ -39,7 +39,9 @@
 # The close-qa job (#1045) runs after a fresh tag (RELEASED) too: scripts/release-qa-close.mjs comments
 # "Promoted to Production as <tag> (<sha>)." on the open `Release QA <sha>` Issue of the promoted SHA and closes it as
 # completed. No such Issue (a NO_MANUAL_QA_REQUIRED round, or closed by hand) is a notice; duplicate QA Issues or
-# ambiguous markers are a red job. Rerun-safe: a hidden marker in its comment stops a second comment.
+# ambiguous markers are a red job. Rerun-safe: a hidden marker in its comment stops a second comment. A QA Issue that
+# names the build pinned on app-preview.chipin.one is closed only while the newest `Preview pin` Deployment is that
+# SHA (docs/architecture/workers-release-flow.md §5.3); a mismatch is a red job and the Issue stays open.
 # Event fields reach `run:` only through env. Version from the tag and the redeploy: ChipIn-one/.github#172, #680.
 name: Release on Production deployment
 
@@ -166,6 +168,7 @@ jobs:
     timeout-minutes: 3
     permissions:
       contents: read            # actions/checkout of this workflow's commit for the script
+      deployments: read         # the `Preview pin – app-preview.chipin.one` Deployment for the pinned-SHA re-check
       issues: write             # comment on and close the Release QA Issue of the promoted SHA
     steps:
       - name: Checkout the workflow commit

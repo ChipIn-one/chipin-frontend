@@ -18,6 +18,7 @@ import {
 import { currencyCode, fromUnits } from 'shared/money';
 import { useAuthStore } from 'store/authStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+import { useOnboardingStore } from 'store/onboardingStore';
 import { APP_MODES, useUiPrefsStore } from 'store/ui-prefs';
 import { seedGroupsList } from 'test/groupsList';
 import { createKnownUser, seedKnownUsers } from 'test/knownUsers';
@@ -97,6 +98,7 @@ beforeEach(() => {
     useAuthStore.setState({ status: 'authenticated' });
     seedGroupsList([group]);
     useExpenseModalStore.getState().open();
+    useOnboardingStore.getState().reset();
 });
 
 test('does not render a single-member notice in the modal', () => {
@@ -1551,3 +1553,22 @@ test.each([
         clearExpenseFormTip(selfUser.id);
     },
 );
+
+test('USR-111 a form open by itself (a reopened draft) waits while a first-run step is open', () => {
+    useOnboardingStore.getState().setIsOpen(true);
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={['/group/group-1']}>
+            <AddExpenseModal />
+        </MemoryRouter>,
+        ratesClient(),
+    );
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useExpenseModalStore.getState().isOpened).toBe(true);
+
+    act(() => {
+        useOnboardingStore.getState().setIsOpen(false);
+    });
+
+    expect(screen.getByRole('dialog')).toBeTruthy();
+});

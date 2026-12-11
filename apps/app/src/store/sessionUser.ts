@@ -19,6 +19,12 @@ import { cachesByUser, seedUserCache, takePendingSeed } from 'shared/offline/use
 /** The signed-in (or last) user of this tab; a sign-out in this tab has cleared it. */
 export const cachedUserId = (): string | undefined => getTabUserId() ?? getLocalUser()?.id;
 
+/** A session load's user and whether the backend answered with it (KB USR-111). */
+interface SessionLoadResult {
+    user: SelfUser | null;
+    isConfirmed: boolean;
+}
+
 const userClient = (userId: string | undefined): QueryClient | undefined =>
     userId === undefined ? undefined : cachesByUser.get(userId)?.client;
 
@@ -46,7 +52,7 @@ const loadIntoClient = (
     client: QueryClient,
     since: number,
     sessionVersion: number,
-): Promise<SelfUser | null> => {
+): Promise<SessionLoadResult> => {
     const cached = (): SelfUser | null => client.getQueryData<SelfUser>(usersKeys.self()) ?? null;
 
     if (isSelfWritePending(client)) {
@@ -55,7 +61,7 @@ const loadIntoClient = (
         if (user && isAuthSessionCurrent(sessionVersion)) {
             restoreLocalRole(user);
         }
-        return Promise.resolve(user);
+        return Promise.resolve({ user, isConfirmed: false });
     }
     return client
         .fetchQuery({ ...selfUserQueryOptions(), staleTime: Math.max(Date.now() - since, 0) })
@@ -64,10 +70,10 @@ const loadIntoClient = (
                 if (isAuthSessionCurrent(sessionVersion)) {
                     restoreLocalRole(user);
                 }
-                return user;
+                return { user, isConfirmed: true };
             },
             // Cancelled (a self write, a sign-out) or failed: the page shows what is cached.
-            cached,
+            () => ({ user: cached(), isConfirmed: false }),
         );
 };
 
@@ -82,7 +88,7 @@ const mayReplaceSelf = (client: QueryClient, startedAt: number): boolean =>
 const loadBeforeClient = (
     expectedUserId: string | undefined,
     sessionVersion: number,
-): Promise<SelfUser | null> => {
+): Promise<SessionLoadResult> => {
     const startedAt = Date.now();
     const request = fetchSelfUser();
     const loaded = request.then(user => {
@@ -131,7 +137,11 @@ const loadBeforeClient = (
             });
         });
     }
-    return loaded.catch(() => null);
+    // The backend answered for this user: confirmed (KB USR-111), whatever entry the client keeps.
+    return loaded.then(
+        user => ({ user, isConfirmed: true }),
+        () => ({ user: null, isConfirmed: false }),
+    );
 };
 
 export interface SessionSelfLoad {
@@ -139,12 +149,17 @@ export interface SessionSelfLoad {
     status: 'idle' | 'loading' | 'loaded' | 'failed';
     /** The user the last load resolved with (or the cached one it fell back to). */
     user: SelfUser | null;
+    /**
+     * KB USR-111: the backend answered this load with the user (not a fallback to the cache), so
+     * the user data is confirmed in this session.
+     */
+    isConfirmed: boolean;
 }
 
 // The latest session load, for the readers that have no user client to ask: a first sign-in
 // whose load failed stays on the anonymous client (no id to remount onto), and the public pages
 // run there. Only the latest load writes it.
-let sessionSelfLoad: SessionSelfLoad = { status: 'idle', user: null };
+let sessionSelfLoad: SessionSelfLoad = { status: 'idle', user: null, isConfirmed: false };
 let sessionLoadGeneration = 0;
 const sessionLoadListeners = new Set<() => void>();
 
@@ -178,14 +193,18 @@ export const loadSelfUserForSession = (since: number = Date.now()): Promise<Self
     const client = userClient(userId);
     const generation = ++sessionLoadGeneration;
 
-    setSessionSelfLoad({ status: 'loading', user: null });
+    setSessionSelfLoad({ status: 'loading', user: null, isConfirmed: false });
     const loaded = client
         ? loadIntoClient(client, since, sessionVersion)
         : loadBeforeClient(userId, sessionVersion);
 
-    return loaded.then(user => {
+    return loaded.then(({ user, isConfirmed }) => {
         if (generation === sessionLoadGeneration) {
-            setSessionSelfLoad({ status: user ? 'loaded' : 'failed', user });
+            setSessionSelfLoad({
+                status: user ? 'loaded' : 'failed',
+                user,
+                isConfirmed: user !== null && isConfirmed,
+            });
         }
         return user;
     });
@@ -265,5 +284,5 @@ export const getCachedKnownUsers = (): KnownUser[] | undefined =>
  */
 export const resetSessionSelfLoad = (): void => {
     sessionLoadGeneration += 1;
-    setSessionSelfLoad({ status: 'idle', user: null });
+    setSessionSelfLoad({ status: 'idle', user: null, isConfirmed: false });
 };

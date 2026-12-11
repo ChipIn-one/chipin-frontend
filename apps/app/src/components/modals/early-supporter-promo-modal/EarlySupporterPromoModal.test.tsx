@@ -12,6 +12,7 @@ import { usersKeys } from 'entities/users';
 import { clearEarlySupporterPromo } from 'helpers/localStorage';
 import { useAuthStore } from 'store/authStore';
 import { useConnectivityStore } from 'store/connectivityStore';
+import { useOnboardingStore } from 'store/onboardingStore';
 import { setupMswServer } from 'test/mswServer';
 import { getDefaultTestQueryClient } from 'test/renderWithQueryClient';
 import { mountAsUserClient } from 'test/userClient';
@@ -198,6 +199,7 @@ beforeEach(() => {
     localStorage.clear();
     useAuthStore.setState({ isNewUser: null, status: 'unauthenticated', unauthReason: 'missing' });
     useConnectivityStore.setState({ mode: 'online' });
+    useOnboardingStore.getState().reset();
 });
 
 afterEach(() => {
@@ -517,4 +519,22 @@ test('USR-038 drops a pending promo whose Premium has expired', async () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(storedPromo('expired-user')).toEqual({ status: 'seen' });
+});
+
+test('USR-111 the promo waits while a first-run onboarding step is open', async () => {
+    setSession(true, createUser('onboarding-user', ACTIVE_UNTIL));
+    act(() => {
+        useOnboardingStore.getState().setIsOpen(true);
+    });
+
+    renderAt('/dashboard');
+    await settle();
+    await settle();
+    expect(screen.queryByRole('dialog', PROMO_DIALOG)).toBeNull();
+
+    act(() => {
+        useOnboardingStore.getState().setIsOpen(false);
+    });
+
+    expect(await screen.findByRole('dialog', PROMO_DIALOG)).toBeTruthy();
 });

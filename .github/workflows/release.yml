@@ -14,11 +14,13 @@ name: Release on Workers
 #    QA PASS unless skip_qa_check (logged). mode=deploy_existing_tag: the B1 tag checks (version regex, commit on
 #    master, moved-tag refusal, evidence that the tag was released) and frontend-ci green on the tag's commit. Outputs
 #    verified_sha, the only SHA every later job uses (review r4 B-1).
-# 2. release: the org engine (tag-first, Q6), mode=release only; dry_run runs it with apply: false.
+# 2. release: the org engine (tag-first, Q6), mode=release only; dry_run runs it with apply: false, and the later jobs
+#    are skipped (also when the plan reports ALREADY_RELEASED).
 # 3. build (no secret, GitHub-hosted, D6): checkout of verified_sha, HEAD and tag asserts (local and on GitHub), the
 #    version label must be the tag, production build, hidden source maps moved to their own one-day artifact, a Worker
 #    bundle per Worker and an asset manifest per app.
-# 4. sentry (SENTRY_AUTH_TOKEN only): pinned Sentry CLI (tools/sentry), no npm ci; release, maps, finalize.
+# 4. sentry (SENTRY_AUTH_TOKEN only): pinned Sentry CLI (tools/sentry), no npm ci; release, maps, finalize (only a
+#    release with no release date yet).
 # 5. upload (CLOUDFLARE_API_TOKEN_RELEASE only): artifact check, tag re-check, `versions upload --no-bundle` with the
 #    config of verified_sha, then the run record `release-versions.json` (artifact `release-versions-<run_attempt>`,
 #    90 days, with the asset manifests).
@@ -54,7 +56,7 @@ on:
           - app
           - site
       dry_run:
-        description: mode=release — engine plan only (apply false, nothing built); with deploy_existing_tag — the rehearsal upload
+        description: mode=release — engine plan only (apply false; nothing is built, uploaded or sent to Sentry, also for an already tagged SHA); with deploy_existing_tag — the rehearsal upload
         required: false
         default: false
         type: boolean
@@ -135,7 +137,8 @@ jobs:
     name: build
     needs: [guard, release]
     # A skipped release job (deploy_existing_tag) would skip this job under the default success() (review r6 Nit 2).
-    if: ${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome)) }}
+    # dry_run in mode=release builds nothing: the engine's plan reports ALREADY_RELEASED for a tagged SHA (PR #1322 review).
+    if: ${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || (!inputs.dry_run && contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome))) }}
     # D6: GitHub-hosted only, never the shared self-hosted runner.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
@@ -143,6 +146,9 @@ jobs:
       contents: read
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      # The attempt that uploaded the build's artifacts: "Re-run failed jobs" keeps this output, so a later sentry or
+      # upload attempt downloads them by name; "Re-run all jobs" uploads new ones under its own attempt, no conflict.
+      attempt: ${{ github.run_attempt }}
       app_sha256: ${{ steps.bundle.outputs.app_sha256 }}
       site_sha256: ${{ steps.bundle.outputs.site_sha256 }}
     steps:
@@ -283,7 +289,7 @@ jobs:
       - name: Upload the release artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: workers-release-${{ needs.guard.outputs.verified_sha }}
+          name: workers-release-${{ needs.guard.outputs.verified_sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release
           include-hidden-files: true
           if-no-files-found: error
@@ -293,7 +299,7 @@ jobs:
         if: inputs.targets != 'site'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-sourcemaps-${{ needs.guard.outputs.verified_sha }}
+          name: release-sourcemaps-${{ needs.guard.outputs.verified_sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/sourcemaps
           if-no-files-found: error
           retention-days: 1
@@ -337,7 +343,7 @@ jobs:
         if: inputs.targets != 'site'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-sourcemaps-${{ needs.guard.outputs.verified_sha }}
+          name: release-sourcemaps-${{ needs.guard.outputs.verified_sha }}-${{ needs.build.outputs.attempt }}
           path: ${{ runner.temp }}/sourcemaps
       # The release name is the app's runtime release (__APP_VERSION__ = the tag without `v`, initializeSentry.ts),
       # as the Vercel production build names it. --no-rewrite: the deployed files already carry their debug IDs.
@@ -357,13 +363,22 @@ jobs:
             echo "::error::Set the secret SENTRY_AUTH_TOKEN and the variables SENTRY_ORG and SENTRY_PROJECT"; exit 1
           fi
           version="${TAG#v}"
-          if sentry release view "$SENTRY_ORG/$version" > /dev/null 2>&1; then
-            echo "::notice::Sentry release $version exists (a re-run); uploading the maps again"
+          # An existing release (the Vercel build's, or a re-run's) keeps its release date: finalize only when it has
+          # none, so a deploy_existing_tag run or a re-run does not re-date it (PR #1322 review). An unreadable view
+          # answer finalizes, as before.
+          released=""
+          if view="$(sentry release view "$SENTRY_ORG/$version" --json --fields dateReleased 2> /dev/null)"; then
+            released="$(VIEW="$view" node -e 'try { const v = JSON.parse(process.env.VIEW); process.stdout.write(typeof v?.dateReleased === "string" ? v.dateReleased : ""); } catch {}')"
+            echo "::notice::Sentry release $version exists; uploading the maps again"
           else
             sentry release create "$SENTRY_ORG/$version" --project "$SENTRY_PROJECT"
           fi
           sentry sourcemap upload "$MAPS" --release "$version" --no-rewrite
-          sentry release finalize "$SENTRY_ORG/$version"
+          if [[ -n "$released" ]]; then
+            echo "::notice::Sentry release $version was finalized at $released; finalize skipped"
+          else
+            sentry release finalize "$SENTRY_ORG/$version"
+          fi
 
   upload:
     name: upload
@@ -422,7 +437,7 @@ jobs:
       - name: Download the release artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: workers-release-${{ needs.guard.outputs.verified_sha }}
+          name: workers-release-${{ needs.guard.outputs.verified_sha }}-${{ needs.build.outputs.attempt }}
           path: ${{ runner.temp }}/artifact
       - name: Check the release artifact
         id: check

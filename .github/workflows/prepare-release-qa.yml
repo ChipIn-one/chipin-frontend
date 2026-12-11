@@ -5,12 +5,12 @@ on:
   workflow_dispatch:
     inputs:
       candidate_sha:
-        description: Optional full source SHA; empty resolves the newest master Preview with green frontend-ci
+        description: Optional full source SHA; empty resolves the newest master Workers Preview with green frontend-ci
         required: false
         default: ''
         type: string
       deployment_id:
-        description: Optional GitHub Preview deployment ID; empty resolves it from the candidate SHA
+        description: Optional GitHub `Workers Preview – chipin-app` deployment ID; empty resolves it from the candidate SHA
         required: false
         default: ''
         type: string
@@ -39,11 +39,14 @@ concurrency:
   group: release-qa-${{ github.repository }}
   cancel-in-progress: false
 
-# Trust boundary (docs/e2e-tests.md#release-browser-matrix): `resolve` and `prepare` run only the
-# trusted workflow code of this master SHA and install nothing. `e2e` (its steps in e2e-run.yml)
-# runs the candidate's npm install and test code with the staging Basic secrets and the optional
-# Vercel bypass secret only; it never holds CHIPIN_DEV_READ_TOKEN, CHIPIN_ISSUE_WRITE_TOKEN or
-# SLACK_WEBHOOK_FE_RELEASES, and its result files are untrusted input of `prepare`.
+# Trust boundary (docs/e2e-tests.md#release-browser-matrix): `resolve`, `pin`, `prepare` and
+# `record-pin` run only the trusted workflow code of this master SHA; only `pin` installs, and only
+# master's locked tools/wrangler tree. `e2e` (its steps in e2e-run.yml) runs the candidate's npm
+# install and test code with the staging Basic secrets only; it never holds CHIPIN_DEV_READ_TOKEN,
+# CHIPIN_ISSUE_WRITE_TOKEN, SLACK_WEBHOOK_FE_RELEASES or CLOUDFLARE_API_TOKEN_DEV, and its result
+# files are untrusted input of `prepare`. The candidate is our `Workers Preview – chipin-app`
+# Deployment of the SHA (docs/architecture/workers-release-flow.md §5.2); `pin` verifies its version
+# on Cloudflare and pins it on app-preview.chipin.one (§5.3), where the tester checks it by hand.
 jobs:
   resolve:
     if: github.actor == 'syllik' && github.triggering_actor == 'syllik' && github.ref == 'refs/heads/master'
@@ -57,6 +60,7 @@ jobs:
       sha: ${{ steps.candidate.outputs.sha }}
       deployment_id: ${{ steps.candidate.outputs.deployment_id }}
       url: ${{ steps.candidate.outputs.url }}
+      version_id: ${{ steps.candidate.outputs.version_id }}
       fallback_head: ${{ steps.candidate.outputs.fallback_head }}
       fallback_missing: ${{ steps.candidate.outputs.fallback_missing }}
     steps:
@@ -74,8 +78,6 @@ jobs:
         id: candidate
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          # Optional; sent only to the validated Preview URL by the public-Preview probe.
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           CANDIDATE_SHA: ${{ inputs.candidate_sha }}
           PREVIEW_DEPLOYMENT_ID: ${{ inputs.deployment_id }}
         run: node scripts/release-qa-resolve.mjs
@@ -113,13 +115,122 @@ jobs:
     secrets:
       CHIPIN_CONTRACT_SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
       CHIPIN_CONTRACT_SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+
+  # Pins the candidate on app-preview.chipin.one like workers-preview-pin.yml (one pin at a time, the
+  # same concurrency group): the Cloudflare check of the version (tag = SHA12, message names the SHA),
+  # then `wrangler versions deploy <version>@100`. No rebuild. Runs next to the matrix. A release QA
+  # round replaces any earlier pin, an earlier round's included. The pin is recorded right away, still
+  # inside the group: the `Preview pin` Deployment with source `release-qa` and this run's id, which
+  # workers-preview-pin.yml treats as locked while this run is in progress; `record-pin` adds the
+  # QA Issue. A pending `pin` can be cancelled by a newer pending job of the group: re-run the round.
+  pin:
+    name: pin app-preview.chipin.one
+    needs: resolve
+    if: github.actor == 'syllik' && github.triggering_actor == 'syllik' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: app-preview-pin
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      deployments: write
+    outputs:
+      sha: ${{ steps.pinned.outputs.sha }}
+      version_id: ${{ steps.pinned.outputs.version_id }}
+    steps:
+      - name: Checkout trusted master scripts and config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            apps/app/wrangler.jsonc
+            scripts/workers-artifact.mjs
+            scripts/workers-preview-deploy.mjs
+            scripts/workers-preview-pin.mjs
+            scripts/deployment-environments.mjs
+            tools/wrangler/package.json
+            tools/wrangler/package-lock.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Check the account settings
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV != '' }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN_DEV is not set"
+            exit 1
+          fi
+          if [[ ! "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::Repository variable CLOUDFLARE_ACCOUNT_ID is missing or not a 32-hex account id"
+            exit 1
+          fi
+      # The locked tree of master's tools/wrangler, no install scripts.
+      - name: Install wrangler
+        working-directory: tools/wrangler
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
+      - name: Verify the version on Cloudflare
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          VERSION_ID: ${{ needs.resolve.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview chipin-app-preview
+          mkdir -p dist
+          wrangler versions view "$VERSION_ID" --env preview --json > "$RUNNER_TEMP/version.json"
+          node ../../scripts/workers-preview-pin.mjs verify "$RUNNER_TEMP/version.json"
+      - name: Pin the version
+        id: pinned
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          VERSION_ID: ${{ needs.resolve.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          wrangler versions deploy "${VERSION_ID}@100" --env preview --yes --message "pin ${SHA}"
+          {
+            echo "sha=${SHA}"
+            echo "version_id=${VERSION_ID}"
+          } >> "$GITHUB_OUTPUT"
+      # Still inside the pin group, so no manual pin can pass the lock check between the pin and its record.
+      - name: Record the pin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          VERSION_ID: ${{ needs.resolve.outputs.version_id }}
+          SOURCE: release-qa
+          RUN_ID: ${{ github.run_id }}
+          LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/workers-preview-pin.mjs record
 
   # Runs after the matrix whatever its outcome (not after a cancel of the whole run), so a failed or
-  # missing matrix is still stated at the top of the QA Issue and in the Slack handoff.
+  # missing matrix is still stated at the top of the QA Issue and in the Slack handoff. Never without
+  # the pin: the QA Issue names the build pinned on app-preview.chipin.one.
   prepare:
-    needs: [resolve, e2e]
-    if: "!cancelled() && needs.resolve.result == 'success' && github.actor == 'syllik' && github.triggering_actor == 'syllik' && github.ref == 'refs/heads/master'"
+    needs: [resolve, e2e, pin]
+    if: "!cancelled() && needs.resolve.result == 'success' && needs.pin.result == 'success' && github.actor == 'syllik' && github.triggering_actor == 'syllik' && github.ref == 'refs/heads/master'"
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
@@ -128,6 +239,8 @@ jobs:
       checks: read
       deployments: read
       issues: read
+    outputs:
+      qa_issue: ${{ steps.prepare.outputs.qa_issue }}
     steps:
       - name: Checkout trusted master workflow code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -160,11 +273,12 @@ jobs:
           CHIPIN_DEV_READ_TOKEN: ${{ secrets.CHIPIN_DEV_READ_TOKEN }}
           CHIPIN_ISSUE_WRITE_TOKEN: ${{ secrets.CHIPIN_ISSUE_WRITE_TOKEN }}
           SLACK_USER_MAP: ${{ vars.SLACK_USER_MAP }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           CANDIDATE_SHA: ${{ needs.resolve.outputs.sha }}
           PREVIEW_DEPLOYMENT_ID: ${{ needs.resolve.outputs.deployment_id }}
           CANDIDATE_FALLBACK_HEAD: ${{ needs.resolve.outputs.fallback_head }}
           CANDIDATE_FALLBACK_MISSING: ${{ needs.resolve.outputs.fallback_missing }}
+          PINNED_SHA: ${{ needs.pin.outputs.sha }}
+          PINNED_VERSION_ID: ${{ needs.pin.outputs.version_id }}
           E2E_MATRIX_DIR: ${{ runner.temp }}/e2e-results
           QA_PRIORITY: ${{ inputs.priority }}
           QA_LOGIN: ${{ inputs.qa_login }}
@@ -191,3 +305,49 @@ jobs:
           else
             echo "::warning::$FAILURE"
           fi
+
+  # Adds the QA Issue to the pin record when `prepare` opened one: a new `Preview pin` Deployment with
+  # source `release-qa`, this run's id and the Issue (the lock workers-preview-pin.yml keeps until the
+  # Issue is closed). In the pin group, and only while the newest pin record is still this run's pin of
+  # the same SHA and version; a forced re-pin during the round fails it red and records nothing.
+  # Without a QA Issue the `pin` job's record stays, and the lock ends with this run.
+  # release-qa-close.mjs re-checks the pin at the end of the round.
+  record-pin:
+    needs: [resolve, pin, prepare]
+    if: "!cancelled() && needs.pin.result == 'success' && needs.prepare.outputs.qa_issue != '' && github.actor == 'syllik' && github.triggering_actor == 'syllik' && github.ref == 'refs/heads/master'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    concurrency:
+      group: app-preview-pin
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout trusted master scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            scripts/workers-artifact.mjs
+            scripts/workers-preview-deploy.mjs
+            scripts/workers-preview-pin.mjs
+            scripts/deployment-environments.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Add the QA Issue to the pin record
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ needs.pin.outputs.sha }}
+          VERSION_ID: ${{ needs.pin.outputs.version_id }}
+          SOURCE: release-qa
+          RUN_ID: ${{ github.run_id }}
+          ISSUE: ${{ needs.prepare.outputs.qa_issue }}
+          LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/workers-preview-pin.mjs record
