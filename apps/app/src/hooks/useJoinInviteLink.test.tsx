@@ -31,8 +31,8 @@ vi.mock('react-router-dom', () => ({
     useParams: () => ({ inviteToken: mocks.inviteToken }),
 }));
 
-vi.mock('helpers/errors', () => ({
-    getApiErrorStatus: () => undefined,
+vi.mock('helpers/errors', async importOriginal => ({
+    ...(await importOriginal<typeof import('helpers/errors')>()),
     resolveApiErrorMessageFromError: (_error: unknown, fallbackMessage: string) => fallbackMessage,
 }));
 
@@ -73,11 +73,31 @@ const serveJoin = (): void => {
                 ),
         ),
         http.get('*/groups', () => HttpResponse.json({ items: [], nextCursor: null })),
+        http.get('*/groups/invite/:inviteToken', () => {
+            previews.count += 1;
+            return previews.respond();
+        }),
     );
+};
+
+// #1289: `GET /groups/invite/{inviteToken}`, the signed-in preview of the JoinScreen.
+const PREVIEW = {
+    groupId: 'group-1',
+    name: 'Lisbon trip',
+    coverUrl: null,
+    memberCount: 4,
+    isAlreadyMember: false,
+    inviter: null,
+};
+const previews: { count: number; respond: () => Response | Promise<Response> } = {
+    count: 0,
+    respond: () => HttpResponse.json(PREVIEW),
 };
 
 beforeEach(() => {
     vi.clearAllMocks();
+    previews.count = 0;
+    previews.respond = () => HttpResponse.json(PREVIEW);
     mocks.inviteToken = TEST_INVITE_TOKEN;
     useAuthStore.setState({ status: 'authenticated', sessionMode: 'online' });
     mountAsUserClient();
@@ -88,12 +108,26 @@ afterEach(() => {
     useAuthStore.setState({ status: 'unknown' });
 });
 
-test('does not join on mount; confirm joins once and opens the group', () => {
+test('does not join on mount; confirm joins once and opens the group', async () => {
     mocks.joinGroup.mockResolvedValue({ id: 'group-1' });
 
     const { result } = renderHook(() => useJoinInviteLink());
 
-    expect(result.current.status).toBe('ready');
+    // #1289: Join waits for the preview, which names the group.
+    expect(result.current.status).toBe('waiting');
+    expect(result.current.isPreviewLoading).toBe(true);
+    await waitFor(() => {
+        expect(result.current.status).toBe('ready');
+    });
+    expect(result.current.isPreviewLoading).toBe(false);
+    expect(result.current.preview).toEqual({
+        groupId: 'group-1',
+        name: 'Lisbon trip',
+        coverUrl: null,
+        memberCount: 4,
+        isAlreadyMember: false,
+        type: null,
+    });
     expect(mocks.joinGroup).not.toHaveBeenCalled();
 
     act(() => {
@@ -121,6 +155,7 @@ test.each(['short', '..%2Fx', '../g/members/u/kick', 'a'.repeat(65)])(
 
         expect(result.current.status).toBe('invalid');
         expect(mocks.joinGroup).not.toHaveBeenCalled();
+        expect(previews.count).toBe(0);
     },
 );
 
@@ -129,6 +164,9 @@ test('a join that gets no response shows the error and a retry joins', async () 
         .mockRejectedValueOnce(new Error('no response'))
         .mockResolvedValueOnce({ id: 'group-1' });
     const { result } = renderHook(() => useJoinInviteLink());
+    await waitFor(() => {
+        expect(result.current.status).toBe('ready');
+    });
 
     act(() => {
         result.current.confirm();
@@ -166,6 +204,8 @@ test('GRP-030 waits on the anonymous client: confirm sends nothing until the ses
     expect(result.current.status).toBe('waiting');
     expect(mocks.joinGroup).not.toHaveBeenCalled();
     expect(mocks.navigate).not.toHaveBeenCalled();
+    // #1289: the preview needs the signed-in client too.
+    expect(previews.count).toBe(0);
 });
 
 const renderOnAnonymousClient = () => {
@@ -242,5 +282,88 @@ test('GRP-030 on the user client a failed account load does not block the invite
 
     const { result } = renderHook(() => useJoinInviteLink());
 
-    expect(result.current.status).toBe('ready');
+    await waitFor(() => {
+        expect(result.current.status).toBe('ready');
+    });
+});
+
+test('#1289 a person already in the group is taken to it without a join', async () => {
+    previews.respond = () => HttpResponse.json({ ...PREVIEW, isAlreadyMember: true });
+
+    const { result } = renderHook(() => useJoinInviteLink());
+
+    await waitFor(() => {
+        expect(mocks.navigate).toHaveBeenCalledWith(`${ROUTES.GROUP}/group-1`, { replace: true });
+    });
+    // Join stays busy while the group opens.
+    expect(result.current.status).toBe('waiting');
+    act(() => {
+        result.current.confirm();
+    });
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+    expect(mocks.joinGroup).not.toHaveBeenCalled();
+});
+
+test('#1289 confirm sends nothing while the preview loads', async () => {
+    let answer: (() => void) | undefined;
+    // Held until the test lets it answer.
+    previews.respond = () =>
+        new Promise<Response>(resolve => {
+            answer = () => resolve(HttpResponse.json(PREVIEW));
+        });
+
+    const { result } = renderHook(() => useJoinInviteLink());
+
+    await waitFor(() => {
+        expect(answer).toBeDefined();
+    });
+    expect(result.current.status).toBe('waiting');
+    act(() => {
+        result.current.confirm();
+    });
+    await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+    expect(mocks.joinGroup).not.toHaveBeenCalled();
+
+    act(() => {
+        answer?.();
+    });
+    await waitFor(() => {
+        expect(result.current.status).toBe('ready');
+    });
+});
+
+test.each([400, 404])('#1289 a %s preview is the invalid link screen', async status => {
+    previews.respond = () => HttpResponse.json({}, { status });
+
+    const { result } = renderHook(() => useJoinInviteLink());
+
+    await waitFor(() => {
+        expect(result.current.status).toBe('invalid');
+    });
+    expect(result.current.preview).toBeUndefined();
+    expect(mocks.joinGroup).not.toHaveBeenCalled();
+});
+
+test('#1289 a failed preview is an inline error whose Retry reads it again', async () => {
+    previews.respond = () => HttpResponse.json({}, { status: 429 });
+
+    const { result } = renderHook(() => useJoinInviteLink());
+
+    await waitFor(() => {
+        expect(result.current.status).toBe('error');
+    });
+    expect(result.current.errorMessage).toBe('group:join.previewError');
+    expect(previews.count).toBe(1);
+
+    previews.respond = () => HttpResponse.json(PREVIEW);
+    act(() => {
+        result.current.confirm();
+    });
+
+    await waitFor(() => {
+        expect(result.current.status).toBe('ready');
+    });
+    expect(previews.count).toBe(2);
+    expect(result.current.preview?.name).toBe('Lisbon trip');
+    expect(mocks.joinGroup).not.toHaveBeenCalled();
 });

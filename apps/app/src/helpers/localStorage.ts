@@ -5,6 +5,7 @@ import {
     LS_KEY_AUTH_SESSION_HINT,
     LS_KEY_EXPENSE_MORE_OPTIONS,
     LS_KEY_INVITE_SHARED_GROUPS,
+    LS_KEY_JOINED_BANNER_DISMISSED,
     LS_KEY_KEPT_OUTBOX_USERS,
     type LS_KEY_LOCALE,
     LS_KEY_PWA_INSTALL,
@@ -109,6 +110,7 @@ type StorageSchema = {
     [LS_KEY_KEPT_OUTBOX_USERS]: string[];
     [LS_KEY_EXPENSE_MORE_OPTIONS]: boolean;
     [LS_KEY_INVITE_SHARED_GROUPS]: string[];
+    [LS_KEY_JOINED_BANNER_DISMISSED]: string[];
     [LS_KEY_PWA_INSTALL]: PwaInstallRecord;
     [LS_KEY_SIDEBAR_COLLAPSED]: boolean;
 };
@@ -609,6 +611,34 @@ const setPwaInstallRecord = (record: PwaInstallRecord): void => {
     LocalStorage.set(LS_KEY_PWA_INSTALL, record);
 };
 
+/** #1289: at most this many groups are kept, the most recently closed last. */
+const JOINED_BANNER_DISMISSED_LIMIT = 50;
+
+// #1289 (Q6): the groups whose "someone joined" banner was closed on this device. Validated on
+// read: anything but a list of non-empty strings reads as empty.
+const getJoinedBannerDismissedGroups = (): string[] => {
+    const value = getStorageValue<unknown>(LS_KEY_JOINED_BANNER_DISMISSED);
+
+    return Array.isArray(value)
+        ? [...new Set(value.filter((id): id is string => typeof id === 'string' && id !== ''))]
+        : [];
+};
+
+/**
+ * Writes the list (deduplicated, the last `JOINED_BANNER_DISMISSED_LIMIT`); an empty list removes
+ * the key. Returns the list as written.
+ */
+const setJoinedBannerDismissedGroups = (groupIds: readonly string[]): string[] => {
+    const unique = [...new Set(groupIds)].slice(-JOINED_BANNER_DISMISSED_LIMIT);
+
+    if (unique.length === 0) {
+        LocalStorage.remove(LS_KEY_JOINED_BANNER_DISMISSED);
+    } else {
+        LocalStorage.set(LS_KEY_JOINED_BANNER_DISMISSED, unique);
+    }
+    return unique;
+};
+
 // KB DSH-033 (#419): the desktop side navigation choice of this device, read synchronously before
 // the first render. Only a stored JSON `true` is collapsed; anything else (absent, unreadable,
 // another value) is the default, expanded. The sign-out cleanup does not remove it.
@@ -631,6 +661,7 @@ export {
     getExpenseFormTip,
     getExpenseMoreOptionsOpen,
     getInviteSharedGroups,
+    getJoinedBannerDismissedGroups,
     getKeptOutboxUsers,
     getLocalUser,
     getOnboardingPending,
@@ -649,6 +680,7 @@ export {
     setExpenseFormTip,
     setExpenseMoreOptionsOpen,
     setInviteSharedGroups,
+    setJoinedBannerDismissedGroups,
     setOnboardingPending,
     setPwaInstallRecord,
     setSidebarCollapsed,

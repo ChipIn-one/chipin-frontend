@@ -1,8 +1,9 @@
-import { CirclePlusIcon, UsersRoundIcon } from 'lucide-react';
+import { PlusIcon, UsersRoundIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Group, GroupUser } from 'entities/groups';
 import { useExpenseModalStore } from 'store/expenseModalStore';
+import { selectIsJoinedBannerDismissed, useJoinedBannerStore } from 'store/joinedBannerStore';
 import { usePinnedPrimary } from 'store/pinnedPrimaryStore';
 
 import { Banner } from 'basics/banner';
@@ -22,16 +23,19 @@ interface Props {
 /**
  * Someone joined (#1180 board o1180-Phone f): two or more members and no expense yet. A success
  * banner names the member who joined, the Get started guide is at 2 of 3 and its step 3 opens the
- * expense editor. Above the tabs; the pinned primary is `GroupFirstExpenseBar`.
+ * expense editor. Above the tabs; the pinned primary is `GroupFirstExpenseBar`. The banner has a
+ * close button (#1289 Q6): once closed it stays closed for this group on this device.
  * M3: banner + vertical stepper; iOS: inline notice + inset grouped list.
  */
 const GroupFirstExpense = ({ group, joinedMember, canAddExpense }: Props) => {
     const { t } = useTranslation('group');
     const openExpenseModal = useExpenseModalStore(state => state.open);
+    const isBannerDismissed = useJoinedBannerStore(selectIsJoinedBannerDismissed(group.id));
+    const dismissBanner = useJoinedBannerStore(state => state.dismiss);
 
     return (
         <div className={styles.root} data-testid="group-first-expense">
-            {joinedMember ? (
+            {joinedMember && !isBannerDismissed ? (
                 <Banner
                     variant="success"
                     icon={UsersRoundIcon}
@@ -39,6 +43,10 @@ const GroupFirstExpense = ({ group, joinedMember, canAddExpense }: Props) => {
                         name: joinedMember.displayName,
                         groupName: group.name,
                     })}
+                    dismiss={{
+                        label: t('common:buttons.close'),
+                        onDismiss: () => dismissBanner(group.id),
+                    }}
                 >
                     {t('getStarted.joinedBody')}
                 </Banner>
@@ -76,7 +84,7 @@ const GroupFirstExpenseBar = () => {
                 <Button
                     variant="primary"
                     fullWidth
-                    leadingIcon={<CirclePlusIcon aria-hidden="true" />}
+                    leadingIcon={<PlusIcon aria-hidden="true" />}
                     onClick={() => openExpenseModal()}
                 >
                     {t('getStarted.addFirst')}

@@ -17,6 +17,11 @@ export const LS_KEY_EXPENSE_MORE_OPTIONS = `${PROJECT_NAME}_expenseMoreOptions` 
  */
 export const LS_KEY_INVITE_SHARED_GROUPS = `${PROJECT_NAME}_inviteSharedGroups` as const;
 /**
+ * #1289 (Q6): the groups whose "someone joined" banner the signed-in user closed on this device
+ * (group ids only). User data: a sign-out or an account switch removes it.
+ */
+export const LS_KEY_JOINED_BANNER_DISMISSED = `${PROJECT_NAME}_joinedBannerDismissed` as const;
+/**
  * #1133 (KB USR-100, USR-103): the install suggestion on this device: when an expense was first
  * saved here, the first Home visit, and the dismissals of the Home card. A device setting, not
  * user data: it outlives a sign-out.

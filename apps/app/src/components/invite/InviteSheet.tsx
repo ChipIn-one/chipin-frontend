@@ -10,6 +10,7 @@ import {
     MailIcon,
     QrCodeIcon,
     Share2Icon,
+    ShieldCheckIcon,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -54,16 +55,19 @@ const buildMailto = ({ inviteLink, shareContent }: UseInviteResult): string => {
 
 /**
  * The one invite surface (#1036, DSH-025): every invite entry point (group and friend) opens it.
- * Below `sm` a Sheet (content height): one grouped List with the link and Copy (sm secondary),
- * Share (the system share sheet, else Copy) and Show QR code, which expands the QR in place; the
- * trust line under it. From `sm` a 480 Dialog without a footer: the read-only link Field with Copy
- * as the one primary, Share via email (`mailto:`) and the QR inline.
+ * Below `sm` a Sheet (content height): the read-only Invite link Field with Copy (sm secondary)
+ * inside its box (#1289, o1180 board d), then one grouped List with Share (the system share sheet,
+ * else Copy; not in the Create sheet, whose bar has it) and Show QR code, which expands the QR in
+ * place; the trust line with its shield under it. From `sm` a 480 Dialog without a footer: the
+ * read-only link Field with Copy as the one primary and the trust line with its shield as its hint,
+ * Share via email (`mailto:`) and the QR inline. Group invite links do not expire, so the trust
+ * line has no date (#1289 Q2).
  *
  * Copy -> Copied (check) for 2 s with one toast from the invite hook. The toast region sits
  * outside the modal, which Radix hides from assistive tech while the sheet is open, so the sheet's
  * own polite status line is the one announcement of "Copied" (or, after a failed copy, of the
  * copy error toast's text). Nothing takes the focus on open:
- * the overlay leaves it on its Close control, never on the read-only field (AGENTS.md 22).
+ * the overlay leaves it on its Close control, never on a read-only link field (AGENTS.md 22).
  *
  * Native mapping: Sheet = M3 modal bottom sheet / iOS sheet (medium detent) /
  * Flutter showModalBottomSheet; Dialog = M3 basic dialog / iOS form sheet / Flutter showDialog;
@@ -91,6 +95,14 @@ const InviteSheet = ({ invite, title, open, onOpenChange, onSkip }: InviteSheetP
         <div className={styles.qrCode} role="img" aria-label={t('inviteSheet.qrAria')}>
             <OfflineQRCode url={inviteLink} size="medium" />
         </div>
+    );
+
+    // #1289: the shield before the trust line, as on the sign-in trust line.
+    const trustLine = (
+        <span className={styles.trust}>
+            <ShieldCheckIcon className={styles.trustIcon} aria-hidden />
+            <span>{t('inviteSheet.trust')}</span>
+        </span>
     );
 
     const onShareRow = (): Promise<void> => (isNativeShareSupported ? onShare() : onCopyLink());
@@ -134,12 +146,16 @@ const InviteSheet = ({ invite, title, open, onOpenChange, onSkip }: InviteSheetP
         >
             {isPhone ? (
                 <div className={styles.phone}>
-                    <List dividerInset="leading" className={styles.list}>
-                        <ListRow
-                            leading={<RowTile icon={<Link2Icon size={20} />} />}
-                            title={t('inviteSheet.linkLabel')}
-                            description={<span className={styles.link}>{inviteLink}</span>}
-                            trailing={
+                    <Field label={t('inviteSheet.linkLabel')}>
+                        {control => (
+                            <FieldBox isReadOnly className={styles.phoneLinkBox}>
+                                <input
+                                    {...control}
+                                    className={FIELD_INPUT_CLASS}
+                                    type="text"
+                                    value={inviteLink}
+                                    readOnly
+                                />
                                 <Button
                                     variant="secondary"
                                     size="sm"
@@ -148,8 +164,10 @@ const InviteSheet = ({ invite, title, open, onOpenChange, onSkip }: InviteSheetP
                                 >
                                     {copyLabel}
                                 </Button>
-                            }
-                        />
+                            </FieldBox>
+                        )}
+                    </Field>
+                    <List dividerInset="leading" className={styles.list}>
                         {isSkippable ? null : (
                             <ListRow
                                 as="button"
@@ -186,11 +204,11 @@ const InviteSheet = ({ invite, title, open, onOpenChange, onSkip }: InviteSheetP
                             ) : null}
                         </div>
                     </List>
-                    <p className={styles.trust}>{t('inviteSheet.trust')}</p>
+                    <p className={styles.trustRow}>{trustLine}</p>
                 </div>
             ) : (
                 <div className={styles.dialog}>
-                    <Field label={t('inviteSheet.linkLabel')} hint={t('inviteSheet.trust')}>
+                    <Field label={t('inviteSheet.linkLabel')} hint={trustLine}>
                         {control => (
                             <div className={styles.inline}>
                                 <FieldBox isReadOnly className={styles.linkBox}>

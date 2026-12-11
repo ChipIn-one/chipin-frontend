@@ -106,6 +106,17 @@ beforeEach(() => {
             joins.count += 1;
             return HttpResponse.json({});
         }),
+        // #1289: the group JoinScreen reads the signed-in preview before Join.
+        http.get('*/groups/invite/:inviteToken', () =>
+            HttpResponse.json({
+                groupId: 'group-1',
+                name: 'Lisbon trip',
+                coverUrl: null,
+                memberCount: 2,
+                isAlreadyMember: false,
+                inviter: null,
+            }),
+        ),
     );
     return i18n.changeLanguage('en');
 });

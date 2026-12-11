@@ -1,0 +1,26 @@
+/*
+ * #1289 (o1180 board h, i1289-Wide 1b): the JoinScreen cover. Phone: a 98 band edge to edge under
+ * the header (it cancels the page's inline padding). From sm: 120 at the top of the 480 card.
+ */
+.root {
+    position: relative;
+    overflow: hidden;
+    height: 98px;
+    background: var(--cp-fill-secondary);
+}
+
+.root[data-placement='band'] {
+    margin-inline: calc(-1 * var(--cp-space-4));
+}
+
+.root[data-placement='card'] {
+    height: 120px;
+}
+
+/* Doubled to beat the `object-fit` of Image.module.css. */
+.image.image {
+    position: absolute;
+    inset: 0;
+    object-fit: cover;
+    object-position: center;
+}

@@ -9,7 +9,6 @@ import type { SocialAuthOptions } from 'helpers/url';
 
 import { AuthButtons, readInAppBrowser } from 'components/AuthButtons';
 import { InAppBrowserNotice } from 'components/in-app-browser-notice/InAppBrowserNotice';
-import { ModeLogotype } from 'components/mode-logotype';
 
 import { SignInScene } from './SignInScene';
 
@@ -27,7 +26,7 @@ interface Props {
     /** Without options the sign-in returns to this page; `/login` passes `returnTo` and `locale`. */
     authOptions?: SocialAuthOptions;
     /**
-     * The "Sign in to ChipIn" heading under the logo: an h1 on `/login`; `none` in the modal,
+     * The "Sign in to ChipIn" heading under the scene: an h1 on `/login`; `none` in the modal,
      * whose Sheet header already shows the title.
      */
     heading?: 'h1' | 'none';
@@ -38,11 +37,12 @@ interface Props {
 
 /**
  * The sign-in content shared by the sign-in prompt (`AuthModal`) and `/login` (AUTH-079, boards
- * 1 b and 1 c; #1180 board a): the #763 scene, the logo, the title, the value line and the three
- * steps previewed in one line (Create a group, Invite people, Add expenses) on top; the actions,
- * the trust line and the new-account line in the bottom bar. In an in-app browser (AUTH-078,
- * board 1 c) only the logo, the title, the value line, the notice and the way out remain: no
- * scene, steps, Google, trust or new-account line. Nothing takes the focus on open.
+ * 1 b and 1 c; #1180 board a): the #763 scene, the title, the value line and the three steps
+ * previewed in one line (Create a group, Invite people, Add expenses) on top; the actions, the
+ * trust line and the new-account line in the bottom bar. No logo of its own (#1289): `/login`
+ * shows it once, in the page Header, and the sign-in sheet has its Sheet title. In an in-app
+ * browser (AUTH-078, board 1 c) only the title, the value line, the notice and the way out remain:
+ * no scene, steps, Google, trust or new-account line. Nothing takes the focus on open.
  */
 const SignInPanel = ({
     authOptions,
@@ -57,7 +57,6 @@ const SignInPanel = ({
         <Flex direction="column" align="center" gap="5" className={styles.root}>
             <Flex direction="column" align="center" gap="2" width="100%" className={styles.intro}>
                 {inAppBrowser ? null : <SignInScene className={styles.scene} />}
-                <ModeLogotype isSoloMode={false} isModeBadgeVisible={false} />
                 {heading === 'none' ? null : (
                     <Heading as={heading} size="6" align="center">
                         {t('title')}

@@ -44,6 +44,15 @@
     align-self: center;
 }
 
+/* #1289: the close button (a 36 circle in its 44 hit area) pulled into the padding, so the banner
+   keeps its height. */
+.dismissSlot {
+    display: flex;
+    flex: none;
+    align-self: center;
+    margin: calc(-1 * var(--cp-space-2)) calc(-1 * var(--cp-space-2)) calc(-1 * var(--cp-space-2)) 0;
+}
+
 .info {
     border-color: var(--cp-status-info-border);
     background-color: var(--cp-status-info-surface);

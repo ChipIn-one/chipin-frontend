@@ -38,11 +38,18 @@ Source: [`basics/banner/Banner.tsx`](../../../apps/app/src/basics/banner/Banner.
 | `action`   | `ReactNode`                                    | —                               | One `BannerAction`, on the right                     |
 | `long`     | `boolean`                                      | `false`                         | 3+ lines: the icon stays on the first line           |
 | `role`     | `'status' \| 'alert' \| 'none'`                | `alert` for danger, else status | `none`: a static notice without a live region        |
+| `dismiss`  | `{ label: string; onDismiss: () => void }`     | —                               | A close button at the end (#1289); see below         |
 
 `BannerAction` is the DS [`Button`](button.md) (#1035) `variant="tertiary"` `size="sm"`: it takes the
 `Button` props except `size`, `variant` and `fullWidth` (`leadingIcon`, `loading`, `disabled`,
 `asChild` for a link). 36 px high with the Button's 44 px hit area; the label is
 `--cp-text-primary`, underlined, not the accent.
+
+`dismiss` adds an sm ghost [`IconButton`](button.md) with an `XIcon` after the action: a 36 circle
+in a 44 hit area, pulled into the banner padding, named by `label` (`common:buttons.close`). The
+caller remembers the dismissal and stops rendering the banner (the joined banner on the group page
+keeps it per group on this device, #1289). Only for a notice that may go away: never on a
+`danger` or offline banner.
 
 ## Layout and states
 
