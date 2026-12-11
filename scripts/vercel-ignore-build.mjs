@@ -16,9 +16,8 @@ import { pathToFileURL } from 'node:url';
 //   project's runtime dependency tree changed in the lockfile.
 // - Anything undecidable (no base, a commit missing from the shallow clone, a git error, an unreadable
 //   lockfile) builds.
-// scripts/e2e-sw-resolve-preview.mjs uses `decideChanges` to decide whether a pull request builds an
-// app Preview at all and `isProjectInput('app', …)` to find an equivalent Preview when the pull
-// request head was skipped.
+// scripts/e2e-sw-resolve-preview.mjs reads the Workers preview with scripts/deploy-scope.mjs since
+// chipin-frontend#1215 PR 3; this rule is only Vercel's until the Vercel projects go (PR 6).
 
 export const PROJECTS = Object.freeze(['app', 'site']);
 
@@ -36,10 +35,8 @@ const SHARED_ROOT_INPUTS = Object.freeze([
  * Inputs outside the project directory, or test files that still build the app. `vite.config.ts`
  * imports `scripts/version-resolver.mjs`; the site's `integrations/rootFavicons.ts` copies two files
  * of the app's `public/` (scripts/vercel-ignore-build.test.mjs scans both projects for such reads).
- * The e2e-sw.yml `pull_request.paths` filter tests the app Preview of the pull request, so the files
- * it names build the app; test files under its globbed directories and Dependabot manifest-only
- * changes may not, and the resolver's pull request check (scripts/e2e-sw-resolve-preview.mjs) ends
- * the run then.
+ * The e2e files below are the ones e2e-sw.yml tested on the Vercel Preview before it moved to the
+ * Workers preview (chipin-frontend#1215 PR 3); they stay until the Vercel projects go (PR 6).
  */
 const PROJECT_EXTRA_INPUTS = Object.freeze({
     app: Object.freeze([
@@ -407,8 +404,8 @@ const splitNul = stdout => stdout.split('\0').filter(Boolean);
 
 /**
  * Decides whether the changes from `base` to `head` build `project`, on the branch `ref`: the force
- * marker in their commit messages, the changed inputs, and the Dependabot lockfile rule. Shared by
- * `decide` and the pull request check of scripts/e2e-sw-resolve-preview.mjs.
+ * marker in their commit messages, the changed inputs, and the Dependabot lockfile rule. Used by
+ * `decide`.
  * @param {object} options
  * @param {string} options.project
  * @param {string} options.ref the branch

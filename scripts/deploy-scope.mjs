@@ -51,8 +51,6 @@ const PROJECT_EXTRA_INPUTS = Object.freeze({
         'scripts/e2e-sw-resolve-preview.mjs',
         'scripts/deployment-environments.mjs',
         '.github/workflows/e2e-sw.yml',
-        // Named by the e2e-sw.yml paths filter until the preview lookup moves to Workers (PR 3).
-        'scripts/vercel-ignore-build.mjs',
     ]),
     site: Object.freeze([
         'apps/app/public/favicon.ico',

@@ -6,6 +6,9 @@ import { pathToFileURL } from 'node:url';
 
 import { appEnvironmentNames, isAppEnvironment } from '../deployment-environments.mjs';
 import {
+    PIN_ORIGIN,
+    PREVIEW_ENVIRONMENT,
+    PREVIEW_VERSION_ORIGIN,
     RELEASE_OWNER,
     REPOSITORY,
     SLACK_USER_ID,
@@ -13,6 +16,7 @@ import {
     TESTER_GUIDE_URL,
     assertConfiguration,
     assertFullSha,
+    assertVersionId,
     buildChecklist,
     buildIssueBody,
     currentQaLogins,
@@ -35,6 +39,7 @@ import {
     slackLink,
     summarizeMatrix,
     validateDeployment,
+    validatePreviewDeployment,
     verifyCi,
 } from './core.mjs';
 import {
@@ -252,11 +257,15 @@ export function slackMasks(slack) {
     return [...new Set(ids)].map(id => `::add-mask::${id}\n`).join('');
 }
 
-// Entry-script tail: masks first, then the redacted log line, then the step outputs for the Slack step.
+// Entry-script tail: masks first, then the redacted log line, then the step outputs for the Slack step and, for a
+// ready QA Issue, its number (`qa_issue`, recorded with the app-preview pin by prepare-release-qa.yml).
 export function emitResult(result, { write, output = null }) {
     write(slackMasks(result?.slack));
     write(`${loggedResult(result)}\n`);
-    if (output) output(slackOutputs(result?.slack));
+    if (!output) return;
+    output(slackOutputs(result?.slack));
+    if (Number.isSafeInteger(result?.issueNumber) && result.issueNumber > 0)
+        output(`qa_issue=${result.issueNumber}\n`);
 }
 
 // Step outputs for the Slack step: `slack_post`, and `slack_text` / `slack_failure` in heredoc form with a
@@ -272,17 +281,12 @@ export function slackOutputs(slack, delimiter = () => `ghadelimiter_${randomUUID
     return `${block('slack_text', slack.text)}${block('slack_failure', slack.failure)}slack_post=true\n`;
 }
 
-// Vercel's Protection Bypass for Automation header, sent only with the optional secret and only to
-// the validated Preview URL; the secret is never logged.
-const VERCEL_BYPASS_HEADER = 'x-vercel-protection-bypass';
-
-export function probePublicPreview(url, fetchImpl = fetch, bypassSecret = '') {
-    const secret = typeof bypassSecret === 'string' ? bypassSecret.trim() : '';
+// Workers version preview URLs are public (docs/architecture/workers-release-flow.md §5.2): no bypass secret.
+export function probePublicPreview(url, fetchImpl = fetch) {
     return fetchImpl(url, {
         method: 'GET',
         redirect: 'error',
         signal: AbortSignal.timeout(10000),
-        ...(secret ? { headers: { [VERCEL_BYPASS_HEADER]: secret } } : {}),
     })
         .then(response => {
             if (!response.ok || !/text\/html/i.test(response.headers.get('content-type') ?? '')) {
@@ -554,30 +558,37 @@ export function listAppDeployments(api, kind, sha = null) {
     ).then(lists => lists.flat().sort((left, right) => right.id - left.id));
 }
 
+// Build sources of a Workers preview payload ranked first: a `master` or maintainer-dispatched build always ran on a
+// GitHub-hosted runner (scripts/workers-preview-pin.mjs ranks them the same way).
+const PREFERRED_SOURCES = new Set(['master', 'dispatch']);
+
+// The newest valid `Workers Preview – chipin-app` Deployment of `sha` (scripts/deployment-environments.mjs), a
+// `master` or dispatched build first. A hint: `validatePreviewDeployment` checks it, the pin job verifies the version
+// on Cloudflare.
 function newestTrustedPreview(api, sha) {
-    return listAppDeployments(api, 'Preview', sha).then(deployments => {
-        const trusted = deployments
-            .filter(
-                item =>
-                    item.sha === sha &&
-                    isAppEnvironment('Preview', item.environment) &&
-                    item.creator?.login === 'vercel[bot]',
-            )
-            .sort((a, b) => b.id - a.id);
-        const next = index => {
-            if (index >= trusted.length) return Promise.resolve(null);
-            return api
-                .list(`${REPO_PATH}/deployments/${trusted[index].id}/statuses`)
-                .then(statuses => {
-                    try {
-                        return validateDeployment(trusted[index], statuses[0], 'Preview', sha);
-                    } catch {
-                        return next(index + 1);
-                    }
-                });
-        };
-        return next(0);
-    });
+    return api
+        .list(
+            `${REPO_PATH}/deployments?environment=${encodeURIComponent(PREVIEW_ENVIRONMENT)}&sha=${sha}`,
+        )
+        .then(deployments => {
+            const rank = item => (PREFERRED_SOURCES.has(item.payload?.source) ? 0 : 1);
+            const trusted = deployments
+                .filter(item => item.sha === sha && item.environment === PREVIEW_ENVIRONMENT)
+                .sort((a, b) => rank(a) - rank(b) || b.id - a.id);
+            const next = index => {
+                if (index >= trusted.length) return Promise.resolve(null);
+                return api
+                    .list(`${REPO_PATH}/deployments/${trusted[index].id}/statuses`)
+                    .then(statuses => {
+                        try {
+                            return validatePreviewDeployment(trusted[index], statuses, sha);
+                        } catch {
+                            return next(index + 1);
+                        }
+                    });
+            };
+            return next(0);
+        });
 }
 
 function readDeploymentSha(api, deploymentId) {
@@ -593,8 +604,8 @@ function parseDeploymentId(value) {
     return id;
 }
 
-// Zero-input dispatch: walk master from its head and take the newest SHA that has a successful trusted
-// vercel[bot] Preview with an immutable URL and a green frontend-ci push run. Explicit inputs override.
+// Zero-input dispatch: walk master from its head and take the newest SHA that has a successful Workers Preview with
+// an immutable version URL and a green frontend-ci push run. Explicit inputs override.
 // Every trust check still runs on the result in prepareReleaseQa.
 export function resolveCandidate({ api, sha = '', deploymentId = '' }) {
     if (sha && deploymentId) {
@@ -624,7 +635,7 @@ export function resolveCandidate({ api, sha = '', deploymentId = '' }) {
                 newestTrustedPreview(api, selected).then(preview => {
                     if (!preview)
                         throw new Error(
-                            `No eligible successful vercel[bot] Preview with an immutable URL exists for ${selected}.`,
+                            `No eligible successful ${PREVIEW_ENVIRONMENT} Deployment with an immutable version URL exists for ${selected}.`,
                         );
                     return {
                         sha: selected,
@@ -646,7 +657,7 @@ export function resolveCandidate({ api, sha = '', deploymentId = '' }) {
             const next = index => {
                 if (index >= shas.length) {
                     throw new Error(
-                        `No eligible successful vercel[bot] Preview with green frontend-ci in the last ${shas.length} master commits.`,
+                        `No eligible successful ${PREVIEW_ENVIRONMENT} Deployment with green frontend-ci in the last ${shas.length} master commits.`,
                     );
                 }
                 const candidate = shas[index];
@@ -654,7 +665,7 @@ export function resolveCandidate({ api, sha = '', deploymentId = '' }) {
                     if (!preview) {
                         skipped.push({
                             sha: candidate,
-                            reason: 'No successful vercel[bot] Preview with an immutable URL.',
+                            reason: `No successful ${PREVIEW_ENVIRONMENT} Deployment with an immutable version URL.`,
                         });
                         return next(index + 1);
                     }
@@ -790,7 +801,7 @@ function readDeploymentEvidence(api, id, sha) {
         )
         .then(({ deployment, statuses }) => {
             if (statuses.length === 0) throw new Error('Preview deployment has no status.');
-            return validateDeployment(deployment, statuses[0], 'Preview', sha);
+            return validatePreviewDeployment(deployment, statuses, sha);
         });
 }
 
@@ -1034,14 +1045,12 @@ export function fallbackFromEnv(env) {
     };
 }
 
-const PREVIEW_ORIGIN = /^https:\/\/chipin-frontend-[a-z0-9]+-sylliks-projects\.vercel\.app$/;
-
 // The `resolve` job of prepare-release-qa.yml: the candidate and its immutable Preview, with every
-// check the e2e matrix relies on (trusted vercel[bot] deployment of the exact SHA, public Preview, the
-// SHA inside current master). `prepare` repeats the full trust checks on the same values.
+// check the e2e matrix and the pin rely on (our Workers Preview Deployment of the exact SHA with the version URL of
+// its version, public Preview, the SHA inside current master). `prepare` repeats the full trust checks on the same
+// values; the `pin` job verifies the version on Cloudflare before it pins it.
 export function resolveReleaseCandidate({ env, api, probe = null }) {
-    const probeUrl =
-        probe ?? (url => probePublicPreview(url, fetch, env.VERCEL_AUTOMATION_BYPASS_SECRET));
+    const probeUrl = probe ?? (url => probePublicPreview(url, fetch));
     return Promise.resolve()
         .then(() => assertOwnerDispatch(env))
         .then(() =>
@@ -1062,6 +1071,7 @@ export function resolveReleaseCandidate({ env, api, probe = null }) {
                     sha: candidate.sha,
                     deploymentId: preview.id,
                     url: preview.url,
+                    versionId: preview.versionId,
                     fallbackHead: candidate.fallback ? candidate.head : '',
                     fallbackMissing: candidate.fallback ? candidate.headMissing : '',
                 };
@@ -1075,8 +1085,13 @@ export function formatResolveOutputs(resolved) {
     const sha = assertFullSha(resolved.sha, 'Candidate SHA');
     if (!Number.isSafeInteger(resolved.deploymentId) || resolved.deploymentId <= 0)
         throw new Error('Resolved deployment ID must be a positive integer.');
-    if (!PREVIEW_ORIGIN.test(resolved.url ?? ''))
+    if (!PREVIEW_VERSION_ORIGIN.test(resolved.url ?? ''))
         throw new Error('Resolved Preview URL is not an immutable Preview origin.');
+    const versionId = assertVersionId(resolved.versionId, 'Resolved version id');
+    if (PREVIEW_VERSION_ORIGIN.exec(resolved.url)[1] !== versionId.slice(0, 8))
+        throw new Error(
+            'Resolved Preview URL is not the version preview URL of the resolved version.',
+        );
     const fallback = fallbackFromEnv({
         CANDIDATE_FALLBACK_HEAD: resolved.fallbackHead,
         CANDIDATE_FALLBACK_MISSING: resolved.fallbackMissing,
@@ -1085,6 +1100,7 @@ export function formatResolveOutputs(resolved) {
         `sha=${sha}`,
         `deployment_id=${resolved.deploymentId}`,
         `url=${resolved.url}`,
+        `version_id=${versionId}`,
         `fallback_head=${fallback.head ?? ''}`,
         `fallback_missing=${fallback.headMissing ?? ''}`,
         '',
@@ -1096,6 +1112,18 @@ export function formatResolveOutputs(resolved) {
 export function formatMatrixComment(matrix, plan = null) {
     const checks = renderMatrixChecks(plan, matrix);
     return `${renderMatrixBanner(matrix)}\n\n${renderMatrixTable(matrix)}\n${checks ? `\n${checks}\n` : ''}`;
+}
+
+// The `pin` job of prepare-release-qa.yml pinned the candidate on app-preview.chipin.one after the Cloudflare check
+// (its outputs reach `prepare` as PINNED_SHA and PINNED_VERSION_ID); the QA Issue names that pin.
+export function assertPinned(env, preview) {
+    const sha = assertFullSha(env.PINNED_SHA, 'PINNED_SHA');
+    const versionId = assertVersionId(env.PINNED_VERSION_ID, 'PINNED_VERSION_ID');
+    if (sha !== preview.sha || versionId !== preview.versionId)
+        throw new Error(
+            `${PIN_ORIGIN} is pinned to ${sha} (version ${versionId}), not the candidate ${preview.sha} (version ${preview.versionId}).`,
+        );
+    return true;
 }
 
 export function prepareReleaseQa({
@@ -1110,8 +1138,7 @@ export function prepareReleaseQa({
     // stderr, so stdout (the logged result) and GITHUB_OUTPUT stay unchanged.
     notice = message => console.error(message),
 }) {
-    const probeUrl =
-        probe ?? (url => probePublicPreview(url, fetch, env.VERCEL_AUTOMATION_BYPASS_SECRET));
+    const probeUrl = probe ?? (url => probePublicPreview(url, fetch));
     const qaLogin = isOwnerLogin(env.QA_LOGIN) ? RELEASE_OWNER : env.QA_LOGIN || RELEASE_OWNER;
     const priority = env.QA_PRIORITY || 'P2';
     if (!['P0', 'P1', 'P2', 'P3'].includes(priority))
@@ -1145,6 +1172,7 @@ export function prepareReleaseQa({
             ]);
         })
         .then(([selected, , production, candidateToMaster]) => {
+            assertPinned(env, selected);
             preview = selected;
             baseline = production;
             candidate = { ...candidate, url: preview.url };
@@ -1201,6 +1229,7 @@ export function prepareReleaseQa({
                         baselineSha: baseline.sha,
                         deploymentId,
                         url: preview.url,
+                        versionId: preview.versionId,
                         plan,
                         matrix,
                     });
@@ -1240,6 +1269,7 @@ export function prepareReleaseQa({
                                 ).then(() => ({
                                     outcome: 'QA_ISSUE_READY',
                                     issue: assigned.html_url,
+                                    issueNumber: assigned.number,
                                     sha,
                                     candidate,
                                     baseline,
@@ -1252,7 +1282,8 @@ export function prepareReleaseQa({
                                         slackId,
                                         issue: assigned,
                                         sha,
-                                        url: preview.url,
+                                        // Manual QA (Google sign-in included) runs on the pinned host.
+                                        url: PIN_ORIGIN,
                                         fallbackNote: fallbackNote(candidate),
                                         matrix,
                                     }),

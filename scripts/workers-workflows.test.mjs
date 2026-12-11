@@ -610,6 +610,14 @@ describe('workers-preview-pin.yml', () => {
         });
         expect(pin.concurrency).toEqual({ group: 'app-preview-pin', 'cancel-in-progress': false });
         expect(pin.jobs.pin.if).toBe("github.ref == 'refs/heads/master'");
+        // `actions: read`: the release QA lock reads whether the prepare-release-qa.yml run is still in progress.
+        expect(pin.jobs.pin.permissions).toEqual({
+            contents: 'read',
+            actions: 'read',
+            deployments: 'write',
+            issues: 'write',
+            'pull-requests': 'read',
+        });
     });
 
     test('verifies on Cloudflare and checks the QA lock before the traffic move', () => {

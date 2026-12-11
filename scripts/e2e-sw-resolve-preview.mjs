@@ -4,51 +4,53 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
-import { APP_VERCEL_PROJECT, isAppEnvironment } from './deployment-environments.mjs';
-import { decideChanges, isProjectInput, runGit as runGitSync } from './vercel-ignore-build.mjs';
+import { WORKERS_PREVIEW_ENVIRONMENTS } from './deployment-environments.mjs';
+import { decideChanges, isProjectInput, runGit as runGitSync } from './deploy-scope.mjs';
+import { WORKERS, WORKERS_DEV_SUBDOMAIN } from './workers-artifact.mjs';
 
 // The `resolve` job of e2e-sw.yml (docs/e2e-tests.md "Service worker suite"). It runs from the
 // workflow's own ref (`github.sha`; on a pull request that is its merge commit), never from a
-// dispatched commit, and is the only place that holds the GitHub token. It picks the commit to test and finds the Vercel Preview built from it, then
+// dispatched commit, and is the only place that holds the GitHub token. It picks the commit to test and finds the
+// Workers preview version built from it (docs/architecture/workers-release-flow.md §5.2), then
 // writes both as the step outputs `revision` and `url` (not `sha`: CodeQL reads a checkout `ref` from an output
 // named like `*sha*`, `*head*` or `*commit*` as a pull request head checkout):
 // - `pull_request`: the pull request head, read from the event payload (`GITHUB_EVENT_PATH`), not
-//   passed in through a workflow expression.
+//   passed in through a workflow expression. A Dependabot pull request is refused at once (`skip`):
+//   it gets no Workers preview except by maintainer dispatch (§5.1); a fork's never reaches this job.
 // - `workflow_dispatch`: a pull request number (its head must be in this repository) or a full SHA
 //   (it must be reachable from a branch of this repository, so a fork's commit is refused, and have
-//   an app Preview: every `master` commit has one; on any other branch Vercel builds a commit only
-//   when it changes an app input since the last successful app deployment of that branch, or since
-//   the merge base with master on the branch's first deployment, scripts/vercel-ignore-build.mjs).
-// Vercel's Git integration creates a GitHub Deployment for the commit (environment `Preview` or
-// `Preview – chipin-frontend`, scripts/deployment-environments.mjs; creator `vercel[bot]`) whose `success` status, also posted by `vercel[bot]`, carries the
-// immutable Preview URL. The step waits while the build runs or GitHub answers with a transient
-// error, and fails on a failed, errored or cancelled build, on any other GitHub error, or when the
-// wait runs out.
-// Vercel skips the app Preview of a commit that changes no app input (scripts/vercel-ignore-build.mjs,
-// chipin-frontend#1114). For a pull request the step therefore first decides with the same rule
-// whether the pull request as a whole (merge base to head) builds the app at all
-// (`pullBuildsApp`); when it does not (only test files under the filter's globs, or a Dependabot bump
-// of packages the app build does not load) it writes `skip=true` and the suite does not run. When it
-// does, the step also accepts the Preview of an earlier commit of the pull request whose diff to the
-// head has no app input (`previewCandidates`): the same app build, and the tests of that commit
-// equal the head's (the suite's files are app inputs). Any error in that check falls through to the
-// wait.
-// When Vercel refuses to build (a rate limit, chipin-frontend#1121) it creates no GitHub Deployment,
-// only the commit status `Vercel – chipin-frontend` (creator `vercel[bot]`) as `failure` or `error`.
-// A candidate without a deployment whose status says so is refused; when every candidate is refused
-// the wait stops at once: a pull request run writes `skip=true` with a warning quoting Vercel's
-// description, a manual run fails.
+//   an app preview: every `master` commit has one; a pull request commit has one when the pull
+//   request changes an app input since its merge base, scripts/deploy-scope.mjs).
+// .github/workflows/workers-preview-deploy.yml writes our GitHub Deployment `Workers Preview – chipin-app`
+// (scripts/deployment-environments.mjs; creator `github-actions[bot]`) for the commit, with a `success` status whose
+// `environment_url` is the immutable version preview URL `https://<version8>-chipin-app-preview.<sub>.workers.dev`
+// (payload `version_id`), or a `failure` status when the upload failed. The Deployment is only a hint: its URL must
+// match the exact version-host pattern and its version id. The step waits while no Deployment exists or GitHub
+// answers with a transient error, and fails on any other GitHub error or when the wait runs out.
+// The Workers build skips the app of a pull request that changes no app input (scripts/deploy-scope.mjs). For a
+// pull request the step therefore first decides with the same rule whether the pull request as a whole (merge base
+// to head) builds the app at all (`pullBuildsApp`); when it does not (only test files, or a Dependabot bump of
+// packages the app build does not load) it writes `skip=true` and the suite does not run. When it does, the step
+// also accepts the preview of an earlier commit of the pull request whose diff to the head has no app input
+// (`previewCandidates`): the same app build, and the tests of that commit equal the head's (the suite's files are
+// app inputs). Any error in that check falls through to the wait.
+// A failed upload (our Deployment's newest status `failure` or `error`) refuses the candidate; when every
+// candidate is refused the wait stops at once: a pull request run writes `skip=true` with a warning quoting the
+// status description, a manual run fails.
 
 const API = 'https://api.github.com';
 const API_HEADERS = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-const VERCEL_BOT = 'vercel[bot]';
-/** The commit status of the app's Vercel project (U+2013 EN DASH, as in deployment-environments.mjs). */
-export const VERCEL_STATUS_CONTEXT = `Vercel – ${APP_VERCEL_PROJECT}`;
-const NO_DEPLOYMENT = 'no vercel[bot] Preview deployment yet';
+const ACTIONS_BOT = 'github-actions[bot]';
+const DEPENDABOT = 'dependabot[bot]';
+/** The app's Workers preview environment (U+2013 EN DASH, scripts/deployment-environments.mjs). */
+export const PREVIEW_ENVIRONMENT = WORKERS_PREVIEW_ENVIRONMENTS.app;
+/** The preview Worker whose versions the suite tests. */
+export const PREVIEW_WORKER = WORKERS.app.preview;
+const NO_DEPLOYMENT = `no ${PREVIEW_ENVIRONMENT} Deployment yet`;
 const REFUSED_STATES = new Set(['failure', 'error']);
 
-/** Vercel finishes a Preview in about 2 to 5 minutes; the wait stops well before the job limit. */
-export const DEFAULT_TIMEOUT_MS = 15 * 60_000;
+/** The build and the upload take about 5 to 10 minutes; the wait stops well before the job limit. */
+export const DEFAULT_TIMEOUT_MS = 20 * 60_000;
 export const DEFAULT_INTERVAL_MS = 20_000;
 /** One GitHub request; a slower answer counts as a transient error. */
 export const REQUEST_TIMEOUT_MS = 30_000;
@@ -56,17 +58,22 @@ export const REQUEST_TIMEOUT_MS = 30_000;
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const PULL_NUMBER = /^[1-9][0-9]{0,6}$/;
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-// The same hosts as `resolveE2eTarget` (apps/app/e2e/support/config.ts) allows for a Vercel Preview;
-// e2e-sw-resolve-preview.test.mjs checks that both agree.
-const VERCEL_PREVIEW_HOSTNAME =
-    /^chipin-frontend-[a-z0-9]+(?:-[a-z0-9]+)*-sylliks-projects\.vercel\.app$/;
-const WAITING_STATES = new Set(['pending', 'queued', 'in_progress']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// The Workers hosts `resolveE2eTarget` (apps/app/e2e/support/config.ts) allows: a version or alias host of
+// chipin-app-preview, one label; e2e-sw-resolve-preview.test.mjs checks that both agree.
+const PREVIEW_HOSTNAME = new RegExp(
+    `^[a-z0-9-]+-${PREVIEW_WORKER}\\.${WORKERS_DEV_SUBDOMAIN}\\.workers\\.dev$`,
+);
+/** The immutable version preview URL our Deployment carries: `https://<version8>-chipin-app-preview.<sub>.workers.dev`. */
+const VERSION_URL = new RegExp(
+    `^https://([0-9a-f]{8})-${PREVIEW_WORKER}\\.${WORKERS_DEV_SUBDOMAIN}\\.workers\\.dev/?$`,
+);
 
 /** A GitHub answer worth retrying at the next interval: a network error, a timeout, 429 or 5xx. */
 export class TransientGitHubError extends Error {}
 
-/** Vercel refused to build every candidate (no deployment, its commit status `failure` or `error`). */
-export class VercelRefusedError extends Error {}
+/** The upload of every candidate failed (our Deployment's newest status `failure` or `error`). */
+export class PreviewRefusedError extends Error {}
 
 /** Text safe inside a workflow command annotation: one line, no `%` escape, no `::`. */
 export const annotationText = value =>
@@ -110,7 +117,7 @@ export const assertFullSha = (value, name = 'The commit SHA') => {
     return value;
 };
 
-/** The Preview origin, or an error when the URL is not a Vercel Preview of this project. */
+/** The preview origin, or an error when the URL is not a Workers version or alias host of chipin-app-preview. */
 export const assertPreviewOrigin = value => {
     let url;
     try {
@@ -126,20 +133,34 @@ export const assertPreviewOrigin = value => {
         url.pathname !== '/' ||
         url.search ||
         url.hash ||
-        !VERCEL_PREVIEW_HOSTNAME.test(url.hostname)
+        !PREVIEW_HOSTNAME.test(url.hostname)
     ) {
         throw new Error(
-            'The Preview URL is not allowlisted (https://chipin-frontend-*-sylliks-projects.vercel.app/).',
+            `The Preview URL is not allowlisted (https://<label>-${PREVIEW_WORKER}.${WORKERS_DEV_SUBDOMAIN}.workers.dev/).`,
         );
     }
     return url.origin;
 };
 
 /**
+ * The origin of a successful status of our Deployment when it is the version preview URL of the payload's version,
+ * else undefined.
+ */
+const versionOrigin = (deployment, status) => {
+    const match = VERSION_URL.exec(String(status?.environment_url ?? ''));
+    const versionId = deployment?.payload?.version_id;
+    if (!match || typeof versionId !== 'string' || match[1] !== versionId.slice(0, 8)) {
+        return undefined;
+    }
+    return assertPreviewOrigin(status.environment_url);
+};
+
+/**
  * Decides from the commit's deployments, each with its statuses (newest first, as GitHub lists
- * them): `ready` with the newest successful trusted Preview, `waiting` while none succeeded and one
- * is still building (or none exists yet), else `failed`. Only deployments and statuses created by
- * `vercel[bot]` count.
+ * them): `ready` with the newest successful preview of an exact version URL, `waiting` while none
+ * exists yet, `refused` when every upload failed. Only our `Workers Preview – chipin-app`
+ * Deployments of chipin-app-preview with a version id, and statuses, created by
+ * `github-actions[bot]` count (a hint: the URL is checked against the version host).
  * @param {Array<{ deployment: object, statuses: Array<object> }>} entries
  * @param {string} sha
  */
@@ -147,14 +168,15 @@ export const pickPreview = (entries, sha) => {
     const trusted = entries
         .filter(
             ({ deployment }) =>
-                isAppEnvironment('Preview', deployment?.environment) &&
-                deployment?.creator?.login === VERCEL_BOT &&
+                deployment?.environment === PREVIEW_ENVIRONMENT &&
+                deployment?.creator?.login === ACTIONS_BOT &&
                 deployment?.sha === sha &&
+                deployment?.payload?.worker === PREVIEW_WORKER &&
                 Number.isInteger(deployment?.id),
         )
         .map(({ deployment, statuses }) => ({
             deployment,
-            statuses: statuses.filter(status => status?.creator?.login === VERCEL_BOT),
+            statuses: statuses.filter(status => status?.creator?.login === ACTIONS_BOT),
         }))
         .sort((left, right) => right.deployment.id - left.deployment.id);
 
@@ -162,23 +184,33 @@ export const pickPreview = (entries, sha) => {
         return { status: 'waiting', reason: NO_DEPLOYMENT, noDeployment: true };
     }
 
-    for (const { statuses } of trusted) {
+    for (const { deployment, statuses } of trusted) {
         const latest = statuses[0]?.state;
-        // `inactive` after a success: a newer deployment replaced it, its immutable URL still serves.
+        // `inactive` after a success: a newer Deployment replaced it, its immutable URL still serves.
         const success =
-            latest === 'success' || latest === 'inactive'
+            (latest === 'success' || latest === 'inactive') &&
+            UUID.test(String(deployment?.payload?.version_id))
                 ? statuses.find(status => status.state === 'success')
                 : undefined;
-        if (success) {
-            return { status: 'ready', url: assertPreviewOrigin(success.environment_url) };
+        const url = success && versionOrigin(deployment, success);
+        if (url) {
+            return { status: 'ready', url };
         }
     }
 
-    const states = trusted.map(({ statuses }) => statuses[0]?.state ?? 'none');
-    if (states.some(state => state === 'none' || WAITING_STATES.has(state))) {
-        return { status: 'waiting', reason: `Preview build ${states.join(', ')}` };
+    const latest = trusted.map(({ statuses }) => statuses[0]);
+    const states = latest.map(status => status?.state ?? 'none');
+    if (states.every(state => REFUSED_STATES.has(state))) {
+        const description = String(latest[0]?.description ?? 'no description').replace(
+            /[\r\n]+/g,
+            ' ',
+        );
+        return {
+            status: 'refused',
+            reason: `${PREVIEW_ENVIRONMENT} ${states.join(', ')}: ${description}`,
+        };
     }
-    return { status: 'failed', reason: `Preview build ${states.join(', ')}` };
+    return { status: 'waiting', reason: `${PREVIEW_ENVIRONMENT} ${states.join(', ')}` };
 };
 
 export const createGitHubClient = ({ repository, token, fetchImpl = fetch }) => {
@@ -247,26 +279,17 @@ export const createGitHubClient = ({ repository, token, fetchImpl = fetch }) => 
                 };
             }),
         readDeployments: sha =>
-            // No `environment` filter: GitHub matches it exactly and the app's Preview has two names
-            // (scripts/deployment-environments.mjs); pickPreview keeps only the app's. One page of 100
-            // covers a commit: its app and site Previews plus at most a few Production deployments.
-            list(`/deployments?sha=${assertFullSha(sha)}&per_page=100`).then(deployments =>
+            // One environment name (GitHub matches it exactly); one page of 100 covers a commit's
+            // uploads (one per build of the commit).
+            list(
+                `/deployments?sha=${assertFullSha(sha)}&environment=${encodeURIComponent(PREVIEW_ENVIRONMENT)}&per_page=100`,
+            ).then(deployments =>
                 Promise.all(
                     deployments.map(deployment =>
                         list(`/deployments/${Number(deployment?.id)}/statuses?per_page=100`).then(
                             statuses => ({ deployment, statuses }),
                         ),
                     ),
-                ),
-            ),
-        // The newest `Vercel – chipin-frontend` status by `vercel[bot]` (GitHub lists them newest
-        // first), or undefined. Vercel posts it even when it creates no deployment (chipin-frontend#1121).
-        readVercelStatus: sha =>
-            list(`/commits/${assertFullSha(sha)}/statuses?per_page=100`).then(statuses =>
-                statuses.find(
-                    status =>
-                        status?.context === VERCEL_STATUS_CONTEXT &&
-                        status?.creator?.login === VERCEL_BOT,
                 ),
             ),
     };
@@ -324,7 +347,7 @@ export const MAX_PREVIEW_CANDIDATES = 6;
 /**
  * The commits whose app Preview serves the same app build as `head`: `head`, then the earlier
  * commits of the pull request, newest first, while their diff to `head` (GitHub compare) has no app
- * input (`isProjectInput('app', …)` of scripts/vercel-ignore-build.mjs, the rule Vercel skips by).
+ * input (`isProjectInput('app', …)` of scripts/deploy-scope.mjs, the rule the Workers build skips by).
  * @param {object} options
  * @param {string} options.head
  * @param {Array<{ sha: string }>} options.commits the pull request's commits, oldest first
@@ -362,14 +385,12 @@ export const previewCandidates = async ({
 };
 
 /**
- * Polls until a candidate's Preview is ready (the first candidate in order wins), every candidate
- * failed or was refused, or `timeoutMs` has passed. Returns the commit and its Preview.
- * `readVercelStatus` is read only for a candidate without a trusted Preview deployment.
+ * Polls until a candidate's preview is ready (the first candidate in order wins), every candidate
+ * was refused (its upload failed), or `timeoutMs` has passed. Returns the commit and its preview.
  */
 export const waitForCandidatePreview = async ({
     candidates,
     readDeployments,
-    readVercelStatus,
     timeoutMs = DEFAULT_TIMEOUT_MS,
     intervalMs = DEFAULT_INTERVAL_MS,
     now = Date.now,
@@ -391,28 +412,9 @@ export const waitForCandidatePreview = async ({
         const results = [];
         try {
             for (const sha of candidates) {
-                let result = pickPreview(await readDeployments(sha), sha);
+                const result = pickPreview(await readDeployments(sha), sha);
                 if (result.status === 'ready') {
                     return { sha, url: result.url };
-                }
-                if (result.noDeployment && readVercelStatus) {
-                    const status = await readVercelStatus(sha).catch(error => {
-                        // The status is only an extra signal: a non-transient error reading it
-                        // keeps today's wait instead of failing the normal path.
-                        if (error instanceof TransientGitHubError) {
-                            throw error;
-                        }
-                        log(
-                            `Could not read the ${VERCEL_STATUS_CONTEXT} status of ${sha}: ${error instanceof Error ? error.message : 'error'}`,
-                        );
-                        return undefined;
-                    });
-                    if (REFUSED_STATES.has(status?.state)) {
-                        result = {
-                            status: 'refused',
-                            reason: `${VERCEL_STATUS_CONTEXT} ${status.state}: ${String(status.description ?? 'no description').replace(/[\r\n]+/g, ' ')}`,
-                        };
-                    }
                 }
                 results.push(result);
             }
@@ -424,21 +426,16 @@ export const waitForCandidatePreview = async ({
         }
         const reason = results.map(result => result.reason).join('; ');
         if (results.every(result => result.status === 'refused')) {
-            throw new VercelRefusedError(
-                `Vercel refused to build the Preview of ${label}: ${reason}.`,
+            throw new PreviewRefusedError(
+                `The Workers preview upload of ${label} failed: ${reason}.`,
             );
-        }
-        // A mix of refused and failed candidates is a failure, not a refusal: a real failed build
-        // must fail the check, never turn into a skip.
-        if (results.every(result => result.status === 'failed' || result.status === 'refused')) {
-            throw new Error(`The Vercel Preview of ${label} did not build: ${reason}.`);
         }
         if (now() + intervalMs > deadline) {
             throw new Error(
-                `No successful Vercel Preview of ${label} after ${Math.round(timeoutMs / 60_000)} min (${reason}).`,
+                `No successful Workers preview of ${label} after ${Math.round(timeoutMs / 60_000)} min (${reason}).`,
             );
         }
-        log(`Waiting for the Vercel Preview of ${label}: ${reason}`);
+        log(`Waiting for the Workers preview of ${label}: ${reason}`);
         await sleep(intervalMs);
     }
 };
@@ -531,26 +528,28 @@ export const readPullBase = async ({ env, readEvent = readEventFile, readPull })
 };
 
 /**
- * Whether the pull request as a whole builds an app Preview, by the rule Vercel runs
- * (`decideChanges` of scripts/vercel-ignore-build.mjs) from the merge base of `baseSha` and `head`
- * to `head` on the branch `headRef`. The checkout has every branch's history (`fetch-depth: 0`);
- * the Dependabot rule reads the lockfile blobs, which the partial clone fetches on demand from the
- * public repository. Throws when git fails (the caller then waits for the Preview as before).
+ * Whether the pull request as a whole builds an app preview, by the rule the Workers build runs
+ * (`decideChanges` of scripts/deploy-scope.mjs) from the merge base of `baseSha` and `head` to
+ * `head` on the branch `headRef`, the head commit's `[preview build]` marker included. The checkout
+ * has every branch's history (`fetch-depth: 0`); the Dependabot rule reads the lockfile blobs, which
+ * the partial clone fetches on demand. An undecidable case builds (the caller then waits for the
+ * preview).
  */
-export const pullBuildsApp = ({ baseSha, head, headRef, git = runGitSync }) => {
-    const mergeBase = assertFullSha(
-        String(git(['merge-base', assertFullSha(baseSha), assertFullSha(head)])).trim(),
-        'The merge base',
-    );
-    return decideChanges({
+export const pullBuildsApp = ({ baseSha, head, headRef, git = runGitSync }) =>
+    decideChanges({
         project: 'app',
         ref: headRef,
-        base: mergeBase,
-        head,
-        label: `the merge base ${mergeBase.slice(0, 7)}`,
+        base: assertFullSha(baseSha, 'The pull request base'),
+        head: assertFullSha(head),
         git,
     });
-};
+
+/**
+ * A Dependabot pull request gets no Workers preview except by maintainer dispatch (§5.1), so a
+ * `pull_request` run refuses it at once instead of waiting: its author or its head branch.
+ */
+export const isDependabotPull = pull =>
+    pull?.user?.login === DEPENDABOT || String(pull?.head?.ref ?? '').startsWith('dependabot/');
 
 /** The pull request head SHA from the event payload of a `pull_request` run, else undefined. */
 export const readPrHeadSha = async (env, readEvent = readEventFile) => {
@@ -603,6 +602,17 @@ export const main = async ({
     });
     log(`Commit: ${sha}`);
 
+    if (env.EVENT_NAME === 'pull_request') {
+        const pull = (await readEvent(env.GITHUB_EVENT_PATH))?.pull_request;
+        if (isDependabotPull(pull)) {
+            log(
+                '::notice title=No app preview::A Dependabot pull request gets a Workers preview only by maintainer dispatch (workers-preview.yml with pr and sha); dispatch e2e-sw with the head SHA after that.',
+            );
+            await appendFile(env.GITHUB_OUTPUT, `skip=true\nrevision=${sha}\nurl=\n`);
+            return { sha, url: undefined, skipped: true };
+        }
+    }
+
     // A manual override, only on workflow_dispatch: allowlisted, but not tied to the commit.
     const override = env.EVENT_NAME === 'workflow_dispatch' ? env.PREVIEW_URL?.trim() : '';
     let revision = sha;
@@ -624,7 +634,7 @@ export const main = async ({
         }
         if (decision && !decision.build) {
             log(
-                `::notice title=No app Preview::No app input changed in this pull request (${decision.reason}); Vercel builds no app Preview, so e2e-sw has nothing to test.`,
+                `::notice title=No app Preview::No app input changed in this pull request (${decision.reason}); the Workers build makes no app preview, so e2e-sw has nothing to test.`,
             );
             await appendFile(env.GITHUB_OUTPUT, `skip=true\nrevision=${sha}\nurl=\n`);
             return { sha, url: undefined, skipped: true };
@@ -640,13 +650,12 @@ export const main = async ({
             ({ sha: revision, url } = await waitForCandidatePreview({
                 candidates,
                 readDeployments: github.readDeployments,
-                readVercelStatus: github.readVercelStatus,
                 sleep,
                 log,
             }));
         } catch (error) {
-            // A refusal (a rate limit) is not the pull request's fault; a manual run still fails.
-            if (!(error instanceof VercelRefusedError) || env.EVENT_NAME !== 'pull_request') {
+            // A failed upload is not the pull request's fault; a manual run still fails.
+            if (!(error instanceof PreviewRefusedError) || env.EVENT_NAME !== 'pull_request') {
                 throw error;
             }
             log(
@@ -657,7 +666,7 @@ export const main = async ({
         }
         if (revision !== sha) {
             log(
-                `::notice title=Earlier Preview::${sha} changes no app input after ${revision}, so its app Preview was skipped; testing ${revision} against ${url}.`,
+                `::notice title=Earlier Preview::${sha} changes no app input after ${revision}; testing ${revision} against ${url}.`,
             );
         }
     }

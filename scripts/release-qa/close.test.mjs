@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { resultOutcome } from './core.mjs';
+import { pinLine, resultOutcome } from './core.mjs';
 import {
+    checkPinnedSha,
     closedMarker,
     closeQaIssue,
     findOpenQaIssue,
@@ -35,7 +36,31 @@ const qaIssue = (number, { sha = SHA, title = `Release QA ${sha}`, body, ...rest
     ...rest,
 });
 
-const fakeApi = ({ issues = [], comments = [] } = {}) => {
+const VERSION_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const OTHER_VERSION_ID = '9f8e7d6c-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const PIN_PATH = `${REPO_PATH}/deployments?environment=${encodeURIComponent('Preview pin \u2013 app-preview.chipin.one')}&per_page=30`;
+const pinnedIssue = (number, sha = SHA) =>
+    qaIssue(number, {
+        body: `${marker(sha)}\n- Immutable Preview URL: x\n${pinLine(sha, VERSION_ID)}\n`,
+    });
+
+// A `Preview pin` Deployment as workers-preview-pin.mjs records it, created by the workflow token.
+const pinRecord = (sha, { payload = {}, ...overrides } = {}) => ({
+    id: 900,
+    sha,
+    environment: 'Preview pin \u2013 app-preview.chipin.one',
+    creator: { login: 'github-actions[bot]' },
+    payload: {
+        worker: 'chipin-app-preview',
+        version_id: VERSION_ID,
+        source: 'release-qa',
+        ...payload,
+    },
+    ...overrides,
+});
+
+// `pins`: the newest `Preview pin` Deployments (newest first) and the newest status of each.
+const fakeApi = ({ issues = [], comments = [], pins = [], pinStatus = 'success' } = {}) => {
     const calls = [];
     return {
         calls,
@@ -47,6 +72,9 @@ const fakeApi = ({ issues = [], comments = [] } = {}) => {
         },
         request(path, { method = 'GET', body } = {}) {
             calls.push({ method, path, body });
+            if (method === 'GET' && path === PIN_PATH) return Promise.resolve(pins);
+            if (method === 'GET' && /\/deployments\/\d+\/statuses\?per_page=1$/.test(path))
+                return Promise.resolve(pinStatus ? [{ state: pinStatus }] : []);
             return Promise.resolve({});
         },
     };
@@ -207,6 +235,94 @@ test('duplicates fail before any write', () => {
     return expect(closeQaIssue({ api, inputs: readCloseInputs(ENV) }))
         .rejects.toThrow(/Duplicate/)
         .then(() => expect(writes(api)).toEqual([]));
+});
+
+test('a pinned round closes while app-preview.chipin.one still serves the QA SHA', () => {
+    const api = fakeApi({ issues: [pinnedIssue(50)], pins: [pinRecord(SHA)] });
+    const log = [];
+    return closeQaIssue({ api, inputs: readCloseInputs(ENV), log: line => log.push(line) }).then(
+        result => {
+            expect(result).toEqual({ action: 'DONE', issue: 50, commented: true, closed: true });
+            expect(api.calls.map(call => call.path).slice(1, 3)).toEqual([
+                PIN_PATH,
+                `${REPO_PATH}/deployments/900/statuses?per_page=1`,
+            ]);
+            expect(log[0]).toBe(`app-preview.chipin.one is still pinned to ${SHA}.`);
+        },
+    );
+});
+
+test.each([
+    [
+        'another SHA pinned',
+        { pins: [pinRecord(OTHER)] },
+        /pinned to c{40} version 1a2b3c4d-\S+ \(status success\), not the QA SHA a{40} version 1a2b3c4d-/,
+    ],
+    [
+        'the same SHA pinned with another version',
+        { pins: [pinRecord(SHA, { payload: { version_id: OTHER_VERSION_ID } })] },
+        /pinned to a{40} version 9f8e7d6c-\S+ \(status success\), not the QA SHA a{40} version 1a2b3c4d-/,
+    ],
+    [
+        'a newer look-alike record of the QA SHA over a valid pin of another SHA',
+        {
+            pins: [
+                pinRecord(SHA, { id: 901, creator: { login: 'someone' } }),
+                pinRecord(SHA, { id: 902, payload: { worker: 'chipin-app' } }),
+                pinRecord(SHA, { id: 903, payload: { version_id: 'v1' } }),
+                pinRecord(SHA, { id: 904, environment: 'Preview' }),
+                pinRecord(OTHER),
+            ],
+        },
+        /pinned to c{40} version/,
+    ],
+    [
+        'only look-alike records',
+        { pins: [pinRecord(SHA, { creator: { login: 'someone' } })] },
+        /No Preview pin – app-preview.chipin.one Deployment/,
+    ],
+    [
+        'the pin not successful',
+        { pins: [pinRecord(SHA)], pinStatus: 'inactive' },
+        /status inactive/,
+    ],
+    ['no pin status', { pins: [pinRecord(SHA)], pinStatus: null }, /status undefined/],
+    ['no pin at all', { pins: [] }, /No Preview pin – app-preview.chipin.one Deployment/],
+])(
+    'a pinned round with %s fails and leaves the Issue open, before any write',
+    (_, pin, message) => {
+        const api = fakeApi({ issues: [pinnedIssue(50)], ...pin });
+        return expect(closeQaIssue({ api, inputs: readCloseInputs(ENV) }))
+            .rejects.toThrow(message)
+            .then(() => {
+                expect(writes(api)).toEqual([]);
+                return expect(
+                    checkPinnedSha({ api, issue: pinnedIssue(50), sha: SHA }),
+                ).rejects.toThrow(/QA Issue #50 stays open/);
+            });
+    },
+);
+
+test('an Issue naming another pinned SHA or two pins fails; an Issue without a pin skips the check', () => {
+    const api = fakeApi({ pins: [pinRecord(SHA)] });
+    return expect(checkPinnedSha({ api, issue: pinnedIssue(50, OTHER), sha: SHA }))
+        .rejects.toThrow(/names the pinned SHA c{40}, not a{40}/)
+        .then(() =>
+            expect(
+                checkPinnedSha({
+                    api,
+                    issue: qaIssue(51, {
+                        body: `${pinLine(SHA, VERSION_ID)}\n${pinLine(OTHER, VERSION_ID)}`,
+                    }),
+                    sha: SHA,
+                }),
+            ).rejects.toThrow(/more than one/),
+        )
+        .then(() => checkPinnedSha({ api, issue: qaIssue(52), sha: SHA }))
+        .then(value => {
+            expect(value).toBeNull();
+            expect(api.calls).toEqual([]);
+        });
 });
 
 test('the entry rejects bad input before it builds a GitHub transport', () =>
