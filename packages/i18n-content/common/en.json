@@ -188,7 +188,9 @@
     },
     "navigation": {
         "main": "Main",
-        "account": "Account"
+        "account": "Account",
+        "collapse": "Collapse sidebar",
+        "expand": "Expand sidebar"
     },
     "noDebtsTitle": "All settled",
     "amount": {

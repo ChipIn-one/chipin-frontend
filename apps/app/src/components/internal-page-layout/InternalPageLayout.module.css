@@ -10,6 +10,8 @@
 
 .shell {
     min-width: 0;
+    /* #419: the shell narrows with the navigation rail at the rail's pace (AppSidebar). */
+    transition: max-width var(--cp-duration-base) var(--cp-easing-standard);
 }
 
 /*

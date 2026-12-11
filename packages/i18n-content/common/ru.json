@@ -190,7 +190,9 @@
     },
     "navigation": {
         "main": "Основная навигация",
-        "account": "Аккаунт"
+        "account": "Аккаунт",
+        "collapse": "Свернуть меню",
+        "expand": "Развернуть меню"
     },
     "noDebtsTitle": "Всё рассчитано",
     "amount": {

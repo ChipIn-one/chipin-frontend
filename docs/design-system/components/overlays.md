@@ -121,11 +121,14 @@ Source: [`basics/overlays/`](../../../apps/app/src/basics/overlays/).
 
 ### Tooltip
 
-| Prop       | Type                                     | Default  | Description                                       |
-| ---------- | ---------------------------------------- | -------- | ------------------------------------------------- |
-| `content`  | `string`                                 | required | The translated text; it repeats the button's name |
-| `children` | `ReactElement`                           | required | One focusable element with its own `aria-label`   |
-| `side`     | `'top' \| 'right' \| 'bottom' \| 'left'` | `'top'`  | Where it shows                                    |
+| Prop         | Type                                     | Default  | Description                                                              |
+| ------------ | ---------------------------------------- | -------- | ------------------------------------------------------------------------ |
+| `content`    | `string`                                 | required | The translated text; it repeats the button's name                        |
+| `children`   | `ReactElement`                           | required | One focusable element with its own `aria-label`                          |
+| `side`       | `'top' \| 'right' \| 'bottom' \| 'left'` | `'top'`  | Where it shows                                                           |
+| `isDisabled` | `boolean`                                | `false`  | Never shows; the trigger stays the same element (the Sidebar rail, #419) |
+
+Other props reach the trigger, so it composes under an outer `asChild` trigger (a menu trigger).
 
 ## States
 
