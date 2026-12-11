@@ -18,6 +18,7 @@ import {
     checkArtifact,
     checkWranglerConfig,
     crossCheckMeta,
+    main,
     parseJsonc,
     parseMeta,
     readVersionUpload,
@@ -319,6 +320,87 @@ describe("Wrangler's output file", () => {
         expect(() =>
             readVersionUpload(upload(overrides), { worker: 'chipin-app-preview' }),
         ).toThrow();
+    });
+
+    test('requires the preview URL on a preview Worker', () => {
+        expect(() =>
+            readVersionUpload(upload({ preview_url: undefined }), { worker: 'chipin-app-preview' }),
+        ).toThrow(/Unexpected preview URL undefined/u);
+        expect(() =>
+            readVersionUpload(upload({ worker_name: 'chipin-site-preview', preview_url: null }), {
+                worker: 'chipin-site-preview',
+            }),
+        ).toThrow(/Unexpected preview URL null/u);
+    });
+
+    test.each(['chipin-app-dev', 'chipin-site-dev'])(
+        'accepts no preview URL on %s (Preview URLs off)',
+        worker => {
+            expect(
+                readVersionUpload(upload({ worker_name: worker, preview_url: undefined }), {
+                    worker,
+                }),
+            ).toEqual({ versionId: VERSION, previewUrl: null, subdomain: null, aliasUrl: null });
+        },
+    );
+
+    test('still checks a preview URL that a dev Worker reports', () => {
+        expect(() =>
+            readVersionUpload(
+                upload({
+                    worker_name: 'chipin-app-dev',
+                    preview_url: 'https://ffffffff-chipin-app-dev.olegbalah.workers.dev',
+                }),
+                { worker: 'chipin-app-dev' },
+            ),
+        ).toThrow(/Unexpected preview URL/u);
+    });
+
+    test('version-output writes only the version id for a dev upload', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'workers-version-output-'));
+        try {
+            const file = join(dir, 'out.ndjson');
+            const githubOutput = join(dir, 'github-output');
+            writeFileSync(file, upload({ worker_name: 'chipin-app-dev', preview_url: undefined }));
+            writeFileSync(githubOutput, '');
+            main({
+                argv: ['version-output', file, 'chipin-app-dev'],
+                env: { GITHUB_OUTPUT: githubOutput },
+            });
+            expect(readFileSync(githubOutput, 'utf8')).toBe(`version_id=${VERSION}\n`);
+            expect(() =>
+                main({
+                    argv: ['version-output', file, 'chipin-app-dev', 'master'],
+                    env: { GITHUB_OUTPUT: githubOutput },
+                }),
+            ).toThrow(/no alias URL/u);
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    test('version-output writes the preview and alias URLs for a preview upload', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'workers-version-output-'));
+        try {
+            const file = join(dir, 'out.ndjson');
+            const githubOutput = join(dir, 'github-output');
+            writeFileSync(file, upload());
+            writeFileSync(githubOutput, '');
+            main({
+                argv: ['version-output', file, 'chipin-app-preview', 'pr-7'],
+                env: { GITHUB_OUTPUT: githubOutput },
+            });
+            expect(readFileSync(githubOutput, 'utf8')).toBe(
+                [
+                    `version_id=${VERSION}`,
+                    'preview_url=https://1234abcd-chipin-app-preview.olegbalah.workers.dev',
+                    'alias_url=https://pr-7-chipin-app-preview.olegbalah.workers.dev',
+                    '',
+                ].join('\n'),
+            );
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     test('refuses zero or two uploads', () => {
