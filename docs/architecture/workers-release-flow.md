@@ -1332,6 +1332,11 @@ SF-2; SF-A, SF-B; r7 SF-1–SF-3; r8 SF-A, SF-B) and the Q14 result; the re-anch
    `chipin-app.<sub>.workers.dev`, `chipin-site.<sub>.workers.dev` and
    `chipin-www.<sub>.workers.dev` serve nothing. Then set the repository variable
    `WORKERS_DRIFT_BASELINE` to the placeholder versions (section 6.2).
+   **Done differently (owner decision 2026-12-12):** the three prod Workers were created in the dashboard
+   as Hello World with `workers.dev` and Preview URLs off and no domains or routes, so no placeholder is
+   deployed; the baseline is their current single-version deployment. Their only Worker-level settings in
+   `wrangler.jsonc` (`workers_dev`, `preview_urls`) already match; a future Worker-level setting needs one
+   `wrangler deploy --env production`.
 5. **API tokens** on that account only, each with a 90-day expiry and a renewal reminder, named per
    purpose so the Cloudflare audit log shows which one acted, none with Zone or DNS permissions:
    - `chipin-workers-ci-dev` (Workers Scripts Edit): repository secret `CLOUDFLARE_API_TOKEN_DEV`,
