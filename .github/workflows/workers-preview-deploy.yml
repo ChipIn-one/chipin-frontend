@@ -15,6 +15,8 @@ name: Workers preview deploy
 # - The artifact (from the secret-free build) is checked against the allowlist of scripts/workers-artifact.mjs
 #   before anything reaches wrangler; wrangler.jsonc comes from master's sparse checkout and is refused with a
 #   `build` key. The bundle is uploaded with --no-bundle: no build step and no pull request code runs here.
+#   Every `versions upload` passes `--config wrangler.jsonc`: given a script path, wrangler looks for its config from
+#   the script's directory (the artifact, which has none), not from the working directory.
 # - The upload and its Deployment (payload source pr, master or dispatch) run outside any concurrency group (every
 #   built commit gets its version and its Deployment); only the traffic steps (alias move, -dev deploy) run in a
 #   group per target, and skip when what is live there already descends from this SHA.
@@ -178,7 +180,7 @@ jobs:
           node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
           rm -rf dist && cp -R "$ARTIFACT/dist" dist
           rm -f "$OUT"
-          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE"
+          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --config wrangler.jsonc --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE"
           node ../../scripts/workers-artifact.mjs version-output "$OUT" "$WORKER" "$ALIAS"
       - name: Record the app preview Deployment
         if: always() && (steps.app_preview.outcome == 'success' || steps.app_preview.outcome == 'failure')
@@ -215,7 +217,7 @@ jobs:
           node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
           rm -rf dist && cp -R "$ARTIFACT/dist" dist
           rm -f "$OUT"
-          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE"
+          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --config wrangler.jsonc --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE"
           node ../../scripts/workers-artifact.mjs version-output "$OUT" "$WORKER" "$ALIAS"
       - name: Record the site preview Deployment
         if: always() && (steps.site_preview.outcome == 'success' || steps.site_preview.outcome == 'failure')
@@ -252,7 +254,7 @@ jobs:
           node ../../scripts/workers-artifact.mjs config wrangler.jsonc dev "$WORKER"
           rm -rf dist && cp -R "$ARTIFACT/dist" dist
           rm -f "$OUT"
-          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --env dev --no-bundle --tag "$SHA12" --message "$MESSAGE"
+          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --config wrangler.jsonc --env dev --no-bundle --tag "$SHA12" --message "$MESSAGE"
           node ../../scripts/workers-artifact.mjs version-output "$OUT" "$WORKER"
       - name: Upload the site development version
         id: site_dev
@@ -272,7 +274,7 @@ jobs:
           node ../../scripts/workers-artifact.mjs config wrangler.jsonc dev "$WORKER"
           rm -rf dist && cp -R "$ARTIFACT/dist" dist
           rm -f "$OUT"
-          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --env dev --no-bundle --tag "$SHA12" --message "$MESSAGE"
+          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --config wrangler.jsonc --env dev --no-bundle --tag "$SHA12" --message "$MESSAGE"
           node ../../scripts/workers-artifact.mjs version-output "$OUT" "$WORKER"
 
   # The alias move (pr-<n> or master) on the preview Workers: a second upload of the same bundle with
@@ -363,7 +365,7 @@ jobs:
             exit 0
           fi
           rm -rf dist && cp -R "$ARTIFACT/dist" dist
-          wrangler versions upload "$ARTIFACT/worker/worker.js" --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE alias $ALIAS" --preview-alias "$ALIAS"
+          wrangler versions upload "$ARTIFACT/worker/worker.js" --config wrangler.jsonc --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE alias $ALIAS" --preview-alias "$ALIAS"
       - name: Move the site alias
         if: needs.upload.outputs.site == 'true'
         working-directory: apps/site
@@ -394,7 +396,7 @@ jobs:
             exit 0
           fi
           rm -rf dist && cp -R "$ARTIFACT/dist" dist
-          wrangler versions upload "$ARTIFACT/worker/worker.js" --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE alias $ALIAS" --preview-alias "$ALIAS"
+          wrangler versions upload "$ARTIFACT/worker/worker.js" --config wrangler.jsonc --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE alias $ALIAS" --preview-alias "$ALIAS"
 
   # master → app-dev.chipin.one / dev.chipin.one (§6.1): only for a same-repository push to master (kind master is
   # set only then). A failed deploy leaves the previous version live and fails the run.

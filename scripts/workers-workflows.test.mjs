@@ -177,6 +177,36 @@ describe('every wrangler call names its environment (NS7)', () => {
         expect(wranglerCalls(pin).length).toBeGreaterThanOrEqual(2);
     });
 
+    // Given a script path, wrangler looks for its config from the script's directory (the artifact, which has
+    // none), so without --config it uploads with no name and no env (run 48802051356).
+    test("every versions upload names master's config of its app directory", () => {
+        const uploads = Object.entries(WORKERS_FILES).flatMap(([name, workflow]) =>
+            steps(workflow).flatMap(step =>
+                shellLines(step.run).flatMap(line =>
+                    [...line.matchAll(WRANGLER_TOKEN)]
+                        .map(match => line.slice(match.index))
+                        .filter(call => /^wrangler\s+versions\s+upload\b/u.test(call))
+                        .map(call => ({
+                            name,
+                            step: step.name,
+                            dir: step['working-directory'] ?? '',
+                            configs: [...call.matchAll(/(?:--config|-c)[ =](\S+)/gu)].map(
+                                ([, value]) => value,
+                            ),
+                        })),
+                ),
+            ),
+        );
+        expect(uploads.length).toBeGreaterThanOrEqual(6);
+        for (const upload of uploads) {
+            expect(upload).toEqual({
+                ...upload,
+                dir: expect.stringMatching(/^apps\/(?:app|site)$/u),
+                configs: ['wrangler.jsonc'],
+            });
+        }
+    });
+
     test('every wrangler call in an app directory has a dist directory first', () => {
         for (const workflow of [deploy, pin]) {
             for (const step of steps(workflow).filter(s =>
