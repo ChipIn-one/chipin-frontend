@@ -1,4 +1,12 @@
-import { type ComponentType, type ReactNode, type SVGProps, useId, useState } from 'react';
+import {
+    type ComponentType,
+    type ReactNode,
+    type SVGProps,
+    useEffect,
+    useId,
+    useRef,
+    useState,
+} from 'react';
 // The #763 scenes (docs/design-system/illustrations.md), inline (svgr) so their `--cp-*` roles
 // switch with the theme; `viewBox` 240 x 180. Stand-ins until the "Chip pays the bill" scene exists.
 import EmptyArt from '@chipin/tokens/assets/illustrations/illus-cast-empty.svg?react';
@@ -139,6 +147,13 @@ const HowItWorksStep = ({ onDone }: Props) => {
     const stepLabel = useStepLabel();
     const [page, setPage] = useState(0);
     const titleId = useId();
+    // The focus moves to the card heading when step 2 opens (step 1's Continue unmounts) and on
+    // every page change (Next and Back, which may themselves change or hide), never into a field.
+    const headingRef = useRef<HTMLHeadingElement>(null);
+
+    useEffect(() => {
+        headingRef.current?.focus();
+    }, [page, isDesktop]);
     const skip = (
         <Button variant="tertiary" size="sm" onClick={onDone}>
             {t('firstRun.how.skip')}
@@ -154,7 +169,7 @@ const HowItWorksStep = ({ onDone }: Props) => {
                 </div>
                 <section className={styles.desktopHow} aria-labelledby={titleId}>
                     <div className={styles.head}>
-                        <h1 id={titleId} className={styles.title}>
+                        <h1 id={titleId} ref={headingRef} tabIndex={-1} className={styles.title}>
                             {t('firstRun.how.title')}
                         </h1>
                         <p className={styles.lead}>{t('firstRun.how.lead')}</p>
@@ -207,7 +222,7 @@ const HowItWorksStep = ({ onDone }: Props) => {
                     />
                 </div>
                 <span className={styles.step}>{stepLabel(page)}</span>
-                <h1 id={titleId} className={styles.cardTitle}>
+                <h1 id={titleId} ref={headingRef} tabIndex={-1} className={styles.cardTitle}>
                     {t(`firstRun.how.${key}.title`)}
                 </h1>
                 <p className={styles.cardText}>{t(`firstRun.how.${key}.text`)}</p>
@@ -219,17 +234,20 @@ const HowItWorksStep = ({ onDone }: Props) => {
     return (
         <div className={styles.screen} data-testid="first-run-how">
             <div className={styles.topBar}>
-                {page > 0 && (
-                    <IconButton
-                        variant="ghost"
-                        aria-label={t('firstRun.how.back')}
-                        onClick={() => {
-                            setPage(current => Math.max(current - 1, 0));
-                        }}
-                    >
-                        <ArrowLeftIcon />
-                    </IconButton>
-                )}
+                {/* Mounted on page 1 too (hidden, out of the tab order): the bar keeps its layout. */}
+                <IconButton
+                    variant="ghost"
+                    aria-label={t('firstRun.how.back')}
+                    className={cx(page === 0 && styles.hiddenControl)}
+                    disabled={page === 0}
+                    aria-hidden={page === 0 || undefined}
+                    tabIndex={page === 0 ? -1 : undefined}
+                    onClick={() => {
+                        setPage(current => Math.max(current - 1, 0));
+                    }}
+                >
+                    <ArrowLeftIcon />
+                </IconButton>
                 <span className={styles.topBarEnd}>{skip}</span>
             </div>
             <section className={styles.body} aria-labelledby={titleId}>

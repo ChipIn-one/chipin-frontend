@@ -98,12 +98,12 @@
             "label": "Default currency",
             "meta": "For new expenses",
             "change": "Change",
-            "hintSuggested": "From your browser language. Change it any time in Settings.",
+            "hintSuggested": "Suggested for you. Change it any time in Settings.",
             "hintPicked": "You can change it any time in Settings.",
             "continue": "Continue",
             "retry": "Retry",
             "next": "Next: how ChipIn works",
-            "failed": "Couldn’t save. Check your connection and try again."
+            "failed": "Couldn’t save. Try again."
         },
         "how": {
             "title": "How ChipIn works",
@@ -115,7 +115,7 @@
             "back": "Back",
             "paid": {
                 "title": "Who paid",
-                "text": "Whoever paid adds the expense.",
+                "text": "An expense records who paid. Anyone can add it.",
                 "note": "Amount, a word, Add. The rest is already set."
             },
             "share": {

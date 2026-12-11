@@ -36,6 +36,16 @@
     padding: var(--cp-space-3) 0 var(--cp-space-2);
 }
 
+.hiddenControl {
+    visibility: hidden;
+}
+
+/* A heading that takes the focus on a page change (tabIndex -1): no ring of its own. */
+.title:focus,
+.cardTitle:focus {
+    outline: none;
+}
+
 .topBarEnd {
     margin-left: auto;
 }

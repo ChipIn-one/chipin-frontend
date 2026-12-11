@@ -363,7 +363,50 @@ describe('USR-114 Continue saves only the default currency', () => {
     });
 });
 
+describe('USR-112 / USR-114 a manual pick survives a failed save', () => {
+    test('USR-114 a manual pick, a failure, then Retry sends the manual pick again', async () => {
+        vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE']);
+        mocks.updateSettings.mockRejectedValueOnce(new Error('500'));
+        const user = userEvent.setup();
+        renderAt('/dashboard');
+
+        await user.click(screen.getByRole('button', { name: /Euro/ }));
+        const picker = await screen.findByRole('dialog', { name: 'Default currency' });
+        await user.click(within(picker).getByRole('option', { name: /GBP/ }));
+        await user.click(continueButton());
+
+        expect(await screen.findByRole('alert')).toBeTruthy();
+        expect(screen.getByRole('button', { name: /British Pound/i })).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+        expect(mocks.updateSettings).toHaveBeenNthCalledWith(1, { defaultCurrency: 'GBP' });
+        expect(mocks.updateSettings).toHaveBeenNthCalledWith(2, { defaultCurrency: 'GBP' });
+        expect(await screen.findByRole('heading', { name: 'Who paid' })).toBeTruthy();
+    });
+});
+
 describe('USR-115 / USR-116 step 2, How ChipIn works', () => {
+    test('USR-116 the focus moves to the card heading on open and on every page change', async () => {
+        const user = userEvent.setup();
+        renderAt('/dashboard');
+        await user.click(continueButton());
+
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Who paid' }));
+        // Hidden from assistive technology on page 1, so it has no accessible name to query by.
+        expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+        const back = screen.getByTestId('first-run-how').querySelector('[aria-label="Back"]');
+        expect(back?.getAttribute('aria-hidden')).toBe('true');
+        expect(back?.getAttribute('tabindex')).toBe('-1');
+        expect(back?.hasAttribute('disabled')).toBe(true);
+
+        await user.click(screen.getByRole('button', { name: 'Next' }));
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Who shares' }));
+
+        await user.click(screen.getByRole('button', { name: 'Back' }));
+        expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Who paid' }));
+        expect(document.activeElement).not.toBe(document.body);
+    });
+
     test('USR-116 below desktop a pager: one card, Next as the only primary, Start last', async () => {
         const user = userEvent.setup();
         renderAt('/dashboard');
