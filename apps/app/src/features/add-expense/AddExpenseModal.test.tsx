@@ -9,7 +9,12 @@ import { LS_KEY_EXPENSE_MORE_OPTIONS } from 'constants/localstorage';
 import { currencyRatesKeys, EMPTY_CURRENCY_RATES } from 'entities/currency-rates';
 import { ledgerOnlineMutationKeys } from 'entities/ledger';
 import type { SelfUser as DomainSelfUser } from 'entities/users';
-import { LocalStorage } from 'helpers/localStorage';
+import {
+    clearExpenseFormTip,
+    getExpenseFormTip,
+    LocalStorage,
+    setExpenseFormTip,
+} from 'helpers/localStorage';
 import { currencyCode, fromUnits } from 'shared/money';
 import { useAuthStore } from 'store/authStore';
 import { useExpenseModalStore } from 'store/expenseModalStore';
@@ -1387,3 +1392,151 @@ test('NET-009 a recreate that starts while the short form is shown opens More op
     expect(screen.getByRole('button', { name: /^Category/ })).toBeTruthy();
     expect(localStorage.getItem(LS_KEY_EXPENSE_MORE_OPTIONS)).toBeNull();
 });
+
+// KB USR-117..USR-119 (#140, p140-Form-Phone): the form tip, the How it works sheet and the
+// helper lines of the Paid by and Split sheets.
+const TIP_TITLE = 'Who paid and who shares';
+const HELP_TITLE = 'Paid by and Split';
+
+const tipTitle = () => screen.queryByText(TIP_TITLE);
+
+const openShortFormSignedIn = () => {
+    clearExpenseFormTip(selfUser.id);
+    seedSelfUser(selfUser);
+    return openShortForm();
+};
+
+const helpDialog = () => screen.getByRole('dialog', { name: HELP_TITLE });
+
+test('USR-117 a new expense shows the tip under Paid by and Split, naming the defaults', () => {
+    openShortFormSignedIn();
+
+    const title = tipTitle();
+    expect(title).not.toBeNull();
+    expect(
+        screen.getByText(
+            'Set now: you paid, everyone shares equally. If it was different, change it above.',
+        ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'How it works' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hide tip' })).toBeTruthy();
+    // Under the Paid by and Split rows.
+    const split = screen.getByRole('button', { name: /^Split/ });
+    expect(
+        split.compareDocumentPosition(title as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Part of the form from the start: no live region, nothing focused.
+    expect(title?.closest('[role="status"]')).toBeNull();
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+    clearExpenseFormTip(selfUser.id);
+});
+
+test('USR-117 closing the tip hides it for good on this device', async () => {
+    const user = userEvent.setup();
+    const view = openShortFormSignedIn();
+
+    await user.click(screen.getByRole('button', { name: 'Hide tip' }));
+
+    expect(tipTitle()).toBeNull();
+    expect(getExpenseFormTip(selfUser.id).isDismissed).toBe(true);
+
+    view.unmount();
+    renderAt('/group/group-1');
+    expect(tipTitle()).toBeNull();
+    clearExpenseFormTip(selfUser.id);
+});
+
+test('USR-117 the tip is gone once three new expenses were saved on this device', () => {
+    clearExpenseFormTip(selfUser.id);
+    setExpenseFormTip(selfUser.id, { savedCount: 2, isDismissed: false });
+    seedSelfUser(selfUser);
+    const view = openShortForm();
+    expect(tipTitle()).not.toBeNull();
+    view.unmount();
+
+    setExpenseFormTip(selfUser.id, { savedCount: 3, isDismissed: false });
+    renderAt('/group/group-1');
+    expect(tipTitle()).toBeNull();
+    clearExpenseFormTip(selfUser.id);
+});
+
+test('USR-117 editing an existing expense shows no tip', () => {
+    clearExpenseFormTip(selfUser.id);
+    seedSelfUser(selfUser);
+    openEdit();
+    renderEdit();
+
+    expect(screen.getByText('Edit expense')).toBeTruthy();
+    expect(tipTitle()).toBeNull();
+});
+
+test('USR-118 How it works opens the help sheet: the picture, three terms; closing returns to the tip and keeps the values', async () => {
+    const user = userEvent.setup();
+    openShortFormSignedIn();
+    enterAmount('42');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+        target: { value: 'Taxi' },
+    });
+
+    const opener = screen.getByRole('button', { name: 'How it works' });
+    await user.click(opener);
+
+    const dialog = helpDialog();
+    const scene = within(dialog).getByTestId('expense-help-scene');
+    expect(scene.getAttribute('aria-hidden')).toBe('true');
+    const terms = within(dialog).getAllByRole('listitem');
+    expect(terms.map(term => term.textContent)).toEqual([
+        '1Paid byWho paid the bill. One person for now.',
+        '2SplitWho shares it, and how: equally or not.',
+        '3BalancesChipIn counts who owes whom. Fewest payments.',
+    ]);
+    // The picture is at the top, apart from any amount.
+    expect(
+        scene.compareDocumentPosition(terms[0] as Node) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(document.activeElement?.tagName).not.toBe('INPUT');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Got it' }));
+
+    await waitFor(() => {
+        expect(screen.queryByRole('dialog', { name: HELP_TITLE })).toBeNull();
+    });
+    expect(document.activeElement).toBe(opener);
+    expect(useExpenseModalStore.getState().amount).toBe('42');
+    expect(useExpenseModalStore.getState().description).toBe('Taxi');
+    clearExpenseFormTip(selfUser.id);
+});
+
+test.each([
+    ['Paid by', /^Paid by/, 'Who paid the bill?'],
+    ['Split', /^Split/, 'Who shares it, and how.'],
+] as const)(
+    'USR-119 USR-118 the %s sheet shows one helper line and an info button that opens How it works',
+    async (title, row, helper) => {
+        const user = userEvent.setup();
+        openShortFormSignedIn();
+
+        await user.click(screen.getByRole('button', { name: row }));
+
+        const sheet = screen.getByRole('dialog', { name: title });
+        expect(within(sheet).getByText(helper)).toBeTruthy();
+        // The helper line describes the sheet; nothing takes a text field's focus on open.
+        expect(sheet.getAttribute('aria-describedby')).toBe(within(sheet).getByText(helper).id);
+        expect(document.activeElement?.tagName).not.toBe('INPUT');
+        // No several-payers placeholder or example.
+        expect(within(sheet).queryByText(/several/i)).toBeNull();
+
+        const info = within(sheet).getByRole('button', { name: 'How it works' });
+        await user.click(info);
+        expect(helpDialog()).toBeTruthy();
+
+        await user.click(within(helpDialog()).getByRole('button', { name: 'Close' }));
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog', { name: HELP_TITLE })).toBeNull();
+        });
+        // Back on the sheet it was opened from, on its info button.
+        expect(screen.getByRole('dialog', { name: title })).toBeTruthy();
+        expect(document.activeElement).toBe(info);
+        clearExpenseFormTip(selfUser.id);
+    },
+);

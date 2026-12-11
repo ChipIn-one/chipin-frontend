@@ -324,12 +324,29 @@
                     "sharesValid_one": "{{count}} share · <assigned/> of <total/> · fully split",
                     "sharesValid_other": "{{count}} shares · <assigned/> of <total/> · fully split",
                     "sharesNone": "Give at least one person a share"
-                }
+                },
+                "helper": "Who shares it, and how."
             },
             "moreOptions": {
                 "open": "More options",
                 "close": "Fewer options",
                 "meta": "Category, date"
+            },
+            "payerHelper": "Who paid the bill?",
+            "tip": {
+                "title": "Who paid and who shares",
+                "text": "Set now: you paid, everyone shares equally. If it was different, change it above.",
+                "howItWorks": "How it works",
+                "hide": "Hide tip"
+            },
+            "help": {
+                "title": "Paid by and Split",
+                "open": "How it works",
+                "paidBy": "Who paid the bill. One person for now.",
+                "split": "Who shares it, and how: equally or not.",
+                "balancesTitle": "Balances",
+                "balances": "ChipIn counts who owes whom. Fewest payments.",
+                "done": "Got it"
             }
         }
     },

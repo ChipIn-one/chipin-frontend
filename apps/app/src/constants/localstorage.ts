@@ -33,6 +33,12 @@ export const LS_KEY_SIDEBAR_COLLAPSED = `${PROJECT_NAME}_sidebarCollapsed` as co
  */
 export const lsKeyEarlySupporterPromo = (userId: string) =>
     `${PROJECT_NAME}_earlySupporterPromo.${userId}` as const;
+/**
+ * KB USR-117: the new-expense form tip of one user on this device (new expenses saved, closed).
+ * Per user id; user data, so a sign-out or an account switch removes it (invariant 12).
+ */
+export const lsKeyExpenseFormTip = (userId: string) =>
+    `${PROJECT_NAME}_expenseFormTip.${userId}` as const;
 
 /**
  * Session storage (spec 04 §2.11 item 4, 04-2d): the open expense draft saved before an app reload

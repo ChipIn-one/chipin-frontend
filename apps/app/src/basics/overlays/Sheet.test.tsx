@@ -12,6 +12,7 @@ const ROWS = 'Rows';
 const RECORD = 'Record';
 const OPEN = 'Open';
 const HERO_TITLE = 'A year of Premium, free';
+const HELP = 'Help';
 
 afterEach(resetViewport);
 
@@ -292,4 +293,39 @@ test('titleInBody: the body heading names the sheet and the header shows only cl
     expect(screen.getByRole('dialog', { name: HERO_TITLE })).toBeTruthy();
     expect(screen.getAllByRole('heading')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+});
+
+test('USR-119 USR-118 a subtitle is one visible helper line that describes the sheet; the header action sits before the title, close stays', () => {
+    render(
+        <Sheet
+            title="Paid by"
+            subtitle="Who paid the bill?"
+            headerAction={<button type="button">{HELP}</button>}
+            open
+        >
+            <p>{ROWS}</p>
+        </Sheet>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Paid by' });
+    const helper = screen.getByText('Who paid the bill?');
+
+    expect(dialog.getAttribute('aria-describedby')).toBe(helper.id);
+    const help = screen.getByRole('button', { name: HELP });
+    const title = screen.getByRole('heading', { name: 'Paid by' });
+    expect(help.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+});
+
+test('USR-119 with a description, the subtitle is shown but the description stays the accessible one', () => {
+    render(
+        <Sheet title="Split" subtitle="Who shares it, and how." description="Hidden" open>
+            <p>{ROWS}</p>
+        </Sheet>,
+    );
+
+    const dialog = screen.getByRole('dialog', { name: 'Split' });
+
+    expect(screen.getByText('Who shares it, and how.')).toBeTruthy();
+    expect(dialog.getAttribute('aria-describedby')).toBe(screen.getByText('Hidden').id);
 });

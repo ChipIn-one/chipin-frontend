@@ -119,6 +119,22 @@
     flex: none;
 }
 
+/* KB USR-118: one icon button before the title (a help ⓘ); close stays right. */
+.headerAction {
+    display: inline-flex;
+    flex: none;
+}
+
+/* KB USR-119: one helper line under the header, 1-2 lines (owner 2026-12-11). */
+.subtitle {
+    flex: none;
+    margin: 0;
+    padding: 0 var(--cp-space-5) var(--cp-space-3);
+    color: var(--cp-text-secondary);
+    font: var(--cp-type-body-sm);
+    text-wrap: pretty;
+}
+
 /* Body: the only scrolling part. */
 .body {
     box-sizing: border-box;
@@ -228,6 +244,11 @@
 
     .panel[data-kind='sheet'] .title {
         font: var(--cp-type-title-3);
+        text-align: center;
+    }
+
+    .panel[data-kind='sheet'] .subtitle {
+        padding: 0 var(--cp-space-4) var(--cp-space-2);
         text-align: center;
     }
 

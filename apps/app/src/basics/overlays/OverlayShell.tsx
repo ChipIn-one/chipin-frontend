@@ -39,6 +39,16 @@ type OverlayTitleProps =
 interface OverlayCommonProps {
     /** Read by screen readers only (the dialog's accessible description). */
     description?: string;
+    /**
+     * One visible helper line under the header (KB USR-119: "Who paid the bill?"). Without a
+     * `description` it is also the dialog's accessible description.
+     */
+    subtitle?: string;
+    /**
+     * One icon button before the title (KB USR-118: the ⓘ that opens a help sheet); close stays
+     * on the right. Not shown with `onBack`, which takes that place. It takes no text input.
+     */
+    headerAction?: ReactNode;
     /** Controlled open state; omit it with a `trigger` for an uncontrolled overlay. */
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
@@ -107,6 +117,8 @@ const OverlayShell = ({
     title,
     titleInBody = false,
     description,
+    subtitle,
+    headerAction,
     open,
     onOpenChange,
     trigger,
@@ -170,7 +182,8 @@ const OverlayShell = ({
                         data-keyboard={keyboardInset > 0 ? 'open' : undefined}
                         style={keyboardStyle}
                         // Without a description Radix wants `aria-describedby` set to undefined.
-                        {...(description === undefined && { 'aria-describedby': undefined })}
+                        {...(description === undefined &&
+                            subtitle === undefined && { 'aria-describedby': undefined })}
                         onInteractOutside={keepOpenOnTopLayer}
                         // No text field takes the focus as the overlay opens (#1123): Radix focuses
                         // the first header control (Back or Close). While busy they are disabled,
@@ -205,6 +218,8 @@ const OverlayShell = ({
                                 >
                                     <ArrowLeftIcon />
                                 </IconButton>
+                            ) : headerAction ? (
+                                <span className={styles.headerAction}>{headerAction}</span>
                             ) : (
                                 <span className={styles.headerSpacer} aria-hidden />
                             )}
@@ -238,6 +253,14 @@ const OverlayShell = ({
                                 </DialogPrimitive.Description>
                             </VisuallyHidden.Root>
                         )}
+                        {subtitle !== undefined &&
+                            (description === undefined ? (
+                                <DialogPrimitive.Description className={styles.subtitle}>
+                                    {subtitle}
+                                </DialogPrimitive.Description>
+                            ) : (
+                                <p className={styles.subtitle}>{subtitle}</p>
+                            ))}
                         {ownBody ? (
                             children
                         ) : (
