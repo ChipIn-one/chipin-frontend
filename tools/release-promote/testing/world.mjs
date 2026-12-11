@@ -1,8 +1,10 @@
 // A fake world for the promote tool tests: git, `gh`, the pinned `wrangler` and fetch, all in memory (no network,
 // no Cloudflare token). Each test builds a world, changes what it needs, and runs the tool against `world.deps`.
+// The CI scripts of PR 4c (release-after-promote.yml, release-followup.yml, workers-drift.yml) use the same world:
+// `gh api -X POST` writes Deployments and statuses, and fetch answers the read-only Cloudflare REST calls.
 
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -81,6 +83,10 @@ export const createWorld = () => {
         drift: { state: 'active', lastCompleted: iso(NOW - HOUR) },
         receiptConclusion: 'success',
         receiptRuns: [],
+        followupRuns: [],
+        vercelReceipts: [],
+        otherReceipts: { 'chipin-site': [], 'chipin-www': [] },
+        settings: {},
         cf: {},
         wranglerCalls: [],
         broken: new Set(),
@@ -90,6 +96,8 @@ export const createWorld = () => {
             ciAuthors: [],
             sameVersionDeployIsNew: true,
         },
+        readToken: 'read-token-0123456789abcdef',
+        accountId: '0123456789abcdef0123456789abcdef',
         hosts: {
             'app.chipin.one': 'chipin-app',
             'chipin.one': 'chipin-site',
@@ -99,6 +107,7 @@ export const createWorld = () => {
             'www-cutover.chipin.one': 'chipin-www',
         },
         fetched: [],
+        posted: [],
     };
     for (const worker of Object.keys(WORKER_CONFIG))
         world.cf[worker] = { versions: new Map(), deployments: [] };
@@ -235,6 +244,7 @@ export const createWorld = () => {
             actor: { login: OWNER },
         };
         world.runs.set(runId, run);
+        world.receiptRuns.unshift(run);
         world.jobs.set(runId, [
             {
                 id: runId * 10,
@@ -259,6 +269,53 @@ export const createWorld = () => {
         world.appReceipts.unshift(deployment);
         world.statuses.set(deploymentId, [{ state: 'success', log_url: run.html_url }]);
         return deployment;
+    };
+
+    /**
+     * Completes a release-after-promote.yml run that the CI receipt script ran in this world: the run, its single
+     * `receipt` job and the job log (the lines the script logged) become what GitHub would show afterwards.
+     */
+    world.completeReceiptRun = (runId, logLines, { conclusion = 'success' } = {}) => {
+        const run = world.runs.get(runId);
+        run.status = 'completed';
+        run.conclusion = conclusion;
+        run.updated_at = iso(tick());
+        world.jobs.set(runId, [
+            {
+                id: runId * 10,
+                name: RECEIPT_JOB,
+                conclusion,
+                started_at: run.run_started_at,
+                completed_at: run.updated_at,
+            },
+        ]);
+        world.logs.set(runId * 10, `${logLines.join('\n')}\n`);
+        return run;
+    };
+
+    /** An in-progress release-after-promote.yml run (the receipt script's own run). */
+    world.startReceiptRun = runId => {
+        const start = tick();
+        const run = {
+            id: runId,
+            path: RECEIPT_WORKFLOW_PATH,
+            event: 'workflow_dispatch',
+            head_branch: 'master',
+            // 4b requires the commit that ran to be on origin/master (review 1325 finding 1).
+            head_sha: world.git.master,
+            status: 'in_progress',
+            conclusion: null,
+            run_attempt: 1,
+            head_repository: { full_name: REPO },
+            html_url: `https://github.com/${REPO}/actions/runs/${runId}`,
+            run_started_at: iso(start),
+            updated_at: iso(start),
+            created_at: iso(start),
+            actor: { login: OWNER },
+        };
+        world.runs.set(runId, run);
+        world.receiptRuns.unshift(run);
+        return run;
     };
 
     // --- git ---
@@ -319,11 +376,23 @@ export const createWorld = () => {
             return run;
         }
         if (rest === '/deployments') {
-            if (params?.get('environment') !== 'Workers Production – chipin-app') return [];
-            return page ? [] : world.appReceipts;
+            if (page) return [];
+            const environment = params.get('environment');
+            const sha = params.get('sha');
+            const list =
+                environment === 'Workers Production – chipin-app'
+                    ? world.appReceipts
+                    : environment === 'Production – chipin-frontend'
+                      ? world.vercelReceipts
+                      : environment === 'Workers Production – chipin-site'
+                        ? world.otherReceipts['chipin-site']
+                        : environment === 'Workers Production – chipin-www'
+                          ? world.otherReceipts['chipin-www']
+                          : [];
+            return sha ? list.filter(deployment => deployment.sha === sha) : list;
         }
         if ((match = /^\/deployments\/(\d+)\/statuses$/u.exec(rest)))
-            return world.statuses.get(Number(match[1])) ?? [];
+            return [...(world.statuses.get(Number(match[1])) ?? [])].reverse();
         if ((match = /^\/actions\/variables\/(\w+)$/u.exec(rest))) {
             if (!world.variables.has(match[1])) throw notFound(path);
             return { name: match[1], value: world.variables.get(match[1]) };
@@ -331,6 +400,18 @@ export const createWorld = () => {
         if (rest === '/actions/workflows/workers-drift.yml') {
             if (world.drift.state === null) throw notFound(path);
             return { state: world.drift.state };
+        }
+        if (rest === '/actions/workflows/workers-drift.yml/runs' && world.drift.runs) {
+            const runs = page
+                ? []
+                : world.drift.runs
+                      .filter(
+                          run =>
+                              (!params.get('event') || run.event === params.get('event')) &&
+                              (!params.get('status') || run.status === params.get('status')),
+                      )
+                      .sort((a, b) => b.id - a.id);
+            return { total_count: runs.length, workflow_runs: runs };
         }
         if (rest === '/actions/workflows/workers-drift.yml/runs') {
             return {
@@ -340,10 +421,55 @@ export const createWorld = () => {
             };
         }
         if (rest === '/actions/workflows/release-after-promote.yml/runs')
-            return { workflow_runs: world.receiptRuns };
+            return { workflow_runs: page ? [] : world.receiptRuns };
+        if (rest === '/actions/workflows/release-followup.yml/runs')
+            return { workflow_runs: page ? [] : world.followupRuns };
         throw notFound(path);
     };
+    /** `gh api -X POST <path> --input <file>`: a Deployment or a Deployment status. */
+    const post = (path, body) => {
+        // A transient GitHub failure of one POST (review 1325 finding 2): `world.failPost(path, body)` returns true.
+        if (world.failPost?.(path, body))
+            throw new Error(`gh api -X POST ${path} failed: HTTP 502`);
+        const prefix = `/repos/${REPO}`;
+        const rest = path.slice(prefix.length);
+        let match;
+        if (rest === '/deployments') {
+            const deployment = {
+                id: 9500 + world.posted.length,
+                sha: body.ref,
+                task: body.task,
+                environment: body.environment,
+                creator: { login: 'github-actions[bot]' },
+                created_at: iso(tick()),
+                payload: body.payload,
+            };
+            world.posted.push({ path, body, deployment });
+            if (body.environment === 'Workers Production – chipin-app')
+                world.appReceipts.unshift(deployment);
+            else if (body.environment === 'Workers Production – chipin-site')
+                world.otherReceipts['chipin-site'].unshift(deployment);
+            else if (body.environment === 'Workers Production – chipin-www')
+                world.otherReceipts['chipin-www'].unshift(deployment);
+            return deployment;
+        }
+        if ((match = /^\/deployments\/(\d+)\/statuses$/u.exec(rest))) {
+            const id = Number(match[1]);
+            world.posted.push({ path, body });
+            world.statuses.set(id, [
+                ...(world.statuses.get(id) ?? []),
+                { state: body.state, log_url: body.log_url },
+            ]);
+            return { id: world.posted.length, state: body.state };
+        }
+        throw new Error(`POST ${path} not faked`);
+    };
     const gh = async args => {
+        if (args[0] === 'api' && args[1] === '-X' && args[2] === 'POST') {
+            const path = args[5];
+            const body = JSON.parse(readFileSync(args[args.indexOf('--input') + 1], 'utf8'));
+            return JSON.stringify(post(path, body));
+        }
         if (args[0] === 'api' && args[1] === '-H') return JSON.stringify(api(args[3]));
         if (args[0] === 'api') {
             const match = /\/actions\/jobs\/(\d+)\/logs$/u.exec(args[1]);
@@ -439,9 +565,34 @@ export const createWorld = () => {
             status,
             headers,
         });
+    const cloudflareApi = (parsed, init) => {
+        const match =
+            /^\/client\/v4\/accounts\/([0-9a-f]{32})\/workers\/scripts\/([\w-]+)\/(deployments|subdomain)$/u.exec(
+                parsed.pathname,
+            );
+        const json = (status, body) =>
+            new Response(JSON.stringify(body), {
+                status,
+                headers: { 'Content-Type': 'application/json' },
+            });
+        if (!match || (init.headers ?? {}).Authorization !== `Bearer ${world.readToken}`)
+            return json(403, { success: false });
+        const [, , worker, what] = match;
+        if (!world.cf[worker]) return json(404, { success: false });
+        if (what === 'subdomain') {
+            const settings = world.settings[worker] ?? { enabled: false, previews_enabled: false };
+            return json(200, { success: true, result: settings });
+        }
+        // Newest first, as the Cloudflare API lists them.
+        return json(200, {
+            success: true,
+            result: { deployments: [...world.cf[worker].deployments].reverse() },
+        });
+    };
     const fetchImpl = async (url, init = {}) => {
         const parsed = new URL(url);
         world.fetched.push({ url, headers: init.headers ?? {} });
+        if (parsed.host === 'api.cloudflare.com') return cloudflareApi(parsed, init);
         if (parsed.host.endsWith('.workers.dev')) return respond(404, {}, 'nothing');
         const worker = world.hosts[parsed.host];
         if (!worker) throw new Error(`fetch ${url}: unknown host`);

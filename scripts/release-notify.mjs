@@ -13,6 +13,11 @@
 // `+N more`. Done is the milestone's closed Issues plus the Included Issues still open (the completion run closes them in
 // parallel with this job). Milestones of the same title are one goal and are summed. No milestone, no line.
 //
+// Workers mode (chipin-frontend#1215 §6.2, release-followup.yml): WORKERS_KIND=release is the message of a promote
+// on Cloudflare Workers (the RELEASED message without the Vercel redeploy line: the "redeploy" outcome becomes
+// "promote"); WORKERS_KIND=rollback is "rolled back" to RELEASE_TAG, listing the Included Issues of the bad release
+// ROLLED_BACK_FROM for a manual check (their completion already ran).
+//
 // Inputs come only from env; every external value is escaped for Slack mrkdwn (`&`, `<`, `>`). Outputs `text` (heredoc
 // form with a random delimiter) and `post=true|false` to GITHUB_OUTPUT. The script never fails the job: any error is a
 // `::warning::` and `post=false`.
@@ -224,6 +229,63 @@ const deploymentLine = deploymentUrl => {
     return safe ? `Deployment: ${link(safe, safe)}` : null;
 };
 
+const TARGET_LABELS = { app: 'app', site: 'site and www', 'app+site': 'app, site and www' };
+
+const includedBlock = (input, ctx) => {
+    const refs = issueRefs(includedIssues(input.releaseBody));
+    if (refs.length > 0)
+        return [
+            ...issueLines(refs, input.issueTypes, ctx),
+            milestoneLine(refs, input.issueMilestones, ctx),
+        ]
+            .filter(Boolean)
+            .join('\n');
+    return typeof input.releaseBody === 'string'
+        ? 'Included Issues: none listed in the Release'
+        : 'Included Issues: the Release could not be read, see the Release notes';
+};
+
+// Workers mode (release-followup.yml): a promote or a rollback on Cloudflare Workers.
+function workersMessage(input, { ctx, app, sha, deployment, lines, serverUrl }) {
+    const tag = escapeMrkdwn(TAG.test(input.tag ?? '') ? input.tag : 'unknown tag');
+    const promoted = Object.hasOwn(TARGET_LABELS, input.targets)
+        ? `Promoted on Cloudflare Workers: ${TARGET_LABELS[input.targets]}`
+        : 'Promoted on Cloudflare Workers';
+    const releaseLink = (releaseTag, label) => {
+        const url =
+            safeUrl(input.releaseUrl) ??
+            (REPOSITORY.test(input.repository ?? '') && TAG.test(releaseTag ?? '')
+                ? `${serverUrl}/${input.repository}/releases/tag/${releaseTag}`
+                : null);
+        return url ? ` - ${link(url, label)}` : '';
+    };
+    if (input.workersKind === 'release') {
+        return {
+            post: true,
+            text: lines(
+                `:rocket: *${app} ${tag} released*${releaseLink(input.tag, 'Release notes')}`,
+                includedBlock(input, ctx),
+                `SHA: ${sha}`,
+                promoted,
+                deployment,
+            ),
+        };
+    }
+    const from = TAG.test(input.rolledBackFrom ?? '') ? input.rolledBackFrom : '';
+    return {
+        post: true,
+        text: lines(
+            `:rewind: *${app}: rolled back to ${tag}*${from ? ` from ${escapeMrkdwn(from)}${releaseLink(from, `${from} notes`)}` : ''}`,
+            from
+                ? `Check by hand the Issues ${escapeMrkdwn(from)} completed (no completion runs for a rollback):\n${includedBlock(input, ctx)}`
+                : 'The rolled-back release is unknown: check the Issues of the newer release by hand.',
+            `SHA: ${sha}`,
+            promoted.replace('Promoted', 'Rolled back'),
+            deployment,
+        ),
+    };
+}
+
 /**
  * Pure rule table of #484. Input fields (all strings, possibly empty):
  * guardRelease, skipReason, sha, newestTag, releaseResult, outcome, tag, redeployResult, repository, serverUrl,
@@ -242,6 +304,10 @@ export function decideMessage(input) {
     const sha = shaText(ctx);
     const deployment = deploymentLine(input.deploymentUrl);
     const lines = (...items) => items.filter(Boolean).join('\n');
+
+    if (input.workersKind === 'release' || input.workersKind === 'rollback') {
+        return workersMessage(input, { ctx, app, sha, deployment, lines, serverUrl });
+    }
 
     if (input.guardRelease !== 'true') {
         if (input.skipReason === 'rollback-untagged') {
@@ -347,13 +413,16 @@ export function readInput(env) {
         repository: env.GITHUB_REPOSITORY ?? '',
         serverUrl: env.GITHUB_SERVER_URL ?? '',
         deploymentUrl: env.DEPLOYMENT_ENVIRONMENT_URL || env.DEPLOYMENT_TARGET_URL || '',
+        workersKind: env.WORKERS_KIND ?? '',
+        rolledBackFrom: env.ROLLED_BACK_FROM ?? '',
+        targets: env.TARGETS ?? '',
     };
 }
 
 // GET /repos/{repo}/releases/tags/{tag}; { url, body } or throws.
-export async function fetchRelease({ env, fetchImpl, timeoutMs }) {
+export async function fetchRelease({ env, fetchImpl, timeoutMs, tag = env.RELEASE_TAG }) {
     const api = (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/+$/u, '');
-    const url = `${api}/repos/${env.GITHUB_REPOSITORY}/releases/tags/${encodeURIComponent(env.RELEASE_TAG)}`;
+    const url = `${api}/repos/${env.GITHUB_REPOSITORY}/releases/tags/${encodeURIComponent(tag)}`;
     const response = await fetchImpl(url, {
         method: 'GET',
         headers: {
@@ -363,8 +432,7 @@ export async function fetchRelease({ env, fetchImpl, timeoutMs }) {
         },
         signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!response.ok)
-        throw new Error(`GET the Release ${env.RELEASE_TAG} returned HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`GET the Release ${tag} returned HTTP ${response.status}`);
     const release = await response.json();
     return { url: release?.html_url ?? '', body: release?.body ?? '' };
 }
@@ -477,14 +545,27 @@ export async function main(
 ) {
     try {
         const input = readInput(env);
-        if (input.guardRelease === 'true' && input.outcome === 'RELEASED' && TAG.test(input.tag)) {
+        // The Release whose Included Issues the message lists: the promoted tag, or the bad release of a rollback.
+        const releaseTag =
+            input.workersKind === 'rollback'
+                ? input.rolledBackFrom
+                : input.workersKind === 'release' ||
+                    (input.guardRelease === 'true' && input.outcome === 'RELEASED')
+                  ? input.tag
+                  : '';
+        if (TAG.test(releaseTag)) {
             if (!REPOSITORY.test(input.repository) || !env.GITHUB_TOKEN) {
                 write(
                     '::warning::Cannot read the GitHub Release: GITHUB_REPOSITORY or GITHUB_TOKEN is missing.\n',
                 );
             } else {
                 try {
-                    const release = await fetchRelease({ env, fetchImpl, timeoutMs });
+                    const release = await fetchRelease({
+                        env,
+                        fetchImpl,
+                        timeoutMs,
+                        tag: releaseTag,
+                    });
                     input.releaseUrl = release.url;
                     input.releaseBody = release.body;
                 } catch (error) {

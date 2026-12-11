@@ -224,6 +224,32 @@ describe('B1 checks of deploy_existing_tag', () => {
         ).toEqual(['release.yml run 4242 (attempt 1)']);
     });
 
+    test('a valid app receipt naming the tag on its commit is evidence (PR 4c); another tag or commit is not', () => {
+        const receipt = (workers, id = 11) => ({
+            deployment: { id },
+            payload: { run_id: '5005', workers },
+        });
+        expect(
+            checkExistingTag({
+                ...base,
+                vercelDeployments: [],
+                validReceipts: [
+                    receipt({
+                        'chipin-app': { tag: 'v1.0.0', sha: OTHER },
+                        'chipin-site': { tag: 'v1.2.3', sha: SHA },
+                    }),
+                ],
+            }).evidence,
+        ).toEqual(['valid app receipt 11 (receipt run 5005)']);
+        expect(() =>
+            checkExistingTag({
+                ...base,
+                vercelDeployments: [],
+                validReceipts: [receipt({ 'chipin-app': { tag: 'v9.9.9', sha: SHA } }, 12)],
+            }),
+        ).toThrow(/never released/u);
+    });
+
     test('refuses a malformed tag, an unresolved tag and a commit off master', () => {
         expect(() => checkExistingTag({ ...base, tag: 'v1.2' })).toThrow(/does not match/u);
         expect(() => checkExistingTag({ ...base, tag: 'v1.02.3' })).toThrow(/does not match/u);

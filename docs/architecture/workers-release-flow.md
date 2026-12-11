@@ -927,7 +927,9 @@ re-anchor's (below).
    `Production receipt: deployment <id> for <sha>`, exactly once. The site and www receipts log a
    notice with another prefix (`Workers receipt: …`) and are **informational only**: no reader (the
    promote tool, this workflow, the drift check, `release-followup.yml`, the engine) trusts them,
-   because nothing can verify them. For `kind=rollback` the Deployments of the carry-forward
+   because nothing can verify them. They are written before the app receipt, and a failed one is
+   only a warning, so a transient failure cannot void an app receipt already announced by its
+   notice (review 1325 finding 2). For `kind=rollback`, as the last step, the Deployments of the carry-forward
    receipt's app SHA are marked `inactive`, and only when that SHA differs from this run's app SHA
    (review r8 SF-B): a records-only replay of a rollback never marks the current SHA inactive.
 
@@ -1346,6 +1348,11 @@ SF-2; SF-A, SF-B; r7 SF-1–SF-3; r8 SF-A, SF-B) and the Q14 result; the re-anch
    `chipin-app.<sub>.workers.dev`, `chipin-site.<sub>.workers.dev` and
    `chipin-www.<sub>.workers.dev` serve nothing. Then set the repository variable
    `WORKERS_DRIFT_BASELINE` to the placeholder versions (section 6.2).
+   **Done differently (owner decision 2026-12-12):** the three prod Workers were created in the dashboard
+   as Hello World with `workers.dev` and Preview URLs off and no domains or routes, so no placeholder is
+   deployed; the baseline is their current single-version deployment. Their only Worker-level settings in
+   `wrangler.jsonc` (`workers_dev`, `preview_urls`) already match; a future Worker-level setting needs one
+   `wrangler deploy --env production`.
 5. **API tokens** on that account only, each with a 90-day expiry and a renewal reminder, named per
    purpose so the Cloudflare audit log shows which one acted, none with Zone or DNS permissions:
    - `chipin-workers-ci-dev` (Workers Scripts Edit): repository secret `CLOUDFLARE_API_TOKEN_DEV`,

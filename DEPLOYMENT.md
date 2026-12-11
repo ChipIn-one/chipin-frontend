@@ -451,8 +451,9 @@ promotes from his machine with his own token (`npm run release:promote`, PR 4b).
   cut-over, a rollback past retention, the rehearsal with `dry_run`). The guard
   refuses a tag off `master`, a moved tag (a run record, a `Workers Production`
   receipt or a GitHub Release with a SHA `target_commitish` on another commit)
-  and a tag never released (no `vercel[bot]` `Production – chipin-frontend`
-  Deployment on its commit and no record of a qualifying `release.yml` run).
+  and a tag never released (no valid `Workers Production – chipin-app` receipt
+  naming it, no `vercel[bot]` `Production – chipin-frontend` Deployment on its
+  commit and no record of a qualifying `release.yml` run).
 - `targets`: `app+site` (default), `app` or `site` (`site` includes
   `chipin-www`).
 
@@ -483,6 +484,56 @@ secrets `CLOUDFLARE_API_TOKEN_RELEASE` (token `chipin-workers-ci-release`,
 Workers Scripts Edit) and `SENTRY_AUTH_TOKEN` (`project:releases`); repository
 variables `CLOUDFLARE_ACCOUNT_ID`, `VITE_SENTRY_DSN`,
 `VITE_FEATURE_OFFLINE_WRITES`, `SENTRY_ORG` and `SENTRY_PROJECT`.
+
+### Receipts, follow-up and drift check (PR 4c)
+
+After the last target, `npm run release:promote` dispatches
+`release-after-promote.yml` (inputs `tag`, `release_run_id`, `targets`, `kind`)
+and, when that run succeeded, `release-followup.yml` (input `receipt_run_id`).
+Never press GitHub's **Re-run** on either receipt run: a re-run attempt voids
+the receipt; run the promote command again (a new dispatch).
+
+- `release-after-promote.yml` has one job, `receipt` (the registry job of the
+  completion engine, task `deploy:workers-production`). With
+  `CLOUDFLARE_API_TOKEN_READ` it verifies all three prod Workers on every run
+  (targets on the recorded version at 100%, non-targets on the carry-forward
+  receipt's version, the history since each anchor on known versions only) and
+  that `app.chipin.one` / `chipin.one` serve the expected `index.html` and
+  `www.chipin.one` answers `301`. Then, with `GITHUB_TOKEN`, it writes the
+  informational `– chipin-site` / `– chipin-www` receipts (a failure there is
+  only a warning), then a fresh `Workers Production – chipin-app` receipt whose
+  payload holds all three Workers, and logs exactly one
+  `Production receipt: deployment <id> for <sha>` notice; a rollback marks the
+  bad release's app receipts `inactive` last.
+  Before the cut-over the real hosts serve Vercel's build, so the run fails and
+  writes nothing.
+- `release-followup.yml` refuses anything but the newest successful receipt
+  run, reads tag, kind and targets from its receipt and runs the Sentry deploy,
+  the `frontend-production-deployed` dispatch to `ChipIn-one/.github`
+  (`kind=release`), the Release QA close, IndexNow (`indexnow.yml` as
+  `workflow_call`, when the site was promoted) and the Slack message (promote or
+  rollback; a marker per tag and kind prevents a second message on a resume).
+  `kind=cutover` is the Sentry deploy only.
+- `workers-drift.yml` (schedule `23 */6 * * *` and by hand) compares the prod
+  Workers with the carry-forward receipt (before the first receipt: the
+  variable `WORKERS_DRIFT_BASELINE`) and fails on an untrusted or forged
+  receipt, a different active version, an unknown version or a history that no
+  longer reaches the anchor, an unfinished promote older than 6 hours,
+  `workers_dev` / `preview_urls` on, a re-anchor (four scheduled runs after its
+  receipt) and a left-over baseline. The failed scheduled run is the alert: GitHub
+  mails it only to the user who last changed the `schedule` line, so the owner
+  commits (or merges as the commit author) any change of that line himself and
+  keeps email notifications for failed Actions workflows on, then confirms one
+  alert mail arrived (spec §11 step 6).
+
+Owner setup for PR 4c (spec §11): repository secret
+`CLOUDFLARE_API_TOKEN_READ` (token `chipin-workers-read`, Workers Scripts
+Read only; used by `release-after-promote.yml` and `workers-drift.yml`); the
+existing secrets `CHIPIN_COMPLETION_DISPATCH_TOKEN`, `SENTRY_AUTH_TOKEN` and
+`SLACK_WEBHOOK_FE_RELEASES` (now also read by `release-followup.yml`); the
+variable `WORKERS_DRIFT_BASELINE` after the bootstrap (updated after the
+rehearsal, deleted after the first release receipt). Agents never set
+`WORKERS_DRIFT_BASELINE` or `WORKERS_DRIFT_REANCHOR`.
 
 ## Domains and rollback
 

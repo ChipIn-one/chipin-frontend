@@ -1051,3 +1051,135 @@ describe('no workflow moves traffic on, or reconfigures, a prod Worker (D7)', ()
         );
     });
 });
+
+describe('release-after-promote.yml, release-followup.yml, workers-drift.yml (§6.2, PR 4c)', () => {
+    const receipt = load('release-after-promote.yml');
+    const followup = load('release-followup.yml');
+    const drift = load('workers-drift.yml');
+    const secretsOf = value => [
+        ...new Set(JSON.stringify(value).match(/secrets\.[A-Z_]+/gu) ?? []),
+    ];
+    const config = readFileSync('tools/release-promote/config.mjs', 'utf8');
+    const promote = readFileSync('tools/release-promote/promote.mjs', 'utf8');
+
+    test('release-after-promote.yml has exactly one job, the registry job, with the four inputs the tool dispatches', () => {
+        expect(Object.keys(receipt.on)).toEqual(['workflow_dispatch']);
+        expect(Object.keys(receipt.on.workflow_dispatch.inputs)).toEqual([
+            'tag',
+            'release_run_id',
+            'targets',
+            'kind',
+        ]);
+        expect(receipt.on.workflow_dispatch.inputs.targets.options).toEqual([
+            'app+site',
+            'app',
+            'site',
+        ]);
+        expect(receipt.on.workflow_dispatch.inputs.kind.options).toEqual([
+            'release',
+            'rollback',
+            'cutover',
+        ]);
+        for (const key of ['tag', 'release_run_id: String(runId)', 'targets', 'kind'])
+            expect(promote).toContain(key);
+        expect(Object.keys(receipt.jobs)).toEqual(['receipt']);
+        expect(receipt.jobs.receipt.name).toBe('receipt');
+        expect(config).toContain("export const RECEIPT_JOB = 'receipt';");
+        expect(config).toContain("export const RECEIPT_TASK = 'deploy:workers-production';");
+        expect(receipt.jobs.receipt.permissions).toEqual({
+            contents: 'read',
+            actions: 'read',
+            deployments: 'write',
+        });
+        expect(secretsOf(receipt)).toEqual(['secrets.CLOUDFLARE_API_TOKEN_READ']);
+        expect(receipt.concurrency['cancel-in-progress']).toBe(false);
+    });
+
+    test('release-followup.yml takes only the receipt run id and holds the follow-up secrets', () => {
+        expect(Object.keys(followup.on.workflow_dispatch.inputs)).toEqual(['receipt_run_id']);
+        expect(promote).toContain('receipt_run_id: String(run.id)');
+        expect(followup.jobs.resolve.permissions).toEqual({
+            contents: 'read',
+            actions: 'read',
+            deployments: 'read',
+        });
+        expect(secretsOf(followup.jobs.resolve)).toEqual([]);
+        expect(secretsOf(followup.jobs.sentry)).toEqual(['secrets.SENTRY_AUTH_TOKEN']);
+        expect(secretsOf(followup.jobs.completion)).toEqual([
+            'secrets.CHIPIN_COMPLETION_DISPATCH_TOKEN',
+        ]);
+        expect(secretsOf(followup.jobs.notify)).toEqual(['secrets.SLACK_WEBHOOK_FE_RELEASES']);
+        expect(followup.jobs.completion.if).toBe("needs.resolve.outputs.kind == 'release'");
+        expect(followup.jobs['close-qa'].if).toBe("needs.resolve.outputs.kind == 'release'");
+        // release-qa close reads the newest Preview pin Deployment (#1322 review).
+        expect(followup.jobs['close-qa'].permissions).toEqual({
+            contents: 'read',
+            issues: 'write',
+            deployments: 'read',
+        });
+        expect(followup.jobs.indexnow.uses).toBe('./.github/workflows/indexnow.yml');
+        expect(Object.keys(load('indexnow.yml').on)).toContain('workflow_call');
+        const install = followup.jobs.sentry.steps.find(
+            step => step.name === 'Install the Sentry CLI',
+        );
+        expect(install['working-directory']).toBe('tools/sentry');
+        expect(install.run).toContain('npm ci --ignore-scripts --no-audit --no-fund');
+    });
+
+    test('workers-drift.yml runs four times a day, read-only, with the read token only', () => {
+        expect(drift.on.schedule).toEqual([{ cron: '23 */6 * * *' }]);
+        expect(drift.on).toHaveProperty('workflow_dispatch');
+        expect(drift.jobs.drift.permissions).toEqual({
+            contents: 'read',
+            actions: 'read',
+            deployments: 'read',
+        });
+        expect(secretsOf(drift)).toEqual(['secrets.CLOUDFLARE_API_TOKEN_READ']);
+        expect(config).toContain("export const DRIFT_WORKFLOW = 'workers-drift.yml';");
+    });
+
+    test.each([
+        ['release-after-promote.yml', 'receipt'],
+        ['release-followup.yml', 'resolve'],
+        ['workers-drift.yml', 'drift'],
+    ])(
+        '%s runs only on master: the %s job is gated on refs/heads/master and checks out master history (origin/master for the receipt rules)',
+        (name, gate) => {
+            const workflow = load(name);
+            expect(workflow.jobs[gate].if).toContain("github.ref == 'refs/heads/master'");
+            expect(workflow.jobs[gate].if).toContain("github.repository_owner == 'ChipIn-one'");
+            // Every other job runs only after the gated one.
+            for (const [id, job] of Object.entries(workflow.jobs)) {
+                if (id !== gate) expect([job.needs].flat()).toContain(gate);
+            }
+            // checkAppReceipt needs origin/master (onMaster): a full-history checkout of master provides it.
+            const checkout = workflow.jobs[gate].steps.find(step =>
+                String(step.uses).startsWith('actions/checkout@'),
+            );
+            expect(checkout.with).toMatchObject({ ref: 'master', 'fetch-depth': 0 });
+        },
+    );
+
+    test.each(['release-after-promote.yml', 'release-followup.yml', 'workers-drift.yml'])(
+        '%s runs no wrangler, uses no environment and passes values to run: only through env:',
+        name => {
+            const workflow = load(name);
+            expect(wranglerCalls(workflow)).toEqual([]);
+            const code = read(name)
+                .split('\n')
+                .filter(line => !line.trim().startsWith('#'))
+                .join('\n');
+            expect(code).not.toMatch(/\bwrangler\b/u);
+            expect(read(name)).not.toMatch(/^\s*environment:/mu);
+            expect(workflow.permissions).toEqual({});
+            for (const step of steps(workflow)) expect(step.run ?? '').not.toContain('${{');
+            for (const job of Object.values(workflow.jobs)) {
+                if (!job.uses) expect(job['runs-on']).toBe('ubuntu-24.04');
+                for (const step of job.steps ?? []) {
+                    if (String(step.uses).startsWith('actions/checkout@'))
+                        expect(step.with['persist-credentials']).toBe(false);
+                }
+            }
+        },
+    );
+});
