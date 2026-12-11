@@ -26,6 +26,16 @@
             "statusCode": 301
         },
         {
+            "source": "/group/join/:token",
+            "destination": "/join/group/:token",
+            "statusCode": 301
+        },
+        {
+            "source": "/friends/join/:token",
+            "destination": "/join/friend/:token",
+            "statusCode": 301
+        },
+        {
             "source": "/sitemap.xml",
             "destination": "/sitemap-index.xml",
             "statusCode": 302

@@ -170,8 +170,10 @@ describe('apps/site/vercel.json', () => {
 });
 
 // ---- 04-3d, 04-5a: the site redirects (spec 04 §2.9, §3.2, §4.2) ----
-// 04-5a (owner decision 2026-11-27): the move redirects of old app URLs and invite links are
-// deleted, not switched to 301. What stays normalizes site URLs only.
+// 04-5a (owner decision 2026-11-27): the move redirects of old app URLs are deleted, not switched
+// to 301. The old invite links keep a 301 to the invite landing (spec 04 §4.2, §4.6 "keep
+// indefinitely"; the knowledge base's invite landing section says the same).
+// The other rows normalize site URLs only.
 
 const SITE_DIR = fileURLToPath(new URL('.', import.meta.url));
 
@@ -207,13 +209,21 @@ const isRemovedLocaleRedirect = (redirect: Redirect): boolean =>
 // #499: the one host-scoped row, www.chipin.one → chipin.one.
 const isWwwRedirect = (redirect: Redirect): boolean => redirect.has !== undefined;
 
+// The old app invite paths (`buildGroupInviteLink`/`buildFriendInviteLink` before 04-2g).
+const OLD_INVITE_REDIRECTS: readonly Redirect[] = [
+    { source: '/group/join/:token', destination: '/join/group/:token', statusCode: 301 },
+    { source: '/friends/join/:token', destination: '/join/friend/:token', statusCode: 301 },
+];
+const isOldInviteRedirect = (redirect: Redirect): boolean =>
+    OLD_INVITE_REDIRECTS.some(({ source }) => source === redirect.source);
+
 /** Site files a redirect must never shadow: a Vercel redirect fires before a file (§4.1). */
 const listFiles = (dir: string): string[] =>
     readdirSync(dir, { recursive: true, withFileTypes: true })
         .filter(entry => entry.isFile())
         .map(entry => `/${relative(dir, join(entry.parentPath, entry.name))}`);
 
-// Old app URLs and invite links of the app era: no longer redirected anywhere (04-5a).
+// Old app URLs of the app era: no longer redirected anywhere (04-5a).
 const OLD_APP_PATHS = [
     '/dashboard',
     '/dashboard/x',
@@ -225,8 +235,8 @@ const OLD_APP_PATHS = [
     '/activity',
     '/login',
     '/oauth/callback?code=x&returnTo=%2Fgroup%2F1',
-    `/group/join/${TOKEN}`,
-    `/friends/join/${TOKEN}`,
+    '/group/join',
+    '/friends/join/',
     '/app.html',
 ];
 
@@ -235,6 +245,29 @@ describe('site redirects (§3.2, §4.2, 04-5a)', () => {
         for (const path of OLD_APP_PATHS) {
             expect([path, request(path, host).status]).toEqual([path, 200]);
         }
+    });
+
+    test('the old invite rows come right after the www row, as 301 to the landing', () => {
+        expect(redirects.slice(1, 3)).toEqual(OLD_INVITE_REDIRECTS);
+    });
+
+    test.each(SITE_HOSTS)('on %s an old invite link 301s to the invite landing', host => {
+        for (const [path, location] of [
+            [`/group/join/${TOKEN}`, `/join/group/${TOKEN}`],
+            [`/friends/join/${TOKEN}`, `/join/friend/${TOKEN}`],
+            [`/group/join/${TOKEN}?utm_source=x`, `/join/group/${TOKEN}?utm_source=x`],
+        ]) {
+            const { status, location: actual } = request(path, host);
+
+            expect([path, status, actual]).toEqual([path, 301, location]);
+        }
+    });
+
+    test('an old invite link on www.chipin.one goes to chipin.one first', () => {
+        expect(request(`/group/join/${TOKEN}`, WWW)).toMatchObject({
+            status: 301,
+            location: `https://chipin.one/group/join/${TOKEN}`,
+        });
     });
 
     test('the only host-scoped redirect is the first row, www.chipin.one → chipin.one', () => {
@@ -279,6 +312,7 @@ describe('site redirects (§3.2, §4.2, 04-5a)', () => {
         }
         expect(permanent.filter(isRemovedLocaleRedirect)).toHaveLength(1);
         expect(permanent.filter(isWwwRedirect)).toHaveLength(1);
+        expect(permanent.filter(isOldInviteRedirect)).toEqual(OLD_INVITE_REDIRECTS);
     });
 
     // §3.2: `/<locale>` → `/<locale>/` for locale homes and `/<page>/` → `/<page>` for other pages.
@@ -304,7 +338,8 @@ describe('site redirects (§3.2, §4.2, 04-5a)', () => {
                 redirect =>
                     redirect.statusCode === 301 &&
                     !isRemovedLocaleRedirect(redirect) &&
-                    !isWwwRedirect(redirect),
+                    !isWwwRedirect(redirect) &&
+                    !isOldInviteRedirect(redirect),
             )
             .map(({ source, destination }) => ({ source, destination }));
 
@@ -380,11 +415,13 @@ describe('paths the site never redirects (§4.2)', () => {
         }
     });
 
-    // The rows only normalize site URLs (§3.2, A-33, #609).
+    // Besides the old invite rows, the rows only normalize site URLs (§3.2, A-33, #609).
     test('the redirect rows are the same-site ones', () => {
         expect(redirects.map(({ source }) => source)).toEqual([
             // #499: www.chipin.one → chipin.one, pinned by "the only host-scoped redirect ...".
             '/:path(.*)',
+            // Pinned by "the old invite rows come right after the www row ...".
+            ...OLD_INVITE_REDIRECTS.map(({ source }) => source),
             '/sitemap.xml',
             '/index.html',
             '/:path([^/\\\\].*?)/index.html',
@@ -395,7 +432,8 @@ describe('paths the site never redirects (§4.2)', () => {
                     redirect =>
                         redirect.statusCode === 301 &&
                         !isRemovedLocaleRedirect(redirect) &&
-                        !isWwwRedirect(redirect),
+                        !isWwwRedirect(redirect) &&
+                        !isOldInviteRedirect(redirect),
                 )
                 .map(({ source }) => source),
         ]);
