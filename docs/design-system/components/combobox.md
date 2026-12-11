@@ -38,6 +38,8 @@ Source: [`basics/combobox/Combobox.tsx`](../../../apps/app/src/basics/combobox/C
 | `emptyText`     | `string`                    | required | Shown when `items` is empty and nothing is typed                                    |
 | `recentValues`  | `readonly string[]`         | `[]`     | Shown first under "Recent" while the search is empty; unknown or repeated dropped   |
 | `allLabel`      | `string`                    | —        | The title of the full list under Recent ("All currencies"); only with Recent        |
+| `subtitle`      | `string`                    | —        | The Sheet's helper line under the title (KB USR-119: "Who paid the bill?")          |
+| `headerAction`  | `ReactNode`                 | —        | The Sheet's icon button before the title (KB USR-118: the help ⓘ)                   |
 
 `ComboboxItem`: `value`, `label` (the row title; searched and highlighted), `detail?` (the trailing
 value in secondary text; searched and highlighted; `CurrencyCombobox` omits it when the name is the

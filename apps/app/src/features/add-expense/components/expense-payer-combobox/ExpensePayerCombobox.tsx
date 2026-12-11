@@ -7,6 +7,7 @@ import { type ExpenseParticipant, useExpenseModalStore } from 'store/expenseModa
 import { Avatar } from 'basics/avatar';
 import { Combobox, type ComboboxItem } from 'basics/combobox';
 
+import { ExpenseHelpInfoButton } from '../expense-help-sheet/ExpenseHelpSheet';
 import { ExpensePickerRow } from '../expense-picker-row/ExpensePickerRow';
 
 const ExpensePayerCombobox = () => {
@@ -66,6 +67,9 @@ const ExpensePayerCombobox = () => {
     return (
         <Combobox
             title={t('common:fields.paidBy')}
+            // KB USR-119: one helper line under the title; USR-118: the ⓘ opens How it works.
+            subtitle={t('expenses.modal.payerHelper')}
+            headerAction={<ExpenseHelpInfoButton />}
             items={items}
             value={selectedPayer}
             onChange={onPaidByChange}

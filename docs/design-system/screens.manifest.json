@@ -1553,6 +1553,40 @@
             "notes": "KB EXP-075 short form with More options open: Category and Date in place, the row reads Fewer options"
         },
         {
+            "id": "modal.add-expense.tip",
+            "app": "app",
+            "routeId": "group",
+            "path": "/group/:groupId",
+            "kind": "modal",
+            "parent": "modal.add-expense.group",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "group-pair",
+                "fixture": "signIn(A)",
+                "steps": ["openGroupWithGroupsList(page, groupId)", "click Add expense"]
+            },
+            "notes": "KB USR-117: the info tip under Paid by and Split (Who paid and who shares, How it works, ×) on the first 3 new expenses of the user on the device; never in an edit"
+        },
+        {
+            "id": "modal.add-expense.help",
+            "app": "app",
+            "routeId": "group",
+            "path": "/group/:groupId",
+            "kind": "modal",
+            "parent": "modal.add-expense.tip",
+            "auth": "signed-in",
+            "setup": {
+                "scenario": "group-pair",
+                "fixture": "signIn(A)",
+                "steps": [
+                    "openGroupWithGroupsList(page, groupId)",
+                    "click Add expense",
+                    "click How it works"
+                ]
+            },
+            "notes": "KB USR-118: the How it works sheet (560 dialog from sm): the welcome scene 248 x 186, then Paid by, Split, Balances and Got it. Also from the ⓘ of the Paid by and Split sheets (USR-119 helper line under their title)"
+        },
+        {
             "id": "modal.add-expense.no-friend",
             "app": "app",
             "routeId": "dashboard",

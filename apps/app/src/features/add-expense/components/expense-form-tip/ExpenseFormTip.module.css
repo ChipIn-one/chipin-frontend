@@ -1,0 +1,25 @@
+/* KB USR-117 (p140-Form-Phone a): title, the defaults line, then "How it works" under them. */
+.content {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--cp-space-1);
+    min-width: 0;
+}
+
+/* Copy (owner 2026-12-11): one or two lines, no single word alone on the last line. */
+.title {
+    margin: 0;
+    font: var(--cp-type-label);
+    text-wrap: pretty;
+}
+
+.text {
+    margin: 0;
+    text-wrap: pretty;
+}
+
+/* The sm tertiary Button's own inline padding would indent its label: line it up with the text. */
+.action {
+    margin-inline-start: calc(-1 * (var(--cp-space-3) + var(--cp-space-1) / 2));
+}
