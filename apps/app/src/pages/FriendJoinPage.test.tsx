@@ -220,26 +220,24 @@ test('shows the invalid screen when the backend does not know the token', () => 
 test.each([
     ['409', apiError(409)],
     ['network', { isAxiosError: true }],
-])('shows the error screen on a %s failure and retries exactly once', (_name, error) => {
+])('shows the error screen on a %s failure and retries exactly once', async (_name, error) => {
     const user = userEvent.setup();
     mocks.acceptFriendInvite.mockRejectedValueOnce(error).mockResolvedValueOnce(FRIEND);
 
     renderPage();
 
-    return user
-        .click(joinButton())
-        .then(() => {
-            expect(screen.getByRole('alert').textContent).toBe(
-                i18n.t('toasts:friend.inviteJoinError'),
-            );
-            expect(toast.error).not.toHaveBeenCalled();
+    await user.click(joinButton());
+    expect((await screen.findByRole('alert')).textContent).toBe(
+        i18n.t('toasts:friend.inviteJoinError'),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
 
-            return user.click(screen.getByRole('button', { name: i18n.t('friends:join.retry') }));
-        })
-        .then(() => {
-            expect(mocks.acceptFriendInvite).toHaveBeenCalledTimes(2);
-            expect(currentRoute()).toBe(ROUTES.FRIENDS);
-        });
+    await user.click(screen.getByRole('button', { name: i18n.t('friends:join.retry') }));
+    // The retry resolves and navigates asynchronously.
+    await waitFor(() => {
+        expect(currentRoute()).toBe(ROUTES.FRIENDS);
+    });
+    expect(mocks.acceptFriendInvite).toHaveBeenCalledTimes(2);
 });
 
 test('releases the loading state but does not navigate after the auth session changes', () => {

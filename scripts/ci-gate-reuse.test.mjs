@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
     collectGateJobs,
@@ -282,6 +282,15 @@ describe('collectGateJobs paging', () => {
 });
 
 describe('main', () => {
+    // `main` logs for the job log; a real `::warning::` line here would become a bogus annotation
+    // on every CI run, so the tests capture the log and assert on it.
+    let log;
+
+    beforeEach(() => {
+        log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    });
+
+    const logged = () => log.mock.calls.map(([line]) => line);
     const run = async (env, request) => {
         const output = join(mkdtempSync(join(tmpdir(), 'gate-reuse-')), 'out');
         const decision = await main(
@@ -314,6 +323,7 @@ describe('main', () => {
 
         expect(result.decision.reuse).toBe(true);
         expect(result.output).toBe('reuse=true\n');
+        expect(logged().some(line => line.startsWith('::warning::'))).toBe(false);
     });
 
     test('writes reuse=false on an API error or an invalid SHA', async () => {
@@ -325,5 +335,9 @@ describe('main', () => {
         expect((await run({ HEAD_SHA: 'main' }, api([passed(1, 't')]))).output).toBe(
             'reuse=false\n',
         );
+        expect(logged().filter(line => line.startsWith('::warning::'))).toEqual([
+            '::warning::gate reuse lookup failed, running the full gate: HTTP 500',
+            '::warning::gate reuse lookup failed, running the full gate: invalid HEAD_SHA: main',
+        ]);
     });
 });

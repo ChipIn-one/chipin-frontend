@@ -581,7 +581,7 @@ describe('with the loader (the whole tree)', () => {
             useAuthStore.getState().expireSession();
         });
 
-        expect(screen.getByTestId('auth-modal')).toBeTruthy();
+        expect(await screen.findByTestId('auth-modal')).toBeTruthy();
         expect(screen.getByText('group')).toBe(page);
         expect(page.closest('[inert]')?.getAttribute('aria-hidden')).toBe('true');
     });

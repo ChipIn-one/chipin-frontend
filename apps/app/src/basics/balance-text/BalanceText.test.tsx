@@ -101,16 +101,16 @@ test('ACT-026 labels replace the balance words and keep the kinds, amounts and c
     expect(screen.queryByText(/You are owed|You owe/)).toBeNull();
 });
 
-test('#1211 shows the currency minor units: a 0.5 JPY debt as 1 JPY, KWD with 3 decimals', () => {
+test('#1211 shows the currency minor units: a 0.5 JPY debt as 1 JPY, KWD and BHD with 3 decimals', () => {
     render(
         <BalanceText
-            owed={[money(24_690n, 'KWD'), money(4n, 'KWD')]}
+            owed={[money(24_690n, 'KWD'), money(4n, 'BHD')]}
             owe={[money(-5_000n, 'JPY')]}
         />,
     );
 
     expect(screen.getByText(/^You are owed/).textContent).toBe(
-        'You are owed 2.469 KWD, < 0.001 KWD',
+        'You are owed 2.469 KWD, < 0.001 BHD',
     );
     expect(screen.getByText(/^You owe/).textContent).toBe('You owe 1 JPY');
 });

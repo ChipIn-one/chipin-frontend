@@ -562,9 +562,11 @@ test('a failed avatar upload rejects with a toast and keeps the picture', async 
     );
     const { result } = renderHook(() => useUploadAvatar());
 
-    await expect(
-        act(() => result.current.uploadAvatar({ file: new File(['a'], 'a.png') })),
-    ).rejects.toBeTruthy();
+    await act(() =>
+        expect(
+            result.current.uploadAvatar({ file: new File(['a'], 'a.png') }),
+        ).rejects.toBeTruthy(),
+    );
     expect(selfInCache()?.picture).toBeNull();
     expect(toast.error).toHaveBeenCalledTimes(1);
 });
@@ -629,7 +631,7 @@ test('a failed friend removal rejects with a toast and keeps the friends', async
     );
     const { result } = renderHook(() => useRemoveKnownUser());
 
-    await expect(act(() => result.current.removeKnownUser('friend-1'))).rejects.toBeTruthy();
+    await act(() => expect(result.current.removeKnownUser('friend-1')).rejects.toBeTruthy());
     expect(client.getQueryState(usersKeys.known())?.isInvalidated).toBe(false);
     expect(toast.error).toHaveBeenCalledTimes(1);
 });
@@ -639,7 +641,7 @@ test('a network failure of a friend removal shows the translated generic error',
     server.use(http.delete('*/users/known-users/:id', () => HttpResponse.error()));
     const { result } = renderHook(() => useRemoveKnownUser());
 
-    await expect(act(() => result.current.removeKnownUser('friend-1'))).rejects.toBeTruthy();
+    await act(() => expect(result.current.removeKnownUser('friend-1')).rejects.toBeTruthy());
     expect(toast.error).toHaveBeenCalledWith('toasts:common.requestFailed');
 });
 
@@ -660,7 +662,7 @@ test('a friend removal failing after the session ended shows no error', async ()
     });
     invalidateAuthSession();
     gate.resolve();
-    await expect(act(() => done)).rejects.toBeTruthy();
+    await act(() => expect(done).rejects.toBeTruthy());
     expect(toast.error).not.toHaveBeenCalled();
 });
 
@@ -668,7 +670,7 @@ test('removing a friend is refused offline and with an invalid id', async () => 
     signInWithCachedSelf();
     const { result } = renderHook(() => useRemoveKnownUser());
 
-    await expect(act(() => result.current.removeKnownUser('a/b'))).rejects.toBeTruthy();
+    await act(() => expect(result.current.removeKnownUser('a/b')).rejects.toBeTruthy());
     expect(toast.error).toHaveBeenLastCalledWith('toasts:common.requestFailed');
     onlineManager.setOnline(false);
     await expect(result.current.removeKnownUser('friend-1')).rejects.toBeInstanceOf(
