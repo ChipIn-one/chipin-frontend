@@ -46,16 +46,14 @@ on:
         required: false
       CHIPIN_CONTRACT_SWAGGER_PASSWORD:
         required: false
-      VERCEL_AUTOMATION_BYPASS_SECRET:
-        required: false
 
 permissions: {}
 
 jobs:
   # Trust boundary (docs/e2e-tests.md): the checked-out code, including its own playwright.config.ts
-  # and the install scripts of its lockfile, runs in this job with the staging Basic secrets (and,
-  # for a Preview, the optional Vercel bypass secret) in the test-run, artifact-scan and final purge
-  # steps only.
+  # and the install scripts of its lockfile, runs in this job with the staging Basic secrets in the
+  # test-run, artifact-scan and final purge steps only. A Preview needs no bypass secret: Workers
+  # version and alias hosts are public (docs/architecture/workers-release-flow.md §5.2).
   run:
     name: run
     runs-on: ubuntu-24.04
@@ -197,8 +195,8 @@ jobs:
           fi
       # `dev-server`: the commit's code on the Vite dev server (it runs in the image too), which
       # proxies `/api` to the staging API; from the repository root. `preview`: the resolved
-      # immutable Preview; playwright.config.ts rejects anything outside its allowlist (production is
-      # forbidden), and the optional Vercel bypass secret is sent only to the Preview origin.
+      # immutable Preview (a Workers version host); playwright.config.ts rejects anything outside its
+      # allowlist (production and app-preview.chipin.one are forbidden).
       # The run's purge is the global teardown inside this step, so it has finished, after a pass or
       # a failure, before any artifact step below.
       # Only this command runs in the image, on the host's npm ci tree and under the runner's Node,
@@ -212,7 +210,6 @@ jobs:
         env:
           CHIPIN_CONTRACT_SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
           CHIPIN_CONTRACT_SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           CHIPIN_E2E_RUN_ID: ${{ steps.run.outputs.id }}
           CHIPIN_E2E_BASE_URL: ${{ inputs.base_url }}
           CHIPIN_E2E_JSON_REPORT: ${{ runner.temp }}/playwright-results.json
@@ -238,7 +235,6 @@ jobs:
                 -e PROFILE
                 -e CHIPIN_CONTRACT_SWAGGER_USER
                 -e CHIPIN_CONTRACT_SWAGGER_PASSWORD
-                -e VERCEL_AUTOMATION_BYPASS_SECRET
                 -e CHIPIN_E2E_RUN_ID
                 -e CHIPIN_E2E_BASE_URL
                 -e CHIPIN_E2E_JSON_REPORT
@@ -340,16 +336,14 @@ jobs:
           fi
       # The repository is public: the report and traces are uploaded only after a verified purge
       # (they can hold the session cookie and access tokens of the run's users, deleted by then) and
-      # only when they contain neither the Basic password, the Basic token nor the Vercel bypass
-      # secret when one is set (the PR smoke never gets it), also inside zip files and the HTML
-      # report's embedded data. Only file names are printed, never a value.
+      # only when they contain neither the Basic password nor the Basic token, also inside zip files
+      # and the HTML report's embedded data. Only file names are printed, never a value.
       - name: Scan artifacts for credentials
         id: scan
         if: failure() && steps.purge-marker.outputs.verified == 'true'
         env:
           SWAGGER_USER: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}
           SWAGGER_PASSWORD: ${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}
-          VERCEL_BYPASS: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         shell: bash
         run: |
           python3 - <<'PY'
@@ -358,8 +352,6 @@ jobs:
           user = os.environ["SWAGGER_USER"].encode()
           password = os.environ["SWAGGER_PASSWORD"].encode()
           needles = [password, base64.b64encode(user + b":" + password)]
-          if os.environ.get("VERCEL_BYPASS"):
-              needles.append(os.environ["VERCEL_BYPASS"].encode())
           embedded = re.compile(rb"data:application/zip;base64,([A-Za-z0-9+/=]+)")
           hits = []
 

@@ -154,8 +154,28 @@ export const checkReleaseQaPin = async ({ github, repository, force }) => {
     return issue;
 };
 
-/** Records the pin as a Deployment `Preview pin – app-preview.chipin.one` of `sha`. */
-export const recordPin = async ({ github, repository, sha, pr, versionId, logUrl }) => {
+/**
+ * Records the pin as a Deployment `Preview pin – app-preview.chipin.one` of `sha`. `source` is `manual` (this
+ * workflow) or `release-qa` (prepare-release-qa.yml, with the QA Issue number in `issue`), which `checkReleaseQaPin`
+ * reads to protect the round's pin.
+ */
+export const recordPin = async ({
+    github,
+    repository,
+    sha,
+    pr,
+    versionId,
+    logUrl,
+    source = 'manual',
+    issue = '',
+}) => {
+    let qaIssue = null;
+    if (source === 'release-qa') {
+        if (!/^[1-9][0-9]*$/u.test(String(issue))) throw new Error('ISSUE is malformed');
+        qaIssue = Number(issue);
+    } else if (source !== 'manual') {
+        throw new Error('SOURCE must be manual or release-qa');
+    }
     const deployment = await github.post(`/repos/${repository}/deployments`, {
         ref: sha,
         environment: PREVIEW_PIN_ENVIRONMENT,
@@ -164,7 +184,13 @@ export const recordPin = async ({ github, repository, sha, pr, versionId, logUrl
         required_contexts: [],
         auto_merge: false,
         description: `${PIN_WORKER} ${versionId}`,
-        payload: { worker: PIN_WORKER, version_id: versionId, source: 'manual', pr: pr || null },
+        payload: {
+            worker: PIN_WORKER,
+            version_id: versionId,
+            source,
+            pr: pr || null,
+            ...(qaIssue ? { issue: qaIssue } : {}),
+        },
     });
     if (!Number.isInteger(deployment?.id)) throw new Error('GitHub returned no Deployment id');
     await github.post(`/repos/${repository}/deployments/${deployment.id}/statuses`, {
@@ -252,6 +278,8 @@ export const main = async ({
                 pr: env.PR ?? '',
                 versionId: env.VERSION_ID ?? '',
                 logUrl: env.LOG_URL ?? '',
+                source: env.SOURCE || 'manual',
+                issue: env.ISSUE ?? '',
             });
             writeOutputs(env, { deployment_id: id });
             return id;

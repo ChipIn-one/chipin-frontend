@@ -55,13 +55,17 @@ describe('release-on-production workflow', () => {
     });
 
     // chipin-frontend#1045: after a fresh tag the QA Issue of the promoted SHA is commented on and closed.
-    test('close-qa runs only after a fresh tag, with Issue-write only, pinned actions and env-only inputs', () => {
+    test('close-qa runs only after a fresh tag, with Issue-write and the pin read only, pinned actions and env-only inputs', () => {
         const closeQa = workflow.jobs['close-qa'];
         expect(closeQa.needs).toEqual(['guard', 'release']);
         expect(closeQa.if).toBe("needs.release.outputs.outcome == 'RELEASED'");
         expect(closeQa['runs-on']).toBe('ubuntu-24.04');
         expect(closeQa['timeout-minutes']).toBe(3);
-        expect(closeQa.permissions).toEqual({ contents: 'read', issues: 'write' });
+        expect(closeQa.permissions).toEqual({
+            contents: 'read',
+            deployments: 'read',
+            issues: 'write',
+        });
         const [checkout, setupNode, run] = closeQa.steps;
         expect(closeQa.steps).toHaveLength(3);
         expect(checkout.uses).toBe(workflow.jobs.redeploy.steps[0].uses);

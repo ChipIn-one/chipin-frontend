@@ -224,6 +224,49 @@ describe('the release QA lock', () => {
     });
 });
 
+test('recordPin records a release QA pin with its Issue, which checkReleaseQaPin then protects', async () => {
+    const github = fakeGitHub({
+        [`POST /repos/${REPO}/deployments`]: { id: 5 },
+        [`POST /repos/${REPO}/deployments/5/statuses`]: {},
+    });
+    await recordPin({
+        github,
+        repository: REPO,
+        sha: SHA,
+        pr: '',
+        versionId: VERSION,
+        logUrl: 'u',
+        source: 'release-qa',
+        issue: '50',
+    });
+    expect(github.calls[0].body.payload).toEqual({
+        worker: 'chipin-app-preview',
+        version_id: VERSION,
+        source: 'release-qa',
+        pr: null,
+        issue: 50,
+    });
+    for (const [source, issue] of [
+        ['release-qa', ''],
+        ['release-qa', '0'],
+        ['release-qa', '5\n'],
+        ['other', '50'],
+    ]) {
+        await expect(
+            recordPin({
+                github: fakeGitHub({}),
+                repository: REPO,
+                sha: SHA,
+                pr: '',
+                versionId: VERSION,
+                logUrl: 'u',
+                source,
+                issue,
+            }),
+        ).rejects.toThrow(/ISSUE|SOURCE/);
+    }
+});
+
 test('recordPin writes the Preview pin Deployment of the SHA', async () => {
     const github = fakeGitHub({
         [`POST /repos/${REPO}/deployments`]: { id: 4 },

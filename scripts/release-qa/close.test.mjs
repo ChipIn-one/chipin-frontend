@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { resultOutcome } from './core.mjs';
+import { pinLine, resultOutcome } from './core.mjs';
 import {
+    checkPinnedSha,
     closedMarker,
     closeQaIssue,
     findOpenQaIssue,
@@ -35,7 +36,15 @@ const qaIssue = (number, { sha = SHA, title = `Release QA ${sha}`, body, ...rest
     ...rest,
 });
 
-const fakeApi = ({ issues = [], comments = [] } = {}) => {
+const VERSION_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const PIN_PATH = `${REPO_PATH}/deployments?environment=${encodeURIComponent('Preview pin \u2013 app-preview.chipin.one')}&per_page=1`;
+const pinnedIssue = (number, sha = SHA) =>
+    qaIssue(number, {
+        body: `${marker(sha)}\n- Immutable Preview URL: x\n${pinLine(sha, VERSION_ID)}\n`,
+    });
+
+// `pins`: the newest `Preview pin` Deployments (newest first) and the newest status of each.
+const fakeApi = ({ issues = [], comments = [], pins = [], pinStatus = 'success' } = {}) => {
     const calls = [];
     return {
         calls,
@@ -47,6 +56,9 @@ const fakeApi = ({ issues = [], comments = [] } = {}) => {
         },
         request(path, { method = 'GET', body } = {}) {
             calls.push({ method, path, body });
+            if (method === 'GET' && path === PIN_PATH) return Promise.resolve(pins.slice(0, 1));
+            if (method === 'GET' && /\/deployments\/\d+\/statuses\?per_page=1$/.test(path))
+                return Promise.resolve(pinStatus ? [{ state: pinStatus }] : []);
             return Promise.resolve({});
         },
     };
@@ -207,6 +219,71 @@ test('duplicates fail before any write', () => {
     return expect(closeQaIssue({ api, inputs: readCloseInputs(ENV) }))
         .rejects.toThrow(/Duplicate/)
         .then(() => expect(writes(api)).toEqual([]));
+});
+
+test('a pinned round closes while app-preview.chipin.one still serves the QA SHA', () => {
+    const api = fakeApi({ issues: [pinnedIssue(50)], pins: [{ id: 900, sha: SHA }] });
+    const log = [];
+    return closeQaIssue({ api, inputs: readCloseInputs(ENV), log: line => log.push(line) }).then(
+        result => {
+            expect(result).toEqual({ action: 'DONE', issue: 50, commented: true, closed: true });
+            expect(api.calls.map(call => call.path).slice(1, 3)).toEqual([
+                PIN_PATH,
+                `${REPO_PATH}/deployments/900/statuses?per_page=1`,
+            ]);
+            expect(log[0]).toBe(`app-preview.chipin.one is still pinned to ${SHA}.`);
+        },
+    );
+});
+
+test.each([
+    [
+        'another SHA pinned',
+        { pins: [{ id: 900, sha: OTHER }] },
+        /pinned to c{40} \(status success\), not the QA SHA/,
+    ],
+    [
+        'the pin not successful',
+        { pins: [{ id: 900, sha: SHA }], pinStatus: 'inactive' },
+        /status inactive/,
+    ],
+    ['no pin status', { pins: [{ id: 900, sha: SHA }], pinStatus: null }, /status undefined/],
+    ['no pin at all', { pins: [] }, /No Preview pin – app-preview.chipin.one Deployment/],
+])(
+    'a pinned round with %s fails and leaves the Issue open, before any write',
+    (_, pin, message) => {
+        const api = fakeApi({ issues: [pinnedIssue(50)], ...pin });
+        return expect(closeQaIssue({ api, inputs: readCloseInputs(ENV) }))
+            .rejects.toThrow(message)
+            .then(() => {
+                expect(writes(api)).toEqual([]);
+                return expect(
+                    checkPinnedSha({ api, issue: pinnedIssue(50), sha: SHA }),
+                ).rejects.toThrow(/QA Issue #50 stays open/);
+            });
+    },
+);
+
+test('an Issue naming another pinned SHA or two pins fails; an Issue without a pin skips the check', () => {
+    const api = fakeApi({ pins: [{ id: 900, sha: SHA }] });
+    return expect(checkPinnedSha({ api, issue: pinnedIssue(50, OTHER), sha: SHA }))
+        .rejects.toThrow(/names the pinned SHA c{40}, not a{40}/)
+        .then(() =>
+            expect(
+                checkPinnedSha({
+                    api,
+                    issue: qaIssue(51, {
+                        body: `${pinLine(SHA, VERSION_ID)}\n${pinLine(OTHER, VERSION_ID)}`,
+                    }),
+                    sha: SHA,
+                }),
+            ).rejects.toThrow(/more than one/),
+        )
+        .then(() => checkPinnedSha({ api, issue: qaIssue(52), sha: SHA }))
+        .then(value => {
+            expect(value).toBeNull();
+            expect(api.calls).toEqual([]);
+        });
 });
 
 test('the entry rejects bad input before it builds a GitHub transport', () =>

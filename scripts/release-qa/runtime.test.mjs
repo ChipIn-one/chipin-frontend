@@ -580,7 +580,15 @@ test('unauthorized QA result event cannot become a validated PASS', () => {
 });
 
 const OLD = 'c'.repeat(40);
-const PREVIEW_URL = 'https://chipin-frontend-abc-sylliks-projects.vercel.app';
+// Our Workers Preview Deployments (docs/architecture/workers-release-flow.md §5.2): the version preview URL starts
+// with the first 8 hex digits of the payload's version id.
+const WORKERS_PREVIEW = 'Workers Preview \u2013 chipin-app';
+const WORKERS_PREVIEW_QUERY = encodeURIComponent(WORKERS_PREVIEW);
+const versionId = (prefix = '1a2b3c4d') => `${prefix}-5e6f-4a7b-8c9d-0e1f2a3b4c5d`;
+const versionUrl = (prefix = '1a2b3c4d') =>
+    `https://${prefix}-chipin-app-preview.olegbalah.workers.dev`;
+const VERSION_ID = versionId();
+const PREVIEW_URL = versionUrl();
 const greenRun = sha => ({
     id: 1,
     head_sha: sha,
@@ -590,12 +598,24 @@ const greenRun = sha => ({
     event: 'push',
     path: '.github/workflows/frontend-ci.yml',
 });
-const previewFor = (id, sha, environment = 'Preview') => ({
+const previewFor = (
     id,
     sha,
-    ref: 'master',
+    environment = WORKERS_PREVIEW,
+    prefix = '1a2b3c4d',
+    source = 'master',
+) => ({
+    id,
+    sha,
+    ref: sha,
     environment,
-    creator: { login: 'vercel[bot]' },
+    creator: { login: 'github-actions[bot]' },
+    payload: {
+        worker: 'chipin-app-preview',
+        version_id: versionId(prefix),
+        alias_url: null,
+        source,
+    },
 });
 const ok = url => [{ state: 'success', environment_url: url }];
 
@@ -631,11 +651,13 @@ function resolverApi({
     };
 }
 
-test('zero-input resolver picks the newest successful vercel[bot] Preview of the master head with green frontend-ci', () => {
+test('zero-input resolver picks the newest successful Workers Preview of the master head with green frontend-ci', () => {
     const api = resolverApi({
-        previews: { [SHA]: [previewFor(41, SHA), previewFor(42, SHA)] },
+        previews: {
+            [SHA]: [previewFor(41, SHA, WORKERS_PREVIEW, 'abcd0000'), previewFor(42, SHA)],
+        },
         statuses: {
-            41: ok('https://chipin-frontend-old-sylliks-projects.vercel.app'),
+            41: ok(versionUrl('abcd0000')),
             42: ok(PREVIEW_URL),
         },
         runs: { [SHA]: [greenRun(SHA)] },
@@ -652,31 +674,38 @@ test('zero-input resolver picks the newest successful vercel[bot] Preview of the
     });
 });
 
-test('zero-input resolver takes the app Preview under its per-project name and skips the site Preview', () => {
+test('zero-input resolver takes a master build first and never a Vercel or site Preview', () => {
     const api = resolverApi({
         previews: {
             [SHA]: [
-                previewFor(41, SHA, 'Preview \u2013 chipin-frontend'),
-                previewFor(42, SHA, 'Preview \u2013 chipin-site'),
+                previewFor(40, SHA, WORKERS_PREVIEW, '1a2b3c4d', 'master'),
+                previewFor(41, SHA, WORKERS_PREVIEW, 'aaaa0000', 'pr'),
+                previewFor(42, SHA, 'Workers Preview \u2013 chipin-site', 'bbbb0000'),
+                previewFor(43, SHA, 'Preview \u2013 chipin-frontend', 'cccc0000'),
             ],
         },
         statuses: {
-            41: ok(PREVIEW_URL),
-            42: ok('https://chipin-frontend-site42-sylliks-projects.vercel.app'),
+            40: ok(PREVIEW_URL),
+            41: ok(versionUrl('aaaa0000')),
+            42: ok(versionUrl('bbbb0000')),
+            43: ok(versionUrl('cccc0000')),
         },
         runs: { [SHA]: [greenRun(SHA)] },
     });
     return resolveCandidate({ api }).then(value => {
-        expect(value).toMatchObject({ sha: SHA, deploymentId: 41, url: PREVIEW_URL });
+        expect(value).toMatchObject({ sha: SHA, deploymentId: 40, url: PREVIEW_URL });
     });
 });
 
 test('zero-input resolver falls back to the newest master SHA with a successful Preview and green frontend-ci', () => {
     const api = resolverApi({
         head: [SHA, BASE, OLD],
-        previews: { [BASE]: [previewFor(43, BASE)], [OLD]: [previewFor(44, OLD)] },
+        previews: {
+            [BASE]: [previewFor(43, BASE, WORKERS_PREVIEW, '0000abcd')],
+            [OLD]: [previewFor(44, OLD)],
+        },
         statuses: {
-            43: ok('https://chipin-frontend-mid-sylliks-projects.vercel.app'),
+            43: ok(versionUrl('0000abcd')),
             44: ok(PREVIEW_URL),
         },
         runs: {
@@ -701,13 +730,20 @@ test('zero-input resolver ignores a Preview for a non-head SHA, untrusted creato
                 { ...previewFor(46, SHA), creator: { login: 'syllik' } },
                 previewFor(47, SHA),
                 previewFor(48, SHA),
+                previewFor(49, SHA),
+                {
+                    ...previewFor(50, SHA),
+                    payload: { worker: 'chipin-app-dev', version_id: VERSION_ID },
+                },
             ],
         },
         statuses: {
             45: ok(PREVIEW_URL),
             46: ok(PREVIEW_URL),
             47: [{ state: 'failure', environment_url: PREVIEW_URL }],
-            48: ok('https://chipin-frontend-git-master-sylliks-projects.vercel.app'),
+            48: ok('https://master-chipin-app-preview.olegbalah.workers.dev'),
+            49: ok(versionUrl('9a9a9a9a')),
+            50: ok(PREVIEW_URL),
         },
         runs: { [SHA]: [greenRun(SHA)] },
     });
@@ -775,10 +811,12 @@ test('zero-input runs: an auto run in progress or a successful auto run for the 
 
 const COMMIT_LINK = `<https://github.com/ChipIn-one/chipin-frontend/commit/${SHA}|aaaaaaa>`;
 const LINK_LINES = [
-    `<${'https://chipin-frontend-abc-sylliks-projects.vercel.app'}|QA Build>`,
+    `<${PREVIEW_URL}|QA Build>`,
     '<https://github.com/ChipIn-one/chipin-frontend/issues/50|QA Issue #50>',
     '<https://github.com/ChipIn-one/chipin-frontend/blob/master/docs/qa/README.md|QA Guide>',
 ];
+// A prepared handoff links the pinned host: manual QA (Google sign-in included) runs on app-preview.chipin.one.
+const PIN_LINK_LINES = ['<https://app-preview.chipin.one|QA Build>', ...LINK_LINES.slice(1)];
 // No bare URL: every https:// must open a Slack link.
 const noBareUrl = text =>
     expect(text.replace(/<https:\/\/[^<>|\s]+\|[^<>|]+>/g, '')).not.toContain('https://');
@@ -840,14 +878,7 @@ function evidenceApi({
         request: path => {
             if (path.includes('/commits?sha=master'))
                 return Promise.resolve(head ? [{ sha: head.sha }, { sha: SHA }] : [{ sha: SHA }]);
-            if (path.endsWith('/deployments/42'))
-                return Promise.resolve({
-                    id: 42,
-                    sha: SHA,
-                    ref: SHA,
-                    environment: 'Preview',
-                    creator: { login: 'vercel[bot]' },
-                });
+            if (path.endsWith('/deployments/42')) return Promise.resolve(previewFor(42, SHA));
             if (path.includes('/rules/branches/master'))
                 return Promise.resolve([
                     {
@@ -882,9 +913,12 @@ function evidenceApi({
             throw new Error(`Unexpected request ${path}`);
         },
         list: path => {
-            if (path.endsWith(`/deployments?environment=Preview&sha=${SHA}`))
+            if (path.endsWith(`/deployments?environment=${WORKERS_PREVIEW_QUERY}&sha=${SHA}`))
                 return Promise.resolve([previewFor(42, SHA)]);
-            if (head && path.endsWith(`/deployments?environment=Preview&sha=${head.sha}`))
+            if (
+                head &&
+                path.endsWith(`/deployments?environment=${WORKERS_PREVIEW_QUERY}&sha=${head.sha}`)
+            )
                 return Promise.resolve(head.preview ? [previewFor(90, head.sha)] : []);
             if (
                 /\/deployments\?environment=(Preview|Production)%20%E2%80%93%20chipin-frontend/.test(
@@ -893,9 +927,7 @@ function evidenceApi({
             )
                 return Promise.resolve([]);
             if (head && path.endsWith('/deployments/90/statuses'))
-                return Promise.resolve(
-                    ok('https://chipin-frontend-head-sylliks-projects.vercel.app'),
-                );
+                return Promise.resolve(ok(PREVIEW_URL));
             if (path.endsWith('/deployments/42/statuses')) return Promise.resolve(ok(PREVIEW_URL));
             if (path.endsWith('/deployments?environment=Production'))
                 return Promise.resolve([
@@ -963,6 +995,9 @@ function evidenceApi({
 
 const ownerEnv = {
     CHIPIN_DEV_READ_TOKEN: 'read',
+    // The `pin` job's outputs: the candidate pinned on app-preview.chipin.one.
+    PINNED_SHA: SHA,
+    PINNED_VERSION_ID: VERSION_ID,
     GITHUB_ACTOR: 'syllik',
     GITHUB_TRIGGERING_ACTOR: 'syllik',
     GITHUB_REF: 'refs/heads/master',
@@ -1975,7 +2010,7 @@ for (const qaLogin of ['syllik', undefined]) {
                 expect(assignment.writes).toEqual([{ method: 'DELETE', assignees: ['qa-tester'] }]);
                 expect(assignment.issue().assignees).toEqual([{ login: 'syllik' }]);
                 expect(posted).toEqual([
-                    [`Релиз-кандидат ${COMMIT_LINK} — проверяет владелец`, ...LINK_LINES].join(
+                    [`Релиз-кандидат ${COMMIT_LINK} — проверяет владелец`, ...PIN_LINK_LINES].join(
                         '\n',
                     ),
                 ]);
@@ -2524,31 +2559,54 @@ test('after "Re-run failed jobs" the jobs list with filter=latest is read over a
     });
 });
 
-test('the Preview probe sends the bypass header only with a secret, only to the probed URL', () => {
+test('the Preview probe sends no header (Workers previews are public) and fails closed on a refused page', () => {
     const calls = [];
     const fetchImpl = (url, options) => {
-        calls.push({ url, headers: options.headers ?? null });
+        calls.push({ url, headers: options.headers ?? null, redirect: options.redirect });
         return Promise.resolve({ ok: true, headers: new Headers({ 'content-type': 'text/html' }) });
     };
-    return probePublicPreview(PREVIEW_URL, fetchImpl, 's3cr3t')
-        .then(() => probePublicPreview(PREVIEW_URL, fetchImpl, ''))
-        .then(() => probePublicPreview(PREVIEW_URL, fetchImpl, undefined))
-        .then(() => {
-            expect(calls).toEqual([
-                { url: PREVIEW_URL, headers: { 'x-vercel-protection-bypass': 's3cr3t' } },
-                { url: PREVIEW_URL, headers: null },
-                { url: PREVIEW_URL, headers: null },
-            ]);
-            // A protected Preview without the secret still fails closed, without the secret in the message.
-            const denied = () =>
-                Promise.resolve({ ok: false, status: 401, headers: new Headers() });
-            return probePublicPreview(PREVIEW_URL, denied, 's3cr3t').then(
-                () => {
-                    throw new Error('protected Preview accepted');
-                },
-                error => expect(error.message).not.toContain('s3cr3t'),
-            );
-        });
+    return probePublicPreview(PREVIEW_URL, fetchImpl).then(() => {
+        expect(calls).toEqual([{ url: PREVIEW_URL, headers: null, redirect: 'error' }]);
+        const denied = () => Promise.resolve({ ok: false, status: 401, headers: new Headers() });
+        return probePublicPreview(PREVIEW_URL, denied).then(
+            () => {
+                throw new Error('refused Preview accepted');
+            },
+            error => expect(error.message).toMatch(/not publicly accessible/),
+        );
+    });
+});
+
+test('prepare refuses a run whose pin is not the candidate', () => {
+    const rejects = (env, pattern) =>
+        prepareAndRecord({
+            env: { ...ownerEnv, CANDIDATE_SHA: '', PREVIEW_DEPLOYMENT_ID: '', ...env },
+            readApi: evidenceApi(),
+            writeApi: null,
+            probe: () => Promise.resolve(),
+        }).then(
+            () => {
+                throw new Error('accepted');
+            },
+            error => expect(error.message).toMatch(pattern),
+        );
+    return rejects({ PINNED_SHA: BASE }, /pinned to b{40} .*not the candidate a{40}/)
+        .then(() => rejects({ PINNED_VERSION_ID: versionId('9a9a9a9a') }, /not the candidate/))
+        .then(() => rejects({ PINNED_SHA: '' }, /PINNED_SHA/))
+        .then(() => rejects({ PINNED_VERSION_ID: 'x' }, /PINNED_VERSION_ID/));
+});
+
+test('emitResult writes the QA Issue number for the pin record only for a ready Issue', () => {
+    const outputs = [];
+    emitResult(
+        { outcome: 'QA_ISSUE_READY', issueNumber: 50, slack: null },
+        { write: () => undefined, output: text => outputs.push(text) },
+    );
+    emitResult(
+        { outcome: 'NO_MANUAL_QA_REQUIRED', slack: null },
+        { write: () => undefined, output: text => outputs.push(text) },
+    );
+    expect(outputs).toEqual(['slack_post=false\n', 'qa_issue=50\n', 'slack_post=false\n']);
 });
 
 test('a non-UI candidate with a failed matrix still states the failure in its one Slack line', () => {
@@ -2709,12 +2767,15 @@ test('a new QA Issue states a failed matrix at the top, per profile, before the 
             ]);
             expect(body).toContain('| Desktop WebKit | **failed** | 9 | 3 | 0 | 0 |');
             expect(body).toContain('| iPhone 15 (WebKit) | passed | 11 | 0 | 0 | 1 |');
+            expect(body).toContain(
+                `- Pinned on https://app-preview.chipin.one: ${SHA} (version ${VERSION_ID}); `,
+            );
             expect(body.match(/- \[ \] SMOKE-SHORT: /g) ?? []).toHaveLength(6);
             expect(posted).toEqual([
                 [
                     `<@U0C9X8T4R2Q> Релиз-кандидат ${COMMIT_LINK} — нужна проверка`,
                     `Автотесты в браузерах НЕ прошли (упали: Desktop WebKit) — <${MATRIX_RUN_URL}|Run>`,
-                    ...LINK_LINES,
+                    ...PIN_LINK_LINES,
                 ].join('\n'),
             ]);
             expect(events.at(-1)).toBe('slack');
@@ -2929,11 +2990,12 @@ test('the resolve job returns the candidate, its immutable Preview and the fallb
             sha: SHA,
             deploymentId: 42,
             url: PREVIEW_URL,
+            versionId: VERSION_ID,
             fallbackHead: HEAD,
             fallbackMissing: 'Preview',
         });
         expect(formatResolveOutputs(resolved)).toBe(
-            `sha=${SHA}\ndeployment_id=42\nurl=${PREVIEW_URL}\nfallback_head=${HEAD}\nfallback_missing=Preview\n`,
+            `sha=${SHA}\ndeployment_id=42\nurl=${PREVIEW_URL}\nversion_id=${VERSION_ID}\nfallback_head=${HEAD}\nfallback_missing=Preview\n`,
         );
         expect(
             fallbackFromEnv({ CANDIDATE_FALLBACK_HEAD: HEAD, CANDIDATE_FALLBACK_MISSING: 'CI' }),
@@ -3001,8 +3063,20 @@ test('the resolve job refuses other actors, a candidate outside master and unsaf
             ),
         )
         .then(() => {
-            const good = { sha: SHA, deploymentId: 42, url: PREVIEW_URL, fallbackHead: '' };
+            const good = {
+                sha: SHA,
+                deploymentId: 42,
+                url: PREVIEW_URL,
+                versionId: VERSION_ID,
+                fallbackHead: '',
+            };
+            expect(formatResolveOutputs(good)).toContain(`version_id=${VERSION_ID}\n`);
             for (const bad of [
+                { ...good, versionId: '' },
+                { ...good, versionId: versionId('9a9a9a9a') },
+                { ...good, versionId: `${VERSION_ID}\nsha=x` },
+                { ...good, url: 'https://pr-1-chipin-app-preview.olegbalah.workers.dev' },
+                { ...good, url: 'https://app-preview.chipin.one' },
                 { ...good, sha: 'main' },
                 { ...good, deploymentId: 0 },
                 { ...good, url: 'https://chipin.one' },
