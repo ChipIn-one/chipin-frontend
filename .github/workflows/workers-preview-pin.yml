@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read # the release QA lock reads the status of a prepare-release-qa.yml run
       deployments: write
       issues: write
       pull-requests: read

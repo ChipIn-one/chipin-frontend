@@ -164,7 +164,6 @@ test('both callers run the shared e2e-run.yml with explicit secrets and keep the
     expect(Object.keys(run.on.workflow_call.secrets)).toEqual([
         'CHIPIN_CONTRACT_SWAGGER_USER',
         'CHIPIN_CONTRACT_SWAGGER_PASSWORD',
-        'VERCEL_AUTOMATION_BYPASS_SECRET',
     ]);
     // Not required by GitHub; "Check the inputs" fails clearly when a Basic secret is empty.
     for (const secret of Object.values(run.on.workflow_call.secrets))
@@ -198,7 +197,6 @@ test('both callers run the shared e2e-run.yml with explicit secrets and keep the
         report_artifact_name: 'e2e-smoke-report-${{ github.run_id }}-${{ github.run_attempt }}',
         test_timeout_minutes: 10,
     });
-    // The smoke never gets the Vercel bypass secret.
     expect(e2eSmoke.secrets).toEqual({
         CHIPIN_CONTRACT_SWAGGER_USER: '${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}',
         CHIPIN_CONTRACT_SWAGGER_PASSWORD: '${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}',
@@ -217,7 +215,6 @@ test('both callers run the shared e2e-run.yml with explicit secrets and keep the
     expect(e2e.secrets).toEqual({
         CHIPIN_CONTRACT_SWAGGER_USER: '${{ secrets.CHIPIN_CONTRACT_SWAGGER_USER }}',
         CHIPIN_CONTRACT_SWAGGER_PASSWORD: '${{ secrets.CHIPIN_CONTRACT_SWAGGER_PASSWORD }}',
-        VERCEL_AUTOMATION_BYPASS_SECRET: '${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}',
     });
     const report = runSteps.find(step => step.name === 'Upload Playwright report and traces');
     expect(report.with.name).toBe('${{ inputs.report_artifact_name }}');
@@ -334,15 +331,21 @@ const expectTestsInPlaywrightImage = targets => {
     expect(runJob.env).toBeUndefined();
 };
 
-test('preparation runs resolve, then one e2e job per profile, then prepare, each behind the owner guard', () => {
-    expect(Object.keys(prepare.jobs)).toEqual(['resolve', 'e2e', 'prepare']);
+test('preparation runs resolve, then the e2e matrix and the pin, then prepare and the pin record, each behind the owner guard', () => {
+    expect(Object.keys(prepare.jobs)).toEqual(['resolve', 'e2e', 'pin', 'prepare', 'record-pin']);
     expect(prepare.permissions).toEqual({});
     for (const job of Object.values(prepare.jobs)) expect(job.if).toContain(OWNER_GUARD);
     expect(prepare.jobs.e2e.needs).toBe('resolve');
-    expect(prepare.jobs.prepare.needs).toEqual(['resolve', 'e2e']);
-    // A failed or missing matrix still reaches the QA Issue; a cancelled run does not.
+    expect(prepare.jobs.pin.needs).toBe('resolve');
+    expect(prepare.jobs.prepare.needs).toEqual(['resolve', 'e2e', 'pin']);
+    // A failed or missing matrix still reaches the QA Issue; a failed pin or a cancelled run does not.
     expect(prepare.jobs.prepare.if).toMatch(
-        /^!cancelled\(\) && needs\.resolve\.result == 'success' && /,
+        /^!cancelled\(\) && needs\.resolve\.result == 'success' && needs\.pin\.result == 'success' && /,
+    );
+    expect(prepare.jobs['record-pin'].needs).toEqual(['resolve', 'pin', 'prepare']);
+    // The Issue is added to the pin record only when prepare opened one.
+    expect(prepare.jobs['record-pin'].if).toMatch(
+        /^!cancelled\(\) && needs\.pin\.result == 'success' && needs\.prepare\.outputs\.qa_issue != '' && /,
     );
     expect(prepare.concurrency).toEqual({
         group: 'release-qa-${{ github.repository }}',
@@ -352,48 +355,96 @@ test('preparation runs resolve, then one e2e job per profile, then prepare, each
 
 const prepareRunOf = job => job.steps.find(step => step.run?.includes('release-qa-prepare.mjs'));
 
-test('only prepare holds the Issue, Slack and dev-read secrets; the e2e job holds only staging and bypass secrets', () => {
-    const { resolve, e2e, prepare: job } = prepare.jobs;
-    // The optional bypass secret reaches only the probe of the validated Preview URL.
-    expect(secretsOf(resolve)).toEqual(['VERCEL_AUTOMATION_BYPASS_SECRET']);
+test('only prepare holds the Issue, Slack and dev-read secrets; only pin holds the Cloudflare token; e2e holds only staging secrets', () => {
+    const { resolve, e2e, pin, prepare: job } = prepare.jobs;
+    const record = prepare.jobs['record-pin'];
+    // Workers version preview URLs are public: no bypass secret anywhere.
+    expect(secretsOf(resolve)).toEqual([]);
+    expect(JSON.stringify(prepare)).not.toContain('VERCEL_AUTOMATION_BYPASS_SECRET');
     expect(resolve.steps.at(-1).env.GITHUB_TOKEN).toBe('${{ github.token }}');
     expect(resolve.permissions).toEqual({ contents: 'read', actions: 'read', deployments: 'read' });
+    expect(resolve.outputs.version_id).toBe('${{ steps.candidate.outputs.version_id }}');
     const staging = ['CHIPIN_CONTRACT_SWAGGER_USER', 'CHIPIN_CONTRACT_SWAGGER_PASSWORD'];
-    expect(new Set(secretsOf(e2e))).toEqual(
-        new Set([...staging, 'VERCEL_AUTOMATION_BYPASS_SECRET']),
-    );
-    expect(new Set(secretsOf(runJob))).toEqual(
-        new Set([...staging, 'VERCEL_AUTOMATION_BYPASS_SECRET']),
-    );
+    expect(new Set(secretsOf(e2e))).toEqual(new Set(staging));
+    expect(new Set(secretsOf(runJob))).toEqual(new Set(staging));
     expect(new Set(secretsOf(smoke.jobs['e2e-smoke']))).toEqual(new Set(staging));
     expect(e2e.permissions).toEqual({ contents: 'read' });
     expect(new Set(secretsOf(job))).toEqual(
-        new Set([
-            'CHIPIN_DEV_READ_TOKEN',
-            'CHIPIN_ISSUE_WRITE_TOKEN',
-            'SLACK_WEBHOOK_FE_RELEASES',
-            'VERCEL_AUTOMATION_BYPASS_SECRET',
-        ]),
+        new Set(['CHIPIN_DEV_READ_TOKEN', 'CHIPIN_ISSUE_WRITE_TOKEN', 'SLACK_WEBHOOK_FE_RELEASES']),
     );
+    expect(new Set(secretsOf(pin))).toEqual(new Set(['CLOUDFLARE_API_TOKEN_DEV']));
+    expect(pin.permissions).toEqual({ contents: 'read', deployments: 'write' });
+    expect(secretsOf(record)).toEqual([]);
+    expect(record.permissions).toEqual({ contents: 'read', deployments: 'write' });
     // The webhook never shares a step env with the Issue write or dev-read token.
     expect(JSON.stringify(prepareRunOf(job).env)).not.toContain('SLACK_WEBHOOK_FE_RELEASES');
-    // Trusted jobs install nothing and run only this master SHA's code.
-    for (const trusted of [resolve, job]) {
+    // Trusted jobs install nothing (pin only master's locked tools/wrangler) and run only this master SHA's code.
+    for (const trusted of [resolve, job, record]) {
         expect(JSON.stringify(trusted.steps)).not.toMatch(/npm (ci|install)|npx /);
         expect(trusted.steps[0].with.ref).toBe('${{ github.sha }}');
     }
+    expect(pin.steps[0].with.ref).toBe('${{ github.sha }}');
+    const install = pin.steps.find(step => step.name === 'Install wrangler');
+    expect(install['working-directory']).toBe('tools/wrangler');
+    expect(install.run).toContain('npm ci --ignore-scripts --no-audit --no-fund');
     // No workflow expression inside any shell script: values reach scripts through env.
-    for (const each of [resolve, job])
+    for (const each of [resolve, pin, job, record])
         for (const step of each.steps) expect(step.run ?? '', step.name).not.toContain('${{');
     const prepareRun = prepareRunOf(job);
     expect(prepareRun.env).toMatchObject({
         CANDIDATE_SHA: '${{ needs.resolve.outputs.sha }}',
         PREVIEW_DEPLOYMENT_ID: '${{ needs.resolve.outputs.deployment_id }}',
+        PINNED_SHA: '${{ needs.pin.outputs.sha }}',
+        PINNED_VERSION_ID: '${{ needs.pin.outputs.version_id }}',
         E2E_MATRIX_DIR: '${{ runner.temp }}/e2e-results',
     });
+    expect(job.outputs).toEqual({ qa_issue: '${{ steps.prepare.outputs.qa_issue }}' });
     const download = job.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
     expect(download.uses).toMatch(/@[0-9a-f]{40}$/);
     expect(download.with.pattern).toBe('e2e-result-*');
+});
+
+test('the release QA pin is recorded inside the pin group right after the pin; record-pin only adds the Issue, in the group too', () => {
+    const { pin } = prepare.jobs;
+    const record = prepare.jobs['record-pin'];
+    const group = { group: 'app-preview-pin', 'cancel-in-progress': false };
+    expect(pin.concurrency).toEqual(group);
+    expect(record.concurrency).toEqual(group);
+    const names = pin.steps.map(step => step.name);
+    // The record step follows the traffic move directly, in the same job (no gap outside the group).
+    expect(names.slice(-2)).toEqual(['Pin the version', 'Record the pin']);
+    const pinRecord = pin.steps.at(-1);
+    expect(pinRecord.run).toBe('node scripts/workers-preview-pin.mjs record');
+    expect(pinRecord.env).toEqual({
+        GITHUB_TOKEN: '${{ github.token }}',
+        REPOSITORY: '${{ github.repository }}',
+        SHA: '${{ needs.resolve.outputs.sha }}',
+        VERSION_ID: '${{ needs.resolve.outputs.version_id }}',
+        SOURCE: 'release-qa',
+        RUN_ID: '${{ github.run_id }}',
+        LOG_URL:
+            '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+    });
+    // The Cloudflare token never shares a step with the GitHub token.
+    expect(JSON.stringify(pinRecord.env)).not.toContain('CLOUDFLARE');
+    const issueRecord = record.steps.at(-1);
+    expect(issueRecord.run).toBe('node scripts/workers-preview-pin.mjs record');
+    expect(issueRecord.env).toMatchObject({
+        SHA: '${{ needs.pin.outputs.sha }}',
+        VERSION_ID: '${{ needs.pin.outputs.version_id }}',
+        SOURCE: 'release-qa',
+        RUN_ID: '${{ github.run_id }}',
+        ISSUE: '${{ needs.prepare.outputs.qa_issue }}',
+    });
+    // Both checkouts carry the modules workers-preview-pin.mjs imports.
+    for (const job of [pin, record])
+        for (const file of [
+            'scripts/workers-preview-pin.mjs',
+            'scripts/workers-preview-deploy.mjs',
+            'scripts/workers-artifact.mjs',
+            'scripts/deployment-environments.mjs',
+        ])
+            expect(job.steps[0].with['sparse-checkout']).toContain(file);
 });
 
 test('the shared job runs each target in the Playwright image with exactly its own variables', () => {
@@ -404,7 +455,6 @@ test('the shared job runs each target in the Playwright image with exactly its o
                 'PROFILE',
                 'CHIPIN_CONTRACT_SWAGGER_USER',
                 'CHIPIN_CONTRACT_SWAGGER_PASSWORD',
-                'VERCEL_AUTOMATION_BYPASS_SECRET',
                 'CHIPIN_E2E_RUN_ID',
                 'CHIPIN_E2E_BASE_URL',
                 'CHIPIN_E2E_JSON_REPORT',
@@ -519,9 +569,9 @@ test('each profile job provisions and purges like the PR smoke: own run id first
     );
     expect(report.with).toMatchObject({ 'retention-days': 3, 'if-no-files-found': 'ignore' });
     const scan = runSteps.find(step => step.id === 'scan');
-    expect(scan.env.VERCEL_BYPASS).toBe('${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}');
-    // The bypass secret is a needle only when set: the PR smoke never passes it.
-    expect(scan.run).toContain('if os.environ.get("VERCEL_BYPASS"):');
+    // Only the staging Basic secrets are needles: no bypass secret exists any more.
+    expect(Object.keys(scan.env)).toEqual(['SWAGGER_USER', 'SWAGGER_PASSWORD']);
+    expect(scan.run).not.toContain('BYPASS');
     // The small result file is the only artifact uploaded without the purge gate, and only by the matrix.
     const result = runSteps.find(step => step.name === 'Upload profile result');
     expect(result.if).toBe("always() && inputs.target == 'preview'");

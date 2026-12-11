@@ -8,7 +8,7 @@ import {
     uiAffectingFiles,
 } from './ui-paths.mjs';
 
-test('application code, static assets, entry HTML, locales, Vercel, PWA and Vite config are UI-affecting', () => {
+test('application code, static assets, entry HTML, locales, Vercel, the app Worker, PWA and Vite config are UI-affecting', () => {
     for (const path of [
         'apps/app/src/App.tsx',
         'apps/app/src/i18n/locales/en/auth.json',
@@ -20,6 +20,10 @@ test('application code, static assets, entry HTML, locales, Vercel, PWA and Vite
         'packages/tokens/assets/favicon.svg',
         'apps/app/index.html',
         'apps/app/vercel.json',
+        'apps/app/wrangler.jsonc',
+        'apps/app/cloudflare/worker.ts',
+        'apps/app/cloudflare/headers.ts',
+        'apps/app/cloudflare/hostClass.ts',
         'apps/app/vite.config.ts',
         'apps/app/pwa.config.ts',
         'apps/app/pwa-assets.config.ts',
@@ -37,6 +41,8 @@ test('tests, test setup, CI, workflows, tooling, package manifests and docs are 
         'apps/app/src/test/setup.ts',
         'packages/i18n-content/src/loadCommon.test.ts',
         'packages/tokens/tokens.test.ts',
+        'apps/app/cloudflare/worker.test.ts',
+        'apps/site/wrangler.jsonc',
         '.github/workflows/frontend-ci.yml',
         '.github/dependabot.yml',
         'scripts/release-qa/core.mjs',

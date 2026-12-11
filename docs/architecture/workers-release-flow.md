@@ -468,15 +468,20 @@ Mitigations: pinning refuses fork PRs and SHAs that are on no branch of this rep
 1. Refuses a fork PR and a SHA that is on no branch of this repository.
 2. Resolves the SHA's `Workers Preview – chipin-app` Deployment and verifies the version on Cloudflare
    (section 5.2).
-3. Refuses to replace an open release QA pin unless `force` is set (logged in the QA Issue).
+3. Refuses to replace an open release QA pin unless `force` is set (logged in the QA Issue). A
+   release QA pin is open while its QA Issue is open, or, before the Issue exists, while its
+   `prepare-release-qa.yml` run is in progress.
 4. Runs `wrangler versions deploy <version_id>@100 --env preview`. No rebuild: the version already
    exists on `chipin-app-preview`.
 5. Records a Deployment `Preview pin – app-preview.chipin.one` so the pinned SHA is visible on the
    repository page.
 
-`prepare-release-qa.yml` pins the release candidate the same way and names the pinned SHA in the QA
-Issue. The QA round re-checks the pinned SHA at its end (`release-qa-close.mjs` reads the
-`Preview pin` Deployment and refuses a mismatch). The host is a PWA origin, so a tester's service
+`prepare-release-qa.yml` pins the release candidate the same way, records the pin (source
+`release-qa`, its run id) in the same job inside `app-preview-pin`, adds the QA Issue to the record
+at the end of the run (`record-pin`, also in the group, only while the newest record is still its
+pin) and names the pinned SHA in the QA Issue. The QA round re-checks the pinned SHA and version at
+its end (`release-qa-close.mjs` reads the newest `Preview pin` Deployment created by
+`github-actions[bot]` with the expected payload shape and refuses a mismatch). The host is a PWA origin, so a tester's service
 worker may still serve the previous pin: testers check that the build label in Settings equals the
 pinned SHA before testing (in `docs/engineering/release-qa.md`).
 

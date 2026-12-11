@@ -3,11 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
     LOCAL_DEV_SERVER_ORIGIN,
     OFFLINE_WRITES_DEV_SERVER_ORIGIN,
-    previewBypassHeaders,
     resolveE2eBasicAuth,
     resolveE2eTarget,
     resolveOfflineWritesOrigin,
-    resolvePreviewBypass,
 } from './config';
 
 describe('resolveE2eTarget', () => {
@@ -41,6 +39,20 @@ describe('resolveE2eTarget', () => {
             kind: 'vercel-preview',
         });
     });
+
+    it.each([
+        'https://1a2b3c4d-chipin-app-preview.olegbalah.workers.dev',
+        'https://pr-1215-chipin-app-preview.olegbalah.workers.dev/',
+        'https://master-chipin-app-preview.olegbalah.workers.dev',
+    ])(
+        'accepts and normalizes a Workers version or alias host of chipin-app-preview %s',
+        baseUrl => {
+            expect(resolveE2eTarget({ CHIPIN_E2E_BASE_URL: baseUrl })).toEqual({
+                baseUrl: baseUrl.replace(/\/$/, ''),
+                kind: 'workers-preview',
+            });
+        },
+    );
 
     it.each([
         'https://chipin.one',
@@ -83,6 +95,20 @@ describe('resolveE2eTarget', () => {
         'https://preview.vercel.app?query=1',
         'https://preview.vercel.app#hash',
         'http://localhost:5173/settings',
+        // The fixed preview host: what it serves changes with every pin (spec §5.3).
+        'https://app-preview.chipin.one',
+        'https://chipin-app-preview.olegbalah.workers.dev',
+        'https://1a2b3c4d-chipin-app.olegbalah.workers.dev',
+        'https://1a2b3c4d-chipin-app-dev.olegbalah.workers.dev',
+        'https://1a2b3c4d-chipin-site-preview.olegbalah.workers.dev',
+        'https://1a2b3c4d-chipin-app-preview.other.workers.dev',
+        'https://a.1a2b3c4d-chipin-app-preview.olegbalah.workers.dev',
+        'https://1a2b3c4d-chipin-app-preview.olegbalah.workers.dev.example.com',
+        'https://1A2B3C4D-chipin-app-preview.olegbalah.workers.dev.evil',
+        'http://1a2b3c4d-chipin-app-preview.olegbalah.workers.dev',
+        'https://1a2b3c4d-chipin-app-preview.olegbalah.workers.dev:8443',
+        'https://1a2b3c4d-chipin-app-preview.olegbalah.workers.dev/dashboard',
+        'https://1a2b3c4d_x-chipin-app-preview.olegbalah.workers.dev',
     ])('rejects a non-allowlisted or malformed target: %s', baseUrl => {
         expect(() => resolveE2eTarget({ CHIPIN_E2E_BASE_URL: baseUrl })).toThrow();
     });
@@ -111,61 +137,6 @@ describe('resolveE2eBasicAuth', () => {
     });
 });
 
-describe('resolvePreviewBypass and previewBypassHeaders', () => {
-    const preview = 'https://chipin-frontend-fzwunx6is-sylliks-projects.vercel.app';
-    const environment = {
-        CHIPIN_E2E_BASE_URL: preview,
-        VERCEL_AUTOMATION_BYPASS_SECRET: 's3cr3t',
-    };
-    const bypass = resolvePreviewBypass(environment, resolveE2eTarget(environment));
-    const headers = {
-        'x-vercel-protection-bypass': 's3cr3t',
-        'x-vercel-set-bypass-cookie': 'true',
-    };
-
-    it('sends the bypass and set-cookie headers on document navigations to the Preview origin', () => {
-        expect(bypass).toEqual({ origin: preview, secret: 's3cr3t' });
-        if (!bypass) {
-            return;
-        }
-        for (const url of [`${preview}/`, `${preview}/group/1`, `${preview}/apiary?x=1`]) {
-            expect(previewBypassHeaders(bypass, { url, isNavigation: true }), url).toEqual(headers);
-        }
-    });
-
-    it('never sends them to /api, to subresources or to any other origin', () => {
-        if (!bypass) {
-            throw new Error('bypass expected');
-        }
-        expect(
-            previewBypassHeaders(bypass, { url: `${preview}/assets/app.js`, isNavigation: false }),
-        ).toBeNull();
-        for (const url of [
-            `${preview}/api`,
-            `${preview}/api/groups`,
-            `${preview}/api/auth/refresh`,
-            'https://api-dev.chipin.one/groups',
-            'https://chipin.one/',
-            'http://chipin-frontend-fzwunx6is-sylliks-projects.vercel.app/',
-            `${preview}:8443/`,
-            'https://chipin-frontend-fzwunx6is-sylliks-projects.vercel.app.example.com/',
-            'https://accounts.google.com/o/oauth2/auth',
-            'not a url',
-        ]) {
-            expect(previewBypassHeaders(bypass, { url, isNavigation: true }), url).toBeNull();
-        }
-    });
-
-    it.each([
-        { CHIPIN_E2E_BASE_URL: preview },
-        { CHIPIN_E2E_BASE_URL: preview, VERCEL_AUTOMATION_BYPASS_SECRET: '  ' },
-        { VERCEL_AUTOMATION_BYPASS_SECRET: 's3cr3t' },
-        { CHIPIN_E2E_BASE_URL: 'http://localhost:4173', VERCEL_AUTOMATION_BYPASS_SECRET: 's3cr3t' },
-    ])('sends nothing without a secret or to a non-Preview target', value => {
-        expect(resolvePreviewBypass(value, resolveE2eTarget(value))).toBeNull();
-    });
-});
-
 describe('resolveOfflineWritesOrigin', () => {
     it('is the second dev server, with the flag on, only for the local dev server target', () => {
         expect(resolveOfflineWritesOrigin(resolveE2eTarget({}))).toBe(
@@ -181,6 +152,7 @@ describe('resolveOfflineWritesOrigin', () => {
     it.each([
         'http://localhost:4173',
         'https://chipin-frontend-abc123-sylliks-projects.vercel.app',
+        'https://1a2b3c4d-chipin-app-preview.olegbalah.workers.dev',
     ])('is null for the given target %s, built with its own flag', baseUrl => {
         expect(resolveOfflineWritesOrigin(resolveE2eTarget({ CHIPIN_E2E_BASE_URL: baseUrl }))).toBe(
             null,

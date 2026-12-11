@@ -2,18 +2,23 @@
 // the environment: playwright.config.ts calls `resolveE2eTarget` while loading, so a forbidden
 // target fails before the web server, the global setup or any request starts.
 
+import {
+    PREVIEW_WORKER,
+    previewHostPattern,
+    WORKERS_DEV_SUBDOMAIN,
+} from '../../cloudflare/hostClass';
+
 export interface E2eEnvironment {
     CHIPIN_E2E_BASE_URL?: string;
     CHIPIN_CONTRACT_SWAGGER_USER?: string;
     CHIPIN_CONTRACT_SWAGGER_PASSWORD?: string;
-    VERCEL_AUTOMATION_BYPASS_SECRET?: string;
 }
 
 export interface E2eTarget {
     /** The app origin the browser opens, without a trailing slash. */
     baseUrl: string;
     /** `local-dev-server`: no target was given, Playwright starts `vite` itself. */
-    kind: 'local-dev-server' | 'local' | 'vercel-preview';
+    kind: 'local-dev-server' | 'local' | 'vercel-preview' | 'workers-preview';
 }
 
 export interface E2eBasicAuth {
@@ -70,8 +75,13 @@ const PRODUCTION_HOSTNAMES = new Set([
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1']);
 // Vercel Preview deployments of this project only: `chipin-frontend-<hash>-sylliks-projects` and
 // the branch alias `chipin-frontend-git-<branch>-sylliks-projects` under `.vercel.app`.
+// Removed with the Vercel projects (docs/architecture/workers-release-flow.md §10, PR 6).
 const VERCEL_PREVIEW_HOSTNAME =
     /^chipin-frontend-[a-z0-9]+(?:-[a-z0-9]+)*-sylliks-projects\.vercel\.app$/;
+// Workers version and alias hosts of the preview Worker only (spec §5.2):
+// `<label>-chipin-app-preview.<sub>.workers.dev`, one label, `<sub>` the committed constant. The fixed
+// host app-preview.chipin.one is not a target: what it serves changes with every pin (spec §5.3).
+const WORKERS_PREVIEW_HOSTNAME = previewHostPattern(PREVIEW_WORKER, WORKERS_DEV_SUBDOMAIN);
 
 const parseTargetUrl = (value: string): URL => {
     try {
@@ -119,8 +129,18 @@ export const resolveE2eTarget = (environment: E2eEnvironment): E2eTarget => {
         return { baseUrl: targetUrl.origin, kind: 'vercel-preview' };
     }
 
+    const isWorkersPreview =
+        targetUrl.protocol === 'https:' &&
+        targetUrl.port === '' &&
+        WORKERS_PREVIEW_HOSTNAME !== null &&
+        WORKERS_PREVIEW_HOSTNAME.test(targetUrl.hostname);
+
+    if (isWorkersPreview) {
+        return { baseUrl: targetUrl.origin, kind: 'workers-preview' };
+    }
+
     throw new Error(
-        'E2E target is not allowlisted (local http origin or https chipin-frontend-*-sylliks-projects.vercel.app)',
+        `E2E target is not allowlisted (local http origin, https <label>-${PREVIEW_WORKER}.${WORKERS_DEV_SUBDOMAIN}.workers.dev or https chipin-frontend-*-sylliks-projects.vercel.app)`,
     );
 };
 
@@ -137,71 +157,6 @@ export const resolveE2eBasicAuth = (environment: E2eEnvironment): E2eBasicAuth =
     return { password, username };
 };
 
-/** Vercel's headers for Protection Bypass for Automation. */
-export const VERCEL_BYPASS_HEADER = 'x-vercel-protection-bypass';
-export const VERCEL_SET_BYPASS_COOKIE_HEADER = 'x-vercel-set-bypass-cookie';
-
-export interface PreviewBypass {
-    /** Only document navigations to exactly this origin get the headers; no other host ever does. */
-    origin: string;
-    secret: string;
-}
-
-/**
- * The optional Vercel deployment-protection bypass: only for a Vercel Preview target and only when
- * the secret is set (an unprotected Preview needs none).
- */
-export const resolvePreviewBypass = (
-    environment: E2eEnvironment,
-    target: E2eTarget,
-): PreviewBypass | null => {
-    const secret = environment.VERCEL_AUTOMATION_BYPASS_SECRET?.trim();
-
-    if (!secret || target.kind !== 'vercel-preview') {
-        return null;
-    }
-
-    return { origin: target.baseUrl, secret };
-};
-
-export interface BypassRequest {
-    url: string;
-    /** Playwright's `request.isNavigationRequest()`: a document load of a frame. */
-    isNavigation: boolean;
-}
-
-/**
- * The bypass headers for one request, or null. They go only on document navigations to exactly the
- * Preview origin (scheme, host and port), never to `/api/...` (vercel.json rewrites it to the
- * staging API) and never through `extraHTTPHeaders`, which would reach every host. Vercel answers
- * the navigation with its bypass cookie, which then covers the page's other requests to the Preview.
- */
-export const previewBypassHeaders = (
-    bypass: PreviewBypass,
-    request: BypassRequest,
-): Record<string, string> | null => {
-    if (!request.isNavigation) {
-        return null;
-    }
-
-    let url: URL;
-    try {
-        url = new URL(request.url);
-    } catch {
-        return null;
-    }
-
-    if (
-        url.origin !== bypass.origin ||
-        url.pathname === '/api' ||
-        url.pathname.startsWith('/api/')
-    ) {
-        return null;
-    }
-
-    return { [VERCEL_BYPASS_HEADER]: bypass.secret, [VERCEL_SET_BYPASS_COOKIE_HEADER]: 'true' };
-};
-
 /** The e2e variables of `process.env` (Node: the Playwright config, global setup and workers). */
 export const readE2eEnvironment = (): E2eEnvironment => {
     const read = (key: keyof E2eEnvironment): string | undefined => {
@@ -214,6 +169,5 @@ export const readE2eEnvironment = (): E2eEnvironment => {
         CHIPIN_E2E_BASE_URL: read('CHIPIN_E2E_BASE_URL'),
         CHIPIN_CONTRACT_SWAGGER_USER: read('CHIPIN_CONTRACT_SWAGGER_USER'),
         CHIPIN_CONTRACT_SWAGGER_PASSWORD: read('CHIPIN_CONTRACT_SWAGGER_PASSWORD'),
-        VERCEL_AUTOMATION_BYPASS_SECRET: read('VERCEL_AUTOMATION_BYPASS_SECRET'),
     };
 };

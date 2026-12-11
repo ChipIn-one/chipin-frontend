@@ -14,12 +14,16 @@ import {
     MATRIX_PROFILES,
     parseMatrixResult,
     parseQaResult,
+    pinLine,
+    pinnedBuildOf,
+    pinnedShaOf,
     prQaSteps,
     renderMatrixChecks,
     resultOutcome,
     slackLink,
     summarizeMatrix,
     validateDeployment,
+    validatePreviewDeployment,
     verifyCi,
 } from './core.mjs';
 import { impactChecks } from './impact-rules.mjs';
@@ -27,6 +31,8 @@ import { impactChecks } from './impact-rules.mjs';
 const SHA = 'a'.repeat(40);
 const BASE = 'b'.repeat(40);
 const HEAD = 'c'.repeat(40);
+const VERSION_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const VERSION_URL = 'https://1a2b3c4d-chipin-app-preview.olegbalah.workers.dev';
 const preview = {
     id: 42,
     sha: SHA,
@@ -153,6 +159,113 @@ describe('release evidence', () => {
         expect(() =>
             validateDeployment({ ...preview, environment: 'Preview' }, status, 'Production', SHA),
         ).toThrow('A trusted vercel[bot] Production deployment is required.');
+    });
+
+    test('accepts our Workers Preview of the exact SHA with the version URL of its version', () => {
+        const workers = {
+            id: 77,
+            sha: SHA,
+            ref: SHA,
+            environment: 'Workers Preview \u2013 chipin-app',
+            creator: { login: 'github-actions[bot]' },
+            payload: { worker: 'chipin-app-preview', version_id: VERSION_ID, source: 'master' },
+        };
+        const success = { id: 5, state: 'success', environment_url: VERSION_URL };
+        expect(validatePreviewDeployment(workers, [success], SHA)).toEqual({
+            id: 77,
+            sha: SHA,
+            url: VERSION_URL,
+            versionId: VERSION_ID,
+            source: 'master',
+            statusId: 5,
+        });
+        // GitHub marks it inactive when a newer Deployment of the environment succeeds.
+        expect(validatePreviewDeployment(workers, [{ state: 'inactive' }, success], SHA).url).toBe(
+            VERSION_URL,
+        );
+        expect(
+            validatePreviewDeployment(workers, [{ ...success, environment_url: `${VERSION_URL}/` }])
+                .url,
+        ).toBe(VERSION_URL);
+        const refused = [
+            [{ ...workers, sha: BASE }, [success], /SHA/],
+            [{ ...workers, ref: 'master' }, [success], /ref/],
+            [{ ...workers, creator: { login: 'vercel[bot]' } }, [success], /github-actions/],
+            [{ ...workers, environment: 'Preview' }, [success], /Workers Preview/],
+            [
+                { ...workers, environment: 'Workers Preview \u2013 chipin-site' },
+                [success],
+                /Workers Preview/,
+            ],
+            [
+                { ...workers, payload: { ...workers.payload, worker: 'chipin-app-dev' } },
+                [success],
+                /payload/,
+            ],
+            [
+                { ...workers, payload: { ...workers.payload, version_id: 'x' } },
+                [success],
+                /payload/,
+            ],
+            [workers, [{ state: 'failure' }, success], /success/],
+            [workers, [], /success/],
+            [
+                workers,
+                [
+                    {
+                        ...success,
+                        environment_url:
+                            'https://9a9a9a9a-chipin-app-preview.olegbalah.workers.dev',
+                    },
+                ],
+                /immutable version/,
+            ],
+            [
+                workers,
+                [
+                    {
+                        ...success,
+                        environment_url: 'https://pr-1-chipin-app-preview.olegbalah.workers.dev',
+                    },
+                ],
+                /immutable version/,
+            ],
+            [
+                workers,
+                [{ ...success, environment_url: 'https://app-preview.chipin.one' }],
+                /immutable version/,
+            ],
+            [
+                workers,
+                [
+                    {
+                        ...success,
+                        environment_url: 'https://1a2b3c4d-chipin-app-preview.other.workers.dev',
+                    },
+                ],
+                /immutable version/,
+            ],
+        ];
+        for (const [deployment, statuses, message] of refused) {
+            expect(() => validatePreviewDeployment(deployment, statuses, SHA)).toThrow(message);
+        }
+    });
+
+    test('the pin line names the pinned SHA, its version and the Settings build label; pinnedShaOf reads it back', () => {
+        const line = pinLine(SHA, VERSION_ID);
+        expect(line).toBe(
+            `- Pinned on https://app-preview.chipin.one: ${SHA} (version ${VERSION_ID}); test there, after checking that the build label in Settings ends with -dev-${SHA.slice(0, 7)}`,
+        );
+        expect(pinnedShaOf(`intro\n${line}\nmore`)).toBe(SHA);
+        expect(pinnedShaOf('- Immutable Preview URL: x\n')).toBeNull();
+        expect(pinnedShaOf(undefined)).toBeNull();
+        expect(() => pinnedShaOf(`${line}\n${pinLine(BASE, VERSION_ID)}`)).toThrow(/more than one/);
+        expect(pinnedBuildOf(`intro\n${line}\nmore`)).toEqual({ sha: SHA, versionId: VERSION_ID });
+        expect(pinnedBuildOf('- Immutable Preview URL: x\n')).toBeNull();
+        // A pin line whose version is not a UUID is refused, not compared.
+        expect(() => pinnedBuildOf(line.replace(VERSION_ID, '-'.repeat(36)))).toThrow(/UUID/);
+        expect(() => pinLine('abc', VERSION_ID)).toThrow(/40-character/);
+        expect(() => pinLine(SHA, 'nope')).toThrow(/UUID/);
     });
 
     test('accepts verified Production deployment at the production domain as baseline evidence', () => {
@@ -570,8 +683,10 @@ describe('scope and canonical QA identity', () => {
         }
     });
 
-    test('routing, bootstrap, service worker, theme and vercel.json trigger SMOKE-SHORT; tests and plain UI do not', () => {
+    test('routing, bootstrap, service worker, theme, vercel.json and the app Worker trigger SMOKE-SHORT; tests and plain UI do not', () => {
         for (const file of [
+            'apps/app/cloudflare/worker.ts',
+            'apps/app/wrangler.jsonc',
             'apps/app/src/app/router/createAppRouter.tsx',
             'apps/app/src/app/auth/requireSession.ts',
             'apps/app/src/features/routing/index.ts',
@@ -592,13 +707,21 @@ describe('scope and canonical QA identity', () => {
             expect(result.smoke, file).toBe(true);
         }
         const plain = buildChecklist({
-            files: ['apps/app/src/App.tsx', 'apps/app/src/api/groupsApi.test.ts'],
+            files: [
+                'apps/app/src/App.tsx',
+                'apps/app/src/api/groupsApi.test.ts',
+                'apps/app/cloudflare/worker.test.ts',
+            ],
             commits: [SHA],
             pulls: [
                 {
                     ...pull,
                     commits: [SHA],
-                    files: ['apps/app/src/App.tsx', 'apps/app/src/api/groupsApi.test.ts'],
+                    files: [
+                        'apps/app/src/App.tsx',
+                        'apps/app/src/api/groupsApi.test.ts',
+                        'apps/app/cloudflare/worker.test.ts',
+                    ],
                 },
             ],
             issues: [issue],
@@ -630,9 +753,14 @@ describe('scope and canonical QA identity', () => {
             sha: SHA,
             baselineSha: BASE,
             deploymentId: 42,
-            url: status.environment_url,
+            versionId: VERSION_ID,
+            url: VERSION_URL,
             plan: result,
         });
+        expect(body).toContain(
+            `- Immutable Preview URL: ${VERSION_URL}\n${pinLine(SHA, VERSION_ID)}\n`,
+        );
+        expect(pinnedShaOf(body)).toBe(SHA);
         expect(body).toContain(
             '### Build-affecting changes\n- package.json dependencies: i18next\n- package-lock.json: i18next',
         );
@@ -705,6 +833,7 @@ describe('scope and canonical QA identity', () => {
             sha: SHA,
             baselineSha: BASE,
             deploymentId: 42,
+            versionId: VERSION_ID,
             url: status.environment_url,
             plan,
         });
@@ -847,6 +976,7 @@ describe('scope and canonical QA identity', () => {
             sha: SHA,
             baselineSha: BASE,
             deploymentId: 42,
+            versionId: VERSION_ID,
             url: status.environment_url,
             plan,
         });
@@ -897,6 +1027,7 @@ describe('scope and canonical QA identity', () => {
             sha: SHA,
             baselineSha: BASE,
             deploymentId: 42,
+            versionId: VERSION_ID,
             url: status.environment_url,
             plan,
         });
@@ -930,6 +1061,7 @@ describe('scope and canonical QA identity', () => {
             sha: SHA,
             baselineSha: BASE,
             deploymentId: 42,
+            versionId: VERSION_ID,
             url: status.environment_url,
             plan: withPr,
         });
@@ -949,6 +1081,7 @@ describe('scope and canonical QA identity', () => {
                 sha: SHA,
                 baselineSha: BASE,
                 deploymentId: 42,
+                versionId: VERSION_ID,
                 url: status.environment_url,
                 plan: none,
             }),
@@ -962,6 +1095,7 @@ describe('scope and canonical QA identity', () => {
             sha: SHA,
             baselineSha: BASE,
             deploymentId: 42,
+            versionId: VERSION_ID,
             url: status.environment_url,
             plan: buildChecklist({
                 files: ['apps/app/src/App.tsx'],
@@ -984,6 +1118,7 @@ describe('scope and canonical QA identity', () => {
             sha: SHA,
             baselineSha: BASE,
             deploymentId: 42,
+            versionId: VERSION_ID,
             url: status.environment_url,
             plan: buildChecklist({
                 files: ['apps/app/src/App.tsx'],
@@ -1290,6 +1425,7 @@ describe('release browser matrix', () => {
             sha: SHA,
             baselineSha: BASE,
             deploymentId: 42,
+            versionId: VERSION_ID,
             url: status.environment_url,
             plan: smokePlan(),
             matrix,
@@ -1399,7 +1535,7 @@ describe('release browser matrix', () => {
         // Manual: Google sign-in and the real phone; covered: b-e, after the manual ones.
         expect(text.match(/- \[ \] SMOKE-SHORT: /g) ?? []).toHaveLength(2);
         expect(text).toContain(
-            '- [ ] SMOKE-SHORT: Google sign-in on the Preview => Dashboard opens',
+            '- [ ] SMOKE-SHORT: Google sign-in on app-preview.chipin.one => Dashboard opens',
         );
         expect(text).toMatch(/- \[ \] SMOKE-SHORT: On a real phone: /);
         expect(text.match(/^- SMOKE-SHORT \(automated\): /gm) ?? []).toHaveLength(4);
@@ -1446,7 +1582,7 @@ describe('release browser matrix', () => {
             text.match(/\(the browser matrix did not pass: check by hand\)/g) ?? [],
         ).toHaveLength(4);
         expect(text).toContain(
-            '- [ ] SMOKE-SHORT: Google sign-in on the Preview => Dashboard opens\n',
+            '- [ ] SMOKE-SHORT: Google sign-in on app-preview.chipin.one => Dashboard opens\n',
         );
     });
 

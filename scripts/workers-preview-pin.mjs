@@ -17,7 +17,8 @@ import { createGitHub } from './workers-preview-deploy.mjs';
 // 1. Refuses a fork pull request and a SHA that is on no branch of this repository.
 // 2. Resolves the SHA's `Workers Preview – chipin-app` Deployment (a hint) and verifies the version on Cloudflare: the
 //    version exists on chipin-app-preview with the tag sha12 and a message naming the full SHA.
-// 3. Refuses to replace an open release QA pin unless `force` is set; a forced replace is logged in the QA Issue.
+// 3. Refuses to replace an open release QA pin (an open QA Issue, or a prepare-release-qa.yml run still in progress)
+//    unless `force` is set; a forced replace is logged in the QA Issue.
 // 4. The workflow runs `wrangler versions deploy <version_id>@100 --env preview` (no rebuild).
 // 5. Records a Deployment `Preview pin – app-preview.chipin.one`, so the pinned SHA shows on the repository page.
 
@@ -130,32 +131,113 @@ export const verifyVersion = (text, { versionId, sha }) => {
     return version;
 };
 
+/** Only a workflow of this repository (GITHUB_TOKEN) writes the pin record; anything else is ignored. */
+export const PIN_RECORD_CREATOR = 'github-actions[bot]';
+/** The workflow that pins a release QA candidate; its in-progress run holds the lock before the QA Issue exists. */
+export const RELEASE_QA_WORKFLOW_PATH = '.github/workflows/prepare-release-qa.yml';
+const RUN_ID_PATTERN = /^[1-9][0-9]*$/u;
+
+/** The newest `Preview pin` Deployments, newest first (GitHub lists Deployments by creation, newest first). */
+export const pinRecordsPath = repository =>
+    `/repos/${repository}/deployments?environment=${encodeURIComponent(PREVIEW_PIN_ENVIRONMENT)}&per_page=30`;
+
 /**
- * The open release QA pin, if the current pin is one: the newest `Preview pin` Deployment with payload source
- * `release-qa` and an open QA Issue. Refuses to replace it unless `force`; returns the Issue number to log in.
+ * A `Preview pin` Deployment written by `recordPin`: created by github-actions[bot] with the payload shape it writes
+ * (the worker and a UUID version id). Records posted with a personal token or an app, or with another shape, are
+ * skipped; a same-repository branch workflow can still post one as github-actions[bot] (the population spec §5.2
+ * accepts).
  */
-export const checkReleaseQaPin = async ({ github, repository, force }) => {
-    const environment = encodeURIComponent(PREVIEW_PIN_ENVIRONMENT);
-    const deployments = await github.get(
-        `/repos/${repository}/deployments?environment=${environment}&per_page=1`,
-    );
-    const current = Array.isArray(deployments) ? deployments[0] : undefined;
-    const issue = current?.payload?.issue;
-    if (current?.payload?.source !== 'release-qa' || !Number.isInteger(issue) || issue < 1) {
-        return null;
+export const isPinRecord = deployment =>
+    deployment?.creator?.login === PIN_RECORD_CREATOR &&
+    deployment?.environment === PREVIEW_PIN_ENVIRONMENT &&
+    SHA_PATTERN.test(String(deployment?.sha ?? '')) &&
+    deployment?.payload?.worker === PIN_WORKER &&
+    UUID_PATTERN.test(String(deployment?.payload?.version_id ?? ''));
+
+/** The newest valid pin record of a `pinRecordsPath` listing, or undefined. */
+export const newestPinRecord = deployments =>
+    (Array.isArray(deployments) ? deployments : []).find(isPinRecord);
+
+/**
+ * The open release QA pin, if the current pin is one: the newest valid `Preview pin` record with payload source
+ * `release-qa` and either an open QA Issue, or no Issue yet and its prepare-release-qa.yml run (`run_id`) still in
+ * progress (the `pin` job records the pin in the pin concurrency group; `record-pin` adds the Issue at the end of the
+ * run). Refuses to replace it unless `force`; returns the Issue number to log in (null when the round has none yet).
+ */
+export const checkReleaseQaPin = async ({ github, repository, force, warn = () => {} }) => {
+    const current = newestPinRecord(await github.get(pinRecordsPath(repository)));
+    if (current?.payload?.source !== 'release-qa') return null;
+    const { issue, run_id: runId } = current.payload;
+    if (issue !== undefined && issue !== null) {
+        if (!Number.isInteger(issue) || issue < 1) return null;
+        const qaIssue = await github.get(`/repos/${repository}/issues/${issue}`);
+        if (qaIssue?.state !== 'open') return null;
+        if (!force) {
+            throw new Error(
+                `app-preview.chipin.one is pinned for the open release QA Issue #${issue}; dispatch with force to replace it`,
+            );
+        }
+        return issue;
     }
-    const qaIssue = await github.get(`/repos/${repository}/issues/${issue}`);
-    if (qaIssue?.state !== 'open') return null;
+    if (!Number.isInteger(runId) || runId < 1) return null;
+    const run = await github.get(`/repos/${repository}/actions/runs/${runId}`);
+    if (run?.path !== RELEASE_QA_WORKFLOW_PATH || run?.status === 'completed') return null;
     if (!force) {
         throw new Error(
-            `app-preview.chipin.one is pinned for the open release QA Issue #${issue}; dispatch with force to replace it`,
+            `app-preview.chipin.one is pinned by the release QA round in progress (run ${runId}); dispatch with force to replace it`,
         );
     }
-    return issue;
+    warn(
+        `Replacing the pin of the release QA round in progress (run ${runId}); it has no QA Issue yet, so its record-pin job will fail and the round must be pinned again.`,
+    );
+    return null;
 };
 
-/** Records the pin as a Deployment `Preview pin – app-preview.chipin.one` of `sha`. */
-export const recordPin = async ({ github, repository, sha, pr, versionId, logUrl }) => {
+/**
+ * Records the pin as a Deployment `Preview pin – app-preview.chipin.one` of `sha`. `source` is `manual`
+ * (workers-preview-pin.yml) or `release-qa` (prepare-release-qa.yml, with its run id in `runId`): the `pin` job
+ * records it without an Issue right after the pin, and `record-pin` records it again with the QA Issue number in
+ * `issue`, only while the newest pin record is still this run's pin of the same SHA and version. `checkReleaseQaPin`
+ * reads both to protect the round's pin.
+ */
+export const recordPin = async ({
+    github,
+    repository,
+    sha,
+    pr,
+    versionId,
+    logUrl,
+    source = 'manual',
+    issue = '',
+    runId = '',
+}) => {
+    let qaIssue = null;
+    let qaRun = null;
+    if (source === 'release-qa') {
+        if (!RUN_ID_PATTERN.test(String(runId))) throw new Error('RUN_ID is malformed');
+        qaRun = Number(runId);
+        if (issue !== '' && !RUN_ID_PATTERN.test(String(issue))) {
+            throw new Error('ISSUE is malformed');
+        }
+        qaIssue = issue === '' ? null : Number(issue);
+    } else if (source !== 'manual') {
+        throw new Error('SOURCE must be manual or release-qa');
+    }
+    if (!SHA_PATTERN.test(String(sha))) throw new Error('SHA is malformed');
+    if (!UUID_PATTERN.test(String(versionId))) throw new Error('VERSION_ID is malformed');
+    if (qaIssue) {
+        const current = newestPinRecord(await github.get(pinRecordsPath(repository)));
+        if (
+            current?.payload?.source !== 'release-qa' ||
+            current?.payload?.run_id !== qaRun ||
+            current?.payload?.version_id !== versionId ||
+            current?.sha !== sha
+        ) {
+            throw new Error(
+                `app-preview.chipin.one was re-pinned during the round (newest pin ${String(current?.sha)}, version ${String(current?.payload?.version_id)}); QA Issue #${qaIssue} names a pin that is gone: pin the candidate again before testing`,
+            );
+        }
+    }
     const deployment = await github.post(`/repos/${repository}/deployments`, {
         ref: sha,
         environment: PREVIEW_PIN_ENVIRONMENT,
@@ -164,7 +246,14 @@ export const recordPin = async ({ github, repository, sha, pr, versionId, logUrl
         required_contexts: [],
         auto_merge: false,
         description: `${PIN_WORKER} ${versionId}`,
-        payload: { worker: PIN_WORKER, version_id: versionId, source: 'manual', pr: pr || null },
+        payload: {
+            worker: PIN_WORKER,
+            version_id: versionId,
+            source,
+            pr: pr || null,
+            ...(qaRun ? { run_id: qaRun } : {}),
+            ...(qaIssue ? { issue: qaIssue } : {}),
+        },
     });
     if (!Number.isInteger(deployment?.id)) throw new Error('GitHub returned no Deployment id');
     await github.post(`/repos/${repository}/deployments/${deployment.id}/statuses`, {
@@ -228,6 +317,7 @@ export const main = async ({
                 github: client,
                 repository,
                 force: env.FORCE === 'true',
+                warn: message => process.stderr.write(`::warning::${message}\n`),
             });
             writeOutputs(env, { qa_issue: issue ?? '' });
             return issue;
@@ -252,6 +342,9 @@ export const main = async ({
                 pr: env.PR ?? '',
                 versionId: env.VERSION_ID ?? '',
                 logUrl: env.LOG_URL ?? '',
+                source: env.SOURCE || 'manual',
+                issue: env.ISSUE ?? '',
+                runId: env.RUN_ID ?? '',
             });
             writeOutputs(env, { deployment_id: id });
             return id;
