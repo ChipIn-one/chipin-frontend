@@ -7,9 +7,14 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import {
+    BASE_SECURITY_HEADERS as APP_BASE,
+    ROBOTS_HEADER,
+} from '../../../apps/app/cloudflare/headers.ts';
+import { BASE_SECURITY_HEADERS as SITE_BASE } from '../../../apps/site/cloudflare/headers.ts';
 import { manifestFile, serializeRecord } from '../../../scripts/workers-release.mjs';
 import { RECEIPT_JOB, RECEIPT_TASK, RECEIPT_WORKFLOW_PATH, WORKER_CONFIG } from '../config.mjs';
-import { APP_HEADERS, SITE_HEADERS } from '../smoke.mjs';
+import { HSTS } from '../smoke.mjs';
 
 export const REPO = 'ChipIn-one/chipin-frontend';
 export const OWNER = 'syllik';
@@ -29,14 +34,19 @@ export const ASSETLINKS = Buffer.from(
     '[{"relation":["delegate_permission/common.handle_all_urls"]}]\n',
 );
 
+/** The headers the current sources give each Worker's production responses (a version may override them). */
+export const defaultHeaders = worker =>
+    worker === 'chipin-app' ? [...APP_BASE, ROBOTS_HEADER] : [...SITE_BASE];
+
 /** The files a version serves; the manifest is computed from them. */
-const filesOf = (worker, label) =>
+const filesOf = (worker, label, assetlinks) =>
     worker === 'chipin-www'
         ? null
         : {
               'index.html': `<html>${worker} ${label}</html>`,
               [`assets/${label}.js`]: `console.log(${JSON.stringify(label)})`,
-              '.well-known/assetlinks.json': ASSETLINKS.toString('utf8'),
+              '.well-known/assetlinks.json': assetlinks ?? ASSETLINKS.toString('utf8'),
+              _headers: `# ${label}\n`,
           };
 
 const manifestOf = files =>
@@ -56,7 +66,13 @@ export const createWorld = () => {
         answers: [],
         dispatches: [],
         variablesSet: [],
-        git: { clean: true, head: shaOf('f'), master: shaOf('f'), tags: {}, onMaster: new Set() },
+        git: {
+            clean: true,
+            head: shaOf('f'),
+            master: shaOf('f'),
+            tags: {},
+            onMaster: new Set([shaOf('f')]),
+        },
         runs: new Map(),
         artifacts: new Map(),
         appReceipts: [],
@@ -99,7 +115,10 @@ export const createWorld = () => {
     world.tick = tick;
 
     /** Uploads a version of `worker` built from `sha` with `tag` (the release.yml upload). */
-    world.upload = (worker, { tag, sha, label, author = 'ci@release' }) => {
+    world.upload = (
+        worker,
+        { tag, sha, label, author = 'ci@release', headers = null, assetlinks = null },
+    ) => {
         const id = uuid();
         world.cf[worker].versions.set(id, {
             id,
@@ -107,7 +126,8 @@ export const createWorld = () => {
             message: `${tag} ${sha}`,
             author,
             createdOn: iso(tick()),
-            files: filesOf(worker, label),
+            files: filesOf(worker, label, assetlinks?.[worker]),
+            headers: headers?.[worker] ?? defaultHeaders(worker),
         });
         return id;
     };
@@ -134,11 +154,16 @@ export const createWorld = () => {
         workers = Object.keys(WORKER_CONFIG),
         actor = OWNER,
         attempts = [1],
+        headers = null,
+        assetlinks = null,
     }) => {
         world.git.tags[tag] = sha;
         world.git.onMaster.add(sha);
         const versions = Object.fromEntries(
-            workers.map(worker => [worker, world.upload(worker, { tag, sha, label })]),
+            workers.map(worker => [
+                worker,
+                world.upload(worker, { tag, sha, label, headers, assetlinks }),
+            ]),
         );
         const run = {
             id,
@@ -186,6 +211,8 @@ export const createWorld = () => {
         targets = 'app+site',
         entries,
         reanchored = {},
+        headSha = world.git.master,
+        headBranch = 'master',
     }) => {
         const start = tick();
         const deploymentId = 9000 + world.appReceipts.length;
@@ -204,7 +231,8 @@ export const createWorld = () => {
             id: runId,
             path: RECEIPT_WORKFLOW_PATH,
             event: 'workflow_dispatch',
-            head_branch: 'master',
+            head_branch: headBranch,
+            head_sha: headSha,
             status: 'completed',
             conclusion: 'success',
             run_attempt: 1,
@@ -463,7 +491,7 @@ export const createWorld = () => {
             world.dispatches.push({ workflow: args[2], inputs });
             if (args[2] === 'release-after-promote.yml') {
                 world.receiptRuns.unshift({
-                    id: 7000 + world.receiptRuns.length,
+                    id: Math.max(6999, ...world.receiptRuns.map(entry => entry.id)) + 1,
                     status: 'completed',
                     conclusion: world.receiptConclusion,
                     created_at: iso(world.now),
@@ -567,17 +595,21 @@ export const createWorld = () => {
         let versionId = world
             .active(worker)
             .versions.find(entry => entry.percentage === 100).version_id;
-        if (override) versionId = /="([^"]+)"$/u.exec(override)[1];
+        if (override) {
+            // Cloudflare applies an override only to the Worker it names (`<worker>="<version>"`).
+            const match = /^([a-z-]+)="([^"]+)"$/u.exec(override);
+            if (match?.[1] === worker) versionId = match[2];
+        }
         const entry = world.cf[worker].versions.get(versionId);
         const path = parsed.pathname;
         if (worker === 'chipin-www') {
             return respond(301, {
                 Location: `https://chipin.one${path}${parsed.search}`,
-                'Strict-Transport-Security': APP_HEADERS[5][1],
+                'Strict-Transport-Security': HSTS,
             });
         }
         const isApp = worker === 'chipin-app';
-        const base = Object.fromEntries(isApp ? APP_HEADERS : SITE_HEADERS);
+        const base = Object.fromEntries(entry.headers);
         const broken = world.broken.has(versionId);
         if (path === '/')
             return respond(200, base, broken ? 'tampered' : entry.files['index.html']);
@@ -622,7 +654,6 @@ export const createWorld = () => {
             world.prompts.push(question);
             return world.answers.shift() ?? '';
         },
-        assetlinks: () => ASSETLINKS,
         readToken: async () => {},
         get q14() {
             return world.q14;
@@ -633,11 +664,18 @@ export const createWorld = () => {
 
 /**
  * The standard world: v1.1.0 (run 100) is live on all three Workers since the baseline deployment, v1.2.0 (run 200)
- * is uploaded and waits; WORKERS_DRIFT_BASELINE names the live state (baseline phase, no receipt yet).
+ * is uploaded and waits; WORKERS_DRIFT_BASELINE names the live state (baseline phase, no receipt yet). `oldRelease`
+ * overrides the options of the v1.1.0 release (its headers or assetlinks, for example).
  */
-export const standardWorld = () => {
+export const standardWorld = ({ oldRelease = {} } = {}) => {
     const world = createWorld();
-    const old = world.release({ id: 100, tag: 'v1.1.0', sha: shaOf('b'), label: 'old' });
+    const old = world.release({
+        id: 100,
+        tag: 'v1.1.0',
+        sha: shaOf('b'),
+        label: 'old',
+        ...oldRelease,
+    });
     const baseline = {};
     for (const worker of Object.keys(WORKER_CONFIG)) {
         const deployment = world.deployRaw(worker, [[old.versions[worker], 100]]);

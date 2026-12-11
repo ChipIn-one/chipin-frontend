@@ -15,7 +15,7 @@ import {
     TAG_PATTERN,
     TARGET_WORKERS,
 } from './config.mjs';
-import { codeRuleOk } from './github.mjs';
+import { codeRuleOk, onMaster } from './github.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const RUN_ID = /^[1-9][0-9]{0,15}$/u;
@@ -77,7 +77,9 @@ export const parseReceiptPayload = raw => {
         ['run_id', 'path', 'kind', 'targets', 'tag', 'sha', 'workers', 'reanchored'],
         'The receipt payload',
     );
-    if (!RUN_ID.test(String(payload.run_id))) throw new Error('The receipt run_id is not a run id');
+    // Strings only, as the registry contract (`ChipIn-one/.github` PR G) requires (review L4).
+    if (typeof payload.run_id !== 'string' || !RUN_ID.test(payload.run_id))
+        throw new Error('The receipt run_id is not a run id string');
     if (payload.path !== RECEIPT_WORKFLOW_PATH)
         throw new Error(`The receipt path is ${String(payload.path)}`);
     if (!KINDS.includes(payload.kind))
@@ -113,7 +115,7 @@ export const parseReceiptPayload = raw => {
         if (!TAG_PATTERN.test(String(entry.tag)) || !SHA_PATTERN.test(String(entry.sha))) {
             throw new Error(`${label} has an invalid tag or sha`);
         }
-        if (!RUN_ID.test(String(entry.release_run_id)))
+        if (typeof entry.release_run_id !== 'string' || !RUN_ID.test(entry.release_run_id))
             throw new Error(`${label} has an invalid release_run_id`);
         const indexOk =
             worker === 'chipin-www'
@@ -184,6 +186,10 @@ export const checkAppReceipt = async ({ github, deps }, deployment, cited) => {
     ) {
         return { reason: `run ${payload.run_id} fails the run rules` };
     }
+    // `head_branch` is the ref name, so a run dispatched on a tag named `master` passes the check above; the commit
+    // that ran must be on origin/master too, so the workflow file that ran is master's (review 1325 finding 1).
+    if (typeof run.head_sha !== 'string' || !(await onMaster(deps, run.head_sha)))
+        return { reason: `run ${payload.run_id} did not run a commit on origin/master` };
     if (!within(deployment.created_at, run.run_started_at, run.updated_at))
         return { reason: 'created outside the run' };
     const jobs = await github.list(`/repos/${repo}/actions/runs/${run.id}/jobs?filter=all`, 'jobs');

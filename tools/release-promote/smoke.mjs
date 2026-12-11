@@ -1,7 +1,11 @@
 // The smoke of promote steps 4 and 6 (§6.2): the same checks with the version override header on every request
-// (assets included) before the promote, and without it after. Prod data is only read: GET requests only. The
-// expected headers repeat apps/{app,site}/cloudflare/headers.ts for the production target, because the tool uses
-// Node built-ins only; smoke.test.mjs pins them to those sources.
+// (assets included) before the promote, and without it after. Prod data is only read: GET requests only.
+//
+// The tool runs from the `master` tip, but the version under test may be an older tag (a rollback) or a tag cut before
+// `master` changed its headers, redirects or assetlinks (review 1324 B1). So the smoke never compares the tag's build
+// with `master`'s exact values: file bodies (`index.html`, assets, `.well-known/assetlinks.json`) are compared with
+// the run's asset manifest (the tag's own build), and headers and redirects only with release-invariant properties.
+// smoke.test.mjs pins those invariants to the current sources in apps/{app,site}/cloudflare.
 
 import { createHash } from 'node:crypto';
 
@@ -9,49 +13,32 @@ import { WORKERS_DEV_SUBDOMAIN } from './config.mjs';
 
 export const OVERRIDE_HEADER = 'Cloudflare-Workers-Version-Overrides';
 
-const HSTS = 'max-age=63072000; includeSubDomains; preload';
-const PERMISSIONS = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()';
+export const HSTS = 'max-age=63072000; includeSubDomains; preload';
 
-/** apps/app/cloudflare/headers.ts BASE_SECURITY_HEADERS plus ROBOTS_HEADER (the production app is noindex). */
-export const APP_HEADERS = Object.freeze([
-    [
-        'Content-Security-Policy',
-        "default-src 'self'; img-src 'self' data: blob: https:; script-src 'self' 'sha256-csvYgt4QHyi37935f6OISh43lFcujwqd2YA+fdnDPOc='; style-src 'self' 'unsafe-inline'; font-src 'self' data:; manifest-src 'self'; worker-src 'self' blob:; connect-src 'self' https://*.sentry.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
-    ],
+/** Security headers with the same exact value in every release, on every app and site response. */
+export const INVARIANT_HEADERS = Object.freeze([
+    ['Strict-Transport-Security', HSTS],
     ['X-Frame-Options', 'DENY'],
     ['X-Content-Type-Options', 'nosniff'],
     ['Referrer-Policy', 'strict-origin-when-cross-origin'],
-    ['Permissions-Policy', PERMISSIONS],
-    ['Strict-Transport-Security', HSTS],
-    ['X-Robots-Tag', 'noindex, nofollow'],
+]);
+/** Headers every release sets with a value that may change between releases (only presence is checked). */
+export const PRESENT_HEADERS = Object.freeze(['Permissions-Policy']);
+/** Content-Security-Policy directives every release keeps (the script hashes and sources may change). */
+export const INVARIANT_CSP_DIRECTIVES = Object.freeze([
+    "frame-ancestors 'none'",
+    "object-src 'none'",
 ]);
 
-/** apps/site/cloudflare/headers.ts BASE_SECURITY_HEADERS (the production site has no X-Robots-Tag outside /join). */
-export const SITE_HEADERS = Object.freeze([
-    [
-        'Content-Security-Policy',
-        "default-src 'self'; script-src 'self' 'sha256-RJMajugPYbN+lISmwXR5PoqA2k9KnK6a0Xwh/T8iAdQ=' 'sha256-csvYgt4QHyi37935f6OISh43lFcujwqd2YA+fdnDPOc=' 'sha256-xdaVP8y9P2Z9LYgdgUt3ML27hG5cT0wm6RPtSpX4EjQ='; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
-    ],
-    ['Referrer-Policy', 'strict-origin-when-cross-origin'],
-    ['X-Frame-Options', 'DENY'],
-    ['X-Content-Type-Options', 'nosniff'],
-    ['Permissions-Policy', PERMISSIONS],
-    ['Strict-Transport-Security', HSTS],
+/**
+ * Site redirects of apps/site/cloudflare/headers.ts STATIC_REDIRECTS that every release keeps (only the target is
+ * compared; any redirect status passes, so a 301/302 change between releases does not block a rollback).
+ */
+export const SITE_REDIRECT_PROBES = Object.freeze([
+    ['/sitemap.xml', '/sitemap-index.xml'],
+    ['/index.html', '/'],
 ]);
-
-/** apps/site/cloudflare/headers.ts STATIC_REDIRECTS. */
-export const SITE_REDIRECTS = Object.freeze([
-    ['/sitemap.xml', '/sitemap-index.xml', 302],
-    ['/index.html', '/', 302],
-    ['/compare/', '/compare', 301],
-    ['/privacy/', '/privacy', 301],
-    ['/terms/', '/terms', 301],
-    ['/use-cases/', '/use-cases', 301],
-    ['/ru/compare/', '/ru/compare', 301],
-    ['/ru/privacy/', '/ru/privacy', 301],
-    ['/ru/terms/', '/ru/terms', 301],
-    ['/ru/use-cases/', '/ru/use-cases', 301],
-]);
+const REDIRECT_STATUSES = new Set([301, 302, 307, 308]);
 
 /** A locale path the app Worker redirects (apps/app/cloudflare/worker.ts localeRedirectTarget). */
 export const APP_REDIRECT = Object.freeze(['/es', '/']);
@@ -71,10 +58,11 @@ const sameLocation = (location, host, path) =>
 
 /**
  * Runs the smoke of one Worker on `host`. `override` is the version id for the override header, or null after the
- * promote. `manifest` is the run's asset manifest (null for `chipin-www`); `assetlinks` the repository file bytes.
- * Returns the list of failures (empty when the smoke passed).
+ * promote. `manifest` is the run's asset manifest (null for `chipin-www`). Returns the list of failures (empty when
+ * the smoke passed). "Version label = tag" (§6.2 step 4) is covered by the manifest: findCandidate checks the
+ * version's Cloudflare tag and message against the record, and every served body here against the record's manifest.
  */
-export const smokeWorker = async (fetchImpl, { worker, host, override, manifest, assetlinks }) => {
+export const smokeWorker = async (fetchImpl, { worker, host, override, manifest }) => {
     const failures = [];
     const headers = override ? { [OVERRIDE_HEADER]: `${worker}="${override}"` } : {};
     const get = async (path, extra = {}) => {
@@ -98,11 +86,37 @@ export const smokeWorker = async (fetchImpl, { worker, host, override, manifest,
             failures.push(`${host}${path}: HTTP ${response.status}, expected ${status}`);
         return response?.status === status;
     };
-    const expectHeaders = (response, path, expected) => {
-        for (const [name, value] of expected) {
+    const expectRedirect = (response, path, to) => {
+        if (!response) return;
+        if (!REDIRECT_STATUSES.has(response.status)) {
+            failures.push(`${host}${path}: HTTP ${response.status}, expected a redirect`);
+        } else if (!sameLocation(response.headers.get('Location'), host, to)) {
+            failures.push(
+                `${host}${path}: Location is ${String(response.headers.get('Location'))}`,
+            );
+        }
+    };
+    const expectSecurityHeaders = (response, path) => {
+        for (const [name, value] of INVARIANT_HEADERS) {
             const actual = response.headers.get(name);
             if (actual !== value)
                 failures.push(`${host}${path}: ${name} is ${JSON.stringify(actual)}`);
+        }
+        for (const name of PRESENT_HEADERS) {
+            if (!response.headers.get(name)) failures.push(`${host}${path}: ${name} is missing`);
+        }
+        const csp = response.headers.get('Content-Security-Policy');
+        const directives = new Set(
+            String(csp ?? '')
+                .split(';')
+                .map(directive => directive.trim().replace(/\s+/gu, ' '))
+                .filter(Boolean),
+        );
+        for (const directive of INVARIANT_CSP_DIRECTIVES) {
+            if (!directives.has(directive))
+                failures.push(
+                    `${host}${path}: Content-Security-Policy lacks ${directive} (${JSON.stringify(csp)})`,
+                );
         }
     };
     const expectNoRobots = (response, path) => {
@@ -127,23 +141,19 @@ export const smokeWorker = async (fetchImpl, { worker, host, override, manifest,
     const isApp = worker === 'chipin-app';
     const root = await get('/');
     if (expectStatus(root, '/', 200)) {
-        expectHeaders(root, '/', isApp ? APP_HEADERS : SITE_HEADERS);
-        if (!isApp) expectNoRobots(root, '/');
+        expectSecurityHeaders(root, '/');
+        if (isApp) {
+            // The production app is noindex in every release (apps/app/cloudflare/headers.ts ROBOTS_BY_TARGET).
+            if (!/\bnoindex\b/u.test(String(root.headers.get('X-Robots-Tag'))))
+                failures.push(`${host}/: X-Robots-Tag is not noindex`);
+        } else expectNoRobots(root, '/');
         // The HTML body, not only headers: catches zone rewrites (Email Obfuscation, Rocket Loader, analytics).
         if (sha256(root.body) !== manifest['index.html'])
             failures.push(`${host}/: index.html differs from the run's asset manifest`);
     }
     if (isApp) {
         const [from, to] = APP_REDIRECT;
-        const response = await get(from);
-        if (
-            expectStatus(response, from, 301) &&
-            !sameLocation(response.headers.get('Location'), host, to)
-        ) {
-            failures.push(
-                `${host}${from}: Location is ${String(response.headers.get('Location'))}`,
-            );
-        }
+        expectRedirect(await get(from), from, to);
     } else {
         const ru = await get('/ru/');
         if (expectStatus(ru, '/ru/', 200)) expectNoRobots(ru, '/ru/');
@@ -154,17 +164,7 @@ export const smokeWorker = async (fetchImpl, { worker, host, override, manifest,
             if (join.headers.get('Referrer-Policy') !== 'no-referrer')
                 failures.push(`${host}${JOIN_PROBE}: Referrer-Policy is not no-referrer`);
         }
-        for (const [from, to, status] of SITE_REDIRECTS) {
-            const response = await get(from);
-            if (
-                expectStatus(response, from, status) &&
-                !sameLocation(response.headers.get('Location'), host, to)
-            ) {
-                failures.push(
-                    `${host}${from}: Location is ${String(response.headers.get('Location'))}`,
-                );
-            }
-        }
+        for (const [from, to] of SITE_REDIRECT_PROBES) expectRedirect(await get(from), from, to);
     }
     const api = await get(API_PROBE);
     if (
@@ -176,18 +176,21 @@ export const smokeWorker = async (fetchImpl, { worker, host, override, manifest,
             `${host}${API_PROBE}: Cache-Control is ${String(api.headers.get('Cache-Control'))}`,
         );
     }
+    // assetlinks (TWA of #1177): the tag's own file, from the run's manifest, never the working tree (review B1).
     const links = await get(`/${ASSETLINKS}`);
     if (expectStatus(links, `/${ASSETLINKS}`, 200)) {
         if (!String(links.headers.get('Content-Type')).startsWith('application/json'))
             failures.push(`${host}/${ASSETLINKS}: not application/json`);
-        if (!links.body.equals(assetlinks))
-            failures.push(`${host}/${ASSETLINKS}: differs from the repository file`);
+        if (!Object.hasOwn(manifest, ASSETLINKS))
+            failures.push(`${host}/${ASSETLINKS}: the run's asset manifest has no ${ASSETLINKS}`);
+        else if (sha256(links.body) !== manifest[ASSETLINKS])
+            failures.push(`${host}/${ASSETLINKS}: differs from the run's asset manifest`);
     }
 
     // Asset bodies equal to the manifest (the version is the one CI built, and assets follow the override, Q4).
     // HTML pages other than `/` answer html_handling redirects, so only non-HTML files are compared.
     const assets = Object.entries(manifest).filter(
-        ([path]) => !path.endsWith('.html') && !NOT_SERVED.has(path),
+        ([path]) => !path.endsWith('.html') && !NOT_SERVED.has(path) && path !== ASSETLINKS,
     );
     let revalidated = false;
     for (let start = 0; start < assets.length; start += CONCURRENCY) {

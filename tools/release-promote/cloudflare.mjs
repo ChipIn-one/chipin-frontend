@@ -7,6 +7,13 @@ import { WORKER_CONFIG } from './config.mjs';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+/**
+ * Whether a wrangler failure says the version does not exist. The pinned wrangler's exact wording is not recorded
+ * (review L8), so this matches the generic forms: "not found" or an HTTP 404 in the error text.
+ */
+export const isNotFound = error =>
+    /\bnot[ _-]?found\b|\b404\b/iu.test(error instanceof Error ? error.message : String(error));
+
 const parseJson = (text, label) => {
     try {
         return JSON.parse(text);
@@ -116,18 +123,26 @@ export const createCloudflare = deps => {
                 ),
                 `${worker} active deployment`,
             ),
-        /** One version, or null when Cloudflare does not hold it. */
+        /**
+         * One version, or null when Cloudflare does not hold it. Only a not-found answer means "no version"; any other
+         * wrangler failure (auth, network, API 5xx) is rethrown, so it is never reported as retention (review L5).
+         */
         version: async (worker, versionId) => {
             if (!UUID.test(versionId)) throw new Error(`${versionId} is not a version id`);
             let text;
             try {
                 text = await run(worker, ['versions', 'view', versionId, '--json']);
-            } catch {
-                return null;
+            } catch (error) {
+                if (isNotFound(error)) return null;
+                throw error;
             }
             const version = parseVersion(parseJson(text, `${worker} version`), `${worker} version`);
             return version.id === versionId ? version : null;
         },
+        /**
+         * The versions `wrangler versions list` returns: only the most recent ones (about 10), not the full history,
+         * so a caller can detect a recent duplicate upload only (review L6).
+         */
         versions: async worker => {
             const list = parseJson(
                 await run(worker, ['versions', 'list', '--json']),

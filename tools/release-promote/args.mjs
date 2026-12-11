@@ -71,7 +71,9 @@ export const parseArgs = argv => {
                 options.kind = value(flag, index);
                 index += 1;
                 if (!['release', 'rollback', 'cutover'].includes(options.kind)) {
-                    throw new Error(`--kind must be release or rollback, not ${options.kind}`);
+                    throw new Error(
+                        `--kind must be release or rollback (cutover only with --verify --records), not ${options.kind}`,
+                    );
                 }
                 break;
             case '--accept-drift':
@@ -92,6 +94,10 @@ export const parseArgs = argv => {
         if (options.acceptDrift) {
             throw new Error('--accept-drift does not apply to --reanchor (review r8 Nit 6)');
         }
+    }
+    if (mode === 'rehearsal' && options.targets) {
+        // The rehearsal prints the new baseline of all three Workers, so all three are targets (review L7).
+        throw new Error('--rehearsal promotes all three Workers; drop --targets');
     }
     if (options.kind === 'cutover' && !options.records) {
         throw new Error('--kind cutover exists only for --verify --records');
