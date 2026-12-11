@@ -1,0 +1,508 @@
+name: Workers preview deploy
+
+# Part 2 of the Cloudflare Workers previews (chipin-frontend#1215, docs/architecture/workers-release-flow.md §4,
+# §5.1, §6.1; DEPLOYMENT.md "Workers previews"). `workflow_run` always runs this file and its scripts from master, so
+# a pull request cannot change what runs next to the token (repository secret CLOUDFLARE_API_TOKEN_DEV; D7: no
+# environment can restrict it, the workflow_run split and these rules keep it away from pull request code).
+#
+# - Every value that names the build comes from the event, through env:, validated by
+#   scripts/workers-preview-deploy.mjs (SHA = head_sha, PR = the single PR of that head in this repository; the
+#   maintainer dispatch reads pr and sha from display_title). meta.json of the artifact is only a cross-check.
+# - Fork pull requests, Dependabot runs, branches and PRs, a PR whose head moved on since the build and a run of
+#   another workflow file get no upload (a notice); a maintainer dispatch of workers-preview.yml is the only path for
+#   forks and Dependabot. master → chipin-app-dev / chipin-site-dev only for a same-repository push to master whose
+#   SHA is on master (compare API).
+# - The artifact (from the secret-free build) is checked against the allowlist of scripts/workers-artifact.mjs
+#   before anything reaches wrangler; wrangler.jsonc comes from master's sparse checkout and is refused with a
+#   `build` key. The bundle is uploaded with --no-bundle: no build step and no pull request code runs here.
+# - The upload and its Deployment (payload source pr, master or dispatch) run outside any concurrency group (every
+#   built commit gets its version and its Deployment); only the traffic steps (alias move, -dev deploy) run in a
+#   group per target, and skip when what is live there already descends from this SHA.
+# - wrangler comes from the committed lockfile tools/wrangler/package-lock.json (`npm ci --ignore-scripts`), so its
+#   whole dependency tree is pinned next to the token.
+on:
+  workflow_run:
+    workflows:
+      - Workers preview
+    types:
+      - completed
+
+permissions: {}
+
+jobs:
+  upload:
+    name: upload
+    if: github.event.workflow_run.conclusion == 'success'
+    # Always GitHub-hosted: this job holds the Cloudflare token.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      deployments: write
+      pull-requests: read
+    outputs:
+      kind: ${{ steps.event.outputs.kind }}
+      sha: ${{ steps.event.outputs.sha }}
+      sha12: ${{ steps.event.outputs.sha12 }}
+      pr: ${{ steps.event.outputs.pr }}
+      alias: ${{ steps.event.outputs.alias }}
+      message: ${{ steps.event.outputs.message }}
+      app: ${{ steps.check.outputs.app }}
+      site: ${{ steps.check.outputs.site }}
+      app_dev_version: ${{ steps.app_dev.outputs.version_id }}
+      site_dev_version: ${{ steps.site_dev.outputs.version_id }}
+    steps:
+      # master's own scripts and config only; the only install is the locked wrangler.
+      - name: Checkout master's scripts and config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: |
+            apps/app/wrangler.jsonc
+            apps/site/wrangler.jsonc
+            scripts/workers-artifact.mjs
+            scripts/workers-preview-deploy.mjs
+            scripts/deployment-environments.mjs
+            tools/wrangler/package.json
+            tools/wrangler/package-lock.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Resolve the event
+        id: event
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          WORKFLOW_PATH: ${{ github.event.workflow_run.path }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+          TRIGGERING_ACTOR: ${{ github.event.workflow_run.triggering_actor.login }}
+          DISPLAY_TITLE: ${{ github.event.workflow_run.display_title }}
+          PULL_REQUESTS: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+        run: node scripts/workers-preview-deploy.mjs resolve
+      - name: Find the artifacts
+        id: artifacts
+        if: steps.event.outputs.kind != 'skip'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          SHA: ${{ steps.event.outputs.sha }}
+        run: node scripts/workers-preview-deploy.mjs artifacts
+      - name: Check the account settings
+        if: steps.artifacts.outputs.has_preview == 'true'
+        env:
+          HAS_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV != '' }}
+          ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$HAS_TOKEN" != "true" ]]; then
+            echo "::error::Repository secret CLOUDFLARE_API_TOKEN_DEV is not set"
+            exit 1
+          fi
+          if [[ ! "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo "::error::Repository variable CLOUDFLARE_ACCOUNT_ID is missing or not a 32-hex account id"
+            exit 1
+          fi
+      - name: Report a build without an artifact
+        if: steps.artifacts.outputs.has_preview == 'false'
+        run: echo "::notice::The build run built no project (deploy-scope); nothing to upload"
+      # Downloaded outside the checkout: the artifact is untrusted until checked.
+      - name: Download the preview artifact
+        if: steps.artifacts.outputs.has_preview == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: workers-preview-${{ steps.event.outputs.sha }}
+          path: ${{ runner.temp }}/preview
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Check the preview artifact
+        id: check
+        if: steps.artifacts.outputs.has_preview == 'true'
+        env:
+          EXPECTED_SHA: ${{ steps.event.outputs.sha }}
+          EXPECTED_PR: ${{ steps.event.outputs.pr }}
+          ARTIFACT: ${{ runner.temp }}/preview
+        run: node scripts/workers-artifact.mjs check "$ARTIFACT" preview
+      - name: Download the development artifact
+        if: steps.event.outputs.kind == 'master' && steps.artifacts.outputs.has_development == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: workers-development-${{ steps.event.outputs.sha }}
+          path: ${{ runner.temp }}/development
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      # master builds both apps (deploy-scope); a development artifact without both fails here.
+      - name: Check the development artifact
+        if: steps.event.outputs.kind == 'master'
+        env:
+          SCOPE: app+site
+          ARTIFACT: ${{ runner.temp }}/development
+        run: node scripts/workers-artifact.mjs check "$ARTIFACT" development
+      # The locked tree of master's tools/wrangler, no install scripts.
+      - name: Install wrangler
+        if: steps.check.outcome == 'success'
+        working-directory: tools/wrangler
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
+
+      - name: Upload the app preview
+        id: app_preview
+        if: steps.check.outputs.app == 'true'
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ARTIFACT: ${{ runner.temp }}/preview/app
+          OUT: ${{ runner.temp }}/wrangler-app-preview.ndjson
+          WORKER: chipin-app-preview
+          SHA12: ${{ steps.event.outputs.sha12 }}
+          MESSAGE: ${{ steps.event.outputs.message }}
+          ALIAS: ${{ steps.event.outputs.alias }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
+          rm -rf dist && cp -R "$ARTIFACT/dist" dist
+          rm -f "$OUT"
+          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE"
+          node ../../scripts/workers-artifact.mjs version-output "$OUT" "$WORKER" "$ALIAS"
+      - name: Record the app preview Deployment
+        if: always() && (steps.app_preview.outcome == 'success' || steps.app_preview.outcome == 'failure')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          APP: app
+          WORKER: chipin-app-preview
+          SHA: ${{ steps.event.outputs.sha }}
+          VERSION_ID: ${{ steps.app_preview.outputs.version_id }}
+          PREVIEW_URL: ${{ steps.app_preview.outputs.preview_url }}
+          ALIAS_URL: ${{ steps.app_preview.outputs.alias_url }}
+          STATE: ${{ steps.app_preview.outcome }}
+          SOURCE: ${{ steps.event.outputs.kind }}
+          LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/workers-preview-deploy.mjs deployment
+
+      - name: Upload the site preview
+        id: site_preview
+        if: steps.check.outputs.site == 'true'
+        working-directory: apps/site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ARTIFACT: ${{ runner.temp }}/preview/site
+          OUT: ${{ runner.temp }}/wrangler-site-preview.ndjson
+          WORKER: chipin-site-preview
+          SHA12: ${{ steps.event.outputs.sha12 }}
+          MESSAGE: ${{ steps.event.outputs.message }}
+          ALIAS: ${{ steps.event.outputs.alias }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
+          rm -rf dist && cp -R "$ARTIFACT/dist" dist
+          rm -f "$OUT"
+          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE"
+          node ../../scripts/workers-artifact.mjs version-output "$OUT" "$WORKER" "$ALIAS"
+      - name: Record the site preview Deployment
+        if: always() && (steps.site_preview.outcome == 'success' || steps.site_preview.outcome == 'failure')
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          APP: site
+          WORKER: chipin-site-preview
+          SHA: ${{ steps.event.outputs.sha }}
+          VERSION_ID: ${{ steps.site_preview.outputs.version_id }}
+          PREVIEW_URL: ${{ steps.site_preview.outputs.preview_url }}
+          ALIAS_URL: ${{ steps.site_preview.outputs.alias_url }}
+          STATE: ${{ steps.site_preview.outcome }}
+          SOURCE: ${{ steps.event.outputs.kind }}
+          LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/workers-preview-deploy.mjs deployment
+
+      # master only: the development build to chipin-app-dev / chipin-site-dev, no traffic yet (traffic-dev).
+      - name: Upload the app development version
+        id: app_dev
+        if: steps.event.outputs.kind == 'master'
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ARTIFACT: ${{ runner.temp }}/development/app
+          OUT: ${{ runner.temp }}/wrangler-app-dev.ndjson
+          WORKER: chipin-app-dev
+          SHA12: ${{ steps.event.outputs.sha12 }}
+          MESSAGE: ${{ steps.event.outputs.message }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc dev "$WORKER"
+          rm -rf dist && cp -R "$ARTIFACT/dist" dist
+          rm -f "$OUT"
+          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --env dev --no-bundle --tag "$SHA12" --message "$MESSAGE"
+          node ../../scripts/workers-artifact.mjs version-output "$OUT" "$WORKER"
+      - name: Upload the site development version
+        id: site_dev
+        if: steps.event.outputs.kind == 'master'
+        working-directory: apps/site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ARTIFACT: ${{ runner.temp }}/development/site
+          OUT: ${{ runner.temp }}/wrangler-site-dev.ndjson
+          WORKER: chipin-site-dev
+          SHA12: ${{ steps.event.outputs.sha12 }}
+          MESSAGE: ${{ steps.event.outputs.message }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc dev "$WORKER"
+          rm -rf dist && cp -R "$ARTIFACT/dist" dist
+          rm -f "$OUT"
+          WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --env dev --no-bundle --tag "$SHA12" --message "$MESSAGE"
+          node ../../scripts/workers-artifact.mjs version-output "$OUT" "$WORKER"
+
+  # The alias move (pr-<n> or master) on the preview Workers: a second upload of the same bundle with
+  # --preview-alias (assets are deduplicated by hash). One group per alias, never cancelled in progress; a cancelled
+  # pending move is replaced by the newer one. What is live on the alias: the newest version marked for it in
+  # `versions list` (a bounded window). When none is listed, the newest other upload for it from our Deployments
+  # (review L3) is only reported and the move goes ahead: that upload's own move may have been cancelled (r2 L2).
+  traffic-preview:
+    name: traffic (preview alias)
+    needs: upload
+    if: needs.upload.outputs.kind != 'skip' && (needs.upload.outputs.app == 'true' || needs.upload.outputs.site == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: workers-preview-${{ needs.upload.outputs.alias }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    steps:
+      - name: Checkout master's scripts and config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: |
+            apps/app/wrangler.jsonc
+            apps/site/wrangler.jsonc
+            scripts/workers-artifact.mjs
+            scripts/workers-preview-deploy.mjs
+            scripts/deployment-environments.mjs
+            tools/wrangler/package.json
+            tools/wrangler/package-lock.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Download the preview artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: workers-preview-${{ needs.upload.outputs.sha }}
+          path: ${{ runner.temp }}/preview
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Check the preview artifact
+        env:
+          EXPECTED_SHA: ${{ needs.upload.outputs.sha }}
+          EXPECTED_PR: ${{ needs.upload.outputs.pr }}
+          ARTIFACT: ${{ runner.temp }}/preview
+        run: node scripts/workers-artifact.mjs check "$ARTIFACT" preview
+      - name: Install wrangler
+        working-directory: tools/wrangler
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
+      - name: Move the app alias
+        if: needs.upload.outputs.app == 'true'
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          NODE_GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ARTIFACT: ${{ runner.temp }}/preview/app
+          WORKER: chipin-app-preview
+          SHA: ${{ needs.upload.outputs.sha }}
+          SHA12: ${{ needs.upload.outputs.sha12 }}
+          MESSAGE: ${{ needs.upload.outputs.message }}
+          ALIAS: ${{ needs.upload.outputs.alias }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The GitHub token goes only to the node calls, never into wrangler's environment.
+          github_token="$NODE_GITHUB_TOKEN"
+          unset NODE_GITHUB_TOKEN
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
+          mkdir -p dist
+          wrangler versions list --env preview --json > "$RUNNER_TEMP/app-versions.json"
+          live="$(GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs alias-sha "$RUNNER_TEMP/app-versions.json" "$ALIAS" | sed -n 's/^live_sha=//p')"
+          skip="$(LIVE_SHA="$live" GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
+          if [[ "$skip" == "true" ]]; then
+            echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
+            exit 0
+          fi
+          rm -rf dist && cp -R "$ARTIFACT/dist" dist
+          wrangler versions upload "$ARTIFACT/worker/worker.js" --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE alias $ALIAS" --preview-alias "$ALIAS"
+      - name: Move the site alias
+        if: needs.upload.outputs.site == 'true'
+        working-directory: apps/site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          NODE_GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ARTIFACT: ${{ runner.temp }}/preview/site
+          WORKER: chipin-site-preview
+          SHA: ${{ needs.upload.outputs.sha }}
+          SHA12: ${{ needs.upload.outputs.sha12 }}
+          MESSAGE: ${{ needs.upload.outputs.message }}
+          ALIAS: ${{ needs.upload.outputs.alias }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The GitHub token goes only to the node calls, never into wrangler's environment.
+          github_token="$NODE_GITHUB_TOKEN"
+          unset NODE_GITHUB_TOKEN
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc preview "$WORKER"
+          mkdir -p dist
+          wrangler versions list --env preview --json > "$RUNNER_TEMP/site-versions.json"
+          live="$(GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs alias-sha "$RUNNER_TEMP/site-versions.json" "$ALIAS" | sed -n 's/^live_sha=//p')"
+          skip="$(LIVE_SHA="$live" GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
+          if [[ "$skip" == "true" ]]; then
+            echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
+            exit 0
+          fi
+          rm -rf dist && cp -R "$ARTIFACT/dist" dist
+          wrangler versions upload "$ARTIFACT/worker/worker.js" --env preview --no-bundle --tag "$SHA12" --message "$MESSAGE alias $ALIAS" --preview-alias "$ALIAS"
+
+  # master → app-dev.chipin.one / dev.chipin.one (§6.1): only for a same-repository push to master (kind master is
+  # set only then). A failed deploy leaves the previous version live and fails the run.
+  traffic-dev:
+    name: traffic (dev)
+    needs: upload
+    if: needs.upload.outputs.kind == 'master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: workers-dev
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout master's scripts and config
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          sparse-checkout: |
+            apps/app/wrangler.jsonc
+            apps/site/wrangler.jsonc
+            scripts/workers-artifact.mjs
+            scripts/workers-preview-deploy.mjs
+            scripts/deployment-environments.mjs
+            tools/wrangler/package.json
+            tools/wrangler/package-lock.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+      - name: Install wrangler
+        working-directory: tools/wrangler
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+          node_modules/.bin/wrangler --version
+      - name: Deploy chipin-app-dev
+        working-directory: apps/app
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          NODE_GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          WORKER: chipin-app-dev
+          SHA: ${{ needs.upload.outputs.sha }}
+          VERSION_ID: ${{ needs.upload.outputs.app_dev_version }}
+          MESSAGE: ${{ needs.upload.outputs.message }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The GitHub token goes only to the node calls, never into wrangler's environment.
+          github_token="$NODE_GITHUB_TOKEN"
+          unset NODE_GITHUB_TOKEN
+          if [[ ! "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "::error::No uploaded chipin-app-dev version"; exit 1
+          fi
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc dev "$WORKER"
+          mkdir -p dist
+          wrangler deployments status --env dev --json > "$RUNNER_TEMP/app-status.json"
+          active="$(node ../../scripts/workers-preview-deploy.mjs active-version "$RUNNER_TEMP/app-status.json" | sed -n 's/^version_id=//p')"
+          live=""
+          if [[ -n "$active" ]]; then
+            wrangler versions view "$active" --env dev --json > "$RUNNER_TEMP/app-active.json"
+            live="$(node ../../scripts/workers-preview-deploy.mjs version-sha "$RUNNER_TEMP/app-active.json" | sed -n 's/^live_sha=//p')"
+          fi
+          skip="$(LIVE_SHA="$live" GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
+          if [[ "$skip" == "true" ]]; then
+            echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
+            exit 0
+          fi
+          wrangler versions deploy "${VERSION_ID}@100" --env dev --yes --message "$MESSAGE"
+      - name: Deploy chipin-site-dev
+        working-directory: apps/site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN_DEV }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          NODE_GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          WORKER: chipin-site-dev
+          SHA: ${{ needs.upload.outputs.sha }}
+          VERSION_ID: ${{ needs.upload.outputs.site_dev_version }}
+          MESSAGE: ${{ needs.upload.outputs.message }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The GitHub token goes only to the node calls, never into wrangler's environment.
+          github_token="$NODE_GITHUB_TOKEN"
+          unset NODE_GITHUB_TOKEN
+          if [[ ! "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "::error::No uploaded chipin-site-dev version"; exit 1
+          fi
+          node ../../scripts/workers-artifact.mjs config wrangler.jsonc dev "$WORKER"
+          mkdir -p dist
+          wrangler deployments status --env dev --json > "$RUNNER_TEMP/site-status.json"
+          active="$(node ../../scripts/workers-preview-deploy.mjs active-version "$RUNNER_TEMP/site-status.json" | sed -n 's/^version_id=//p')"
+          live=""
+          if [[ -n "$active" ]]; then
+            wrangler versions view "$active" --env dev --json > "$RUNNER_TEMP/site-active.json"
+            live="$(node ../../scripts/workers-preview-deploy.mjs version-sha "$RUNNER_TEMP/site-active.json" | sed -n 's/^live_sha=//p')"
+          fi
+          skip="$(LIVE_SHA="$live" GITHUB_TOKEN="$github_token" node ../../scripts/workers-preview-deploy.mjs descendant | sed -n 's/^skip=//p')"
+          if [[ "$skip" == "true" ]]; then
+            echo "::notice::$WORKER: $live is live there and descends from $SHA; skipped"
+            exit 0
+          fi
+          wrangler versions deploy "${VERSION_ID}@100" --env dev --yes --message "$MESSAGE"

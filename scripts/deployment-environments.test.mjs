@@ -10,10 +10,14 @@ import {
     appEnvironmentNames,
     isAppEnvironment,
     isSiteEnvironment,
+    PREVIEW_PIN_ENVIRONMENT,
     SITE_ENVIRONMENTS,
     SITE_VERCEL_PROJECT,
     siteEnvironmentCondition,
     siteEnvironmentNames,
+    WORKERS_PREVIEW_ENVIRONMENTS,
+    WORKERS_PRODUCTION_ENVIRONMENTS,
+    workersEnvironmentNames,
 } from './deployment-environments.mjs';
 
 // chipin-frontend#801. Environment names as Vercel writes them (U+2013 EN DASH between spaces).
@@ -206,5 +210,38 @@ describe('dry run on deployment_status payloads', () => {
         expect(evaluateConditions(release.concurrency.group, event)).toEqual([expected]);
         expect(evaluateConditions(forward.jobs.forward.if, event)).toEqual([expected]);
         expect(readHint(event) !== null).toBe(expected);
+    });
+});
+
+// chipin-frontend#1215, docs/architecture/workers-release-flow.md §5.2.
+describe('Workers environment names', () => {
+    test('are the names of the spec, with the Workers prefix and an EN DASH', () => {
+        expect(WORKERS_PREVIEW_ENVIRONMENTS).toEqual({
+            app: 'Workers Preview – chipin-app',
+            site: 'Workers Preview – chipin-site',
+        });
+        expect(WORKERS_PRODUCTION_ENVIRONMENTS).toEqual({
+            app: 'Workers Production – chipin-app',
+            site: 'Workers Production – chipin-site',
+            www: 'Workers Production – chipin-www',
+        });
+        expect(PREVIEW_PIN_ENVIRONMENT).toBe('Preview pin – app-preview.chipin.one');
+    });
+
+    test('never equal a Vercel name, case-insensitively (GitHub compares environments that way)', () => {
+        const vercel = [
+            ...APP_ENVIRONMENTS.Production,
+            ...APP_ENVIRONMENTS.Preview,
+            ...SITE_ENVIRONMENTS.Production,
+            ...SITE_ENVIRONMENTS.Preview,
+        ].map(name => name.toLowerCase());
+        for (const name of workersEnvironmentNames()) {
+            expect(vercel).not.toContain(name.toLowerCase());
+            for (const kind of ['Production', 'Preview']) {
+                expect(isAppEnvironment(kind, name)).toBe(false);
+                expect(isSiteEnvironment(kind, name)).toBe(false);
+            }
+        }
+        expect(new Set(workersEnvironmentNames().map(n => n.toLowerCase())).size).toBe(6);
     });
 });

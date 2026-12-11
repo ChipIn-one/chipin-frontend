@@ -63,3 +63,35 @@ export const isSiteEnvironment = (kind, environment) =>
 /** The GitHub Actions expression that is true for the site's environments of `kind`, as `appEnvironmentCondition`. */
 export const siteEnvironmentCondition = kind =>
     `contains(fromJSON('${JSON.stringify(siteEnvironmentNames(kind))}'), github.event.deployment.environment)`;
+
+// The Cloudflare Workers Deployments (chipin-frontend#1215, docs/architecture/workers-release-flow.md §5.2). All are
+// written by GitHub Actions (`github-actions[bot]`), never by Vercel; the `Workers` prefix keeps them apart from the
+// Vercel names above (`Production – chipin-site` and `Preview – chipin-site` are the Vercel site project's). The
+// previews come from .github/workflows/workers-preview-deploy.yml, the pin of `app-preview.chipin.one` from
+// .github/workflows/workers-preview-pin.yml, the production receipts from release-after-promote.yml (PR 4). A
+// Deployment is a hint: readers check `environment_url` against the exact preview-host regex, and jobs that act with
+// a token verify the version on Cloudflare.
+
+/** @type {Readonly<Record<'app' | 'site', string>>} */
+export const WORKERS_PREVIEW_ENVIRONMENTS = Object.freeze({
+    app: `Workers Preview${SEPARATOR}chipin-app`,
+    site: `Workers Preview${SEPARATOR}chipin-site`,
+});
+
+/** @type {Readonly<Record<'app' | 'site' | 'www', string>>} */
+export const WORKERS_PRODUCTION_ENVIRONMENTS = Object.freeze({
+    app: `Workers Production${SEPARATOR}chipin-app`,
+    site: `Workers Production${SEPARATOR}chipin-site`,
+    www: `Workers Production${SEPARATOR}chipin-www`,
+});
+
+/** The fixed preview host and the Deployment that records which SHA it serves (§5.3). */
+export const APP_PREVIEW_HOST = 'app-preview.chipin.one';
+export const PREVIEW_PIN_ENVIRONMENT = `Preview pin${SEPARATOR}${APP_PREVIEW_HOST}`;
+
+/** Every Workers environment name; none equals (case-insensitively) a Vercel name. */
+export const workersEnvironmentNames = () => [
+    ...Object.values(WORKERS_PREVIEW_ENVIRONMENTS),
+    ...Object.values(WORKERS_PRODUCTION_ENVIRONMENTS),
+    PREVIEW_PIN_ENVIRONMENT,
+];
