@@ -574,8 +574,9 @@ access is limited to him, D7). Inputs:
   These checks, and the build itself, use the SHA the guard resolved once (`verified_sha`), never
   the tag name again (review r4 B-1, jobs below).
 
-- `dry_run` (boolean): engine with `apply: false`; with `deploy_existing_tag` it is the rehearsal of
-  section 9.1.
+- `dry_run` (boolean): engine with `apply: false`, and in `mode=release` no build, Sentry release or
+  upload, also when the plan reports `ALREADY_RELEASED` for an already tagged SHA (PR #1322 review);
+  with `deploy_existing_tag` it is the rehearsal of section 9.1.
 - `candidate_sha` (full SHA, default: the SHA of the passed release QA round, else required) and
   `targets` (`app+site` default, `app`, `site`; `site` always includes `chipin-www`).
 - `skip_qa_check` (boolean, default `false`): skips the release QA verdict of the guard; set only by
@@ -598,6 +599,10 @@ Jobs:
    rollback past retention (review r5 N-5). **It outputs `verified_sha`**
    (review r4 B-1): `candidate_sha` in `mode=release`, `tag^{commit}` as resolved once in
    `mode=deploy_existing_tag`. Every later job uses this output, never the tag name, to pick code.
+   Until the cut-over, `mode=release` is refused while `release-on-production.yml` is enabled (a
+   `dry_run` passes): a tag cut here first would make the later Vercel Promote of that SHA
+   `ALREADY_RELEASED`, so `close-qa` would not run and the Slack release message would stay silent
+   (PR #1322 review). Before the cut-over only `mode=deploy_existing_tag` is used (sections 9.1, 9.2).
 2. **release**: the org engine `ChipIn-one/.github/.github/workflows/release.yml` (pinned), as today:
    version from `## Version impact`, tag `vX.Y.Z` and GitHub Release on the SHA. The tag comes
    **before** the build, so the single production build carries the version and the Sentry release.
@@ -607,12 +612,13 @@ Jobs:
    at job level (`uses:`, as in today's `release-on-production.yml`), so this job has no steps of
    its own; the post-engine tag assert is the build job's (review r5 N-1). In
    `mode=deploy_existing_tag` this job is skipped.
-3. **build** (no secret; GitHub-hosted or ephemeral, D6): runs in `mode=release` only when
-   `needs.release.outputs.outcome` is `RELEASED` or `ALREADY_RELEASED` (allowed explicitly; the
-   assert below proves the existing tag is on `verified_sha`), in `mode=deploy_existing_tag` after
+3. **build** (no secret; GitHub-hosted or ephemeral, D6): runs in `mode=release` only without
+   `dry_run` and when `needs.release.outputs.outcome` is `RELEASED` or `ALREADY_RELEASED` (allowed
+   explicitly; the assert below proves the existing tag is on `verified_sha`; a plan run reports
+   `ALREADY_RELEASED` for a tagged SHA, so `dry_run` is checked on its own), in `mode=deploy_existing_tag` after
    the guard alone (review r5 N-1). With `needs: [guard, release]`, a skipped `release` job would
    skip `build` under the default `success()`, so the condition is spelled out (review r6 Nit 2):
-   `if: ${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome)) }}`
+   `if: ${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || (!inputs.dry_run && contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome))) }}`
    (wrapped in `${{ }}` because it starts with `!`). `sentry` and `upload` (below) carry the same
    kind of explicit `if:`, `!cancelled()` and `needs.build.result == 'success'` (for `upload` also
    `needs.sentry.result == 'success'`), so a skipped `release` job does not skip them. The `needs`
@@ -627,12 +633,17 @@ Jobs:
    `VITE_CHIPIN_ENV=prod`, `CHIPIN_DEPLOY_TARGET=production`, site
    `PUBLIC_APP_ORIGIN=https://app.chipin.one`; the Sentry plugin injects debug IDs and writes
    `hidden` source maps but uploads nothing (no token in this job); the maps go to a separate
-   artifact with `retention-days: 1` and are removed from `dist`. The job fails if the built version
+   artifact with `retention-days: 1` and are removed from `dist`. The release artifact and the maps
+   are named per attempt (`workers-release-<sha>-<run_attempt>`, `release-sourcemaps-<sha>-<run_attempt>`);
+   the build outputs its attempt, and the later jobs download by it, so "Re-run failed jobs" reuses
+   them and "Re-run all jobs" uploads new ones without a name conflict. The job fails if the built version
    label is not the tag (`0.0.0-dev-…` is a red job, replacing the owner's manual check). It also
    bundles each Worker and writes `asset-manifest.json` per Worker (asset path → SHA-256) and its
    digest `assets_sha256` (section 4).
 4. **sentry** (repository secret `SENTRY_AUTH_TOKEN`, scoped to `project:releases`): pinned
-   `sentry-cli`, no `npm ci`; creates the release `vX.Y.Z`, uploads the maps, finalizes. Source maps
+   `sentry-cli`, no `npm ci`; creates the release `vX.Y.Z`, uploads the maps, finalizes. An existing
+   release (created by the Vercel build, or by an earlier run) that already has a release date is not
+   finalized again, so the date stays (PR #1322 review). Source maps
    never reach Cloudflare.
 5. **upload** (repository secret `CLOUDFLARE_API_TOKEN_RELEASE`, see section 11): artifact check,
    a re-check that the tag still resolves to `verified_sha` (`git ls-remote`; a moved tag fails the

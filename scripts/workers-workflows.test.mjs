@@ -77,12 +77,18 @@ describe('every wrangler call names its environment (NS7)', () => {
             expect({ line, envs: envs.length }).toEqual({ line, envs: 1 });
             const [env] = envs;
             if (env === 'production') {
-                // Only the upload job of release.yml uploads to a prod Worker, and only versions upload.
-                expect({ name, jobId, line }).toMatchObject({
-                    name: 'release.yml',
-                    jobId: 'upload',
-                });
-                expect(line).toMatch(/^wrangler versions upload\b/u);
+                // Only the upload job of release.yml uploads to a prod Worker, and only versions upload. The one
+                // other production call is the secret-free dry-run bundle of chipin-www in release.yml's build job
+                // (wrangler.www.jsonc has no other environment).
+                if (jobId === 'build') {
+                    expect({ name, line }).toEqual({
+                        name: 'release.yml',
+                        line: 'wrangler deploy --dry-run --outdir "$STAGE/www/worker" --upload-source-maps=false --env production -c wrangler.www.jsonc)',
+                    });
+                } else {
+                    expect({ name, jobId }).toEqual({ name: 'release.yml', jobId: 'upload' });
+                    expect(line).toMatch(/^wrangler versions upload\b/u);
+                }
             } else {
                 expect({ line, env }).toEqual({
                     line,
@@ -633,5 +639,303 @@ describe('workers-preview-pin.yml', () => {
         ].map(name => names.indexOf(name));
         expect(order.every(index => index >= 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
+    });
+});
+
+describe('release.yml (§6.2, D6, D7)', () => {
+    const release = load('release.yml');
+    const text = read('release.yml');
+    const jobSteps = jobId => release.jobs[jobId].steps ?? [];
+    const stepNames = jobId => jobSteps(jobId).map(step => step.name);
+    const secretsOf = value => [
+        ...new Set(JSON.stringify(value).match(/secrets\.[A-Z_]+/gu) ?? []),
+    ];
+
+    test('is an owner dispatch on master with the inputs of §6.2', () => {
+        expect(Object.keys(release.on)).toEqual(['workflow_dispatch']);
+        const inputs = release.on.workflow_dispatch.inputs;
+        expect(Object.keys(inputs).sort()).toEqual(
+            ['candidate_sha', 'dry_run', 'mode', 'skip_qa_check', 'tag', 'targets'].sort(),
+        );
+        expect(inputs.mode.options).toEqual(['release', 'deploy_existing_tag']);
+        expect(inputs.mode.default).toBe('release');
+        expect(inputs.targets.options).toEqual(['app+site', 'app', 'site']);
+        expect(inputs.targets.default).toBe('app+site');
+        expect(inputs.skip_qa_check).toMatchObject({ type: 'boolean', default: false });
+        expect(inputs.dry_run).toMatchObject({ type: 'boolean', default: false });
+        expect(release.jobs.guard.if).toContain("github.ref == 'refs/heads/master'");
+        expect(release.concurrency['cancel-in-progress']).toBe(false);
+    });
+
+    test('uses no GitHub environment and no cache, and runs every job GitHub-hosted', () => {
+        expect(text).not.toMatch(/^\s*environment:/mu);
+        expect(release.permissions).toEqual({});
+        for (const [jobId, job] of Object.entries(release.jobs)) {
+            if (job.uses) continue;
+            expect({ jobId, runsOn: job['runs-on'] }).toEqual({ jobId, runsOn: 'ubuntu-24.04' });
+        }
+    });
+
+    test('values reach run: only through env:', () => {
+        for (const step of steps(release)) expect(step.run ?? '').not.toContain('${{');
+    });
+
+    test('each secret lives in its one job', () => {
+        expect(secretsOf(release.jobs.guard)).toEqual([]);
+        expect(secretsOf(release.jobs.build)).toEqual([]);
+        expect(secretsOf(release.jobs.release)).toEqual(['secrets.GITHUB_TOKEN']);
+        expect(secretsOf(release.jobs.sentry)).toEqual(['secrets.SENTRY_AUTH_TOKEN']);
+        expect(secretsOf(release.jobs.upload)).toEqual(['secrets.CLOUDFLARE_API_TOKEN_RELEASE']);
+        expect(release.jobs.guard.permissions).toEqual({
+            contents: 'read',
+            actions: 'read',
+            issues: 'read',
+            deployments: 'read',
+        });
+        for (const jobId of ['build', 'sentry', 'upload']) {
+            expect(release.jobs[jobId].permissions).toEqual({ contents: 'read' });
+        }
+    });
+
+    test('the engine runs tag-first in mode=release only, pinned', () => {
+        expect(release.jobs.release.needs).toBe('guard');
+        expect(release.jobs.release.if).toBe("inputs.mode == 'release'");
+        expect(release.jobs.release.uses).toMatch(
+            /^ChipIn-one\/\.github\/\.github\/workflows\/release\.yml@[0-9a-f]{40}$/u,
+        );
+        expect(release.jobs.release.with).toEqual({
+            ref: '${{ needs.guard.outputs.verified_sha }}',
+            apply: '${{ !inputs.dry_run }}',
+        });
+    });
+
+    test('build, sentry and upload carry explicit if: conditions and direct needs (review r6 Nit 2, r7 Nit 5)', () => {
+        expect(release.jobs.build.needs).toEqual(['guard', 'release']);
+        expect(release.jobs.build.if).toBe(
+            `\${{ !cancelled() && needs.guard.result == 'success' && (inputs.mode == 'deploy_existing_tag' || (!inputs.dry_run && contains(fromJSON('["RELEASED","ALREADY_RELEASED"]'), needs.release.outputs.outcome))) }}`,
+        );
+        expect(release.jobs.sentry.needs).toEqual(['guard', 'build']);
+        expect(release.jobs.sentry.if).toBe(
+            "${{ !cancelled() && needs.guard.result == 'success' && needs.build.result == 'success' }}",
+        );
+        expect(release.jobs.upload.needs).toEqual(['guard', 'build', 'sentry']);
+        expect(release.jobs.upload.if).toBe(
+            "${{ !cancelled() && needs.guard.result == 'success' && needs.build.result == 'success' && needs.sentry.result == 'success' }}",
+        );
+    });
+
+    test('a dry run in mode=release builds nothing, also when the plan reports ALREADY_RELEASED (PR #1322 review)', () => {
+        // The build if: evaluated over its own inputs: the expression's operators map 1:1 onto JavaScript.
+        const condition = release.jobs.build.if
+            .replace(/^\$\{\{\s*|\s*\}\}$/gu, '')
+            .replaceAll('==', '===')
+            .replaceAll('!cancelled()', 'true')
+            .replaceAll('needs.guard.result', "'success'")
+            .replace(
+                /contains\(fromJSON\('([^']*)'\), ([^)]+)\)/u,
+                "JSON.parse('$1').includes($2)",
+            );
+        const build = new Function('inputs', 'needs', `return ${condition};`);
+        const runs = (mode, dryRun, outcome) =>
+            build(
+                { mode, dry_run: dryRun },
+                { release: { outputs: { outcome: mode === 'release' ? outcome : '' } } },
+            );
+        expect(runs('release', false, 'RELEASED')).toBe(true);
+        expect(runs('release', false, 'ALREADY_RELEASED')).toBe(true);
+        expect(runs('release', false, 'NOTHING_TO_RELEASE')).toBe(false);
+        expect(runs('release', true, 'ALREADY_RELEASED')).toBe(false);
+        expect(runs('release', true, 'RELEASED')).toBe(false);
+        expect(runs('release', true, 'PLANNED')).toBe(false);
+        expect(runs('deploy_existing_tag', true, '')).toBe(true);
+        expect(runs('deploy_existing_tag', false, '')).toBe(true);
+    });
+
+    test('the build artifacts are named per attempt, downloaded by the build attempt (PR #1322 review)', () => {
+        expect(release.jobs.build.outputs.attempt).toBe('${{ github.run_attempt }}');
+        const named = (jobId, stepName) =>
+            jobSteps(jobId).find(step => step.name === stepName).with.name;
+        expect(named('build', 'Upload the release artifact')).toBe(
+            'workers-release-${{ needs.guard.outputs.verified_sha }}-${{ github.run_attempt }}',
+        );
+        expect(named('build', 'Upload the source maps')).toBe(
+            'release-sourcemaps-${{ needs.guard.outputs.verified_sha }}-${{ github.run_attempt }}',
+        );
+        expect(named('sentry', 'Download the source maps')).toBe(
+            'release-sourcemaps-${{ needs.guard.outputs.verified_sha }}-${{ needs.build.outputs.attempt }}',
+        );
+        expect(named('upload', 'Download the release artifact')).toBe(
+            'workers-release-${{ needs.guard.outputs.verified_sha }}-${{ needs.build.outputs.attempt }}',
+        );
+    });
+
+    test('the sentry job finalizes only a release with no release date (PR #1322 review)', () => {
+        const run = jobSteps('sentry').find(
+            step => step.name === 'Create the release, upload the maps, finalize',
+        ).run;
+        expect(run).toContain(
+            'sentry release view "$SENTRY_ORG/$version" --json --fields dateReleased',
+        );
+        const lines = shellLines(run);
+        const finalize = lines.findIndex(line =>
+            line.startsWith('sentry release finalize "$SENTRY_ORG/$version"'),
+        );
+        expect(finalize).toBeGreaterThan(-1);
+        expect(lines[finalize - 3]).toBe('if [[ -n "$released" ]]; then');
+        expect(lines[finalize - 1]).toBe('else');
+    });
+
+    test('the build checks out verified_sha, never the tag, and asserts HEAD and the tag before installing', () => {
+        const [checkout] = jobSteps('build');
+        expect(checkout.with).toMatchObject({
+            ref: '${{ needs.guard.outputs.verified_sha }}',
+            'fetch-depth': 0,
+            'persist-credentials': false,
+        });
+        const names = stepNames('build');
+        const assert = jobSteps('build').find(
+            step => step.name === 'Assert HEAD and the tag are the verified SHA',
+        );
+        expect(assert.run).toContain('git rev-parse HEAD');
+        expect(assert.run).toContain('refs/tags/$TAG^{commit}');
+        expect(assert.run).toContain('workers-release.mjs tag-sha');
+        expect(names.indexOf('Assert HEAD and the tag are the verified SHA')).toBeLessThan(
+            names.indexOf('Install dependencies'),
+        );
+        expect(names.indexOf('Require the version label to be the tag')).toBeLessThan(
+            names.indexOf('Build and bundle'),
+        );
+        for (const step of jobSteps('build').filter(s => s.with?.ref)) {
+            expect(step.with.ref).toBe('${{ needs.guard.outputs.verified_sha }}');
+        }
+    });
+
+    test('the production build sets its inputs explicitly and holds no Sentry token', () => {
+        const run = jobSteps('build').find(step => step.name === 'Build and bundle').run;
+        expect(run).toContain(
+            'VITE_CHIPIN_ENV=prod CHIPIN_DEPLOY_TARGET=production npm run build -w @chipin/app',
+        );
+        expect(run).toContain(
+            'CHIPIN_DEPLOY_TARGET=production PUBLIC_APP_ORIGIN=https://app.chipin.one npm run build -w @chipin/site',
+        );
+        expect(run).toContain("find apps/app/dist -name '*.map' -type f -delete");
+        expect(JSON.stringify(release.jobs.build)).not.toContain('SENTRY_AUTH_TOKEN');
+        const maps = jobSteps('build').find(step => step.name === 'Upload the source maps');
+        expect(maps.with['retention-days']).toBe(1);
+    });
+
+    test('the upload job checks the artifact and re-checks the tag before any upload', () => {
+        const names = stepNames('upload');
+        const firstUpload = names.indexOf('Upload chipin-app');
+        for (const before of [
+            'Check the release artifact',
+            'Re-check the tag',
+            'Check the account settings',
+        ]) {
+            expect({
+                before,
+                ok: names.indexOf(before) > -1 && names.indexOf(before) < firstUpload,
+            }).toEqual({
+                before,
+                ok: true,
+            });
+        }
+        expect(names.indexOf('Write the run record')).toBeGreaterThan(
+            names.indexOf('Upload chipin-www'),
+        );
+    });
+
+    test('the uploads are versions upload of the checked bundle with the config of verified_sha', () => {
+        const uploads = jobSteps('upload').filter(step => /^Upload chipin-/u.test(step.name ?? ''));
+        expect(uploads.map(step => step.name)).toEqual([
+            'Upload chipin-app',
+            'Upload chipin-site',
+            'Upload chipin-www',
+        ]);
+        const configs = {
+            'chipin-app': 'wrangler.jsonc',
+            'chipin-site': 'wrangler.jsonc',
+            'chipin-www': 'wrangler.www.jsonc',
+        };
+        for (const step of uploads) {
+            const worker = step.env.WORKER;
+            expect(step.env.CLOUDFLARE_API_TOKEN).toBe(
+                '${{ secrets.CLOUDFLARE_API_TOKEN_RELEASE }}',
+            );
+            expect(step['working-directory']).toBe(
+                worker === 'chipin-app' ? 'release/apps/app' : 'release/apps/site',
+            );
+            const calls = shellLines(step.run).filter(line => line.search(WRANGLER_TOKEN) !== -1);
+            expect(calls).toEqual([
+                `WRANGLER_OUTPUT_FILE_PATH="$OUT" wrangler versions upload "$ARTIFACT/worker/worker.js" --config ${configs[worker]} --env production --no-bundle --tag "$SHA12" --message "$MESSAGE"`,
+            ]);
+            expect(step.run).toContain(
+                `workers-artifact.mjs config ${configs[worker]} production "$WORKER"`,
+            );
+            expect(step.run).toContain(
+                'workers-artifact.mjs production-version-output "$OUT" "$WORKER"',
+            );
+        }
+        const configCheckout = jobSteps('upload').find(
+            step => step.name === 'Checkout the configs of the verified SHA',
+        );
+        expect(configCheckout.with.ref).toBe('${{ needs.guard.outputs.verified_sha }}');
+        expect(configCheckout.with['sparse-checkout'].trim().split('\n')).toEqual([
+            'apps/app/wrangler.jsonc',
+            'apps/site/wrangler.jsonc',
+            'apps/site/wrangler.www.jsonc',
+        ]);
+    });
+
+    test('the upload job installs only the pinned wrangler and runs no npm ci of the repository', () => {
+        const runs = jobSteps('upload').map(step => String(step.run ?? ''));
+        const installs = runs.filter(run => /\bnpm (?:ci|install|i)\b/u.test(run));
+        expect(installs).toEqual([
+            expect.stringContaining('npm ci --ignore-scripts --no-audit --no-fund'),
+        ]);
+        const install = jobSteps('upload').find(step => step.name === 'Install wrangler');
+        expect(install['working-directory']).toBe('trusted/tools/wrangler');
+    });
+
+    test('the run record goes out per attempt for 90 days', () => {
+        const upload = jobSteps('upload').find(step => step.name === 'Upload the run record');
+        expect(upload.with).toMatchObject({
+            name: 'release-versions-${{ github.run_attempt }}',
+            'retention-days': 90,
+        });
+        const record = jobSteps('upload').find(step => step.name === 'Write the run record');
+        expect(record.env.SHA).toBe('${{ needs.guard.outputs.verified_sha }}');
+        expect(record.env.RUN_ATTEMPT).toBe('${{ github.run_attempt }}');
+        expect(record.env.CLOUDFLARE_API_TOKEN).toBeUndefined();
+    });
+
+    test('the sentry job uses the pinned CLI without installing the repository', () => {
+        const install = jobSteps('sentry').find(step => step.name === 'Install the Sentry CLI');
+        expect(install['working-directory']).toBe('tools/sentry');
+        expect(install.run).toContain('npm ci --ignore-scripts --no-audit --no-fund');
+        const manifest = JSON.parse(readFileSync('tools/sentry/package.json', 'utf8'));
+        const lock = JSON.parse(readFileSync('tools/sentry/package-lock.json', 'utf8'));
+        expect(manifest.dependencies).toEqual({
+            sentry: expect.stringMatching(/^\d+\.\d+\.\d+$/u),
+        });
+        expect(lock.packages['node_modules/sentry'].version).toBe(manifest.dependencies.sentry);
+        expect(lock.packages['node_modules/sentry'].integrity).toMatch(/^sha512-/u);
+        expect(Object.keys(lock.packages)).toEqual(['', 'node_modules/sentry']);
+    });
+});
+
+describe('no workflow moves traffic on, or reconfigures, a prod Worker (D7)', () => {
+    test.each(workflowFiles)('%s', name => {
+        const workflow = load(name);
+        for (const { line } of wranglerCalls(workflow)) {
+            // A prod Worker is reached only through --env production (wrangler.jsonc names it nowhere else).
+            expect(line).not.toMatch(/--name[ =]/u);
+            if (/--env[ =]production\b/u.test(line)) {
+                expect(line).toMatch(/^wrangler (?:versions upload|deploy --dry-run)\b/u);
+            }
+        }
+        expect(read(name)).not.toMatch(
+            /\bchipin-(?:app|site|www)(?![\w-])[^\n]*--env[ =]production/u,
+        );
     });
 });

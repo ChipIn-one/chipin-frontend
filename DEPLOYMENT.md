@@ -413,6 +413,71 @@ workflow job restores or saves a cache.
   single leading `/`); a `Location: //evil.example/...` is a bug, so stop and
   roll `-dev` back.
 
+## Workers release
+
+The CI half of the production release on Workers
+([#1215](https://github.com/ChipIn-one/chipin-frontend/issues/1215), spec
+[workers-release-flow.md](docs/architecture/workers-release-flow.md) §6.2, D6,
+D7; PR 4a). Production stays on Vercel until the cut-over: Vercel Promote,
+`release-on-production.yml` and its tag keep working unchanged, as long as
+`release.yml` runs only with `mode=deploy_existing_tag` until the cut-over (spec
+§9.1/§9.2). A `mode=release` tag cut first would make the later Vercel Promote
+of that SHA `ALREADY_RELEASED`: `close-qa` skipped, the QA Issue left open, Slack
+silent. So the guard refuses `mode=release` (except `dry_run`) while
+`release-on-production.yml` is enabled. `release.yml`
+only **uploads** versions to `chipin-app`, `chipin-site` and `chipin-www`
+(`wrangler versions upload --env production`, no traffic); no workflow moves
+traffic on a prod Worker (`scripts/workers-workflows.test.mjs`). The owner
+promotes from his machine with his own token (`npm run release:promote`, PR 4b).
+
+`release.yml` (Actions → **Release on Workers**, on `master`, by the owner):
+
+- `mode=release` with `candidate_sha`: the guard
+  (`scripts/workers-release-guard.mjs`) requires the SHA on `master`, not behind
+  the newest tag, `.github/workflows` equal to the `master` tip if untagged
+  (#838), green `frontend-ci` and `QA PASS` in its open `Release QA <sha>` Issue.
+  A `NO_MANUAL_QA_REQUIRED` round leaves no Issue: after reading that prepare run,
+  dispatch with `skip_qa_check` (logged in the job summary). Then the org engine
+  tags the SHA (tag-first) and the build, Sentry and upload jobs run. `dry_run`
+  runs the engine with `apply: false` and nothing else (no build, Sentry release
+  or upload, also for an already tagged SHA).
+- `mode=deploy_existing_tag` with `tag`: rebuild and upload a released tag (the
+  cut-over, a rollback past retention, the rehearsal with `dry_run`). The guard
+  refuses a tag off `master`, a moved tag (a run record, a `Workers Production`
+  receipt or a GitHub Release with a SHA `target_commitish` on another commit)
+  and a tag never released (no `vercel[bot]` `Production – chipin-frontend`
+  Deployment on its commit and no record of a qualifying `release.yml` run).
+- `targets`: `app+site` (default), `app` or `site` (`site` includes
+  `chipin-www`).
+
+Every later job uses the guard's `verified_sha`, never the tag name. The build
+(no secret, GitHub-hosted) asserts `HEAD` and the tag, refuses a version label
+other than the tag, builds with `VITE_CHIPIN_ENV=prod`,
+`CHIPIN_DEPLOY_TARGET=production` and the site
+`PUBLIC_APP_ORIGIN=https://app.chipin.one`, moves the hidden source maps to a
+one-day artifact and bundles each Worker. The `sentry` job (pinned
+`tools/sentry`, no `npm ci`) creates the release (the tag without `v`, as the
+app reports it), uploads the maps and finalizes it unless it already has a
+release date (a release of the Vercel build or of an earlier run keeps its
+date). The `upload` job checks the
+artifact, re-checks the tag on GitHub, uploads with `--no-bundle` and the
+`wrangler*.jsonc` of `verified_sha`, and writes the run record
+`release-versions.json` (artifact `release-versions-<run_attempt>`, 90 days,
+with `chipin-app.asset-manifest.json` / `chipin-site.asset-manifest.json`). The
+job summary prints the record and the promote command. A re-run of the upload
+uploads new versions under the same tag; readers use the latest successful
+attempt. The build's artifacts are named per attempt
+(`workers-release-<sha>-<attempt>`, `release-sourcemaps-<sha>-<attempt>`), so
+both "Re-run failed jobs" (reuses them) and "Re-run all jobs" (builds again)
+work.
+
+Owner setup before the first run (spec §11 steps 4–6, 10): the three prod
+Workers bootstrapped with `workers_dev` and `preview_urls` off; repository
+secrets `CLOUDFLARE_API_TOKEN_RELEASE` (token `chipin-workers-ci-release`,
+Workers Scripts Edit) and `SENTRY_AUTH_TOKEN` (`project:releases`); repository
+variables `CLOUDFLARE_ACCOUNT_ID`, `VITE_SENTRY_DSN`,
+`VITE_FEATURE_OFFLINE_WRITES`, `SENTRY_ORG` and `SENTRY_PROJECT`.
+
 ## Domains and rollback
 
 The app moved to its own host in two steps (spec 04 §4.5,

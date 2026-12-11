@@ -1,0 +1,8 @@
+{
+    "name": "chipin-sentry",
+    "private": true,
+    "description": "The pinned Sentry CLI of the release.yml sentry job (chipin-frontend#1215, docs/architecture/workers-release-flow.md §6.2 job 4): installed with `npm ci --ignore-scripts` from the committed lockfile, outside the monorepo workspaces. Same version as the root lockfile's `sentry` (a dependency of @sentry/vite-plugin).",
+    "dependencies": {
+        "sentry": "0.50.0"
+    }
+}
