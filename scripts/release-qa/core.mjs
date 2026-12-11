@@ -312,13 +312,23 @@ export function pinLine(sha, versionId) {
     return `- Pinned on ${PIN_ORIGIN}: ${sha} (version ${versionId}); test there, after checking that the build label in Settings ends with -dev-${sha.slice(0, 7)}`;
 }
 
-const PIN_LINE = /^- Pinned on https:\/\/app-preview\.chipin\.one: ([0-9a-f]{40}) \(version /gm;
+const PIN_LINE =
+    /^- Pinned on https:\/\/app-preview\.chipin\.one: ([0-9a-f]{40}) \(version ([0-9a-f-]{36})\)/gm;
 
-// The pinned SHA a QA Issue names, or null for an Issue without a pin (prepared before the Workers previews).
+// The pinned build ({ sha, versionId }) a QA Issue names, or null for an Issue without a pin (prepared before the
+// Workers previews).
+export function pinnedBuildOf(body) {
+    const pins = [...String(body ?? '').matchAll(PIN_LINE)];
+    if (pins.length > 1) throw new Error('The QA Issue names more than one pinned SHA.');
+    if (!pins.length) return null;
+    const [, sha, versionId] = pins[0];
+    assertVersionId(versionId, 'Pinned version id');
+    return { sha, versionId };
+}
+
+// The pinned SHA a QA Issue names, or null for an Issue without a pin.
 export function pinnedShaOf(body) {
-    const shas = [...String(body ?? '').matchAll(PIN_LINE)].map(match => match[1]);
-    if (shas.length > 1) throw new Error('The QA Issue names more than one pinned SHA.');
-    return shas[0] ?? null;
+    return pinnedBuildOf(body)?.sha ?? null;
 }
 
 // `kind` is `Production` or `Preview`; the deployment's environment must be one of the app's names for it

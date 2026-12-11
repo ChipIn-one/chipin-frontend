@@ -2,11 +2,13 @@
 // open `Release QA <sha>` Issue of the promoted SHA and closes it as completed (chipin-frontend#1045). No open QA Issue
 // (a NO_MANUAL_QA_REQUIRED round, or one already closed) is a notice; duplicates or ambiguous markers fail the job.
 // The end of the round re-checks the pin (docs/architecture/workers-release-flow.md §5.3): a QA Issue that names a
-// build pinned on app-preview.chipin.one is closed only while the newest `Preview pin – app-preview.chipin.one`
-// Deployment is that SHA; a mismatch (a forced re-pin during the round) fails the job and leaves the Issue open.
+// build pinned on app-preview.chipin.one is closed only while the newest valid `Preview pin – app-preview.chipin.one`
+// Deployment is that SHA and version; a mismatch (a forced re-pin during the round) fails the job and leaves the Issue
+// open.
 // The GitHub transport is injected; scripts/release-qa-close.mjs wires the real one.
 import { PREVIEW_PIN_ENVIRONMENT } from '../deployment-environments.mjs';
-import { RELEASE_OWNER, REPOSITORY, assertFullSha, pinnedShaOf, qaMarkerShas } from './core.mjs';
+import { newestPinRecord, pinRecordsPath } from '../workers-preview-pin.mjs';
+import { RELEASE_OWNER, REPOSITORY, assertFullSha, pinnedBuildOf, qaMarkerShas } from './core.mjs';
 
 const REPO_PATH = `/repos/${REPOSITORY}`;
 const RELEASE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -67,40 +69,39 @@ export function findOpenQaIssue(issues, sha) {
 }
 
 // The pinned-SHA re-check: null for an Issue that names no pin (prepared before the Workers previews), the SHA when
-// app-preview.chipin.one still serves it, else an error.
+// app-preview.chipin.one still serves it, else an error. Only a valid pin record counts (created by
+// github-actions[bot] with the worker and a UUID version id, `isPinRecord`); it must name the Issue's SHA and version.
 export function checkPinnedSha({ api, issue, sha }) {
     let pinned;
     try {
-        pinned = pinnedShaOf(issue.body);
+        pinned = pinnedBuildOf(issue.body);
     } catch (error) {
         return Promise.reject(error);
     }
     if (!pinned) return Promise.resolve(null);
     const keep = `QA Issue #${issue.number} stays open: check the round, then close it by hand.`;
-    if (pinned !== sha)
+    if (pinned.sha !== sha)
         return Promise.reject(
             new Error(
-                `QA Issue #${issue.number} names the pinned SHA ${pinned}, not ${sha}. ${keep}`,
+                `QA Issue #${issue.number} names the pinned SHA ${pinned.sha}, not ${sha}. ${keep}`,
             ),
         );
-    const environment = encodeURIComponent(PREVIEW_PIN_ENVIRONMENT);
-    return api
-        .request(`${REPO_PATH}/deployments?environment=${environment}&per_page=1`)
-        .then(deployments => {
-            const current = Array.isArray(deployments) ? deployments[0] : undefined;
-            if (!Number.isInteger(current?.id))
-                throw new Error(`No ${PREVIEW_PIN_ENVIRONMENT} Deployment exists. ${keep}`);
-            return api
-                .request(`${REPO_PATH}/deployments/${current.id}/statuses?per_page=1`)
-                .then(statuses => {
-                    const state = Array.isArray(statuses) ? statuses[0]?.state : undefined;
-                    if (current.sha !== sha || state !== 'success')
-                        throw new Error(
-                            `app-preview.chipin.one is pinned to ${String(current.sha)} (status ${String(state)}), not the QA SHA ${sha}. ${keep}`,
-                        );
-                    return sha;
-                });
-        });
+    return api.request(pinRecordsPath(REPOSITORY)).then(deployments => {
+        const current = newestPinRecord(deployments);
+        if (!Number.isInteger(current?.id))
+            throw new Error(`No ${PREVIEW_PIN_ENVIRONMENT} Deployment exists. ${keep}`);
+        return api
+            .request(`${REPO_PATH}/deployments/${current.id}/statuses?per_page=1`)
+            .then(statuses => {
+                const state = Array.isArray(statuses) ? statuses[0]?.state : undefined;
+                const version = current.payload.version_id;
+                if (current.sha !== sha || version !== pinned.versionId || state !== 'success')
+                    throw new Error(
+                        `app-preview.chipin.one is pinned to ${String(current.sha)} version ${String(version)} (status ${String(state)}), not the QA SHA ${sha} version ${pinned.versionId}. ${keep}`,
+                    );
+                return sha;
+            });
+    });
 }
 
 export function closeQaIssue({ api, inputs, log = () => {} }) {

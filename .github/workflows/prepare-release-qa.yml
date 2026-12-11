@@ -119,7 +119,10 @@ jobs:
   # Pins the candidate on app-preview.chipin.one like workers-preview-pin.yml (one pin at a time, the
   # same concurrency group): the Cloudflare check of the version (tag = SHA12, message names the SHA),
   # then `wrangler versions deploy <version>@100`. No rebuild. Runs next to the matrix. A release QA
-  # round replaces any earlier pin, an earlier round's included; the pin is recorded by `record-pin`.
+  # round replaces any earlier pin, an earlier round's included. The pin is recorded right away, still
+  # inside the group: the `Preview pin` Deployment with source `release-qa` and this run's id, which
+  # workers-preview-pin.yml treats as locked while this run is in progress; `record-pin` adds the
+  # QA Issue. A pending `pin` can be cancelled by a newer pending job of the group: re-run the round.
   pin:
     name: pin app-preview.chipin.one
     needs: resolve
@@ -131,6 +134,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      deployments: write
     outputs:
       sha: ${{ steps.pinned.outputs.sha }}
       version_id: ${{ steps.pinned.outputs.version_id }}
@@ -209,6 +213,17 @@ jobs:
             echo "sha=${SHA}"
             echo "version_id=${VERSION_ID}"
           } >> "$GITHUB_OUTPUT"
+      # Still inside the pin group, so no manual pin can pass the lock check between the pin and its record.
+      - name: Record the pin
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+          VERSION_ID: ${{ needs.resolve.outputs.version_id }}
+          SOURCE: release-qa
+          RUN_ID: ${{ github.run_id }}
+          LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/workers-preview-pin.mjs record
 
   # Runs after the matrix whatever its outcome (not after a cancel of the whole run), so a failed or
   # missing matrix is still stated at the top of the QA Issue and in the Slack handoff. Never without
@@ -291,15 +306,20 @@ jobs:
             echo "::warning::$FAILURE"
           fi
 
-  # Records the pin as the Deployment `Preview pin – app-preview.chipin.one` of the candidate, whatever
-  # `prepare` did: with source `release-qa` and the QA Issue (the lock workers-preview-pin.yml keeps
-  # until the Issue is closed) when prepare opened one, else `manual`. release-qa-close.mjs re-checks
-  # this Deployment at the end of the round.
+  # Adds the QA Issue to the pin record when `prepare` opened one: a new `Preview pin` Deployment with
+  # source `release-qa`, this run's id and the Issue (the lock workers-preview-pin.yml keeps until the
+  # Issue is closed). In the pin group, and only while the newest pin record is still this run's pin of
+  # the same SHA and version; a forced re-pin during the round fails it red and records nothing.
+  # Without a QA Issue the `pin` job's record stays, and the lock ends with this run.
+  # release-qa-close.mjs re-checks the pin at the end of the round.
   record-pin:
     needs: [resolve, pin, prepare]
-    if: "!cancelled() && needs.pin.result == 'success' && github.actor == 'syllik' && github.triggering_actor == 'syllik' && github.ref == 'refs/heads/master'"
+    if: "!cancelled() && needs.pin.result == 'success' && needs.prepare.outputs.qa_issue != '' && github.actor == 'syllik' && github.triggering_actor == 'syllik' && github.ref == 'refs/heads/master'"
     runs-on: ubuntu-24.04
     timeout-minutes: 3
+    concurrency:
+      group: app-preview-pin
+      cancel-in-progress: false
     permissions:
       contents: read
       deployments: write
@@ -320,13 +340,14 @@ jobs:
         with:
           node-version: 24.21.0
           package-manager-cache: false
-      - name: Record the pin
+      - name: Add the QA Issue to the pin record
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           SHA: ${{ needs.pin.outputs.sha }}
           VERSION_ID: ${{ needs.pin.outputs.version_id }}
-          SOURCE: ${{ needs.prepare.outputs.qa_issue != '' && 'release-qa' || 'manual' }}
+          SOURCE: release-qa
+          RUN_ID: ${{ github.run_id }}
           ISSUE: ${{ needs.prepare.outputs.qa_issue }}
           LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/workers-preview-pin.mjs record

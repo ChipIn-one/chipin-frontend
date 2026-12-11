@@ -180,12 +180,24 @@ describe('verifyVersion (Cloudflare)', () => {
     });
 });
 
-describe('the release QA lock', () => {
-    const pins = `GET /repos/${REPO}/deployments?environment=${PIN_ENV}&per_page=1`;
+const PINS = `GET /repos/${REPO}/deployments?environment=${PIN_ENV}&per_page=30`;
+const OTHER_SHA = 'b'.repeat(40);
+/** A `Preview pin` Deployment as recordPin writes it, created by the workflow token. */
+const pinRecord = (payload = {}, overrides = {}) => ({
+    id: 900,
+    sha: SHA,
+    environment: 'Preview pin – app-preview.chipin.one',
+    creator: { login: 'github-actions[bot]' },
+    payload: { worker: 'chipin-app-preview', version_id: VERSION, pr: null, ...payload },
+    ...overrides,
+});
+const RUN = `GET /repos/${REPO}/actions/runs/31`;
+const prepareRun = status => ({ path: '.github/workflows/prepare-release-qa.yml', status });
 
+describe('the release QA lock', () => {
     test('an open release QA pin is refused without force and returned with it', async () => {
         const routes = {
-            [pins]: [{ payload: { source: 'release-qa', issue: 77 } }],
+            [PINS]: [pinRecord({ source: 'release-qa', run_id: 31, issue: 77 })],
             [`GET /repos/${REPO}/issues/77`]: { state: 'open' },
         };
         await expect(
@@ -196,10 +208,59 @@ describe('the release QA lock', () => {
         ).toBe(77);
     });
 
+    test('a release QA pin without an Issue locks while its prepare run is in progress', async () => {
+        for (const status of ['queued', 'in_progress', 'waiting']) {
+            const routes = {
+                [PINS]: [pinRecord({ source: 'release-qa', run_id: 31 })],
+                [RUN]: prepareRun(status),
+            };
+            await expect(
+                checkReleaseQaPin({ github: fakeGitHub(routes), repository: REPO, force: false }),
+            ).rejects.toThrow(/round in progress \(run 31\)/u);
+            const warn = vi.fn();
+            expect(
+                await checkReleaseQaPin({
+                    github: fakeGitHub(routes),
+                    repository: REPO,
+                    force: true,
+                    warn,
+                }),
+            ).toBeNull();
+            expect(warn).toHaveBeenCalledWith(expect.stringMatching(/run 31/u));
+        }
+    });
+
+    test('a release QA pin without an Issue does not lock once its run completed or when the run is not prepare-release-qa.yml', async () => {
+        for (const run of [
+            prepareRun('completed'),
+            { path: '.github/workflows/other.yml', status: 'in_progress' },
+            {},
+        ]) {
+            expect(
+                await checkReleaseQaPin({
+                    github: fakeGitHub({
+                        [PINS]: [pinRecord({ source: 'release-qa', run_id: 31 })],
+                        [RUN]: run,
+                    }),
+                    repository: REPO,
+                    force: false,
+                }),
+            ).toBeNull();
+        }
+        // No run id and no Issue: nothing to protect.
+        expect(
+            await checkReleaseQaPin({
+                github: fakeGitHub({ [PINS]: [pinRecord({ source: 'release-qa' })] }),
+                repository: REPO,
+                force: false,
+            }),
+        ).toBeNull();
+    });
+
     test('a manual pin, a closed QA Issue or no pin do not lock', async () => {
         expect(
             await checkReleaseQaPin({
-                github: fakeGitHub({ [pins]: [{ payload: { source: 'manual' } }] }),
+                github: fakeGitHub({ [PINS]: [pinRecord({ source: 'manual' })] }),
                 repository: REPO,
                 force: false,
             }),
@@ -207,7 +268,7 @@ describe('the release QA lock', () => {
         expect(
             await checkReleaseQaPin({
                 github: fakeGitHub({
-                    [pins]: [{ payload: { source: 'release-qa', issue: 8 } }],
+                    [PINS]: [pinRecord({ source: 'release-qa', issue: 8 })],
                     [`GET /repos/${REPO}/issues/8`]: { state: 'closed' },
                 }),
                 repository: REPO,
@@ -216,7 +277,47 @@ describe('the release QA lock', () => {
         ).toBeNull();
         expect(
             await checkReleaseQaPin({
-                github: fakeGitHub({ [pins]: [] }),
+                github: fakeGitHub({ [PINS]: [] }),
+                repository: REPO,
+                force: false,
+            }),
+        ).toBeNull();
+    });
+
+    test('only a github-actions[bot] record with the worker and a UUID version counts', async () => {
+        const locked = pinRecord({ source: 'release-qa', issue: 77 });
+        const routes = forged => ({
+            [PINS]: [forged, locked],
+            [`GET /repos/${REPO}/issues/77`]: { state: 'open' },
+        });
+        // A newer look-alike record never drops the lock: the newest valid record is still the QA pin.
+        for (const forged of [
+            pinRecord({ source: 'manual' }, { creator: { login: 'someone' } }),
+            pinRecord({ source: 'manual' }, { creator: undefined }),
+            pinRecord({ source: 'manual', worker: 'chipin-app' }),
+            pinRecord({ source: 'manual', version_id: 'not-a-uuid' }),
+            pinRecord({ source: 'manual' }, { environment: 'Preview' }),
+            pinRecord({ source: 'manual' }, { sha: 'main' }),
+        ]) {
+            await expect(
+                checkReleaseQaPin({
+                    github: fakeGitHub(routes(forged)),
+                    repository: REPO,
+                    force: false,
+                }),
+            ).rejects.toThrow(/#77/u);
+        }
+        // A look-alike QA record never locks.
+        expect(
+            await checkReleaseQaPin({
+                github: fakeGitHub({
+                    [PINS]: [
+                        pinRecord(
+                            { source: 'release-qa', issue: 77 },
+                            { creator: { login: 'someone' } },
+                        ),
+                    ],
+                }),
                 repository: REPO,
                 force: false,
             }),
@@ -224,47 +325,102 @@ describe('the release QA lock', () => {
     });
 });
 
-test('recordPin records a release QA pin with its Issue, which checkReleaseQaPin then protects', async () => {
-    const github = fakeGitHub({
-        [`POST /repos/${REPO}/deployments`]: { id: 5 },
-        [`POST /repos/${REPO}/deployments/5/statuses`]: {},
+describe('recordPin for a release QA round', () => {
+    test('the pin job records the round with its run id and no Issue, which checkReleaseQaPin then protects', async () => {
+        const github = fakeGitHub({
+            [`POST /repos/${REPO}/deployments`]: { id: 5 },
+            [`POST /repos/${REPO}/deployments/5/statuses`]: {},
+        });
+        await recordPin({
+            github,
+            repository: REPO,
+            sha: SHA,
+            pr: '',
+            versionId: VERSION,
+            logUrl: 'u',
+            source: 'release-qa',
+            runId: '31',
+        });
+        // No lookup before the first record: the pin job holds the pin group.
+        expect(github.calls.map(call => call.method)).toEqual(['POST', 'POST']);
+        expect(github.calls[0].body.payload).toEqual({
+            worker: 'chipin-app-preview',
+            version_id: VERSION,
+            source: 'release-qa',
+            pr: null,
+            run_id: 31,
+        });
     });
-    await recordPin({
-        github,
-        repository: REPO,
-        sha: SHA,
-        pr: '',
-        versionId: VERSION,
-        logUrl: 'u',
-        source: 'release-qa',
-        issue: '50',
+
+    test('record-pin adds the Issue only while the newest pin record is this run’s pin of the same SHA and version', async () => {
+        const ours = pinRecord({ source: 'release-qa', run_id: 31 });
+        const github = fakeGitHub({
+            [PINS]: [ours],
+            [`POST /repos/${REPO}/deployments`]: { id: 6 },
+            [`POST /repos/${REPO}/deployments/6/statuses`]: {},
+        });
+        const args = {
+            repository: REPO,
+            sha: SHA,
+            pr: '',
+            versionId: VERSION,
+            logUrl: 'u',
+            source: 'release-qa',
+            runId: '31',
+            issue: '50',
+        };
+        await recordPin({ github, ...args });
+        expect(github.calls[1].body.payload).toEqual({
+            worker: 'chipin-app-preview',
+            version_id: VERSION,
+            source: 'release-qa',
+            pr: null,
+            run_id: 31,
+            issue: 50,
+        });
+        for (const newest of [
+            pinRecord({ source: 'manual', pr: '12' }, { sha: OTHER_SHA }),
+            pinRecord({ source: 'release-qa', run_id: 32 }),
+            pinRecord({ source: 'release-qa', run_id: 31, version_id: VERSION.replace('1', '2') }),
+            pinRecord({ source: 'release-qa', run_id: 31 }, { sha: OTHER_SHA }),
+        ]) {
+            const replaced = fakeGitHub({ [PINS]: [newest, ours] });
+            await expect(recordPin({ github: replaced, ...args })).rejects.toThrow(
+                /re-pinned during the round/u,
+            );
+            expect(replaced.calls.every(call => call.method === 'GET')).toBe(true);
+        }
+        await expect(recordPin({ github: fakeGitHub({ [PINS]: [] }), ...args })).rejects.toThrow(
+            /re-pinned during the round/u,
+        );
     });
-    expect(github.calls[0].body.payload).toEqual({
-        worker: 'chipin-app-preview',
-        version_id: VERSION,
-        source: 'release-qa',
-        pr: null,
-        issue: 50,
+
+    test('refuses a malformed run id, Issue, source, SHA or version', async () => {
+        const base = {
+            repository: REPO,
+            sha: SHA,
+            pr: '',
+            versionId: VERSION,
+            logUrl: 'u',
+            source: 'release-qa',
+            runId: '31',
+            issue: '',
+        };
+        for (const [change, message] of [
+            [{ runId: '' }, /RUN_ID/u],
+            [{ runId: '0' }, /RUN_ID/u],
+            [{ runId: '31\n' }, /RUN_ID/u],
+            [{ issue: '0' }, /ISSUE/u],
+            [{ issue: '5\n' }, /ISSUE/u],
+            [{ source: 'other' }, /SOURCE/u],
+            [{ sha: 'main' }, /SHA/u],
+            [{ versionId: 'v1' }, /VERSION_ID/u],
+        ]) {
+            await expect(recordPin({ github: fakeGitHub({}), ...base, ...change })).rejects.toThrow(
+                message,
+            );
+        }
     });
-    for (const [source, issue] of [
-        ['release-qa', ''],
-        ['release-qa', '0'],
-        ['release-qa', '5\n'],
-        ['other', '50'],
-    ]) {
-        await expect(
-            recordPin({
-                github: fakeGitHub({}),
-                repository: REPO,
-                sha: SHA,
-                pr: '',
-                versionId: VERSION,
-                logUrl: 'u',
-                source,
-                issue,
-            }),
-        ).rejects.toThrow(/ISSUE|SOURCE/);
-    }
 });
 
 test('recordPin writes the Preview pin Deployment of the SHA', async () => {

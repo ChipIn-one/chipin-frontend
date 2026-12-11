@@ -343,8 +343,9 @@ test('preparation runs resolve, then the e2e matrix and the pin, then prepare an
         /^!cancelled\(\) && needs\.resolve\.result == 'success' && needs\.pin\.result == 'success' && /,
     );
     expect(prepare.jobs['record-pin'].needs).toEqual(['resolve', 'pin', 'prepare']);
+    // The Issue is added to the pin record only when prepare opened one.
     expect(prepare.jobs['record-pin'].if).toMatch(
-        /^!cancelled\(\) && needs\.pin\.result == 'success' && /,
+        /^!cancelled\(\) && needs\.pin\.result == 'success' && needs\.prepare\.outputs\.qa_issue != '' && /,
     );
     expect(prepare.concurrency).toEqual({
         group: 'release-qa-${{ github.repository }}',
@@ -372,7 +373,7 @@ test('only prepare holds the Issue, Slack and dev-read secrets; only pin holds t
         new Set(['CHIPIN_DEV_READ_TOKEN', 'CHIPIN_ISSUE_WRITE_TOKEN', 'SLACK_WEBHOOK_FE_RELEASES']),
     );
     expect(new Set(secretsOf(pin))).toEqual(new Set(['CLOUDFLARE_API_TOKEN_DEV']));
-    expect(pin.permissions).toEqual({ contents: 'read' });
+    expect(pin.permissions).toEqual({ contents: 'read', deployments: 'write' });
     expect(secretsOf(record)).toEqual([]);
     expect(record.permissions).toEqual({ contents: 'read', deployments: 'write' });
     // The webhook never shares a step env with the Issue write or dev-read token.
@@ -401,6 +402,49 @@ test('only prepare holds the Issue, Slack and dev-read secrets; only pin holds t
     const download = job.steps.find(step => step.uses?.startsWith('actions/download-artifact@'));
     expect(download.uses).toMatch(/@[0-9a-f]{40}$/);
     expect(download.with.pattern).toBe('e2e-result-*');
+});
+
+test('the release QA pin is recorded inside the pin group right after the pin; record-pin only adds the Issue, in the group too', () => {
+    const { pin } = prepare.jobs;
+    const record = prepare.jobs['record-pin'];
+    const group = { group: 'app-preview-pin', 'cancel-in-progress': false };
+    expect(pin.concurrency).toEqual(group);
+    expect(record.concurrency).toEqual(group);
+    const names = pin.steps.map(step => step.name);
+    // The record step follows the traffic move directly, in the same job (no gap outside the group).
+    expect(names.slice(-2)).toEqual(['Pin the version', 'Record the pin']);
+    const pinRecord = pin.steps.at(-1);
+    expect(pinRecord.run).toBe('node scripts/workers-preview-pin.mjs record');
+    expect(pinRecord.env).toEqual({
+        GITHUB_TOKEN: '${{ github.token }}',
+        REPOSITORY: '${{ github.repository }}',
+        SHA: '${{ needs.resolve.outputs.sha }}',
+        VERSION_ID: '${{ needs.resolve.outputs.version_id }}',
+        SOURCE: 'release-qa',
+        RUN_ID: '${{ github.run_id }}',
+        LOG_URL:
+            '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}',
+    });
+    // The Cloudflare token never shares a step with the GitHub token.
+    expect(JSON.stringify(pinRecord.env)).not.toContain('CLOUDFLARE');
+    const issueRecord = record.steps.at(-1);
+    expect(issueRecord.run).toBe('node scripts/workers-preview-pin.mjs record');
+    expect(issueRecord.env).toMatchObject({
+        SHA: '${{ needs.pin.outputs.sha }}',
+        VERSION_ID: '${{ needs.pin.outputs.version_id }}',
+        SOURCE: 'release-qa',
+        RUN_ID: '${{ github.run_id }}',
+        ISSUE: '${{ needs.prepare.outputs.qa_issue }}',
+    });
+    // Both checkouts carry the modules workers-preview-pin.mjs imports.
+    for (const job of [pin, record])
+        for (const file of [
+            'scripts/workers-preview-pin.mjs',
+            'scripts/workers-preview-deploy.mjs',
+            'scripts/workers-artifact.mjs',
+            'scripts/deployment-environments.mjs',
+        ])
+            expect(job.steps[0].with['sparse-checkout']).toContain(file);
 });
 
 test('the shared job runs each target in the Playwright image with exactly its own variables', () => {

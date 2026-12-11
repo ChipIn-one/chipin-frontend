@@ -15,6 +15,7 @@ import {
     parseMatrixResult,
     parseQaResult,
     pinLine,
+    pinnedBuildOf,
     pinnedShaOf,
     prQaSteps,
     renderMatrixChecks,
@@ -259,6 +260,10 @@ describe('release evidence', () => {
         expect(pinnedShaOf('- Immutable Preview URL: x\n')).toBeNull();
         expect(pinnedShaOf(undefined)).toBeNull();
         expect(() => pinnedShaOf(`${line}\n${pinLine(BASE, VERSION_ID)}`)).toThrow(/more than one/);
+        expect(pinnedBuildOf(`intro\n${line}\nmore`)).toEqual({ sha: SHA, versionId: VERSION_ID });
+        expect(pinnedBuildOf('- Immutable Preview URL: x\n')).toBeNull();
+        // A pin line whose version is not a UUID is refused, not compared.
+        expect(() => pinnedBuildOf(line.replace(VERSION_ID, '-'.repeat(36)))).toThrow(/UUID/);
         expect(() => pinLine('abc', VERSION_ID)).toThrow(/40-character/);
         expect(() => pinLine(SHA, 'nope')).toThrow(/UUID/);
     });
