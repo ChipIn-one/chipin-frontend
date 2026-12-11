@@ -3,6 +3,6 @@
     "private": true,
     "description": "The pinned wrangler of the owner's promote tool (chipin-frontend#1215, docs/architecture/workers-release-flow.md §6.2): installed with `npm ci --ignore-scripts` inside this folder only, never with the monorepo `npm ci`. The tool itself (promote.mjs) uses Node built-ins only.",
     "dependencies": {
-        "wrangler": "4.165.0"
+        "wrangler": "4.173.1"
     }
 }
