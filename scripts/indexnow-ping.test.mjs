@@ -328,7 +328,11 @@ describe('indexnow workflow', () => {
         expect(workflow.permissions).toEqual({});
         expect(workflow.concurrency).toBeUndefined();
         expect(job.permissions).toEqual({ contents: 'read' });
-        expect(job.concurrency).toEqual({ group: 'indexnow', 'cancel-in-progress': true });
+        // Per calling workflow: the release-followup.yml call is never cancelled by a direct ping (review 1325 finding 8).
+        expect(job.concurrency).toEqual({
+            group: 'indexnow-${{ github.workflow }}',
+            'cancel-in-progress': true,
+        });
         expect(job['timeout-minutes']).toBe(5);
         for (const step of job.steps.filter(entry => entry.uses))
             expect(step.uses).toMatch(/@[0-9a-f]{40}$/u);

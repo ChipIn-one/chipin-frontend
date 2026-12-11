@@ -482,10 +482,12 @@ the receipt; run the promote command again (a new dispatch).
   (targets on the recorded version at 100%, non-targets on the carry-forward
   receipt's version, the history since each anchor on known versions only) and
   that `app.chipin.one` / `chipin.one` serve the expected `index.html` and
-  `www.chipin.one` answers `301`. Then, with `GITHUB_TOKEN`, it writes a fresh
-  `Workers Production – chipin-app` receipt whose payload holds all three
-  Workers, logs exactly one `Production receipt: deployment <id> for <sha>`
-  notice, and writes informational `– chipin-site` / `– chipin-www` receipts.
+  `www.chipin.one` answers `301`. Then, with `GITHUB_TOKEN`, it writes the
+  informational `– chipin-site` / `– chipin-www` receipts (a failure there is
+  only a warning), then a fresh `Workers Production – chipin-app` receipt whose
+  payload holds all three Workers, and logs exactly one
+  `Production receipt: deployment <id> for <sha>` notice; a rollback marks the
+  bad release's app receipts `inactive` last.
   Before the cut-over the real hosts serve Vercel's build, so the run fails and
   writes nothing.
 - `release-followup.yml` refuses anything but the newest successful receipt

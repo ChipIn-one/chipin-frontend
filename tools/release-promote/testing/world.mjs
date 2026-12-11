@@ -301,6 +301,8 @@ export const createWorld = () => {
             path: RECEIPT_WORKFLOW_PATH,
             event: 'workflow_dispatch',
             head_branch: 'master',
+            // 4b requires the commit that ran to be on origin/master (review 1325 finding 1).
+            head_sha: world.git.master,
             status: 'in_progress',
             conclusion: null,
             run_attempt: 1,
@@ -426,6 +428,9 @@ export const createWorld = () => {
     };
     /** `gh api -X POST <path> --input <file>`: a Deployment or a Deployment status. */
     const post = (path, body) => {
+        // A transient GitHub failure of one POST (review 1325 finding 2): `world.failPost(path, body)` returns true.
+        if (world.failPost?.(path, body))
+            throw new Error(`gh api -X POST ${path} failed: HTTP 502`);
         const prefix = `/repos/${REPO}`;
         const rest = path.slice(prefix.length);
         let match;

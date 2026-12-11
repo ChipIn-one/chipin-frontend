@@ -911,7 +911,9 @@ re-anchor's (below).
    `Production receipt: deployment <id> for <sha>`, exactly once. The site and www receipts log a
    notice with another prefix (`Workers receipt: …`) and are **informational only**: no reader (the
    promote tool, this workflow, the drift check, `release-followup.yml`, the engine) trusts them,
-   because nothing can verify them. For `kind=rollback` the Deployments of the carry-forward
+   because nothing can verify them. They are written before the app receipt, and a failed one is
+   only a warning, so a transient failure cannot void an app receipt already announced by its
+   notice (review 1325 finding 2). For `kind=rollback`, as the last step, the Deployments of the carry-forward
    receipt's app SHA are marked `inactive`, and only when that SHA differs from this run's app SHA
    (review r8 SF-B): a records-only replay of a rollback never marks the current SHA inactive.
 

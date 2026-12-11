@@ -36,6 +36,14 @@ const exec = (command, args, env) =>
         });
     });
 
+/**
+ * One workflow-command annotation line (`::error::`, `::warning::`). The message may hold text from a forged Deployment
+ * payload, so it is escaped as GitHub's toolkit escapes command data (`%`, CR, LF): a newline can never start a
+ * second command such as `::stop-commands::` (review 1325 finding 5).
+ */
+export const annotation = (level, message) =>
+    `::${level}::${String(message).replace(/%/gu, '%25').replace(/\r/gu, '%0D').replace(/\n/gu, '%0A')}`;
+
 /** The repository variables of the drift rules, as the `vars` context passes them (an empty value = unset). */
 export const variablesFromEnv = env => ({
     [BASELINE_VARIABLE]: env.WORKERS_DRIFT_BASELINE ? env.WORKERS_DRIFT_BASELINE : null,

@@ -84,6 +84,57 @@ describe('the cut-over receipt (baseline phase)', () => {
         expect(receipts.carryForward.payload).toEqual(payload);
     });
 
+    it('writes the informational receipts first; a failed one only warns and the app receipt stays valid (review 1325 finding 2)', async () => {
+        const world = standardWorld();
+        promoteAll(world, world.next);
+        world.failPost = (path, body) =>
+            path.endsWith('/deployments') &&
+            body.environment === 'Workers Production – chipin-site';
+        const { created } = await receiptRun(world);
+
+        // Order: the informational receipts (www here; site failed), then the app receipt.
+        expect(
+            world.posted
+                .filter(entry => entry.path.endsWith('/deployments'))
+                .map(entry => entry.body.environment),
+        ).toEqual(['Workers Production – chipin-www', 'Workers Production – chipin-app']);
+        expect(created.map(deployment => deployment.environment)).toEqual([
+            'Workers Production – chipin-app',
+            'Workers Production – chipin-www',
+        ]);
+        expect(world.log).toEqual(
+            expect.arrayContaining([
+                expect.stringMatching(
+                    /^::warning::The informational chipin-site receipt was not written/u,
+                ),
+            ]),
+        );
+        expect(notices(world)).toEqual([
+            `::notice::Production receipt: deployment ${created[0].id} for ${shaOf('c')}`,
+        ]);
+        const receipts = await loadAppReceipts(ciContext(world));
+        expect(receipts.carryForward.deployment.id).toBe(created[0].id);
+    });
+
+    it('writes nothing while www.chipin.one does not answer 301 to the apex (review r4 S-3)', async () => {
+        const world = standardWorld();
+        promoteAll(world, world.next);
+        // www served by the site Worker: HTTP 200 instead of the redirect.
+        world.hosts['www.chipin.one'] = 'chipin-site';
+        await expect(receiptRun(world)).rejects.toThrow(/no receipt was written/u);
+        expect(world.log).toEqual(
+            expect.arrayContaining([
+                expect.stringMatching(
+                    /^::error::www\.chipin\.one\/ answers HTTP 200 to null, expected 301 to https:\/\/chipin\.one\//u,
+                ),
+            ]),
+        );
+        expect(world.fetched.filter(entry => entry.url === 'https://www.chipin.one/')).toHaveLength(
+            3,
+        );
+        expect(world.posted).toEqual([]);
+    });
+
     it('refuses a kind other than cutover and partial targets while no valid app receipt exists', async () => {
         const world = standardWorld();
         promoteAll(world, world.next);
@@ -215,6 +266,14 @@ describe('after the cut-over', () => {
             runId: '7200',
         });
         expect(world.statuses.get(cutoverReceipt.id).at(-1).state).toBe('inactive');
+        // The marking is the last step, after the app receipt's notice.
+        const notice = world.log.findLastIndex(line =>
+            line.startsWith('::notice::Production receipt'),
+        );
+        const marked = world.log.findIndex(line =>
+            line.startsWith(`Marked Deployment ${cutoverReceipt.id}`),
+        );
+        expect(marked).toBeGreaterThan(notice);
 
         // A records-only replay of the same rollback never marks the current SHA inactive.
         const rollbackReceipt = world.appReceipts[0];

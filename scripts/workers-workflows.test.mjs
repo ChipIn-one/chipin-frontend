@@ -930,6 +930,12 @@ describe('release-after-promote.yml, release-followup.yml, workers-drift.yml (§
         expect(secretsOf(followup.jobs.notify)).toEqual(['secrets.SLACK_WEBHOOK_FE_RELEASES']);
         expect(followup.jobs.completion.if).toBe("needs.resolve.outputs.kind == 'release'");
         expect(followup.jobs['close-qa'].if).toBe("needs.resolve.outputs.kind == 'release'");
+        // release-qa close reads the newest Preview pin Deployment (#1322 review).
+        expect(followup.jobs['close-qa'].permissions).toEqual({
+            contents: 'read',
+            issues: 'write',
+            deployments: 'read',
+        });
         expect(followup.jobs.indexnow.uses).toBe('./.github/workflows/indexnow.yml');
         expect(Object.keys(load('indexnow.yml').on)).toContain('workflow_call');
         const install = followup.jobs.sentry.steps.find(
@@ -950,6 +956,28 @@ describe('release-after-promote.yml, release-followup.yml, workers-drift.yml (§
         expect(secretsOf(drift)).toEqual(['secrets.CLOUDFLARE_API_TOKEN_READ']);
         expect(config).toContain("export const DRIFT_WORKFLOW = 'workers-drift.yml';");
     });
+
+    test.each([
+        ['release-after-promote.yml', 'receipt'],
+        ['release-followup.yml', 'resolve'],
+        ['workers-drift.yml', 'drift'],
+    ])(
+        '%s runs only on master: the %s job is gated on refs/heads/master and checks out master history (origin/master for the receipt rules)',
+        (name, gate) => {
+            const workflow = load(name);
+            expect(workflow.jobs[gate].if).toContain("github.ref == 'refs/heads/master'");
+            expect(workflow.jobs[gate].if).toContain("github.repository_owner == 'ChipIn-one'");
+            // Every other job runs only after the gated one.
+            for (const [id, job] of Object.entries(workflow.jobs)) {
+                if (id !== gate) expect([job.needs].flat()).toContain(gate);
+            }
+            // checkAppReceipt needs origin/master (onMaster): a full-history checkout of master provides it.
+            const checkout = workflow.jobs[gate].steps.find(step =>
+                String(step.uses).startsWith('actions/checkout@'),
+            );
+            expect(checkout.with).toMatchObject({ ref: 'master', 'fetch-depth': 0 });
+        },
+    );
 
     test.each(['release-after-promote.yml', 'release-followup.yml', 'workers-drift.yml'])(
         '%s runs no wrangler, uses no environment and passes values to run: only through env:',

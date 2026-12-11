@@ -154,6 +154,7 @@ jobs:
     permissions:
       contents: read
       issues: write             # comment on and close the Release QA Issue of the promoted SHA
+      deployments: read         # release-qa close reads the newest `Preview pin – app-preview.chipin.one` Deployment
     steps:
       - name: Checkout master
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

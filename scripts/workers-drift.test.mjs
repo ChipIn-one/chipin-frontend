@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { ciContext, promoteAll, receiptRun } from '../tools/release-promote/testing/ci.mjs';
 import { shaOf, standardWorld } from '../tools/release-promote/testing/world.mjs';
-import { REANCHOR_SCHEDULED_RUNS, replayCommand, runDrift } from './workers-drift.mjs';
+import {
+    REANCHOR_SCHEDULED_RUNS,
+    replayCommand,
+    runDrift,
+    UNFINISHED_MS,
+} from './workers-drift.mjs';
+import { annotation } from './workers-production-context.mjs';
 
 // chipin-frontend#1215, docs/architecture/workers-release-flow.md §6.2 "Drift check" (review r2 NS3, r3 S2–S4, N4,
 // r4 S-1, Nit 6, r5 SF-1/SF-2, r6 SF-A/SF-B, r7 SF-2/SF-3/Nits 1–2, r8 SF-A/Nits 1, 3; r9 follow-ups).
@@ -97,6 +103,21 @@ describe('receipts', () => {
         expect(await drift(world)).toEqual([]);
     });
 
+    it('escapes forged text in the ::error:: line, so it cannot start another workflow command (review 1325 finding 5)', async () => {
+        const world = await cutOver();
+        world.vercelReceipts.push({
+            id: 4243,
+            sha: shaOf('c'),
+            creator: { login: 'x\r\n::stop-commands::token\n%' },
+            created_at: new Date(world.now).toISOString(),
+        });
+        const [problem] = await drift(world);
+        expect(problem).toContain('\n::stop-commands::');
+        const line = annotation('error', problem);
+        expect(line).not.toMatch(/[\r\n]/u);
+        expect(line).toMatch(/^::error::Forged .* by x%0D%0A::stop-commands::token%0A%25 is/u);
+    });
+
     it('alerts while WORKERS_DRIFT_BASELINE is left over after a release receipt (r7 Nit 2)', async () => {
         const world = await cutOver();
         const v3 = world.release({ id: 300, tag: 'v1.3.0', sha: shaOf('d'), label: 'v3' });
@@ -138,6 +159,28 @@ describe('Workers', () => {
                 expect.stringMatching(/unfinished promote/u),
             ]),
         );
+    });
+
+    it('names a deployment newer than the anchor an unfinished promote only after 6 hours without a receipt', async () => {
+        const world = await cutOver();
+        const v3 = world.release({ id: 300, tag: 'v1.3.0', sha: shaOf('d'), label: 'v3' });
+        const newer = world.deployRaw('chipin-app', [[v3.versions['chipin-app'], 100]]);
+        const unfinished = problems =>
+            problems.filter(problem => /unfinished promote/u.test(problem));
+        world.now = Date.parse(newer.created_on) + UNFINISHED_MS - 60_000;
+        const early = await drift(world);
+        expect(early).toEqual([
+            expect.stringMatching(/^chipin-app: the active deployment .* not .*@100/u),
+        ]);
+        world.now = Date.parse(newer.created_on) + UNFINISHED_MS + 60_000;
+        expect(unfinished(await drift(world))).toEqual([
+            expect.stringMatching(
+                new RegExp(
+                    `^chipin-app: deployment ${newer.id} .* no newer receipt followed within 6 hours`,
+                    'u',
+                ),
+            ),
+        ]);
     });
 
     it('fails closed when the listing no longer reaches the anchor', async () => {
@@ -211,12 +254,13 @@ describe('re-anchor (review r6 SF-A, r7 SF-3, r8 SF-A, r9 follow-ups)', () => {
         const receipt = world.appReceipts[0];
         expect(Object.keys(receipt.payload.reanchored)).toEqual(['chipin-site']);
         let id = 0;
-        const finish = event => {
+        const finish = (event, conclusion) => {
             id += 1;
             world.drift.runs.push({
                 id,
                 event,
                 status: 'completed',
+                conclusion,
                 created_at: new Date(Date.parse(receipt.created_at) + id * 1000).toISOString(),
             });
         };
@@ -224,9 +268,12 @@ describe('re-anchor (review r6 SF-A, r7 SF-3, r8 SF-A, r9 follow-ups)', () => {
         for (let scheduled = 1; scheduled <= REANCHOR_SCHEDULED_RUNS + 1; scheduled += 1) {
             // A dispatched run in between: red while the window is open, never counted.
             const dispatched = await drift(world, id + 1);
-            finish('workflow_dispatch');
+            finish('workflow_dispatch', dispatched.length > 0 ? 'failure' : 'success');
+            // A cancelled or skipped scheduled run never mailed the alert: never counted (review 1325 finding 6).
+            finish('schedule', 'cancelled');
+            finish('schedule', 'skipped');
             const problems = await drift(world, id + 1);
-            finish('schedule');
+            finish('schedule', problems.length > 0 ? 'failure' : 'success');
             results.push({
                 scheduled,
                 red: problems.length > 0,

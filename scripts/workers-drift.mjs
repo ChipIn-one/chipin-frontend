@@ -21,15 +21,17 @@ import {
     RECEIPT_WORKFLOW,
 } from '../tools/release-promote/config.mjs';
 import {
+    baseAnchor,
     checkHistory,
-    findAnchor,
     loadDriftState,
     parseBaseline,
     parseReanchor,
+    skippedBetween,
 } from '../tools/release-promote/drift.mjs';
 import { checkAppReceipt } from '../tools/release-promote/receipts.mjs';
 import { VERCEL_APP_PRODUCTION_ENVIRONMENT, VERCEL_BOT } from './workers-release.mjs';
 import {
+    annotation,
     createCloudflareRead,
     createContext,
     realDeps,
@@ -196,6 +198,8 @@ export const checkReceipts = async (ctx, { currentRunId, baselineSet }) => {
 
     // Re-anchor window (r7 SF-3, r8 SF-A): any app receipt Deployment with a non-empty `reanchored`, valid or not,
     // fails the first four scheduled drift runs that start after it; dispatched runs fail too but are not counted.
+    // Only runs that ended in success or failure count: a cancelled or skipped scheduled run (the concurrency group
+    // cancels a pending one) never sent the alert mail, so it cannot use up the window (review 1325 finding 6).
     const recorded = deployments.filter(deployment => {
         const reanchored = lenientPayload(deployment)?.reanchored;
         return isObject(reanchored) && Object.keys(reanchored).length > 0;
@@ -210,6 +214,7 @@ export const checkReceipts = async (ctx, { currentRunId, baselineSet }) => {
             run =>
                 run.event === 'schedule' &&
                 run.status === 'completed' &&
+                ['success', 'failure'].includes(run.conclusion) &&
                 String(run.id) !== String(currentRunId),
         );
         for (const deployment of recorded) {
@@ -300,24 +305,12 @@ export const checkWorkers = async (ctx, state) => {
             );
         }
         if (entry) {
-            // The skipped list against Cloudflare, while the listing still reaches the previous anchor.
-            const previous = findAnchor(worker, deployments, { ...state, reanchor: {} }).anchor;
+            // The skipped list against Cloudflare, while the listing still reaches the previous anchor: the same range
+            // the promote tool's --reanchor writes (tools/release-promote/drift.mjs skippedBetween).
+            const previous = baseAnchor(worker, deployments, state).anchor;
             const target = deployments.find(deployment => deployment.id === entry.deployment_id);
             if (previous && target && !entry.incomplete && previous.createdOn < target.createdOn) {
-                const skipped = deployments
-                    .filter(
-                        deployment =>
-                            deployment.createdOn > previous.createdOn &&
-                            deployment.createdOn < target.createdOn,
-                    )
-                    .flatMap(deployment =>
-                        deployment.versions.map(version => ({
-                            deployment_id: deployment.id,
-                            version_id: version.id,
-                            author: deployment.author,
-                            created_on: iso(deployment.createdOn),
-                        })),
-                    );
+                const skipped = skippedBetween(deployments, previous, target);
                 if (!sameSkipped(skipped, entry.skipped)) {
                     problems.push(
                         `Re-anchored: the ${REANCHOR_VARIABLE} entry of ${worker} lists ${entry.skipped.length} skipped deployment version(s), Cloudflare shows ${skipped.length} since ${previous.id}: the variable was not written by --reanchor`,
@@ -381,7 +374,7 @@ export const main = async (env = process.env) => {
         const variables = variablesFromEnv(env);
         const ctx = createContext({ deps, cloudflare, variables });
         const problems = await runDrift(ctx, { currentRunId: env.GITHUB_RUN_ID, variables });
-        for (const problem of problems) deps.log(`::error::${problem}`);
+        for (const problem of problems) deps.log(annotation('error', problem));
         if (env.GITHUB_STEP_SUMMARY) {
             appendFileSync(
                 env.GITHUB_STEP_SUMMARY,
@@ -405,7 +398,7 @@ export const main = async (env = process.env) => {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
     main().catch(error => {
         process.stdout.write(
-            `::error::${error instanceof Error ? error.message : String(error)}\n`,
+            `${annotation('error', error instanceof Error ? error.message : String(error))}\n`,
         );
         process.exitCode = 1;
     });

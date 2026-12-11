@@ -49,8 +49,10 @@ jobs:
     permissions:
       contents: read            # actions/checkout of this workflow's commit for the script and the key file
     # Job level: only a run that passes the condition joins the group, so app and preview statuses never cancel a ping.
+    # In a workflow_call `github.workflow` is the caller's name, so the release-followup.yml call has its own group
+    # (its runs are already serialized) and a manual or Vercel-triggered ping never cancels it (review 1325 finding 8).
     concurrency:
-      group: indexnow
+      group: indexnow-${{ github.workflow }}
       cancel-in-progress: true
     steps:
       - name: Checkout the workflow commit

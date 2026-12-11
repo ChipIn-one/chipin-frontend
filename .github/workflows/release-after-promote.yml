@@ -12,9 +12,10 @@ name: Release after promote
 #    run (targets at a single version at 100%, the recorded one; non-targets at the carry-forward receipt's version);
 #    the history since each Worker's anchor uses known versions only; app.chipin.one and chipin.one serve the expected
 #    index.html, www.chipin.one answers 301 to the apex. Anything else fails the run and writes nothing.
-# 2. Receipts (GITHUB_TOKEN): a fresh `Workers Production – chipin-app` Deployment with the state of all three Workers in
-#    its payload and exactly one `Production receipt: deployment <id> for <sha>` notice; informational site / www
-#    receipts; kind=rollback marks the carry-forward receipt's app SHA inactive when it differs.
+# 2. Receipts (GITHUB_TOKEN): first the informational site / www receipts (a failure there is only a warning); then a
+#    fresh `Workers Production – chipin-app` Deployment with the state of all three Workers in its payload and exactly
+#    one `Production receipt: deployment <id> for <sha>` notice; last, kind=rollback marks the carry-forward receipt's
+#    app SHA inactive when it differs.
 #
 # Never use GitHub's "Re-run": a re-run attempt voids the receipt (S1); the script refuses attempt 2 and later. A
 # failed run is fixed by a new dispatch (the promote tool, run again). Values reach `run:` only through env:. No

@@ -104,6 +104,129 @@ describe('resolve', () => {
             resolve(ciContext(world), { receiptRunId: '7500', currentRunId: '4' }),
         ).resolves.toMatchObject({ notify: 'true' });
     });
+
+    it('follows a site-only receipt with the site tag and no Sentry deploy', async () => {
+        const world = await cutOver();
+        const v3 = world.release({
+            id: 300,
+            tag: 'v1.3.0',
+            sha: shaOf('d'),
+            label: 'v3',
+            workers: ['chipin-site', 'chipin-www'],
+        });
+        world.deployRaw('chipin-site', [[v3.versions['chipin-site'], 100]]);
+        world.deployRaw('chipin-www', [[v3.versions['chipin-www'], 100]]);
+        await receiptRun(world, {
+            tag: 'v1.3.0',
+            releaseRunId: '300',
+            targets: 'site',
+            kind: 'release',
+            runId: '7200',
+        });
+        const plan = await resolve(ciContext(world), { receiptRunId: '7200', currentRunId: '1' });
+        expect(plan).toMatchObject({
+            tag: 'v1.3.0',
+            sha: shaOf('d'),
+            kind: 'release',
+            targets: 'site',
+            app: 'false',
+            site: 'true',
+            // The registry receipt stays on the carry-forward app SHA.
+            receipt_sha: shaOf('c'),
+            notify: 'true',
+        });
+    });
+
+    it('names the replaced site tag as the bad release of a site rollback (review 1325 finding 3)', async () => {
+        // app+site v1.2.0 (the cut-over), site v1.3.0, app v1.4.0, then a site rollback to v1.2.0.
+        const world = await cutOver();
+        const v3 = world.release({
+            id: 300,
+            tag: 'v1.3.0',
+            sha: shaOf('d'),
+            label: 'v3',
+            workers: ['chipin-site', 'chipin-www'],
+        });
+        world.deployRaw('chipin-site', [[v3.versions['chipin-site'], 100]]);
+        world.deployRaw('chipin-www', [[v3.versions['chipin-www'], 100]]);
+        await receiptRun(world, {
+            tag: 'v1.3.0',
+            releaseRunId: '300',
+            targets: 'site',
+            kind: 'release',
+            runId: '7200',
+        });
+        const v4 = world.release({
+            id: 400,
+            tag: 'v1.4.0',
+            sha: shaOf('e'),
+            label: 'v4',
+            workers: ['chipin-app'],
+        });
+        world.deployRaw('chipin-app', [[v4.versions['chipin-app'], 100]]);
+        await receiptRun(world, {
+            tag: 'v1.4.0',
+            releaseRunId: '400',
+            targets: 'app',
+            kind: 'release',
+            runId: '7300',
+        });
+        world.deployRaw('chipin-site', [[world.next['chipin-site'], 100]]);
+        world.deployRaw('chipin-www', [[world.next['chipin-www'], 100]]);
+        await receiptRun(world, {
+            tag: 'v1.2.0',
+            releaseRunId: '200',
+            targets: 'site',
+            kind: 'rollback',
+            runId: '7400',
+        });
+        const plan = await resolve(ciContext(world), { receiptRunId: '7400', currentRunId: '1' });
+        expect(plan).toMatchObject({
+            tag: 'v1.2.0',
+            kind: 'rollback',
+            targets: 'site',
+            rolled_back_from: 'v1.3.0',
+        });
+    });
+
+    it('"Re-run all jobs" reads the marker of an earlier attempt of the same run (review 1325 finding 7)', async () => {
+        const world = await cutOver();
+        const v3 = world.release({ id: 300, tag: 'v1.3.0', sha: shaOf('d'), label: 'v3' });
+        promoteAll(world, v3.versions);
+        await receiptRun(world, {
+            tag: 'v1.3.0',
+            releaseRunId: '300',
+            kind: 'release',
+            runId: '7200',
+        });
+        // Attempt 1 of follow-up run 60 posted; the run is in progress again (attempt 2), so the completed-runs
+        // listing does not hold it.
+        world.jobs.set(60, [
+            {
+                id: 600,
+                name: 'notify',
+                conclusion: 'success',
+                run_attempt: 1,
+                completed_at: new Date(world.tick()).toISOString(),
+            },
+        ]);
+        world.logs.set(600, `##[notice]${markerLine('v1.3.0', 'release')}\n`);
+        await expect(
+            resolve(ciContext(world), {
+                receiptRunId: '7200',
+                currentRunId: '60',
+                currentAttempt: '2',
+            }),
+        ).resolves.toMatchObject({ notify: 'false', marker: expect.stringMatching(/^v1\.3\.0/u) });
+        // Attempt 1 itself never reads its own run.
+        await expect(
+            resolve(ciContext(world), {
+                receiptRunId: '7200',
+                currentRunId: '60',
+                currentAttempt: '1',
+            }),
+        ).resolves.toMatchObject({ notify: 'true', marker: 'none' });
+    });
 });
 
 describe('completion dispatch', () => {

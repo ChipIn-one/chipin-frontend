@@ -7,10 +7,12 @@
 //    run: a target must be active on a single version, at 100%, the recorded one; a non-target on the version of the
 //    carry-forward receipt. The history since each Worker's anchor (the anchor included) uses known versions only.
 //    The public hosts serve the expected index.html (bounded retry), and www.chipin.one answers 301 to the apex.
-// 2. Receipts. A fresh `Workers Production – chipin-app` receipt (the registry receipt of PR G) whose payload holds the
-//    verified state of all three Workers, and exactly one `Production receipt: deployment <id> for <sha>` notice;
-//    informational site / www receipts with another notice prefix. kind=rollback marks the carry-forward receipt's
-//    app SHA inactive, only when it differs from this run's app SHA.
+// 2. Receipts, in this order (review 1325 finding 2): the informational site / www receipts with another notice prefix
+//    (untrusted, so a failure there is only a warning); then a fresh `Workers Production – chipin-app` receipt (the
+//    registry receipt of PR G) whose payload holds the verified state of all three Workers, and exactly one
+//    `Production receipt: deployment <id> for <sha>` notice; last, kind=rollback marks the carry-forward receipt's app
+//    SHA inactive, only when it differs from this run's app SHA. Nothing that can fail runs between the notice and the
+//    rollback marking.
 
 import { createHash } from 'node:crypto';
 import { appendFileSync, rmSync } from 'node:fs';
@@ -32,6 +34,7 @@ import { checkHistory, loadDriftState } from '../tools/release-promote/drift.mjs
 import { codeRuleOk } from '../tools/release-promote/github.mjs';
 import {
     createCloudflareRead,
+    annotation,
     createContext,
     realDeps,
     variablesFromEnv,
@@ -288,13 +291,52 @@ const createReceipt = async (ctx, { environment, sha, payload, logUrl, host, des
     return deployment;
 };
 
-/** Step 2, Receipts. Returns the created Deployments. */
+/**
+ * Step 2, Receipts. Returns the created Deployments, the app receipt first. The informational receipts come first so
+ * that a failed POST of one cannot void an app receipt already announced by its notice (review 1325 finding 2).
+ */
 export const writeReceipts = async (ctx, inputs, { payload, state }) => {
     const repo = ctx.github.repository;
     const run = await ctx.github.api(`/repos/${repo}/actions/runs/${inputs.runId}`);
     const logUrl = run.html_url;
     if (typeof logUrl !== 'string' || !logUrl.endsWith(`/actions/runs/${inputs.runId}`)) {
         throw new Error(`This run ${inputs.runId} has no html_url`);
+    }
+    const informational = [];
+    for (const worker of TARGET_WORKERS[inputs.targets].filter(name => name !== 'chipin-app')) {
+        const entry = payload.workers[worker];
+        try {
+            const deployment = await createReceipt(ctx, {
+                environment: receiptEnvironment(worker),
+                sha: entry.sha,
+                payload: {
+                    run_id: payload.run_id,
+                    path: payload.path,
+                    kind: payload.kind,
+                    targets: payload.targets,
+                    tag: entry.tag,
+                    sha: entry.sha,
+                    worker,
+                    version_id: entry.version_id,
+                    cloudflare_deployment_id: entry.cloudflare_deployment_id,
+                },
+                logUrl,
+                host: HOSTS.real[worker],
+                description: `${payload.kind} ${entry.tag} (informational)`,
+            });
+            ctx.deps.log(
+                `::notice::Workers receipt: deployment ${deployment.id} for ${entry.sha} (${worker}, informational)`,
+            );
+            informational.push(deployment);
+        } catch (error) {
+            // Informational only: nothing reads it as a receipt, so the app receipt is still written.
+            ctx.deps.log(
+                annotation(
+                    'warning',
+                    `The informational ${worker} receipt was not written (${error instanceof Error ? error.message : String(error)}); the app receipt is the only registry receipt`,
+                ),
+            );
+        }
     }
     const app = await createReceipt(ctx, {
         environment: APP_RECEIPT_ENVIRONMENT,
@@ -306,32 +348,7 @@ export const writeReceipts = async (ctx, inputs, { payload, state }) => {
     });
     // The one registry notice of this run (`verifyWorkflowRunReceipt`): exactly once, only for the app receipt.
     ctx.deps.log(`::notice::Production receipt: deployment ${app.id} for ${payload.sha}`);
-    const created = [app];
-    for (const worker of TARGET_WORKERS[inputs.targets].filter(name => name !== 'chipin-app')) {
-        const entry = payload.workers[worker];
-        const informational = await createReceipt(ctx, {
-            environment: receiptEnvironment(worker),
-            sha: entry.sha,
-            payload: {
-                run_id: payload.run_id,
-                path: payload.path,
-                kind: payload.kind,
-                targets: payload.targets,
-                tag: entry.tag,
-                sha: entry.sha,
-                worker,
-                version_id: entry.version_id,
-                cloudflare_deployment_id: entry.cloudflare_deployment_id,
-            },
-            logUrl,
-            host: HOSTS.real[worker],
-            description: `${payload.kind} ${entry.tag} (informational)`,
-        });
-        ctx.deps.log(
-            `::notice::Workers receipt: deployment ${informational.id} for ${entry.sha} (${worker}, informational)`,
-        );
-        created.push(informational);
-    }
+    const created = [app, ...informational];
     // kind=rollback (review r8 SF-B): the bad release's app SHA is no longer in production. A records-only replay of
     // a rollback never marks the current SHA inactive.
     const previous = state.receipts.carryForward?.payload.sha ?? null;
@@ -357,7 +374,7 @@ export const writeReceipts = async (ctx, inputs, { payload, state }) => {
 export const runReceipt = async (ctx, inputs) => {
     const result = await verify(ctx, inputs);
     if (result.problems.length > 0) {
-        for (const problem of result.problems) ctx.deps.log(`::error::${problem}`);
+        for (const problem of result.problems) ctx.deps.log(annotation('error', problem));
         throw new Error(
             `Verification failed (${result.problems.length} problem(s)); no receipt was written`,
         );
@@ -411,7 +428,7 @@ export const main = async (env = process.env) => {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
     main().catch(error => {
         process.stdout.write(
-            `::error::${error instanceof Error ? error.message : String(error)}\n`,
+            `${annotation('error', error instanceof Error ? error.message : String(error))}\n`,
         );
         process.exitCode = 1;
     });

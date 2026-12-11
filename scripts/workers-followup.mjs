@@ -23,7 +23,7 @@ import {
 } from '../tools/release-promote/config.mjs';
 import { loadAppReceipts } from '../tools/release-promote/receipts.mjs';
 import { DISPATCH_URL, EVENT_TYPE, TOKEN_ENV } from './forward-production-deployment.mjs';
-import { createContext, realDeps } from './workers-production-context.mjs';
+import { annotation, createContext, realDeps } from './workers-production-context.mjs';
 
 const RUN_ID = /^[1-9][0-9]{0,15}$/u;
 const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -36,18 +36,28 @@ const MARKER_RUNS = 30;
 
 export const markerLine = (tag, kind) => `Release notify marker: ${tag} ${kind}`;
 
+/** The first target of a receipt payload: the Worker whose entry names the promoted tag. */
+const firstTarget = payload => (payload.targets === 'site' ? 'chipin-site' : 'chipin-app');
+
 /**
  * The promoted tag and SHA of a receipt: its first target's `workers.<target>` entry (the app's for `app` and
  * `app+site`, the site's for `site`); the top-level tag and sha are always the app's (review r8 Nit 1).
  */
 export const promotedOf = payload => {
-    const entry = payload.workers[payload.targets === 'site' ? 'chipin-site' : 'chipin-app'];
+    const entry = payload.workers[firstTarget(payload)];
     return { tag: entry.tag, sha: entry.sha };
 };
 
-/** The newest notify marker of an earlier follow-up run: `{ tag, kind, at }` or null. */
-export const findMarker = async (ctx, currentRunId) => {
+/**
+ * The newest notify marker of an earlier follow-up run or of an earlier attempt of the current run: `{ tag, kind, at }`
+ * or null. The current run is still in progress, so the `status=completed` listing never holds it; it is read
+ * explicitly, and only its attempts before `currentAttempt` count, so "Re-run all jobs" does not post twice (review
+ * 1325 finding 7).
+ */
+export const findMarker = async (ctx, currentRunId, currentAttempt = 1) => {
     const repo = ctx.github.repository;
+    const current = RUN_ID.test(String(currentRunId)) ? Number(currentRunId) : null;
+    const attempt = Number(currentAttempt);
     const runs = (
         await ctx.github.list(
             `/repos/${repo}/actions/workflows/${FOLLOWUP_WORKFLOW}/runs?branch=master&status=completed`,
@@ -57,12 +67,19 @@ export const findMarker = async (ctx, currentRunId) => {
         .filter(run => String(run.id) !== String(currentRunId))
         .sort((a, b) => b.id - a.id)
         .slice(0, MARKER_RUNS);
+    if (current !== null && Number.isSafeInteger(attempt) && attempt > 1)
+        runs.unshift({ id: current, current: true });
     for (const run of runs) {
         const jobs = await ctx.github.list(
             `/repos/${repo}/actions/runs/${run.id}/jobs?filter=all`,
             'jobs',
         );
-        const job = jobs.find(entry => entry.name === NOTIFY_JOB && entry.conclusion === 'success');
+        const job = jobs.find(
+            entry =>
+                entry.name === NOTIFY_JOB &&
+                entry.conclusion === 'success' &&
+                (!run.current || Number(entry.run_attempt) < attempt),
+        );
         if (!job) continue;
         const log = await ctx.github
             .text(`/repos/${repo}/actions/jobs/${job.id}/logs`)
@@ -91,7 +108,8 @@ export const shouldNotify = ({ payload, marker, valid }) => {
 
 /**
  * The bad release of a rollback, for the notify text only: the app receipt that this receipt run marked inactive
- * (its newest status cites this run), else the newest earlier valid receipt with another app tag; '' when unknown.
+ * (its newest status cites this run), else the tag the previous valid receipt held for the first target of this one
+ * (review 1325 finding 3: a site rollback names the site tag it replaced, not an app tag); '' when unknown.
  */
 const badRelease = async (ctx, receipts) => {
     const repo = ctx.github.repository;
@@ -117,16 +135,19 @@ const badRelease = async (ctx, receipts) => {
             : null;
         if (TAG.test(String(tag)) && tag !== promotedOf(current.payload).tag) return tag;
     }
+    const target = firstTarget(current.payload);
+    const tag = current.payload.workers[target].tag;
+    // `valid` is newest first; skipping equal tags passes over a records-only replay of the same rollback.
     return (
         receipts.valid
             .filter(receipt => receipt !== current)
-            .map(receipt => promotedOf(receipt.payload).tag)
-            .find(tag => tag !== promotedOf(current.payload).tag) ?? ''
+            .map(receipt => receipt.payload.workers[target].tag)
+            .find(previous => previous !== tag) ?? ''
     );
 };
 
 /** `resolve`: the receipt run, its app receipt and the follow-up plan. */
-export const resolve = async (ctx, { receiptRunId, currentRunId }) => {
+export const resolve = async (ctx, { receiptRunId, currentRunId, currentAttempt = 1 }) => {
     if (!RUN_ID.test(String(receiptRunId))) throw new Error('receipt_run_id must be a run id');
     const repo = ctx.github.repository;
     const runs = await ctx.github.list(
@@ -149,7 +170,7 @@ export const resolve = async (ctx, { receiptRunId, currentRunId }) => {
         );
     }
     const { payload, deployment } = current;
-    const marker = await findMarker(ctx, currentRunId);
+    const marker = await findMarker(ctx, currentRunId, currentAttempt);
     const rolledBackFrom = payload.kind === 'rollback' ? await badRelease(ctx, receipts) : '';
     const promoted = promotedOf(payload);
     return {
@@ -228,6 +249,7 @@ export const main = async (argv = process.argv.slice(2), env = process.env) => {
         const plan = await resolve(ctx, {
             receiptRunId: env.RECEIPT_RUN_ID,
             currentRunId: env.GITHUB_RUN_ID,
+            currentAttempt: env.GITHUB_RUN_ATTEMPT ?? '1',
         });
         const lines = Object.entries(plan).map(([key, value]) => `${key}=${value}`);
         if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
@@ -247,7 +269,7 @@ export const main = async (argv = process.argv.slice(2), env = process.env) => {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
     main().catch(error => {
         process.stdout.write(
-            `::error::${error instanceof Error ? error.message : String(error)}\n`,
+            `${annotation('error', error instanceof Error ? error.message : String(error))}\n`,
         );
         process.exitCode = 1;
     });
