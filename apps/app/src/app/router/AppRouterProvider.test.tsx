@@ -227,6 +227,7 @@ test('a fresh OAuth sign-in across the remount: the code is exchanged once', asy
     expect(useAuthStore.getState().status).toBe('authenticated');
     // The stale callback page's `navigate` on the disposed router is ignored, with the dev warning.
     expect(warn).toHaveBeenCalledWith('navigate on a disposed router is ignored');
+    expect(warn).toHaveBeenCalledOnce();
 });
 
 /** Every `window.history` write after the spies start, in call order (callers filter by time). */

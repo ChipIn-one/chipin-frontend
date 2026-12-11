@@ -234,10 +234,10 @@ afterEach(() => {
 });
 
 // The app loads its lazy routes and the group data before the page shows; on a loaded CI runner
-// that took over 3 s once (#1256). Each wait gets this bound, and each test room for all of them.
+// that took over 3 s once (#1256). Each wait gets this bound; the describe's test timeout leaves
+// room for several slow waits in one test.
 const LOAD_TIMEOUT_MS = 10_000;
-
-vi.setConfig({ testTimeout: 30_000 });
+const TEST_TIMEOUT_MS = 60_000;
 
 /** Renders the app at the group page and opens the settle-up dialog ("Choose a debt"). */
 const openSettleUp = async () => {
@@ -276,7 +276,7 @@ const openSettleUp = async () => {
     return { view, heading, dialog };
 };
 
-describe('AUTH-077 a remote session revoke keeps the shown page under the sign-in modal', () => {
+describe('AUTH-077 a remote session revoke keeps the shown page under the sign-in modal', { timeout: TEST_TIMEOUT_MS }, () => {
     test('AUTH-077: a revoke (refetch 401, refresh 401) keeps the group page and its open settle-up dialog mounted, hidden and inert, on the same client and router, at the same URL', async () => {
         const { heading, dialog } = await openSettleUp();
         const client = currentClient();

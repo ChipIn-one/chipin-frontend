@@ -141,6 +141,8 @@ describe('bootstrapUserCache', () => {
             expect.objectContaining({ name: 'UnknownError' }),
         );
         expect(logged.warn).toHaveBeenCalledWith(RESTORE_DISCARDED_WARNING);
+        expect(logged.error).toHaveBeenCalledOnce();
+        expect(logged.warn).toHaveBeenCalledOnce();
 
         expect(Sentry.captureMessage).toHaveBeenCalledWith('offline.persist_failed', {
             level: 'warning',
@@ -157,6 +159,8 @@ describe('bootstrapUserCache', () => {
 
         expect(logged.error).toHaveBeenCalledWith(expect.objectContaining({ name: 'ZodError' }));
         expect(logged.warn).toHaveBeenCalledWith(RESTORE_DISCARDED_WARNING);
+        expect(logged.error).toHaveBeenCalledOnce();
+        expect(logged.warn).toHaveBeenCalledOnce();
 
         expect(clientFor('malformed').getQueryData(DASHBOARD_KEY)).toBeUndefined();
         expect(await get(queryCacheKey('malformed'))).toBeUndefined();
