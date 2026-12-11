@@ -76,7 +76,12 @@ const renderApp = () =>
         </MemoryRouter>,
     );
 
-const requestStats = () => act(() => publicApi('get', '/stats').then(() => undefined));
+const requestStats = () => publicApi('get', '/stats').then(() => undefined);
+
+// The rejection is asserted inside `act`: an `act` whose callback rejects leaves React's act queue
+// open, and a later render then warns that the environment does not support `act(...)`.
+const expectStatsToReject = (expected: Record<string, unknown>) =>
+    act(() => expect(requestStats()).rejects.toMatchObject(expected));
 
 beforeAll(() => {
     initializeApi();
@@ -119,7 +124,7 @@ test('onLine=false + a network error: the offline banner, no blocking page, no h
         onlineManager.setOnline(false);
     });
 
-    await expect(requestStats()).rejects.toMatchObject({ isAxiosError: true });
+    await expectStatsToReject({ isAxiosError: true });
 
     expect(screen.getByRole('status').textContent).toContain(BANNER);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -134,7 +139,7 @@ test('a network error and /health also unreachable: offline (banner), not the pa
     );
     renderApp();
 
-    await expect(requestStats()).rejects.toMatchObject({ isAxiosError: true });
+    await expectStatsToReject({ isAxiosError: true });
 
     expect(onlineManager.isOnline()).toBe(false);
     expect(screen.getByText(BANNER)).toBeTruthy();
@@ -148,7 +153,7 @@ test('503 + /health 503: the backend-unavailable page, no banner', async () => {
     );
     renderApp();
 
-    await expect(requestStats()).rejects.toMatchObject({ name: 'ApiError', status: 503 });
+    await expectStatsToReject({ name: 'ApiError', status: 503 });
 
     expect(useConnectivityStore.getState().mode).toBe('backend-down');
     expect(screen.getByRole('dialog')).toBeTruthy();
@@ -162,7 +167,7 @@ test('500 + /health 200: a request error only, the app stays as it is', async ()
     );
     renderApp();
 
-    await expect(requestStats()).rejects.toMatchObject({ name: 'ApiError', status: 500 });
+    await expectStatsToReject({ name: 'ApiError', status: 500 });
 
     expect(healthRequests).toBe(1);
     expect(useConnectivityStore.getState().mode).toBe('online');
@@ -177,7 +182,7 @@ test('a 4xx is left to the call site without a health probe', async () => {
     );
     renderApp();
 
-    await expect(requestStats()).rejects.toMatchObject({ name: 'ApiError', status: 404 });
+    await expectStatsToReject({ name: 'ApiError', status: 404 });
 
     expect(healthRequests).toBe(0);
     expect(useConnectivityStore.getState().mode).toBe('online');
@@ -189,7 +194,7 @@ test('captive portal: after an offline classification the next successful respon
         () => HttpResponse.error(),
     );
     renderApp();
-    await expect(requestStats()).rejects.toMatchObject({ isAxiosError: true });
+    await expectStatsToReject({ isAxiosError: true });
     expect(screen.getByText(BANNER)).toBeTruthy();
 
     server.use(
@@ -202,7 +207,7 @@ test('captive portal: after an offline classification the next successful respon
             }),
         ),
     );
-    await requestStats();
+    await act(() => requestStats());
 
     expect(onlineManager.isOnline()).toBe(true);
     expect(screen.queryByText(BANNER)).toBeNull();
