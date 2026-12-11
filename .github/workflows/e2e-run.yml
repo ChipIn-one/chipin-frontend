@@ -122,6 +122,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+          # Release tags label the dev-server build `<latest release>-dev-<sha7>`
+          # (scripts/version-resolver.mjs). Without them the build is `0.0.0-dev-*`, which the staging
+          # client version gate (API-002, MIN_CLIENT_VERSION) answers with 426 on every request.
+          fetch-tags: true
       # No npm cache: every workflow of this repository sets package-manager-cache: false.
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
