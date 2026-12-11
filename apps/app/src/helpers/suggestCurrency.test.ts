@@ -24,11 +24,21 @@ describe('USR-113 suggested currency', () => {
 
     test('USR-113: a language-only entry is skipped for the next one with a region', () => {
         expect(suggest(['de', 'en-GB'])).toBe('GBP');
-        expect(suggest(['de'])).toBe('USD');
     });
 
     test('USR-113: an invalid entry is skipped', () => {
         expect(suggest(['not a tag!', '', 'ru-RU'])).toBe('RUB');
+    });
+
+    test('USR-113: with no region in any entry, the likely region of the first valid one decides', () => {
+        expect(suggest(['de'])).toBe('EUR');
+        expect(suggest(['xx-invalid', 'ru'])).toBe('RUB');
+        expect(suggest(['bg'])).toBe('EUR');
+    });
+
+    test('USR-113: no valid entry at all gives USD', () => {
+        expect(suggest(['not a tag!', ''])).toBe('USD');
+        expect(suggest([])).toBe('USD');
     });
 
     test('USR-113: the first entry with a region decides, even when its currency is not supported', () => {

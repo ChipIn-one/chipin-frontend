@@ -186,8 +186,9 @@ const OverlayShell = ({
                             subtitle === undefined && { 'aria-describedby': undefined })}
                         onInteractOutside={keepOpenOnTopLayer}
                         // No text field takes the focus as the overlay opens (#1123): Radix focuses
-                        // the first header control (Back or Close). While busy they are disabled,
-                        // so the panel takes it instead of the first field of the body.
+                        // the first header control (Back, the `headerAction` or Close). While busy
+                        // Back and Close are disabled, so the panel takes it instead of the first
+                        // field of the body.
                         onOpenAutoFocus={event => {
                             focusReturn.onOpenAutoFocus();
                             if (busy) {

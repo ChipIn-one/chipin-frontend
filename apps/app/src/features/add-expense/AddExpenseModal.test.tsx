@@ -1537,6 +1537,17 @@ test.each([
         // Back on the sheet it was opened from, on its info button.
         expect(screen.getByRole('dialog', { name: title })).toBeTruthy();
         expect(document.activeElement).toBe(info);
+
+        // Escape over the sheet closes only the help sheet.
+        await user.click(info);
+        expect(helpDialog()).toBeTruthy();
+        await user.keyboard('{Escape}');
+        await waitFor(() => {
+            expect(screen.queryByRole('dialog', { name: HELP_TITLE })).toBeNull();
+        });
+        expect(screen.getByRole('dialog', { name: title })).toBeTruthy();
+        expect(screen.getByRole('dialog', { name: 'New expense' })).toBeTruthy();
+        expect(document.activeElement).toBe(info);
         clearExpenseFormTip(selfUser.id);
     },
 );

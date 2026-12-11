@@ -329,3 +329,40 @@ test('USR-119 with a description, the subtitle is shown but the description stay
     expect(screen.getByText('Who shares it, and how.')).toBeTruthy();
     expect(dialog.getAttribute('aria-describedby')).toBe(screen.getByText('Hidden').id);
 });
+
+const NESTED_BODY = 'Nested body';
+
+test('USR-118 a press or drag inside a sheet opened from the header action does not swipe the sheet below', () => {
+    emulatePhone();
+    const onOpenChange = vi.fn();
+    render(
+        <Sheet
+            title="Paid by"
+            open
+            onOpenChange={onOpenChange}
+            headerAction={
+                <Sheet title="Paid by and Split" open>
+                    <p>{NESTED_BODY}</p>
+                </Sheet>
+            }
+        >
+            <p>{ROWS}</p>
+        </Sheet>,
+    );
+
+    // The nested sheet hides the one below from assistive tech: the lower panel is the first.
+    const [lower] = screen.getAllByRole('dialog', { hidden: true });
+    if (!lower) {
+        throw new Error('No sheet');
+    }
+    expect(lower.textContent).toContain(ROWS);
+    const nestedText = screen.getByText(NESTED_BODY);
+
+    fireEvent.pointerDown(nestedText, { button: 0, pointerId: 1, clientY: 100 });
+    expect(lower.dataset.dragging).toBeUndefined();
+
+    swipeDown(nestedText, 300);
+    expect(lower.dataset.dragging).toBeUndefined();
+    expect(lower.style.getPropertyValue('--_drag-y')).toBe('');
+    expect(onOpenChange).not.toHaveBeenCalled();
+});

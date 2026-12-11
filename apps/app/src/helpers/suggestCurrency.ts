@@ -10,6 +10,8 @@ const REGION_CURRENCIES: Readonly<Record<string, string>> = {
     AD: 'EUR',
     AT: 'EUR',
     BE: 'EUR',
+    // Bulgaria joined the euro on 2026-01-01.
+    BG: 'EUR',
     CY: 'EUR',
     DE: 'EUR',
     EE: 'EUR',
@@ -36,7 +38,6 @@ const REGION_CURRENCIES: Readonly<Record<string, string>> = {
     // Rest of Europe
     AL: 'ALL',
     BA: 'BAM',
-    BG: 'BGN',
     BY: 'BYN',
     CH: 'CHF',
     CZ: 'CZK',
@@ -138,20 +139,31 @@ const readBrowserLanguages = (): readonly string[] => {
     }
 };
 
-/** The region of a language tag (`en-GB` → `GB`); null without one or for an invalid tag. */
-const regionOf = (tag: string): string | null => {
+/** The tag as an `Intl.Locale`; null for an invalid tag. */
+const parseLocale = (tag: unknown): Intl.Locale | null => {
+    if (typeof tag !== 'string') {
+        return null;
+    }
     try {
-        return new Intl.Locale(tag).region ?? null;
+        return new Intl.Locale(tag);
     } catch {
         return null;
     }
+};
+
+/** The supported currency of a region, else `USD`. */
+const currencyOfRegion = (region: string, supported: ReadonlySet<string>): string => {
+    const currency = REGION_CURRENCIES[region.toUpperCase()];
+
+    return currency !== undefined && supported.has(currency) ? currency : DEFAULT_CURRENCY_CODE;
 };
 
 /**
  * KB USR-113: the suggested default currency, in order: the saved default currency when it is
  * supported and not `USD` (a saved `USD` cannot be told from the backend default, USR-050); else
  * the currency of the region of the first browser language that has a region, when it is
- * supported; else `USD`. Language-only (`de`) and invalid entries are skipped. No location
+ * supported; when no entry has a region, the likely region of the first valid entry that has
+ * one (`Intl.Locale#maximize`: `de` → `DE`); else `USD`. Invalid entries are skipped. No location
  * permission and no IP lookup: only what the browser says about its languages.
  */
 const suggestCurrency = ({
@@ -167,17 +179,24 @@ const suggestCurrency = ({
             return saved;
         }
 
-        for (const tag of languages ?? readBrowserLanguages()) {
-            const region = typeof tag === 'string' ? regionOf(tag) : null;
+        let likelyRegion: string | undefined;
 
-            if (region === null) {
+        for (const tag of languages ?? readBrowserLanguages()) {
+            const locale = parseLocale(tag);
+
+            if (locale === null) {
                 continue;
             }
-            const currency = REGION_CURRENCIES[region.toUpperCase()];
+            // `xx-invalid` parses (a variant), but no likely region is known for it.
+            likelyRegion ??= locale.maximize().region;
+            if (locale.region !== undefined) {
+                return currencyOfRegion(locale.region, supported);
+            }
+        }
 
-            return currency !== undefined && supported.has(currency)
-                ? currency
-                : DEFAULT_CURRENCY_CODE;
+        // No entry has a region: the likely region of the first valid entry that has one.
+        if (likelyRegion !== undefined) {
+            return currencyOfRegion(likelyRegion, supported);
         }
     } catch {
         // An exception from a browser API: the default below.
