@@ -3,6 +3,6 @@
     "private": true,
     "description": "The pinned wrangler of the Workers workflows (chipin-frontend#1215): installed with `npm ci --ignore-scripts` from the committed lockfile, outside the monorepo workspaces.",
     "dependencies": {
-        "wrangler": "4.165.0"
+        "wrangler": "4.173.1"
     }
 }
