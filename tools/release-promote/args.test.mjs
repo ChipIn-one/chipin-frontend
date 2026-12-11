@@ -30,6 +30,8 @@ describe('release:promote syntax (review r3 N2)', () => {
         [['v1.2.3', '--reanchor', 'app', '--targets', 'app'], /drop --targets/u],
         [['v1.2.3', '--kind', 'cutover'], /only for --verify --records/u],
         [['v1.2.3', '--rehearsal', '--kind', 'release'], /not to --rehearsal/u],
+        [['v1.2.3', '--rehearsal', '--targets', 'app'], /--rehearsal promotes all three Workers/u],
+        [['v1.2.3', '--kind', 'deploy'], /cutover only with --verify --records/u],
         [['v1.2.3', '--verify', '--verify'], /given twice/u],
         [['v1.2.3', '--force'], /Unknown argument/u],
     ])('refuses %j', (argv, message) => {

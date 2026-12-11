@@ -125,6 +125,33 @@ export const findAnchor = (worker, deployments, state) => {
 };
 
 /**
+ * The skipped list of a re-anchor of one Worker (§6.2 re-anchor step 4, review 1324 L3): every version of every
+ * deployment strictly between `previous` (the receipt or baseline anchor, never an earlier re-anchor) and `target`
+ * (the deployment the re-anchor names), oldest first. `--reanchor` writes it; workers-drift.yml (PR 4c) recomputes the
+ * same range to check it and should call this function. A second `--reanchor` before a receipt still lists everything
+ * since the receipt.
+ */
+export const skippedBetween = (deployments, previous, target) =>
+    deployments
+        .filter(
+            deployment =>
+                deployment.createdOn > previous.createdOn &&
+                deployment.createdOn < target.createdOn,
+        )
+        .flatMap(deployment =>
+            deployment.versions.map(version => ({
+                deployment_id: deployment.id,
+                version_id: version.id,
+                author: deployment.author,
+                created_on: new Date(deployment.createdOn).toISOString(),
+            })),
+        );
+
+/** The anchor of a Worker from the carry-forward receipt or the baseline alone, ignoring any re-anchor entry. */
+export const baseAnchor = (worker, deployments, state) =>
+    findAnchor(worker, deployments, { ...state, reanchor: {} });
+
+/**
  * The history rule and the known-versions rule for one Worker: the listing must include the anchor, and every
  * version of every deployment from the anchor on (the anchor included, at any percentage) must be known. With Q14
  * holding, a deployment authored by a CI token is a problem too. Returns `{ problems, history }`.

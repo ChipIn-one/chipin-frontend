@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkHistory, findAnchor, parseBaseline, parseReanchor } from './drift.mjs';
+import {
+    baseAnchor,
+    checkHistory,
+    findAnchor,
+    parseBaseline,
+    parseReanchor,
+    skippedBetween,
+} from './drift.mjs';
 import { parseReceiptPayload } from './receipts.mjs';
 
 const id = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -148,5 +155,45 @@ describe('strict variable and payload parsing', () => {
         expect(() => parseReceiptPayload({ ...payload, extra: 1 })).toThrow(/has keys/u);
         expect(() => parseReceiptPayload({ ...payload, tag: 'v1.1.0' })).toThrow(/not the app's/u);
         expect(() => parseReceiptPayload({ ...payload, kind: 'hotfix' })).toThrow(/kind/u);
+        // run ids are strings in the registry contract (review L4).
+        expect(() => parseReceiptPayload({ ...payload, run_id: 600 })).toThrow(/run_id/u);
+        expect(() =>
+            parseReceiptPayload({
+                ...payload,
+                workers: {
+                    ...workers,
+                    'chipin-site': { ...workers['chipin-site'], release_run_id: 200 },
+                },
+            }),
+        ).toThrow(/release_run_id/u);
+    });
+});
+
+describe('re-anchor skipped list (review L3)', () => {
+    const listing = [
+        deployment(1, 101, 1000),
+        deployment(2, 102, 2000, 'ci@dev'),
+        deployment(3, 101, 3000),
+        deployment(4, 104, 4000, 'ci@dev'),
+        deployment(5, 101, 5000),
+    ];
+
+    it('lists everything since the receipt or baseline anchor, even after an earlier re-anchor', () => {
+        const state = stateWith({
+            baseline: { 'chipin-app': { deployment_id: id(1) } },
+            reanchor: { 'chipin-app': { deployment_id: id(3) } },
+        });
+        expect(findAnchor('chipin-app', listing, state).anchor.id).toBe(id(3));
+        const { anchor } = baseAnchor('chipin-app', listing, state);
+        expect(anchor.id).toBe(id(1));
+        expect(
+            skippedBetween(listing, anchor, listing[4]).map(entry => entry.deployment_id),
+        ).toEqual([id(2), id(3), id(4)]);
+        expect(skippedBetween(listing, anchor, listing[4])[0]).toEqual({
+            deployment_id: id(2),
+            version_id: id(102),
+            author: 'ci@dev',
+            created_on: new Date(2000).toISOString(),
+        });
     });
 });

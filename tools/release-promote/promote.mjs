@@ -8,7 +8,7 @@
 // Rollback is the same command with an older tag.
 
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -23,6 +23,7 @@ import {
     versionAuthorOk,
 } from './cloudflare.mjs';
 import {
+    APP_RECEIPT_ENVIRONMENT,
     FOLLOWUP_WORKFLOW,
     HOSTS,
     KEYCHAIN_SERVICE,
@@ -32,8 +33,9 @@ import {
     RECEIPT_WORKFLOW,
     RELEASE_OWNER,
     TAG_PATTERN,
+    WORKER_CONFIG,
 } from './config.mjs';
-import { parseReanchor, preflight } from './drift.mjs';
+import { baseAnchor, parseReanchor, preflight, skippedBetween } from './drift.mjs';
 import { createGitHub, onMaster, qualifyingRuns, readRunRecord, tagCommit } from './github.mjs';
 import { smokeWorker, smokeWorkersDev } from './smoke.mjs';
 
@@ -43,6 +45,12 @@ const RECEIPT_POLL_MS = 15_000;
 const RECEIPT_POLLS = 120;
 
 class Stop extends Error {}
+
+const errorText = error => (error instanceof Error ? error.message : String(error));
+
+/** The manual command for a revert or rollback the tool could not do (review M3). */
+const manualDeploy = (worker, versionId) =>
+    `(cd tools/release-promote && CLOUDFLARE_API_TOKEN="$(security find-generic-password -s ${KEYCHAIN_SERVICE} -w)" node_modules/.bin/wrangler versions deploy ${versionId}@100 --config ../../${WORKER_CONFIG[worker]} --env production --yes), or the Cloudflare dashboard: Workers > ${worker} > Deployments`;
 
 const semver = tag => TAG_PATTERN.exec(tag).slice(1).map(Number);
 const olderThan = (a, b) => {
@@ -142,6 +150,10 @@ export const findCandidate = async (ctx, { tag, run: runId, targets }) => {
                     `${worker} holds ${same.length} versions tagged ${sha12}; name the release.yml run with --run <id>`,
                 );
             }
+            // `wrangler versions list` returns only the most recent versions (review L6).
+            ctx.deps.log(
+                `${worker}: no other recent version tagged ${sha12} (wrangler lists only the most recent versions, so an older duplicate upload is not seen; --run <id> pins the run)`,
+            );
         }
     }
     return entry;
@@ -158,7 +170,6 @@ const smoke = async (ctx, { worker, host, override, manifest }) => {
                 host,
                 override,
                 manifest: manifest ?? null,
-                assetlinks: worker === 'chipin-www' ? null : ctx.deps.assetlinks(worker),
             })),
             ...(await smokeWorkersDev(ctx.deps.fetch, [worker])),
         ];
@@ -166,6 +177,30 @@ const smoke = async (ctx, { worker, host, override, manifest }) => {
         if (attempt < SMOKE_ATTEMPTS) await ctx.deps.sleep(SMOKE_RETRY_MS);
     }
     return failures;
+};
+
+/** The smoke, where an exception inside it counts as a failed smoke, so it never skips a revert (review M3). */
+const safeSmoke = async (ctx, options) => {
+    try {
+        return await smoke(ctx, options);
+    } catch (error) {
+        return [`the smoke itself failed: ${errorText(error)}`];
+    }
+};
+
+/**
+ * Deploys `<to>@100` after a failed smoke. When that deploy fails, it stops with a message that names the Worker,
+ * what is live and the manual command (review M3); `stranded` says what stays live.
+ */
+const revert = async (ctx, { worker, to, message, progress, reason, failures, stranded }) => {
+    try {
+        await ctx.cloudflare.deploy(worker, [[to, 100]], message);
+    } catch (error) {
+        progress[worker] = `${reason}; REVERT FAILED: ${stranded}`;
+        throw new Stop(
+            `${worker}: ${reason}, and the revert to ${to} FAILED (${errorText(error)}): ${stranded}. Revert it by hand now: ${manualDeploy(worker, to)}\n  ${failures.join('\n  ')}`,
+        );
+    }
 };
 
 // --- one Worker: steps 3-6, with the resume and Q14 rules (§6.2 "Order, failure and resume") ---
@@ -187,37 +222,50 @@ const promoteWorker = async (ctx, { worker, newId, host, manifest, tag, state, p
     const message = `release:promote ${tag}`;
     const status = await ctx.cloudflare.status(worker);
     const single = singleVersion(status);
-    if (single === newId) {
-        if (!needsOwnerRedeploy(status, ctx.q14)) {
+    // The two-step owner re-deploy interrupted between its steps leaves `<new>@100 <previous>@0`: traffic is already
+    // at 100% on the new version, so the re-run finishes the second step (review L2).
+    const halfway =
+        single === null &&
+        status.versions.length === 2 &&
+        status.versions.some(version => version.id === newId && version.percentage === 100);
+    if (single === newId || halfway) {
+        if (single === newId && !needsOwnerRedeploy(status, ctx.q14)) {
             log(`${worker}: already at 100% on ${newId}; steps 3-6 skipped`);
             progress[worker] = 'already active';
             return null;
         }
-        // Q14 holds and the active deployment is not the owner's (break-glass, dashboard, CI token): re-deploy the
-        // same version with the owner's token, smoke it, and do not revert on failure (review r4 S-2, r5 N-3).
-        log(
-            `${worker}: active deployment by ${status.author || 'unknown'}, not the owner's token; re-deploying ${newId}`,
-        );
-        if (ctx.q14.sameVersionDeployIsNew) {
-            await ctx.cloudflare.deploy(worker, [[newId, 100]], message);
-        } else {
-            const previous = await knownPrevious(ctx, state, worker, newId);
-            if (!previous) {
-                throw new Stop(
-                    `${worker}: no known previous version for the two-step re-deploy; dispatch release.yml mode=deploy_existing_tag of any released tag, then run this again`,
-                );
-            }
-            await ctx.cloudflare.deploy(
-                worker,
-                [
-                    [newId, 100],
-                    [previous, 0],
-                ],
-                message,
+        if (halfway) {
+            log(
+                `${worker}: resuming the owner re-deploy: ${newId} at 100% next to a version at 0%; deploying ${newId}@100`,
             );
             await ctx.cloudflare.deploy(worker, [[newId, 100]], message);
+        } else {
+            // Q14 holds and the active deployment is not the owner's (break-glass, dashboard, CI token): re-deploy the
+            // same version with the owner's token, smoke it, and do not revert on failure (review r4 S-2, r5 N-3).
+            log(
+                `${worker}: active deployment by ${status.author || 'unknown'}, not the owner's token; re-deploying ${newId}`,
+            );
+            if (ctx.q14.sameVersionDeployIsNew) {
+                await ctx.cloudflare.deploy(worker, [[newId, 100]], message);
+            } else {
+                const previous = await knownPrevious(ctx, state, worker, newId);
+                if (!previous) {
+                    throw new Stop(
+                        `${worker}: no known previous version for the two-step re-deploy; dispatch release.yml mode=deploy_existing_tag of any released tag, then run this again`,
+                    );
+                }
+                await ctx.cloudflare.deploy(
+                    worker,
+                    [
+                        [newId, 100],
+                        [previous, 0],
+                    ],
+                    message,
+                );
+                await ctx.cloudflare.deploy(worker, [[newId, 100]], message);
+            }
         }
-        const failures = await smoke(ctx, { worker, host, override: null, manifest });
+        const failures = await safeSmoke(ctx, { worker, host, override: null, manifest });
         if (failures.length > 0)
             throw new Stop(
                 `${worker}: post-promote smoke failed after the owner re-deploy (no revert):\n  ${failures.join('\n  ')}`,
@@ -251,9 +299,17 @@ const promoteWorker = async (ctx, { worker, newId, host, manifest, tag, state, p
         log(`${worker}: resuming with ${newId} already at 0% next to ${current}`);
     }
     progress[worker] = `at 0% (previous ${current})`;
-    const before = await smoke(ctx, { worker, host, override: newId, manifest });
+    const before = await safeSmoke(ctx, { worker, host, override: newId, manifest });
     if (before.length > 0) {
-        await ctx.cloudflare.deploy(worker, [[current, 100]], message);
+        await revert(ctx, {
+            worker,
+            to: current,
+            message,
+            progress,
+            reason: 'override smoke failed',
+            failures: before,
+            stranded: `${newId} stays at 0% next to ${current}@100 (no traffic on it)`,
+        });
         progress[worker] = `smoke failed, back on ${current}`;
         throw new Stop(
             `${worker}: override smoke failed; the version is back to 0%:\n  ${before.join('\n  ')}`,
@@ -261,9 +317,18 @@ const promoteWorker = async (ctx, { worker, newId, host, manifest, tag, state, p
     }
     await ctx.cloudflare.deploy(worker, [[newId, 100]], message);
     progress[worker] = `promoted (previous ${current})`;
-    const after = await smoke(ctx, { worker, host, override: null, manifest });
+    // From here on every failure reverts: safeSmoke turns an exception into a failed smoke (review M3).
+    const after = await safeSmoke(ctx, { worker, host, override: null, manifest });
     if (after.length > 0) {
-        await ctx.cloudflare.deploy(worker, [[current, 100]], message);
+        await revert(ctx, {
+            worker,
+            to: current,
+            message,
+            progress,
+            reason: 'post-promote smoke failed',
+            failures: after,
+            stranded: `${newId}@100 LIVE, not reverted`,
+        });
         progress[worker] = `post-promote smoke failed, reverted to ${current}`;
         throw new Stop(
             `${worker}: post-promote smoke failed; reverted to ${current}:\n  ${after.join('\n  ')}`,
@@ -275,9 +340,20 @@ const promoteWorker = async (ctx, { worker, newId, host, manifest, tag, state, p
 
 // --- records (promote step 7, --verify --records) ---
 
+const receiptRuns = async ctx => {
+    const data = await ctx.github.api(
+        `/repos/${ctx.github.repository}/actions/workflows/${RECEIPT_WORKFLOW}/runs?event=workflow_dispatch&branch=master&per_page=20`,
+    );
+    return Array.isArray(data?.workflow_runs) ? data.workflow_runs : [];
+};
+
 const dispatchRecords = async (ctx, { tag, runId, targets, kind }) => {
-    const repo = ctx.github.repository;
-    const started = ctx.deps.now();
+    // The dispatch returns no run id, so the run is the one that did not exist before it (review L1): every run listed
+    // before the dispatch, and every older id, is dropped; more than one new owner run means a concurrent dispatch.
+    // release-after-promote.yml (PR 4c) echoes no nonce in its run-name, so a nonce is not used.
+    const existing = await receiptRuns(ctx);
+    const seen = new Set(existing.map(candidate => candidate.id));
+    const newest = Math.max(0, ...seen);
     await ctx.github.dispatch(RECEIPT_WORKFLOW, {
         tag,
         release_run_id: String(runId),
@@ -290,22 +366,23 @@ const dispatchRecords = async (ctx, { tag, runId, targets, kind }) => {
     let run = null;
     for (let poll = 0; poll < RECEIPT_POLLS; poll += 1) {
         await ctx.deps.sleep(RECEIPT_POLL_MS);
-        const data = await ctx.github.api(
-            `/repos/${repo}/actions/workflows/${RECEIPT_WORKFLOW}/runs?event=workflow_dispatch&branch=master&per_page=20`,
+        const fresh = (await receiptRuns(ctx)).filter(
+            candidate =>
+                !seen.has(candidate.id) &&
+                candidate.id > newest &&
+                candidate.actor?.login === ctx.owner,
         );
-        const runs = (Array.isArray(data?.workflow_runs) ? data.workflow_runs : [])
-            .filter(
-                candidate =>
-                    Date.parse(candidate.created_at) >= started - 60_000 &&
-                    candidate.actor?.login === ctx.owner,
-            )
-            .sort((a, b) => b.id - a.id);
-        run = runs[0] ?? null;
+        if (fresh.length > 1) {
+            throw new Stop(
+                `${fresh.length} new ${RECEIPT_WORKFLOW} runs appeared (${fresh.map(candidate => candidate.id).join(', ')}): another dispatch ran at the same time. Check them, then run this command again`,
+            );
+        }
+        run = fresh[0] ?? null;
         if (run?.status === 'completed') break;
     }
     if (run?.status !== 'completed')
         throw new Stop(
-            `${RECEIPT_WORKFLOW} did not complete in time; check it, then run this command again`,
+            `${RECEIPT_WORKFLOW} did not complete in time${run ? ` (run ${run.id} is ${run.status})` : ' (no new run seen)'}; check it, then run this command again`,
         );
     ctx.deps.log(`${RECEIPT_WORKFLOW} run ${run.id}: ${run.conclusion} ${run.html_url ?? ''}`);
     if (run.conclusion !== 'success') {
@@ -316,6 +393,23 @@ const dispatchRecords = async (ctx, { tag, runId, targets, kind }) => {
     await ctx.github.dispatch(FOLLOWUP_WORKFLOW, { receipt_run_id: String(run.id) });
     ctx.deps.log(`Dispatched ${FOLLOWUP_WORKFLOW} for receipt run ${run.id}`);
     return run;
+};
+
+/** The next step after a stopped promote (review L9): the tool wrote no records for this run. */
+const nextStep = (args, state) => {
+    const lines = [
+        'Next: no records were written for this run. Fix the cause and run the same command again; it resumes where it stopped.',
+    ];
+    const receipt = state.receipts.carryForward?.payload;
+    if (args.mode === 'promote' && receipt) {
+        const shortTargets = receipt.targets === 'site' ? 'site' : 'app';
+        const entry = receipt.workers[shortTargets === 'site' ? 'chipin-site' : 'chipin-app'];
+        const targetsFlag = receipt.targets === 'app+site' ? '' : ` --targets ${receipt.targets}`;
+        lines.push(
+            `If production stays on the receipted release instead, record that state with a records-only run, or workers-drift.yml reports an unfinished promote after 6 hours: npm run release:promote -- ${entry.tag} --run ${entry.release_run_id} --verify --records${targetsFlag} --kind ${receipt.kind}`,
+        );
+    }
+    return lines.join('\n');
 };
 
 // --- preflight with its report and --accept-drift (promote step 1) ---
@@ -416,26 +510,22 @@ const reanchorMode = async (ctx, args, pre) => {
         throw new Stop(
             `${worker} is active on ${active}, which is neither the carry-forward receipt's nor ${args.tag}'s recorded version`,
         );
-    const { anchor, history } = pre.histories[worker];
+    // The skipped list runs from the receipt or baseline anchor, never from an earlier re-anchor entry: the range
+    // workers-drift.yml (PR 4c) recomputes to check it (review L3).
+    const deployments = pre.deployments[worker];
+    const { anchor, source } = baseAnchor(worker, deployments, state);
+    const target = deployments.find(deployment => deployment.id === status.id) ?? status;
     const incomplete = anchor === null;
-    const listing = incomplete
-        ? pre.deployments[worker]
-        : history.filter(deployment => deployment.id !== anchor.id);
-    const skipped = listing
-        .filter(deployment => deployment.id !== status.id)
-        .flatMap(deployment =>
-            deployment.versions.map(version => ({
-                deployment_id: deployment.id,
-                version_id: version.id,
-                author: deployment.author,
-                created_on: new Date(deployment.createdOn).toISOString(),
-            })),
-        );
+    const skipped = skippedBetween(
+        deployments.filter(deployment => deployment.id !== status.id),
+        incomplete ? { createdOn: Number.NEGATIVE_INFINITY } : anchor,
+        incomplete ? { createdOn: Number.POSITIVE_INFINITY } : target,
+    );
     const log = ctx.deps.log;
     log(
         incomplete
-            ? `${worker}: the listing does not reach the anchor; it shows:`
-            : `${worker}: deployments since the anchor ${anchor.id} that will be skipped:`,
+            ? `${worker}: the listing does not reach the receipt or baseline anchor; it shows:`
+            : `${worker}: deployments since the anchor ${anchor.id} (${source}) that will be skipped:`,
     );
     for (const entry of skipped) {
         const mark = state.known[worker].has(entry.version_id) ? '' : '  UNKNOWN';
@@ -491,6 +581,17 @@ export const run = async (argv, deps) => {
         },
     };
     const pre = await runPreflight(ctx, args);
+    if (args.mode === 'rehearsal' || args.mode === 'cutover') {
+        // Both run the full promote on the prod Workers; once a receipt Deployment exists they are production, so
+        // these cut-over-only modes are refused (review M1).
+        const { carryForward, valid, skipped } = pre.state.receipts;
+        const count = valid.length + skipped.length;
+        if (carryForward !== null || count > 0) {
+            throw new Stop(
+                `--${args.mode} is only for the cut-over, and the Workers are production: the environment ${APP_RECEIPT_ENVIRONMENT} holds ${count} Deployment(s). Use a normal promote`,
+            );
+        }
+    }
     if (args.mode === 'reanchor') {
         await reanchorMode(ctx, args, pre);
         return { mode: 'reanchor' };
@@ -554,6 +655,7 @@ export const run = async (argv, deps) => {
             );
         }
         const done = Object.keys(previous).filter(worker => previous[worker]);
+        const rollbackFailures = [];
         if (
             args.targets.includes('chipin-app') &&
             args.targets.includes('chipin-site') &&
@@ -564,22 +666,39 @@ export const run = async (argv, deps) => {
             );
             if (answer.trim().toLowerCase() === 'y') {
                 for (const worker of [...done].reverse()) {
-                    await ctx.cloudflare.deploy(
-                        worker,
-                        [[previous[worker], 100]],
-                        `release:promote ${args.tag} rollback`,
-                    );
-                    deps.log(`${worker}: rolled back to ${previous[worker]}`);
+                    // A failed rollback never replaces the original error, nor stops the other rollbacks (review M3).
+                    try {
+                        await ctx.cloudflare.deploy(
+                            worker,
+                            [[previous[worker], 100]],
+                            `release:promote ${args.tag} rollback`,
+                        );
+                        deps.log(`${worker}: rolled back to ${previous[worker]}`);
+                    } catch (rollbackError) {
+                        rollbackFailures.push(
+                            `${worker}: the rollback to ${previous[worker]} FAILED (${errorText(rollbackError)}): ${entry.record.workers[worker]}@100 LIVE, not rolled back. Roll it back by hand: ${manualDeploy(worker, previous[worker])}`,
+                        );
+                    }
                 }
+            } else {
+                deps.log(`Not rolled back: ${done.join(', ')} stay(s) on ${args.tag}`);
             }
         }
-        throw error;
+        throw new Stop(
+            [errorText(error), ...rollbackFailures, nextStep(args, pre.state)].join('\n'),
+        );
     }
     if (args.mode === 'rehearsal') {
         const baseline = {};
         for (const worker of PRODUCTION_WORKERS) {
             const status = await ctx.cloudflare.status(worker);
-            baseline[worker] = { version_id: singleVersion(status), deployment_id: status.id };
+            const versionId = singleVersion(status);
+            // parseBaseline refuses a null version id, so a split is never printed as a baseline (review L7).
+            if (versionId === null)
+                throw new Stop(
+                    `${worker} is not at a single version at 100%; no baseline printed, fix it first`,
+                );
+            baseline[worker] = { version_id: versionId, deployment_id: status.id };
         }
         deps.log(`New WORKERS_DRIFT_BASELINE (the owner sets it):\n${JSON.stringify(baseline)}`);
         return { mode: 'rehearsal', baseline };
@@ -604,29 +723,93 @@ export const run = async (argv, deps) => {
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
 const TOOL_DIR = import.meta.dirname;
 
-/** process.env without any Cloudflare value: git and gh never see the token. */
-const cleanEnv = () =>
+/** The only API wrangler may call with the owner's token, set explicitly in its environment (review M2). */
+export const CLOUDFLARE_API_BASE_URL = 'https://api.cloudflare.com/client/v4';
+
+const withoutPrefixes = (env, prefixes) =>
     Object.fromEntries(
-        Object.entries(process.env).filter(([key]) => !key.startsWith('CLOUDFLARE_')),
+        Object.entries(env).filter(([key]) => !prefixes.some(prefix => key.startsWith(prefix))),
     );
 
-const exec = (file, args, options = {}) =>
-    new Promise((resolvePromise, reject) => {
-        execFile(
-            file,
-            args,
-            { cwd: REPO_ROOT, maxBuffer: 256 * 1024 * 1024, env: cleanEnv(), ...options },
-            (error, stdout, stderr) => {
-                if (error)
-                    reject(
-                        new Error(
-                            `${file} ${args.slice(0, 3).join(' ')} failed: ${String(stderr).trim() || error.message}`,
-                        ),
-                    );
-                else resolvePromise(stdout);
-            },
-        );
-    });
+/** `env` without any Cloudflare value (`CLOUDFLARE_*` and the deprecated `CF_*`): git and gh never see the token. */
+export const cleanEnv = env => withoutPrefixes(env, ['CLOUDFLARE_', 'CF_']);
+
+/**
+ * The environment of a `wrangler` child, the only one that holds the token: the shell's Cloudflare and Wrangler
+ * values are dropped, the API base URL is pinned, and the cache lives in the run's temp dir (review M2).
+ */
+export const wranglerEnv = (env, { token, accountId, cacheDir }) => {
+    if (!token || !accountId) throw new Error('wrangler needs the token and the account id');
+    return {
+        ...withoutPrefixes(env, ['CLOUDFLARE_', 'CF_', 'WRANGLER_']),
+        CLOUDFLARE_API_TOKEN: token,
+        CLOUDFLARE_ACCOUNT_ID: accountId,
+        CLOUDFLARE_API_BASE_URL,
+        WRANGLER_CACHE_DIR: cacheDir,
+        WRANGLER_SEND_METRICS: 'false',
+    };
+};
+
+/**
+ * The argv of a `wrangler` child, which runs with its cwd in the run's temp dir: the `--config` path made absolute,
+ * and an empty `--env-file` last, so wrangler loads no `.env*` file (it would otherwise read `.env`, `.env.local`,
+ * `.env.production`, `.env.production.local` from its cwd; gitignored, so the clean-checkout check misses them).
+ */
+export const wranglerArgv = (args, { repoRoot, envFile }) => {
+    const index = args.indexOf('--config');
+    if (index < 0 || index + 1 >= args.length) throw new Error('A wrangler call without --config');
+    const argv = [...args];
+    argv[index + 1] = resolve(repoRoot, args[index + 1]);
+    return [...argv, '--env-file', envFile];
+};
+
+/**
+ * The token and account checks (§6.2 "Token"): an exported token is refused, the pinned wrangler must be installed,
+ * the account id comes from the shell or the repository variable, the token from the macOS Keychain or a hidden
+ * prompt. `exec` runs git/gh/security with the clean environment. Returns `{ token, accountId }`.
+ */
+export const createTokenReader =
+    ({ env, platform, exec, readFile, prompt: ask, toolDir }) =>
+    async () => {
+        for (const name of ['CLOUDFLARE_API_TOKEN', 'CF_API_TOKEN']) {
+            if (env[name]) {
+                throw new Stop(
+                    `${name} is set in the shell; unset it, the tool reads the token itself (keychain or prompt)`,
+                );
+            }
+        }
+        const pinned = JSON.parse(readFile(join(toolDir, 'package.json'), 'utf8')).dependencies
+            .wrangler;
+        let installed = null;
+        try {
+            installed = JSON.parse(
+                readFile(join(toolDir, 'node_modules/wrangler/package.json'), 'utf8'),
+            ).version;
+        } catch {
+            installed = null;
+        }
+        if (installed !== pinned)
+            throw new Stop(
+                `wrangler ${pinned} is not installed${installed ? ` (found ${installed})` : ''}; run: (cd tools/release-promote && npm ci --ignore-scripts)`,
+            );
+        const accountId =
+            env.CLOUDFLARE_ACCOUNT_ID ??
+            (await exec('gh', ['variable', 'get', 'CLOUDFLARE_ACCOUNT_ID'])).trim();
+        if (!/^[0-9a-f]{32}$/u.test(accountId))
+            throw new Stop('CLOUDFLARE_ACCOUNT_ID is not an account id');
+        let token = null;
+        if (platform === 'darwin') {
+            token = await exec('security', ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-w'])
+                .then(text => text.trim())
+                .catch(() => null);
+        }
+        token ??= (
+            await ask('Cloudflare token (chipin-workers-owner-promote): ', { hidden: true })
+        ).trim();
+        if (!/^[A-Za-z0-9_-]{20,}$/u.test(token))
+            throw new Stop('That is not a Cloudflare API token');
+        return { token, accountId };
+    };
 
 const prompt = (question, { hidden = false } = {}) =>
     new Promise(resolvePromise => {
@@ -644,11 +827,49 @@ const prompt = (question, { hidden = false } = {}) =>
         });
     });
 
-const realDeps = () => {
-    let token = null;
-    let accountId = null;
+/** The real side effects; every input is injectable so the token path is tested (review M4). */
+export const realDeps = ({
+    env = process.env,
+    platform = process.platform,
+    execFileImpl = execFile,
+    readFile = readFileSync,
+    ask = prompt,
+    repoRoot = REPO_ROOT,
+    toolDir = TOOL_DIR,
+} = {}) => {
+    const exec = (file, args, options = {}) =>
+        new Promise((resolvePromise, reject) => {
+            execFileImpl(
+                file,
+                args,
+                { cwd: repoRoot, maxBuffer: 256 * 1024 * 1024, env: cleanEnv(env), ...options },
+                (error, stdout, stderr) => {
+                    if (error)
+                        reject(
+                            new Error(
+                                `${file} ${args.slice(0, 3).join(' ')} failed: ${String(stderr).trim() || error.message}`,
+                            ),
+                        );
+                    else resolvePromise(stdout);
+                },
+            );
+        });
     const tmpRoot = mkdtempSync(join(tmpdir(), 'chipin-release-promote-'));
-    const deps = {
+    // wrangler's cwd and cache: a per-run temp dir, never the repository (review M2).
+    const wranglerDir = join(tmpRoot, 'wrangler');
+    mkdirSync(wranglerDir);
+    const envFile = join(wranglerDir, 'empty.env');
+    writeFileSync(envFile, '');
+    const readCredentials = createTokenReader({
+        env,
+        platform,
+        exec,
+        readFile,
+        prompt: ask,
+        toolDir,
+    });
+    let credentials = null;
+    return {
         tmpRoot,
         git: args => exec('git', args),
         gh: args => exec('gh', args),
@@ -656,67 +877,22 @@ const realDeps = () => {
         now: () => Date.now(),
         sleep: ms => new Promise(resolvePromise => setTimeout(resolvePromise, ms)),
         log: line => process.stdout.write(`${line}\n`),
-        prompt: question => prompt(question),
-        assetlinks: worker =>
-            readFileSync(
-                join(
-                    REPO_ROOT,
-                    worker === 'chipin-app' ? 'apps/app' : 'apps/site',
-                    'public/.well-known/assetlinks.json',
-                ),
-            ),
+        prompt: question => ask(question),
         readToken: async () => {
-            if (process.env.CLOUDFLARE_API_TOKEN) {
-                throw new Stop(
-                    'CLOUDFLARE_API_TOKEN is set in the shell; unset it, the tool reads the token itself (keychain or prompt)',
-                );
-            }
-            const pinned = JSON.parse(readFileSync(join(TOOL_DIR, 'package.json'), 'utf8'))
-                .dependencies.wrangler;
-            let installed = null;
-            try {
-                installed = JSON.parse(
-                    readFileSync(join(TOOL_DIR, 'node_modules/wrangler/package.json'), 'utf8'),
-                ).version;
-            } catch {
-                installed = null;
-            }
-            if (installed !== pinned)
-                throw new Stop(
-                    `wrangler ${pinned} is not installed; run: (cd tools/release-promote && npm ci --ignore-scripts)`,
-                );
-            accountId =
-                process.env.CLOUDFLARE_ACCOUNT_ID ??
-                (await exec('gh', ['variable', 'get', 'CLOUDFLARE_ACCOUNT_ID'])).trim();
-            if (!/^[0-9a-f]{32}$/u.test(accountId))
-                throw new Stop('CLOUDFLARE_ACCOUNT_ID is not an account id');
-            if (process.platform === 'darwin') {
-                token = await exec('security', [
-                    'find-generic-password',
-                    '-s',
-                    KEYCHAIN_SERVICE,
-                    '-w',
-                ])
-                    .then(text => text.trim())
-                    .catch(() => null);
-            }
-            token ??= (
-                await prompt('Cloudflare token (chipin-workers-owner-promote): ', { hidden: true })
-            ).trim();
-            if (!/^[A-Za-z0-9_-]{20,}$/u.test(token))
-                throw new Stop('That is not a Cloudflare API token');
+            credentials = await readCredentials();
         },
-        wrangler: (worker, args) =>
-            exec(join(TOOL_DIR, 'node_modules/.bin/wrangler'), args, {
-                env: {
-                    ...cleanEnv(),
-                    CLOUDFLARE_API_TOKEN: token,
-                    CLOUDFLARE_ACCOUNT_ID: accountId,
-                    WRANGLER_SEND_METRICS: 'false',
+        wrangler: async (worker, args) => {
+            if (credentials === null) throw new Error('wrangler called before the token was read');
+            return exec(
+                join(toolDir, 'node_modules/.bin/wrangler'),
+                wranglerArgv(args, { repoRoot, envFile }),
+                {
+                    cwd: wranglerDir,
+                    env: wranglerEnv(env, { ...credentials, cacheDir: join(wranglerDir, 'cache') }),
                 },
-            }),
+            );
+        },
     };
-    return deps;
 };
 
 export const main = async (argv = process.argv.slice(2)) => {

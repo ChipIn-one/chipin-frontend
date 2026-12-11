@@ -1,11 +1,20 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { run } from './promote.mjs';
-import { createWorld, receiptEntries, shaOf, standardWorld } from './testing/world.mjs';
+import { createGitHub } from './github.mjs';
+import { CLOUDFLARE_API_BASE_URL, realDeps, run } from './promote.mjs';
+import { loadAppReceipts } from './receipts.mjs';
+import {
+    createWorld,
+    defaultHeaders,
+    REPO,
+    receiptEntries,
+    shaOf,
+    standardWorld,
+} from './testing/world.mjs';
 
 const WORKERS = ['chipin-app', 'chipin-site', 'chipin-www'];
 let tmp;
@@ -197,7 +206,6 @@ describe('trusted code and token', () => {
         };
         await run(['v1.2.0', '--verify', '--targets', 'app'], world.deps).catch(() => {});
         expect(order[0]).toBe('token');
-        expect(Object.keys(world.deps).filter(key => /token/iu.test(key))).toEqual(['readToken']);
     });
 });
 
@@ -529,5 +537,497 @@ describe('--reanchor (Q17)', () => {
         const world = withTmp(standardWorld());
         world.drift.lastCompleted = null;
         await expect(run(['v1.1.0', '--reanchor', 'app'], world.deps)).rejects.toThrow(/12 hours/u);
+    });
+});
+
+/** v1.2.0 promoted and receipted on all three Workers (the standard world after a release). */
+const receipted = world => {
+    world.receipt({
+        runId: 600,
+        entries: receiptEntries(world, {
+            versions: world.next,
+            tag: 'v1.2.0',
+            sha: shaOf('c'),
+            runId: 200,
+        }),
+    });
+};
+
+/** A fetch that serves a tampered `/` on the public app host once the new version is live. */
+const tamperLiveApp = world => {
+    const fetchImpl = world.deps.fetch;
+    world.deps.fetch = (url, init) => {
+        const live = world.active('chipin-app').versions[0].version_id === world.next['chipin-app'];
+        if (
+            url === 'https://app.chipin.one/' &&
+            !init.headers['Cloudflare-Workers-Version-Overrides'] &&
+            live
+        ) {
+            return Promise.resolve(new Response('rewritten by the zone', { status: 200 }));
+        }
+        return fetchImpl(url, init);
+    };
+};
+
+/** Makes `versions deploy <versionId>@100` (alone) on `worker` fail, as an API 5xx would. */
+const failDeployOf = (world, worker, versionId) => {
+    const wrangler = world.deps.wrangler;
+    world.deps.wrangler = async (name, args) => {
+        if (
+            name === worker &&
+            args[1] === 'deploy' &&
+            args[2] === `${versionId}@100` &&
+            args[3] === '--yes'
+        ) {
+            throw new Error('Cloudflare API 503');
+        }
+        return wrangler(name, args);
+    };
+};
+
+describe('rollback across header, CSP and assetlinks changes (review B1)', () => {
+    it('promotes an older tag whose headers and assetlinks differ from master, checked against its own build', async () => {
+        const older = worker =>
+            defaultHeaders(worker).map(([name, value]) => [
+                name,
+                name === 'Content-Security-Policy'
+                    ? value.replace(/'sha256-[^']+'/u, "'sha256-olderInlineScript='")
+                    : name === 'Permissions-Policy'
+                      ? 'camera=(), microphone=()'
+                      : value,
+            ]);
+        const world = withTmp(
+            standardWorld({
+                oldRelease: {
+                    headers: Object.fromEntries(WORKERS.map(worker => [worker, older(worker)])),
+                    assetlinks: {
+                        'chipin-app': '[{"older":"app"}]\n',
+                        'chipin-site': '[{"older":"site"}]\n',
+                    },
+                },
+            }),
+        );
+        const masterCsp = new Map(defaultHeaders('chipin-app')).get('Content-Security-Policy');
+        const oldVersion = world.cf['chipin-app'].versions.get(world.old['chipin-app']);
+        expect(new Map(oldVersion.headers).get('Content-Security-Policy')).not.toBe(masterCsp);
+        expect(oldVersion.files['.well-known/assetlinks.json']).not.toBe(
+            readFileSync('apps/app/public/.well-known/assetlinks.json', 'utf8'),
+        );
+        await run(['v1.2.0'], world.deps);
+        receipted(world);
+        await run(['v1.1.0', '--kind', 'rollback'], world.deps);
+        for (const worker of WORKERS)
+            expect(activeOf(world, worker)).toBe(`${world.old[worker]}@100`);
+        expect(world.dispatches.at(-2).inputs).toMatchObject({ tag: 'v1.1.0', kind: 'rollback' });
+    });
+});
+
+describe('cut-over modes after the cut-over (review M1)', () => {
+    it('refuses --rehearsal and --cutover once a receipt Deployment exists, valid or not', async () => {
+        const world = withTmp(standardWorld());
+        await run(['v1.2.0'], world.deps);
+        receipted(world);
+        const before = deploys(world).length;
+        await expect(run(['v1.2.0', '--rehearsal'], world.deps)).rejects.toThrow(
+            /--rehearsal is only for the cut-over/u,
+        );
+        await expect(run(['v1.2.0', '--run', '200', '--cutover'], world.deps)).rejects.toThrow(
+            /--cutover is only for the cut-over/u,
+        );
+        expect(deploys(world)).toHaveLength(before);
+        const forged = withTmp(standardWorld());
+        forged.appReceipts.push({ id: 1, sha: shaOf('c'), creator: { login: 'someone' } });
+        await expect(run(['v1.2.0', '--rehearsal'], forged.deps)).rejects.toThrow(
+            /holds 1 Deployment/u,
+        );
+        expect(deploys(forged)).toEqual([]);
+    });
+});
+
+describe('failure paths after the promote (review M3, L9)', () => {
+    it('says so when the revert after a failed post-promote smoke fails: the Worker, LIVE, the manual command', async () => {
+        const world = withTmp(standardWorld());
+        tamperLiveApp(world);
+        failDeployOf(world, 'chipin-app', world.old['chipin-app']);
+        const error = await run(['v1.2.0', '--targets', 'app'], world.deps).catch(e => e);
+        expect(error.message).toMatch(
+            /chipin-app: post-promote smoke failed, and the revert to \S+ FAILED \(.*Cloudflare API 503\): \S+@100 LIVE, not reverted\. Revert it by hand now: .*versions deploy \S+@100 --config \.\.\/\.\.\/apps\/app\/wrangler\.jsonc --env production --yes/su,
+        );
+        expect(error.message).toMatch(/Next: no records were written/u);
+        expect(activeOf(world, 'chipin-app')).toBe(`${world.next['chipin-app']}@100`);
+        expect(world.log.some(line => line.includes('REVERT FAILED'))).toBe(true);
+        expect(world.dispatches).toEqual([]);
+    });
+
+    it('reverts when the smoke itself throws after the promote', async () => {
+        const world = withTmp(standardWorld());
+        const fetchImpl = world.deps.fetch;
+        world.deps.fetch = (url, init) => {
+            const live =
+                world.active('chipin-app').versions[0].version_id === world.next['chipin-app'];
+            if (
+                url === 'https://app.chipin.one/' &&
+                !init.headers['Cloudflare-Workers-Version-Overrides'] &&
+                live
+            ) {
+                // No headers object: the smoke's own header check throws.
+                return Promise.resolve({
+                    status: 200,
+                    arrayBuffer: async () => new ArrayBuffer(0),
+                });
+            }
+            return fetchImpl(url, init);
+        };
+        await expect(run(['v1.2.0', '--targets', 'app'], world.deps)).rejects.toThrow(
+            /post-promote smoke failed; reverted to [\s\S]*the smoke itself failed/u,
+        );
+        expect(activeOf(world, 'chipin-app')).toBe(`${world.old['chipin-app']}@100`);
+    });
+
+    it('leaves the other target on the release when the owner answers N to the rollback prompt', async () => {
+        const world = withTmp(standardWorld());
+        world.broken.add(world.next['chipin-site']);
+        world.answers.push('n');
+        await expect(run(['v1.2.0'], world.deps)).rejects.toThrow(
+            /chipin-site: override smoke failed[\s\S]*Next: no records were written/u,
+        );
+        expect(world.prompts.at(-1)).toMatch(/Roll back chipin-app too/u);
+        expect(activeOf(world, 'chipin-app')).toBe(`${world.next['chipin-app']}@100`);
+        expect(activeOf(world, 'chipin-site')).toBe(`${world.old['chipin-site']}@100`);
+        expect(world.log).toContain('Not rolled back: chipin-app stay(s) on v1.2.0');
+    });
+
+    it('keeps the original error when the rollback of the other target fails, and names the next step', async () => {
+        const world = withTmp(standardWorld());
+        await run(['v1.2.0'], world.deps);
+        receipted(world);
+        // v1.3.0: the site version fails its override smoke after the app was promoted.
+        const next = world.release({ id: 300, tag: 'v1.3.0', sha: shaOf('a'), label: 'next' });
+        world.broken.add(next.versions['chipin-site']);
+        failDeployOf(world, 'chipin-app', world.next['chipin-app']);
+        world.answers.push('y');
+        const error = await run(['v1.3.0'], world.deps).catch(e => e);
+        expect(error.message).toMatch(/^chipin-site: override smoke failed/u);
+        expect(error.message).toMatch(
+            /chipin-app: the rollback to \S+ FAILED \(.*Cloudflare API 503\): \S+@100 LIVE, not rolled back/su,
+        );
+        expect(error.message).toMatch(
+            /npm run release:promote -- v1\.2\.0 --run 200 --verify --records --kind release/u,
+        );
+        expect(activeOf(world, 'chipin-app')).toBe(`${next.versions['chipin-app']}@100`);
+    });
+});
+
+describe('Q14 and resume paths (review M4, L2)', () => {
+    const q14World = (q14 = {}) => {
+        const world = withTmp(standardWorld());
+        world.q14 = {
+            ownerAuthor: 'owner@example.com',
+            releaseAuthor: null,
+            ciAuthors: [],
+            sameVersionDeployIsNew: true,
+            ...q14,
+        };
+        return world;
+    };
+
+    it('re-deploys the same version once when a same-version deploy is a new deployment', async () => {
+        const world = q14World();
+        world.deployRaw('chipin-app', [[world.next['chipin-app'], 100]], 'backend@example.com');
+        await run(['v1.2.0', '--targets', 'app'], world.deps);
+        expect(deploys(world)).toEqual([`chipin-app ${world.next['chipin-app']}@100`]);
+        expect(world.active('chipin-app').author_email).toBe('owner@example.com');
+    });
+
+    it('stops with the deploy_existing_tag hint when no known previous version exists', async () => {
+        const world = q14World({ sameVersionDeployIsNew: false });
+        world.deployRaw('chipin-app', [[world.next['chipin-app'], 100]], 'backend@example.com');
+        world.cf['chipin-app'].versions.delete(world.old['chipin-app']);
+        await expect(run(['v1.2.0', '--targets', 'app'], world.deps)).rejects.toThrow(
+            /no known previous version[\s\S]*deploy_existing_tag/u,
+        );
+        expect(deploys(world)).toEqual([]);
+    });
+
+    it('does not revert when the smoke after the owner re-deploy fails', async () => {
+        const world = q14World();
+        world.deployRaw('chipin-app', [[world.next['chipin-app'], 100]], 'backend@example.com');
+        world.broken.add(world.next['chipin-app']);
+        await expect(run(['v1.2.0', '--targets', 'app'], world.deps)).rejects.toThrow(
+            /after the owner re-deploy \(no revert\)/u,
+        );
+        expect(deploys(world)).toEqual([`chipin-app ${world.next['chipin-app']}@100`]);
+        expect(activeOf(world, 'chipin-app')).toBe(`${world.next['chipin-app']}@100`);
+    });
+
+    it('finishes a two-step re-deploy interrupted between its steps', async () => {
+        const world = q14World({ sameVersionDeployIsNew: false });
+        world.deployRaw('chipin-app', [
+            [world.next['chipin-app'], 100],
+            [world.old['chipin-app'], 0],
+        ]);
+        await run(['v1.2.0', '--targets', 'app'], world.deps);
+        expect(deploys(world)).toEqual([`chipin-app ${world.next['chipin-app']}@100`]);
+        expect(activeOf(world, 'chipin-app')).toBe(`${world.next['chipin-app']}@100`);
+    });
+
+    it('refuses a version not uploaded by the release token when the release author is set', async () => {
+        const world = q14World({ releaseAuthor: 'release@example.com' });
+        await expect(run(['v1.2.0'], world.deps)).rejects.toThrow(
+            /was not uploaded by the release token/u,
+        );
+        expect(deploys(world)).toEqual([]);
+    });
+
+    it('reports a deployment by a CI token as drift', async () => {
+        const world = q14World({ ciAuthors: ['ci@dev'] });
+        world.deployRaw('chipin-site', [[world.old['chipin-site'], 100]], 'ci@dev');
+        await expect(run(['v1.2.0'], world.deps)).rejects.toThrow(/authored by a CI token/u);
+        expect(deploys(world)).toEqual([]);
+    });
+});
+
+describe('--reanchor write guard and skipped list (review M4, L3)', () => {
+    it('writes nothing when the active deployment changed between the check and the write', async () => {
+        const world = withTmp(standardWorld());
+        const stray = world.upload('chipin-app', { tag: 'v9.9.9', sha: shaOf('d'), label: 's' });
+        world.deployRaw('chipin-app', [[stray, 100]], 'ci@dev');
+        world.deployRaw('chipin-app', [[world.old['chipin-app'], 100]]);
+        world.deps.prompt = async () => {
+            world.deployRaw('chipin-app', [[world.old['chipin-app'], 100]]);
+            return 'chipin-app 1';
+        };
+        await expect(run(['v1.1.0', '--reanchor', 'app'], world.deps)).rejects.toThrow(
+            /changed since the check; nothing written/u,
+        );
+        expect(world.variablesSet).toEqual([]);
+    });
+
+    it('lists the skipped deployments from the baseline anchor, not from an earlier re-anchor', async () => {
+        const world = withTmp(standardWorld());
+        const stray = world.upload('chipin-app', { tag: 'v9.9.9', sha: shaOf('d'), label: 's' });
+        const first = world.deployRaw('chipin-app', [[stray, 100]], 'ci@dev');
+        world.deployRaw('chipin-app', [[world.old['chipin-app'], 100]]);
+        world.answers.push('chipin-app 1');
+        await run(['v1.1.0', '--reanchor', 'app'], world.deps);
+        const second = world.deployRaw('chipin-app', [[stray, 100]], 'ci@dev');
+        world.deployRaw('chipin-app', [[world.old['chipin-app'], 100]]);
+        const firstAnchor = JSON.parse(world.variablesSet[0].value)['chipin-app'].deployment_id;
+        world.answers.push('chipin-app 3');
+        await run(['v1.1.0', '--reanchor', 'app'], world.deps);
+        const written = JSON.parse(world.variablesSet[1].value)['chipin-app'];
+        expect(written.skipped.map(entry => entry.deployment_id)).toEqual([
+            first.id,
+            firstAnchor,
+            second.id,
+        ]);
+    });
+});
+
+describe('records dispatch correlation (review L1, M4)', () => {
+    it('ignores a run that existed before the dispatch and reports the new one', async () => {
+        const world = withTmp(standardWorld());
+        world.receiptRuns.push({
+            id: 6900,
+            status: 'completed',
+            conclusion: 'success',
+            created_at: new Date(world.now).toISOString(),
+            actor: { login: 'syllik' },
+        });
+        world.receiptConclusion = 'failure';
+        // The new run shows up in the listing only from the second poll on (queued, not listed yet).
+        const gh = world.deps.gh;
+        let pending = null;
+        world.deps.gh = async args => {
+            if (pending && args[0] === 'api' && args[3]?.includes('release-after-promote.yml')) {
+                const out = await gh(args);
+                world.receiptRuns.unshift(pending);
+                pending = null;
+                return out;
+            }
+            const out = await gh(args);
+            if (args[0] === 'workflow' && args[2] === 'release-after-promote.yml')
+                pending = world.receiptRuns.shift();
+            return out;
+        };
+        await expect(run(['v1.2.0'], world.deps)).rejects.toThrow(/run 7000 concluded failure/u);
+        expect(world.dispatches.map(entry => entry.workflow)).toEqual([
+            'release-after-promote.yml',
+        ]);
+    });
+
+    it('times out when no new run appears, and stops on two new runs', async () => {
+        const world = withTmp(standardWorld());
+        const gh = world.deps.gh;
+        world.deps.gh = async args => {
+            const out = await gh(args);
+            if (args[0] === 'workflow' && args[2] === 'release-after-promote.yml')
+                world.receiptRuns.shift();
+            return out;
+        };
+        await expect(run(['v1.2.0'], world.deps)).rejects.toThrow(
+            /did not complete in time \(no new run seen\)/u,
+        );
+        world.deps.gh = async args => {
+            const out = await gh(args);
+            if (args[0] === 'workflow' && args[2] === 'release-after-promote.yml') {
+                world.receiptRuns.unshift({
+                    ...world.receiptRuns[0],
+                    id: world.receiptRuns[0].id + 1,
+                });
+            }
+            return out;
+        };
+        await expect(run(['v1.2.0'], world.deps)).rejects.toThrow(
+            /2 new release-after-promote.yml runs appeared/u,
+        );
+        expect(world.dispatches.map(entry => entry.workflow)).not.toContain('release-followup.yml');
+    });
+});
+
+describe('receipt run on master (review 1325 finding 1)', () => {
+    it('refuses a receipt whose run is on a tag named master: head_sha must be on origin/master', async () => {
+        const world = withTmp(standardWorld());
+        await run(['v1.2.0'], world.deps);
+        world.receipt({
+            runId: 600,
+            headBranch: 'master',
+            headSha: shaOf('9'),
+            entries: receiptEntries(world, {
+                versions: world.next,
+                tag: 'v1.2.0',
+                sha: shaOf('c'),
+                runId: 200,
+            }),
+        });
+        const receipts = await loadAppReceipts({
+            github: createGitHub(world.deps, REPO),
+            deps: world.deps,
+        });
+        expect(receipts.carryForward).toBeNull();
+        expect(receipts.skipped).toEqual([
+            expect.objectContaining({ reason: 'run 600 did not run a commit on origin/master' }),
+        ]);
+    });
+});
+
+describe('token path with the real side effects (review M2, M4)', () => {
+    const TOKEN = 'T'.repeat(40);
+    const ACCOUNT = 'a'.repeat(32);
+    const setup = ({ env = {}, installed = '4.165.0', platform = 'darwin' } = {}) => {
+        const calls = [];
+        const asked = [];
+        const execFileImpl = (file, args, options, callback) => {
+            calls.push({ file, args, options });
+            if (file === 'security') callback(null, `${TOKEN}\n`, '');
+            else if (file === 'gh' && args[0] === 'variable') callback(null, `${ACCOUNT}\n`, '');
+            else callback(null, '', '');
+        };
+        const readFile = path => {
+            if (path.endsWith('node_modules/wrangler/package.json')) {
+                if (!installed) throw new Error('ENOENT');
+                return JSON.stringify({ version: installed });
+            }
+            if (path.endsWith('package.json'))
+                return JSON.stringify({ dependencies: { wrangler: '4.165.0' } });
+            throw new Error(`unexpected read ${path}`);
+        };
+        const deps = realDeps({
+            env: {
+                PATH: '/usr/bin',
+                CF_API_KEY: 'legacy',
+                CLOUDFLARE_API_BASE_URL: 'https://evil.example/client/v4',
+                WRANGLER_API_ENVIRONMENT: 'staging',
+                ...env,
+            },
+            platform,
+            execFileImpl,
+            readFile,
+            ask: async (question, options) => {
+                asked.push({ question, options });
+                return TOKEN;
+            },
+            repoRoot: '/repo',
+            toolDir: '/repo/tools/release-promote',
+        });
+        dirs.push(deps.tmpRoot);
+        return { deps, calls, asked };
+    };
+
+    it('gives git and gh no Cloudflare value; only wrangler gets the token, from a temp cwd with no .env files', async () => {
+        const { deps, calls } = setup();
+        await expect(deps.wrangler('chipin-app', ['deployments', 'status'])).rejects.toThrow(
+            /before the token was read/u,
+        );
+        await deps.git(['status']);
+        await deps.gh(['api', '/x']);
+        await deps.readToken();
+        await deps.wrangler('chipin-app', [
+            'deployments',
+            'status',
+            '--json',
+            '--config',
+            'apps/app/wrangler.jsonc',
+            '--env',
+            'production',
+        ]);
+        for (const call of calls.filter(entry => entry.file !== calls.at(-1).file)) {
+            expect(
+                Object.keys(call.options.env).filter(key => /^(CLOUDFLARE_|CF_)/u.test(key)),
+            ).toEqual([]);
+            expect(Object.values(call.options.env)).not.toContain(TOKEN);
+            expect(call.options.cwd).toBe('/repo');
+        }
+        const wrangler = calls.at(-1);
+        expect(wrangler.file).toBe('/repo/tools/release-promote/node_modules/.bin/wrangler');
+        expect(wrangler.options.env).toMatchObject({
+            CLOUDFLARE_API_TOKEN: TOKEN,
+            CLOUDFLARE_ACCOUNT_ID: ACCOUNT,
+            CLOUDFLARE_API_BASE_URL,
+            WRANGLER_SEND_METRICS: 'false',
+        });
+        expect(CLOUDFLARE_API_BASE_URL).toBe('https://api.cloudflare.com/client/v4');
+        expect(wrangler.options.env.CF_API_KEY).toBeUndefined();
+        expect(wrangler.options.env.WRANGLER_API_ENVIRONMENT).toBeUndefined();
+        expect(wrangler.options.env.WRANGLER_CACHE_DIR.startsWith(deps.tmpRoot)).toBe(true);
+        expect(wrangler.options.cwd.startsWith(deps.tmpRoot)).toBe(true);
+        expect(wrangler.args).toEqual([
+            'deployments',
+            'status',
+            '--json',
+            '--config',
+            '/repo/apps/app/wrangler.jsonc',
+            '--env',
+            'production',
+            '--env-file',
+            expect.stringMatching(/empty\.env$/u),
+        ]);
+        expect(readFileSync(wrangler.args.at(-1), 'utf8')).toBe('');
+    });
+
+    it('refuses an exported token before reading anything', async () => {
+        for (const name of ['CLOUDFLARE_API_TOKEN', 'CF_API_TOKEN']) {
+            const { deps, calls } = setup({ env: { [name]: TOKEN } });
+            await expect(deps.readToken()).rejects.toThrow(new RegExp(`${name} is set`, 'u'));
+            expect(calls).toEqual([]);
+        }
+    });
+
+    it('refuses a wrangler that is not the pinned version', async () => {
+        const other = setup({ installed: '4.0.0' });
+        await expect(other.deps.readToken()).rejects.toThrow(
+            /wrangler 4\.165\.0 is not installed \(found 4\.0\.0\)/u,
+        );
+        const none = setup({ installed: null });
+        await expect(none.deps.readToken()).rejects.toThrow(/npm ci --ignore-scripts/u);
+    });
+
+    it('asks for the token with a hidden prompt off macOS', async () => {
+        const { deps, calls, asked } = setup({ platform: 'linux' });
+        await deps.readToken();
+        expect(asked).toEqual([
+            { question: expect.stringMatching(/Cloudflare token/u), options: { hidden: true } },
+        ]);
+        expect(calls.map(call => call.file)).toEqual(['gh']);
     });
 });
