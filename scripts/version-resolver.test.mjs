@@ -209,6 +209,53 @@ describe('non-Vercel builds (local git)', () => {
     });
 });
 
+// chipin-frontend#1215: a Workers deploy build labels its checked-out HEAD from local tags only.
+describe('Workers deploy builds (CHIPIN_DEPLOY_TARGET set)', () => {
+    test.each(['preview', 'development', 'production'])(
+        '%s uses the local HEAD and local tags, never GITHUB_SHA, Vercel or the remote',
+        target => {
+            const readLocalTags = vi.fn(() => ({ pointsAt: ['v2.0.0'], all: ['v2.0.0'] }));
+            const readRemoteTagRefs = vi.fn(failRemote);
+            expect(
+                resolveAppVersionInfo({
+                    env: {
+                        CHIPIN_DEPLOY_TARGET: target,
+                        VERCEL: '1',
+                        VERCEL_GIT_COMMIT_SHA: OTHER_SHA,
+                        GITHUB_SHA: OTHER_SHA,
+                        GITHUB_PR_HEAD_SHA: OTHER_SHA,
+                    },
+                    readLocalHeadSha: () => SHA,
+                    readLocalTags,
+                    readRemoteTagRefs,
+                }),
+            ).toEqual({ version: '2.0.0', isRelease: true, tag: 'v2.0.0' });
+            expect(readLocalTags).toHaveBeenCalledWith(SHA);
+            expect(readRemoteTagRefs).not.toHaveBeenCalled();
+        },
+    );
+
+    test('an untagged HEAD of a pull request build is a dev label of that HEAD', () => {
+        expect(
+            resolveAppVersion({
+                env: { CHIPIN_DEPLOY_TARGET: 'preview', GITHUB_SHA: OTHER_SHA },
+                readLocalHeadSha: () => SHA,
+                readLocalTags: () => ({ pointsAt: [], all: ['v1.0.9', 'v1.0.10'] }),
+            }),
+        ).toBe('1.0.10-dev-cac5820');
+    });
+
+    test('a blank target keeps the existing rules', () => {
+        expect(
+            resolveAppVersion({
+                env: { CHIPIN_DEPLOY_TARGET: ' ', GITHUB_PR_HEAD_SHA: SHA, GITHUB_SHA: OTHER_SHA },
+                localHeadSha: OTHER_SHA,
+                readLocalTags: () => ({ pointsAt: [], all: [] }),
+            }),
+        ).toBe('0.0.0-dev-cac5820');
+    });
+});
+
 test('parseRemoteTagRefs prefers the peeled commit regardless of line order', () => {
     const refs = parseRemoteTagRefs(
         [

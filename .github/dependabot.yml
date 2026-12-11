@@ -63,3 +63,17 @@ updates:
         applies-to: 'security-updates'
         patterns:
           - '*'
+
+  # Pinned wrangler for the Workers token jobs (tools/wrangler, own lockfile,
+  # `npm ci --ignore-scripts`): security updates only; open-pull-requests-limit
+  # 0 turns off version-update PRs.
+  - package-ecosystem: 'npm'
+    directory: '/tools/wrangler'
+    schedule:
+      interval: 'weekly'
+    open-pull-requests-limit: 0
+    groups:
+      npm-security:
+        applies-to: 'security-updates'
+        patterns:
+          - '*'
