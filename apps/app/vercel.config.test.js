@@ -1,10 +1,11 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { THEME_INIT_SCRIPT_SHA256 } from '@chipin/tokens/theme-init';
 import { getTransformedRoutes } from '@vercel/routing-utils';
 import { describe, expect, test } from 'vitest';
 
+import { ASSET_LINK_SITES } from './scripts/check-dist.mjs';
 import { PRIVATE_SPA_NAVIGATION_ALLOWLIST } from './scripts/private-spa-navigation.ts';
 import { APP_ROUTES } from './src/app/router/routeManifest.ts';
 import { INVITE_TOKEN_PATTERN } from './src/helpers/inviteToken.ts';
@@ -12,7 +13,6 @@ import { TEST_INVITE_TOKEN } from './src/test/fixtures/inviteToken.ts';
 
 const API_SOURCE = '/api/:path*';
 const config = JSON.parse(readFileSync(resolve(import.meta.dirname, 'vercel.json'), 'utf8'));
-const DIST = resolve(import.meta.dirname, 'dist');
 
 const apiRewrites = config.rewrites.filter(rewrite => rewrite.source === API_SOURCE);
 
@@ -845,41 +845,16 @@ describe('Vercel headers by host (04-4a2)', () => {
     });
 });
 
-const ASSET_LINK_SITES = [
-    'https://app-dev.chipin.one',
-    'https://app.chipin.one',
-    'https://chipin.one',
-    'https://dev.chipin.one',
-];
-
 const readAssetLinkSites = path =>
     JSON.parse(readFileSync(path, 'utf8'))
         .map(entry => entry.target.site)
         .sort();
 
+// The built copy in `dist` is checked after the build by `scripts/check-dist.mjs` (#1336).
 test('assetlinks.json lists the site and the app hosts (04-4a2)', () => {
     expect(
         readAssetLinkSites(resolve(import.meta.dirname, 'public/.well-known/assetlinks.json')),
     ).toEqual(ASSET_LINK_SITES);
-});
-
-// Runs against a built `dist` only.
-describe.runIf(existsSync(resolve(DIST, 'index.html')))('built dist worker files (04-5b)', () => {
-    test('has the worker at sw.js and no robots.txt or sitemap.xml (the site serves them)', () => {
-        expect(existsSync(resolve(DIST, 'sw.js'))).toBe(true);
-        expect(existsSync(resolve(DIST, 'robots.txt'))).toBe(false);
-        expect(existsSync(resolve(DIST, 'sitemap.xml'))).toBe(false);
-    });
-
-    test('has the manifest', () => {
-        expect(existsSync(resolve(DIST, 'manifest.webmanifest'))).toBe(true);
-    });
-
-    test('copies assetlinks.json with the site and the app hosts (04-4a2)', () => {
-        expect(readAssetLinkSites(resolve(DIST, '.well-known/assetlinks.json'))).toEqual(
-            ASSET_LINK_SITES,
-        );
-    });
 });
 
 // 04-0a: Vercel builds with Root Directory apps/app; the install runs at the workspace root from
