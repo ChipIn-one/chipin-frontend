@@ -245,8 +245,9 @@ Rules carried over from the pilot and tightened:
 
   A test per target compares the generated headers with the `vercel.json` headers of the matching
   host and checks both outputs are equal; the smoke asserts the robots header per host (section
-  6.2). The build writes `dist/_headers` (and the site's `dist/_redirects`, literal paths only) only
-  when `CHIPIN_DEPLOY_TARGET` is set; a Vercel build with the variable set fails.
+  6.2). The build writes `dist/_headers` (and the site's `dist/_redirects`: literal paths, then the
+  old invite placeholder rows) only when `CHIPIN_DEPLOY_TARGET` is set; a Vercel build with the
+  variable set fails.
 
 ## 4. Build and trust split
 

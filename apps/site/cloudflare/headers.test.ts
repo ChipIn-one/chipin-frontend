@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEPLOY_TARGETS, type DeployTarget } from './deployTarget';
 import {
+    DYNAMIC_REDIRECTS,
     type Header,
     renderHeadersFile,
     renderRedirectsFile,
@@ -227,7 +228,40 @@ describe('generated _redirects', () => {
             renderRedirectsFile()
                 .split('\n')
                 .filter(line => line !== '' && !line.startsWith('#')),
-        ).toEqual(STATIC_REDIRECTS.map(([from, to, status]) => `${from} ${to} ${status}`));
+        ).toEqual(
+            [...STATIC_REDIRECTS, ...DYNAMIC_REDIRECTS].map(
+                ([from, to, status]) => `${from} ${to} ${status}`,
+            ),
+        );
+    });
+
+    it('covers every other vercel.json redirect by a placeholder row or the Worker', () => {
+        // Answered elsewhere on Workers (see renderRedirectsFile): the Worker and html_handling.
+        const NOT_IN_REDIRECTS_FILE = [
+            '/:path([^/\\\\].*?)/index.html',
+            '/:locale(es|pt-br|pt-pt|pt-BR|pt-PT){/:path([^/\\\\].*?)}?{/}?',
+            '/ru',
+        ];
+        const covered = new Set([
+            ...STATIC_REDIRECTS.map(([from]) => from),
+            ...NOT_IN_REDIRECTS_FILE,
+        ]);
+        const placeholder = vercelJson.redirects.filter(
+            rule => !rule.has && !covered.has(rule.source),
+        );
+
+        expect(vercelJson.redirects.map(rule => rule.source)).toEqual(
+            expect.arrayContaining(NOT_IN_REDIRECTS_FILE),
+        );
+        expect(DYNAMIC_REDIRECTS.map(([from, to, status]) => [from, to, status])).toEqual(
+            placeholder.map(rule => [rule.source, rule.destination, rule.statusCode]),
+        );
+    });
+
+    it('leaves the old invite paths to _redirects, not to the Worker', () => {
+        const wrangler = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+
+        expect(wrangler).not.toMatch(/"\/(?:group|friends)\//);
     });
 });
 

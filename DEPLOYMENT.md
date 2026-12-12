@@ -563,12 +563,17 @@ users) removed every move-era rule instead of switching it to `301`:
   The app no longer ships `robots.txt` or `sitemap.xml` (the site serves them;
   the app host stays `noindex` by `X-Robots-Tag` and `<meta name="robots">`).
 - `apps/site/vercel.json` no longer redirects old app URLs (`/dashboard`,
-  `/oauth/callback`, …) to the app host, nor `/group/join/<t>` and
-  `/friends/join/<t>` to the invite landing, nor `/app.html` to `/`: the old app
+  `/oauth/callback`, …) to the app host, nor `/app.html` to `/`: the old app
   paths and `/app.html` now answer the site's `404`. The site keeps its locale
   and trailing-slash `301` rows, `/sitemap.xml` → `/sitemap-index.xml`,
   `/index.html` → `/`, `/<page>/index.html` → `/<page>`, the
   `/join/group|friend/<t>` landing and the `/api/stats` proxy.
+- Old invite links stay redirected: `/group/join/<t>` → `/join/group/<t>` and
+  `/friends/join/<t>` → `/join/friend/<t>` answer `301` (spec 04 §4.6: "keep
+  indefinitely"). 04-5a first removed them too; they came back as `301`
+  because invite links already sent, and the URLs Google had indexed, ended on
+  the site's `404`. On Workers the same rows are placeholder rules of
+  `dist/_redirects` (`apps/site/cloudflare/headers.ts`).
 - The worker kill-switch is gone (the site's `/sw.js` and the app's
   `sw-kill.js`). An old app worker still registered on `chipin.one` stays (a
   failed update fetch keeps the active registration) and keeps serving its
