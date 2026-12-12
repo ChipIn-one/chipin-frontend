@@ -69,13 +69,15 @@ afterEach(() => {
 });
 
 describe('vercel.json pattern redirects', () => {
-    it('has exactly the pattern redirects the Workers or html_handling cover', () => {
+    it('has exactly the pattern redirects the Workers, html_handling or _redirects cover', () => {
         const patterns = vercelJson.redirects
             .filter(rule => rule.has || /[:(]/.test(rule.source))
             .map(rule => rule.source);
 
         expect(patterns).toEqual([
             '/:path(.*)', // www host: the chipin-www Worker (www-redirect.ts)
+            '/group/join/:token', // dist/_redirects placeholder row (headers.ts DYNAMIC_REDIRECTS)
+            '/friends/join/:token', // dist/_redirects placeholder row (headers.ts DYNAMIC_REDIRECTS)
             '/:path([^/\\\\].*?)/index.html', // html_handling drop-trailing-slash (307)
             '/:locale(es|pt-br|pt-pt|pt-BR|pt-PT){/:path([^/\\\\].*?)}?{/}?', // Worker
         ]);
