@@ -256,7 +256,7 @@ describe('site redirects (§3.2, §4.2, 04-5a)', () => {
             [`/group/join/${TOKEN}`, `/join/group/${TOKEN}`],
             [`/friends/join/${TOKEN}`, `/join/friend/${TOKEN}`],
             [`/group/join/${TOKEN}?utm_source=x`, `/join/group/${TOKEN}?utm_source=x`],
-        ]) {
+        ] as const) {
             const { status, location: actual } = request(path, host);
 
             expect([path, status, actual]).toEqual([path, 301, location]);
